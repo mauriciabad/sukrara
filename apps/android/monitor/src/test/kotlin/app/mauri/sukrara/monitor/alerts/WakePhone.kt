@@ -75,7 +75,7 @@ internal class WakePhone(
         val hush = files.lastEntry()?.value?.let(AlertWakes::decode)?.hush ?: Hushes()
         if (!anyway && !hush.rings(e, now().t)) return emptySet()
         val firing = e.toFiring(escalated = hush.takesEscalations)
-        hear(Ring(e.k.group.wire, now().t, firing = firing, id = Ring.of(e)), nowMs() / 1000, planned = false)
+        hear(Ring(e.k.group.wire, now().t, now().elapsed, firing = firing, id = Ring.of(e)), nowMs() / 1000, planned = false)
         return setOf(Ring.of(e))
     }
 
@@ -90,7 +90,7 @@ internal class WakePhone(
         between("ring")
         settle(before = true)
         // the system is asked for this very time: one that is over never rings
-        if (refuses || now().t - ring.at > LATE_S) return false
+        if (refuses || now().elapsed - ring.elapsed > LATE_S) return false
         hear(ring, nowMs() / 1000, planned = false)
         return true
     }
@@ -107,14 +107,13 @@ internal class WakePhone(
     override suspend fun plan(rings: List<Ring>): Int {
         between("plan")
         settle(before = true)
-        val now = now()
         check(rings.size <= 64) { "iOS keeps 64, not ${rings.size}" }
         check(rings == rings.sortedBy { it.at }) { "a plan in order" }
         val kept = plan.associateBy { it.ring.id }
         val taken = rings.take(takes)
         plan =
             taken
-                .map { r -> kept[r.id]?.let { Pending(r, it.atMs) } ?: Pending(r, nowMs() / 1000 * 1000 + (r.at - now.t) * 1000) }
+                .map { r -> kept[r.id]?.let { Pending(r, it.atMs) } ?: Pending(r, r.elapsed * 1000) }
                 .filter { nowMs() - it.atMs <= LATE_S * 1000 }
         return taken.size
     }

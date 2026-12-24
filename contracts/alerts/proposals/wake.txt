@@ -253,3 +253,27 @@ mirror own
 3 push 64
 5 => Low glucose
 end 8
+
+scenario The clock is set back an hour: its rings are never taken for those of an hour before
+mirror own
+0 push 65 => Low glucose
+5 => Low glucose
+6 push 64
+10 => Low glucose
+15 => Low glucose
+20 => Low glucose
+21 push 64
+25 => Low glucose
+30 => Low glucose
+35 => Low glucose
+36 push 64
+40 => Low glucose
+45 => Low glucose
+50 => Low glucose
+51 push 64
+55 => Low glucose
+59 clock back 1h
+60 push 64 => Low glucose
+65 => Low glucose
+70 => Low glucose
+end 73
