@@ -217,6 +217,19 @@ object ExampleCard {
             surface,
         )
 
+    /** The song's cover [art] with the example's glucose on it ([GlucoseCover]), [width] px wide. */
+    fun cover(
+        art: Bitmap?,
+        pump: Boolean,
+        options: CoverOptions,
+        shape: CoverShape,
+        width: Int,
+        config: GraphConfig,
+        words: CardWords,
+        surface: CardSurface,
+        quiet: TreatmentQuiet,
+    ): Bitmap = GlucoseCover.image(art, model(Card(pump), words, quiet), config, options, shape, width, surface)
+
     /** The widget's size on a phone 411 dp wide (contracts/graph/surfaces `lock-widget`). */
     const val LOCK_W = 380f
     const val LOCK_H = 200f

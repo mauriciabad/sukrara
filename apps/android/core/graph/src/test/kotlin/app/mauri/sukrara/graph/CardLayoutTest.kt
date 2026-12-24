@@ -300,6 +300,15 @@ class CardLayoutTest {
                     )
                 },
             ) { it.appPanelStyle() },
+            // the song's cover (GlucoseCover.kt): the parts the card itself draws on it, in their boxes with an old reading and
+            // the graph; the rest of it is GlucoseCoverTest's
+            Shape(
+                "music-cover",
+                GraphPlace.APP,
+                listOf(CardPart.VALUE to 0f, CardPart.GRAPH to 0f),
+                sizes("music-cover"),
+                boxes = { w, _ -> GlucoseCover.cardBoxes(w * d) },
+            ) { GlucoseCover.style(it, CoverOptions(CoverLook.GRAPH)) },
             // the settings' example (ExampleCard.kt): the app panel's style, the whole card
             Shape("settings-example", GraphPlace.APP, listOf(CardPart.ALL to 0f), sizes("settings-example")) { it.appPanelStyle() },
             // Layout coverage only, not a registered surface (not in the app; surfaces.json "about"): the shape the Mac
@@ -632,7 +641,8 @@ class CardLayoutTest {
             "arrows" to st.arrows.key,
             "face" to "${st.value || (st.graph != null && chart == null && r.layouts.any { it.part == CardPart.ALL })}",
             "value" to "${st.value}",
-            "graph" to "${st.graph != null}",
+            // a chart without treatments (the song's cover) has its own answers for what the treatments decide
+            "graph" to (if (st.graph?.treatments == false) "bare" else "${st.graph != null}"),
             "labels" to "${st.graph?.axisLabels ?: "-"}",
             "side" to "${st.graph?.side ?: "-"}",
             "hours" to "${st.graph?.windowS?.div(3600) ?: "-"}",

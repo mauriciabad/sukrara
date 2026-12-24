@@ -416,7 +416,8 @@ object GlucoseGraph {
             d,
         )
         // everything the distribution cuts goes into one layer: the dashed level lines and the glucose line
-        val layer = cv.saveLayer(area, null)
+        // (reaching past the area as the chart's own does: without labels the newest dot stands on its edge)
+        val layer = cv.saveLayer(area.left, area.top, area.right + 6 * d, area.bottom, null)
         for (v in listOf(b.veryLow, b.veryHigh, b.extremelyHigh)) {
             if (v > yMin &&
                 v < yMax
