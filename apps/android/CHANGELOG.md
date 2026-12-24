@@ -4,6 +4,165 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.27.0 — 2026-12-24
+
+- **Sukrara runs on Android 13 and newer.** Until now it needed Android 16. Before Android 16 the status bar shows your glucose in the
+  notification's icon instead of the chip (some phones may show Sukrara's logo there). Health Connect and what uses root need Android 14,
+  and Sukrara says so there. On Android 13 the glucose notification can't be swiped away: answer an alert on it with a tap or its buttons
+  ([#371](https://github.com/mauriciabad/sukrara/issues/371)).
+- **See your Dexcom's glucose from the Dexcom app on any phone, iPhone too**: choose *Dexcom Share* in Settings › Source, on Android
+  or on a Mac without Sukrara on the phone. It reads a G6, G7, G7 15 Day or ONE+, yours or someone else's, while the Dexcom app
+  keeps the sensor and its alarms. Nobody has tested it with a real Dexcom yet, so tell us how it goes. It brings only glucose, needs
+  internet, and stops when Dexcom changes something. Dexcom's terms don't allow other apps to sign in, as
+  the form says: it's your account, so you decide (#230).
+- **Your insulin pens have their picture**: choose each pen's model and colour in Settings › Insulin pens, and you see it in
+  the list, on its page and while it is read, so you can tell the rapid one from the long-acting one. The pen's page is
+  now like Sensor's and Insulin pump's, with its last injection on top.
+- **Followers hear that the sensor ended**: a phone that shows someone else's glucose, and every Mac, now say *Sensor ended* when the
+  readings stop after the sensor's end, with *No data*'s sound, also like an alarm, and however late a phone that was off
+  or a Mac that slept learns it. *No data* is quiet by then, so only the card said it. If the readings come back for 15 minutes or
+  more, the next stop rings too; after an hour of them a new sensor must be on that nobody logged, and *No data* rings again
+  as always. While your night alerts have *No data* off, it shows without sound and rings when the night ends, unless you
+  dismissed it or readings came back. Turn it off in Settings › Alerts, under *No data* (#343, #362).
+- **A sensor that goes on after its end says so**: while readings still come, the card counts on below zero (*−9m*) with
+  *Replace sensor* beside the value, and *Sensor ended* waits until they really stop, also when
+  the app, the phone or the Mac has just started. On Android the end countdown goes on
+  too: *Sensor past its end since 20:16 · Readings can stop at any moment*; Settings › Sensor says it as well. In Spanish it is *en tiempo extra*.
+- **An alarm can't answer itself any more.** When a very low woke the phone and Sukrara came to the front with it, that counted as you
+  opening the app, so your followers weren't told that nobody answered. Now only you count: opening Sukrara, touching it, or a button or a
+  swipe of the alert (#372).
+- **An alarm opens over the lock screen**, as *Like an alarm* says: it woke the phone, but only the lock screen showed. Now
+  you see which alert it is, your glucose and its graph, and two big buttons, *Treatment* and *Mute*, without unlocking.
+  *Close* goes back to the lock screen; *Open Sukrara* asks for the unlock, and nothing else of the app can be reached
+  without it. If Android doesn't let alarms open there, the alert's page in Settings now says so, with *Allow* (#368).
+- **The notification keeps your glucose to itself on a locked phone when you turned it off there** (Settings › Status bar,
+  *On the lock screen*). The number was still in the status bar's icon over an alarm or a call and on the always-on display, in
+  an alarm's notification for the ten seconds it rings, and everywhere if Android shows sensitive notifications. Now the
+  notification says only that Sukrara is monitoring, or which alert it is, until you unlock. With *Separate alert notifications*
+  the alerts still give the value, unless Android hides sensitive notifications. The status bar text and the lock screen widget
+  show it as before (#370).
+- **Alerts also ring while Android silences notifications**, as it does while the phone is connected to Android Auto, in a call, or when
+  another app asks for quiet, such as a watch's. Sukrara now notices when Android didn't play an alert and rings by itself a few
+  seconds later, never louder than your alarm volume; in a call quietly. What you silenced yourself stays silent. In the car the sound
+  comes from the phone's own speaker, not the car's. With Do Not Disturb on, it has to allow alarms for that: where it lets only
+  reminders through, an alert can only vibrate in the car, up to three times a minute apart and then at its next repeat. Cars and
+  phones differ, so try it in yours, parked: Settings › Alerts › an alert › *Send a test alert* (#372).
+- **With Android's *Vibrate only when unlocked* on, alerts ring too.** While you use the phone an alert buzzes, and about 3 seconds
+  later it rings aloud. For an alert that should only buzz, choose *No sound* in its settings (#372).
+- **Followers hear of an alert first**, before your phone shows it, also when Android hangs; and your phone rings then too (#367).
+- **The back gesture moves every page**: *Choose pump*, *Choose source*, *Whose glucose* and the other steps Settings
+  opens now follow your finger and show the page under them, as the other pages did. The arrow at the top and the
+  gesture always do the same: on Source or Sensor opened twice, the arrow closed the wrong one and nothing seemed to
+  happen. A page opened from a notification or a link now goes back through the pages it belongs to.
+- **Settings › Status bar shows the chip as Android draws it**: its arrow always first, also for *Active insulin and
+  glucose*, and an old reading's time instead of its number.
+- **A low rings at once also after your phone's clock is set back.** When the clock went back (you changed it, or a wrong
+  network time was put right), new readings from a sensor or app on this phone didn't reach the alerts, the card, the
+  widgets or your followers until the clock had caught up: an hour, if it went back an hour. Only *No data* rang. Now the
+  next reading counts right away. The readings from before stay saved, out of the graph while their times come round again.
+  Changing time zone or the clocks changing in spring and autumn were never affected (#355).
+- **A sensor countdown no longer runs below zero**: the end's and the warm-up's drop their timer in the last minute, so they
+  can't show *−00:02* while the next text is on its way.
+- **When the clock changes, the insulin and carbs you logged still count from when you took them.** After it was set back, a
+  high could ring as if you had taken no insulin, and an hour later a low could stay quiet for carbs you had eaten long before.
+  After it jumped ahead, Sukrara could say *Take insulin* right after a dose. When nobody knows how old an entry is, insulin counts
+  as just taken and quiets every high alert, extremely high too, for the time you set (60 minutes unless you changed it), and carbs
+  quiet nothing. A pump's or Nightscout's dose that arrives while the clock is ahead still looks old until the clock is right. Your
+  log keeps its times (#359).
+- **The example in Settings mutes as long as you set**: the example graph's rapid insulin always drew a 2 h mute. Now
+  insulin and carbs draw your own times, and none where you turned it off.
+- **Followers on Android see set changes.** They never arrived, so a follower didn't know when the set was changed; on the Mac
+  they did. Those of the last 30 days come in once both phones have opened Sukrara again (#324).
+- **A follower's full phone no longer keeps an old dose.** A treatment you corrected or deleted while an Android follower's
+  phone had no room stayed as it was there until you changed it again. Now it comes in once there is room (#324).
+- **Health Connect gets every corrected reading.** A second correction of the same reading was ignored, and one that failed
+  wasn't tried again, so the first value could stay there (#324).
+- **Health Connect gets readings it refused for more than a day.** New readings it couldn't take for longer were never written (#324).
+- **Import history no longer quiets No data.** Importing readings of the last hours while your sensor's had stopped could end
+  *No data* or delay it once. It now goes by your sensor's own readings alone, on your phone and your followers'. They see what
+  you imported once your sensor's next reading comes, or after 5 hours. The days Sukrara brings back from CareLink by itself
+  count as an import too (#324).
+- **Two sensors in Juggluco no longer mix in one line.** With the next sensor already on, Juggluco reads both, and Sukrara took the values of either: the line and the arrow jumped, and alerts acted on the mix. Now Sukrara stays with the sensor it reads while that one gives readings, and changes to the other 14 minutes after it stops. Settings › Sensor (Android) and Settings › Source (Mac) say which one it uses, with *Use the other now* ([#374](https://github.com/mauriciabad/sukrara/issues/374)).
+- **After you change to another source, Sukrara no longer says that the old source's last reading came from the new one**, on home and
+  in Settings › Source. Until the new one brings its first reading, it says that none has come.
+- **Sukrara always asks before it replaces a source that works.** In the first minutes after a change of source, before a reading of
+  its own, a tap on another one could replace it at once, and nothing was read until you signed in.
+- **Signed out of LibreLinkUp, Nightscout or CareLink, home asks you to sign in again** instead of pairing a sensor, and Settings ›
+  Source no longer looks as if glucose arrived.
+- **Settings › Source says why an online source stopped**, such as no internet, not only when its last glucose came.
+- When you tap *Sign in*, the keyboard goes, so you see the answer.
+- **After your phone's clock is changed, a Libre 3 that reconnects no longer fills the gap with values an hour off.** What the
+  sensor kept while it was out of reach was timed by the clock from when you scanned it. With that clock set back an hour, the
+  last minutes showed your glucose from an hour before, and an old low could ring. Those values now land where they belong,
+  and the sensor's end moves with the clock too (#358).
+- **MiniMed: No data never goes quiet because of a sensor's end nobody gave.** 15 days after a warm-up message Sukrara took the sensor
+  as ended, and *No data* stayed silent until the next one. Its reminders of that end are gone too (#344).
+- **MiniMed: No data stays quiet while a new sensor warms up**, for up to 2 h 15 min while MiniMed Mobile shows its warm-up message.
+  It used to ring after 15 minutes, or sooner. A sensor that never starts still rings (#344).
+- **A new language reaches every notification at once**: the sensor's live update, reminders and the other notices on screen
+  stayed in the old one until their text changed.
+- **A new sensor put on while the last one still sends warms up as any other**: the last one's readings no longer count as
+  the new one's, so the card says *Warming up*, and *No data* stays quiet until the warm-up is over.
+- **Your Nightscout site moved: the pump's earlier days stay.** After *It's mine* or *Same person* the pump's active insulin,
+  automatic doses and modes from before the move were missing from the graph. If the phone is full or the app closes on the way, they follow later. The glucose and treatments were always there (#324).
+- **A change of Nightscout site cut short goes on with the site before.** If Sukrara was closed at the wrong moment, it read the
+  old address with the new token, and readings stopped until you connected again (#323).
+- **One notification while a new sensor warms up**: the countdown is now the glucose notification itself, with its bar and
+  timer, instead of a second one that said the same. The LibreView maintenance notice also leaves once the glucose
+  notification says it.
+- A sensor countdown goes away when you forget the sensor or choose another glucose source.
+- **MiniMed**: a sensor warming up shows *Warming up* until its first reading. Some places gave a wrong time, and a sensor's
+  end that nobody had said followed from it.
+- **Pairing the next sensor asks first when yours still gives readings.** Pairing it ended the working one at once, and an hour without glucose or low alerts followed, unannounced. Now a page says so, and when your sensor ends, with *Wait* and *Pair now* ([#375](https://github.com/mauriciabad/sukrara/issues/375)).
+- **Insulin pens are read at once with Sukrara open**: every page now reads the pen as Add treatment did, instead of
+  waiting for a check of Android's that these pens fail. With another app open, a pen that moved too soon gets a second try
+  of a few seconds. While you read pens, the phone can't pay with Sukrara on the screen: leave Sukrara to pay. If you
+  don't read pens, nothing changes.
+- **With a pump, the pill under the glucose does what it says**: tapping *Replace sensor* or *Enter BG* during a high no
+  longer opens *Add treatment*, and TalkBack no longer reads *Take insulin* there. When a pause ran past its end, the high
+  alert's notification says *insulin stopped*, as the card does, instead of asking for insulin; so does the watch.
+- **Someone else's pump leaves nothing behind.** When you said that a pump is someone else's, or changed whose glucose shows,
+  something the pump said in that very moment could still be stored with the history (#300).
+- **The glucose notification says what to do past a sensor's end**: beside two rings its button read only *Sensor*; now it
+  reads *Replace*.
+- **An alert can't get lost when the phone is slow**: right after a restart, or when the phone wakes up for an alert, Sukrara has a few
+  seconds to check. If they ran out just before the sound, the alert counted as given: a low was silent for 5 minutes,
+  *No data* for an hour. Now it always sounds (#361).
+- **A phone that restarts in the night and stays locked no longer keeps quiet about a sensor's end**: where Sukrara can't read before
+  the first unlock, it rings once as *No data · unlock your phone* also when the sensor's end has passed. If *No data* is off for the
+  night and *Sensor ended* already showed without sound, that waits for the morning (#362).
+- **The glucose notification no longer says *Sensor ended* when nobody knows it**: while your phone can't reach the source of someone
+  else's glucose and their sensor's end has passed, it says that there are no readings (#369).
+- **Accu-Chek SmartGuide and Aidex X readings keep coming after your phone's clock is changed.** When the clock was set back
+  (by you, or a wrong time put right), Sukrara dropped every new reading of these sensors: a SmartGuide's until it
+  connected again, an Aidex X's until the clock had caught up. Only *No data* rang. Set forward, they looked old and didn't
+  reach the alerts. Now the next reading counts right away, at the right time, and the sensor's end moves with the clock.
+  Changing time zone was never affected (#357).
+- **A settings file says what it brought and what it couldn't**: importing one from an older version left out the options
+  that have changed since without a word. Now it says how many. With alerts in it, it says how many settings came in after
+  you have checked their levels, and no longer that nothing is saved yet. And the answer to
+  *Sound while the phone is unlocked* and a hidden warning about quiet alerts no longer travel to another phone, which has
+  to be checked itself.
+- **Settings › Sharing says what sharing is to who never shared**, on *How you appear* and *Backup* too, instead of telling
+  everybody to restore their followers.
+- **The map on Source keeps moving**: the dots that show how the glucose reaches Sukrara now set off again every few
+  seconds, with a rest in between, instead of only once when the page opens. Each
+  goes the whole way through every device, slowest over the internet and fastest inside your phone. With animations off they stay still.
+- **An alert shows Sukrara's drop in the status bar**, as the other notices do, instead of a plain disc. So do a pen read and a treatment
+  kept for later.
+- **A changed or deleted treatment that can't be saved says so.** On a full phone or Mac, Sukrara said it was changed when
+  it wasn't. Now it says *Treatment not saved. Try again.* and keeps what you typed; a delete and an *Undo* do the same (#324).
+- **No *Take insulin* when Sukrara can't tell whether your pump corrects by itself**: with a pump that never says it, like
+  the Medtrum Nano through EasyView, a high now shows no pill asking for insulin, since a dose on top of the pump's own
+  would be a double one. The high alert rings as always, and *Take insulin* still shows while the pump says it is in manual,
+  limited or off, or insulin is paused.
+- **Sukrara notices when you unlock the phone.** Android never told it, so an alert on your Garmin watch stayed there after you had
+  unlocked the phone and seen it, a morning reminder of the sensor's end waited for its time instead of your first unlock, and adding a
+  treatment over the lock screen could still close by itself after a fingerprint. When you turn an alert
+  off from its own notification, *Alert reliability* now shows it at once.
+- **Vertical lines says why they can be further apart**: with *Every hour* chosen, a graph without room for a line every
+  hour draws fewer, and the setting now says so.
+
 ## 0.26.1 — 2026-12-23
 
 - **The *No data* alert rings again after you change whose glucose Sukrara reads.** If no new reading came after the
