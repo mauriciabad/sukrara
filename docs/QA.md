@@ -91,6 +91,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   panel; *Add widget* opens the launcher's dialog with the preview; *Add to home screen* places it and the card is gone
   on return; remove the widget → the card is back; close → gone after a force-stop too (Settings › *Show closed tips*
   brings it back). Spanish wording fits.
+- [ ] In a car (Android 17; once Android Auto shows widgets): the steps in docs/12 "In a car" › *Only a device can say*.
 
 - [ ] *Use root* (Settings › Advanced › Root; also from a search for *root*): after an update it is on on a phone that had the
       text or the module, off on one without root. Off with the text on and the widget showing: the text leaves the status

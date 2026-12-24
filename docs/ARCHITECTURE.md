@@ -218,11 +218,12 @@ state file `car` (a car was seen once) and Sukrara's one notification access (`:
 **Widgets: `:widgets`** (Glance). `WidgetsModule` (one line in `AppGraph`; the `Application` is its `WidgetsHost`)
 combines the hub's state, treatments, `GraphConfig`, per-placement `WidgetOverrides` and monitor's freshness ticks in
 `WidgetUpdater`, which publishes a `WidgetFrame` and calls `GlanceAppWidget.update` per placed id when the draw key
-changes (screen on only). Each `CardWidget` composes that frame at `LocalSize` through `renderWidget` →
+changes (only while the phone's screen is on or, from Android 17, the phone is connected to Android Auto: `CarConnection`). Each `CardWidget` composes that frame at `LocalSize` through `renderWidget` →
 `GlucoseCard.draw` with `widgetCardStyle` (in `:core:graph`, shared with `CardLayoutTest`) and `cardModelOf`
 (`GlucoseState` → `CardModel`). The lock-screen widget (`LockWidget`, hosted by System UI's module) composes the same
 frame through `renderLockWidget` (`lockWidgetCardStyle`, `lockWidgetBoxes`), updated by the ids it keeps in
-`WidgetPlacements.lock` (the system doesn't list them).
+`WidgetPlacements.lock` (the system doesn't list them). `WidgetScreen` = the screen one placement is on (the phone's, a monitor's, a
+car's), from its own options: density, day and night, and the tap follow it.
 
 **Settings pages: `:settingslib-spa` + `:core:designsystem` `rows/`.** `:settingslib-spa` is AOSP SettingsLib SPA
 (`frameworks/base/packages/SettingsLib/Spa/spa`, android17-release), the code the stock Settings app draws its Compose
