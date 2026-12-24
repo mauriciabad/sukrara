@@ -4,11 +4,13 @@
 package app.mauri.sukrara.monitor.alerts
 
 import android.app.NotificationChannel
+import android.app.NotificationChannelGroup
 import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Looper
+import android.os.VibrationEffect
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertKind
@@ -16,6 +18,7 @@ import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.monitor.readiness.NotificationCooldown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -23,7 +26,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowPowerManager
 import java.time.Duration
 
@@ -102,6 +108,40 @@ class AndroidRingPhoneTest {
         val facts = facts(alarm = true)
         assertEquals(chosen, facts.sound)
         assertFalse(facts.asksUs)
+    }
+
+    /** Android 13 and 14 have no effect of a channel; whatever else a phone refuses to say, the rest of the choices holds. */
+    @Test
+    @Config(sdk = [36], shadows = [NoEffect::class, NoGroup::class])
+    fun `a choice that Android can't say doesn't undo the others`() {
+        val low = nm.getNotificationChannel(AlertChannels.id(ctx, AlertKind.LOW, alarm = true))
+        assertThrows(NoSuchMethodError::class.java) { low.vibrationEffect }
+        val facts = facts(alarm = true)
+        assertTrue(facts.sounds && facts.vibrates && facts.asksUs)
+        assertEquals("the alert's own then", null, facts.vibration)
+        assertEquals(AlertChannels.audioAttributes(alarm = true).usage, facts.usage)
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
+        assertFalse(sounds(alarm = true) || vibrates(alarm = true))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        val chosen = "content://media/internal/audio/media/42".toUri()
+        changed(alarm = true) { setSound(chosen, AlertChannels.audioAttributes(alarm = true)) }
+        assertFalse("one of the person's own is waited for as such, and doesn't ring twice", facts(alarm = true).asksUs)
+        changed(alarm = true) { importance = NotificationManager.IMPORTANCE_LOW }
+        assertFalse(sounds(alarm = true) || vibrates(alarm = true))
+    }
+
+    @Implements(NotificationChannel::class)
+    class NoEffect {
+        @Implementation
+        fun getVibrationEffect(): VibrationEffect? = throw NoSuchMethodError("getVibrationEffect")
+    }
+
+    @Implements(NotificationManager::class)
+    class NoGroup : ShadowNotificationManager() {
+        @Implementation
+        public override fun getNotificationChannelGroup(
+            channelGroupId: String?,
+        ): NotificationChannelGroup = throw SecurityException("refused")
     }
 
     @Test fun `silent mode and vibrate mode quiet what rings at notification volume, not an alarm`() {

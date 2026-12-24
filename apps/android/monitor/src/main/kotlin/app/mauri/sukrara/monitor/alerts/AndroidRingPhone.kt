@@ -90,30 +90,40 @@ class AndroidRingPhone(
         kind: AlertKind,
         alarm: Boolean,
     ): RingFacts {
-        val channel = nm.getNotificationChannel(channelId) ?: return RingFacts(kind, alarm, phone = PhoneSound.now(ctx))
-        val mode = audio.ringerMode
+        val phone = PhoneSound.now(ctx)
+        val channel = read { nm.getNotificationChannel(channelId) } ?: return RingFacts(kind, alarm, phone = phone)
+        val mode = read { audio.ringerMode } ?: AudioManager.RINGER_MODE_NORMAL
         val usage = channel.audioAttributes?.usage
         val stream = if (usage == AudioAttributes.USAGE_ALARM) AudioManager.STREAM_ALARM else AudioManager.STREAM_NOTIFICATION
         val through =
-            nm.areNotificationsEnabled() && groupOn(channel) && channel.importance >= NotificationManager.IMPORTANCE_DEFAULT &&
-                dndLetsThrough(AlertCategory.Dnd.of(nm), alarm, channel.canBypassDnd())
-        val loud = audio.getStreamVolume(stream) > 0 && (stream == AudioManager.STREAM_ALARM || mode == AudioManager.RINGER_MODE_NORMAL)
+            channel.importance >= NotificationManager.IMPORTANCE_DEFAULT && read { nm.areNotificationsEnabled() } != false &&
+                groupOn(channel) && dndLetsThrough(AlertCategory.Dnd.of(nm), alarm, channel.canBypassDnd())
+        val rings = stream == AudioManager.STREAM_ALARM || mode == AudioManager.RINGER_MODE_NORMAL
+        val loud = rings && read { audio.getStreamVolume(stream) } != 0
         val asksUs = channel.sound?.authority == AlertChannels.soundUri(ctx, kind).authority
-        val sound = channel.sound != null && channel.sound != Uri.EMPTY && !(asksUs && noSound(kind))
+        val sound = channel.sound != null && channel.sound != Uri.EMPTY && !(asksUs && read { noSound(kind) } == true)
         return RingFacts(
             kind = kind,
             alarm = alarm,
             sounds = through && sound && loud,
             vibrates = through && channel.shouldVibrate() && mode != AudioManager.RINGER_MODE_SILENT,
             sound = channel.sound,
-            vibration = channel.vibrationEffect,
+            vibration = read { channel.vibrationEffect },
             asksUs = asksUs,
             usage = usage,
-            phone = PhoneSound.now(ctx),
+            phone = phone,
         )
     }
 
-    private fun groupOn(channel: NotificationChannel) = channel.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } != true
+    /**
+     * One of the person's choices, null when Android doesn't say it (it refuses, or is older than the question: a channel's effect is
+     * Android 15's). Each by itself: together, one that fails would make every alert loud, also one that the person silenced.
+     */
+    private fun <T> read(choice: () -> T?): T? =
+        runCatching(choice).onFailure { Log.w(TAG, "a choice: ${it.javaClass.simpleName}") }.getOrNull()
+
+    private fun groupOn(channel: NotificationChannel) =
+        read { channel.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } } != true
 
     override fun playing(usage: Int): Int = audio.activePlaybackConfigurations.count { it.audioAttributes.usage == usage }
 
