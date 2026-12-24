@@ -5,6 +5,7 @@ package app.mauri.sukrara.desktop
 
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
+import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.GlucoseState
@@ -14,6 +15,8 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.alerts.AlertsUp
+import app.mauri.sukrara.monitor.alerts.NoDataWhy
+import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -41,7 +44,7 @@ class States(
         listOf(
             combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, ::glucoseOf),
             combine(logic.hub.state, minutes) { s, _ -> whyOf(s, logic.moment.clock.now()) },
-            combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, ::alertsOf),
+            combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
             combine(logic.follower.engine.state, logic.hub.state, ::linkOf),
         ).map { it.distinctUntilChanged() }
 
@@ -69,10 +72,10 @@ class States(
             pumpArrows: Boolean,
         ): ToWindow =
             Glucose(
-                reading = s.latest?.let { Value(it.t.epochSecond, it.mgdl, WindowPresenter.flagOf(it.mgdl), it.rate, it.trend?.band, it.source.id) },
+                reading = s.latest?.let { Value(it.t.epochSecond, it.mgdl, WindowPresenter.flagOf(it.mgdl), it.rate, it.trend?.band, it.trend?.from?.name?.id()) },
                 whose = s.spec?.person?.id,
                 name = s.name,
-                stale = s.latest?.toPoint()?.staleS,
+                stale = s.latest?.toPoint()?.staleS?.toDouble(),
                 start = s.monitoringStartedAt?.epochSecond,
                 answered = answered,
                 awaits = s.spec != null && s.lastOfSource == null,
@@ -86,34 +89,31 @@ class States(
             s: GlucoseState,
             now: Instant,
         ): ToWindow {
+            val link = s.link
             val broken = s.source as? SourceStatus.Interrupted
+            val quiet = link?.let { NoDataWhy.of(it, now) }
+            val theirs = link?.source?.takeIf { quiet != null && quiet != NoDataWhy.WearerPhone }
             return Why(
                 state =
-                    when (s.source) {
-                        SourceStatus.NotStarted -> "notStarted"
-                        SourceStatus.Connecting -> "connecting"
-                        is SourceStatus.Live -> "live"
-                        is SourceStatus.Interrupted -> "interrupted"
+                    when {
+                        theirs != null -> theirs.st
+
+                        // their phone isn't heard, or its readings don't come here
+                        quiet != null -> "noNewReadings"
+
+                        else ->
+                            when (s.source) {
+                                SourceStatus.NotStarted, SourceStatus.Connecting -> "connecting"
+                                is SourceStatus.Live -> "live"
+                                is SourceStatus.Interrupted -> "noNewReadings"
+                            }
                     },
-                problem = broken?.problem?.name?.id(),
-                since = broken?.since?.epochSecond,
-                until = broken?.until?.epochSecond,
+                problem = broken?.problem?.name?.id().takeIf { quiet == null },
+                since = (broken?.since ?: link?.lastHeardAt.takeIf { quiet != null })?.epochSecond,
+                until = (theirs?.until ?: broken?.until)?.epochSecond,
                 clockBehind = s.clockBehind?.ahead?.toMinutes(),
-                update = s.link?.update?.let { if (it == LinkUpdate.ThisApp) "this" else "wearer" },
-                wearer =
-                    s.link?.let { l ->
-                        val w = l.source
-                        Wearer(
-                            st = w?.st,
-                            src = w?.src,
-                            sensor = w?.sensor,
-                            until = w?.until?.epochSecond,
-                            every = w?.every,
-                            at = w?.at?.epochSecond,
-                            heardAt = l.lastHeardAt?.epochSecond,
-                            connected = l.connected(now),
-                        )
-                    },
+                update = link?.update?.let { if (it == LinkUpdate.ThisApp) "this" else "wearer" },
+                wearer = if (theirs != null) theirs.src else "phone".takeIf { quiet != null },
             )
         }
 
@@ -121,16 +121,17 @@ class States(
             up: AlertsUp,
             s: GlucoseState,
             inUse: AlertSettings?,
+            own: AlertSettings,
         ): ToWindow {
             val a = s.alerts
             return Alerts(
                 active = up.alerts.associate { it.firing.kind.group.wire to Active(it.firing.kind.wire, it.firing.at, it.firing.n) },
                 quiets = a.quiet.map { Quiet(it.kind, it.matching, quietSo(it, a.treatmentQuiet), it.relaxMin, it.canRemindLess) },
                 muteAllUntil = if (a.mutedUntilTurnedOff) null else a.mutedUntil?.epochSecond ?: 0,
-                lifted = mapOf("rapid" to a.treatmentQuiet.rapidLiftedAt, "carbs" to a.treatmentQuiet.carbsLiftedAt).filterValues { it > 0 },
+                lifted = mapOf(Side.HIGH.wire to a.treatmentQuiet.rapidLiftedAt, Side.LOW.wire to a.treatmentQuiet.carbsLiftedAt).filterValues { it > 0 },
                 nightUntil = a.nightUntil?.epochSecond,
                 mirroring = inUse != null,
-                rules = inUse?.let(AlertSettingsCodec::toJson),
+                rules = AlertSettingsCodec.toJson(inUse ?: own),
             )
         }
 
@@ -143,7 +144,7 @@ class States(
             fun treatment(
                 what: String,
                 window: Long?,
-            ) = QuietSo("treatment", what, at = window?.let { until?.minus(it) }, until = until)
+            ) = QuietSo("treatment", kind = what, at = window?.let { until?.minus(it) }, until = until)
             return when (q.reason) {
                 null -> null
                 AlertQuietReason.Muted -> QuietSo("muted", until = until)
@@ -162,21 +163,31 @@ class States(
             return Link(
                 state =
                     when (f) {
-                        FollowState.Loading -> "loading"
-                        FollowState.NotFollowing -> "none"
-                        is FollowState.Unreadable -> "unreadable"
-                        FollowState.Damaged -> "damaged"
-                        is FollowState.Following -> f.status.name.id()
+                        FollowState.Loading, FollowState.NotFollowing -> "notFollowing"
+
+                        is FollowState.Unreadable, FollowState.Damaged -> "broken"
+
+                        is FollowState.Following ->
+                            when (f.status) {
+                                FollowStatus.New -> "joining"
+                                FollowStatus.Requested -> "requested"
+                                FollowStatus.Active -> "following"
+                                FollowStatus.Declined -> "declined"
+                                FollowStatus.InviteUsed -> "inviteUsed"
+                                FollowStatus.Revoked -> "revoked"
+                                FollowStatus.Expired -> "inviteExpired"
+                            }
                     },
-                code = following?.code,
-                pairing = following?.pairing?.code,
-                problem = null,
+                code = following?.code?.takeIf { following.status == FollowStatus.Requested },
+                pairing = following?.pairing?.let { Pairing(it.code, it.confirmed) },
+                problem =
+                    when (f) {
+                        is FollowState.Unreadable -> "keyUnreadable"
+                        FollowState.Damaged -> "stateDamaged"
+                        else -> null
+                    },
                 name = following?.wearer?.name ?: s.link?.wearerName,
-                me = null,
                 canWrite = following?.canWrite == true,
-                path = null,
-                held = 0,
-                heldSince = null,
                 keysUnreadable = f is FollowState.Unreadable,
             )
         }

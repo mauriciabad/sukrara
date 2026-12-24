@@ -64,7 +64,7 @@ class ProcessTimelinesTest {
             input.flush()
         }
 
-        private fun next(): ToWindow = Wire.decodeFromString(ToWindow.serializer(), checkNotNull(output.readLine()) { "the logic ended" })
+        private fun next(): ToWindow = messageOf(checkNotNull(output.readLine()) { "the logic ended" })
 
         /** Asks, hears every ring, and gives all that came before the answer. */
         fun ask(question: (Int) -> Question): List<ToWindow> {
@@ -94,11 +94,25 @@ class ProcessTimelinesTest {
     ) : ScenarioDevice {
         val child = Child(folder.newFolder()).also { running += it }
         private val up = HashMap<String, Ring>()
+        private var now = t0
+        private var passed = t0
 
         init {
-            child.ask { Time(it, t0, t0, look = false) }
+            child.ask { Time(it, t0) }
             child.ask { set(it, settings) }
             child.ask { Given(it, device = if (asks) "computer" else "phone") }
+        }
+
+        /** The clock on, as it goes; then set back, if it was. */
+        private fun time(
+            t: Long,
+            elapsed: Long,
+        ): List<ToWindow> {
+            val goesOn = now + (elapsed - passed)
+            passed = elapsed
+            now = t
+            val got = if (goesOn > t) child.ask { Time(it, goesOn) } else emptyList()
+            return got + child.ask { Time(it, t) }
         }
 
         private fun set(
@@ -136,7 +150,7 @@ class ProcessTimelinesTest {
 
                     is Did -> {
                         m.back.map { w -> AlertEffect.Back(Side.entries.first { it.wire == w }) } +
-                            m.events.mapNotNull { AlertEvent.decode(it.toString())?.let(AlertEffect::Mirror) } + AlertEffect.Schedule(m.next)
+                            m.events.map { AlertEffect.Mirror(eventOf(it)) } + AlertEffect.Schedule(m.next)
                     }
 
                     else -> {
@@ -145,16 +159,28 @@ class ProcessTimelinesTest {
                 }
             }
 
+        private fun eventOf(e: GivenEvent) =
+            AlertEvent(
+                id = e.id,
+                k = AlertKind.fromWire(e.kind)!!,
+                state = AlertEvent.State.entries.first { it.name.lowercase() == e.state },
+                at = e.at,
+                t = e.reading?.t,
+                sgv = e.reading?.mgdl,
+                r = e.reading?.rate,
+                th = e.threshold,
+                n = e.n,
+                tr = e.treated,
+                esc = e.esc,
+            )
+
         override fun handle(
             input: AlertInput,
             t: Long,
             elapsed: Long,
         ): List<AlertEffect> {
             if (input is AlertInput.Slept) child.ask { Sleeps(it) }
-            val tick = input is AlertInput.Tick
-            val got = child.ask { Time(it, t, elapsed, look = if (tick) null else false) }.toMutableList()
-            if (!tick) got += child.ask { q -> question(q, input) }
-            val did = effects(got)
+            val did = effects(time(t, elapsed).filterNot { it is Did } + child.ask { q -> question(q, input) })
             return if (dies) did + again().filterNot { it is AlertEffect.Show } else did
         }
 
@@ -163,9 +189,10 @@ class ProcessTimelinesTest {
             i: AlertInput,
         ): Question =
             when (i) {
-                is AlertInput.Reading -> i.reading.let { Given(q, reading = GivenReading(it.t, it.mgdl, it.rate, it.held)) }
-                is AlertInput.Treatments -> Given(q, doses = GivenDoses(i.doses.carbs, i.doses.rapid))
+                is AlertInput.Reading -> i.reading.let { Given(q, reading = GivenReading(it.t, it.mgdl, it.rate, it.band, it.held)) }
+                is AlertInput.Treatments -> Given(q, doses = i.doses.carbs.map { GivenDose("carbs", it) } + i.doses.rapid.map { GivenDose("rapid", it) })
                 is AlertInput.Sensor -> i.sensor!!.let { Given(q, sensor = GivenSensor(it.startEpoch, it.endEpoch, it.warmupEndEpoch, it.saidAt)) }
+                AlertInput.Tick -> ClockChanged(q)
                 is AlertInput.Source -> Given(q, source = i.startedAt)
                 is AlertInput.Settings -> set(q, i.settings)
                 is AlertInput.Slept -> Awake(q, online = true, slept = i.seconds)
@@ -187,7 +214,7 @@ class ProcessTimelinesTest {
             t: Long,
             elapsed: Long,
         ): List<AlertEffect> =
-            effects(child.ask { Time(it, t, elapsed, look = false) }) +
+            effects(time(t, elapsed).filterNot { it is Did }) +
                 again().map { if (it is AlertEffect.Show) AlertEffect.Fire(it.firing, silent = true) else it }
     }
 

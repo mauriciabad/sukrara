@@ -10,13 +10,15 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-/** The logic as it ships (the kit, on its own Java, with java.args), and this side of its pipe: what C# does with it. */
+/** The logic as it ships (the folder `logic`), started as Sukrara.exe starts it (`LogicCommand.Installed`), and this side of its pipe. */
 class LogicProcess(
     dir: File,
     vararg more: String,
     /** How each ring is said to have come out; null = no answer. */
     @Volatile var hears: (Ring) -> Heard? = { Heard.SUKRARA },
     version: Int = VERSION,
+    /** Windows' folder for temporary files, for it. */
+    temporary: File? = null,
 ) : AutoCloseable {
     class Got(
         val at: Long,
@@ -34,18 +36,17 @@ class LogicProcess(
     val got: MutableList<Got> = CopyOnWriteArrayList()
 
     init {
-        val build = File(System.getProperty("sukrara.build"))
-        val java = File(build, "jre/bin/java").path
         process =
-            ProcessBuilder(java, "@java.args", *more)
-                .directory(File(build, "kit"))
+            ProcessBuilder(File(KIT, "bin/java").path, "-jar", File("lib/logic.jar").path, *more)
+                .directory(KIT)
+                .apply { temporary?.let { t -> listOf("TMP", "TEMP").forEach { environment()[it] = t.path } } }
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .start()
         began = System.nanoTime()
         thread(isDaemon = true) {
             runCatching {
                 process.inputStream.bufferedReader().forEachLine { line ->
-                    val g = Got(System.nanoTime(), Wire.decodeFromString(ToWindow.serializer(), line))
+                    val g = Got(System.nanoTime(), messageOf(line))
                     got += g
                     queue += g
                     (g.m as? Ring)?.takeIf { it.q != null }?.let { ring -> hears(ring)?.let { heard(ring, it) } }
@@ -121,5 +122,9 @@ class LogicProcess(
 
     override fun close() {
         process.destroyForcibly().waitFor()
+    }
+
+    companion object {
+        val KIT = File(System.getProperty("sukrara.kit"))
     }
 }

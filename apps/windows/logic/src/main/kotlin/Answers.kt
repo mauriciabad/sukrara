@@ -53,11 +53,14 @@ class Answers(
 
             is SetSettings -> logic.given.put(m.settings)
 
-            is SignIn -> return libreLinkUp(m.kind) { connect(m.account, m.password).problem() }
+            is SignIn -> return libreLinkUp(m.kind) { connect(m.account.orEmpty(), m.password.orEmpty()).problem() }
 
             is Retry -> return libreLinkUp(m.kind) { recheck().problem() }
 
-            is Patient -> return libreLinkUp(m.kind) { choose(m.id).let { null } }
+            is Patient -> {
+                val id = m.id ?: return "unknown"
+                return libreLinkUp(m.kind) { choose(id).let { null } }
+            }
 
             is SignOut -> return libreLinkUp(m.kind) { signOut().let { null } }
 
@@ -68,7 +71,9 @@ class Answers(
 
             is Choose -> {
                 val kind = SourceKind.entries.firstOrNull { it.id == m.kind && it in Logic.KINDS } ?: return "unknown"
-                logic.choose(SourceSpec(Person.of(m.person) ?: return "unknown", kind), m.same)
+                val next = SourceSpec(Person.of(m.person) ?: return "unknown", kind)
+                if (m.same == null && logic.changes(next)) return "whose"
+                logic.choose(next, m.same == true)
             }
 
             // the sources are asked first, then the rules look

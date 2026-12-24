@@ -256,7 +256,7 @@ class Logic(
         )
     }
 
-    private val presenter = WindowPresenter(send, ::because) { clock.now().epochSecond }
+    val presenter = WindowPresenter(send, ::because) { clock.now().epochSecond }
     private val recent: Flow<List<Treatment>> =
         flow { emitAll(data.treatments.since(clock.now() - Duration.ofDays(2))) }.keptReading("treatments") { emptyList() }
 
@@ -297,6 +297,7 @@ class Logic(
         logEvent = { log("alerts", it) },
         elapsed = { moment.elapsedMs() / 1000 },
         locked = { true },
+        highCheckPresenter = presenter,
         asked = if (computer) SourceAsked(moment::slept, flow { emitAll(answeredAt) }) else null,
     )
 
@@ -338,6 +339,10 @@ class Logic(
         when {
             slot == DueRing.SENSOR_ENDED -> {
                 alerts.sensorEndedSeen()
+            }
+
+            slot == WindowPresenter.HIGH_CHECK -> {
+                alerts.highCheckSeen()
             }
 
             PumpAlertKind.fromWire(slot) != null -> {
@@ -412,12 +417,15 @@ class Logic(
             else -> null
         }
 
+    /** Another source than the one read now, whose history [choose] would delete unless it is the same person's. */
+    suspend fun changes(next: SourceSpec) = source.data.first().spec.let { it != null && it != next }
+
     /** Whose glucose and where from; another person's history goes first, asked about by the window that calls this. */
     suspend fun choose(
         next: SourceSpec,
         same: Boolean,
     ) {
-        if (!same && source.data.first().spec.let { it != null && it != next }) anotherPerson()
+        if (!same && changes(next)) anotherPerson()
         source.update { it.with(next, samePerson = same) }
         sourceChanges.emit(Unit)
     }

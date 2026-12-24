@@ -19,7 +19,7 @@ private const val OTHER_VERSION = 77
 
 /**
  * The process behind the windows. It talks over its input and output (Messages.kt) and ends with them: its parent gone, nothing is
- * left behind. `--test`: the messages are its clock and its world ([TestWorld]). `--relay <url>`, `--llu <http://host>`: servers of this
+ * left behind. `--test`: the messages are its clock and its world ([TestWorld]); `--test disk`: that world outlives the process. `--relay <url>`, `--llu <http://host>`: servers of this
  * machine instead of the real ones.
  */
 fun main(args: Array<String>) {
@@ -35,10 +35,11 @@ fun main(args: Array<String>) {
     Locale.setDefault(Locale.forLanguageTag(start.language))
     TimeZone.setDefault(TimeZone.getTimeZone(start.zone))
     val told = if ("--test" in args) ToldTime() else null
+    val dir = File(start.data)
     val logic =
         Logic(
             Setup(
-                dir = File(start.data),
+                dir = dir,
                 lock = if ("windows" in System.getProperty("os.name").lowercase()) KeyLock.Dpapi else KeyLock.None,
                 relays = arg("relay")?.let { RelayAccess.Local(listOf(it)) } ?: RelayAccess.Public,
                 lluServer = arg("llu")?.let { it.substringBefore("://") to it.substringAfter("://") },
@@ -57,16 +58,22 @@ fun main(args: Array<String>) {
     // the window's questions, one after the other; the start goes first
     val questions = Channel<Question>(Channel.UNLIMITED)
     logic.scope.launch {
+        val world = told?.let { TestWorld(logic, it, File(dir, "test-world.json").takeIf { "disk" in args }, pipe::send) }
         try {
-            if (told != null) logic.startTest() else begin(logic, pipe)
+            if (world != null) {
+                logic.startTest()
+                world.open()
+                States(logic, pipe::send).once()
+            } else {
+                begin(logic, pipe)
+            }
         } catch (e: Exception) {
             System.err.println("the start failed: ${e.javaClass.simpleName}")
             pipe.flush(500)
             exitProcess(1)
         }
         pipe.send(Ready)
-        if (told != null) {
-            val world = TestWorld(logic, told, pipe::send)
+        if (world != null) {
             for (question in questions) world.answer(question)
         } else {
             launch { logic.loop.run() }
@@ -119,6 +126,7 @@ private suspend fun begin(
         pipe.send(Beat(starting = what))
     }
     logic.start(::step)
+    logic.presenter.clearWhatEnded()
     logic.scope.launch { Damages(logic.data.corruption, pipe::send).tell() }
     val states = States(logic, pipe::send)
     states.once()

@@ -137,9 +137,11 @@ tasks.test {
     systemProperty("sukrara.contracts", file("../../../contracts").path)
     // the process under test (ProcessTimelinesTest) runs from the same classes
     systemProperty("sukrara.logic", sourceSets.main.get().runtimeClasspath.asPath)
-    // and as it ships (ProcessTest): the kit, on its own Java
-    dependsOn("kit", "runtimeImage")
-    systemProperty("sukrara.build", layout.buildDirectory.get().asFile.path)
+    // and as it ships (ProcessTest): the folder `logic`, on its own Java
+    dependsOn("kit")
+    systemProperty("sukrara.kit", layout.buildDirectory.dir("logic").get().asFile.path)
+    // the messages' examples: here, or in the windows' own branch until both are one
+    System.getenv("SUKRARA_MESSAGES")?.let { systemProperty("sukrara.messages", it) }
     maxHeapSize = "1500m"
     // the word's place in a widget of 160 x 40 hangs on the font's exact widths: Roboto of the machine isn't Android's
     filter { excludeTestsMatching("*RangeWordTest.a short value widget puts the word beside the arrow") }
@@ -150,47 +152,86 @@ tasks.test {
 
 application { mainClass = "app.mauri.sukrara.desktop.MainKt" }
 
-val slimNostr = tasks.register<Jar>("slimNostr") {
-    archiveFileName = "nostr-sdk-slim.jar"
-    val natives = mapOf("windows-x64" to "win32-x86-64", "windows-arm64" to "win32-aarch64", "linux-x64" to "linux-x86-64", "macos-arm64" to "darwin-aarch64")
-    from(provider { configurations.runtimeClasspath.get().filter { it.name.startsWith("nostr-sdk-jvm-") }.map { zipTree(it) } }) {
-        exclude { f -> Regex("^[^/]+/[^/]*nostr_sdk_ffi\\.[a-z]+$").matches(f.path) && !f.path.startsWith(natives.getValue(machine) + "/") }
+/** The jars that bring native libraries for every system: they ship without them, and those of [machine] apart. */
+val withNatives = listOf("nostr-sdk-jvm", "jna", "sqlite-bundled-jvm")
+
+fun isOf(
+    name: String,
+    jar: String,
+) = Regex("$name-[0-9].*").matches(jar)
+
+fun jarOf(name: String) = configurations.runtimeClasspath.map { all -> all.filter { isOf(name, it.name) } }
+
+val anyNative = Regex(".*\\.(dll|so|dylib|jnilib|a)$")
+val ownNative =
+    Regex(
+        mapOf(
+            "windows-x64" to ".*(win32-x86-64|windows_x64)/[^/]+\\.dll$",
+            "windows-arm64" to ".*(win32-aarch64|windows_arm64)/[^/]+\\.dll$",
+            "linux-x64" to ".*(linux-x86-64|linux_x64)/[^/]+\\.so$",
+            "linux-arm64" to ".*(linux-aarch64|linux_arm64)/[^/]+\\.so$",
+            "macos-arm64" to ".*(darwin-aarch64|osx_arm64)/[^/]+\\.(dylib|jnilib)$",
+        ).getValue(machine),
+    )
+val slimJars =
+    withNatives.map { name ->
+        tasks.register<Jar>("slim-$name") {
+            archiveFileName = "$name.jar"
+            destinationDirectory = layout.buildDirectory.dir("slim")
+            from(jarOf(name).map { jars -> jars.map { zipTree(it) } })
+            exclude { !it.isDirectory && anyNative.matches(it.relativePath.pathString) }
+            exclude("META-INF/MANIFEST.MF")
+            includeEmptyDirs = false
+        }
     }
-}
 
 /**
- * How the logic is started, in one place: `<runtime>/bin/java @java.args`, from the folder that has this file and `lib`. A small heap that
- * gives back what it doesn't use, and no optimizing compiler: it is idle nearly all the time.
+ * How the logic runs, wherever it is started: a small heap that gives back what it doesn't use, and no optimizing compiler, for it is idle
+ * nearly all the time. Its native libraries stand in its own folder, `native`, and are never unpacked to the temporary files, where
+ * something may delete them or a guard of the PC may stop them.
  */
-val javaArgs = tasks.register("javaArgs") {
-    val out = layout.buildDirectory.file("args/java.args")
-    outputs.file(out)
-    val args =
-        "-XX:+UseSerialGC -Xms16m -Xmx128m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -Xss512k -XX:ReservedCodeCacheSize=32m " +
-            "-XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -cp lib/* app.mauri.sukrara.desktop.MainKt"
-    inputs.property("args", args)
-    doLast { out.get().asFile.writeText(args.replace(' ', '\n') + "\n") }
-}
+val javaOptions =
+    "-XX:+UseSerialGC -Xms16m -Xmx128m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -Xss512k -XX:ReservedCodeCacheSize=32m " +
+        "-XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError -XX:-UsePerfData -Dfile.encoding=UTF-8 -Djava.library.path=native " +
+        "-Djna.library.path=native -Djna.boot.library.path=native -Djna.nounpack=true -Djna.nosys=true " +
+        "-Dandroidx.sqlite.driver.bundled.path=native"
 
-/** What the installer lays out, with [runtimeImage]: the jars (Nostr's without the other systems' natives). No words: facts cross. */
-val kit = tasks.register<Sync>("kit") {
-    into(layout.buildDirectory.dir("kit"))
-    from(javaArgs)
-    from(tasks.jar) { into("lib") }
-    from(configurations.runtimeClasspath) {
-        into("lib")
-        exclude("nostr-sdk-jvm-*.jar")
-    }
-    from(slimNostr) { into("lib") }
-}
+/** A Java of its own with only what the logic uses, its options inside: the folder `logic`, before the jars. */
 val runtimeImage = tasks.register<Exec>("runtimeImage") {
     val home = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath.asFile }
-    val out = layout.buildDirectory.dir("jre").get().asFile
+    val out = layout.buildDirectory.dir("logic").get().asFile
     doFirst { out.deleteRecursively() }
     commandLine(
         home.get().resolve("bin/jlink").path, "--output", out.path, "--strip-debug", "--no-header-files", "--no-man-pages", "--compress", "zip-6",
         "--add-modules", "java.base,java.desktop,java.logging,java.xml,java.naming,jdk.crypto.ec,jdk.unsupported",
+        "--add-options", javaOptions,
     )
+}
+
+tasks.jar {
+    archiveFileName = "logic.jar"
+    val beside =
+        configurations.runtimeClasspath.map { all ->
+            all.map { it.name }.filterNot { jar -> withNatives.any { isOf(it, jar) } } + withNatives.map { "$it.jar" }
+        }
+    doFirst { manifest.attributes("Main-Class" to "app.mauri.sukrara.desktop.MainKt", "Class-Path" to beside.get().joinToString(" ")) }
+}
+
+/** THE folder that stands beside Sukrara.exe, started in it with `bin/java -jar lib/logic.jar`. No words: facts cross. */
+val kit = tasks.register<Copy>("kit") {
+    dependsOn(runtimeImage)
+    into(layout.buildDirectory.dir("logic"))
+    from(tasks.jar) { into("lib") }
+    from(configurations.runtimeClasspath) {
+        into("lib")
+        exclude { f -> withNatives.any { isOf(it, f.name) } }
+    }
+    from(slimJars) { into("lib") }
+    from(withNatives.map { name -> jarOf(name).map { jars -> jars.map { zipTree(it) } } }) {
+        include { it.isDirectory || ownNative.matches(it.relativePath.pathString) }
+        eachFile { path = "native/$name" }
+        includeEmptyDirs = false
+    }
 }
 
 dependencies {

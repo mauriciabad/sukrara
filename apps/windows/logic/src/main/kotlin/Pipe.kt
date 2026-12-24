@@ -37,7 +37,7 @@ class Pipe(
     }
 
     fun send(message: ToWindow) {
-        val line = Wire.encodeToString(ToWindow.serializer(), message).encodeToByteArray() + '\n'.code.toByte()
+        val line = lineOf(message).encodeToByteArray() + '\n'.code.toByte()
         if (!waiting.offer(line)) stuck()
     }
 

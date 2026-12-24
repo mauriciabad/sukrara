@@ -72,6 +72,28 @@ class ProcessTest {
             println("QUIT: ${(System.nanoTime() - t) / 1_000_000} ms")
         }
 
+    /** The native libraries stand in the folder: nothing is unpacked to the temporary files (only on Windows can a test move those). */
+    @Test fun nothingIsUnpacked() {
+        val natives = File(LogicProcess.KIT, "native").list().orEmpty().map { it.lowercase() }
+        for (one in listOf("jnidispatch", "nostr_sdk_ffi", "sqlitejni")) assertTrue("no $one in $natives", natives.any { one in it })
+        val temporary = folder.newFolder("temporary")
+        LogicProcess(dir, "--relay", "ws://127.0.0.1:9", temporary = temporary).use { p ->
+            p.ready()
+            assertNull(p.ask { Choose(it, "theirs", "sukrara") })
+            p.await("beat") { it is Beat && it.ran != null }
+        }
+        assertEquals(emptyList<String>(), temporary.list().orEmpty().toList())
+    }
+
+    /** What the window can't tell by `alerts` to have ended while no logic ran is cleared before `ready`, and nothing else. */
+    @Test fun whatEndedMeanwhileIsCleared() =
+        LogicProcess(dir).use { p ->
+            val ready = p.ready()
+            val cleared = p.got.filter { it.at < ready.at }.mapNotNull { (it.m as? Clear)?.slot }
+            val pump = listOf("stopped", "blocked", "empty", "insulin_low", "battery_low", "automation", "bg").map { "pump_$it" }
+            assertEquals(pump + "sensor_ended" + "high_check", cleared)
+        }
+
     @Test fun anotherVersion() =
         LogicProcess(dir, version = VERSION + 1).use { p ->
             assertTrue(p.await("hello", 10) { true }.m is Hello)
@@ -136,12 +158,29 @@ class ProcessTest {
                 p.await("the ring after another kill", 90) { it is Ring && it.isLow() }
                 Thread.sleep(1_500) // heard, and saved
             }
-            theirs(server).use { p ->
+            staysQuiet(server)
+        }
+
+    /** After a start one that was heard before shows without a sound, and has nothing to answer. */
+    private fun staysQuiet(server: FakeLibreLinkUp) =
+        theirs(server).use { p ->
+            p.ready()
+            val ring = p.awaitOrNull(45) { it is Ring && it.isLow() }
+            assertNull("heard before, and rings again: ${ring?.m}", ring)
+            assertTrue(p.got.any { g -> (g.m as? Ring)?.let { it.kind == "low" && !it.sound && it.q == null } == true })
+        }
+
+    /** Windows' own sound counts as heard, also when Do Not Disturb kept it quiet: no second ring, not by a new start either. */
+    @Test fun windowsHeardIt() =
+        FakeLibreLinkUp().use { server ->
+            server.mgdl = 60
+            theirs(server) { Heard.WINDOWS }.use { p ->
                 p.ready()
-                val ring = p.awaitOrNull(45) { it is Ring && it.isLow() }
-                assertNull("heard before, and rings again: ${ring?.m}", ring)
-                assertTrue(p.got.any { it.m is Ring && (it.m as Ring).let { r -> r.kind == "low" && !r.sound } })
+                p.signIn()
+                p.await("ring", 90) { it is Ring && it.isLow() }
+                assertNull(p.awaitOrNull(70) { it is Ring && it.isLow() })
             }
+            staysQuiet(server)
         }
 
     /** The PC was said to sleep and never did, or nobody says that it woke: a low rings all the same. */

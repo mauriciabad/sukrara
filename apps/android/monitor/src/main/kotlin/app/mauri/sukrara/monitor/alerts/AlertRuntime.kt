@@ -731,7 +731,7 @@ class AlertRuntime(
     }
 
     /** A computer's source answered at [at] (null: another source, not yet): what it says of its sensor is now's. */
-    private suspend fun onAnswered(at: Long?) {
+    internal suspend fun onAnswered(at: Long?) {
         decided {
             answeredAt = at
             val told = sensor?.copy(saidAt = at ?: 0)

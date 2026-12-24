@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.monitor.alerts.AlertPresenter
 import app.mauri.sukrara.monitor.alerts.DueRing
+import app.mauri.sukrara.monitor.alerts.HighCheckPresenter
 import app.mauri.sukrara.monitor.alerts.Rang
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,7 +29,7 @@ class WindowPresenter(
     private val send: (ToWindow) -> Unit,
     private val because: (now: Long) -> Because?,
     private val now: () -> Long,
-) : AlertPresenter {
+) : AlertPresenter, HighCheckPresenter {
     private val questions = AtomicInteger()
 
     /** The rings waiting for their answer, by `q`; and the last one of each slot. */
@@ -82,7 +83,7 @@ class WindowPresenter(
         now: Long,
     ) {
         shown[group.wire] = kind.wire
-        unmuted(group.wire)
+        if (muted[group.wire] != side.wire) unmuted(group.wire)
         muted[group.wire] = side.wire
         send(Muted(side.wire, until))
     }
@@ -94,7 +95,7 @@ class WindowPresenter(
         cause: PumpAlarm,
         who: String?,
         silent: Boolean,
-    ) = ring(bare(kind.wire, kind.wire, silent, alarm = false, who))
+    ) = ring(bare(kind.wire, cause.kind.id, silent, alarm = false, who).copy(at = cause.t))
 
     override fun clearPump(kind: PumpAlertKind) = clear(kind.wire)
 
@@ -106,6 +107,17 @@ class WindowPresenter(
     ) = ring(bare(DueRing.SENSOR_ENDED, DueRing.SENSOR_ENDED, silent || alarm == null, alarm == true, who).copy(sure = sure))
 
     override fun clearSensorEnded() = clear(DueRing.SENSOR_ENDED)
+
+    override fun ask(silent: Boolean) = ring(bare(HIGH_CHECK, HIGH_CHECK, silent, alarm = false, who = null).copy(side = Side.HIGH.wire))
+
+    override fun clear() = clear(HIGH_CHECK)
+
+    /**
+     * After a start: the slots whose end the window can't tell by `alerts` (a pump's, *Sensor ended*, the checklist) and that aren't
+     * up. What the process before this one showed there is over.
+     */
+    fun clearWhatEnded() =
+        (PumpAlertKind.entries.map { it.wire } + DueRing.SENSOR_ENDED + HIGH_CHECK).filterNot(shown::containsKey).forEach { send(Clear(it)) }
 
     /** One time limit for all of a moment's rings: while they wait, the rules do nothing else. */
     override suspend fun prove(due: List<DueRing>): List<Rang> {
@@ -140,6 +152,8 @@ class WindowPresenter(
         unmuted(r.slot)
         if (!r.sound) return send(r)
         val q = questions.incrementAndGet()
+        // the rules wait for no answer to the checklist: it is asked, and that is all
+        if (r.slot == HIGH_CHECK) return send(r.copy(q = q))
         waiting[q] = CompletableDeferred()
         asked.put(r.slot, q)?.let(waiting::remove)
         send(r.copy(q = q))
@@ -188,6 +202,9 @@ class WindowPresenter(
 
     companion object {
         const val ANSWER_MS = 3_000L
+
+        /** The unexplained-high checklist (SPEC §9). */
+        const val HIGH_CHECK = "high_check"
 
         fun valueOf(r: AlertReading) = Value(r.t, r.mgdl, flagOf(r.mgdl), r.rate, r.arrowBand, null)
 
