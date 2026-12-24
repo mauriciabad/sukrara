@@ -229,6 +229,13 @@ class SettingsPagesTest {
             "lock.hideNotification",
             "lock.background",
             "lock.appearance",
+            // Settings › Android Auto, not built yet (#366)
+            "car.on",
+            "car.look",
+            "car.size",
+            "car.axisLabels",
+            "car.metrics",
+            "car.ownCard",
             // mirrored since sharing format 5, their pages come with #315 step 4
             "graph.iob",
             "pump.line",

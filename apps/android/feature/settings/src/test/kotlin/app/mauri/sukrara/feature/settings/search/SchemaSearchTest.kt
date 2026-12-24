@@ -213,6 +213,12 @@ class SchemaSearchTest {
             "sharing.nostrInterval" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.bleFollowers" to "Settings › Sharing (another feature's page): found as that page",
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
+            "car.on" to NO_CAR_PAGE,
+            "car.look" to NO_CAR_PAGE,
+            "car.size" to NO_CAR_PAGE,
+            "car.axisLabels" to NO_CAR_PAGE,
+            "car.metrics" to NO_CAR_PAGE,
+            "car.ownCard" to NO_CAR_PAGE,
         )
 
     /** The pages a schema `section` may be on (the section of the start page row the page is under). */
@@ -292,3 +298,5 @@ class SchemaSearchTest {
         assertTrue(keywordsOf(SettingsRoute.ImportExport) == R.string.st_files_keywords)
     }
 }
+
+private const val NO_CAR_PAGE = "Settings › Android Auto isn't built yet (#366)"
