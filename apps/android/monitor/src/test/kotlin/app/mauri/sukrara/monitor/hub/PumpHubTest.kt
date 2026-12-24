@@ -21,16 +21,19 @@ import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.pump.PumpStatus
 import app.mauri.sukrara.core.model.pump.PumpStore
 import app.mauri.sukrara.core.model.pump.PumpUpdate
+import app.mauri.sukrara.core.model.pump.WhosePump
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.FakePumpStore
 import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.TestDispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -499,6 +502,47 @@ class PumpHubTest {
             assertEquals(emptyList<IobPoint>(), hub.state.value.iob)
             assertEquals(listOf("medtrum", "nightscout:0000000b"), hub.state.value.withheld)
         }
+
+    /**
+     * What was just saved ([hidden]) reaches the hub a moment later, and the pump speaks meanwhile: once [then] has emptied
+     * its rows nothing of it is stored again.
+     */
+    private fun hiddenPumpLeavesNothing(
+        shown: PumpGlucose,
+        hidden: PumpGlucose,
+        then: suspend PumpHubImpl.() -> Unit,
+    ) = runTest {
+        val saved = MutableStateFlow<PumpGlucose?>(shown)
+        val hub = hub(saved.onEach { delay(50) }, emptySet())
+        val store = FakePumpStore()
+        hub.open(store)
+        val phone = pump("omnipod5", PumpRank.PhoneApp)
+        backgroundScope.launch { hub.attach(phone) }
+        advanceTimeBy(100)
+        phone.emitted.emit(status(3.2))
+        runCurrent()
+        assertEquals(3.2, shownUnits(hub))
+
+        saved.value = hidden
+        val done = backgroundScope.launch { hub.then() }
+        runCurrent()
+        phone.emitted.emit(status(3.1))
+        advanceTimeBy(1_000)
+        assertTrue(done.isCompleted)
+        assertNull(shownUnits(hub))
+        assertNull(store.rows("omnipod5"))
+        assertEquals(emptyList<PumpSourceInfo>(), store.attached())
+    }
+
+    @Test
+    fun aPumpSaidToBeSomeoneElsesLeavesNothing() =
+        hiddenPumpLeavesNothing(
+            childs.copy(shown = "a", answers = mapOf("omnipod5" to WhosePump("a", same = true))),
+            childs.copy(shown = "a", answers = mapOf("omnipod5" to WhosePump("a", same = false))),
+        ) { restart("omnipod5") }
+
+    @Test
+    fun theOneBeforesPumpLeavesNothingWithAnotherPerson() = hiddenPumpLeavesNothing(mine, childs) { forget() }
 
     /** No source yet, or none any more (a follow just left): nobody's glucose, so no pump. */
     @Test

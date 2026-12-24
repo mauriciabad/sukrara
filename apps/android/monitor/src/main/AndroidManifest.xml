@@ -26,6 +26,8 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <queries>
         <package android:name="com.google.android.calendar" />
+        <!-- Android Auto, which silences alerts: it tells any app whether the phone is connected (alerts/AndroidRingPhone) -->
+        <package android:name="com.google.android.projection.gearhead" />
         <!-- Read glucose aloud (readaloud/ReadAloud): the phone's text-to-speech engine -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
@@ -38,6 +40,8 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- An alert that Android didn't sound: the phone stays awake for the seconds until Sukrara has (alerts/RingProof) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Lists Sukrara under Do Not Disturb access, so the person can let the alarm-level channels override a mode that
          silences alarms (setBypassDnd only takes effect with that access; readiness/AndroidAlertReadiness). -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />

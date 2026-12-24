@@ -8,6 +8,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
@@ -31,6 +32,7 @@ import app.mauri.sukrara.monitor.AlertsHost
 import app.mauri.sukrara.monitor.BootReceiver
 import app.mauri.sukrara.monitor.MonitorHost
 import app.mauri.sukrara.monitor.MonitorModule
+import app.mauri.sukrara.monitor.MonitorReceiver
 import app.mauri.sukrara.monitor.R
 import app.mauri.sukrara.monitor.alerts.AlertRecord
 import app.mauri.sukrara.monitor.alerts.AlertsModule
@@ -56,7 +58,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -304,7 +305,19 @@ class WorkGoesOnTest {
             host.hangs = true
             BootReceiver().onReceive(host, Intent(Intent.ACTION_BOOT_COMPLETED))
             val alarms = shadowOf(host.getSystemService(AlarmManager::class.java))
-            withTimeout(8_000) { while (alarms.scheduledAlarms.isEmpty()) delay(50) }
-            assertNotNull(alarms.scheduledAlarms.first())
+
+            // not just any: the alert check beside it sets one too, and takes it back when it is done
+            fun healthCheck() =
+                alarms.scheduledAlarms.firstOrNull { a ->
+                    a.operation?.let { shadowOf(it).savedIntent.action } == MonitorReceiver.ACTION_HEALTH_CHECK
+                }
+            var alarm = healthCheck()
+            withTimeout(8_000) {
+                while (alarm == null) {
+                    delay(50)
+                    alarm = healthCheck()
+                }
+            }
+            assertEquals(15.0, (alarm!!.triggerAtMs - SystemClock.elapsedRealtime()) / 60_000.0, 0.5)
         }
 }

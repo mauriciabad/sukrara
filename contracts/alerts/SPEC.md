@@ -68,8 +68,52 @@ another Sukrara. Two rules of its own follow, not in the scenarios, whose sensor
 keep back with it: a repeat, a treatment or mute window, Mute all, the last reading's age and the source's start stay
 as far away as they were, measured exactly on a clock that never jumps (Android `elapsedRealtime`, Mac
 `CLOCK_MONOTONIC`; the first input after a restart has none, so what was due comes at most one input later). A reading
-dated after now counts as taken now. A clock set forward needs nothing: what came due alerts at once (scenarios
+dated after now counts as taken now. A clock set forward moves none of these: what came due alerts at once (scenarios
 `other.txt`).
+
+**Insulin and carbs when the clock changes** (#359). The log keeps its times, and so does everything shown, shared and
+exported. The rules (the quiet windows and the headline of §2, an answer to a very low of §4, the checklist of §9) count each
+dose as old as it is: **a change of the clock, back or ahead, moves a dose with it**, by exactly the change (seen on the
+monotonic clock). So while Sukrara runs, one that comes as it is logged keeps its real age through any number of changes,
+whoever logged it and on whichever device, also when the clock is ahead for some minutes and right again, or was ahead or
+behind when it was logged. The start of an episode, a quiet the person lifted and the wait of §4 move with the doses.
+
+Where the age isn't sure it has two answers, and then **insulin counts as the younger, carbs as the older**: the mistakes to avoid
+are *Take insulin* on top of a dose just taken, and a low kept quiet. The cost is on the other side: a high can come later, a low
+earlier.
+
+**Insulin whose age nobody knows quiets the highs as a dose just taken does**: every high alert (high, very high, extremely high,
+rising fast) for the window set for insulin (`muteAfterInsulin`, §2: 60 min unless changed), once.
+
+- *Set back while Sukrara wasn't running* (nobody knows by how much): insulin from before counts as if no time had passed, carbs
+  from before quiet nothing.
+- *Dated more than 5 min after now* when it comes (CareLink's, Nightscout's or another device's, on a device whose clock is
+  behind; a meal planned ahead in another app): insulin counts from when it came, and not again when the clock gets there; carbs
+  quiet nothing. Up to 5 min, what two clocks differ by, a dose counts from its time on.
+- *Put forward again*, by as much as the clock is known to have been behind: the insulin of these two goes by the log. The carbs
+  never quiet anything: the clock may only be nearer to right.
+- *Dated more than 2 min from when it came* (a pump's by CareLink, one typed in later, a follower's first log), *or Sukrara wasn't
+  running for more than 5 min since*: its time may be another clock's, which this one agrees with once it is put right. Set back
+  by no more than that, insulin counts by the log if that isn't ahead; put forward, carbs count by the log. Put forward while
+  Sukrara wasn't running, by as much as the clock was behind: insulin by the log too.
+
+What no device can tell (limits):
+- *Every high alert, extremely high too, can stay quiet too long*, up to the window set for insulin: insulin from before the phone
+  was off for long and started with a slow clock; a clock behind that was then put only partly right; insulin that came late
+  (above) with a right clock set back by no more than that; a restart over 5 min with the clock still behind; *Alert me anyway*
+  pressed before a restart over 5 min and a clock then set back by less; insulin deleted (Android) with the date then put a day or
+  more ahead; insulin of about this time of day with the date set back by two days or more.
+- *Insulin can look older than it is*, so a high rings early: the clock jumped ahead while Sukrara wasn't running (it looks like
+  time passing, until it is right again); a dose with a time of its own that comes while the clock is ahead, until it is right;
+  one logged on a clock behind that was put right while Sukrara wasn't running; a wearer's clock that is behind, on a follower
+  with its own rules.
+- *A low can be quiet for carbs eaten earlier*, up to the carbs' window: a phone that was off and starts with a clock that is
+  slow, but later than when it went off; carbs with a time of their own that come as late as this clock is behind (within 2 min),
+  so that they look just eaten; a follower that was offline and gets carbs stamped by a wearer's clock that was ahead when their
+  time has come; on Android the date set back by two days or more: the log is asked for the last 25 h by the new clock and brings
+  the entries of that day, so carbs from about this time of day look just eaten.
+- *Up to a minute* a change is taken for a correction, and a new dose at the very second of one from before the change is taken
+  for that one.
 
 **Past the sensor's end** (#343). A sensor can go on sending after its end (a Libre 3 Plus for minutes, a Dexcom for 12 hours,
 one with a wrong length for a day) and stop at any moment. Those readings are real, so every other alert goes on as before.
@@ -232,7 +276,10 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     full-screen intent only for a notification it adds (Android 16 QPR2 never for an update, measured), and the glucose
     notification is always there, so an alarm-level ring that may open full screen is the alert's own notification
     (its channel, sound, buttons, full-screen intent) for the 10 s, while the glucose notification shows the alert
-    silently and carries it on once that one goes; a Mute, a clear or a swipe of either takes it at once. **The swipe**
+    silently and carries it on once that one goes; a Mute, a clear or a swipe of either takes it at once. What opens is the
+    alarm's own page over the lock screen, never the app (#368, docs/FEATURES.md "An alarm over the lock screen"): it shows
+    and answers what is up and changes no ring; opening or closing it is no answer (§4), muting or logging on it is. While it
+    is in front an alarm-level ring, its own notification on the kind's channel as ever, doesn't come down over it. **The swipe**
     answers the alert (§4) and hides it until its next ring: the glucose notification comes back at once on the silent
     channel without it (a re-post on the alert's channel would ring again). Two groups at once: the ring that is due is
     shown and takes the channel, the other is a line ("Also: Falling fast") and rings through the same notification on
@@ -691,6 +738,11 @@ alert" labels.
   very low first fired. Not an answer: a
   Mute or Mute all set before it (nobody heard this alert, so it escalates all the same). The wait counts from the
   first very-low firing of the stretch (what the followers got, §2), checked on the timer.
+- **Opening the app is something a person does** (#372; wherever this document says that it answers): the icon, a tap on a
+  notification, a widget, a tile or a link; or, when Sukrara comes to the front without one (the recent apps, an unlock), the first touch
+  in it, a key or a click of TalkBack or a switch included. Coming to the front by itself answers nothing, neither the sound nor
+  the followers' wait: an alarm or a charger that lights the screen of a phone without a screen lock, the alarm's page that opens
+  or closes over the app, the phone turned or unfolded, the app restored, a sensor the phone lies against. In doubt it rings on.
 - **Answered after the escalation**: the wearer sends `answered` with the escalated `id`; followers show that very low
   again without the escalation and without sound ("follower answered very_low").
 - It ends with the very low: the wearer's `clear` of it, or a less severe kind (the stretch is over). One escalation
@@ -747,8 +799,9 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   `sensor ended` (the sensor reaches its end now; readings stop), `sensor started` (a new sensor starts now, 60 min
   warm-up; readings stay off until `sensor on`), `sensor warming` (the source says now that a sensor warms up, not until when,
   §1 "A warm-up without its end"; readings stay off until `sensor on`), `source started` (the reading source starts now: no data counts from
-  it, §1), `clock back <length>` (the wearer's clock is set back: from then on it gets the scenario's time minus the
-  length and stamps readings and treatments with it, and it is ticked at once, as the system's clock-change notice
+  it, §1), `clock back <length>` / `clock forward <length>` (the wearer's clock is changed: from then on it gets the
+  scenario's time minus / plus the length and stamps readings and treatments with it, and it is ticked at once, as the
+  system's clock-change notice
   does; expectations stay on the scenario's minutes, which are also the monotonic clock the driver passes),
   `carbs <g>`, `insulin <u>` (rapid, logged now), `pump <u> <source> [<field>=<value> …]` (an insulin record from a
   pump or a loop, in the source's own marks, `_` for a space: `pump 0.6 carelink activationType=AUTOCORRECTION`,
@@ -870,6 +923,10 @@ The wearer's own phone never rings them again (her pump and its app do).
   sound. No repeats: the pump repeats its own alarm, and the notice stays on screen until the alarm ends. An alarm
   that began long ago and is still open when the follower first hears of it (a reconnect, a new follower) rings: insulin
   still isn't going in.
+- **A ring that the phone couldn't sound** (Android, #372) isn't that one ring yet: it is tried again every minute while the pump data is
+  fresh, and for 15 min from its first ring also when the data turned old meanwhile (it was true when it rang, and a wearer out of reach
+  is when a follower needs it), until it sounds, the alarm ends, or the person swipes it away or opens the app. After that old data holds
+  it, also after a restart; fresh data that still has the alarm rings it as it arrives.
 - **The same alarm never rings twice**: an alarm is its pump kind and start `t`; the same alarm in every event, after
   a restart or a reconnect stays as it is. A new alarm of the kind after the earlier ones ended (none of the alarms that
   rang is still open) rings again, also when the follower never saw the end. Another cause of a kind already up (an
@@ -878,7 +935,8 @@ The wearer's own phone never rings them again (her pump and its app do).
   off, turning the alerts off, the wearer's pump going away (`{"v":5,"type":"pump"}`), and this device no longer
   following that person (*Stop following*, another person).
 - **Old pump data never rings and never clears.** While the pump data is old (the card strikes it), nothing changes:
-  an alarm first seen in old data doesn't ring (it rings once fresh data still has it), and one that is up stays up
+  an alarm first seen in old data doesn't ring (it rings once fresh data still has it), one that rang in fresh data is only tried
+  again as above, and one that is up stays up
   as it was, without sound, however long the data stays old. The safe side: insulin may still not be going in, and a
   notice that went away would read as fixed. The card says the data's age, and the follower's own no data says when
   nothing arrives at all. Fresh data decides: the alarm still open, nothing new; ended, it goes.
@@ -959,6 +1017,8 @@ Scenarios `sensor-ended.txt`.
     be right behind them: while the notice is up, each newer one gives the readings their 15 min again before it rings;
   - **after an hour** the end is disproved (§1): no data's own rules count from there, so the rings have a limit. A new sensor that
     nobody logged, with a reading every 18 min for 12 h: three rings, then no data 20 min after the last reading.
+- **A ring that the phone couldn't sound** (Android, #372) is tried again every minute for 15 min from it, the age at which a reading ends
+  its alert (§1), until it sounds, the notice goes, or the person swipes it away or opens the app. Then the notice stays without sound.
 - **Whose end.** The sensor is known by its id or, without one, its end. Another sensor, seen running, starts anew. A device that has
   read nothing of that sensor says it at most 12 h after it ended, so who follows since today hears nothing of last week's. One
   that has read it says it whenever it learns of the end: a Mac can sleep through it for days, a phone can be off or have ended the

@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
  * [OpenedFile], Import history imports it).
  */
 class MainActivity :
-    ComponentActivity(),
+    OpenedByPersonActivity(),
     ReaderModeHost {
     /** THE owner of this activity's reader mode: insulin pens on any page, a sensor alone on the new-sensor page. */
     override val readerMode = ReaderMode.of(this)
@@ -75,6 +75,7 @@ class MainActivity :
     private var openAbout by mutableStateOf(false)
     private var openPump by mutableStateOf(false)
     private var openSet by mutableStateOf(false)
+    private var openGlucose by mutableStateOf(false)
 
     /** Settings or Help and feedback, asked for from outside (the icon's shortcut, App info), until it is open. */
     private var openSettings by mutableStateOf<SettingsRoute?>(null)
@@ -95,6 +96,7 @@ class MainActivity :
             openAbout = intent?.action == NavTargets.ACTION_ABOUT_PAGE
             openPump = intent?.action == NavTargets.ACTION_PUMP_PAGE
             openSet = intent?.action == NavTargets.ACTION_INFUSION_SET
+            openGlucose = intent?.action == NavTargets.ACTION_GLUCOSE
             openSettings = settingsPage(intent)
             openFile = OpenedFile.of(this, intent)
             updateSukrara(intent)
@@ -130,6 +132,8 @@ class MainActivity :
                         onPumpShow = { openPump = false },
                         openSet = openSet,
                         onSetShow = { openSet = false },
+                        openGlucose = openGlucose,
+                        onGlucoseShow = { openGlucose = false },
                         openFile = openFile,
                         onFileShow = { openFile = null },
                     )
@@ -149,6 +153,7 @@ class MainActivity :
         if (intent.action == NavTargets.ACTION_ABOUT_PAGE) openAbout = true
         if (intent.action == NavTargets.ACTION_PUMP_PAGE) openPump = true
         if (intent.action == NavTargets.ACTION_INFUSION_SET) openSet = true
+        if (intent.action == NavTargets.ACTION_GLUCOSE) openGlucose = true
         settingsPage(intent)?.let { openSettings = it }
         OpenedFile.of(this, intent)?.let { openFile = it }
         updateSukrara(intent)
@@ -231,8 +236,14 @@ class MainActivity :
         // opening the app is an allowed foreground-service start: (re)start monitoring if something is set up; not
         // once the app has gone to the background again (Android would refuse and "Monitoring stopped" would show)
         onceOnScreen({ graph.ready.await() }) { graph.startMonitoring(StartReason.App) }
-        // opening the app while a very low rings is an answer on this phone: the followers' escalation is withdrawn (#39)
-        lifecycleScope.launch { graph.alerts.runtime.acknowledge() }
+    }
+
+    /**
+     * An answer to what is up on this phone: its sound stops, and the followers aren't told that a very low has none (#39). It
+     * waits for the alerts' turn also when the phone is turned meanwhile: the screen made again doesn't answer a second time.
+     */
+    override fun opened() {
+        graph.scope.launch { graph.alerts.runtime.acknowledge() }
     }
 }
 

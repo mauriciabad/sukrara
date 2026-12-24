@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.cardInfo
+import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -116,7 +117,10 @@ class SensorEndNotifier(
         if (sensor is SensorState.Active && info == null && saved.known && !saved.parked && saved.id.isEmpty()) {
             return@withLock forget(saved)
         }
-        val before = heard(saved, sensor, latestS, now)
+        // one well ahead of the clock is from before the clock was put back, and its source keeps saying it (#358): it is no news,
+        // now or when the clock is right again. The hub leaves such readings out by the same limit
+        val latest = latestS?.takeIf { it <= now + GlucoseHubImpl.FUTURE_TOLERANCE.seconds }
+        val before = heard(saved, sensor, latest, now)
         val mem =
             when {
                 info != null -> {
@@ -141,7 +145,7 @@ class SensorEndNotifier(
             }
         // a new sensor: the old one's notices go
         if (before.known && (mem.start != before.start || mem.id != before.id)) SensorNotice.entries.forEach(presenter::cancel)
-        val newest = latestS?.takeIf { it >= mem.start }
+        val newest = latest?.takeIf { it >= mem.start }
         // its source has just started: the readings get as long as the hub gives them, never *Sensor ended* before
         val wait = (sensor as? SensorState.PastEnd)?.sourceStart?.let { it.epochSecond + SensorEndPlan.BACK_WAIT } ?: 0
         // also for a sensor just met (a source chosen now): one already past its end may still send

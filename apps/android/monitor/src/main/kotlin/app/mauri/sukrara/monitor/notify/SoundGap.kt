@@ -23,6 +23,8 @@ import android.os.SystemClock
  * most [GAP_MS]): a short delay instead of a silent alert. Among themselves alerts never wait: the runtime's ring order
  * decides (AlertRingOrder).
  *
+ * No post runs under the lock: one that never returns, because Android hangs, would hold the next alert back for good (#367).
+ *
  * [clock] is monotonic (`SystemClock.elapsedRealtime`); [later] runs a post after a delay.
  */
 class SoundGap(
@@ -44,37 +46,45 @@ class SoundGap(
     }
 
     /** Runs [post] now when it makes no sound, else after the gap (see the class). */
-    @Synchronized
     fun submit(
         id: Int,
         sounds: Boolean,
         post: () -> Unit,
     ) {
         if (!sounds) {
-            waiting.remove(id)
+            cancel(id)
             post()
             return
         }
         val token = Any()
-        waiting[id] = token
+        synchronized(this) { waiting[id] = token }
         schedule(id, token, GAP_MS, post)
     }
 
     /** Runs [post] now, for a notification that can't wait; one that [sounds] holds the next alert back ([alertWaitMs]). */
-    @Synchronized
     fun postNow(
         id: Int,
         sounds: Boolean,
         post: () -> Unit,
     ) {
-        waiting.remove(id)
+        cancel(id)
+        if (sounds) infoSounds()
         post()
-        if (sounds) lastInfoAt = clock()
+        if (sounds) infoSounds()
+    }
+
+    /** Before the post, for an alert decided meanwhile, and after it: that is when it sounds. */
+    @Synchronized
+    private fun infoSounds() {
+        lastInfoAt = clock()
     }
 
     /** How long an alert about to ring waits so the info sound just before it can't mute it (0 = none). */
     @Synchronized
-    fun alertWaitMs(): Long = (lastInfoAt + GAP_MS - clock()).coerceIn(0, GAP_MS)
+    fun alertWaitMs(): Long = restOfGap(lastInfoAt)
+
+    /** What is left of the gap after a sound at [at]; never longer than the gap, and none after one that lies ahead of [clock]. */
+    private fun restOfGap(at: Long): Long = (clock() - at).let { ago -> if (ago in 0 until GAP_MS) GAP_MS - ago else 0 }
 
     /** The notification [id] was cancelled: a post still waiting for it never lands. */
     @Synchronized
@@ -89,21 +99,23 @@ class SoundGap(
         post: () -> Unit,
     ) = later(delayMs) { flush(id, token, post) }
 
-    @Synchronized
     private fun flush(
         id: Int,
         token: Any,
         post: () -> Unit,
     ) {
-        if (waiting[id] !== token) return
-        val wait = lastAlertAt + GAP_MS - clock()
+        val wait =
+            synchronized(this) {
+                if (waiting[id] !== token) return
+                restOfGap(lastAlertAt).also { if (it == 0L) waiting.remove(id) }
+            }
         if (wait > 0) {
             schedule(id, token, wait, post)
             return
         }
-        waiting.remove(id)
+        infoSounds()
         post()
-        lastInfoAt = clock()
+        infoSounds()
     }
 
     companion object {

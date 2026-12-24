@@ -186,6 +186,220 @@ import Testing
         }
     }
 
+    // MARK: insulin and carbs keep their age (#359; the timelines: contracts/alerts/scenarios/other.txt)
+
+    private func dose(_ k: TreatmentKind, _ m: Int) -> AlertTreatment { AlertTreatment(kind: k, at: at(m)) }
+
+    private func glucose(_ mgdl: Double, _ m: Int) -> AlertInput { .reading(GlucoseSample(at: at(m), mgdl: mgdl)) }
+
+    /// Sukrara was closed and the clock set back meanwhile; the log comes after the launch. The carbs from before quiet no low,
+    /// not when the clock gets to their time or is put right either. The insulin counts as if no time had passed, so nobody is told
+    /// to take more on top of it, and by the log again once the clock is right.
+    @Test func carbsFromBeforeALaunchNeverQuietALow() throws {
+        let log = [dose(.carbs, -40), dose(.carbs, -2), dose(.rapidInsulin, -20)]
+        func opened() throws -> AlertEngine {
+            var e = AlertEngine(context: AlertContext())
+            _ = e.handle(.treatments(log), at: at(0), monotonic: 100)
+            let saved = try #require(AlertEngine.Snapshot.decode(e.snapshot.encoded()))
+            var (again, _) = AlertEngine.restore(saved, context: AlertContext(), at: at(-30))
+            _ = again.handle(.treatments(log), at: at(-29), monotonic: 10)
+            return again
+        }
+        for m in [-28, -1] {
+            var e = try opened()
+            let mono = TimeInterval(10 + (m + 29) * 60)
+            #expect(kinds(e.handle(glucose(65, m), at: at(m), monotonic: mono)) == ["fire low"], "at \(m)")
+        }
+        var e = try opened()
+        #expect(e.doses == [dose(.rapidInsulin, -50)])
+        _ = e.handle(.tick, at: at(-20), monotonic: 10)  // only nearer to right
+        #expect(e.doses == [dose(.rapidInsulin, -41)])
+        _ = e.handle(.tick, at: at(5), monotonic: 70)
+        #expect(e.doses == [dose(.rapidInsulin, -20)])
+        #expect(kinds(e.handle(glucose(65, 5), at: at(5), monotonic: 70)) == ["fire low"])
+    }
+
+    /// Doses that come with a time more than 5 min after this Mac's: nobody knows how old they are. The insulin counts from when
+    /// it came, and not once more when the clock gets to its time; put right it counts by the log. The carbs quiet nothing.
+    @Test func dosesDatedAheadCountAsTheSaferAge() {
+        func told() -> AlertEngine {
+            var e = AlertEngine(context: AlertContext())
+            _ = e.handle(.treatments([dose(.carbs, 60), dose(.rapidInsulin, 60)]), at: at(0), monotonic: 100)
+            return e
+        }
+        for (mgdl, kind) in [(65.0, "fire low"), (200.0, "fire high")] {
+            var e = told()
+            #expect(kinds(e.handle(glucose(mgdl, 61), at: at(61), monotonic: 100 + 61 * 60)) == [kind])
+        }
+        var e = told()
+        #expect(e.doses == [dose(.rapidInsulin, 0)])
+        _ = e.handle(.tick, at: at(62), monotonic: 100 + 2 * 60)
+        #expect(e.doses == [dose(.rapidInsulin, 60)])
+        #expect(kinds(e.handle(glucose(200, 62), at: at(62), monotonic: 100 + 2 * 60)).isEmpty)
+        // some minutes ahead, as two devices' clocks are: they count from then on
+        e = AlertEngine(context: AlertContext())
+        _ = e.handle(.treatments([dose(.carbs, 4)]), at: at(0), monotonic: 100)
+        #expect(kinds(e.handle(glucose(65, 5), at: at(5), monotonic: 100 + 5 * 60)).isEmpty)
+    }
+
+    /// A Mac that starts to follow gets the log of before. Its clock was an hour ahead and is put right: the insulin counts by the
+    /// log. Its right clock is set back: no low is quiet for carbs from 70 minutes ago.
+    @Test func theMacsClockAndTheWearersDoses() {
+        func engine(_ now: Int, _ log: [AlertTreatment]) -> AlertEngine {
+            var e = AlertEngine(context: AlertContext())
+            _ = e.handle(.treatments(log), at: at(now), monotonic: 100)
+            return e
+        }
+        var ahead = engine(60, [dose(.rapidInsulin, -10)])
+        #expect(kinds(ahead.handle(glucose(200, 0), at: at(0), monotonic: 100)).isEmpty)
+        let log = [dose(.carbs, -70), dose(.rapidInsulin, -10)]
+        var set = engine(0, log)
+        #expect(kinds(set.handle(glucose(65, 0), at: at(-60), monotonic: 100)) == ["fire low"])
+        _ = set.handle(.tick, at: at(1), monotonic: 160)
+        #expect(set.doses == log)
+    }
+
+    /// Whose log it is changes nothing: a dose that comes as it is logged keeps its age, back and ahead, also with the date a
+    /// month off.
+    @Test func aDoseKeepsItsAgeWhateverTheClockDoes() {
+        var e = AlertEngine(context: AlertContext())
+        let log = [dose(.carbs, 0), dose(.rapidInsulin, 0)]
+        _ = e.handle(.treatments(log), at: at(0), monotonic: 100)
+        for (i, off) in [-60, 0, 60, 0, 43200, -43200, 0].enumerated() {
+            let m = i + 1
+            _ = e.handle(.treatments(log), at: at(m + off), monotonic: TimeInterval(100 + m * 60))
+            #expect(e.doses == [dose(.carbs, off), dose(.rapidInsulin, off)], "the clock \(off) min off")
+        }
+    }
+
+    /// The date set back by a day, minutes after the time of yesterday's dinner: neither its carbs nor its insulin pass for just
+    /// taken, also when the log changed since they are a day old. Nor do carbs of the days before, in a log that is new here.
+    @Test func theDateSetBackMakesNoOldDoseNew() {
+        let day = 1440
+        let log = [dose(.carbs, 0), dose(.rapidInsulin, 0)]
+        for changed in [false, true] {
+            for (mgdl, kind) in [(65.0, "fire low"), (200.0, "fire high")] {
+                var e = AlertEngine(context: AlertContext())
+                _ = e.handle(.treatments(log), at: at(0), monotonic: 100)
+                let mono = TimeInterval(100 + (day + 5) * 60)
+                _ = e.handle(changed ? .treatments(log) : .tick, at: at(day + 5), monotonic: mono)
+                let rang = kinds(e.handle(glucose(mgdl, 6), at: at(6), monotonic: mono + 60))
+                #expect(rang == [kind], "changed: \(changed)")
+            }
+        }
+        for days in 1...3 {
+            var e = AlertEngine(context: AlertContext())
+            _ = e.handle(.treatments([dose(.carbs, -10 * day)] + log), at: at(days * day + 5), monotonic: 100)
+            #expect(kinds(e.handle(glucose(65, 6), at: at(6), monotonic: 160)) == ["fire low"], "\(days) days")
+            // and what is old by both clocks isn't kept
+            #expect(e.snapshot.doses?.count == log.count)
+        }
+    }
+
+    /// Doses that come some minutes after their time (a pump's, by CareLink; one typed in later) may be from another clock: when
+    /// it changes, insulin counts as the younger of the two answers and carbs as the older.
+    @Test func aDoseThatComesLateCountsAsTheSaferAge() {
+        let log = [dose(.carbs, -10), dose(.rapidInsulin, -10)]
+        func told(_ now: Int) -> AlertEngine {
+            var e = AlertEngine(context: AlertContext())
+            _ = e.handle(.treatments(log), at: at(now), monotonic: 100)
+            return e
+        }
+        // the clock was an hour ahead and is put right: the insulin is 10 minutes old and not 70
+        var e = told(60)
+        _ = e.handle(.tick, at: at(1), monotonic: 160)
+        #expect(e.doses == [dose(.carbs, -70), dose(.rapidInsulin, -10)])
+        // and never from the future: its hour doesn't come again
+        _ = e.handle(.tick, at: at(-58), monotonic: 220)
+        #expect(e.doses.allSatisfy { $0.at <= at(-58) })
+        // the clock was right and jumps an hour ahead
+        e = told(0)
+        _ = e.handle(.tick, at: at(61), monotonic: 160)
+        #expect(e.doses == [dose(.carbs, -10), dose(.rapidInsulin, 50)])
+        // carbs dated 4 minutes from now, before or after, may be from another clock too; within 2 minutes they came as logged
+        for (apart, moved) in [(-4, 0), (4, 0), (-2, 60)] {
+            e = AlertEngine(context: AlertContext())
+            _ = e.handle(.treatments([dose(.carbs, apart)]), at: at(0), monotonic: 100)
+            _ = e.handle(.tick, at: at(61), monotonic: 160)
+            #expect(e.doses == [dose(.carbs, apart + moved)], "\(apart) min")
+        }
+        // it came 10 minutes late, so an hour's change an hour later didn't put right the clock it came by
+        e = told(0)
+        _ = e.handle(.tick, at: at(60), monotonic: 100 + 60 * 60)
+        _ = e.handle(.tick, at: at(1), monotonic: 100 + 61 * 60)
+        #expect(e.doses == [dose(.carbs, -70), dose(.rapidInsulin, -70)])
+    }
+
+    /// The clock changes while Sukrara is closed. Ahead, that looks like time passing; but once it is right again the insulin is as
+    /// old as it is, and not older by the change.
+    @Test func theClockChangedWhileSukraraWasClosed() {
+        let log = [dose(.rapidInsulin, 0)]
+        func told() -> AlertEngine {
+            var e = AlertEngine(context: AlertContext())
+            _ = e.handle(.treatments(log), at: at(0), monotonic: 100)
+            return e
+        }
+        func reopened(_ e: AlertEngine, _ now: Int) -> AlertEngine {
+            var (again, _) = AlertEngine.restore(e.snapshot, context: AlertContext(), at: at(now))
+            _ = again.handle(.treatments(log), at: at(now), monotonic: 10)
+            return again
+        }
+        var ahead = reopened(told(), 61)
+        _ = ahead.handle(.tick, at: at(2), monotonic: 70)
+        #expect(ahead.doses == log)
+
+        var behind = told()
+        _ = behind.handle(.tick, at: at(-59), monotonic: 160)
+        #expect(reopened(behind, 3).doses == log)
+
+        var twice = told()
+        _ = twice.handle(.tick, at: at(61), monotonic: 160)
+        var again = reopened(twice, 5)
+        let was = again.doses
+        _ = again.handle(.tick, at: at(66), monotonic: 70)
+        #expect(again.doses == was.map { AlertTreatment(kind: $0.kind, at: $0.at.addingTimeInterval(3600)) })
+
+        // an hour behind all along, closed for 10 minutes: too short for the clock to have been put right
+        var still = told()
+        _ = still.handle(.tick, at: at(10), monotonic: 100 + 70 * 60)
+        #expect(reopened(still, 20).doses == [dose(.rapidInsulin, -60)])
+
+        // an hour ahead since it was open, and still so after 10 minutes: the insulin doesn't turn an hour older
+        var on = told()
+        _ = on.handle(.tick, at: at(61), monotonic: 160)
+        #expect(reopened(on, 71).doses == [dose(.rapidInsulin, 60)])
+
+        // open again within a minute, as after an update: carbs are still known to have come as they were eaten
+        let carbs = [dose(.carbs, 0)]
+        var e = AlertEngine(context: AlertContext())
+        _ = e.handle(.treatments(carbs), at: at(0), monotonic: 100)
+        var (short, _) = AlertEngine.restore(e.snapshot, context: AlertContext(treatments: carbs), at: at(1))
+        _ = short.handle(.tick, at: at(1), monotonic: 10)
+        _ = short.handle(.tick, at: at(62), monotonic: 70)
+        #expect(short.doses == [dose(.carbs, 60)])
+    }
+
+    /// Corrections of up to a minute move no dose, however many come.
+    @Test func smallCorrectionsMoveNoDose() {
+        var e = AlertEngine(context: AlertContext())
+        let log = [dose(.carbs, 0), dose(.rapidInsulin, 0)]
+        _ = e.handle(.treatments(log), at: at(0), monotonic: 100)
+        for i in 1...20 {
+            let now = at(0).addingTimeInterval(TimeInterval(i * 90))
+            _ = e.handle(.tick, at: now, monotonic: TimeInterval(100 + i * 60))
+        }
+        #expect(e.doses == log)
+    }
+
+    /// What is shown names the treatment by its time in the log; its end is the rules'.
+    @Test func theQuietNamesTheDoseByItsLoggedTime() {
+        var e = AlertEngine(context: AlertContext())
+        _ = e.handle(.treatments([dose(.rapidInsulin, -10)]), at: at(0), monotonic: 100)
+        _ = e.handle(glucose(200, -59), at: at(-59), monotonic: 160)
+        #expect(
+            e.uiState(at: at(-59)).active[.level]?.quiet == .treatment(.rapidInsulin, at: at(-10), until: at(-10)))
+    }
+
     /// The clock was set back after an alert: repeats keep coming instead of stalling until the clock catches up.
     @Test func clockSetBackDoesNotStallRepeats() {
         var e = AlertEngine(context: AlertContext())

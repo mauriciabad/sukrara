@@ -66,11 +66,15 @@ public enum NightscoutApi {
     /// GET `/api/v1/profile/current`: the newest profile (its basal, targets, Loop's closed loop switch).
     public static func profile(_ root: URL) -> URLRequest { request(root, "api/v1/profile/current") }
 
-    /// GET the site's documents with this `identifier` (an upsert deletes moved or retyped copies first).
+    /// GET the site's documents with this `identifier`, whatever their time: a query that names none only gets the last
+    /// four days (Nightscout's `lib/server/query.js`).
     public static func treatments(_ root: URL, identifier: String) -> URLRequest {
         request(
             root, "api/v1/treatments.json",
-            query: [.init(name: "find[identifier]", value: identifier), .init(name: "count", value: "10")])
+            query: [
+                .init(name: "find[identifier]", value: identifier),
+                .init(name: "find[created_at][$gte]", value: NightscoutTime.iso(0)), .init(name: "count", value: "10"),
+            ])
     }
 
     public static func post(_ root: URL, treatment: Data) -> URLRequest {

@@ -106,7 +106,7 @@ class LiveNotificationBuildTest {
 
     /** #94: the value on the lock screen by default; with the setting off, private behind "Sukrara · Monitoring". */
     @Test fun `the lock screen shows the value unless the person turned it off`() {
-        for (s in listOf(state(), state(mgdl = null), state(ageS = 6 * 60, sensor = SensorState.Ended))) {
+        for (s in listOf(state(), state(mgdl = 50), state(ageS = 8 * 60))) {
             assertEquals(Notification.VISIBILITY_PUBLIC, build(s).visibility)
             val private = build(s, card.copy(lockScreen = false))
             assertEquals(Notification.VISIBILITY_PRIVATE, private.visibility)
@@ -115,6 +115,57 @@ class LiveNotificationBuildTest {
             val text = public.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
             assertEquals(ctx.getString(R.string.monitor_notif_public_text), text)
             assertEquals(Channels.GLUCOSE, public.channelId)
+        }
+    }
+
+    /** #370: only a value is kept back. Whoever looks at the locked phone must not read *Monitoring* when nothing comes or is read. */
+    @Test fun `kept off the lock screen, a locked phone still says that readings stopped, the sensor ended or none is set up`() {
+        val phone = LiveNotification(ctx, locked = { true })
+
+        fun said(n: Notification) =
+            listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT).map { n.extras.getCharSequence(it)?.toString() } +
+                n.actions.orEmpty().map { it.title.toString() } + n.smallIcon.resId.toString()
+        val states =
+            mapOf(
+                state(ageS = 25 * 60) to R.string.monitor_notif_no_readings_since,
+                state(ageS = 6 * 60, sensor = SensorState.Ended) to R.string.monitor_notif_sensor_ended,
+                state(mgdl = null, sensor = SensorState.WarmingUp(now.plusSeconds(1800))) to R.string.monitor_notif_warming_up,
+                state(mgdl = null) to R.string.monitor_notif_waiting,
+                state(mgdl = null).copy(monitoringStartedAt = null) to R.string.monitor_notif_not_monitoring,
+                GlucoseState.Initial to R.string.monitor_notif_not_monitoring,
+            )
+        for ((s, title) in states) {
+            val content = LiveNotificationContent.from(s, now, LiveNotification::face, card.copy(lockScreen = false))
+            assertEquals(title, content.title.res)
+            val n = phone.build(content, now)
+            assertEquals("as with the setting on", said(build(s)), said(n))
+            assertEquals("also where Android hides sensitive notifications", Notification.VISIBILITY_PUBLIC, n.visibility)
+        }
+    }
+
+    /** #370: Android draws the icon from the notification itself, and swaps in the public version only where it hides the rest. */
+    @Test fun `kept off the lock screen, a locked phone gets no value, not in its icon either`() {
+        val phone = LiveNotification(ctx, locked = { true })
+        val insulin = PumpGlance(PumpGlance.Fresh.LIVE, now.epochSecond, "2.4u", "", null, null, "", units = 2.4)
+        val choices =
+            NotificationIcon.entries.flatMap { icon ->
+                listOf(true, false).map { NotificationPrefs(chip = it, icon = icon, promotionAllowed = true, pump = insulin) }
+            }
+        for (s in listOf(state(), state(mgdl = 50), state(ageS = 8 * 60))) {
+            for (prefs in choices) {
+                val content = LiveNotificationContent.from(s, now, LiveNotification::face, prefs.copy(lockScreen = false))
+                val n = phone.build(content, now, CardFrame(s, emptyList(), GraphConfig(), dark = false))
+                assertEquals("$prefs", Icon.TYPE_RESOURCE, n.smallIcon.type)
+                assertEquals("$prefs", app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara, n.smallIcon.resId)
+                assertEquals(ctx.getString(R.string.monitor_notif_public_title), title(n).toString())
+                val words = n.extras.keySet().mapNotNull { n.extras.getCharSequence(it)?.toString() }
+                assertTrue("$prefs $words", words.none { w -> w.any(Char::isDigit) })
+                assertNull(n.contentView)
+                assertTrue("first in the shade all the same", firstInShade(n))
+                // unlocked, and with the setting on, it is the value
+                assertTrue("$prefs", title(live.build(content, now)).toString() != title(n).toString())
+                assertTrue("$prefs", title(phone.build(content.copy(lockScreen = true), now)).toString() != title(n).toString())
+            }
         }
     }
 

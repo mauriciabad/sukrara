@@ -26,6 +26,7 @@ class ScreenMotionTest {
     private val screens: List<AppRoute> =
         listOf(
             HomeRoute,
+            GlucoseRoute,
             SetupRoute,
             SharingRoute,
             ShareRoute,
@@ -155,5 +156,50 @@ class ScreenMotionTest {
             open.openFromOutside(PumpRoute)
             assertEquals(listOf(HomeRoute, overview, draft, PumpRoute), open.routes)
         }
+    }
+
+    /** *Open Sukrara* on an alarm's page (#368): whoever is very low lands on the glucose, wherever Sukrara was left. */
+    @Test fun `the glucose is on top wherever Sukrara was left`() {
+        for (left in all) {
+            val s = stack(*pathTo(left).toTypedArray())
+            s.showHome()
+            assertTrue("$left: ${s.routes}", s.last() == HomeRoute || s.last() == GlucoseRoute)
+        }
+        val s = stack(HomeRoute, overview, SourceKey)
+        s.showHome()
+        assertEquals("nothing half-way: only home", listOf<AppRoute>(HomeRoute), s.routes)
+        s.showHome()
+        assertEquals(listOf<AppRoute>(HomeRoute), s.routes)
+    }
+
+    @Test fun `something half-way stays under the glucose, and Back returns there`() {
+        val files = SettingsKey.of(SettingsRoute.ImportExport)
+        val cases =
+            listOf(
+                stack(HomeRoute, SetupRoute, NewSensorKey) to listOf(HomeRoute, SetupRoute, NewSensorKey),
+                // the pages over it close, as over home: Backup was open under Import and export
+                stack(HomeRoute, overview, BackupRoute, files) to listOf(HomeRoute, overview, BackupRoute),
+            )
+        for ((left, kept) in cases) {
+            left.showHome()
+            assertEquals(kept + GlucoseRoute, left.routes)
+            left.showHome()
+            assertEquals("a second alarm opens it once", kept + GlucoseRoute, left.routes)
+            left.pop(left.last())
+            assertEquals(kept, left.routes)
+        }
+    }
+
+    @Test fun `another alarm finds the glucose of the last one, never two of them`() {
+        val s = stack(HomeRoute, overview, BackupRoute)
+        s.showHome()
+        // on from there: Settings, and a name half typed
+        s.push(overview)
+        s.showHome()
+        assertEquals("nothing new half-way", listOf(HomeRoute, overview, BackupRoute, GlucoseRoute), s.routes)
+        s.push(overview)
+        s.push(ProfileRoute)
+        s.showHome()
+        assertEquals(listOf(HomeRoute, overview, BackupRoute, overview, ProfileRoute, GlucoseRoute), s.routes)
     }
 }

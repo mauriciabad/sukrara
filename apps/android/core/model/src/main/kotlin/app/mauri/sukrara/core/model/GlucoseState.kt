@@ -38,6 +38,8 @@ data class GlucoseState(
      * the source gives none. Never a name another source gave (docs/44 Appendix G finding 3).
      */
     val name: String? = null,
+    /** The source [sensor] is of: as the source changes, the last one's sensor stays until the next one starts. null = none read yet. */
+    val sensorOf: SourceSpec? = null,
 ) {
     /** Why nothing is monitored yet ("Not monitoring: no sensor yet"), or null while monitoring. */
     val notMonitoring: NotMonitoringReason?

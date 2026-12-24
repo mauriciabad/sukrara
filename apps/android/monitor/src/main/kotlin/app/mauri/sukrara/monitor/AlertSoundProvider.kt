@@ -12,6 +12,7 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.provider.Settings
+import androidx.annotation.VisibleForTesting
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.SoundSettings
 import app.mauri.sukrara.core.data.userUnlocked
@@ -34,6 +35,10 @@ import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
  * mode but `r` is refused.
  */
 class AlertSoundProvider : ContentProvider() {
+    /** Tells [app.mauri.sukrara.monitor.alerts.RingProof] that Android sounds an alert; false = it gets no sound. */
+    @VisibleForTesting
+    internal var asked: (AlertKind) -> Boolean = { context?.alertsModuleNow?.rings?.asked(it) != false }
+
     override fun onCreate() = true
 
     override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor? {
@@ -41,6 +46,8 @@ class AlertSoundProvider : ContentProvider() {
         val ctx = context ?: return null
         val kind = uri.lastPathSegment?.let(AlertKind::fromWire) ?: return null
         val module = ctx.alertsModuleNow
+        // Android sounds this alert. Not where Sukrara, which reads its own sound here too, just did (RingProof)
+        if (callingPackage == ANDROIDS_PLAYER && !asked(kind)) return null
         val sounds =
             module?.sounds?.value
                 ?: if (!ctx.userUnlocked) {
@@ -92,4 +99,15 @@ class AlertSoundProvider : ContentProvider() {
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
 
     override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
+
+    companion object {
+        /**
+         * Who plays the notifications' sounds (AOSP `NotificationPlayer`), so that its request means "it sounds now": System UI, under
+         * this name on every phone, and Android vouches for a caller's name. Anybody may open an alert's sound: a sound picker for its
+         * preview, an app that reads the other apps' notifications, Android's system process that looks at it. Taken for Android's,
+         * that would keep an alert silent. A phone that plays them in another package just never asks ([RingProof] then goes by the
+         * sounds that start).
+         */
+        const val ANDROIDS_PLAYER = "com.android.systemui"
+    }
 }

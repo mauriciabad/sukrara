@@ -7,6 +7,7 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.OpenedByPersonActivity.Companion.isByItself
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.sensor.ble.FailReason
@@ -54,6 +55,7 @@ class SensorSetupGateTest {
         val started = shadowOf(app).nextStartedActivity
         assertEquals(main, started.component)
         assertEquals(NewSensorRequest(fromSensorTap = true), SensorSetupGate.request(started))
+        assertTrue("the phone may just lie against the sensor (#372)", started.isByItself)
         assertTrue(activity.isFinishing)
     }
 

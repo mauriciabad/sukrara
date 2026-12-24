@@ -46,6 +46,12 @@ data class AlertRecord(
     val dismissed: Set<AlertGroup> = emptySet(),
     /** #248: the groups on the wrist (their last ring found the phone locked, no unlock since), also after a restart. */
     val wrist: Set<AlertGroup> = emptySet(),
+    /**
+     * What rang and nobody heard (#372), and when it first did (epoch s): the wire names of the alerts' groups, a pump alarm's kind,
+     * `sensor_ended`. The rest of this
+     * record says that they rang; they ring again until one is heard, answered or over, or no longer news.
+     */
+    val unheardSince: Map<String, Long> = emptyMap(),
     /** A follower's pump alarms up (SPEC §8): the same alarm never rings twice, a swiped one stays away. */
     val pump: PumpAlertsState? = null,
     /** The unexplained-high checklist (SPEC §9): asked in this high, up, swiped, and its recent readings. */

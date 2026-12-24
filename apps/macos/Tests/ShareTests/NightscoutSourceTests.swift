@@ -33,6 +33,17 @@ import Testing
         static func list(_ d: Data) -> [[String: Any]] {
             (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] ?? []
         }
+        /// The site's clock, epoch s.
+        let clock = Mutex<@Sendable () -> TimeInterval>({ 1_800_000_000 })
+        /// The question by identifier gets a page that isn't JSON, with status 200 (a proxy's).
+        let errorPage = Mutex(false)
+
+        /// An id as MongoDB makes one: the second it is made comes first.
+        func objectId(at t: TimeInterval? = nil) -> String {
+            let made = Int64(t ?? clock.withLock { $0 }())
+            return String(made, radix: 16) + UUID().uuidString.lowercased().replacing("-", with: "").prefix(16)
+        }
+
         /// The status every write gets (200, or 403 for a token that can only read).
         let writes = Mutex(200)
         /// The status entries get (200, 401, 429…).
@@ -98,18 +109,26 @@ import Testing
                     let newest = treatments.filter { $0["eventType"] as? String == event }.suffix(1)
                     return (200, json(Array(newest)), [:])
                 }
-                if let id = r.query("find[identifier]") {
-                    return (200, json(treatments.filter { $0["identifier"] as? String == id }), [:])
+                if errorPage.withLock({ $0 }), r.query("find[identifier]") != nil {
+                    return (200, Data("<html>Application error</html>".utf8), [:])
                 }
-                return (200, treatmentsJSON.withLock { $0 }, [:])
+                // as the real one: from the time asked for (four days without one), the newest first, no more than `count`
+                let since =
+                    r.query("find[created_at][$gte]") ?? NightscoutTime.iso(clock.withLock { $0 }() - 4 * 86_400)
+                func at(_ d: [String: Any]) -> String { d["created_at"] as? String ?? "~" }
+                var found = treatments.filter { at($0) >= since }.sorted { at($0) > at($1) }
+                if let id = r.query("find[identifier]") { found.removeAll { $0["identifier"] as? String != id } }
+                return (200, json(Array(found.prefix(r.query("count").flatMap(Int.init) ?? 1000))), [:])
             case ("POST", "/api/v1/treatments"):
                 let status = writes.withLock { $0 }
                 guard status == 200 else { return (status, Data(), [:]) }
                 let docs = (try? JSONSerialization.jsonObject(with: r.body ?? Data())) as? [[String: Any]] ?? []
                 var list = treatments
                 for var d in docs {
-                    d["_id"] = UUID().uuidString
-                    list.append(d)
+                    // the real one replaces the document with the same identifier (from 15.0.7)
+                    let had = list.firstIndex { $0["identifier"] as? String == d["identifier"] as? String }
+                    d["_id"] = had.flatMap { list[$0]["_id"] } ?? objectId()
+                    if let had { list[had] = d } else { list.append(d) }
                 }
                 treatments = list
                 return (200, Data("[]".utf8), [:])

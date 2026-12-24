@@ -67,12 +67,25 @@ object NotificationGroups {
         notify(ctx, id, n, Group.ALERTS, channelId)
     }
 
+    /** Whether info notice [id] was posted by this process and not cancelled since: it may be up, or still wait to be. */
+    fun holds(id: Int): Boolean = told.containsKey(id)
+
     private fun tell(id: Int, channelId: String, build: () -> Notification.Builder) =
         Told(Group.INFO, channelId, build).also { synchronized(told) { told[id] = it } }
 
+    /**
+     * Hands [t] to Android, unless it was cancelled or posted anew meanwhile. [cancel] may come at any moment of it (a post holds
+     * no lock, [SoundGap]): one that comes while Android takes the post would be undone by it, so it is done again.
+     */
     private fun posted(ctx: Context, id: Int, t: Told) {
-        runCatching { notify(ctx, id, t, t.build().setGroup(t.group.key).build()) }
-            .onFailure { Log.w(TAG, "post $id: ${it.javaClass.simpleName}") }
+        runCatching {
+            val n = t.build().setGroup(t.group.key).build()
+            if (told[id] !== t) return
+            notify(ctx, id, t, n)
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            val cancelled = synchronized(told) { (!holds(id)).also { if (it) nm.cancel(id) } }
+            if (cancelled) tidy(ctx, t.group, except = id)
+        }.onFailure { Log.w(TAG, "post $id: ${it.javaClass.simpleName}") }
     }
 
     /**

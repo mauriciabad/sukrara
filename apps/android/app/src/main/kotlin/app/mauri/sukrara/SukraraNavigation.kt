@@ -141,6 +141,10 @@ import app.mauri.sukrara.integrations.R as IntegrationsR
 @Serializable
 data object HomeRoute : AppRoute
 
+/** Home again, over something half-way that an alarm's *Open Sukrara* found open ([AppBackStack.showHome]). */
+@Serializable
+data object GlucoseRoute : AppRoute
+
 @Serializable
 data object SetupRoute : AppRoute
 
@@ -656,6 +660,8 @@ fun SukraraNavigation(
     onPumpShow: () -> Unit = {},
     openSet: Boolean = false,
     onSetShow: () -> Unit = {},
+    openGlucose: Boolean = false,
+    onGlucoseShow: () -> Unit = {},
     /** A CSV opened with Sukrara (MainActivity's [OpenedFile]), until it is handed to Import history. */
     openFile: Uri? = null,
     onFileShow: () -> Unit = {},
@@ -687,6 +693,13 @@ fun SukraraNavigation(
         if (!openSet) return@LaunchedEffect
         backStack.openFromOutside(SettingsKey.of(SettingsRoute.InfusionSet))
         setShown()
+    }
+    // an alarm's page, *Open Sukrara*: the glucose, not the page the app was left on
+    val glucoseShown by rememberUpdatedState(onGlucoseShow)
+    LaunchedEffect(openGlucose) {
+        if (!openGlucose) return@LaunchedEffect
+        backStack.showHome()
+        glucoseShown()
     }
     // the new-time-zone prompt (its tap): the Pump page
     val pumpShown by rememberUpdatedState(onPumpShow)
@@ -805,18 +818,20 @@ fun SukraraNavigation(
     val navScope = rememberCoroutineScope()
     // *Example* or *Your data* on the settings pages: one choice while Settings is open, a new one each time it opens
     val previewChoice = remember(backStack.routes.any { it is SettingsKey }) { PreviewChoice() }
+    val home: @Composable () -> Unit = {
+        HomeScreen(
+            viewModel = viewModel(factory = HomeViewModel.factory(graph.home)),
+            onAction = { route(it, backStack, context, graph.home) },
+            onOpenDataProblems = { backStack.push(DataProblemsRoute) },
+        )
+    }
     Box(modifier) {
         AppScreens(
             backStack = backStack,
             entryProvider =
                 entryProvider {
-                    entry<HomeRoute> {
-                        HomeScreen(
-                            viewModel = viewModel(factory = HomeViewModel.factory(graph.home)),
-                            onAction = { route(it, backStack, context, graph.home) },
-                            onOpenDataProblems = { backStack.push(DataProblemsRoute) },
-                        )
-                    }
+                    entry<HomeRoute> { home() }
+                    entry<GlucoseRoute> { home() }
                     entry<TreatmentsRoute> {
                         TreatmentHistoryScreen(
                             viewModel = viewModel(factory = HomeViewModel.factory(graph.home, HomeViewModel.HISTORY_WINDOW)),

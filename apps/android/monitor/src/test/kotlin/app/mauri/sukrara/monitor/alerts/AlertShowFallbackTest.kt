@@ -57,9 +57,9 @@ class AlertShowFallbackTest {
             inner.showPlain(firing, settings, silent, who)
         }
 
-        override fun showProblem(group: AlertGroup, silent: Boolean) {
+        override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) {
             if (group in problemFails) throw IllegalArgumentException("no channel")
-            inner.showProblem(group, silent)
+            inner.showProblem(group, kind, silent)
         }
     }
 

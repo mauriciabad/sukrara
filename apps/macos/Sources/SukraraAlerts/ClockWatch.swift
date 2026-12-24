@@ -13,6 +13,8 @@ public struct ClockWatch: Codable, Equatable, Sendable {
     public var lastNow: Date?
     /// `lastNow` on the monotonic clock; not kept (that clock starts again with the Mac).
     var lastMonotonic: TimeInterval?
+    /// The last `observe` had the monotonic clock's word for the time that passed.
+    private(set) var measured = false
 
     private enum CodingKeys: String, CodingKey { case lastNow }
 
@@ -20,17 +22,18 @@ public struct ClockWatch: Codable, Equatable, Sendable {
 
     /// Notes `now` at `monotonic` (s, nil = unknown) and returns how far the clock was set back (0 = not): exactly when
     /// the monotonic clock says how much time passed since the last call, else as if none had (what was due then comes
-    /// at most that long later).
+    /// at most that long later). Negative = set forward, which only the monotonic clock can tell from time passing.
     public mutating func observe(_ now: Date, monotonic: TimeInterval?) -> TimeInterval {
         let passed = lastMonotonic.flatMap { prev in monotonic.flatMap { $0 >= prev ? $0 - prev : nil } }
         if let monotonic { lastMonotonic = monotonic }
+        measured = passed != nil
         guard let last = lastNow else {
             lastNow = now
             return 0
         }
         let back = last.addingTimeInterval(passed ?? 0).timeIntervalSince(now)
         if passed != nil || back > Self.tolerance || now > last { lastNow = now }
-        return back > Self.tolerance ? back : 0
+        return back > Self.tolerance || (passed != nil && back < -Self.tolerance) ? back : 0
     }
 }
 

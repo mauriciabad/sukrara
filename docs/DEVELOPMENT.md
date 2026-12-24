@@ -55,7 +55,8 @@ required check. Android is four jobs side by side: `android` (`./gradlew check -
 alert sounds) and `android-play`; each keeps what it downloaded and Gradle's build cache between runs
 (`.github/actions/gradle`: one set of downloads for the four, a build cache each), so a run downloads only new libraries and runs only the tasks a change
 touches. A branch reads its own caches and main's, never next's (GitHub's rule); the `caches` job
-(`tools/ci/caches.py`) removes superseded ones, so they stay inside the repository's 10 GB. Reusing a task is only right while every file a task reads is one of its declared inputs: a
+(`tools/ci/caches.py`) removes superseded ones and, when it gets crowded, other branches' before main's, so they stay inside
+the repository's 10 GB. Reusing a task is only right while every file a task reads is one of its declared inputs: a
 test that reads a file directly (not through the classpath or `Contracts`) gets it from its module's `src/`
 (QualityConventionPlugin) or declares it in its build file (app, monitor, designsystem). `gh workflow run checks.yml
 --ref next -f full=true` runs every job whatever changed, at once. Every `uses:` is pinned to a
