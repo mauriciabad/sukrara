@@ -125,7 +125,7 @@ class AlertNotifier(
                 .lockScreen(part.channel, part.title)
         part.sub?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        if (part.alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(kind.wire, part.title), true)
+        if (part.alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(kind, part.title), true)
         post(kind.group, b.build(), part.channel)
         // the app's info notifications wait until Android's one-sound-per-second limit can't mute this one
         if (!silent) rang(kind.group, part.channel, part.alarm)
@@ -313,7 +313,7 @@ class AlertNotifier(
                 .lockScreen(channel, title)
         plainValue(firing, unit())?.let(b::setContentText)
         who?.let(b::setSubText)
-        if (alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(kind.wire, title), true)
+        if (alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(kind, title), true)
         post(kind.group, b.build(), channel)
         if (!silent) {
             runCatching {
@@ -469,7 +469,7 @@ class AlertNotifier(
                 .setGroup(NotificationGroups.Group.ALERTS.key)
                 .apply { if (quiet) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
         who?.let(b::setSubText)
-        if (loud && !quiet && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(AlarmUp.SENSOR_ENDED, title), true)
+        if (loud && !quiet && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(null, title), true)
         post(NotificationIds.SENSOR_ENDED_THERE, b.build(), channel)
         if (!quiet) runCatching { rang(AlertGroup.NO_DATA, channel, loud) }
     }
@@ -599,19 +599,20 @@ class AlertNotifier(
      * An alarm's own page over the lock screen (the app's [NavTargets.ACTION_ALARM], #368), for the full-screen intent of an
      * alert that rings *Like an alarm*: Android opens it with the phone locked or its screen off, and shows the notification on
      * top instead while the phone is in use, also over a call or an alarm clock on the lock screen. The app itself can't show
-     * there without giving everything in it to whoever holds the phone. One intent per [kind]; [title]: its headline.
+     * there without giving everything in it to whoever holds the phone. The page by its name, so that nothing in the
+     * intent can keep Android from finding it (an address on it did: `AlarmIntentsTest` in `:app`). One request code per
+     * [kind] (null: *Sensor ended*), so none changes another's; [title]: its headline.
      */
     private fun openAlarm(
-        kind: String,
+        kind: AlertKind?,
         title: String,
     ): PendingIntent =
         PendingIntent.getActivity(
             ctx,
-            AlertActions.ALARM_REQUEST,
+            AlertActions.ALARM_REQUEST + (kind?.ordinal ?: AlertKind.entries.size),
             Intent(NavTargets.ACTION_ALARM)
-                .setPackage(ctx.packageName)
-                .setData(Uri.fromParts("sukrara-alarm", kind, null))
-                .putExtra(NavTargets.EXTRA_ALERT_KIND, kind)
+                .setClassName(ctx.packageName, NavTargets.ALARM_ACTIVITY)
+                .putExtra(NavTargets.EXTRA_ALERT_KIND, kind?.wire ?: AlarmUp.SENSOR_ENDED)
                 .putExtra(NavTargets.EXTRA_ALARM_TITLE, title)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

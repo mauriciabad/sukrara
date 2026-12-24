@@ -96,6 +96,7 @@ class OpenPageTest {
                 "Components.kt",
                 "QuickTreatmentActivity.kt",
                 "WidgetPresence.kt",
+                "AlarmActivity.kt",
             )
         val bare =
             apps

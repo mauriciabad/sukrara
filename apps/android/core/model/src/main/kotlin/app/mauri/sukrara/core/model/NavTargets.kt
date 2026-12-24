@@ -40,9 +40,11 @@ object NavTargets {
 
     /**
      * An alarm's own page over the lock screen (#368): what the full-screen intent of an alert that rings *Like an alarm*
-     * opens. [EXTRA_ALARM_TITLE]: that alert's headline, shown until the alerts say what is up.
+     * opens, by the name of the page ([ALARM_ACTIVITY], not exported). [EXTRA_ALARM_TITLE]: that alert's headline, shown
+     * until the alerts say what is up.
      */
     const val ACTION_ALARM = "app.mauri.sukrara.action.ALARM"
+    const val ALARM_ACTIVITY = "app.mauri.sukrara.AlarmActivity"
     const val EXTRA_ALARM_TITLE = "app.mauri.sukrara.extra.ALARM_TITLE"
 
     /**

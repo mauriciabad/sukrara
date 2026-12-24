@@ -101,8 +101,9 @@ class ManifestTest {
             assertEquals("${page.attr("name")} is private", "false", page.attr("exported"))
             assertEquals("${page.attr("name")} has no task of the app's", "", page.attr("taskAffinity"))
         }
-        val alarm = named("app.mauri.sukrara.AlarmActivity")
-        assertEquals(listOf(app.mauri.sukrara.core.model.NavTargets.ACTION_ALARM), alarm.childElements("action").map { it.attr("name") })
+        // the notifications name it (AlarmIntentsTest): a filter could only keep an intent from finding it
+        val alarm = named(app.mauri.sukrara.core.model.NavTargets.ALARM_ACTIVITY)
+        assertEquals(emptyList<String>(), alarm.childElements("intent-filter").map { it.tagName })
     }
 
     /**

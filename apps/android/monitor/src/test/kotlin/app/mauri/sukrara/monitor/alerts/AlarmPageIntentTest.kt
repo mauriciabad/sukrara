@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor.alerts
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
@@ -65,7 +66,7 @@ class AlarmPageIntentTest {
         val intent = page.savedIntent
         assertTrue(page.isActivityIntent)
         assertEquals(NavTargets.ACTION_ALARM, intent.action)
-        assertEquals("only Sukrara's own page", ctx.packageName, intent.`package`)
+        assertEquals("only Sukrara's own page", ComponentName(ctx.packageName, NavTargets.ALARM_ACTIVITY), intent.component)
         assertEquals(kind, intent.getStringExtra(NavTargets.EXTRA_ALERT_KIND))
         assertEquals(title, intent.getStringExtra(NavTargets.EXTRA_ALARM_TITLE))
         assertTrue(page.flags and PendingIntent.FLAG_IMMUTABLE != 0)
