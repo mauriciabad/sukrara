@@ -113,9 +113,13 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   panel, the card, Settings and the *Lows muted* note say what is done: the engine beside the mirror took a fall for over and said that
   alerts were back while the mirror held them. The note goes when the Mute is over, by its time too, and says the new end when the clock
   was set back. The checklist for an unexplained high goes by the glucose of now there too (#382). *States and exits*: those of a
-  Mute, below; alerts turned off take the followed person's alert away as well. *Sukrara opens again* with an alert up, this Mac's own or
+  Mute, below; alerts turned off take the followed person's alert away as well. *Sukrara opens again* (on Android also when the phone
+  ended it and starts it again, #399) with an alert up, this device's own or
   the followed person's: it is there without sound, with the last glucose known, and turns late and old when none comes (the followed
-  person's kept its old glucose and looked current); one of theirs whose glucose is over 15 minutes old goes. *Mute* on theirs in
+  person's kept its old glucose and looked current); one of theirs whose glucose is over 15 minutes old at that moment is gone (on
+  Android it counts as over then: no *Unmute* or end of *Mute all* rings it later). While Sukrara runs it stays, looking old, until their
+  phone says that it is over. One that was over, muted or swiped away stays away; one whose end came while Sukrara wasn't running is
+  still there, without sound (#395). *Mute* on theirs in
   Notification Center with Sukrara closed: it opens, and the alert goes at once, before the phone followed has answered. The *Lows
   muted* note says the hour of where the Mac is, and one left there without its Mute goes when Sukrara opens.
 - **Insulin and carbs keep their age whatever the clock does** (#359, both apps, also a device used alone or with its own rules; SPEC

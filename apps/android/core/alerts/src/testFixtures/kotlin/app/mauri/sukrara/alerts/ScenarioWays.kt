@@ -88,4 +88,117 @@ object ScenarioWays {
         }
         return rang
     }
+
+    /**
+     * What a phone of [role] hears of [sc], and when by its own clock: everything but its own timer. A follower's phone gets the wearer's
+     * alerts and readings with the times that their phone gave the alerts, and what the person who holds it does.
+     */
+    fun heardBy(role: AlertRole, sc: AlertScenarios.Scenario): Pair<AlertSettings, List<Pair<Long, AlertInput>>> {
+        val follows = role != AlertRole.WEARER
+        lateinit var settings: AlertSettings
+        val heard = mutableListOf<Pair<Long, AlertInput>>()
+        AlertScenarios.run(sc) { s, start ->
+            settings = s
+            if (follows) heard += actions(sc, s, start)
+            heard += start to AlertInput.Tick
+            val wearer = MachineDevice(s, start)
+            object : ScenarioDevice by wearer {
+                private fun told(effects: List<AlertEffect>, at: Long) {
+                    if (follows) effects.filterIsInstance<AlertEffect.Mirror>().forEach { heard += at to AlertInput.Remote(it.event) }
+                }
+
+                override fun handle(input: AlertInput, t: Long, elapsed: Long): List<AlertEffect> {
+                    val at = if (follows) elapsed else t
+                    val did = wearer.handle(input, t, elapsed)
+                    told(did, at)
+                    val hers = input is AlertInput.Acknowledge || input is AlertInput.Mute || input is AlertInput.MuteAll
+                    if (input is AlertInput.Reading) {
+                        heard += at to input.copy(reading = input.reading.shiftedBack(t - at))
+                    } else if (input !is AlertInput.Tick && !(follows && hers)) {
+                        heard += at to input
+                    }
+                    return did
+                }
+
+                override fun restart(settings: AlertSettings, doses: Doses, sensor: SensorWindow?, t: Long, elapsed: Long) =
+                    wearer.restart(settings, doses, sensor, t, elapsed).also { told(it, elapsed) }
+            }
+        }
+        // the person's own come before the rest of their second, as in the timeline
+        return settings to if (follows) heard.sortedBy { it.first } else heard
+    }
+
+    /** What the person who follows does about the wearer's alerts in [sc] (`follower mute low 10`), and when. Its clock stays as it is. */
+    private fun actions(sc: AlertScenarios.Scenario, s: AlertSettings, start: Long): List<Pair<Long, AlertInput>> =
+        sc.lines.flatMap { line ->
+            val t = start + line.at
+            line.events.filter { it.startsWith("follower ") }.mapNotNull { event ->
+                val w = event.split(Regex("\\s+")).drop(1)
+                val all = w.getOrNull(1) == "all"
+                // a pump alarm's or *Sensor ended*'s name is no kind of these
+                val kind = w.getOrNull(1)?.let(AlertKind::fromWire)
+                val length = w.drop(2).joinToString(" ")
+                when {
+                    all && w[0] == "mute" -> {
+                        AlertInput.MuteAll(if (length == "never") Rules.NEVER else t + AlertScenarios.minutes(length) * 60L)
+                    }
+
+                    all && w[0] == "unmute" -> {
+                        AlertInput.UnmuteAll
+                    }
+
+                    kind == null -> {
+                        null
+                    }
+
+                    w[0] == "mute" -> {
+                        AlertInput.Mute(kind, if (length.isEmpty()) s.actions.muteMin else AlertScenarios.minutes(length))
+                    }
+
+                    w[0] == "relax" -> {
+                        AlertInput.RemindLess(kind)
+                    }
+
+                    w[0] == "unmute" -> {
+                        AlertInput.Unmute(kind)
+                    }
+
+                    w[0] == "unrelax" -> {
+                        AlertInput.RemindAsUsual(kind)
+                    }
+
+                    else -> {
+                        null
+                    }
+                }?.let { t to it }
+            }
+        }
+
+    /** The newest glucose in [heard] by [t], a reading's or the one of an alert of the wearer's, is over 15 minutes old then. */
+    fun tooOld(heard: List<Pair<Long, AlertInput>>, t: Long): Boolean {
+        val shows = listOf(AlertEvent.State.FIRE, AlertEvent.State.SHOW)
+        val read =
+            heard.takeWhile { it.first <= t }.mapNotNull { (_, input) ->
+                when (input) {
+                    is AlertInput.Reading -> input.reading.t
+                    is AlertInput.Remote -> input.event.t.takeIf { input.event.state in shows }
+                    else -> null
+                }
+            }
+        return read.none { t - it <= Rules.FRESH_S }
+    }
+
+    /**
+     * [heard] on a phone with a timer of its own ([next], when it is to wake): everything in its order, and the 3 hours after it.
+     */
+    fun play(heard: List<Pair<Long, AlertInput>>, next: () -> Long?, hears: (AlertInput, Long) -> Unit) {
+        fun until(end: Long) {
+            while (true) hears(AlertInput.Tick, next()?.takeIf { it < end } ?: return)
+        }
+        for ((t, input) in heard) {
+            until(t)
+            hears(input, t)
+        }
+        until(heard.last().first + 3 * 3600)
+    }
 }

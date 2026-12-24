@@ -174,6 +174,19 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
 
     fun showing(group: AlertGroup): Boolean = group in shown
 
+    /** The wearer's alerts that are up here. */
+    val up: List<Firing> get() = shown.values.toList()
+
+    /**
+     * After a start at [now]: what was up here goes when its newest glucose, its own or the [last] reading, is too old to alert, and
+     * is given back (#399). What came of it nobody knows here, as the wearer's word may have been missed, so it counts as over: no
+     * way out of a Mute brings it back, and the wearer's phone rings again while it lasts.
+     */
+    fun dropOld(last: AlertReading?, now: Long): List<Firing> =
+        up
+            .filter { f -> listOf(last, f.reading, newest[f.kind.group]?.reading).none { Rules.fresh(it, now) } }
+            .mapNotNull { f -> clear(f.kind, newest[f.kind.group]?.id ?: f.id) }
+
     /** *Unmute* [kind]'s side: the wearer's newest firing to show again at once, or null. */
     fun unmute(kind: AlertKind, now: Long): Firing? {
         val sn = snoozes[kind.side] ?: return null

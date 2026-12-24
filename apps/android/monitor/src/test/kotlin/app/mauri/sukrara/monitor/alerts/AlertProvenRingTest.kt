@@ -445,6 +445,47 @@ class AlertProvenRingTest {
             assertEquals("the wearer's repeat", 3, rig.loud("very_low"))
         }
 
+    /** #399: up again without sound after a restart, unless nobody has heard it yet and its own reading is news. */
+    @Test fun `the wearer's alert that nobody heard rings again also in a new process, for 15 min`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val at = t0.epochSecond
+            val fire = AlertEvent(id = "a", k = AlertKind.VERY_LOW, state = AlertEvent.State.FIRE, at = at, t = at, sgv = 45, th = 55.0)
+            rig.runtime(presenter = phone).run {
+                onState(rig.followerState(rig.reading(45)))
+                process(AlertInput.Remote(fire))
+            }
+
+            suspend fun restarted(min: Long) {
+                later(min)
+                rig.runtime(presenter = phone).onState(rig.followerState(rig.reading(46 + min.toInt())))
+            }
+            restarted(1)
+            assertEquals(2, rig.loud("very_low"))
+            restarted(14)
+            assertEquals("15 min old", 3, rig.loud("very_low"))
+            restarted(2)
+            assertEquals("older, whatever the readings", 3, rig.loud("very_low"))
+            assertEquals("still up", "resume very_low", rig.presenter.log.last())
+            val last = rig.presenter.posts.last()
+            assertEquals("with the glucose of now", 48, last.mgdl)
+        }
+
+    @Test fun `the wearer's alert that was heard never rings again in a new process`() =
+        runTest {
+            val at = t0.epochSecond
+            val fire = AlertEvent(id = "a", k = AlertKind.LOW, state = AlertEvent.State.FIRE, at = at, t = at, sgv = 60, th = 70.0)
+            rig.runtime(presenter = phone).run {
+                onState(rig.followerState(rig.reading(60)))
+                process(AlertInput.Remote(fire))
+            }
+            repeat(20) {
+                later(1)
+                rig.runtime(presenter = phone).onState(rig.followerState(rig.reading(60)))
+            }
+            assertEquals(1, rig.loud("low"))
+        }
+
     /** Here this phone's own rules end it, so a new reading says that it goes on. */
     @Test fun `your own alert is tried for as long as new readings have it`() =
         runTest {

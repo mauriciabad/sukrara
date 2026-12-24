@@ -763,6 +763,9 @@ expiration now + 1 h, content NIP-44 `D → G_n`:
   doesn't space it: it isn't a ring); `clear` removes it. The value shown follows the follower's own readings (§1
   "Showing an alert").
   In `"own"` mode `alert` events are ignored.
+- **After a start of the app** (#385, #399) the wearer's alerts that were up on the follower are shown again without sound, as its own
+  are, with its newest glucose. One whose newest glucose is over 15 min old (no reading alerts then, §1) goes instead: its end may have
+  been missed, and the wearer's phone rings again while it lasts.
 - Followers subscribe with `{"kinds":[21078,21079], "authors": roster.devices, "since": now − 120}`.
 
 **No answer to a very low** (#39, `escalation`; scenarios `escalation.txt`). The followers already get every very low at
