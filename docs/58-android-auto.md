@@ -2,15 +2,13 @@
 
 Issue #366. Written 2026-12-24, before the code. Android only. Marks: **[B]** seen on the bench (Android 16 emulator, Android
 Auto 18.2.664664, Desktop Head Unit), **[P]** read in a primary source, **[R]** reported by others, **[U]** untested, **[E]**
-my own
-estimate. **No car has been tried yet.**
+my own estimate. **No car has been tried yet.**
 
 ## In half a page
 
 **What the person gets.** While they drive with Android Auto, the music's card shows the glucose, its arrow and a mini graph
-on the song's
-cover. The music's title and buttons stay, and work. Without music, Sukrara has a small card of its own. Nothing to do at
-each start.
+on the song's cover. The music's title and buttons stay, and work. Without music, Sukrara has a small card of its own.
+Nothing to do at each start.
 
 | | |
 |---|---|
@@ -30,10 +28,8 @@ each start.
 5. No key, button or tap in the car answers an alert.
 
 **What would make it worse than nothing:** an old value that looks current; a play button that does nothing; an update
-refused by Google Play,
-which also holds back fixes to the alerts; a driver who trusts the card and turns the alerts down. Each has a rule here and a
-check in
-[Before it ships](#before-it-ships).
+refused by Google Play, which also holds back fixes to the alerts; a driver who trusts the card and turns the alerts down.
+Each has a rule here and a check in [Before it ships](#before-it-ships).
 
 ## What the bench showed
 
@@ -50,8 +46,8 @@ check in
 ### What our session says
 
 Android Auto shows a card for any media session [B]. The card that *started* last is in front, and the wheel's keys go to the
-app that
-started last [B]. So Sukrara's session has one law: **it says what the music says, after the music said it, and never more.**
+app that started last [B]. So Sukrara's session has one law: **it says what the music says, after the music said it, and
+never more.**
 
 | The music | Sukrara's session | In front | Wheel, headphones, the card's buttons |
 |---|---|---|---|
@@ -65,60 +61,45 @@ started last [B]. So Sukrara's session has one law: **it says what the music say
 | A message we can't pass on (search, browse, queue) | Not offered | | |
 
 - **Never "playing" alone.** With ours "playing" while the music was paused, the second press went to us and the music didn't
-  come
-  back [B]. *Sukrara's card* is therefore never "playing", also not for an instant to get in front.
+  come back [B]. *Sukrara's card* is therefore never "playing", also not for an instant to get in front.
 - **Never before the music.** A press changes nothing in ours; the music's own answer does. A press that the music ignores is
   ignored.
 - **Every state, in order.** States go from the music's callback to our session on one thread of their own: no `StateFlow`,
-  no wait for a
-  picture, not the main thread.
+  no wait for a picture, not the main thread.
 - **Raw keys stay raw.** A key event is handed on as it came (`dispatchMediaButtonEvent`), so a double press means what the
   music app says.
 - **Which app is the music:** the one Android gives the media keys to, which is the one that last *made a sound*
   (`getMediaKeyEventSession`, API 33 [P]). An app can say "playing" in silence (another glucose app's card; a lyrics app that
-  mirrors us
-  while we mirror it).
+  mirrors us while we mirror it).
 - **No loop.** Android 17's source leaves alarm and notification sounds out of that choice, behind a flag [P]; without it,
-  Sukrara's own
-  alarm could make Sukrara the app that gets the keys. So we forward to the music's session, and never send a key to Android
-  while Android
-  would give it back to us.
+  Sukrara's own alarm could make Sukrara the app that gets the keys. So we forward to the music's session, and never send a
+  key to Android while Android would give it back to us.
 - **If Sukrara crashes**, Android ends its session with it [P: `MediaSessionRecord.binderDied`]; the music app's own session
-  was never
-  touched, so its card and its keys are back [U]. The monitoring service starts again by itself, and the card with it.
+  was never touched, so its card and its keys are back [U]. The monitoring service starts again by itself, and the card with
+  it.
 - **If the access is taken away**, ours closes at the next look (each reading, song and minute): the music's card is back.
 
 ### Two screens, two pictures
 
 Android Auto draws the centre screen. **Other screens are drawn by the car itself**, as the one behind the wheel: Android
-Auto sends it the
-title, artist, album and the picture's bytes
-([notes](https://github.com/mrmees/open-android-auto/blob/main/docs/channels/media.md) [R]:
-"when the track changes"). Nobody can take a picture back there, and a car may keep the old one while the title is the same:
-a cluster mod did
-([its author's explanation](https://github.com/MacsInSpace/mib2-android-auto-vc/issues/1) [R]). **A glucose that stays there
-and looks
+Auto sends it the title, artist, album and the picture's bytes
+([notes](https://github.com/mrmees/open-android-auto/blob/main/docs/channels/media.md) [R]: "when the track changes"). Nobody
+can take a picture back there, and a car may keep the old one while the title is the same: a cluster mod did ([its author's
+explanation](https://github.com/MacsInSpace/mib2-android-auto-vc/issues/1) [R]). **A glucose that stays there and looks
 current is the worst thing this feature could do.** So:
 
 1. **The glucose goes only where Sukrara can replace it.** A song's data has two picture fields. The *address* carries the
-   cover with
-   glucose, for Android Auto's card; the *bitmap* carries the song's own cover, untouched, for the car's own screens. Behind
-   the wheel the
-   driver sees the cover as without Sukrara. That the card takes the address and the car the bitmap is reported [R], not
-   proven: **the first
-   thing the bench must show.** Until then the code counts them as one picture (`PictureWay.Together`) and shows no number in
-   a car that wasn't checked.
+   cover with glucose, for Android Auto's card; the *bitmap* carries the song's own cover, untouched, for the car's own
+   screens. Behind the wheel the driver sees the cover as without Sukrara. That the card takes the address and the car the
+   bitmap is reported [R], not proven: **the first thing the bench must show.** Until then the code counts them as one
+   picture (`PictureWay.Together`) and shows no number in a car that wasn't checked.
 2. **The value is never in the title, artist or album.** It would perhaps make the car see a new song and take the new
-   picture, but
-   every few minutes a title would scroll or a car announce a song, Android Auto's suggestions keep the title they copied
-   ([GlucoDataAuto #12](https://github.com/pachi81/GlucoDataAuto/issues/12) [R]), and a car that keeps the picture may keep
-   the title too.
-   An invisible change of the title has the first and last problem as well.
+   picture, but every few minutes a title would scroll or a car announce a song, Android Auto's suggestions keep the title
+   they copied ([GlucoDataAuto #12](https://github.com/pachi81/GlucoDataAuto/issues/12) [R]), and a car that keeps the
+   picture may keep the title too. An invisible change of the title has the first and last problem as well.
 3. **Every cover says its reading's time, from the first second**, as the *Graph only* widget does for the same reason (a
-   launcher that
-   stops redrawing). An old picture then says 14:32 beside the car's clock. On a 23 mm cover the time can't be read (a text
-   needs
-   3.5 mm, 15 % of it [E]), so the time alone isn't enough there, and rule 1 stands.
+   launcher that stops redrawing). An old picture then says 14:32 beside the car's clock. On a 23 mm cover the time can't be
+   read (a text needs 3.5 mm, 15 % of it [E]), so the time alone isn't enough there, and rule 1 stands.
 4. **The number behind the wheel is the person's choice, after a check they do parked** (below). Off until then.
 
 | When | The card (address) | The car's own screens (bitmap) |
@@ -130,12 +111,10 @@ current is the worst thing this feature could do.** So:
 | The phone leaves, Sukrara dies | Android Auto's screen goes, or the music's card is back | Nothing can be sent. Only the song's cover is there, or the car passed the check that it goes |
 
 **The parked check** (*Behind the wheel*, second part of the build): the page asks to park, connect and play music. Sukrara
-puts **A**, then **B**,
-then **C** on that cover, ten seconds each: letters, never a number that could be taken for glucose. *Did each letter replace
-the one before?* Then:
-*Disconnect the phone. Did the C go away?* Two yes turn it on, for this car. Anything else leaves it off and says why. Which
-car it is comes from the
-car's Bluetooth connection [U]; a car that can't be told apart is an unchecked one, so a rental never inherits the yes.
+puts **A**, then **B**, then **C** on that cover, ten seconds each: letters, never a number that could be taken for glucose.
+*Did each letter replace the one before?* Then: *Disconnect the phone. Did the C go away?* Two yes turn it on, for this car.
+Anything else leaves it off and says why. Which car it is comes from the car's Bluetooth connection [U]; a car that can't be
+told apart is an unchecked one, so a rental never inherits the yes.
 
 ### The journey
 
@@ -154,47 +133,38 @@ car's Bluetooth connection [U]; a car that can't be told apart is an unchecked o
 | **Turns it off** | The same switch. The song's own cover comes back within 2 s | One tap |
 
 **What the mirror loses:** browse, search, queue and voice, which stay in the music app; buttons of the music app that we
-have no picture for;
-the full player, for as long as there is no declaration. A tap on the card opens the *music app* on the phone (its own
-`sessionActivity`).
+have no picture for; the full player, for as long as there is no declaration. A tap on the card opens the *music app* on the
+phone (its own `sessionActivity`).
 
 ### A low while driving
 
 - **The sound is the alert's** (#372, `:monitor`): nothing here plays, mutes or waits for it.
 - **The card** has the new value within a second or two, in its usual place: the number, the arrow down, the play button in
-  the range's colour. No
-  other layout, no blinking, no words: the driver knows where to look. It doesn't push itself to the front, because the only
-  way is to
-  say "playing", and that is the music's.
+  the range's colour. No other layout, no blinking, no words: the driver knows where to look. It doesn't push itself to the
+  front, because the only way is to say "playing", and that is the music's.
 - **Nothing in the car answers it.** The wheel's keys and the card's buttons are the music's. So a very low that nobody
-  answers on the phone
-  still reaches the followers after 5 minutes, which is right: nobody has shown that the driver is well. A *Mute* on the card
-  is left out: a slip
-  would silence a very low.
+  answers on the phone still reaches the followers after 5 minutes, which is right: nobody has shown that the driver is well.
+  A *Mute* on the card is left out: a slip would silence a very low.
 
 **The pop-up over the map: in neither version today.** It works on the bench: 8 seconds, over any app, with Android Auto's
-own chime, and only
-with a car app in the manifest [B]. But:
+own chime, and only with a car app in the manifest [B]. But:
 
 - A car app outside the accepted categories gets the **whole update** refused in production
   ([Google](https://developer.android.com/training/cars/distribute) [P]), and glucose has no category.
 - In the GitHub version a real car would probably not take it: Android Auto lists car apps only from trusted stores, and
-  *Unknown sources* doesn't
-  apply to them ([testing](https://developer.android.com/training/cars/testing) [P]). What happens to such an app's
-  notifications: [U].
+  *Unknown sources* doesn't apply to them ([testing](https://developer.android.com/training/cars/testing) [P]). What happens
+  to such an app's notifications: [U].
 - What it would add is the reason; the sound already comes. If it is wanted later: Google Play's internal testing track,
-  which has no car review
-  [P], and a real car.
+  which has no car review [P], and a real car.
 
 The sentence for the alerts' contract is in [SPEC §4](../contracts/alerts/SPEC.md), *The car's screen is not the phone*.
 
 ### Settings › Android Auto
 
 One page, in the start page's group with *Status bar* and *Lock screen*: places where the glucose shows. Section `car`, a car
-icon (Material
-`directions_car`; Android Auto's own logo is Google's), search words: car, drive, Android Auto, music, song, cover, Spotify ·
-coche, conducir, música, canción,
-portada. Without Android Auto on the phone the row is greyed, *Needs Android Auto*, and still opens.
+icon (Material `directions_car`; Android Auto's own logo is Google's), search words: car, drive, Android Auto, music, song,
+cover, Spotify · coche, conducir, música, canción, portada. Without Android Auto on the phone the row is greyed, *Needs
+Android Auto*, and still opens.
 
 | Row | English | Spanish | Default | Greyed |
 |---|---|---|---|---|
@@ -213,20 +183,19 @@ portada. Without Android Auto on the phone the row is greyed, *Needs Android Aut
 | Footer | To browse or search, open your music app from the car's app list. | Para explorar o buscar, abre tu app de música desde la lista de apps del coche. | | |
 
 - **The one question on the way in**, a dialog when the switch goes on without the access: *Notification access* · "Android
-  lets Sukrara see what plays only
-  with this access. It uses it for the title, the cover and the buttons, while the car is connected. Nothing leaves your
-  phone." · *Continue* / *Not now*. In Spanish:
-  "Android solo deja que Sukrara vea qué suena con este acceso. Lo usa para el título, la portada y los botones, con el coche
-  conectado. Nada sale de tu móvil." ·
+  lets Sukrara see what plays only with this access. It uses it for the title, the cover and the buttons, while the car is
+  connected. Nothing leaves your phone." · *Continue* / *Not now*. In Spanish: "Android solo deja que Sukrara vea qué suena
+  con este acceso. Lo usa para el título, la portada y los botones, con el coche conectado. Nada sale de tu móvil." ·
   *Continuar* / *Ahora no*. With *Not now* the switch stays on, *Sukrara's card* works, and the row says what is missing.
-- **Reused, never asked again:** which metrics and their order, ranges, unit, the arrow, *Time shown* (for *Graph*), the pump.
+- **Reused, never asked again:** which metrics and their order, ranges, unit, the arrow, *Time shown* (for *Graph*), the
+  pump.
 - **Not asked, on purpose:** the car or its screen (it can't be detected, and people don't know it), how dark the cover gets,
   day or night, when to redraw.
 - **Preview:** `ExampleCard.cover(…)` on a drawn example cover, the same call as the car's. *Fits any car* is shown as the
   car cuts it, *Whole cover* square.
 - **Home's tip** (`BannerKind.AndroidAuto`, last): *Glucose in your car* · *La glucosa en tu coche*; "On your music's cover,
-  with Android Auto" · "En la portada de tu
-  música, con Android Auto"; *Set up* · *Configurar*. Only with the switch off and after a car was connected once.
+  with Android Auto" · "En la portada de tu música, con Android Auto"; *Set up* · *Configurar*. Only with the switch off and
+  after a car was connected once.
 - **The access's own name** in Android's list (`in_minimed_listener`): *MiniMed Mobile, Omnipod 5 and music in the car* ·
   *MiniMed Mobile, Omnipod 5 y la música en el coche*.
 
@@ -264,31 +233,26 @@ For docs/FEATURES.md, with the engine and the page:
 | Behind the wheel: not checked, on, a letter stayed, no cover there (second part) | Its row and page | Check again; its switch |
 
 **TalkBack:** the page reads like every settings page; each look and size is a radio with its name and description, and the
-preview says the card's own sentence
-(`A11y`). In the car the cover is a picture that nothing reads aloud, and its title is the song's: the value isn't put there
-for that either.
-*Read glucose aloud* is the way without looking.
+preview says the card's own sentence (`A11y`). In the car the cover is a picture that nothing reads aloud, and its title is
+the song's: the value isn't put there for that either. *Read glucose aloud* is the way without looking.
 
 ### Google Play and F-Droid
 
 **Both versions have the same code and the same manifest, with no word about cars:** no
-`com.google.android.gms.car.application`, no `automotive_app_desc`, no media
-browser service.
+`com.google.android.gms.car.application`, no `automotive_app_desc`, no media browser service.
 
 - A declared media app is reviewed as one, and in production a refusal **rejects the submission**
-  ([Google](https://developer.android.com/training/cars/distribute) [P]). The
-  mirror would fail: *VC-1* asks for voice commands, and there is nothing of ours to play
-  ([quality rules](https://developer.android.com/docs/quality-guidelines/car-app-quality) [P]).
+  ([Google](https://developer.android.com/training/cars/distribute) [P]). The mirror would fail: *VC-1* asks for voice
+  commands, and there is nothing of ours to play ([quality
+  rules](https://developer.android.com/docs/quality-guidelines/car-app-quality) [P]).
 - The review is for builds "compatible" with Android Auto, and that is what the declaration says. A plain media session needs
   none (my reading, not confirmed by Google).
 - In the GitHub and F-Droid versions a declared media app needs *Unknown sources* in Android Auto's developer settings, which
-  nobody should have to do. Whether a declared but untrusted
-  app even keeps the plain card: [U].
+  nobody should have to do. Whether a declared but untrusted app even keeps the plain card: [U].
 - `ManifestTest` holds it: a merged manifest of either version with a car declaration fails.
 - No Google library, nothing loaded from the internet: F-Droid is fine. An address of a cover on the internet isn't opened.
 - **The privacy policy** (English and Spanish) names the music: which app plays, its song, cover and buttons, only while the
-  switch is on and a car is connected, never stored and
-  never sent. Data safety doesn't change: nothing leaves the phone.
+  switch is on and a car is connected, never stored and never sent. Data safety doesn't change: nothing leaves the phone.
 
 **The risk that stays:** Android Auto may stop showing undeclared sessions. Then the card is gone and the music's own is
 there: nothing breaks.
@@ -296,10 +260,9 @@ there: nothing breaks.
 ## How it is built
 
 `:car` (`apps/android/car`, package `app.mauri.sukrara.car`), a library that depends on `:core:model` and `:core:graph` only:
-no Compose, no `:monitor`, no
-`:integrations`. It takes the shared minimum Android; `getMediaKeyEventSession` is the newest thing it needs (33).
-`settings.gradle.kts` says that modules
-aren't added: this one is, and docs/ARCHITECTURE.md says why (it must be able to go without touching anything).
+no Compose, no `:monitor`, no `:integrations`. It takes the shared minimum Android; `getMediaKeyEventSession` is the newest
+thing it needs (33). `settings.gradle.kts` says that modules aren't added: this one is, and docs/ARCHITECTURE.md says why (it
+must be able to go without touching anything).
 
 ```
 settings, CarLink, MusicAccess ─► CarModule ─► CarCard.of ─► CardSession ─► Android Auto
@@ -321,11 +284,11 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
 - **Nothing here may end the process: it rings the alerts.** Every callback, timer and drawing goes through
   `Survived.report`, and a failure closes the card.
 - **Drawn again** at a reading, a song, a changed setting, unit, language or clock format, and at `nextCardChangeAt` (a timer
-  while connected, and `freshnessTicks`). Nothing on a fixed beat. A song waits up to
-  300 ms for its picture; then it goes with its own cover, and the glucose follows.
+  while connected, and `freshnessTicks`). Nothing on a fixed beat. A song waits up to 300 ms for its picture; then it goes
+  with its own cover, and the glucose follows.
 - **Two pictures:** the address gets `CoverShape.CROPPED` for *Fits any car* and `WHOLE` for *Whole cover*; the bitmap the
-  song's cover, or `WHOLE` after a passed check. `TALL`, by address, replaces `CROPPED` once the bench has
-  shown that the card takes it. One constant each (`PictureWay`, the shape), no setting.
+  song's cover, or `WHOLE` after a passed check. `TALL`, by address, replaces `CROPPED` once the bench has shown that the
+  card takes it. One constant each (`PictureWay`, the shape), no setting.
 - **White number in `CROPPED` and `TALL`:** under the veil a range's colour has a contrast of 1.3 to 2 [E], so the colour
   goes to the play button (`accent`).
 - **An address nobody opens** within 10 s is written to the log (never the song, never a value). The bitmap doesn't take the
@@ -335,19 +298,16 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
   is given to the module by `AppGraph`.
 - **Before the first unlock** nothing runs: the settings are encrypted until then.
 
-**What `GlucoseCover` needs besides:** the reading's clock time at every age in every shape (the `graph_only` rule of
-contracts/graph/freshness), and `accent(model, config): Int?`.
+`GlucoseCover` (`:core:graph`, branch `car-graph`) says the reading's time at every age and gives the range's colour, as asked here.
 
 ### Tests
 
 Pure first: the table above as cases of `CarCard.of` and `PlayPosts`; `MusicChoice` with a silent player, a mirror of us,
-casting, two apps; `CarFaces`, all eight;
-`PictureAge`. Then with Robolectric: the session's posts in order for a script of the music (start, pause, song, app change,
-crash of the music app); no command changes our state; *play* is never sent while the key app is Sukrara; a refused
-caller of the provider; closing takes the glucose off first; **no title, artist, album or description ever has a digit of the
-value**. `ManifestTest` (no car declaration, one listener),
-`SettingsSchemaTest`, the search, the page's gallery in both languages, the surface `music-cover` in the layout tests and
-goldens.
+casting, two apps; `CarFaces`, all eight; `PictureAge`. Then with Robolectric: the session's posts in order for a script of
+the music (start, pause, song, app change, crash of the music app); no command changes our state; *play* is never sent while
+the key app is Sukrara; a refused caller of the provider; closing takes the glucose off first; **no title, artist, album or
+description ever has a digit of the value**. `ManifestTest` (no car declaration, one listener), `SettingsSchemaTest`, the
+search, the page's gallery in both languages, the surface `music-cover` in the layout tests and goldens.
 
 ## The build
 
@@ -359,8 +319,8 @@ goldens.
 | **Behind the wheel**, after the bench | The check's page, `WheelCheck` by car | |
 
 Order: engine and page side by side now; the page draws the preview once `car-graph` is merged into `car`; the last part only
-after check 1 below. An agent that drew none of it goes through docs/SETTINGS.md §8 before the owner sees the page.
-`:car` lands after `ring-slow`: the alerts must be heard in the car before the car invites people to look at glucose there.
+after check 1 below. An agent that drew none of it goes through docs/SETTINGS.md §8 before the owner sees the page. `:car`
+lands after `ring-slow`: the alerts must be heard in the car before the car invites people to look at glucose there.
 
 ### Before it ships
 
@@ -375,7 +335,8 @@ On the emulator, in this order. **1 decides the rest.**
    after an app change. The music must obey each.
 5. Kill Sukrara while music plays; take the access away; switch off; pull the cable. Is the music's card back, do its keys
    work, is there no glucose anywhere?
-6. No music at connecting; *play* on *Sukrara's card*; Android Auto's *Start music automatically* when ours was the last card.
+6. No music at connecting; *play* on *Sukrara's card*; Android Auto's *Start music automatically* when ours was the last
+   card.
 7. Readings stopped: 5 and 20 minutes later the card says so.
 8. `CROPPED`, `TALL` and `WHOLE` on small, wide and tall screens; look B in each.
 9. A very low rings while the music plays: next, pause, a tap on the card. It rings on, and the followers are told after 5
@@ -410,8 +371,8 @@ More than one make of car has to pass before a default changes; one car proves o
 
 **Discarded after the bench:** the app icon as the value (it stays at the value it had when the car connected, and a tap on
 an old one made Android Auto crash [B]); the weather category (it draws well beside the map [B], but Google Play allows it
-only for weather);
-glucose as a message (chimes at each reading, and the card kept an old value for minutes after it was taken back [B]).
+only for weather); glucose as a message (chimes at each reading, and the card kept an old value for minutes after it was
+taken back [B]).
 
 ## Open points
 
