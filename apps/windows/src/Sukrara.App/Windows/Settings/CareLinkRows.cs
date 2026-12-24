@@ -62,16 +62,17 @@ sealed class CareLinkModel(SourceSettings all) : SourceSignIn(SourceKind.MiniMed
 
     public static string RegionName(bool us) => us ? L10n.T("United States") : L10n.T("Outside the US");
 
-    /// <summary>Closes Medtronic's page; null = it isn't open.</summary>
-    CancellationTokenSource? onPage;
+    /// <summary>Ends the try on its way, before Medtronic's page and while it is open.</summary>
+    CancellationTokenSource? left;
     /// <summary>Medtronic's page is open.</summary>
-    public bool OnPage => onPage != null;
+    public bool OnPage { get; private set; }
 
-    /// <summary><i>Cancel</i> while the page is open, which may be behind another window.</summary>
+    /// <summary><i>Cancel</i>: a page that is open closes (it may be behind another window), one that isn't yet doesn't
+    /// open.</summary>
     public override void Cancel()
     {
-        if (onPage is { } open) open.Cancel();
-        else base.Cancel();
+        left?.Cancel();
+        base.Cancel();
     }
 
     public Shows Mode
@@ -101,22 +102,28 @@ sealed class CareLinkModel(SourceSettings all) : SourceSignIn(SourceKind.MiniMed
     async Task<SourceAnswer> OnItsPage()
     {
         if (All.App.SignInPages is not { } pages) return SourceRefusal.NoPage;
-        var (page, answer) = await All.App.PageToSignIn(Kind, Country);
-        if (page is null) return answer;
-        SignInEnd end;
-        using (onPage = new CancellationTokenSource())
+        using var mine = left = new CancellationTokenSource();
+        try
         {
+            var (page, answer) = await All.App.PageToSignIn(Kind, Country);
+            if (mine.IsCancellationRequested) return SourceRefusal.Cancelled;
+            if (page is null) return answer;
+            SignInEnd end;
+            OnPage = true;
             All.Change();
-            try { end = await pages.Open(page, SourceChoiceModel.Title(SourceKind.MiniMed), onPage.Token); }
-            finally { onPage = null; }
+            try { end = await pages.Open(page, SourceChoiceModel.Title(SourceKind.MiniMed), mine.Token); }
+            finally { OnPage = false; }
+            All.Change();
+            // also when the page had just ended by itself
+            if (mine.IsCancellationRequested) return SourceRefusal.Cancelled;
+            return end switch
+            {
+                SignInEnd.At at => await All.App.SignIn(Kind, new SignInWith("", "") { RedirectedTo = at.Address }),
+                SignInEnd.Closed => SourceRefusal.Cancelled,
+                _ => SourceRefusal.NoPage,
+            };
         }
-        All.Change();
-        return end switch
-        {
-            SignInEnd.At at => await All.App.SignIn(Kind, new SignInWith("", "") { RedirectedTo = at.Address }),
-            SignInEnd.Closed => SourceRefusal.Cancelled,
-            _ => SourceRefusal.NoPage,
-        };
+        finally { if (left == mine) left = null; }
     }
 
     public override void Forget()

@@ -26,7 +26,8 @@ public sealed class SourcePaneTests
     [InlineData(SourceKind.LibreLinkUp, SourceKind.Nightscout, true, false)]
     [InlineData(SourceKind.Nightscout, SourceKind.Nightscout, false, false)]
     [InlineData(SourceKind.Nightscout, null, false, false)]
-    [InlineData(SourceKind.LanJuggluco, SourceKind.Nightscout, false, false)]
+    // a phone is read only once it is chosen, so what is in use goes on until then (the Mac takes the one it finds)
+    [InlineData(SourceKind.LanJuggluco, SourceKind.Nightscout, false, true)]
     [InlineData(SourceKind.Sukrara, SourceKind.LibreLinkUp, false, false)]
     public void WhatWaitsUntilItConnects(SourceKind picked, SourceKind? running, bool connected, bool waits) =>
         Assert.Equal(waits, SourceSettings.SwitchesWhenConnected(picked, running, connected));
@@ -313,7 +314,10 @@ public sealed class SourcePaneTests
         Assert.Equal("Sign in to LibreLinkUp", w.Row<PageRow>("glucose").Detail);
         w.Say(SourceKind.LibreLinkUp, a => a with
         {
-            Name = "ana@example.com", Reads = "p1", State = SourceHealth.State.Live, Last = w.Clock.AddMinutes(-2),
+            Name = "ana@example.com",
+            Reads = "p1",
+            State = SourceHealth.State.Live,
+            Last = w.Clock.AddMinutes(-2),
         });
         w.World = w.World with { Name = "Ana", Latest = w.Clock.AddMinutes(-2), Glucose = FlowNow.Works };
         Assert.Equal(("Glucose · 2 min ago", false), (w.Row<PageRow>("glucose").Detail, w.Row<PageRow>("glucose").Broken));
@@ -326,6 +330,14 @@ public sealed class SourcePaneTests
         w.Row<PageRow>("glucose").Open();
         Assert.Equal("LibreLinkUp", w.Model.Path[^1]);
         w.Model.Go("source");
+        // a pump that doesn't show never looks in use
+        w.Settings.Set("tandem", WindowsSettings.SourcePump);
+        Assert.True(w.Row<PageRow>("pump").Unused);
+        // the followed phone answers and its own source doesn't: what that phone says of it
+        w = new SourceWorld(SourceKind.Sukrara) { Theirs = new("libreLinkUp", "signedOut", 0) };
+        w.World = w.World with { OtherStopped = true, Glucose = FlowNow.Broken };
+        w.Model.Go("source");
+        Assert.Equal((new StatusWords().Why("signedOut"), true), (w.Row<PageRow>("glucose").Detail, w.Row<PageRow>("glucose").Broken));
         SourceSpec.Clear(w.Settings);
         Assert.Contains("No source: Sukrara reads nothing until you pick where the glucose comes from.", w.Words);
         Assert.Equal("Nobody's yet", w.Row<TextRow>("Whose glucose").Value);
@@ -345,7 +357,7 @@ public sealed class SourcePaneTests
         var also = w.Form.Sections.Single(s => s.Id == "also");
         // not the source in use
         Assert.Equal(
-            ["account-dexcomShare", "account-miniMed", "site", "account-medtrum", "kept-k1", "kept-k2"],
+            ["account-dexcomShare", "account-miniMed", "site-nightscout", "account-medtrum", "kept-k1", "kept-k2"],
             also.Rows.Select(r => r.Id).Order(StringComparer.Ordinal).OrderBy(id => id.StartsWith("kept", StringComparison.Ordinal))
                 .OrderBy(id => id.StartsWith("kept", StringComparison.Ordinal) ? 2 : id == "account-medtrum" ? 1 : 0));
         foreach (var (id, title, answer, asks) in new[]
@@ -353,7 +365,7 @@ public sealed class SourcePaneTests
             ("account-dexcomShare", "Sign out of Dexcom Share?", "Sign out", "signOut dexcomShare"),
             ("account-miniMed", "Sign out of CareLink?", "Sign out", "signOut miniMed"),
             ("account-medtrum", "Sign out of EasyView?", "Sign out", "signOut medtrum"),
-            ("site", "Forget this Nightscout site?", "Forget", "signOut nightscout"),
+            ("site-nightscout", "Forget this Nightscout site?", "Forget", "signOut nightscout"),
             ("kept-k1", "Delete Bea's history?", "Delete", "deleteKept k1"),
             ("kept-k2", "Delete the history of Nightscout?", "Delete", "deleteKept k2"),
         })

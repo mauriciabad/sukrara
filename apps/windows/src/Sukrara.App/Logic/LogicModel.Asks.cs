@@ -31,7 +31,10 @@ sealed partial class LogicModel
         {
             case AlertAction.Mute { Side: var side, Minutes: var minutes }:
                 rings.Quiet(side);
-                return await OrShownAgain(new ToLogic.Mute(side, minutes), side);
+                var muted = await OrShownAgain(new ToLogic.Mute(side, minutes), side);
+                // one that rang before the logic heard of it
+                if (muted) rings.Quiet(side);
+                return muted;
             case AlertAction.Unmute { Side: var side }: return await OrShownAgain(new ToLogic.Unmute(side), side);
             case AlertAction.RemindLess { Side: var side }:
                 return ShownAgain(side) && await Done(new ToLogic.RemindLess(side));
@@ -39,8 +42,10 @@ sealed partial class LogicModel
                 return ShownAgain(side) && await Done(new ToLogic.RemindAsUsual(side));
             case AlertAction.MuteAll { Until: var until }:
                 rings.Notifier.SilenceAll();
-                return await Done(
+                var all = await Done(
                     new ToLogic.MuteAll(until >= Mutes.MuteAllForever ? null : until.ToUnixTimeSeconds()));
+                if (all) rings.Notifier.SilenceAll();
+                return all;
             case AlertAction.UnmuteAll: return await Done(new ToLogic.UnmuteAll());
             // nothing of these is the logic's: Windows took the notification away, and Add treatment opens beside it
             case AlertAction.Reshow { Side: var side }: return ShownAgain(side);

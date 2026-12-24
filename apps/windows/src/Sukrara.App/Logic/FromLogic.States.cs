@@ -166,11 +166,17 @@ sealed record LogicSource(
     public bool? Treatments { get; init; }
     public bool ReadOnly { get; init; }
     public LogicFill? Fill { get; init; }
+    /// <summary>The phones the last <see cref="ToLogic.Look"/> found; null = nobody has looked.</summary>
+    public ValueList<LogicFound>? Found { get; init; }
 }
 
 /// <param name="Glucose">false = the account has none yet.</param>
 /// <param name="Other">There are readings or treatments of someone here, and this may be another person.</param>
-sealed record LogicWaits(string Id, string? Name, bool Glucose = true, bool Other = true);
+/// <param name="Declined">Asked about and not answered: it goes on waiting, and isn't asked by itself again.</param>
+sealed record LogicWaits(string Id, string? Name, bool Glucose = true, bool Other = true, bool Declined = false);
+
+/// <summary>A phone on this network; <paramref name="Secret"/>: it asks for its API secret.</summary>
+sealed record LogicFound(string Address, bool Secret = false);
 
 sealed record LogicSpan(long Start, long End);
 

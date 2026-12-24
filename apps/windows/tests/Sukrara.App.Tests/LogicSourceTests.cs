@@ -28,10 +28,14 @@ public sealed class LogicSourceTests
         on signIn {"kind":"libreLinkUp","account":"ana@example.com","password":"made-up","region":null,"redirectedTo":null}
         on signIn {"kind":"dexcomShare","account":"ana","password":"made-up","region":"ous","redirectedTo":null}
         on signIn {"kind":"miniMed","account":null,"password":null,"region":null,"redirectedTo":"app:/x?code=made-up"}
+        on cancelSignIn {"kind":"miniMed"}
         on patient {"kind":"libreLinkUp","id":"p2","same":false}
         on patient {"kind":"dexcomShare","id":null,"same":null}
-        on site {"url":"https://a.example","token":"made-up","treatments":true,"same":null}
+        on site {"kind":"nightscout","url":"https://a.example","token":"made-up","treatments":true,"same":null}
         on site {"url":"https://b.example","token":null,"treatments":false,"same":true}
+        on site {"kind":"lanJuggluco","url":"192.168.1.23","token":"","treatments":false,"same":null}
+        on look {"kind":"lanJuggluco"}
+        on patient {"kind":"lanJuggluco","id":"192.168.1.42","same":true}
         on bringBack {"kind":"nightscout","on":true}
         on retry {"kind":"medtrum"}
         on signOut {"kind":"medtrum"}
@@ -47,10 +51,14 @@ public sealed class LogicSourceTests
             await m.SignIn(SourceKind.LibreLinkUp, new("ana@example.com", "made-up")),
             await m.SignIn(SourceKind.DexcomShare, new("ana", "made-up", "ous")),
             await m.SignIn(SourceKind.MiniMed, new("", "") { RedirectedTo = "app:/x?code=made-up" }),
+            await m.CancelSignIn(SourceKind.MiniMed),
             await m.Pick(SourceKind.LibreLinkUp, "p2", same: false),
             await m.Pick(SourceKind.DexcomShare, null, same: null),
-            await m.UseSite("https://a.example", "made-up", treatments: true, same: null),
-            await m.UseSite("https://b.example", null, treatments: false, same: true),
+            await m.UseSite(SourceKind.Nightscout, "https://a.example", "made-up", treatments: true, same: null),
+            await m.UseSite(SourceKind.Nightscout, "https://b.example", null, treatments: false, same: true),
+            await m.UseSite(SourceKind.LanJuggluco, "192.168.1.23", "", treatments: false, same: null),
+            await m.LookAround(SourceKind.LanJuggluco),
+            await m.Pick(SourceKind.LanJuggluco, "192.168.1.42", same: true),
             await m.BringBack(SourceKind.Nightscout, on: true),
             await m.Retry(PumpSystem.Medtrum),
             await m.SignOut(PumpSystem.Medtrum),
@@ -97,7 +105,7 @@ public sealed class LogicSourceTests
     /// others, and one the logic leaves out is one it can't read.</summary>
     [Fact]
     public Task WhatItSaysOfThem() => With("""
-        say {"m":"sources","chosen":{"person":"yours","kind":"nightscout"},"list":[{"kind":"libreLinkUp","account":"ana@example.com","state":"maintenance","people":[{"id":"p1","name":"Ana"},{"id":"p2","name":null}],"last":1798135200,"reads":"p1","waits":{"id":"p2","name":"Bea","glucose":true,"other":true},"held":"p1","trouble":"lost","until":1798135800,"ahead":{"start":1798192800,"end":1798196400},"region":null,"follows":true,"locked":{"account":"x","region":"us","until":1798136100},"token":true,"treatments":false,"readOnly":true,"fill":{"state":"running","to":1790000000}},{"kind":"nightscout"},{"kind":"another"}],"pumps":[{"kind":"medtrum","account":"made-up","reads":"u1"}],"kept":[{"id":"k1","kind":"dexcomShare","name":null,"at":1790000000},{"id":"k2","kind":"another","name":"Bea","at":1790000000}],"keepsApart":true}
+        say {"m":"sources","chosen":{"person":"yours","kind":"nightscout"},"list":[{"kind":"libreLinkUp","account":"ana@example.com","state":"maintenance","people":[{"id":"p1","name":"Ana"},{"id":"p2","name":null}],"last":1798135200,"reads":"p1","waits":{"id":"p2","name":"Bea","glucose":true,"other":true,"declined":true},"held":"p1","found":[{"address":"192.168.1.23","secret":true}],"trouble":"lost","until":1798135800,"ahead":{"start":1798192800,"end":1798196400},"region":null,"follows":true,"locked":{"account":"x","region":"us","until":1798136100},"token":true,"treatments":false,"readOnly":true,"fill":{"state":"running","to":1790000000}},{"kind":"nightscout"},{"kind":"another"}],"pumps":[{"kind":"medtrum","account":"made-up","reads":"u1"}],"kept":[{"id":"k1","kind":"dexcomShare","name":null,"at":1790000000},{"id":"k2","kind":"another","name":"Bea","at":1790000000}],"keepsApart":true}
         """, async rig =>
     {
         AppModel m = rig.Model;
@@ -107,11 +115,12 @@ public sealed class LogicSourceTests
         Assert.Equal(("ana@example.com", SourceHealth.State.Maintenance, AccountTrouble.Lost), (a.Name, a.State, a.Trouble));
         Assert.Equal((At(1798135800), new MaintenanceWindow(At(1798192800), At(1798196400))), (a.Until, a.Ahead));
         Assert.Equal([new("p1", "Ana"), new SourcePerson("p2", "")], a.People);
-        Assert.Equal(("p1", "Ana", "p1", new SourceWaits("p2", "Bea", true, true)), (a.Reads, a.ReadsName, a.Held, a.Waits));
+        Assert.Equal(("p1", "Ana", "p1", new SourceWaits("p2", "Bea", true, true, Declined: true)), (a.Reads, a.ReadsName, a.Held, a.Waits));
         Assert.Equal((true, false, true, true), (a.Follows, a.Treatments, a.ReadOnly, a.Token));
         Assert.Equal(new LockedAccount("x", "us", At(1798136100)), a.Locked);
         Assert.Equal(new HistoryFill(FillStatus.Running, At(1790000000)), a.Fill);
-        // listed and not set up; not listed
+        Assert.Equal([new FoundPhone("192.168.1.23", true)], a.Found);
+        // listed and not set up (nobody has looked for phones); not listed
         Assert.Equal(new SourceAccount(SourceKind.Nightscout), m.Account(SourceKind.Nightscout));
         Assert.Null(m.Account(SourceKind.DexcomShare));
         Assert.True(m.Connected(SourceKind.LibreLinkUp));

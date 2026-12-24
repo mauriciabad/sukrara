@@ -33,7 +33,10 @@ public sealed class SourceSignInTests
         var w = At(SourceKind.LibreLinkUp);
         w.Done = _ => w.Say(SourceKind.LibreLinkUp, a => a with
         {
-            Name = "ana@example.com", People = [two[0]], Reads = "p1", State = SourceHealth.State.Connecting,
+            Name = "ana@example.com",
+            People = [two[0]],
+            Reads = "p1",
+            State = SourceHealth.State.Connecting,
         });
         Assert.Equal("Type your email and password", w.Acts.Single(a => a.Title == "Sign in").Greyed?.Reason);
         w.Type("name", " ana@example.com ");
@@ -101,7 +104,12 @@ public sealed class SourceSignInTests
         w = At(SourceKind.LibreLinkUp);
         w.Say(SourceKind.LibreLinkUp, a => a with
         {
-            Name = "ana@example.com", People = two, Reads = "p2", Held = "p2", State = SourceHealth.State.Live, Last = w.Clock,
+            Name = "ana@example.com",
+            People = two,
+            Reads = "p2",
+            Held = "p2",
+            State = SourceHealth.State.Live,
+            Last = w.Clock,
         });
         var person = w.Row<PickerRow>("Person");
         Assert.Equal(1, person.Selected);
@@ -296,7 +304,11 @@ public sealed class SourceSignInTests
         var w = At(SourceKind.LibreLinkUp);
         w.Say(SourceKind.LibreLinkUp, a => a with
         {
-            Name = "x", People = [two[0]], Reads = "p1", State = SourceHealth.State.NoNewReadings, Last = w.Clock.AddHours(-2),
+            Name = "x",
+            People = [two[0]],
+            Reads = "p1",
+            State = SourceHealth.State.NoNewReadings,
+            Last = w.Clock.AddHours(-2),
             Ahead = new(w.Clock.AddHours(5), w.Clock.AddHours(6)),
         });
         Assert.Contains("Nothing new from LibreLinkUp: its last reading was 2 h ago.", w.Words);
@@ -422,7 +434,119 @@ public sealed class SourceSignInTests
         Assert.Null(w.Acts.Single(a => a.Title == "Sign in").Greyed);
     });
 
+    /// <summary>After <i>Cancel</i> nothing takes over, whatever answer comes: another person's glucose and alerts could replace
+    /// theirs without a question.</summary>
+    [Fact]
+    public Task AfterCancelNothingTakesOver() => On(async () =>
+    {
+        var w = At(SourceKind.LibreLinkUp, running: SourceKind.Nightscout);
+        w.Gate = new();
+        w.Done = what =>
+        {
+            if (what.StartsWith("signIn", StringComparison.Ordinal))
+                w.Say(SourceKind.LibreLinkUp, a => a with { Name = "bea@example.com", People = [two[1]], Reads = "p2", State = SourceHealth.State.Live });
+        };
+        w.Type("name", "bea@example.com");
+        w.TypeSecret("password", Secret);
+        w.Press("Sign in");
+        await w.WasAsked(1);
+        w.Press("Cancel");
+        w.Gate.SetResult();
+        await w.Rest();
+        await w.Rest();
+        Assert.DoesNotContain(w.Asked, a => a.StartsWith("choose", StringComparison.Ordinal));
+        Assert.Equal(SourceKind.Nightscout, w.SourceKind);
+        Assert.Equal(["signIn libreLinkUp bea@example.com", "cancelSignIn libreLinkUp"], w.Asked);
+    });
+
+    /// <summary>A logic that can't take a try back, and it went through: without an account before it is signed out again, else the
+    /// page says that the account changed. A new try after it isn't touched.</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public Task ACancelledSignInThatWentThrough(bool had) => On(async () =>
+    {
+        var w = At(SourceKind.LibreLinkUp, running: SourceKind.Nightscout);
+        w.TakesBack = false;
+        if (had)
+        {
+            w.Say(SourceKind.LibreLinkUp, a => a with { Name = "ana@example.com", People = two });
+            w.Press("Change account");
+        }
+        w.Gate = new();
+        w.Done = what =>
+        {
+            if (what.StartsWith("signIn", StringComparison.Ordinal))
+                w.Say(SourceKind.LibreLinkUp, a => a with { Name = "bea@example.com", People = [two[1]], Reads = "p2" });
+        };
+        w.Type("name", "bea@example.com");
+        w.TypeSecret("password", Secret);
+        w.Press("Sign in");
+        await w.WasAsked(1);
+        w.Press("Cancel");
+        w.Gate.SetResult();
+        await w.WasAsked(had ? 2 : 3);
+        Assert.Equal(had ? "cancelSignIn libreLinkUp" : "signOut libreLinkUp", w.Asked[^1]);
+        Assert.Equal(
+            had, w.Words.Contains("It had already signed in: the account is now bea@example.com.", StringComparison.Ordinal));
+        Assert.Equal(SourceKind.Nightscout, w.SourceKind);
+        // chosen again on purpose, it takes over
+        if (!had) return;
+        w.All.PickSource(SourceKind.LibreLinkUp);
+        await w.WasAsked(3);
+        Assert.Equal("choose libreLinkUp", w.Asked[^1]);
+    });
+
+    /// <summary>Signing in anew right after a <i>Cancel</i>: the cancelled try ends first, so its account is never taken for the new
+    /// one's, also when the new one is refused.</summary>
+    [Fact]
+    public Task ANewTryWaitsForTheCancelledOne() => On(async () =>
+    {
+        var w = At(SourceKind.LibreLinkUp, running: SourceKind.Nightscout);
+        w.TakesBack = false;
+        w.Gate = new();
+        w.Done = what => w.Say(SourceKind.LibreLinkUp, a => what.StartsWith("signIn", StringComparison.Ordinal)
+            ? a with { Name = "bea@example.com", Reads = "p2" } : a with { Name = null, Reads = null });
+        w.Answers = what => what.EndsWith("ana@example.com", StringComparison.Ordinal) ? SourceRefusal.Refused : SourceAnswer.Ok;
+        w.Type("name", "bea@example.com");
+        w.TypeSecret("password", Secret);
+        w.Press("Sign in");
+        await w.WasAsked(1);
+        w.Press("Cancel");
+        w.Type("name", "ana@example.com");
+        w.Press("Sign in");
+        await w.Rest();
+        Assert.Equal(["signIn libreLinkUp bea@example.com", "cancelSignIn libreLinkUp"], w.Asked);
+        w.Gate.SetResult();
+        await w.WasAsked(4);
+        Assert.Equal(["signOut libreLinkUp", "signIn libreLinkUp ana@example.com"], w.Asked[2..]);
+        Assert.Contains("LibreLinkUp refused this email or password", w.Words);
+        Assert.Equal(SourceKind.Nightscout, w.SourceKind);
+    });
+
     // MARK: Nightscout
+
+    /// <summary>The start set by hand goes only with a site that was accepted: one that doesn't answer changes nothing.</summary>
+    [Fact]
+    public Task ASiteThatDoesntAnswerErasesNothing() => On(async () =>
+    {
+        var w = At(SourceKind.Nightscout);
+        w.Say(SourceKind.Nightscout, a => a with { Name = "https://a.example", Reads = "https://a.example", Held = "https://a.example" });
+        w.Settings.Set(1000.0, WindowsSettings.ManualStart);
+        w.Answers = _ => SourceRefusal.Unreachable;
+        w.Type("address", "https://b.example");
+        w.Press("Connect");
+        w.Answer("Someone else");
+        await w.WasAsked(1);
+        Assert.Equal(1000, w.Settings.Value(WindowsSettings.ManualStart));
+        // the same for a Dexcom account
+        w = At(SourceKind.DexcomShare);
+        w.Say(SourceKind.DexcomShare, a => a with { Name = "ana", Reads = "ous:1", Held = "ous:1", Waits = new("us:2", "bea", true, true) });
+        w.Settings.Set(1000.0, WindowsSettings.ManualStart);
+        w.Answers = _ => SourceRefusal.Failed;
+        w.Press("Answer…");
+        w.Answer("Someone else");
+        await w.WasAsked(1);
+        Assert.Equal(1000, w.Settings.Value(WindowsSettings.ManualStart));
+    });
 
     [Fact]
     public Task ANightscoutSiteIsCheckedConnectedAndMoved() => On(async () =>
@@ -453,8 +577,13 @@ public sealed class SourceSignInTests
 
         w.Say(SourceKind.Nightscout, a => a with
         {
-            Name = "https://ana.example.com", Reads = "https://ana.example.com", Held = "https://ana.example.com", Token = true,
-            State = SourceHealth.State.Live, Last = w.Clock, Fill = new(FillStatus.Fills),
+            Name = "https://ana.example.com",
+            Reads = "https://ana.example.com",
+            Held = "https://ana.example.com",
+            Token = true,
+            State = SourceHealth.State.Live,
+            Last = w.Clock,
+            Fill = new(FillStatus.Fills),
         });
         Assert.Equal("Saved. Leave it empty to keep it.", w.Row<SecretRow>("token").Detail);
         Assert.Equal("This is the site Sukrara reads", w.Acts.Single(a => a.Title == "Connect").Greyed?.Reason);
@@ -535,6 +664,23 @@ public sealed class SourceSignInTests
         Assert.Equal("patient miniMed p1", w.Asked[^1]);
     });
 
+    /// <summary><i>Cancel</i> before the page is there: it doesn't open any more.</summary>
+    [Fact]
+    public Task CancelledBeforeThePageItDoesntOpen() => On(async () =>
+    {
+        var w = At(SourceKind.MiniMed);
+        var page = new Page(null);
+        w.SignInPages = page;
+        w.Gate = new();
+        w.Press("Sign in to CareLink…");
+        await w.WasAsked(1);
+        w.Press("Cancel");
+        w.Gate.SetResult();
+        await w.Rest();
+        Assert.Empty(page.Opened);
+        Assert.Null(w.Acts.Single(a => a.Title == "Sign in to CareLink…").Greyed);
+    });
+
     [Fact]
     public Task APageThatIsClosedOrMissing() => On(async () =>
     {
@@ -553,13 +699,13 @@ public sealed class SourceSignInTests
         Assert.DoesNotContain(w.Form.Rows, r => r.Id is "busy" or "problem");
         w.SignInPages = new Page(new SignInEnd.Missing());
         w.Press("Sign in to CareLink…");
-        await w.WasAsked(3);
+        await w.WasAsked(4);
         Assert.Contains("it needs Microsoft's WebView2", w.Words);
         w.Press("Get WebView2");
         Assert.Equal([CareLinkModel.WebView2], w.Links);
         w.Answers = _ => SourceRefusal.NoRegion;
         w.Press("Sign in to CareLink…");
-        await w.WasAsked(4);
+        await w.WasAsked(5);
         Assert.Contains("CareLink doesn't serve this region", w.Words);
         Assert.Empty(w.Secrets);
     });
@@ -630,7 +776,7 @@ public sealed class SourceSignInTests
     public Task TheSetupHasTheSameConnect() => On(() =>
     {
         var w = new SourceWorld(SourceKind.LibreLinkUp);
-        foreach (var kind in new[] { SourceKind.LibreLinkUp, SourceKind.DexcomShare, SourceKind.Nightscout, SourceKind.MiniMed })
+        foreach (var kind in Enum.GetValues<SourceKind>().Where(k => k != SourceKind.Sukrara))
         {
             Assert.False(w.Connected(kind));
             Assert.NotEmpty(ConnectForm.Of(kind, ConnectPlace.Setup, w.Host).Rows);

@@ -63,13 +63,12 @@ sealed class NightscoutModel(SourceSettings all)
         }
         var (root, token, a) = (parsed.Root, Token.Text.Trim(), Account);
         if (token.Length == 0) token = parsed.Token ?? "";
-        void Use(bool? same)
+        void Use(bool? same) => MainActor.Start(async () =>
         {
-            // another site is another source: the start set by hand was for the old one's sensor
-            if (same != true && a.Name is { } before && !NightscoutSite.Same(before, root))
-                all.Store.Set(0.0, WindowsSettings.ManualStart);
-            MainActor.Start(() => Take(root, token.Length > 0 ? token : null, same));
-        }
+            // another site is another source: the start set by hand was for the old one's sensor. Only once the new one is read
+            if (await Take(root, token.Length > 0 ? token : null, same) && same != true && a.Name is { } before
+                && !NightscoutSite.Same(before, root)) all.Store.Set(0.0, WindowsSettings.ManualStart);
+        });
         if (a.Held is not { } held || NightscoutSite.Same(held, root) || a.Name is null && all.App.KeepsApart)
         {
             Use(null);
@@ -88,12 +87,13 @@ sealed class NightscoutModel(SourceSettings all)
         all.Ask(all.App.KeepsApart ? question : question.DeletesTheOther());
     }
 
-    async Task Take(string root, string? token, bool? same)
+    /// <returns>Whether the site is read now.</returns>
+    async Task<bool> Take(string root, string? token, bool? same)
     {
-        if (Busy) return;
+        if (Busy) return false;
         (Busy, Refused) = (true, null);
         all.Change();
-        var went = await all.App.UseSite(root, token, Account.Treatments, same);
+        var went = await all.App.UseSite(kind, root, token, Account.Treatments, same);
         (Busy, Refused) = (false, went.Why);
         if (went.Done)
         {
@@ -101,12 +101,13 @@ sealed class NightscoutModel(SourceSettings all)
             Token.Forget();
         }
         all.Change();
+        return went.Done;
     }
 
     /// <summary><i>Treatments both ways</i>.</summary>
     public void SetTreatments(bool on)
     {
-        if (Account.Name is { } site) MainActor.Start(() => all.Do(all.App.UseSite(site, null, on, null)));
+        if (Account.Name is { } site) MainActor.Start(() => all.Do(all.App.UseSite(kind, site, null, on, null)));
     }
 
     /// <summary><i>Sign in again</i>: the token's field, empty, with the cursor in it, under the same site.</summary>
@@ -199,7 +200,8 @@ static class NightscoutRows
         var (model, a) = (all.Nightscout, all.Nightscout.Account);
         if (a.SignedIn)
             yield return new([NightscoutStatus.Row(
-                NightscoutStatus.Of(a, all.Now, host.WarmUntil(SourceKind.Nightscout)), model)]) { Id = "status" };
+                NightscoutStatus.Of(a, all.Now, host.WarmUntil(SourceKind.Nightscout)), model)])
+            { Id = "status" };
         yield return Fields(model, a);
         if (!a.SignedIn) yield break;
         yield return new SettingsSection(
@@ -215,7 +217,8 @@ static class NightscoutRows
         };
         yield return new SettingsSection([HistoryRow.Of(
             a.Fill, L10n.T("Every reading your site has, never twice"), L10n.T("Your site didn't answer: it tries again later"),
-            L10n.T("Read every reading your site has again, never twice"), model.BringBack)]) { Id = "history" };
+            L10n.T("Read every reading your site has again, never twice"), model.BringBack)])
+        { Id = "history" };
     }
 
     /// <summary>The site and the token, what is wrong with them, and <i>Connect</i>.</summary>

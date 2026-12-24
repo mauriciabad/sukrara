@@ -66,6 +66,8 @@ public abstract record NoDataReason
         JugglucoWait() { }
         public sealed record Looking : JugglucoWait;
         public sealed record NotFound : JugglucoWait;
+        /// <summary>Windows' own: a phone is read only once the person chose it, and none is chosen.</summary>
+        public sealed record Unchosen : JugglucoWait;
         public sealed record FirstReading : JugglucoWait;
         public sealed record RefusedSecret : JugglucoWait;
         public sealed record LocalNetworkDenied : JugglucoWait;

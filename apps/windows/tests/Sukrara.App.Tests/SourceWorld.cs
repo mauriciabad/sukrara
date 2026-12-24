@@ -15,12 +15,11 @@ sealed class SourceWorld : UnconnectedModel
 
     readonly Dictionary<AccountKind, SourceAccount> accounts = [];
 
-    /// <param name="known">The sources there are; null = all but Juggluco.</param>
+    /// <param name="known">The sources there are; null = all.</param>
     public SourceWorld(SourceKind? running = null, string pump = "", IEnumerable<AccountKind>? known = null)
         : base(Made, new InMemorySettingsStore())
     {
-        foreach (var kind in known ?? Core.SourceKind.AllCases.Where(k => k != Core.SourceKind.LanJuggluco)
-            .Select(k => (AccountKind)k).Append(PumpSystem.Medtrum))
+        foreach (var kind in known ?? Core.SourceKind.AllCases.Select(k => (AccountKind)k).Append(PumpSystem.Medtrum))
             accounts[kind] = new SourceAccount(kind);
         if (running is { } now) new SourceSpec(now).Store(Settings);
         Settings.Set(pump, WindowsSettings.SourcePump);
@@ -57,6 +56,8 @@ sealed class SourceWorld : UnconnectedModel
     public bool Apart { get; set; } = true;
     public ValueList<KeptPerson> KeptNow { get; set; } = [];
     public SensorLives.Sensor? Sensor { get; set; }
+    /// <summary>What the followed phone says of its own source.</summary>
+    public WearerStatus? Theirs { get; set; }
 
     /// <summary>Every source, each set up as far as it can be or not at all.</summary>
     public static SourceWorld WithEverySource(bool signedIn)
@@ -69,9 +70,23 @@ sealed class SourceWorld : UnconnectedModel
         })
             world.Say(kind, a => a with
             {
-                Name = kind == Core.SourceKind.Nightscout ? "https://made-up.example.com" : "made-up", Reads = "p1", Follows = true,
-                State = SourceHealth.State.Live, Last = world.Clock, People = [new("p1", "Ana"), new("p2", "Bea")],
+                Name = kind == Core.SourceKind.Nightscout ? "https://made-up.example.com" : "made-up",
+                Reads = "p1",
+                Follows = true,
+                State = SourceHealth.State.Live,
+                Last = world.Clock,
+                People = [new("p1", "Ana"), new("p2", "Bea")],
             });
+        world.Say(Core.SourceKind.LanJuggluco, a => a with
+        {
+            Name = "192.168.1.23",
+            Reads = "3MH0A",
+            State = SourceHealth.State.Live,
+            Last = world.Clock,
+            Token = true,
+            People = [new("3MH0A", "3MH0A"), new("3MH0B", "3MH0B")],
+            Found = [new("192.168.1.23", true)],
+        });
         world.Say(PumpSystem.Medtrum, a => a with { Name = "made-up", Reads = "p1", State = SourceHealth.State.Live, Last = world.Clock });
         world.World = world.World with { Account = new AccountPump("medtrum:1", "A.", "ana", "Ana") };
         return world;
@@ -126,6 +141,7 @@ sealed class SourceWorld : UnconnectedModel
     public override SensorLives.Sensor? SourceSensor => Sensor;
     public override Reading? NewestReading => Newest;
     public override PumpState Pump => PumpNow;
+    public override WearerStatus? TheirStatus => Theirs;
 
     public override SourceNow SourceNow => World with
     {
@@ -147,6 +163,16 @@ sealed class SourceWorld : UnconnectedModel
         return Ask($"signIn {kind} {with.Account}{(with.Region is { } region ? $" {region}" : "")}");
     }
 
+    /// <summary>Whether this logic can take a sign-in back.</summary>
+    public bool TakesBack { get; set; } = true;
+
+    public override Task<SourceAnswer> CancelSignIn(AccountKind kind)
+    {
+        // it overtakes the try on its way
+        Asked.Add($"cancelSignIn {kind}");
+        return Task.FromResult(TakesBack ? SourceAnswer.Ok : SourceRefusal.Failed);
+    }
+
     public override async Task<(SignInPage? Page, SourceAnswer Answer)> PageToSignIn(AccountKind kind, string? region)
     {
         var went = await Ask($"signInPage {kind} {region}");
@@ -158,11 +184,15 @@ sealed class SourceWorld : UnconnectedModel
     public override Task<SourceAnswer> Pick(AccountKind kind, string? id, bool? same) =>
         Ask($"patient {kind} {id ?? "none"}{Same(same)}");
 
-    public override Task<SourceAnswer> UseSite(string url, string? token, bool treatments, bool? same)
+    public override Task<SourceAnswer> UseSite(AccountKind kind, string url, string? token, bool treatments, bool? same)
     {
-        if (token != null) Secrets.Add(token);
-        return Ask($"site {url} {(token is null ? "-" : "token")} {(treatments ? "both" : "read")}{Same(same)}");
+        if (!string.IsNullOrEmpty(token)) Secrets.Add(token);
+        var with = token switch { null => "-", "" => "none", _ => "token" };
+        return Ask(kind == Core.SourceKind.Nightscout
+            ? $"site {url} {with} {(treatments ? "both" : "read")}{Same(same)}" : $"phone {url} {with}{Same(same)}");
     }
+
+    public override Task<SourceAnswer> LookAround(AccountKind kind) => Ask($"look {kind}");
 
     public override Task<SourceAnswer> BringBack(AccountKind kind, bool on) => Ask($"bringBack {kind} {on}");
     public override Task<SourceAnswer> DeleteKept(string id) => Ask($"deleteKept {id}");

@@ -806,8 +806,9 @@ sources](67-windows-logic.md#the-sources)); this app shows what it says and asks
 
 - **What can be chosen is what the logic can read.** Another source stands in the lists greyed, *Not in this version yet*; what only a phone reads,
   *Only on an Android phone*. Nothing is hidden. The settings' search leads to the lists and to the source in use, never into a sign-in.
-- **A source that has to connect takes over only once it has** (LibreLinkUp, Dexcom Share, Nightscout, MiniMed): until then the one in use goes on, and the
-  page says so. *Sukrara on a phone* opens *Follow someone*, and takes over once the wearer allows. A pump that brought the glucose goes with the
+- **A source that has to connect takes over only once it has** (LibreLinkUp, Dexcom Share, Nightscout, MiniMed, Juggluco): until then the one in use goes on, and the
+  page says so. **After *Cancel* on a sign-in nothing takes over**, whatever answer still comes, and the account is as it was before. The start of a
+  sensor set by hand goes only once another person's site or account is read. *Sukrara on a phone* opens *Follow someone*, and takes over once the wearer allows. A pump that brought the glucose goes with the
   source it came with, at the same moment.
 - **Nothing changes person, and nothing is deleted, without the question that says so.** *Keep following?*, *Is it the same person?*, *Read Bea's
   glucose?* and *Is this Ana's pump?* are the Mac's, word for word. They say that a history stays apart only if the logic keeps it apart; else they
@@ -819,12 +820,20 @@ sources](67-windows-logic.md#the-sources)); this app shows what it says and asks
 - **How it goes** is said in the source's own words, with the one thing that helps; Narrator says it when it changes. While the logic doesn't run
   nothing says that glucose comes.
 - **Setup** shows the same lists and the same *Connect* (`SourceChoices`, `PumpChoices`, `ConnectForm`).
-- **Not there yet**: Juggluco on this network, and a real sign-in with any service (built against a stand-in for the logic).
+- **Juggluco on this network** (`JugglucoRows`; the rules are [the Mac's](#juggluco-on-this-network-mac), one apart: the Mac reads the first phone that answers, **here a
+  phone found is only shown, and read once it is chosen**). *Look for Juggluco* asks the network, never the page by itself; a phone that wants its API secret
+  puts the cursor there before anything is sent; or the address is typed. An address outside the home network, or a name, is refused before anybody is asked
+  (`HomeAddress`). *Another Juggluco answers* asks *Is it the same person?* once by itself, then only with *Answer…*; *Use the other now* changes between two sensors. The note that
+  readings travel unencrypted at home is always there. Windows asks nothing for it: Sukrara only asks out, it never listens
+  ([docs/67](67-windows-logic.md#juggluco-on-this-network)).
+- **Not there yet**: reading any source for real (built against a stand-in for the logic).
 
-**States and exits**: *No source* → *Choose source…*. *Picked, not connected* → sign in, or back: the one in use never stopped. *Signing in* → *Cancel*, or its
+**States and exits**: *No source* → *Choose source…*. *Picked, not connected* → sign in, or back: the one in use never stopped. *Signing in* → *Cancel* (as before it), or its
 answer. *Refused* → type again. *Locked* → the time it ends. *Several people* → pick one, *Change account*. *Another person found* → *Answer…* → yes, or
 *Cancel*: nothing changed. *Signed in, no glucose* (Dexcom) → *Try again*, *Use it anyway*, *Change account*, *Keep this account*. *Medtronic's page open* → sign in, close
-it, *Cancel*. *Signed out by the service* → *Sign in again*. *Connected* → *Change account…*, *Sign out…*, another source. *Pump not shown* → *Answer…* / *Change…*. *Pump taken
+it, *Cancel*. *Signed out by the service* → *Sign in again*. *No phone found* → *Look again*, type its address. *A phone found* →
+choose it, or nothing. *It wants its secret*, *wrong address*, *no answer* → type again, *Try again*. *Another Juggluco* → *Answer…* → *Same person*, *Someone else*, *Cancel*. *Two sensors* → *Use
+the other now*, and back the same way. *Reading a phone* → another one, *Remove API secret*, *Forget this phone…*. *Connected* → *Change account…*, *Sign out…*, another source. *Pump not shown* → *Answer…* / *Change…*. *Pump taken
 off* → *Undo*. *Also saved* → *Sign out…*, *Forget…*, *Delete…*, each asked first. *Not done* → said at the top; nothing changed.
 
 ## Alerts on this PC (Windows)
@@ -836,6 +845,8 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
   answer, the alert's end or the notification's ×, whatever the logic says then. Its buttons are the Mac's: *Treatment*, *Repeat less*,
   *Mute* with a length to pick. If the sound can't be played, Windows' own rings instead. An alarm nobody has answered goes on where the
   sound comes out now: other speakers, or the first ones there are. *Mute all* ends every sound at once.
+- **Several at once** sound one after the other, the more serious first: very low before anything, then one like an alarm, then low, *No
+  data*, the rest.
 - **While it is up** it shows the newest value, changed without a sound. Dismissed, it stays away until its next ring, also after a
   restart. Never two sounds for one alert. After a crash every alert that was up is there again without a sound, an alarm too.
 - **By day and at night each rings by its own rules**, *like an alarm* included.
@@ -856,14 +867,15 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
   started again by itself after 1 s, 10 s, 1 min and then every 5 min. An alert that rings goes on until it is answered; one that is
   over by the time it is back goes away.
 - **Sukrara stopped monitoring** as a notification: the third time in 10 minutes, once for a series of failures, as *No data* rings at that
-  hour. Nothing while *No data* or every alert is off or nothing is read; without a sound while every alert is muted. It goes when
-  Sukrara monitors again.
+  hour. Nothing while *No data* or every alert is off or nothing is read; without a sound while every alert is muted, also after the PC
+  was started again (`LogicLast`). It goes when Sukrara monitors again. **One failure rings once** (Sukrara must not annoy; to be confirmed by the owner): once it rang,
+  *Sukrara may have stopped* doesn't wait any more until Sukrara monitors again. Shown without a sound, that one stays, and rings after the mute.
 - **A broken installation** (*A part of Sukrara doesn't start*, *Sukrara isn't installed right*) is said the same way.
 
 **States and exits**: *An alert up* → *Treatment*, *Repeat less*, *Mute*, a click (the panel), its × (it repeats as set), or glucose back in
 range. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
 itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page. *Sukrara stopped monitoring* → it comes
-back by itself, or *Quit*; its notification: *Open Sukrara*, its ×. *Something was damaged* → *OK*. *That didn't work* after a button → the
+back by itself, or *Quit*; its notification: *Open Sukrara*, its × or *Mute all*, which end its sound. *Something was damaged* → *OK*. *That didn't work* after a button → the
 alert is there again, as it was.
 
 ## When Sukrara for Mac stops

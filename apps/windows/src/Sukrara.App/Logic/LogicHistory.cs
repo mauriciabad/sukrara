@@ -14,6 +14,9 @@ sealed class LogicHistory
 
     readonly List<Reading> readings = [];
     int? history;
+    /// <summary>The numbers another has taken the place of in this run: a line of one of them comes late, and may be of another
+    /// person.</summary>
+    readonly HashSet<int> replaced = [];
 
     /// <summary>Counts how often it changed other than by a new reading at its end: another source, days that came from
     /// before.</summary>
@@ -24,13 +27,16 @@ sealed class LogicHistory
     public void Clear()
     {
         readings.Clear();
+        replaced.Clear();
         history = null;
     }
 
     public void Take(FromLogic.Readings more)
     {
+        if (replaced.Contains(more.History)) return;
         if (more.History != history)
         {
+            if (history is { } last) replaced.Add(last);
             readings.Clear();
             history = more.History;
             Loads++;
@@ -38,7 +44,7 @@ sealed class LogicHistory
         if (more.List.Count == 0) return;
         ValueList<Reading> added = [.. more.List.Select(Of)];
         // one that was corrected, or came late, takes its place among the others
-        if (Newest is { } last && !(added[0].T > last.T))
+        if (Newest is { } newest && !(added[0].T > newest.T))
         {
             var all = readings.Concat(added).GroupBy(r => r.T, (_, same) => same.Last()).OrderBy(r => r.T).ToList();
             readings.Clear();

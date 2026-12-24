@@ -2668,6 +2668,11 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
 - [ ] **MiniMed on Medtronic's real page** (never tried): the captcha, the code by email, the host in the bar, closing it, a second sign-in asks for
       the password again; `%TEMP%\Sukrara-sign-in-*` is gone afterwards. Once on a Windows 10 without WebView2.
 - [ ] Medtrum: whose pump → yes, no, and another person's glucose afterwards → hidden and asked again.
+- [ ] Juggluco on this network (made up: three phones; .42 wants a secret, .77 is another person's, .99 doesn't answer): nothing is looked for before *Look for Juggluco*; a phone
+      found isn't read until it is clicked; `8.8.8.8` and a name are refused at once; .77 after .23 asks *Is it the same person?*, *Cancel* leaves *Answer…*; *Use the other now*.
+- [ ] Juggluco for real, once the logic reads it: a phone with its web server on, on a home Wi-Fi that Windows calls *public*. **Windows Firewall asks nothing**, the first time either. The
+      phone gets another address (its Wi-Fi off and on, or the router's list): Sukrara finds it again by itself. With a VPN on: *No answer*, never another network's phone.
+- [ ] *Cancel* on a sign-in, at once and just before it ends, with another source in use: that one goes on, and the account is as before. MiniMed: *Cancel* before Medtronic's page shows.
 - [ ] A pump that brought the glucose → *No pump* → another source: both change together, and going back half-way changes nothing.
 - [ ] Narrator: the map's sentence, *In use*, a greyed row's reason, a sign-in's result without moving the focus.
 

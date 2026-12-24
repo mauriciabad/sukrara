@@ -113,7 +113,7 @@
     "SukraraApp/Windows/Settings/HistoryRow.swift": "Sukrara.App/Windows/Settings/HistoryRow.cs",
     "SukraraApp/Windows/Settings/InfusionSetPane.swift": "Sukrara.App/Windows/Settings/InfusionSetPane.cs",
     "SukraraApp/Windows/Settings/InsulinShapePage.swift": "Sukrara.App/Windows/Settings/InsulinShapePage.cs",
-    "SukraraApp/Windows/Settings/JugglucoRows.swift": {"pending": "Juggluco on this network"},
+    "SukraraApp/Windows/Settings/JugglucoRows.swift": "Sukrara.App/Windows/Settings/JugglucoRows.cs",
     "SukraraApp/Windows/Settings/LeaveLink.swift": ["Sukrara.App/Windows/Settings/LeaveLink.cs", "Sukrara/Settings/LeaveLinkDialog.cs"],
     "SukraraApp/Windows/Settings/LibreLinkUpRows.swift": "Sukrara.App/Windows/Settings/LibreLinkUpRows.cs",
     "SukraraApp/Windows/Settings/MenubarSection.swift": "Sukrara.App/Windows/Settings/MenubarSection.cs",

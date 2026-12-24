@@ -29,6 +29,8 @@ rules for a PC that sleeps, a night on a real PC, and the card. This page is onl
 - **A question has `q`** (a number, the asker's own count) and gets exactly one answer with the same `q`: `ok` (with what was asked
   for) or `failed` with `why`, a word for the program (`not_stored`, `not_allowed`, `offline`, `refused`…), never a sentence.
 - **A state is always whole**: `glucose`, `alerts`, `link`… replace what the window had of them. Only `readings` adds.
+- **A number from nowhere costs no more than a wrong time.** The window takes every time of the logic's for one between 1970 and the
+  year 9000, and leaves out a treatment of any other: a date that can't be would end whatever shows it.
 - Neither side waits for the other to read. The logic queues up to 1,000 lines and then ends: a window that stopped reading is dead.
 - The version is one number for both. They ship in one folder and are swapped together (docs/66), so they must be equal: another
   version means a broken installation, and the window says that instead of going on.
@@ -50,7 +52,8 @@ window → {"m":"quit","q":9}   logic → {"m":"ok","q":9}   and it ends
   then on a `beat` every 5 s, from the start's own work, says what it does (`files`, `readings`, `alerts`); it stops when that work
   stops. 15 s without a line is a hang, as later. **`ready` never waits for a network**, a sign-in or a first reading: only for what is
   on the disk. Not ready after 2 min, however it beats: ended and started again, counted as a failure. From 20 s on the panel says
-  that nobody is alerting yet. The notice left with Windows by the last run stays until `ready` and the first `plan`.
+  that nobody is alerting yet. The notice left with Windows by the last run stays until `ready` and the first `plan`. Each state is
+  said once, so the window keeps what a slow start has said, and forgets it only when the run ends, ready or not.
 - `beat` comes from **the loop that runs the alert rules**: every 5 s it takes the rules' turn, runs them when something is due or a
   minute after the last time, and only then beats. `ran` is when they last ran, never older than about 65 s awake. A thread of its
   own would go on beating over rules that hang.
@@ -63,7 +66,7 @@ window → {"m":"quit","q":9}   logic → {"m":"ok","q":9}   and it ends
 | | What happens |
 |---|---|
 | The logic ends, no `beat` for 15 s **awake**, or a `ran` older than 90 s awake | The window ends it whole and starts it again: after 1 s, 10 s, 1 min, 5 min in a row (`RestartRule`) |
-| Three times in 10 min | The window rings itself: *Sukrara stopped watching*, and goes on trying |
+| Three times in 10 min | The window rings itself: *Sukrara stopped monitoring*, and goes on trying. **One failure rings once** (Sukrara must not annoy; to be confirmed by the owner): once this rang, the notice left with Windows is taken away until the logic is `ready` again. Only shown, because every alert is muted for a while, the notice stays, for its moment is after the mute. Whether something was read, and until when everything is muted, the window keeps on its disk (`LogicLast`): the PC may be started again with a logic that can't start |
 | The window dies | The job object ends the logic; `Sukrara.Restart` opens Sukrara again |
 | Both, or the PC's files are broken | The notice left with Windows shows: *Sukrara may have stopped* |
 | A saved file of the logic is damaged | It sets the file aside, sends `{"m":"damaged","what":"treatments"}` and goes on; the window tells the person |
@@ -81,7 +84,7 @@ Each once before `ready`, then whenever it changes.
 |---|---|---|
 | `glucose` | `reading` {`t`, `mgdl`, `flag`: lo/hi, `rate`, `band` (-3 … 3, as in `contracts/trend`), `from`}; `whose` (yours / theirs) and `name`; `stale` (s); `start` (when monitoring began); `answered` (the source's last answer **in this run**, null = none yet); `awaits`; `ownLog`; `someoneElse`; `pumpArrows` (the readings bring a pump's own arrow, #289) | Tray, glance, panel; whether an update's notice may go (docs/66) |
 | `why` | Why there is no value, as facts, by the names of `contracts/sources`: `state` (`live` = nothing to say), `problem`, `since`, `until`, `clockBehind` (min), `update` (this / wearer), `wearer` (which side of theirs is quiet). The window's table (`NoDataReason`, `NoDataText`) makes the sentence and what can be done. Alerting over the last readings is `link.keysUnreadable` with readings there | The panel's first line, tooltip, Home |
-| `readings` | `history` (a number that changes when what was sent before no longer holds), `list` [[`t`, `mgdl`, `rate`, `band`]…] oldest first. Before `ready` always the last 14 days, in lines of 2,000; the older ones, up to 90 days, behind it. Older than 31 days `rate` and `band` are null | Chart, report |
+| `readings` | `history` (a number that changes when what was sent before no longer holds, **never one used before in this run**: a late line of a replaced one may be another person's, and is left out), `list` [[`t`, `mgdl`, `rate`, `band`]…] oldest first. Before `ready` always the last 14 days, in lines of 2,000; the older ones, up to 90 days, behind it. Older than 31 days `rate` and `band` are null | Chart, report |
 | `sensor` | `kind`, `id`, `start`, `end`, `warmUntil`, `says` (asked / holds), `ended`, `manual` | Card, notices |
 | `pump` | `PumpState` as in `contracts/pump`: source, status, active insulin, doses, slots, intervals, modes, parts, alarms, boluses, `attached` | Card, Pump page |
 | `treatments` | `entries` (contracts/treatments), `deliveries` {id: state}, `canWrite`, `pulled`, `fromPump`, `tokenOnlyReads` | Treatments, card |
@@ -95,7 +98,8 @@ Each once before `ready`, then whenever it changes.
 
 `plan` isn't the rules' next look: it is the engine run ahead on a copy, night, mutes and the time to answer after a sleep included
 (C#: `LastWord.NextNoData`). The window leaves its notice 2 minutes after it, takes it away when
-the PC goes to sleep, and puts it back with the first `plan`, `awake` or minute that it runs on after that.
+the PC goes to sleep, and puts it back once the PC has slept or is said to be awake; or 2 minutes later, when it didn't sleep after all, which
+Windows doesn't say. A `plan` that comes in between changes nothing.
 
 ## Rings
 
@@ -115,6 +119,14 @@ window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
   which alone has a `why` (`notifications_off`, `no_device`, `muted`, `error`). No answer counts as `nobody`. What the rules do then is theirs:
   they try again every minute for up to 15, until it is heard or a person has `opened` Sukrara. `high_check` is answered like the
   others, but the logic doesn't wait for it or try it again.
+- **Several at once** sound one after the other, the more serious first: very low before anything, then one like an alarm before one that
+  sounds once, then low, *No data* (and what takes its place), the rest. One that waits behind a sound that is heard is answered
+  `sukrara` at once, for its turn is certain. **Should it not come after all** (the speakers go, it can't be played, and Windows
+  isn't heard instead), `rang` goes out again with the same `q` and `id`, `heard: nobody` and why. **Known limit**: the logic takes that second answer and doesn't use
+  it yet, so such an alert rings again only at its usual repeat. Answered or muted before its turn: nothing more is
+  sent, that is no failure.
+- A ring the person answers before it sounds is `heard: windows`: they have seen it.
+- A ring that crosses a `mute` or `muteAll` sounds until its `ok`, and is silent then.
 - `{"m":"clear","slot":"level"}`: it is over; the sound stops, the notification goes.
 - `{"m":"muted","side":"low","until":…}` / `{"m":"muted","side":"low","until":null}`: the note that says so, and its end. While a wearer's
   alerts are mirrored, only the mirror's own mute ends it (#385).
@@ -125,7 +137,8 @@ window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
 - What the person does is a message like any other (below); the window stops the sound **first**, whatever the logic says.
 - The window puts back by itself what Windows takes away when a button is used: it still has the last `ring` of the slot.
 
-After a start the logic sends `clear` for each of a pump's slots, `sensor_ended` and `high_check` that isn't up, before `ready`: for those the
+At `ready` the window takes away the glucose alerts that aren't in `alerts.active`, also those of a Sukrara that ended before this one: Windows still
+shows them. After a start the logic sends `clear` for each of a pump's slots, `sensor_ended` and `high_check` that isn't up, before `ready`: for those the
 window can't tell by `alerts.active` that they ended meanwhile.
 
 ## The phone nearby
@@ -159,9 +172,11 @@ Every one has `q` and is answered.
 | `choose` | `person` ([below](#the-sources)), `kind`, `same` (the same person: the history goes on with the new source) |
 | `signIn` | `kind`, `account`, `password`, `region`; answered `ok`, or `failed` + `why`: `refused`, `locked`, `offline`, `unreachable`, `terms`, `rateLimited`, `noOne` (nobody shares with this account), `stopped`, `maintenance`. One message = one try |
 | `signInPage` | `kind`, `region` → `ok` with `url`, `redirect`: for a source that signs in on its own web page (MiniMed); `failed` + `why`, also `noRegion`. The logic makes the address and keeps the secret part of it (PKCE); the window opens the page and catches the address it ends at. Then `signIn` with `kind` and `redirectedTo`, nothing else. The person closed the page: no second message |
+| `cancelSignIn` | `kind`: the person takes back the `signIn` on its way (or the `signInPage` before it). It ends, nothing of it is kept, and **the account is as it was before it, also when it had just succeeded**. The `signIn` is answered `failed`, `cancelled`, then this one `ok`; with nothing to take back, `ok` too |
 | `signOut`, `retry` | `kind`. `retry` of `sukrara` is *Reconnect now*: the internet and the phone nearby, from the start |
 | `patient` | `kind`, `id`, `same`: reads one of `people`, or the one that `waits`. `id` null: the one that waits is forgotten, whoever was read stays |
-| `site` | `url` (its root), `token` (null = the one it has stays), `treatments` (both ways / read only), `same`. Answered once the site has answered: `refused`, `offline`, `unreachable` |
+| `site` | `kind`, `url` (Nightscout: its root; Juggluco: the phone's [address](#juggluco-on-this-network)), `token` (null = the one it has stays, empty = none from now on), `treatments` (both ways / read only), `same`. Answered once the site has answered: `refused`, `offline`, `unreachable`; a phone also `notHome`, `notJuggluco` |
+| `look` | `kind` (`lanJuggluco`): looks once for its phones on this PC's networks. `ok` once it has looked everywhere, within 30 s, with `found` in the `sources` before it, also empty; `failed`, `offline` without a network |
 | `bringBack` | `kind`, `on`: *Bring back your history*, and *Stop* |
 | `deleteKept` | `id` of one of `kept`: deletes it for good |
 | `invite` | `link` → `ok` with `by`, `avatar`, `scope`, `expires`, `version`. **It only reads**: nobody hears of it. A new one ends the one before (`cancelled`). `failed` + `why`: `notAnInvite`, `notFound`, `expired`, `used`, `mismatch` (not the link's own), `offline`, `following` (someone already), `updateThis` / `updateWearer` (another version: who updates) |
@@ -221,6 +236,7 @@ version yet*: at first `libreLinkUp` and `sukrara`, then the others one by one. 
 | `locked` | {`account`, `region`, `until`}: not to be tried before (Dexcom); each try makes it longer |
 | `token`, `treatments`, `readOnly` | A Nightscout site: it has a token; both ways; the token can only read |
 | `fill` | The history's read-back: `state` (`running` back to `to`, `fills`, `stopped`, `retrying`); null = none |
+| `found` | Juggluco's: the phones the last `look` found, [below](#juggluco-on-this-network); null = nobody has looked |
 
 **`person`.** Android keys behaviour by *Whose glucose* (`SourceSpec`); a computer doesn't ask (contracts/sources/sources.json `macKeying`). The window
 sends `theirs` for `sukrara` and `yours` for every other source, because that is what `macKeying` says in Android's words: the alert sources and the
@@ -241,6 +257,55 @@ glucose would be dangerous**. (2) Among several people LibreLinkUp picks the acc
 - `same`, in `choose`, `patient`, `site`, `join` and `joinNearby`: true = the person said so, and what is here goes on. False = it is someone else, asked and answered.
   Null = nobody was asked.
 - **The logic refuses what wasn't asked**: one with `same` null that would delete somebody's history answers `failed`, `whose`, and changes nothing.
+
+**A sign-in that was cancelled takes nobody's place.** After *Cancel* the window chooses nothing of that kind until another try is done. While a
+logic doesn't know `cancelSignIn` (it answers `failed`), a late `ok` is followed by `signOut` if there was no account of the kind before,
+else the page says which account it is now. A new `signIn` waits until the cancelled one is over.
+
+### Juggluco on this network
+
+*Proposed 2026-12-24 to the Kotlin side, which writes the source once, for every computer.* Reading it is the Mac's: the requests, the history, the
+two sensors, whose it is (docs/FEATURES.md "Juggluco on this network", `contracts/sensor/two-sensors.json`, `contracts/history/fill.json`).
+**One thing isn't: the Mac reads the first Juggluco that answers. Here a phone found is shown, and read only once the person chose it.**
+
+**One new message, `look`, and one new field, `found`.** Everything else is what there was:
+
+| What | How |
+|---|---|
+| Which phone, and its API secret | `site` with `kind` `lanJuggluco`, for a found one and for a typed one: `url` is `192.168.1.23`, with `:port` when it isn't 17580; `token` is the secret, sent on hashed as Juggluco wants it. `ok` once it has answered as Juggluco and taken the secret; then `account` is the address, in the same form |
+| How it goes | `state`: `signedOut` = it refuses the secret, `stopped` = something else answers there now, `noNewReadings` with `last` null = it has no reading yet |
+| Whose it is (#323) | `waits`: another Juggluco, with none of the sensors read here; `id` and `name` are its address. Nothing of it is read. `patient` with that `id` and `same`: true = the history goes on with this phone, false = someone else's; either way it is the phone read from then on. `id` null = *Cancel*: it **stays in `waits` with `declined` true**, also after a start, so that *Answer…* still can and the question doesn't open by itself again |
+| Which of two sensors (#374) | `people` has both by their names while Juggluco reads two, else it is empty; `reads` is the one whose readings count (null = no reading yet; the address, if that Juggluco doesn't name its sensors). `patient` with the other's name and `same` true = *Use the other now* |
+| Whose history is here | `held`: the person's key, as in `kept` |
+| The history | `fill` and `bringBack`: everything Juggluco has, from its web server, by itself once after connecting |
+| The sensor's start and length | As every source's; Juggluco's length is `source.jugglucoWear` |
+| Try again, forget it | `retry`; `signOut` forgets the address and the secret, never the readings |
+
+`look` is new because nothing else asks for something without setting it up: `searchNearby` is on or off and lists phones that offer to be
+followed, and `retry` goes on with the phone chosen. `found` has {`address`, `secret`} each: `secret` = it answered 401 or 403, so it wants its
+API secret (it can't say it is Juggluco before that). `declined` is new because Juggluco's question can't end by forgetting: the phone goes on
+answering. `notHome` and `notJuggluco` are said by the page in words of their own.
+
+**Who looks: the logic**, and Windows should ask nobody anything. Windows Firewall asks when a program *listens*
+([Microsoft](https://learn.microsoft.com/windows/security/operating-system-security/network-security/windows-firewall/rules)); going out it allows on
+private, public and work networks alike, as it comes set (seen on a Windows 11 26300; not tried with a real phone yet: docs/QA.md Q39).
+So a look only goes out: one `GET /api/v1/status.json` to each address of the PC's own networks, as the Mac does (up, not loopback, home
+ranges, at most a /22, 64 at a time, 1.5 s each). **No mDNS, no broadcast, no socket that listens**: listening is what
+raises the question, whose *Cancel* blocks for good, and Juggluco announces itself in no way. No setting like the Mac's *Local
+Network* is known in Windows for a program like this. Whether the network is *public* must not count: Windows calls new Wi-Fi public by itself, the one at home too.
+
+**Rules of the plain http**, checked by the logic whatever the window sent (the window refuses the same before sending, `HomeAddress`):
+
+- Only to an IPv4 address written as four numbers in 10/8, 172.16/12 or 192.168/16. A name is never looked up: it could lead anywhere. Anything else:
+  `failed`, `notHome`, and nothing was asked of it.
+- No redirect is followed, and no proxy of Windows is used: either would take the request, and the secret, out of the home.
+- **Nothing before the person's yes**: no look without `look`, no reading without `site`. A look sends no secret and reads no value.
+- After that yes the phone is known by its sensors, not by its address, which changes by itself. When it hasn't answered three times, or has had
+  nothing for 15 min, the logic looks again by itself, every minute (every 5 min while it answers), **only in the network its address is in**:
+  one with a sensor read here is that person's and goes on, one with none `waits`. The secret goes only to the phone chosen and, in such a
+  look, to one that refused without it.
+
+On screen: readings travel unencrypted between the phone and this PC. The page says so, always.
 
 ### Medtronic's own page
 
@@ -311,8 +376,8 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 - The engine's run ahead, the beat's loop and the sleep rules are new Kotlin, in Android's alert module.
 - **Bluetooth from the phone** ("nearby"): the radio stays in the C# and its frames cross as they are ([above](#the-phone-nearby)); agreed with the
   Kotlin side 2026-12-24, which has the rest once for Windows and the iPhone. Still version 1: a logic that never says `radio` has none.
-- **Juggluco on this network**: not on Windows in version 1. It comes before the first release (the owner wants the full feature set), written
-  in Kotlin, once.
+- **Juggluco on this network** comes before the first release (the owner wants the full feature set), written in Kotlin, once:
+  [the proposal](#juggluco-on-this-network) waits for the Kotlin side's yes. Its page is built; the source stands greyed until the logic lists it.
 - **The rule *Windows is the Mac's twin*** (CLAUDE.md) becomes: Windows' logic is Android's Kotlin, what the C# keeps is its windows, and
   the check `twins` guards only what is still ported. It changes in one step with the iPhone's shared files.
 - **"Your glucose" on a PC runs with a PC's rules**, not as the wearer's phone: carbs never quiet a very low there, as on the Mac. In
@@ -321,7 +386,7 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
   yes to the ten timelines (2026-12-24, through the iOS session): they come to `contracts/` with the shared step.
 - **Added after "final"** (2026-12-24, both sides; nothing older reads otherwise, so it is still version 1): `signInPage`, with `region`; all of
   `sources` but `chosen`, `list`, `kind`, `account`, `state`, `people` and `last`; `same` in `patient` and `site`, and null as a value of it in `choose`; `bringBack`, `deleteKept`; `offers`, `searchNearby`,
-  `joinNearby`, `sameCode`, `cancelJoin`; `same` in `join`; `avatar`, `status` and `untold` in `link`, `avatar` in the answer to `invite`.
+  `joinNearby`, `sameCode`, `cancelJoin`; `same` in `join`; `cancelSignIn`; `look`, `found`, `declined` in `waits`, `kind` in `site` and its empty `token`; `avatar`, `status` and `untold` in `link`, `avatar` in the answer to `invite`.
 
 ## In Sukrara
 
@@ -334,7 +399,7 @@ page and [`contracts/windows/logic.json`](../contracts/windows/logic.json). Noth
 | `FromLogic`, `ToLogic`, `LogicJson` | the messages and their lines |
 | `LogicProcess`, `ProcessJob` | one run: the process in its job, the pipe on threads of its own, the answers it owes |
 | `LogicGuard` | the times of *A run*, and *When one of them dies* |
-| `LogicModel`, `LogicWhy`, `LogicAlerts`, `LogicHistory`, `LogicSettings` | the states as `AppModel` says them, what it asks, the settings |
+| `LogicModel`, `LogicWhy`, `LogicAlerts`, `LogicHistory`, `LogicSettings`, `LogicLast` | the states as `AppModel` says them, what it asks, the settings |
 | `LogicRings` | *Rings*: through the `Notifier`, each answered with who was heard |
 | `NearbyRadio`, `WindowsBluetooth` (`Nearby/`) | *The phone nearby*: the rules of finding and leaving, over fakes in the tests; Windows' Bluetooth itself, never tried with a phone yet |
 
@@ -348,5 +413,6 @@ counts as asleep, for this process stood still too.
 
 **Tested** (`tests/Sukrara.App.Tests/Logic*Tests.cs`, the logic a real program at the other end of a real pipe, `tests/Sukrara.LogicStandIn`): every message; the
 guard's cases; all the timelines the C# rules know once, a sample with the rules started anew after each instant, and three with the process
-killed after each. The driver speaks only the page's messages, so it runs over the Kotlin's `--test` too. **Not tested**: sounds and
+killed after each. The driver speaks only the page's messages, so it runs over the Kotlin's `--test` too. `SUKRARA_TEST_LOGIC` names another
+logic for it: a program, or the folder that has `logic\` in it. **Not tested**: sounds and
 notifications of a real Windows, a real sleep, the ten sleep timelines.

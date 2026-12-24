@@ -333,6 +333,40 @@ public sealed class NotificationAnswerTests
         Assert.Equal(3, opened);
     }
 
+    /// <summary>Whatever sounds, its × ends it: on every notification Sukrara can ring, with every set of buttons.</summary>
+    [Fact]
+    public void TheCrossOfEveryNotificationThatSoundsStopsIt()
+    {
+        var alarms = new AlertSettings();
+        foreach (var kind in AlertKind.AllCases) alarms = alarms.With(kind, alarms[kind] with { On = true, Alarm = true });
+        var (center, player) = (new FakeCenter(), new FakePlayer());
+        var notifier = new Notifier(center, player, () => alarms, new(AppLanguage.En), clock);
+        var responder = new NotificationResponder { Notifier = notifier, Settings = () => alarms };
+        void Rings(string what, Action post)
+        {
+            var before = player.Rings.Count;
+            post();
+            Assert.True(player.Rings.Count == before + 1, $"{what} doesn't ring");
+            var id = player.Rings[^1].Id;
+            player.Stopped.Clear();
+            if (center.Answer(id, NotificationResponse.Dismiss) is { } answer) responder.Respond(answer);
+            Assert.True(player.Stopped.Contains(id) && !player.Going.ContainsKey(id), $"{what} goes on after its ×");
+        }
+        foreach (var kind in AlertKind.AllCases)
+        {
+            foreach (var category in Notifier.Categories(new(AppLanguage.En)).Select(c => c.Id)
+                         .Where(id => id.StartsWith(AlertNotificationIDs.AlertCategory, StringComparison.Ordinal)))
+                Rings($"{kind} {category}", () => notifier.Post(
+                    new("f", kind, clock.Now, 70, N: 1, Treated: 0, new(clock.Now, 62)), sound: true, category));
+            Rings($"a test of {kind}", () => notifier.PostTest(kind));
+        }
+        foreach (var kind in PumpAlertKind.AllCases)
+            Rings($"{kind}", () => notifier.PostPump(kind, new(AlarmKind.Occlusion, T: 1), sound: true));
+        Rings("Sensor ended", () => notifier.PostSensorEnded(sure: true, sound: true));
+        Rings("the checklist", () => notifier.PostHighCheck(sound: true));
+        Rings("Sukrara stopped monitoring", () => notifier.RingStopped("It is starting again.", sound: true));
+    }
+
     // MARK: the picture
 
     static AlertPicture Picture(double mgdl, double age = 0, GlucoseUnit unit = GlucoseUnit.Mgdl)

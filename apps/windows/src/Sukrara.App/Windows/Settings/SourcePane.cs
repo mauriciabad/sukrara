@@ -76,7 +76,8 @@ static class SourcePane
                 L10n.T("No source: Sukrara reads nothing until you pick where the glucose comes from."), Tone: NoticeTone.Warning)
             {
                 Buttons = [new Act(L10n.T("Choose source…"), () => all.Choose(new SettingsPage.ChooseSource()))],
-            })]) { Id = "none" };
+            })])
+            { Id = "none" };
         yield return new([Whose(now)]) { Id = "whose" };
         yield return SensorAndPump(host, all, now);
         yield return Choosers(host, all, now);
@@ -109,7 +110,10 @@ static class SourcePane
             var line = SourceWords.Glucose(now, all.Now, SourceWords.GlucoseWhy(all, now));
             rows.Add(new PageRow(SourceWords.Title(now, kind), () => host.Model.Open(new SettingsPage.Service(kind)))
             {
-                Id = "glucose", Detail = line.Text, Broken = line.Broken, Picture = new RowPicture.Service(AppService.Of(kind)),
+                Id = "glucose",
+                Detail = line.Text,
+                Broken = line.Broken,
+                Picture = new RowPicture.Service(AppService.Of(kind)),
                 Settings = ["source.kind"],
             });
         }
@@ -118,7 +122,12 @@ static class SourcePane
             var line = SourceWords.Pump(now, all.Now);
             rows.Add(new PageRow(pump.Title, () => OpenPump(host, all, pump))
             {
-                Id = "pump", Detail = line.Text, Broken = line.Broken, Picture = pump.Look, Settings = ["source.pump"],
+                Id = "pump",
+                Detail = line.Text,
+                Broken = line.Broken,
+                Picture = pump.Look,
+                Settings = ["source.pump"],
+                Unused = now.Held != null || pump.Unread,
             });
         }
         return new([.. rows]) { Id = "sensor-and-pump", Title = L10n.T("Sensor and pump") };

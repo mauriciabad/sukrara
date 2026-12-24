@@ -22,6 +22,8 @@ public sealed class LogicRingsTests
         public readonly FakeCenter Center;
         public readonly FakePlayer Player = new();
         public readonly LogicRings Rings;
+        /// <summary>What a real player plays on; <see cref="Player"/> isn't used then.</summary>
+        public readonly Speakers Speakers = new();
         /// <summary>What the logic was told.</summary>
         public readonly List<ToLogic.Rang> Rang = [];
         public PcSoundState Sound = PcSoundState.On;
@@ -29,14 +31,16 @@ public sealed class LogicRingsTests
         /// <summary>The words <i>No data</i>'s maintenance ends with.</summary>
         long At => Time.Clock.Now.ToUnixTimeSeconds();
 
-        public Rig()
+        /// <param name="speaks">With the real player, over <see cref="Speakers"/>.</param>
+        public Rig(bool speaks = false)
         {
             Center = new FakeCenter(Time.Clock);
+            AlertPlaying player = speaks ? new AlertPlayer(Speakers, Clip, Time.Sleep) : Player;
             var model = new UnconnectedModel(
                 new(new LaunchMode.Test(), ServicesPlan.None, DataScope.Isolated(Path.GetTempPath())),
                 new InMemorySettingsStore());
             Rings = new LogicRings(
-                new(Center, Player, () => Sound, new AlertText(AppLanguage.En)), model, () => Rules,
+                new(Center, player, () => Sound, new AlertText(AppLanguage.En)), model, () => Rules,
                 m => Rang.Add(Assert.IsType<ToLogic.Rang>(m)), Time.Clock, Time.Sleep,
                 () => TimeZoneInfo.Utc, _ => { });
         }
@@ -48,6 +52,29 @@ public sealed class LogicRingsTests
         public FromLogic.Ring NoData(int? q, LogicBecause? because = null) => new(
             q, "n", "no_data", "no_data", AlertSide.NoData, q != null, false, false, 0, 1, At, 20, null, null, 0, false,
             because, null);
+
+        /// <summary>Told apart by their length (s): 1 very low, 2 low, 3 no data, 4 another.</summary>
+        static SoundClip Clip(string name) => new([], name switch
+        {
+            _ when name.Contains("very_low", StringComparison.Ordinal) => 1,
+            _ when name.Contains("_low", StringComparison.Ordinal) => 2,
+            _ when name.Contains("no_data", StringComparison.Ordinal) => 3,
+            _ => 4,
+        });
+
+        public FromLogic.Ring Fast(int? q) =>
+            Low(q, "f") with { Slot = "rate", Kind = "falling_fast", Side = AlertSide.FallingFast };
+
+        /// <summary>The sound that plays starts, and plays to its end; then the next one's turn.</summary>
+        public async Task PlaysToItsEnd()
+        {
+            var played = Speakers.Played.Count;
+            Speakers.Started!();
+            Speakers.Ended!(null);
+            await MainThread.Until(() => Time.Pending.Contains(AlertPlayer.Pause));
+            Time.Pass(AlertPlayer.Pause);
+            await MainThread.Until(() => Speakers.Played.Count > played);
+        }
 
         public NotificationContent? Up(string id = Level) => Center.Up.GetValueOrDefault(id)?.Content;
 
@@ -158,6 +185,139 @@ public sealed class LogicRingsTests
         Assert.Empty(rig.Rang);
     });
 
+    /// <summary>A sound takes a moment to start: until then nobody was heard, and it is said once.</summary>
+    [Fact]
+    public Task ASoundIsHeardOnceItStarts() => On(rig =>
+    {
+        rig.Player.Later = true;
+        rig.Rings.Ring(rig.Low(7));
+        Assert.Empty(rig.Rang);
+        rig.Player.Rings[0].Heard();
+        Assert.Equal(new ToLogic.Rang(7, "a", HeardBy.Sukrara, null), rig.Answer);
+        rig.Player.Rings[0].Heard();
+        Assert.Single(rig.Rang);
+    });
+
+    [Fact]
+    public Task ASoundThatStartsTooLateWasHeardByNobody() => On(async rig =>
+    {
+        rig.Player.Later = true;
+        rig.Rings.Ring(rig.Low(7));
+        await WaitForTheAnswer(rig);
+        rig.Player.Rings[0].Heard();
+        Assert.Equal((7, HeardBy.Nobody), (rig.Answer.Q, rig.Answer.Heard));
+    });
+
+    /// <summary>The person closes it, or mutes it, before it sounds: they have seen it, and it needn't ring again for
+    /// that.</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public Task OneAnsweredBeforeItSoundsWasNoticed(bool closes) => On(async rig =>
+    {
+        rig.Player.Later = true;
+        rig.Rings.Ring(rig.Low(7));
+        if (closes) rig.Rings.Seen("level", "a");
+        else rig.Rings.Quiet(AlertSide.Low);
+        await WaitForTheAnswer(rig);
+        Assert.Equal((7, HeardBy.Windows, null), (rig.Answer.Q, rig.Answer.Heard, rig.Answer.Why));
+    });
+
+    // MARK: several at once
+
+    static Task Speaks(Func<Rig, Task> test) => MainThread.Run(() => test(new Rig(speaks: true)));
+
+    /// <summary>Two alerts at once, one sound after the other: the second is sure of its turn as soon as the first sounds, and
+    /// that is long after the logic has given up waiting.</summary>
+    [Fact]
+    public Task WhatWaitsBehindASoundIsHeardToo() => Speaks(async rig =>
+    {
+        rig.Rings.Ring(rig.Low(7));
+        rig.Rings.Ring(rig.Fast(8));
+        Assert.Empty(rig.Rang);
+        rig.Speakers.Started!();
+        Assert.Equal([(7, HeardBy.Sukrara), (8, HeardBy.Sukrara)], rig.Rang.Select(r => (r.Q, r.Heard)));
+        await WaitForTheAnswer(rig);
+        // and one more, while it sounds
+        rig.Rings.Ring(rig.NoData(9));
+        Assert.Equal((9, HeardBy.Sukrara), (rig.Rang[^1].Q, rig.Rang[^1].Heard));
+        Assert.Equal(3, rig.Rang.Count);
+    });
+
+    /// <summary>The headphones come out before its turn: what was said is taken back.</summary>
+    [Fact]
+    public Task ATurnThatNeverComesIsTakenBack() => Speaks(rig =>
+    {
+        rig.Rings.Ring(rig.Low(7));
+        rig.Rings.Ring(rig.Fast(8));
+        rig.Rings.Ring(rig.NoData(9));
+        rig.Speakers.Started!();
+        Assert.Equal(3, rig.Rang.Count);
+        // this one the person has answered: that is no failure
+        rig.Rings.Quiet(AlertSide.NoData);
+        (rig.Speakers.Plays, rig.Sound) = (false, PcSoundState.NoOutput);
+        rig.Speakers.ChangeOutput();
+        // the first one had sounded
+        Assert.Equal(new ToLogic.Rang(8, "f", HeardBy.Nobody, Unheard.NoDevice), Assert.Single(rig.Rang.Skip(3)));
+        return Task.CompletedTask;
+    });
+
+    /// <summary>Nor is anything said of one that was over by then.</summary>
+    [Fact]
+    public Task ATurnLostOfAnAlertThatIsOverIsNobodysBusiness() => Speaks(async rig =>
+    {
+        rig.Rings.Ring(rig.Low(7));
+        rig.Rings.Ring(rig.Fast(8));
+        await rig.PlaysToItsEnd();
+        // Windows shows nothing in its place either, so it isn't known at once
+        rig.Center.State = new(NotificationPermission.Denied, TimeSensitive.On);
+        for (var i = 0; i < 2; i++) rig.Speakers.Ended!("no such format");
+        rig.Rings.Clear("rate");
+        rig.Time.Pass(10);
+        Assert.Equal(2, rig.Rang.Count);
+    });
+
+    /// <summary>It can't be played after all, and Windows sounds it: then it was heard, as was said.</summary>
+    [Fact]
+    public Task ATurnThatWindowsTakesOverWasHeard() => Speaks(async rig =>
+    {
+        rig.Rings.Ring(rig.Low(7));
+        rig.Rings.Ring(rig.Fast(8));
+        await rig.PlaysToItsEnd();
+        for (var i = 0; i < 2; i++) rig.Speakers.Ended!("no such format");
+        Assert.Equal(AlertSound.Alarm, rig.Up(AlertNotificationIDs.NotificationID(AlertGroup.Rate))?.Sound);
+        rig.Time.Pass(10);
+        Assert.Equal(2, rig.Rang.Count);
+    });
+
+    /// <summary>The more serious one first: very low before anything, then like an alarm before once, then low, no data and
+    /// the rest.</summary>
+    [Fact]
+    public Task TheMoreSeriousOneSoundsFirst() => Speaks(async rig =>
+    {
+        rig.Rings.Ring(rig.Fast(1));
+        rig.Speakers.Started!();
+        FromLogic.Ring Pump(int q, string slot) =>
+            rig.Low(q, slot) with { Slot = slot, Kind = "occlusion", Side = null, Reading = null, Threshold = null };
+        rig.Rings.Ring(Pump(2, "pump_blocked") with { Kind = "occlusion" });
+        rig.Rings.Ring(rig.NoData(3));
+        rig.Rings.Ring(rig.Low(4, "l") with { Slot = "level" });
+        for (var i = 0; i < 3; i++) await rig.PlaysToItsEnd();
+        // the rest, low, no data, a pump's (with no data's sound)
+        Assert.Equal([4d, 2, 3, 3], rig.Speakers.Played);
+    });
+
+    [Fact]
+    public Task VeryLowGoesBeforeAnything() => Speaks(async rig =>
+    {
+        rig.Rings.Ring(rig.Fast(1));
+        rig.Speakers.Started!();
+        rig.Rings.Ring(rig.NoData(2) with { Alarm = true });
+        rig.Rings.Ring(rig.Low(3) with { Kind = "very_low" });
+        await rig.PlaysToItsEnd();
+        await rig.PlaysToItsEnd();
+        // the no data goes on until it is answered, the very low rang once
+        Assert.Equal([4d, 1, 3], rig.Speakers.Played);
+    });
+
     // MARK: how it rings
 
     /// <summary>Its own settings would have the PC quiet, or like an alarm: the logic has already counted with them.</summary>
@@ -242,6 +402,37 @@ public sealed class LogicRingsTests
     });
 
     // MARK: its end, and the person's answers
+
+    /// <summary>Windows' own alarm sounds, until the notification is another one: answered in the panel it is silent at
+    /// once. Answered on the notification, Windows has taken it away, and it must not come back.</summary>
+    [Fact]
+    public Task AnsweredInThePanelWindowsOwnAlarmEndsToo() => On(rig =>
+    {
+        rig.Rules = new() { Sounds = new() { Pack = "system" } };
+        rig.Rings.Ring(rig.Low(7) with { Alarm = true });
+        Assert.Equal(AlertSound.System, rig.Up()?.Sound);
+        rig.Rings.Quiet(AlertSide.Low);
+        Assert.Equal((AlertSound.None, InterruptionLevel.Passive), (rig.Up()?.Sound, rig.Up()?.Level));
+        rig.Rings.Ring(rig.Low(8) with { Alarm = true });
+        rig.Center.Up.Remove(Level);
+        rig.Rings.Notifier.Answered(Level);
+        rig.Rings.Quiet(AlertSide.Low);
+        Assert.Null(rig.Up());
+    });
+
+    /// <summary>Sukrara crashed: "Very low, 50" of the last run is still on screen, and this one has never heard of it.
+    /// </summary>
+    [Fact]
+    public Task WhatTheLastRunLeftOnScreenGoes() => On(rig =>
+    {
+        var others = new Rig();
+        others.Rings.Ring(rig.Low(1) with { Kind = "very_low", Alarm = true });
+        others.Rings.Ring(rig.NoData(2));
+        foreach (var (id, up) in others.Center.Up) rig.Center.Up[id] = up;
+        rig.Rings.Resumed([AlertGroup.NoData]);
+        Assert.Null(rig.Up());
+        Assert.NotNull(rig.Up(AlertNotificationIDs.NotificationID(AlertGroup.NoData)));
+    });
 
     [Fact]
     public Task ClearedItIsGoneWithItsSound() => On(rig =>

@@ -48,7 +48,7 @@ sealed partial class LogicModel
         Last = Moment(s.Last),
         People = [.. (s.People ?? []).Select(p => new SourcePerson(p.Id, p.Name ?? ""))],
         Reads = Named(s.Reads),
-        Waits = s.Waits is { } w ? new(w.Id, w.Name ?? "", w.Glucose, w.Other) : null,
+        Waits = s.Waits is { } w ? new(w.Id, w.Name ?? "", w.Glucose, w.Other, w.Declined) : null,
         Held = Named(s.Held),
         Region = Named(s.Region),
         Follows = s.Follows,
@@ -56,6 +56,7 @@ sealed partial class LogicModel
         Token = s.Token,
         Treatments = s.Treatments ?? true,
         ReadOnly = s.ReadOnly,
+        Found = s.Found?.Select(f => new FoundPhone(f.Address, f.Secret)).ToValueList(),
         Fill = s.Fill is { } f ? new(FillStatus.FromRawValue(f.State) ?? FillStatus.None, Moment(f.To)) : new(FillStatus.None),
     })];
 
@@ -87,6 +88,8 @@ sealed partial class LogicModel
         with.RedirectedTo is { } ended ? new ToLogic.SignIn(kind, null, null, null, ended)
         : new ToLogic.SignIn(kind, with.Account, with.Password, with.Region), LongAnswerWithin);
 
+    public override Task<SourceAnswer> CancelSignIn(AccountKind kind) => Asked(new ToLogic.CancelSignIn(kind));
+
     public override async Task<(SignInPage? Page, SourceAnswer Answer)> PageToSignIn(AccountKind kind, string? region)
     {
         var question = new ToLogic.SignInPage(kind, region);
@@ -105,8 +108,11 @@ sealed partial class LogicModel
     public override Task<SourceAnswer> Pick(AccountKind kind, string? id, bool? same) =>
         Asked(new ToLogic.Patient(kind, id, same), LongAnswerWithin);
 
-    public override Task<SourceAnswer> UseSite(string url, string? token, bool treatments, bool? same) =>
-        Asked(new ToLogic.Site(url, token, treatments, same), LongAnswerWithin);
+    public override Task<SourceAnswer> UseSite(
+        AccountKind kind, string url, string? token, bool treatments, bool? same) =>
+        Asked(new ToLogic.Site(kind, url, token, treatments, same), LongAnswerWithin);
+
+    public override Task<SourceAnswer> LookAround(AccountKind kind) => Asked(new ToLogic.Look(kind), LongAnswerWithin);
 
     public override Task<SourceAnswer> BringBack(AccountKind kind, bool on) => Asked(new ToLogic.BringBack(kind, on));
     public override Task<SourceAnswer> DeleteKept(string id) => Asked(new ToLogic.DeleteKept(id), LongAnswerWithin);

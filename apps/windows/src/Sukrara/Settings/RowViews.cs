@@ -115,6 +115,9 @@ sealed partial class RowWords : UserControl
 
     public void Show(SettingsRow row) => Show(row.Title, row.Detail, row.Reason, row.Greyed != null, row.Picture);
 
+    /// <summary>What it names doesn't show.</summary>
+    public void Unused() => picture.Dimmed(true);
+
     /// <summary>What it is says what stopped: in red.</summary>
     public void Broken(bool yes) => detail.Style = Kit.Look(yes ? "KitWrong" : "KitDetail");
 
@@ -189,6 +192,7 @@ sealed partial class PageRowView : RowView
         row = (PageRow)now;
         words.Show(row);
         words.Broken(row.Broken);
+        if (row.Unused) words.Unused();
         value.Say(row.Value);
         value.Dimmed(row.Greyed != null);
         string?[] said = [row.Title, row.Spoken ?? row.Value, row.Detail];

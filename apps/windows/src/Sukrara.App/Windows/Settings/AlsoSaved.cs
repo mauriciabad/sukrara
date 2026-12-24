@@ -17,8 +17,8 @@ static class AlsoSaved
 
         /// <summary>A sign-in, with the account's name: <i>Sign out…</i>.</summary>
         public sealed record Account(AccountKind Kind, string Name) : Item;
-        /// <summary>A Nightscout site and its token: <i>Forget…</i>.</summary>
-        public sealed record Site(string Host) : Item;
+        /// <summary>A Nightscout site and its token, or a phone with Juggluco and its secret: <i>Forget…</i>.</summary>
+        public sealed record Site(SourceKind Kind, string Host) : Item;
         /// <summary>A kept history: <i>Delete…</i>.</summary>
         public sealed record Kept(KeptPerson Person) : Item;
     }
@@ -31,7 +31,9 @@ static class AlsoSaved
         [
             .. all.App.Sources.Where(a => a.Name != null && a.Kind.Source is { Connects: true } kind && kind != all.Running)
                 .Select(a => a.Kind == SourceKind.Nightscout
-                    ? (Item)new Item.Site(NightscoutSite.Parse(a.Name!).Host) : new Item.Account(a.Kind, a.Name!)),
+                    ? (Item)new Item.Site(SourceKind.Nightscout, NightscoutSite.Parse(a.Name!).Host)
+                    : a.Kind == SourceKind.LanJuggluco ? new Item.Site(SourceKind.LanJuggluco, a.Name!)
+                    : new Item.Account(a.Kind, a.Name!)),
             .. all.App.PumpAccounts.Where(a => a.Name != null && chosen.Length > 0 && chosen != a.Kind.Id)
                 .Select(a => new Item.Account(a.Kind, a.Name!)),
             .. all.App.Kept.Select(k => new Item.Kept(k)),
@@ -43,7 +45,8 @@ static class AlsoSaved
         if (Items(all) is not { Count: > 0 } items) yield break;
         yield return new SettingsSection([.. items.Select(i => Row(all, i))])
         {
-            Id = "also", Title = L10n.T("Also saved on this PC"),
+            Id = "also",
+            Title = L10n.T("Also saved on this PC"),
             Footer = L10n.T("Kept for a source this PC doesn't read now. Removing one changes nothing in use."),
         };
     }
@@ -55,18 +58,22 @@ static class AlsoSaved
         {
             Item.Account a => new TextRow(Service(a.Kind))
             {
-                Id = $"account-{a.Kind}", Detail = a.Name,
+                Id = $"account-{a.Kind}",
+                Detail = a.Name,
                 Picture = new RowPicture.Service(a.Kind.Source is { } kind ? AppService.Of(kind) : AppService.EasyView),
                 Buttons = [new Act(L10n.T("Sign out…"), Ask) { Spoken = L10n.F($"{Service(a.Kind)}: Sign out") }],
             },
-            Item.Site s => new TextRow("Nightscout")
+            Item.Site s => new TextRow(SourceChoiceModel.Title(s.Kind))
             {
-                Id = "site", Detail = s.Host, Picture = new RowPicture.Service(AppService.Nightscout),
+                Id = $"site-{s.Kind.RawValue}",
+                Detail = s.Host,
+                Picture = new RowPicture.Service(AppService.Of(s.Kind)),
                 Buttons = [new Act(L10n.T("Forget…"), Ask) { Spoken = L10n.F($"{s.Host}: Forget") }],
             },
             Item.Kept { Person: var person } => new TextRow(Name(person))
             {
-                Id = $"kept-{person.Id}", Detail = Detail(person),
+                Id = $"kept-{person.Id}",
+                Detail = Detail(person),
                 Picture = person.Kind is { } kind ? new RowPicture.Service(AppService.Of(kind)) : null,
                 Buttons = [new Act(L10n.T("Delete…"), Ask) { Spoken = L10n.F($"{Name(person)}: Delete") }],
             },
@@ -104,6 +111,11 @@ static class AlsoSaved
                     : (L10n.T("Sign out of EasyView?"),
                         L10n.T("Sukrara forgets this account's sign-in on this PC. The account and whom it follows stay as they are in EasyView."));
                 return new(title, text, [new(L10n.T("Sign out"), () => Do(() => all.App.SignOut(a.Kind)))]);
+            case Item.Site { Kind: SourceKind.LanJuggluco }:
+                return new(
+                    L10n.T("Forget Juggluco on this network?"),
+                    L10n.T("Sukrara forgets the phone's address and Juggluco's API secret on this PC."),
+                    [new(L10n.T("Forget"), () => Do(() => all.App.SignOut(SourceKind.LanJuggluco)), Destructive: true)]);
             case Item.Site:
                 return new(
                     L10n.T("Forget this Nightscout site?"),

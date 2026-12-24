@@ -13,8 +13,10 @@ sealed partial class FixtureModel
 
     /// <summary>The made-up accounts. Every sign-in is taken, and whoever is asked for has the made-up glucose; what a real
     /// service would refuse is had by typing its name (<see cref="SourceRefusal"/>: "refused", "offline", "noOne") as the
-    /// password. Juggluco stands for a source this version can't read yet.</summary>
-    ValueMap<AccountKind, SourceAccount> accounts = Core.SourceKind.OfferedCases.Where(k => k != Core.SourceKind.LanJuggluco)
+    /// password. <c>SUKRARA_SOURCES=libreLinkUp,sukrara</c>: this version reads no others yet.</summary>
+    ValueMap<AccountKind, SourceAccount> accounts = Core.SourceKind.OfferedCases
+        .Where(k => Environment.GetEnvironmentVariable("SUKRARA_SOURCES") is not { Length: > 0 } some
+            || some.Split(',').Contains(k.RawValue))
         .Select(k => (AccountKind)k).Append(PumpSystem.Medtrum).ToValueMap(k => k, k => new SourceAccount(k));
     ValueList<KeptPerson> kept = [];
 
@@ -49,9 +51,20 @@ sealed partial class FixtureModel
 
     static SourceRefusal? Refused(string word) => SourceRefusal.FromRawValue(word);
 
+    /// <summary>Counts the sign-ins taken back.</summary>
+    int takenBack;
+
+    public override Task<SourceAnswer> CancelSignIn(AccountKind kind)
+    {
+        takenBack++;
+        return Task.FromResult(SourceAnswer.Ok);
+    }
+
     public override async Task<SourceAnswer> SignIn(AccountKind kind, SignInWith with)
     {
+        var mine = takenBack;
         await sleep(Answers, CancellationToken.None);
+        if (mine != takenBack) return SourceRefusal.Cancelled;
         if (Refused(with.Password) is { } no)
         {
             if (no == SourceRefusal.Locked)
@@ -103,18 +116,57 @@ sealed partial class FixtureModel
 
     public override Task<SourceAnswer> Pick(AccountKind kind, string? id, bool? same)
     {
-        Set(kind, a => a with { Reads = id ?? a.Reads, Held = id ?? a.Held, Waits = null, State = null });
+        Set(kind, a => kind == Core.SourceKind.LanJuggluco && a.Waits is { } other
+            ? id is null ? a with { Waits = other with { Declined = true } } : a with { Name = id, Waits = null, People = [] }
+            : a with { Reads = id ?? a.Reads, Held = id ?? a.Held, Waits = null, State = null });
         return Task.FromResult(SourceAnswer.Ok);
     }
 
-    public override async Task<SourceAnswer> UseSite(string url, string? token, bool treatments, bool? same)
+    /// <summary>Three phones: one as it comes, one that asks for a secret, and at .77 another person's.</summary>
+    public override async Task<SourceAnswer> LookAround(AccountKind kind)
+    {
+        await sleep(2 * Answers, CancellationToken.None);
+        Set(kind, a => a with { Found = [new("192.168.1.23", false), new("192.168.1.42", true), new("192.168.1.77", false)] });
+        return SourceAnswer.Ok;
+    }
+
+    /// <summary>The first phone reads two sensors.</summary>
+    SourceAnswer UsePhone(string address, string? token)
+    {
+        if (address.EndsWith(".42", StringComparison.Ordinal) && string.IsNullOrEmpty(token)) return SourceRefusal.Refused;
+        if (address.EndsWith(".99", StringComparison.Ordinal)) return SourceRefusal.Unreachable;
+        Set(Core.SourceKind.LanJuggluco, a => address.EndsWith(".77", StringComparison.Ordinal) && a.Held != null
+            ? a with { Waits = new(address, address, true, true) }
+            : a with
+            {
+                Name = address,
+                Token = !string.IsNullOrEmpty(token) || token is null && a.Token,
+                Reads = "3MH00MADE1",
+                Held = "network",
+                Waits = null,
+                State = null,
+                Fill = new(FillStatus.Fills),
+                People = address.EndsWith(".23", StringComparison.Ordinal)
+                    ? [new("3MH00MADE1", "3MH00MADE1"), new("3MH00MADE2", "3MH00MADE2")] : [],
+            });
+        return SourceAnswer.Ok;
+    }
+
+    public override async Task<SourceAnswer> UseSite(
+        AccountKind kind, string url, string? token, bool treatments, bool? same)
     {
         await sleep(Answers, CancellationToken.None);
         if (Refused(token ?? "") is { } no) return no;
+        if (kind == Core.SourceKind.LanJuggluco) return UsePhone(url, token);
         AccountKind site = Core.SourceKind.Nightscout;
         Set(site, a => a with
         {
-            Name = url, Reads = url, Token = token != null || a.Token, Treatments = treatments, State = null, Held = url,
+            Name = url,
+            Reads = url,
+            Token = token != null || a.Token,
+            Treatments = treatments,
+            State = null,
+            Held = url,
             Fill = new(FillStatus.Fills),
         });
         return SourceAnswer.Ok;

@@ -64,6 +64,7 @@ sealed partial class LogicModel : AppModel
             });
         Notifier = rings.Notifier;
         lastWord = new LastWord(delivery.Center, this.clock, delivery.Text, later);
+        last = LogicLast.Load(plan.Data.Paths);
     }
 
     // MARK: start and stop
@@ -77,7 +78,9 @@ sealed partial class LogicModel : AppModel
         {
             while (true)
             {
-                Refresh();
+                // whatever the logic has said, the next minute comes
+                try { Refresh(); }
+                catch (Exception e) { log.Error("a minute's look failed", e); }
                 await sleep(NextLook, stop);
             }
         });
@@ -115,14 +118,18 @@ sealed partial class LogicModel : AppModel
 
     /// <summary>The notice for a stopped Sukrara stays: a PC that comes back without it must not look as if someone were
     /// monitoring.</summary>
-    public override void SessionEnds() => guard.EndNow(TimeSpan.FromSeconds(EndsWithin));
+    public override void SessionEnds()
+    {
+        minutes?.Cancel();
+        guard.EndNow(TimeSpan.FromSeconds(EndsWithin));
+    }
 
     // MARK: what Windows says
 
     public override void WillSleep()
     {
-        // a PC that sleeps isn't a Sukrara that stopped
-        lastWord.Remove();
+        // a PC that sleeps isn't a Sukrara that stopped, whatever the logic still plans
+        lastWord.WillSleep();
         if (!guard.AskAndWait(new ToLogic.Sleeps(), TimeSpan.FromSeconds(SleepsWithin)))
             log.Error("it hadn't saved when the PC went to sleep");
     }
@@ -130,6 +137,7 @@ sealed partial class LogicModel : AppModel
     public override void DidWake()
     {
         Tell(new ToLogic.Awake(online));
+        lastWord.DidWake();
         Refresh();
     }
 
@@ -168,7 +176,8 @@ sealed partial class LogicModel : AppModel
 
     ToLogic.Start Begin()
     {
-        rings.Forsaken();
+        // one that ended before it was ready has said its states too
+        Forget();
         (told, toldZone) = (LogicSettings.Of(Settings), Zone);
         return new ToLogic.Start(
             LogicJson.Version, System.IO.Path.Combine(Plan.Data.Paths.Root, "logic"), AppLanguage.Current.RawValue,
@@ -205,12 +214,18 @@ sealed partial class LogicModel : AppModel
 
     /// <summary><i>Sukrara stopped monitoring</i>, by <see cref="LastWord"/>'s own rule, for it is the same news: nothing
     /// while <i>No data</i> is off at this hour or nothing was read, else as <i>No data</i> rings; without a sound while
-    /// every alert is muted.</summary>
+    /// every alert is muted. One failure rings once, for Sukrara must not annoy: rung, it is the last word too, until the logic
+    /// monitors again. Only shown, the last word stays, for its moment is after the mute.</summary>
     void RingStopped()
     {
-        if (before?.Awaits == false || !Rules.On || !Rules.At(clock.Now, zone())[AlertKind.NoData].On) return;
-        rings.Notifier.RingStopped(LogicText.Of(Standing).Body!, sound: !(before?.MuteAll > clock.Now));
+        if (last?.Awaits == false || !Rules.On || !Rules.At(clock.Now, zone())[AlertKind.NoData].On) return;
+        rangStopped = !(last?.MuteAllUntil > clock.Now.ToUnixTimeSeconds());
+        rings.Notifier.RingStopped(LogicText.Of(Standing).Body!, sound: rangStopped);
+        if (rangStopped) lastWord.Remove();
     }
+
+    /// <summary><i>Sukrara stopped monitoring</i> rang, and the logic hasn't been ready since.</summary>
+    bool rangStopped;
 
     // MARK: the phone nearby
 
@@ -261,11 +276,14 @@ sealed partial class LogicModel : AppModel
     {
         if (Ready)
         {
+            rangStopped = false;
             rings.Notifier.MonitoringStopped(null);
             rings.Resumed(states.Alerts?.Active.Keys ?? []);
+            KeepLast();
             Refresh();
         }
-        else Forget();
+        // a slow start is the same run: each state is said once, before `ready`
+        else if (Standing != LogicStanding.Slow) Forget();
         FollowStanding();
         Touch();
     }

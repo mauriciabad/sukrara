@@ -74,14 +74,6 @@ sealed class AlertController
     /// <summary>For how long (s) Sukrara was closed before this run, and when this run began.</summary>
     readonly double closed;
     readonly DateTimeOffset opened;
-    /// <summary>How long (s) after saying so the PC may take to sleep. Windows doesn't say when a sleep was called
-    /// off.</summary>
-    const double SleepsWithin = 120;
-    /// <summary>The PC said that it goes to sleep: for how long it had slept and been awake by then (s). The notice for a
-    /// stopped Sukrara stays away until it has slept, is said to be awake, or <see cref="SleepsWithin"/> is over; null = it
-    /// isn't going to.</summary>
-    (double Asleep, double Awake)? sleeping;
-    double Awake => (clock.Monotonic ?? clock.Now.TimeIntervalSince1970) - (clock.Asleep ?? 0);
     /// <summary>Sukrara ended while it read a source, and nothing has ended that since: a follow whose key can't be read
     /// yet still counts.</summary>
     public bool ResumesSource { get; private set; }
@@ -749,23 +741,15 @@ sealed class AlertController
     /// second or two until it sleeps doesn't schedule it again; waking does.</summary>
     public void WillSleep()
     {
-        sleeping = (clock.Asleep ?? 0, Awake);
-        lastWord?.Remove();
+        lastWord?.WillSleep();
         ScheduleWake();
     }
 
     /// <summary>The PC is awake.</summary>
     public void DidWake()
     {
-        sleeping = null;
+        lastWord?.DidWake();
         Tick();
-    }
-
-    /// <summary>It has slept since it said so, or doesn't sleep after all.</summary>
-    void NoteWaking()
-    {
-        if (sleeping is not { } since) return;
-        if (clock.Asleep - since.Asleep > 1 || Math.Abs(Awake - since.Awake) >= SleepsWithin) sleeping = null;
     }
 
     /// <summary>Quitting: no timer outlives the controller, and until when it ran is kept (<see cref="closed"/>). Without
@@ -815,7 +799,6 @@ sealed class AlertController
                 sensorEnd = sensorEnd with { SaidAt = said - (long)back };
             Anew = Anew?.AddingTimeInterval(-back);
         }
-        NoteWaking();
         NoteSleep();
     }
 
@@ -890,10 +873,7 @@ sealed class AlertController
         before != null && opened.AddingTimeInterval(LastWord.Margin) is var end && end > clock.Now ? end : null;
 
     /// <summary>Moves the notice for a stopped Sukrara to where it belongs now.</summary>
-    void FollowUp()
-    {
-        if (sleeping == null) lastWord?.Follow(engine, UnnamedUntil == null ? null : before, closed);
-    }
+    void FollowUp() => lastWord?.Follow(engine, UnnamedUntil == null ? null : before, closed);
 
     /// <summary>Wakes at the engine's next check, or earlier at a shown value's next freshness step (its time, then the
     /// ring).</summary>
@@ -908,13 +888,12 @@ sealed class AlertController
         // the readings stop without a word: the moment *Sensor ended* can be told (SPEC §10)
         var ended = Settings.On && Settings.SensorEnded
             ? sensorEnded.NextCheckAt(sensorEnd, NewestRead, PumpMuteAll, now, NoDataOffUntil) : null;
-        // the sleep it spoke of never came: the notice for a stopped Sukrara is put back
-        DateTimeOffset? stays = sleeping is { } since
-            ? clock.Now.AddingTimeInterval(Math.Max(0, SleepsWithin - Math.Abs(Awake - since.Awake))) : null;
         static DateTimeOffset? Date(long? t) => t is { } s ? DateTimeOffset.FromUnixTimeSeconds(s) : null;
         var at = new[]
         {
-            engineWake, step, held, Date(pump), Date(ended), stays, lastWord == null ? null : UnnamedUntil,
+            engineWake, step, held, Date(pump), Date(ended),
+            // the sleep it spoke of never came: the notice for a stopped Sukrara is put back
+            lastWord?.StaysAwake, lastWord == null ? null : UnnamedUntil,
         }.Min();
         NextWake = at;
         wake.Schedule(at, Tick);

@@ -63,6 +63,57 @@ public sealed class LogicGuardTests
         Assert.False(LogicRig.Runs(rig.Started[0]));
     });
 
+    /// <summary>Each state is said once, before <c>ready</c>: a start that takes longer than 20 s loses none of them.</summary>
+    [Fact]
+    public Task WhatWasSaidInASlowStartIsThereOnceItIsReady() => With(Greets + $$$"""
+        beat 0.02
+        states
+        say {"m":"alerts","active":{"level":{"kind":"very_low","firedAt":1798135200,"n":1}},"quiets":[],"muteAllUntil":null,"lifted":{},"nightUntil":null,"mirroring":false,"rules":{"on":true}}
+        say {"m":"ring","q":null,"id":"v","slot":"level","kind":"very_low","side":"low","sound":false,"alarm":true,"escalated":false,"treated":0,"n":1,"at":1798135200,"threshold":55,"reading":null,"who":null,"relaxed":0,"canRelax":true,"because":null}
+        plan 20
+        readings 1
+        say {"m":"radio","on":true}
+        """ + LogicRig.Marks + "on network\nsay {\"m\":\"ready\"}", async rig =>
+    {
+        await rig.Said();
+        await rig.PassBeating(LogicGuard.SlowAfter + 5);
+        await rig.Is(LogicStanding.Slow);
+        Assert.Null(rig.Model.NewestReading);
+        rig.Model.NetworkChanged(online: true);
+        await rig.IsReady();
+        Assert.NotNull(rig.Model.NewestReading);
+        Assert.Equal(Mutes.MuteAllForever, rig.Model.Alerts?.Ui.MuteAllUntil);
+        Assert.True(rig.Center.Up.ContainsKey(AlertNotificationIDs.NotificationID(AlertGroup.Level)));
+        Assert.NotNull(rig.Bluetooth.Found);
+    });
+
+    /// <summary>What a run said that ended before it was ready isn't mixed with what the next one says.</summary>
+    [Fact]
+    public Task WhatARunSaidThatNeverGotReadyGoesWithIt() => With("first 1 die 3\n" + Greets + """
+        beat 0.02
+        first 2 states
+        first 2 readings 1
+        first 2 say {"m":"damaged","what":"readings"}
+        first 2 on network
+        first 2 die 3
+        say {"m":"ready"}
+        """, async rig =>
+    {
+        await rig.Is(LogicStanding.Stopped);
+        rig.Time.Pass(1);
+        await rig.Said();
+        rig.Model.NetworkChanged(online: true);
+        for (var i = 0; i < 100 && rig.Started.Length < 3; i++)
+        {
+            rig.Time.Pass(1);
+            await Task.Delay(20);
+        }
+        await rig.IsReady();
+        Assert.Equal(3, rig.Started.Length);
+        Assert.Null(rig.Model.NewestReading);
+        Assert.Null(rig.Model.Alerts);
+    });
+
     // MARK: hanging
 
     [Theory]
@@ -272,6 +323,115 @@ public sealed class LogicGuardTests
             Assert.Equal(shown ? InterruptionLevel.Passive : null, Stopped(rig)?.Content.Level);
             Assert.Empty(rig.Player.Rings);
         });
+
+    static string SaysOfTheAlerts(string muteAllUntil, bool awaits = true) => $$$"""
+
+        say {"m":"glucose","reading":null,"awaits":{{{(awaits ? "true" : "false")}}},"ownLog":true,"someoneElse":false,"pumpArrows":false}
+        say {"m":"alerts","active":{},"quiets":[],"muteAllUntil":{{{muteAllUntil}}},"lifted":{},"nightUntil":null,"mirroring":false,"rules":{"on":true}}
+        """;
+
+    /// <summary>The PC was started again, and the logic can't start: what counted before still does.</summary>
+    [Theory]
+    [InlineData("null", true, true)]  // muted until turned off: shown, and silent
+    [InlineData("0", false, false)]   // nothing was read here
+    public Task WhatTheLogicLastSaidCountsAfterThePCStartedAgain(string muted, bool awaits, bool shown) => With(
+        LogicRig.Works + SaysOfTheAlerts(muted, awaits) + LogicRig.Marks, async rig =>
+        {
+            await rig.IsReady();
+            await rig.Said();
+            await rig.ThePCStartsAgain(with: Path.Combine(Path.GetTempPath(), "no-such-folder", "java.exe"));
+            foreach (var wait in new[] { 1.0, 10 })
+            {
+                await MainThread.Until(() => rig.Time.Pending.Contains(wait));
+                rig.Time.Pass(wait);
+            }
+            await MainThread.Until(() => rig.Time.Pending.Contains(60));
+            Assert.Equal(shown ? InterruptionLevel.Passive : null, Stopped(rig)?.Content.Level);
+            Assert.Empty(rig.Player.Rings);
+        });
+
+    // MARK: one failure is told once
+
+    /// <summary>It is ready, then ends, three times; the starts after that say all but <c>ready</c> until the network
+    /// changes.</summary>
+    static async Task StopsThreeTimes(LogicRig rig)
+    {
+        for (var i = 1; i <= LogicGuard.Often; i++)
+        {
+            await rig.WasStarted(i);
+            await rig.Said();
+            rig.Model.NetworkChanged(online: true);
+            await rig.IsReady();
+            rig.Model.Opened();
+            await rig.Is(LogicStanding.Stopped);
+            await MainThread.Until(() => rig.Time.Pending.Contains(RestartRule.Waits[i - 1]));
+            if (i < LogicGuard.Often) rig.Time.Pass(RestartRule.Waits[i - 1]);
+        }
+    }
+
+    static string Stops(string plan, string muteAllUntil) =>
+        Greets + "beat 0.02\nstates" + SaysOfTheAlerts(muteAllUntil) + $"\nplan {plan}\nreadings 1" + LogicRig.Marks
+        + "on network\nsay {\"m\":\"ready\"}\non opened\ndie 3";
+
+    static bool LastWordWaits(LogicRig rig) => rig.Center.Scheduled.ContainsKey(LastWord.Id);
+
+    /// <summary><i>Sukrara stopped monitoring</i> rang: the last word would be the same news again. It is back once the logic
+    /// monitors, not before.</summary>
+    [Fact]
+    public Task OnceItRangTheLastWordIsTakenAwayUntilItMonitorsAgain() => With(Stops("20", "0"), async rig =>
+    {
+        await StopsThreeTimes(rig);
+        Assert.Single(rig.Player.Rings);
+        Assert.False(LastWordWaits(rig));
+        rig.Time.Pass(60);
+        await rig.WasStarted(4);
+        await rig.Said();
+        Assert.False(LastWordWaits(rig));
+        rig.Model.NetworkChanged(online: true);
+        await rig.IsReady();
+        Assert.True(LastWordWaits(rig));
+    });
+
+    /// <summary>Every alert is muted for half an hour and the logic stops in it: that is only shown, so the last word stays.
+    /// Its moment is after the mute, and the failure rings once.</summary>
+    [Fact]
+    public Task ShownWithoutASoundTheLastWordStays() => With(
+        Stops("50", $"{DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 1800}"), async rig =>
+        {
+            await StopsThreeTimes(rig);
+            Assert.Equal(InterruptionLevel.Passive, Stopped(rig)?.Content.Level);
+            Assert.Empty(rig.Player.Rings);
+            Assert.True(LastWordWaits(rig));
+        });
+
+    /// <summary>Muted until the person turns it off: nothing waits, and nothing ever rings.</summary>
+    [Fact]
+    public Task MutedUntilTurnedOffNothingEverRings() => With(Stops("never", "null"), async rig =>
+    {
+        await StopsThreeTimes(rig);
+        Assert.Equal(InterruptionLevel.Passive, Stopped(rig)?.Content.Level);
+        Assert.Empty(rig.Player.Rings);
+        Assert.False(LastWordWaits(rig));
+    });
+
+    /// <summary>Like an alarm, as the person has <i>No data</i>: its × stops it, and so does <i>Mute all</i>, although there is
+    /// no logic to ask.</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public Task ItsAlarmCanBeStopped(bool byItsCross) => With("die 3", async rig =>
+    {
+        rig.Settings.Set(NoDataIs(on: true, alarm: true).Encoded(), WindowsSettings.Alerts);
+        rig.Settings.Set(SettingsFrom.Custom.RawValue, WindowsSettings.SettingsFrom);
+        await FailsThreeTimes(rig);
+        Assert.Single(rig.Player.Going);
+        if (byItsCross)
+        {
+            var answer = rig.Center.Answer(Notifier.MonitoringStoppedID, NotificationResponse.Dismiss);
+            Assert.NotNull(answer);
+            rig.Answers.Respond(answer);
+        }
+        else await rig.Model.Perform(new AlertAction.MuteAll(rig.Clock.Now.AddHours(1)));
+        Assert.Empty(rig.Player.Going);
+    });
 
     [Fact]
     public Task HalfALineAndGarbageHarmNobody() => With(

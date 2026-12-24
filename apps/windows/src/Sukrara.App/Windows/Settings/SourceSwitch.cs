@@ -23,6 +23,7 @@ sealed class SourceSettings
         Nightscout = new(this);
         CareLink = new(this);
         EasyView = new(this);
+        Juggluco = new(this);
         SensorLife = new(this);
         settings.Changed += Look;
     }
@@ -36,6 +37,7 @@ sealed class SourceSettings
     public NightscoutModel Nightscout { get; }
     public CareLinkModel CareLink { get; }
     public EasyViewModel EasyView { get; }
+    public JugglucoModel Juggluco { get; }
     public SensorLifeModel SensorLife { get; }
 
     /// <summary>The source whose glucose shows.</summary>
@@ -69,6 +71,13 @@ sealed class SourceSettings
     /// <summary>Something asked for wasn't done, and no field says why; null = nothing.</summary>
     public string? NotDone { get; private set; }
 
+    /// <summary>Says <paramref name="text"/> at the top of the page.</summary>
+    public void Say(string text)
+    {
+        NotDone = text;
+        Change();
+    }
+
     /// <summary>What didn't happen is said until the next thing asked for.</summary>
     public async Task<SourceAnswer> Do(Task<SourceAnswer> asked)
     {
@@ -80,6 +89,14 @@ sealed class SourceSettings
     }
 
     // MARK: the pages
+
+    /// <summary>The kinds whose last try was cancelled: whatever comes of it, they take over from nobody until another try is
+    /// done.</summary>
+    readonly HashSet<AccountKind> takenBack = [];
+
+    public void TakenBack(AccountKind kind) => takenBack.Add(kind);
+    /// <summary>What the person asked of <paramref name="kind"/> was done.</summary>
+    public void Wanted(AccountKind kind) => takenBack.Remove(kind);
 
     SourceKind? running;
     SettingsPage? page;
@@ -130,8 +147,9 @@ sealed class SourceSettings
                 running = Running;
                 ForgetTyped();
             }
-            if (Pending is { } kind && Shown != null && App.Connected(kind)) PendingConnected(kind);
+            if (Pending is { } kind && Shown != null && App.Connected(kind) && !takenBack.Contains(kind)) PendingConnected(kind);
             AskWhosePump();
+            AskWhosePhone();
         }
         finally { looking = false; }
     }
@@ -141,6 +159,7 @@ sealed class SourceSettings
     {
         foreach (var typed in new SourceSignIn[] { LibreLinkUp, DexcomShare, CareLink, EasyView }) typed.Forget();
         Nightscout.Forget();
+        Juggluco.Forget();
         SensorLife.Forget();
     }
 
@@ -148,6 +167,7 @@ sealed class SourceSettings
     {
         foreach (var typed in new SourceSignIn[] { LibreLinkUp, DexcomShare, EasyView }) typed.Password.Forget();
         Nightscout.Token.Forget();
+        Juggluco.Secret.Forget();
     }
 
     // MARK: choosing (docs/44 "The model")
@@ -238,8 +258,7 @@ sealed class SourceSettings
         if (!(await Do(App.Choose(kind, same))).Done) return;
         if (pump != null) settings.UsePump(PumpSystem.FromRawValue(pump));
         // nothing there to read yet: its page has what it needs
-        var empty = !App.Connected(kind) || kind == SourceKind.LanJuggluco
-            || kind == SourceKind.Sukrara && !settings.Following();
+        var empty = !App.Connected(kind) || kind == SourceKind.Sukrara && !settings.Following();
         if (empty && settings is { Pane: SettingsPane.Source, Pages: [] }) settings.Open(new SettingsPage.Service(kind));
     }
 
@@ -293,6 +312,16 @@ sealed class SourceSettings
         settings.UsePump(PumpSystem.Medtrum);
     }
 
+    /// <summary>Asks whose the other Juggluco on this network is, once by itself, while its page or, with Juggluco the source,
+    /// Settings › Source is open.</summary>
+    void AskWhosePhone()
+    {
+        if (Shown is null || settings.Pane != SettingsPane.Source) return;
+        if (settings.Pages is [] ? Running == SourceKind.LanJuggluco : settings.Pages[^1]
+            is SettingsPage.Service { Kind: SourceKind.LanJuggluco } or SettingsPage.Connect { Kind: SourceKind.LanJuggluco })
+            Juggluco.AskOnce();
+    }
+
     // MARK: whose pump (PumpWhose.cs)
 
     /// <summary>The account and person last asked about: closed without an answer it isn't asked again by itself.</summary>
@@ -336,8 +365,15 @@ sealed class SourceSettings
         Pick(kind, id, same: null);
     }
 
-    public void Pick(AccountKind kind, string? id, bool? same) =>
-        MainActor.Start(() => Do(App.Pick(kind, id, same)));
+    /// <param name="done">What follows once it is so.</param>
+    public void Pick(AccountKind kind, string? id, bool? same, Action? done = null) => MainActor.Start(async () =>
+    {
+        if (!(await Do(App.Pick(kind, id, same))).Done) return;
+        done?.Invoke();
+        if (id is null) return;
+        Wanted(kind);
+        Change();
+    });
 
     /// <summary>The question before another person's glucose replaces the one this PC reads: the alerts change person, so it
     /// asks.</summary>
@@ -464,9 +500,16 @@ abstract class SourceSignIn(AccountKind kind, SourceSettings all)
         (Busy, Result) = (true, null);
         var mine = ++turn;
         All.Change();
-        var went = await ask();
+        // one cancelled before it ends first: its answer is never taken for this one's
+        await settled;
         if (mine != turn) return null;
-        (Busy, Result) = (false, went.Why);
+        var had = Account.SignedIn;
+        var asked = ask();
+        going = (asked, had);
+        var went = await asked;
+        if (mine != turn) return null;
+        (Busy, Result, going) = (false, went.Why, null);
+        if (went.Done) All.Wanted(Kind);
         All.Change();
         return went;
     }
@@ -474,12 +517,33 @@ abstract class SourceSignIn(AccountKind kind, SourceSettings all)
     /// <summary>Which try is the one waited for: a cancelled one answers to nobody.</summary>
     int turn;
 
-    /// <summary><i>Cancel</i> while it is on its way: what is typed stays.</summary>
+    /// <summary>The try on its way, and whether there was an account before it.</summary>
+    (Task<SourceAnswer> Answer, bool Had)? going;
+    /// <summary>The last one cancelled is over, and the account as it was before it.</summary>
+    Task settled = Task.CompletedTask;
+
+    /// <summary><i>Cancel</i> while it is on its way: what is typed stays, nothing takes over, and the account is as it was
+    /// before.</summary>
     public virtual void Cancel()
     {
+        if (!Busy) return;
         turn++;
         Busy = false;
+        All.TakenBack(Kind);
+        if (going is { } on) settled = TakeBack(on.Answer, on.Had);
+        going = null;
         All.Change();
+    }
+
+    async Task TakeBack(Task<SourceAnswer> answer, bool had)
+    {
+        var undone = await All.App.CancelSignIn(Kind);
+        var went = await answer;
+        // a logic that can't take one back, and it went through: without an account before it is signed out again, else the
+        // person has to know
+        if (undone.Done || !went.Done && went.Why != SourceRefusal.NoOne) return;
+        if (!had) await All.Do(All.App.SignOut(Kind));
+        else All.Say(L10n.F($"It had already signed in: the account is now {Account.Name}. Change it back if you don't want that."));
     }
 
     /// <summary><i>Change account</i>.</summary>
@@ -545,7 +609,8 @@ abstract class SourceSignIn(AccountKind kind, SourceSettings all)
     // MARK: rows every service has
 
     public Act RetryAct(string? title = null) => new(
-        Busy ? L10n.T("Trying…") : title ?? L10n.T("Try again"), () => MainActor.Start(Retry)) { Greyed = Greyed.During(Busy) };
+        Busy ? L10n.T("Trying…") : title ?? L10n.T("Try again"), () => MainActor.Start(Retry))
+    { Greyed = Greyed.During(Busy) };
 
     /// <summary><i>Sign out of …</i>, asked first.</summary>
     /// <param name="service">Its name in the button.</param>

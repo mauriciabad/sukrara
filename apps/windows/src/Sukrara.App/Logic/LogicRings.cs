@@ -36,8 +36,11 @@ sealed class LogicRings
     readonly Dictionary<AlertSide, DateTimeOffset> muted = [];
     /// <summary>The slots whose notification the person dismissed or clicked: only a new ring brings it back.</summary>
     readonly HashSet<string> seen = [];
-    /// <summary>The rings that wait for their answer, by their slot.</summary>
-    readonly Dictionary<string, FromLogic.Ring> asked = [];
+    /// <summary>The rings that wait for their answer, by their slot. <c>Again</c>: it was told as heard, and its turn to sound
+    /// never came.</summary>
+    readonly Dictionary<string, (FromLogic.Ring Ring, bool Again)> asked = [];
+    /// <summary>The rings told as heard by Sukrara's own sound.</summary>
+    readonly Dictionary<string, FromLogic.Ring> told = [];
     /// <summary>The rules as the ring being shown wants them: how it rings is decided already.</summary>
     AlertSettings? ringing;
 
@@ -61,6 +64,7 @@ sealed class LogicRings
             EventLog = log.Info,
             OnFailedSteps = failedSteps,
             OnHeard = Heard,
+            OnTurnLost = TurnLost,
         };
     }
 
@@ -89,6 +93,9 @@ sealed class LogicRings
     {
         up.Remove(slot);
         seen.Remove(slot);
+        told.Remove(slot);
+        // over before Windows was heard in its place: nobody has to hear of it any more
+        if (asked.GetValueOrDefault(slot).Again) asked.Remove(slot);
         if (AlertGroup.FromRawValue(slot) is { } group) Notifier.Clear(group);
         else if (PumpAlertKind.FromRawValue(slot) is { } pump) Notifier.ClearPump(pump);
         else if (slot == LogicSlot.SensorEnded) Notifier.ClearSensorEnded();
@@ -109,14 +116,18 @@ sealed class LogicRings
 
     /// <summary>The logic has ended: nobody waits for an answer any more. What rings goes on until the person answers
     /// it.</summary>
-    public void Forsaken() => asked.Clear();
+    public void Forsaken()
+    {
+        asked.Clear();
+        told.Clear();
+    }
 
-    /// <summary>The logic runs again, and <paramref name="active"/> are the alerts whose condition holds: one that ended
-    /// while it was gone goes, for nobody will say so any more.</summary>
+    /// <summary>The logic runs, and <paramref name="active"/> are the alerts whose condition holds: one that ended while it was
+    /// gone goes, for nobody will say so any more. Also one of a Sukrara that ended before this one, which only Windows still
+    /// knows. (It clears the other slots by itself: docs/67.)</summary>
     public void Resumed(IEnumerable<AlertGroup> active)
     {
-        foreach (var gone in AlertGroup.AllCases.Except(active).Select(g => g.RawValue).Where(up.ContainsKey).ToList())
-            Clear(gone);
+        foreach (var gone in AlertGroup.AllCases.Except(active)) Clear(gone.RawValue);
     }
 
     // MARK: showing
@@ -168,12 +179,35 @@ sealed class LogicRings
     {
         // each gets its answer: the one before in its place wasn't heard before this one came
         if (asked.ContainsKey(r.Slot)) Answer(r.Slot, HeardBy.Nobody, Unheard.Error);
-        asked[r.Slot] = r;
+        told.Remove(r.Slot);
+        Expect(r, again: false);
+    }
+
+    void Expect(FromLogic.Ring r, bool again)
+    {
+        asked[r.Slot] = (r, again);
         MainActor.Start(async () =>
         {
             await sleep(AnswerWithin, CancellationToken.None);
-            if (asked.GetValueOrDefault(r.Slot) == r) Answer(r.Slot, HeardBy.Nobody, WhyNobody);
+            if (asked.GetValueOrDefault(r.Slot) == (r, again)) Answer(r.Slot, HeardBy.Nobody, WhyNobody);
         });
+    }
+
+    /// <summary>The notification <paramref name="id"/> was told as heard and didn't sound: unless Windows is heard now,
+    /// nobody was.</summary>
+    void TurnLost(string id)
+    {
+        if (told.FirstOrDefault(t => NotificationID(t.Key) == id).Value is not { } r) return;
+        told.Remove(r.Slot);
+        Expect(r, again: true);
+    }
+
+    /// <summary>The person answered <paramref name="slot"/>'s alert before anybody was heard: they have noticed it, and it
+    /// needn't ring again for that.</summary>
+    void Noticed(string slot)
+    {
+        told.Remove(slot);
+        if (asked.ContainsKey(slot)) Answer(slot, HeardBy.Windows, null);
     }
 
     /// <summary>The notification <paramref name="id"/> sounds.</summary>
@@ -193,7 +227,11 @@ sealed class LogicRings
 
     void Answer(string slot, HeardBy by, Unheard? why)
     {
-        if (!asked.Remove(slot, out var r)) return;
+        if (!asked.Remove(slot, out var question)) return;
+        var (r, again) = question;
+        // it was told as heard, and is
+        if (again && by != HeardBy.Nobody) return;
+        if (by == HeardBy.Sukrara) told[slot] = r;
         if (why is { } reason) log.Error($"nobody heard {r.Kind}: {reason.RawValue}");
         send(new ToLogic.Rang(r.Q!.Value, r.Id, by, why));
     }
@@ -215,18 +253,14 @@ sealed class LogicRings
 
     // MARK: the person's answers
 
-    /// <summary>The person acted on <paramref name="side"/>, here or on the notification: its sound stops now, whatever
-    /// the logic says to it.</summary>
+    /// <summary>The person acted on <paramref name="side"/>, here or on the notification: its sound stops now, Windows' own
+    /// too, whatever the logic says to it.</summary>
     public void Quiet(AlertSide side)
     {
-        if (up.GetValueOrDefault(side.MainKind.Group.RawValue)?.Side == side)
-            Notifier.Answered(NotificationID(side.MainKind.Group.RawValue));
-    }
-
-    /// <summary>The same for everything that sounds.</summary>
-    public void QuietAll()
-    {
-        foreach (var slot in up.Keys) Notifier.Answered(NotificationID(slot));
+        var slot = side.MainKind.Group.RawValue;
+        if (up.GetValueOrDefault(slot)?.Side != side) return;
+        Notifier.Silence(NotificationID(slot));
+        Noticed(slot);
     }
 
     /// <summary>Windows takes a notification away once one of its buttons is used: <paramref name="side"/>'s comes back
@@ -250,6 +284,7 @@ sealed class LogicRings
         var last = up.GetValueOrDefault(slot);
         if ((firing ?? last?.Id) is not { } id || last != null && last.Id != id) return null;
         Notifier.Answered(NotificationID(slot));
+        Noticed(slot);
         if (last != null) seen.Add(slot);
         return new(slot, id);
     }

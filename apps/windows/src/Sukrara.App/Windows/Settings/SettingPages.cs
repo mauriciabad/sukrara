@@ -386,6 +386,8 @@ sealed record PageRow(string Title, Action Open) : SettingsRow(Title)
     public string? Spoken { get; init; }
     /// <summary>Its detail says what stopped: in red.</summary>
     public bool Broken { get; init; }
+    /// <summary>What it names was chosen and doesn't show: its picture is dimmed, so it never looks in use.</summary>
+    public bool Unused { get; init; }
 }
 
 /// <summary>A switch with its description. With <see cref="Open"/> the row also opens the page with its options, as

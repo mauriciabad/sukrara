@@ -135,7 +135,7 @@ sealed class FakeCenter(TimeSource? clock = null) : NotificationPosting
 /// <summary>Sukrara's own sounds, without a sound: what plays for which notification now, and every ring.</summary>
 sealed class FakePlayer : AlertPlaying
 {
-    public sealed record Ring(string Id, string Sound, bool UntilAnswered, Action<string> Failed);
+    public sealed record Ring(string Id, string Sound, bool UntilAnswered, Action<string> Failed, Action Heard);
 
     /// <summary>Every ring, in order.</summary>
     public List<Ring> Rings { get; } = [];
@@ -144,10 +144,15 @@ sealed class FakePlayer : AlertPlaying
     public List<string> Stopped { get; } = [];
     /// <summary>Why the next ones fail at once; null = they play.</summary>
     public string? Fails { get; set; }
+    /// <summary>A sound takes a moment to start, as a real one does: it is heard once <see cref="Ring.Heard"/> says
+    /// so.</summary>
+    public bool Later { get; set; }
 
-    public void Play(string id, string sound, bool untilAnswered, Action<string> failed, Action heard)
+    public void Play(
+        string id, string sound, bool untilAnswered, AlertTurn turn, Action<Unplayed> unplayed, Action heard)
     {
-        var ring = new Ring(id, sound, untilAnswered, failed);
+        void failed(string why) => unplayed(new(why, Told: false));
+        var ring = new Ring(id, sound, untilAnswered, failed, heard);
         if (Fails is { } why)
         {
             failed(why);
@@ -155,7 +160,7 @@ sealed class FakePlayer : AlertPlaying
         }
         Rings.Add(ring);
         if (untilAnswered) Going[id] = ring;
-        heard();
+        if (!Later) heard();
     }
 
     public void Stop(string id)
@@ -166,6 +171,39 @@ sealed class FakePlayer : AlertPlaying
 
     public event Action? OutputFound;
     public void FindsOutput() => OutputFound?.Invoke();
+}
+
+/// <summary>Speakers that answer when the test says so.</summary>
+sealed class Speakers : SoundOutput
+{
+    public List<double> Played { get; } = [];
+    public int Stops { get; private set; }
+    public Action? Started { get; private set; }
+    public Action<string?>? Ended { get; private set; }
+    public Exception? Throws { get; set; }
+    /// <summary>False: there are none.</summary>
+    public bool Plays { get; set; } = true;
+    public event Action<bool>? OutputChanged;
+
+    public void Play(SoundClip clip, Action started, Action<string?> ended)
+    {
+        if (Throws is { } e) throw e;
+        if (!Plays)
+        {
+            ended("no speakers or headphones");
+            return;
+        }
+        Played.Add(clip.Seconds);
+        (Started, Ended) = (started, ended);
+    }
+
+    public void Stop()
+    {
+        Stops++;
+        (Started, Ended) = (null, null);
+    }
+
+    public void ChangeOutput() => OutputChanged?.Invoke(Plays);
 }
 
 /// <summary>What the alerts keep, in memory, through the same text as the file's.</summary>

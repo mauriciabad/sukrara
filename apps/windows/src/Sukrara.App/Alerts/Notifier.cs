@@ -142,6 +142,9 @@ sealed class Notifier : AlertNotifying
     public const string MaintenanceID = "app.mauri.sukrara.maintenance-ahead";
 
     const string TestCategory = "app.mauri.sukrara.test";
+    /// <summary><i>Sukrara stopped monitoring</i>, rung: Sukrara runs and plays its sound, so its × has to reach it.</summary>
+    const string StoppedCategory = "app.mauri.sukrara.stopped";
+    const string StoppedName = "stopped_monitoring";
 
     readonly NotificationPosting center;
     readonly AlertPlaying player;
@@ -165,6 +168,9 @@ sealed class Notifier : AlertNotifying
     /// <summary>The notification under this id rings, by whose sound: nothing is told of a ring that nobody can
     /// hear.</summary>
     public Action<string, HeardBy>? OnHeard { get; init; }
+    /// <summary>The notification under this id, told as heard for its turn was certain, didn't sound after all. Windows is
+    /// about to ring it instead, which <see cref="OnHeard"/> tells.</summary>
+    public Action<string>? OnTurnLost { get; init; }
     /// <summary><see cref="FailedSteps"/> changed: the panel's "An alert couldn't be shown".</summary>
     public Action<ValueSet<string>>? OnFailedSteps { get; init; }
 
@@ -188,7 +194,7 @@ sealed class Notifier : AlertNotifying
         /// updated.</summary>
         public bool Standing;
         /// <summary>How it last rang, to ring so again on speakers that come later.</summary>
-        public (AlertSound Sound, InterruptionLevel Level, Answer Done)? Rang;
+        public (AlertSound Sound, AlertTurn Turn, InterruptionLevel Level, Answer Done)? Rang;
         /// <summary>Sukrara's own sound for it couldn't be played.</summary>
         public bool Unheard;
     }
@@ -226,14 +232,14 @@ sealed class Notifier : AlertNotifying
 
     /// <summary>Posts <paramref name="request"/>, ringing <paramref name="sound"/>: Sukrara's own sound with a silent
     /// notification, or the notification with Windows' sound.</summary>
-    void Ring(NotificationRequest request, AlertSound sound, Answer done)
+    void Ring(NotificationRequest request, AlertSound sound, AlertTurn turn, Answer done)
     {
         var id = request.Id;
         var level = request.Content.Level;
         var s = Of(id);
         s.Unanswered = true;
         s.Standing = level == InterruptionLevel.Alarm;
-        (s.Rang, s.Unheard) = ((sound, level, done), false);
+        (s.Rang, s.Unheard) = ((sound, turn, level, done), false);
         var ring = ++s.Ring;
         // the last ring's, if it still sounds
         player.Stop(id);
@@ -243,13 +249,15 @@ sealed class Notifier : AlertNotifying
             string? atOnce = null;
             var posted = false;
             windows = AlertSound.None;
-            player.Play(id, name, s.Standing, heard: () => OnHeard?.Invoke(id, HeardBy.Sukrara), failed: why =>
-            {
-                EventLog?.Invoke($"sound not played, Windows rings: {why}");
-                s.Unheard |= s.Ring == ring;
-                if (posted) LetWindowsRing(id, ring, done);
-                else atOnce = why;
-            });
+            player.Play(
+                id, name, s.Standing, turn, heard: () => OnHeard?.Invoke(id, HeardBy.Sukrara), failed: unplayed =>
+                {
+                    EventLog?.Invoke($"sound not played, Windows rings: {unplayed.Why}");
+                    s.Unheard |= s.Ring == ring;
+                    if (unplayed.Told) OnTurnLost?.Invoke(id);
+                    if (posted) LetWindowsRing(id, ring, done);
+                    else atOnce = unplayed.Why;
+                });
             if (atOnce != null) windows = AlertSound.Alarm;
             posted = true;
         }
@@ -276,9 +284,9 @@ sealed class Notifier : AlertNotifying
     {
         foreach (var s in shown.Values.ToList())
         {
-            if (s is not { Standing: true, Last: { } up, Rang: var (sound, level, done) }) continue;
+            if (s is not { Standing: true, Last: { } up, Rang: var (sound, turn, level, done) }) continue;
             if (s.Unheard || up.Content.Sound != AlertSound.None)
-                Ring(up with { Content = up.Content with { Level = level } }, sound, done);
+                Ring(up with { Content = up.Content with { Level = level } }, sound, turn, done);
         }
     }
 
@@ -339,17 +347,23 @@ sealed class Notifier : AlertNotifying
 
     public void SilenceAll()
     {
-        foreach (var (id, s) in shown.ToList())
-        {
-            if (!s.Unanswered) continue;
-            Quiet(id);
-            // Windows' own sound ends only with another notification in its place, and an alarm leaves the screen
-            if (s.Last is { } up && (up.Content.Level == InterruptionLevel.Alarm || up.Content.Sound != AlertSound.None))
-                Add(up with
-                {
-                    Content = up.Content with { Level = InterruptionLevel.Passive, Sound = AlertSound.None },
-                }, Noted("silenced"));
-        }
+        foreach (var id in shown.Keys.ToList()) Silence(id);
+    }
+
+    /// <summary>The notification <paramref name="id"/> sounds no more, whoever sounds it, and stays in the list. For an answer
+    /// given elsewhere than on it: one that was given there (<see cref="Answered"/>) has ended it already, and it must not
+    /// come back.</summary>
+    public void Silence(string id)
+    {
+        var s = Of(id);
+        if (!s.Unanswered) return;
+        Quiet(id);
+        // Windows' own sound ends only with another notification in its place, and an alarm leaves the screen
+        if (s.Last is { } up && (up.Content.Level == InterruptionLevel.Alarm || up.Content.Sound != AlertSound.None))
+            Add(up with
+            {
+                Content = up.Content with { Level = InterruptionLevel.Passive, Sound = AlertSound.None },
+            }, Noted("silenced"));
     }
 
     /// <summary>How an alert that rings comes: like an alarm, important when the person lets every alert through
@@ -365,6 +379,14 @@ sealed class Notifier : AlertNotifying
         if (sound is AlertSound.Pack { Name: var name }) lastVariant[kind] = name[^1] - '0';
         return sound;
     }
+
+    static AlertTurn TurnOf(AlertKind kind) => kind switch
+    {
+        AlertKind.VeryLow => AlertTurn.VeryLow,
+        AlertKind.Low => AlertTurn.Low,
+        AlertKind.NoData => AlertTurn.NoData,
+        _ => AlertTurn.Other,
+    };
 
     // MARK: the glucose alerts
 
@@ -400,7 +422,7 @@ sealed class Notifier : AlertNotifying
             NotPosted("Show", group.RawValue, error);
             if (current) PostPlain(f, sound, alarm, escalated);
         }
-        if (sound) Ring(request, SoundOf(f.Kind, s), Done);
+        if (sound) Ring(request, SoundOf(f.Kind, s), TurnOf(f.Kind), Done);
         else Add(AsItStands(request), Done);
         EventLog?.Invoke($"alert {f.Kind.RawValue} n={f.N} {(sound ? "posted" : "resumed silently")}");
     }
@@ -480,7 +502,7 @@ sealed class Notifier : AlertNotifying
                 text.TestTitle(f), L10n.T("This is how this alert looks and sounds. Nothing was muted or logged."),
                 Ringing(s[kind].Alarm))
             { Category = TestCategory }),
-            SoundOf(kind, s), Done);
+            SoundOf(kind, s), AlertTurn.Other, Done);
         EventLog?.Invoke($"alert {kind.RawValue} test posted");
     }
 
@@ -532,10 +554,9 @@ sealed class Notifier : AlertNotifying
             L10n.T("Sukrara stopped monitoring"), body,
             sound ? Ringing(s[AlertKind.NoData].Alarm) : InterruptionLevel.Passive)
         {
-            Category = LastWord.Category,
+            Category = StoppedCategory,
         });
-        if (sound) Ring(request, SoundOf(AlertKind.NoData, s), Noted("stopped note"));
-        else Add(request, Noted("stopped note"));
+        PostNotice(request, sound, AlertKind.NoData, AlertTurn.NoData, s, StoppedName);
         EventLog?.Invoke($"monitoring stopped: {(sound ? "rung" : "notice posted")}");
     }
 
@@ -577,7 +598,8 @@ sealed class Notifier : AlertNotifying
     /// <summary>Posts one of the notices that ring with a pack's sound of <paramref name="kind"/>, or shows it again
     /// without sound. Refused, it is posted again plain, as an alert (<see cref="PostPlain"/>): only what is on screen can
     /// be answered. <paramref name="name"/>: in the list of what failed.</summary>
-    void PostNotice(NotificationRequest request, bool sound, AlertKind kind, AlertSettings s, string name)
+    void PostNotice(
+        NotificationRequest request, bool sound, AlertKind kind, AlertTurn turn, AlertSettings s, string name)
     {
         void Done(NotificationError? error, bool current)
         {
@@ -595,7 +617,7 @@ sealed class Notifier : AlertNotifying
                 else EventLog?.Invoke($"alert {name} posted plain");
             });
         }
-        if (sound) Ring(request, SoundOf(kind, s), Done);
+        if (sound) Ring(request, SoundOf(kind, s), turn, Done);
         else Add(AsItStands(request), Done);
     }
 
@@ -612,7 +634,7 @@ sealed class Notifier : AlertNotifying
                 Category = AlertNotificationIDs.PumpCategory,
                 UserInfo = Info((PumpKey, kind.RawValue)),
             }),
-            sound, AlertKind.NoData, settings(), kind.RawValue);
+            sound, AlertKind.NoData, AlertTurn.Other, settings(), kind.RawValue);
         EventLog?.Invoke(
             $"pump alarm {kind.RawValue} {cause.Kind.RawValue} {(sound ? "posted" : "shown silently")}");
     }
@@ -639,7 +661,7 @@ sealed class Notifier : AlertNotifying
                 Category = AlertNotificationIDs.SensorEndedCategory,
                 UserInfo = Info((SensorEndedKey, SensorEndedSide)),
             }),
-            rings, AlertKind.NoData, s, SensorEndedSide);
+            rings, AlertKind.NoData, AlertTurn.NoData, s, SensorEndedSide);
         EventLog?.Invoke($"sensor ended {(rings ? "posted" : "shown silently")}");
     }
 
@@ -661,7 +683,7 @@ sealed class Notifier : AlertNotifying
                 Category = AlertNotificationIDs.HighCheckCategory,
                 UserInfo = Info((HighCheckKey, HighCheckSide)),
             }),
-            sound, AlertKind.High, settings(), HighCheckSide);
+            sound, AlertKind.High, AlertTurn.Other, settings(), HighCheckSide);
         EventLog?.Invoke($"high check {(sound ? "posted" : "shown silently")}");
     }
 
@@ -687,6 +709,7 @@ sealed class Notifier : AlertNotifying
         var less = new NotificationAction(AlertNotificationIDs.RemindLessAction, text.RemindLess);
         var usual = new NotificationAction(AlertNotificationIDs.RemindAsUsualAction, text.RemindAsUsual);
         var unmute = new NotificationAction(AlertNotificationIDs.UnmuteAction, text.Unmute);
+        var open = new NotificationAction(NotificationResponse.Default, text.OpenSukrara, Foreground: true);
 
         // an alert's dismissal reaches the app (#195: dismissed, it stays away until its next ring)
         static IEnumerable<NotificationCategory> With(
@@ -715,8 +738,9 @@ sealed class Notifier : AlertNotifying
                 Dismissal: true),
             // a test: Windows keeps only an alarm with a button on screen, and its sound needs an end
             new(TestCategory, [new(NotificationResponse.Dismiss, text.Stop)], Dismissal: true),
-            // Sukrara stopped (`LastWord`): its button starts it again
-            new(LastWord.Category, [new(NotificationResponse.Default, text.OpenSukrara, Foreground: true)], Dismissal: false),
+            // Sukrara stopped (`LastWord`): its button starts it again, and Windows alone sounds it
+            new(LastWord.Category, [open], Dismissal: false),
+            new(StoppedCategory, [open], Dismissal: true),
             // an update that doesn't watch (`UpdateNotice`): its buttons need no Sukrara
             .. UpdateNotice.Categories(text),
         ];

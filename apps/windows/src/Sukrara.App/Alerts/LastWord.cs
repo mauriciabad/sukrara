@@ -62,6 +62,13 @@ sealed class LastWord(
     /// <summary>Windows took this run's first one.</summary>
     bool introduced;
 
+    /// <summary>How long (s) after saying so the PC may take to sleep. Windows doesn't say when a sleep was called
+    /// off.</summary>
+    const double SleepsWithin = 120;
+    /// <summary>The PC said that it goes to sleep: for how long (s) it had slept and been awake by then.</summary>
+    (double Asleep, double Awake)? sleeping;
+    double Awake => (clock.Monotonic ?? clock.Now.TimeIntervalSince1970) - (clock.Asleep ?? 0);
+
     /// <summary>What Windows holds now (null = nothing); <c>Known</c> false = whatever the last run left.</summary>
     (bool Known, DateTimeOffset? At, bool Alarm) held;
 
@@ -71,6 +78,32 @@ sealed class LastWord(
         center.RemoveDelivered(Id);
         Introduce();
     }
+
+    /// <summary>The PC goes to sleep: Sukrara isn't dead while it can't run. It stays away, whatever still comes in the second
+    /// or two until then, until the PC has slept, <see cref="DidWake"/> says so, or it didn't sleep after all
+    /// (<see cref="StaysAwake"/>).</summary>
+    public void WillSleep()
+    {
+        sleeping = (clock.Asleep ?? 0, Awake);
+        Remove();
+    }
+
+    public void DidWake() => sleeping = null;
+
+    bool GoesToSleep
+    {
+        get
+        {
+            if (sleeping is { } since
+                && (clock.Asleep - since.Asleep > 1 || Math.Abs(Awake - since.Awake) >= SleepsWithin)) sleeping = null;
+            return sleeping != null;
+        }
+    }
+
+    /// <summary>When a PC that said it goes to sleep and hasn't is taken to be awake: it is to be followed again then; null =
+    /// it isn't going to.</summary>
+    public DateTimeOffset? StaysAwake => GoesToSleep && sleeping is { } since
+        ? clock.Now.AddingTimeInterval(Math.Max(0, SleepsWithin - Math.Abs(Awake - since.Awake))) : null;
 
     /// <summary>Quit: nothing waits, and nothing of it stays in the list.</summary>
     public void Closed()
@@ -110,6 +143,7 @@ sealed class LastWord(
     /// closed before this run.</summary>
     public void Follow(AlertEngine engine, SourceBefore? before = null, double closed = 0)
     {
+        if (GoesToSleep) return;
         var now = clock.Now;
         var ring = NextNoData(engine, now, before, closed);
         Follow(ring, alarm: ring is { } at && engine.SettingsInForce(at)[AlertKind.NoData].Alarm);
@@ -119,6 +153,7 @@ sealed class LastWord(
     /// <paramref name="alarm"/>.</summary>
     public void Follow(DateTimeOffset? noData, bool alarm)
     {
+        if (GoesToSleep) return;
         if (noData is { } ring) Keep(ring.AddingTimeInterval(Margin), alarm);
         else Remove();
     }

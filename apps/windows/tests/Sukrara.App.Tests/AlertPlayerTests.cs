@@ -11,39 +11,6 @@ namespace Sukrara.App.Tests;
 /// when it says so.</summary>
 public sealed class AlertPlayerTests
 {
-    /// <summary>Speakers that answer when the test says so.</summary>
-    sealed class Speakers : SoundOutput
-    {
-        public List<double> Played { get; } = [];
-        public int Stops { get; private set; }
-        public Action? Started { get; private set; }
-        public Action<string?>? Ended { get; private set; }
-        public Exception? Throws { get; set; }
-        /// <summary>False: there are none.</summary>
-        public bool Plays { get; set; } = true;
-        public event Action<bool>? OutputChanged;
-
-        public void Play(SoundClip clip, Action started, Action<string?> ended)
-        {
-            if (Throws is { } e) throw e;
-            if (!Plays)
-            {
-                ended("no speakers or headphones");
-                return;
-            }
-            Played.Add(clip.Seconds);
-            (Started, Ended) = (started, ended);
-        }
-
-        public void Stop()
-        {
-            Stops++;
-            (Started, Ended) = (null, null);
-        }
-
-        public void ChangeOutput() => OutputChanged?.Invoke(Plays);
-    }
-
     readonly Speakers speakers = new();
     readonly List<(double Seconds, TaskCompletionSource Done)> waits = [];
     readonly List<string> failures = [];
@@ -70,7 +37,8 @@ public sealed class AlertPlayerTests
     });
 
     void Play(string sound, bool untilAnswered = false) =>
-        player.Play(sound, sound, untilAnswered, why => failures.Add($"{sound}: {why}"), () => { });
+        player.Play(
+            sound, sound, untilAnswered, AlertTurn.Other, unplayed => failures.Add($"{sound}: {unplayed.Why}"), () => { });
 
     /// <summary>The last wait begun is over.</summary>
     async Task Elapses(double seconds)
@@ -152,8 +120,8 @@ public sealed class AlertPlayerTests
     [Fact]
     public Task ANewRingOfTheSameAlertReplacesItsSound() => Run(async () =>
     {
-        player.Play("level", "low", untilAnswered: false, _ => { }, () => { });
-        player.Play("level", "very_low", untilAnswered: true, _ => { }, () => { });
+        player.Play("level", "low", untilAnswered: false, AlertTurn.Low, _ => { }, () => { });
+        player.Play("level", "very_low", untilAnswered: true, AlertTurn.VeryLow, _ => { }, () => { });
         Assert.Equal([1d, 3], speakers.Played);
         await PlaysToItsEnd();
         await Elapses(AlertPlayer.Pause);
@@ -248,7 +216,7 @@ public sealed class AlertPlayerTests
     [Fact]
     public Task WhatAFailureLeadsToMaySound() => Run(() =>
     {
-        player.Play("low", "low", untilAnswered: false, _ => Play("fast"), () => { });
+        player.Play("low", "low", untilAnswered: false, AlertTurn.Low, _ => Play("fast"), () => { });
         speakers.Ended!("broken");
         speakers.Ended!("broken");
         Assert.Equal([1d, 1, 2], speakers.Played);

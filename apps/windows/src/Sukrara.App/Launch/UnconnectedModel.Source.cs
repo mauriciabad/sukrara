@@ -18,12 +18,15 @@ partial class UnconnectedModel
 
     public override Task<SourceAnswer> Choose(SourceKind kind, bool? same) => failed;
     public override Task<SourceAnswer> SignIn(AccountKind kind, SignInWith with) => failed;
+    public override Task<SourceAnswer> CancelSignIn(AccountKind kind) => failed;
     public override Task<(SignInPage? Page, SourceAnswer Answer)> PageToSignIn(AccountKind kind, string? region) =>
         Task.FromResult<(SignInPage?, SourceAnswer)>((null, SourceRefusal.Failed));
     public override Task<SourceAnswer> SignOut(AccountKind kind) => failed;
     public override Task<SourceAnswer> Retry(AccountKind kind) => failed;
     public override Task<SourceAnswer> Pick(AccountKind kind, string? id, bool? same) => failed;
-    public override Task<SourceAnswer> UseSite(string url, string? token, bool treatments, bool? same) => failed;
+    public override Task<SourceAnswer> UseSite(
+        AccountKind kind, string url, string? token, bool treatments, bool? same) => failed;
+    public override Task<SourceAnswer> LookAround(AccountKind kind) => failed;
     public override Task<SourceAnswer> BringBack(AccountKind kind, bool on) => failed;
     public override Task<SourceAnswer> DeleteKept(string id) => failed;
 }

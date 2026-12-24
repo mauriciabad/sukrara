@@ -25,8 +25,8 @@ static class LogicWhy
         var word = why.Problem ?? why.State;
         if (chosen is null or SourceKind.Sukrara) return OfLink(why, word, link, chosen == null, heard);
         if (Fine(word)) return null;
-        // not on Windows yet (docs/67): a PC that was told so finds none
-        if (chosen == SourceKind.LanJuggluco) return new Juggluco(new JugglucoWait.NotFound());
+        if (chosen == SourceKind.LanJuggluco)
+            return OfJuggluco(word, source, why.Since) is { } wait ? new Juggluco(wait) : null;
         var signedIn = source?.Account != null;
         double? until = why.Until;
         return (chosen, word) switch
@@ -86,6 +86,21 @@ static class LogicWhy
             }),
         };
     }
+
+    /// <summary>The phone with Juggluco that was chosen; null = it answers, and the card says how old its newest is.</summary>
+    static JugglucoWait? OfJuggluco(string word, LogicSource? source, long? since) => source switch
+    {
+        // the one chosen doesn't answer, and another does: nothing of that one is read
+        { Waits: not null } => new JugglucoWait.Another(),
+        null or { Account: null } => new JugglucoWait.Unchosen(),
+        { Account: var phone } => word switch
+        {
+            "connecting" => new JugglucoWait.Looking(),
+            "signedOut" => new JugglucoWait.RefusedSecret(),
+            "noNewReadings" => since is null ? new JugglucoWait.FirstReading() : null,
+            _ => new JugglucoWait.Unreachable(phone),
+        },
+    };
 
     /// <summary>The states that bring readings; the card itself says a sensor's warm-up.</summary>
     static bool Fine(string word) => word is "live" or "late" or "warmingUp";

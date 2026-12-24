@@ -62,7 +62,8 @@ public sealed class NotifierTests
             [
                 .. plain, .. plain.Select(p => p + ".treatment"), .. plain.SkipLast(1).Select(p => p + ".update"),
                 AlertNotificationIDs.PumpCategory, AlertNotificationIDs.HighCheckCategory,
-                AlertNotificationIDs.SensorEndedCategory, "app.mauri.sukrara.test", LastWord.Category,
+                AlertNotificationIDs.SensorEndedCategory, "app.mauri.sukrara.test", "app.mauri.sukrara.stopped",
+                LastWord.Category,
                 UpdateNotice.Category, UpdateNotice.PageCategory,
             ],
             Categories().Select(c => c.Id).ToHashSet());

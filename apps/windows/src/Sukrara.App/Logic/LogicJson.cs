@@ -26,6 +26,9 @@ static class LogicJson
         },
     };
 
+    /// <summary>The same for what the logic says, its moments held within reason (<see cref="LogicTime"/>).</summary>
+    static readonly JsonSerializerOptions heard = new(Options) { Converters = { new LogicTimeJson() } };
+
     static readonly UTF8Encoding utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
 
     /// <summary>The messages of <typeparamref name="T"/> by their name.</summary>
@@ -67,7 +70,7 @@ static class LogicJson
             (name, q) = (o.String("m"), o.Number("q") is { } n ? (int)n : null);
             if (name == null) return new(null, Q: q, Wrong: "not a message");
             if (!Names<T>.All.TryGetValue(name, out var type)) return new(null, name, q, "a message nobody knows");
-            var message = o.Deserialize(type, Options);
+            var message = o.Deserialize(type, typeof(T) == typeof(FromLogic) ? heard : Options);
             return new((message is FromLogic.Ok ok ? ok with { Line = line } : message) as T, name, q);
         }
         // whatever is wrong with it, it is one line of many: an error's own words may hold a value of it, so only its kind is
@@ -82,9 +85,32 @@ static class LogicJson
     /// thread.</summary>
     public static T? Answer<T>(this FromLogic.Ok ok) where T : class
     {
-        try { return JsonSerializer.Deserialize<T>(ok.Line.Span, Options); }
+        try { return JsonSerializer.Deserialize<T>(ok.Line.Span, heard); }
         catch (JsonException) { return null; }
     }
+}
+
+/// <summary>A moment as the logic says it, whole seconds since 1970, held between 1970 and the year 9000. A mistake of the
+/// logic's must cost no more than a wrong time: one that no date can hold would end whatever makes a date of it, here or in a
+/// window much later.</summary>
+static class LogicTime
+{
+    const long Latest = 221_845_392_000;
+
+    public static long Of(long t) => Math.Clamp(t, 0, Latest);
+
+    public static bool Holds(long t) => t == Of(t);
+}
+
+/// <summary>Every <c>long</c> of its messages is such a moment, or a length in seconds. (A treatment, whose <c>u</c> is in
+/// milliseconds, reads itself.)</summary>
+sealed class LogicTimeJson : JsonConverter<long>
+{
+    public override long Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out var t)
+            ? LogicTime.Of(t) : throw new JsonException("not a moment");
+
+    public override void Write(Utf8JsonWriter writer, long t, JsonSerializerOptions options) => writer.WriteNumberValue(t);
 }
 
 /// <summary>A message that is one value of the app's: the value's members are the message's own fields.</summary>
@@ -104,7 +130,7 @@ sealed class LogicRowJson : JsonConverter<LogicRow>
     {
         if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException("not a reading");
         reader.Read();
-        var t = reader.GetInt64();
+        var t = LogicTime.Of(reader.GetInt64());
         reader.Read();
         var mgdl = reader.GetInt32();
         reader.Read();

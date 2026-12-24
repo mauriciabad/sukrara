@@ -39,9 +39,8 @@ sealed partial class LogicModel
     /// <summary>The cards, made when they are asked for: at a start the history comes in many lines, one after the
     /// other.</summary>
     CardData? card, panel;
-    /// <summary>What the last logic that was ready had said when it stopped: whether something was read, and until when every
-    /// alert was muted. null = none has been.</summary>
-    (bool Awaits, DateTimeOffset? MuteAll)? before;
+    /// <summary>What the last logic that was ready has said and still counts once it is gone; null = none has been.</summary>
+    LogicLast? last;
 
     void Take(FromLogic message)
     {
@@ -59,6 +58,7 @@ sealed partial class LogicModel
         {
             case FromLogic.Glucose m:
                 states = states with { Glucose = m };
+                KeepLast();
                 rings.Notifier.Stale = m.Stale;
                 if (m.PumpArrows != Graph.PumpArrows) base.SettingsChanged();
                 break;
@@ -74,10 +74,16 @@ sealed partial class LogicModel
                 break;
             case FromLogic.Sensor m: states = states with { Sensor = m }; break;
             case FromLogic.Pump m: states = states with { Pump = m.State }; break;
-            case FromLogic.Treatments m: states = states with { Treatments = m.Log }; break;
+            case FromLogic.Treatments m:
+                // one of no moment there is can't be shown anywhere
+                ValueList<Treatment> entries = [.. m.Log.Entries.Where(t => LogicTime.Holds(t.T))];
+                if (entries.Count < m.Log.Entries.Count) log.Error("treatments of a moment that can't be");
+                states = states with { Treatments = m.Log with { Entries = entries } };
+                break;
             case FromLogic.Alerts m:
                 states = states with { Alerts = m };
                 rules = AlertSettings.Decode(Encoding.UTF8.GetBytes(m.Rules.GetRawText()));
+                KeepLast();
                 break;
             case FromLogic.Link m:
                 states = states with { Link = m };
@@ -113,7 +119,7 @@ sealed partial class LogicModel
                 return;
             case FromLogic.Damaged m:
                 log.Error($"a file was damaged: {m.What}");
-                Damaged = LogicText.Damaged(m.What);
+                SayDamaged(LogicText.Damaged(m.What));
                 break;
             case FromLogic.Failed m: log.Error($"it couldn't use something it was told: {m.Reason}"); break;
         }
@@ -130,8 +136,6 @@ sealed partial class LogicModel
     /// settings and the treatment log stay as they were, to be read.</summary>
     void Forget()
     {
-        if (states is { Alerts: { } alerts, Glucose: { } glucose })
-            before = (glucose.Awaits, LogicAlerts.Ui(alerts).MuteAllUntil);
         states = new()
         {
             Link = states.Link is { } link ? link with { Path = null, CanWrite = false } : null,
@@ -147,6 +151,17 @@ sealed partial class LogicModel
         Redraw();
     }
 
+    /// <summary>What counts of it once it is gone is on the disk as soon as it is so: the PC may be started again, with a logic
+    /// that never is.</summary>
+    void KeepLast()
+    {
+        if (!Ready || states is not { Alerts: { } alerts, Glucose: { } glucose }) return;
+        var now = new LogicLast(glucose.Awaits, LogicAlerts.Ui(alerts).MuteAllUntil?.ToUnixTimeSeconds());
+        if (now == last) return;
+        last = now;
+        now.Save(Plan.Data.Paths);
+    }
+
     /// <summary>What the cards are made of changed, or the time did.</summary>
     void Redraw()
     {
@@ -158,10 +173,11 @@ sealed partial class LogicModel
     static DateTimeOffset? Moment(long? t) => t is { } s ? DateTimeOffset.FromUnixTimeSeconds(s) : null;
 
     /// <summary>Puts the notice for a stopped Sukrara where the logic's plan has it. Not into the past: the logic is about
-    /// to say what comes next, or will be found hanging.</summary>
+    /// to say what comes next, or will be found hanging. Nor once <i>Sukrara stopped monitoring</i> rang: it would be the same
+    /// news again.</summary>
     void LeaveLastWord()
     {
-        if (states.Plan is not { } plan) return;
+        if (rangStopped || states.Plan is not { } plan) return;
         var ring = Moment(plan.NoData);
         if (ring?.AddingTimeInterval(LastWord.Margin) <= clock.Now) return;
         lastWord.Follow(ring, alarm: ring is { } at && Rules.At(at, zone())[AlertKind.NoData].Alarm);
@@ -223,6 +239,7 @@ sealed partial class LogicModel
                 states.Glucose?.Answered);
             // over a value only what keeps every newer one away: the card itself says how old it is
             return reason is NoDataReason.Broken or NoDataReason.UpdateToFollow or NoDataReason.ClockBehind
+                    or NoDataReason.Juggluco(NoDataReason.JugglucoWait.Another)
                 || NewestReading == null || Look.State == LookState.NoReadings ? reason : null;
         }
     }

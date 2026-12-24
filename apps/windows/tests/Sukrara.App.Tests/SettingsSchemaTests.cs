@@ -26,9 +26,6 @@ public class SettingsSchemaTests
         ["taskbar.iconTipClosed"] = "Not now on the panel's tip",
     };
 
-    /// <summary>The settings of a source this version can't read yet: they must be on its page once it does.</summary>
-    static readonly string[] waiting = ["source.jugglucoAddress", "source.jugglucoWear"];
-
     sealed class StillUpdater : UpdaterEngine
     {
         public bool AutomaticallyChecks { get; set; } = true;
@@ -81,11 +78,10 @@ public class SettingsSchemaTests
     [Fact]
     public Task EverySettingIsOnAPageOrSaidWhereElse() => MainThread.Run(() =>
     {
-        var nowhere = Windows.Except(OnPages()).Except(elsewhere.Keys).Except(waiting).Order().ToList();
+        var nowhere = Windows.Except(OnPages()).Except(elsewhere.Keys).Order().ToList();
         Assert.True(nowhere.Count == 0, string.Join("\n", nowhere));
         // and the list doesn't outlive its reasons
         Assert.Empty(elsewhere.Keys.Where(k => !Windows.Contains(k) || OnPages().Contains(k)).Order());
-        Assert.All(waiting, k => Assert.True(Windows.Contains(k) && !OnPages().Contains(k), k));
     });
 
     /// <summary>The Mac's pages are the schema's, in its order; Windows' own is Taskbar.</summary>

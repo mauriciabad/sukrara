@@ -10,11 +10,11 @@ namespace Sukrara.App;
 static class HistoryRow
 {
     /// <param name="bringBack">true = <i>Bring back your history</i>, false = <i>Stop</i>.</param>
-    public static StatusRow Of(HistoryFill fill, string idle, string retrying, string help, Action<bool> bringBack) =>
+    public static StatusRow Of(HistoryFill fill, string idle, string retrying, string help, Action<bool> bringBack, string? fills = null) =>
         new(L10n.T("History"))
         {
             Id = "history",
-            Detail = Line(fill, idle, retrying),
+            Detail = Line(fill, idle, retrying, fills),
             Buttons =
             [
                 fill.Status == FillStatus.Running ? new Act(L10n.T("Stop"), () => bringBack(false))
@@ -22,13 +22,13 @@ static class HistoryRow
             ],
         };
 
-    public static string Line(HistoryFill fill, string idle, string retrying)
+    public static string Line(HistoryFill fill, string idle, string retrying, string? fills = null)
     {
         var to = fill.To is { } day ? SourceDates.Day(day) : "";
         return fill.Status switch
         {
             FillStatus.Running => L10n.F($"Bringing back readings: back to {to}…"),
-            FillStatus.Fills => L10n.T("Missing days come back by themselves"),
+            FillStatus.Fills => fills ?? L10n.T("Missing days come back by themselves"),
             FillStatus.Stopped => L10n.T("Stopped: missing days wait for you"),
             FillStatus.Retrying => retrying,
             _ => idle,

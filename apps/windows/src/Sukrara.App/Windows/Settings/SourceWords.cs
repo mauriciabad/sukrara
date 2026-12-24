@@ -88,7 +88,10 @@ static class SourceWords
     public static string? GlucoseWhy(SourceSettings all, SourceNow now)
     {
         if (now.Kind is not { } kind) return null;
-        // the logic itself isn't there, or a followed phone: the panel's own reason
+        // the followed phone is there and its own source isn't: what that phone says of it
+        if (kind == SourceKind.Sukrara && now.OtherStopped
+            && WearerQuietText.Rows(all.App.TheirStatus) is { State: { } theirs }) return theirs;
+        // a followed phone, or the logic itself isn't there: the panel's own reason
         if (kind == SourceKind.Sukrara || all.App.Account(kind) is not { } a || a.SignedIn && a.State is null)
             return all.App.Reason?.Title;
         return kind switch
@@ -97,6 +100,7 @@ static class SourceWords
             SourceKind.LibreLinkUp => a.SignedIn ? LibreLinkUpStatus.Of(a, all.Now).Text : L10n.T("Sign in to LibreLinkUp"),
             SourceKind.DexcomShare => a.SignedIn ? DexcomShareStatus.Of(a, all.Now).Text : L10n.T("Sign in to Dexcom Share"),
             SourceKind.MiniMed => a.SignedIn ? CareLinkStatus.Of(a, all.Now).Text : L10n.T("Sign in to CareLink"),
+            SourceKind.LanJuggluco => a.SignedIn ? JugglucoStatus.Of(a, all.Now).Text : L10n.T("Choose the phone with Juggluco"),
             _ => null,
         };
     }

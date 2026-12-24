@@ -108,6 +108,9 @@ abstract partial record ToLogic
     {
         public override string ToString() => Hidden;
     }
+    /// <summary>Takes back a <see cref="SignIn"/> on its way, also one just done: the account is as it was before it. The one on
+    /// its way is answered <c>cancelled</c>.</summary>
+    public sealed record CancelSignIn(AccountKind Kind) : Ask;
     /// <summary>For a source one signs in to on its own web page: its address,
     /// <see cref="LogicAnswer.SignInPage"/>.</summary>
     /// <param name="Region">Where the account lives, by the service's own name.</param>
@@ -119,15 +122,18 @@ abstract partial record ToLogic
     /// <param name="Id">null = the one that waits is forgotten.</param>
     /// <param name="Same">The same person as before; null = nobody was asked.</param>
     public sealed record Patient(AccountKind Kind, string? Id, bool? Same) : Ask;
-    /// <summary>The Nightscout site.</summary>
-    /// <param name="Token">null = the one it has stays.</param>
+    /// <summary>Where a source is read: a Nightscout site, or a phone with Juggluco on this network.</summary>
+    /// <param name="Token">null = the one it has stays; empty = none from now on.</param>
     /// <param name="Treatments">Both ways; false = only read.</param>
     /// <param name="Same">As in <see cref="Patient"/>: the site moved, or it is someone else's.</param>
-    public sealed record Site(string Url, string? Token, bool Treatments, bool? Same) : Ask
+    public sealed record Site(AccountKind Kind, string Url, string? Token, bool Treatments, bool? Same) : Ask
     {
         public override string ToString() => Hidden;
     }
 
+    /// <summary>Looks once for the phones of a source on this PC's network (<see cref="LogicSource.Found"/>); <c>ok</c> = it has
+    /// looked everywhere.</summary>
+    public sealed record Look(AccountKind Kind) : Ask;
     /// <summary><i>Bring back your history</i>, and <i>Stop</i>.</summary>
     public sealed record BringBack(AccountKind Kind, bool On) : Ask;
     /// <summary>Deletes the kept history <paramref name="Id"/> (<see cref="LogicKept"/>).</summary>

@@ -88,12 +88,9 @@ sealed class DexcomShareModel(SourceSettings all) : SourceSignIn(SourceKind.Dexc
                 ? L10n.T("The readings on this PC came from another Dexcom account. If this one is the same person's, the history goes on with it. If it's someone else's, the history stays apart, and comes back if the first account is read again.")
                 : L10n.T("The readings here came from another Dexcom account. If this one is someone else's, they are deleted."),
             same: () => All.Pick(Kind, waits.Id, same: true),
-            another: () =>
-            {
-                // somebody else's sensor started some other time
-                All.Store.Set(0.0, WindowsSettings.ManualStart);
-                All.Pick(Kind, waits.Id, same: false);
-            },
+            // somebody else's sensor started some other time
+            another: () => All.Pick(
+                Kind, waits.Id, same: false, done: () => All.Store.Set(0.0, WindowsSettings.ManualStart)),
             cancelled: Keep);
         All.Ask(All.App.KeepsApart ? question : question.DeletesTheOther());
     }
@@ -224,7 +221,8 @@ static class DexcomShareRows
                 L10n.T("You signed in to another Dexcom account. Nothing changes until you say whose it is."))
                 {
                     Buttons = [new Act(L10n.T("Answer…"), model.AskAboutWaiting)],
-                })]) { Id = "waits" };
+                })])
+            { Id = "waits" };
         yield return AccountRows.Form(
             model, L10n.T("Username, email or phone"), L10n.T("Type your name and password"),
             () => MainActor.Start(model.Connect),
@@ -240,7 +238,8 @@ static class DexcomShareRows
                 },
             ],
             hint: L10n.T("A phone number starts with + and the country code"),
-            wait: wait is { } until ? new Greyed(L10n.F($"Wait until {Clock.Time(until)}")) : null) with { Intro = intro };
+            wait: wait is { } until ? new Greyed(L10n.F($"Wait until {Clock.Time(until)}")) : null) with
+        { Intro = intro };
     }
 
     /// <summary>Signed in, and the account has no glucose: what to look at in the Dexcom app, and the ways on.</summary>

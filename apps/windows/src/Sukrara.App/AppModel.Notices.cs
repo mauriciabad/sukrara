@@ -95,19 +95,24 @@ abstract partial class AppModel
 
     // MARK: asked or told once
 
-    /// <summary>A file the logic keeps was damaged and set aside, in words; null = none, or the person has read
-    /// it.</summary>
-    public NoticeContent? Damaged
+    readonly List<NoticeContent> damaged = [];
+
+    /// <summary>A file the logic keeps was damaged and set aside, in words: the first of those the person hasn't read yet; null
+    /// = none.</summary>
+    public NoticeContent? Damaged => damaged.FirstOrDefault();
+
+    protected void SayDamaged(NoticeContent what)
     {
-        get;
-        protected set
-        {
-            field = value;
-            Touch();
-        }
+        if (!damaged.Contains(what)) damaged.Add(what);
+        Touch();
     }
 
-    public void CloseDamaged() => Damaged = null;
+    /// <summary>The person has read <see cref="Damaged"/>: the next one's turn.</summary>
+    public void CloseDamaged()
+    {
+        if (damaged.Count > 0) damaged.RemoveAt(0);
+        Touch();
+    }
 
     /// <summary>A pump is linked to her own glucose and <i>Alert sources</i> isn't answered (contracts/alerts/SPEC.md
     /// §2): the panel asks where the alerts should ring.</summary>

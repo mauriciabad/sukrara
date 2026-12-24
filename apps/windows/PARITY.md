@@ -5,7 +5,7 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **67 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **68 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
@@ -26,7 +26,7 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 | Insulin pump | 1392 lines: PumpPaneSnapshots, EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource, PumpSnapshots |  |
 | Mac widgets | 418 lines: CombinedWidget, GraphWidget, SnapshotProvider, SukraraWidgetBundle, ValueWidget, WidgetEntryView, WidgetWords | WidgetFeed: only its interface: the Widgets board needs a packaged version |
 | Sharing over Bluetooth | 414 lines: BleProtocol, NearbyLink | NearbyCentral: greeting a phone again, what a frame means and whose phone it is: the logic's (docs/67) |
-| Juggluco on this network | 2123 lines: JugglucoRows, JugglucoApi, JugglucoLanSource, JugglucoSensors, LanPeople, TwoSensors |  |
+| Juggluco on this network | 1858 lines: JugglucoApi, JugglucoLanSource, JugglucoSensors, LanPeople, TwoSensors |  |
 
 ## Only on the Mac
 

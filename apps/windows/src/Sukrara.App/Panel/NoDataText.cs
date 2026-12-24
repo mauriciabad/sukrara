@@ -190,6 +190,9 @@ sealed record NoDataText(string Title, string? Body = null, string? Action = nul
             JugglucoWait.NotFound => new(
                 L10n.T("Not monitoring: Juggluco wasn't found on this network"),
                 L10n.T("Turn on Juggluco's web server on the phone, on this network, or enter its address."), settings),
+            JugglucoWait.Unchosen => new(
+                L10n.T("Not monitoring: no phone with Juggluco is chosen"),
+                L10n.T("Turn on Juggluco's web server on the phone, on this network, or enter its address."), settings),
             JugglucoWait.FirstReading => new(L10n.T("Waiting for the first reading from Juggluco")),
             JugglucoWait.Another => new(
                 L10n.T("Another Juggluco answers on this network"),

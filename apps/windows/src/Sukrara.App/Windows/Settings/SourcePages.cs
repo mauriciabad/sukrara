@@ -12,14 +12,14 @@ static class ServicePage
     public static SettingsForm Form(SettingsHost host, SourceKind kind) => host.Sources is { } all ? new(
     [
         .. SourcePane.NotDone(all),
-        .. kind switch
+        .. all.App.Account(kind) is null ? [NotYet()] : kind switch
         {
             SourceKind.Sukrara => Followed(host),
             SourceKind.Nightscout => NightscoutRows.Sections(host),
             SourceKind.LibreLinkUp => LibreLinkUpRows.Sections(host),
             SourceKind.DexcomShare => DexcomShareRows.Sections(host),
             SourceKind.MiniMed => CareLinkRows.Sections(host),
-            _ => [NotYet()],
+            _ => JugglucoRows.Sections(host),
         },
         .. kind.Wear != null && all.App.Account(kind) != null ? [SensorLifeRows.Section(all, kind)] : Array.Empty<SettingsSection>(),
     ]) : new([]);

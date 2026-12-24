@@ -24,7 +24,8 @@ static class ConnectForm
             SourceKind.LibreLinkUp => LibreLinkUpRows.Connect(host).Append(AccountRows.Note(LibreLinkUpRows.Note)),
             SourceKind.DexcomShare => DexcomShareRows.Connect(host).Append(AccountRows.Note(DexcomShareRows.Note)),
             SourceKind.MiniMed => CareLinkRows.Connect(host).Append(AccountRows.Note(CareLinkRows.Note)),
-            // another Sukrara is followed, and Juggluco finds itself
+            SourceKind.LanJuggluco => JugglucoRows.Connect(host),
+            // another Sukrara is followed
             _ => [],
         },
     ]);

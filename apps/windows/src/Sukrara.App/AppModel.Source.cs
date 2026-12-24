@@ -52,6 +52,10 @@ abstract partial class AppModel
     /// <summary>One try to sign in. What is read now goes on until the account is taken.</summary>
     public abstract Task<SourceAnswer> SignIn(AccountKind kind, SignInWith with);
 
+    /// <summary>Takes back the sign-in on its way, or the one just done: nothing of it is kept, and the account is as it was
+    /// before.</summary>
+    public abstract Task<SourceAnswer> CancelSignIn(AccountKind kind);
+
     /// <summary>The page of a source one signs in to on its own site; null = the answer says why not.</summary>
     public abstract Task<(SignInPage? Page, SourceAnswer Answer)> PageToSignIn(AccountKind kind, string? region);
 
@@ -66,10 +70,15 @@ abstract partial class AppModel
     /// <param name="same">It is the same person as before; null = nobody was asked, for nothing is held of another.</param>
     public abstract Task<SourceAnswer> Pick(AccountKind kind, string? id, bool? same);
 
-    /// <summary>The Nightscout site, and whether treatments cross both ways.</summary>
-    /// <param name="token">null = the one it has stays.</param>
+    /// <summary>The address a source is read at: a Nightscout site, or a phone with Juggluco on this network.</summary>
+    /// <param name="token">null = the one it has stays; empty = none from now on.</param>
+    /// <param name="treatments">They cross both ways (Nightscout).</param>
     /// <param name="same">As in <see cref="Pick"/>: the site moved, or it is someone else's.</param>
-    public abstract Task<SourceAnswer> UseSite(string url, string? token, bool treatments, bool? same);
+    public abstract Task<SourceAnswer> UseSite(AccountKind kind, string url, string? token, bool treatments, bool? same);
+
+    /// <summary>Looks once for the phones of <paramref name="kind"/> on this PC's network: <see cref="SourceAccount.Found"/>.
+    /// Done when it has looked everywhere, with or without one.</summary>
+    public abstract Task<SourceAnswer> LookAround(AccountKind kind);
 
     /// <summary><i>Bring back your history</i>, and <i>Stop</i>.</summary>
     public abstract Task<SourceAnswer> BringBack(AccountKind kind, bool on);
@@ -105,9 +114,9 @@ static class SourceConnecting
 {
     extension(SourceKind kind)
     {
-        /// <summary>It has an account or a site to connect before anything comes. Another Sukrara is followed, and Juggluco is
-        /// found by itself.</summary>
-        public bool Connects => kind is not (SourceKind.Sukrara or SourceKind.LanJuggluco);
+        /// <summary>It has an account, a site or a phone to connect before anything comes. Another Sukrara is
+        /// followed.</summary>
+        public bool Connects => kind != SourceKind.Sukrara;
     }
 }
 
@@ -140,6 +149,10 @@ enum SourceRefusal
     Maintenance,
     /// <summary>It doesn't serve the region chosen.</summary>
     NoRegion,
+    /// <summary>It isn't an address of a home network: nothing was asked of it.</summary>
+    NotHome,
+    /// <summary>Something else than Juggluco answers there.</summary>
+    NotJuggluco,
     /// <summary>It would be another person's, and nobody was asked: nothing changed.</summary>
     Whose,
     /// <summary>The person closed the page.</summary>
@@ -188,10 +201,11 @@ sealed record SourceAccount(AccountKind Kind)
     /// <summary>Its newest reading, or the pump's newest word.</summary>
     public DateTimeOffset? Last { get; init; }
 
-    /// <summary>Whom the account can show, to choose from. Empty = it is one person's own.</summary>
+    /// <summary>Whom the account can show, to choose from. Empty = it is one person's own. Juggluco's: the two sensors it reads
+    /// now, by their names; empty with one.</summary>
     public ValueList<SourcePerson> People { get; init; } = [];
     /// <summary>Whom it reads (one of <see cref="People"/>, the account's own person, or the site); null = nobody yet.
-    /// </summary>
+    /// Juggluco's: the sensor whose readings count.</summary>
     public string? Reads { get; init; }
     /// <summary>Their name.</summary>
     public string? ReadsName => People.FirstOrDefault(p => p.Id == Reads)?.Name is { Length: > 0 } name ? name : null;
@@ -216,6 +230,8 @@ sealed record SourceAccount(AccountKind Kind)
     public bool Treatments { get; init; } = true;
     /// <summary>The token can only read.</summary>
     public bool ReadOnly { get; init; }
+    /// <summary>The phones the last look found on this network; null = nobody has looked.</summary>
+    public ValueList<FoundPhone>? Found { get; init; }
     /// <summary>What the read-back of the history does.</summary>
     public HistoryFill Fill { get; init; } = new(FillStatus.None);
 }
@@ -227,7 +243,13 @@ sealed record SourcePerson(string Id, string Name);
 /// <param name="Name">As the service has them, or the account's own name.</param>
 /// <param name="Glucose">false = it has no glucose yet.</param>
 /// <param name="Other">This PC holds someone's readings or treatments, and they may be another person's.</param>
-sealed record SourceWaits(string Id, string Name, bool Glucose, bool Other);
+/// <param name="Declined">The person was asked and didn't say: it isn't asked by itself again.</param>
+sealed record SourceWaits(string Id, string Name, bool Glucose, bool Other, bool Declined = false);
+
+/// <summary>A phone on this network whose Juggluco answered.</summary>
+/// <param name="Address">"192.168.1.23", with a port that isn't the usual one.</param>
+/// <param name="Secret">It asks for its API secret.</param>
+sealed record FoundPhone(string Address, bool Secret);
 
 sealed record LockedAccount(string Account, string? Region, DateTimeOffset Until);
 

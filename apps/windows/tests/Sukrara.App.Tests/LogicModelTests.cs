@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 #if DEBUG
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Sukrara.Alerts;
 using Sukrara.Core;
 using Sukrara.Graph;
@@ -170,6 +172,174 @@ public sealed class LogicModelTests
         Assert.Equal(FlowNow.Works, rig.Model.SourceNow.Glucose);
         return Task.CompletedTask;
     });
+
+    // MARK: numbers from nowhere
+
+    /// <summary>A logic with a mistake says <i>No data</i> will ring in the year 285 million: nothing ends for it, and the
+    /// notice for a stopped Sukrara waits.</summary>
+    [Fact]
+    public Task APlanFromNowhereEndsNothing() => With(LogicRig.Works + """
+
+        on opened
+        say {"m":"plan","noData":9007199254740991}
+        """ + LogicRig.Marks, async rig =>
+    {
+        rig.Model.Opened();
+        await rig.Said();
+        await rig.PassBeating(125);
+        Assert.Equal(LogicStanding.Ready, rig.Model.Standing);
+        Assert.NotNull(rig.Center.Scheduled.GetValueOrDefault(LastWord.Id));
+    });
+
+    /// <summary>Every number of every message it can say, each once far out of all sense: what the windows read of the model
+    /// never fails, nor does the look every minute.</summary>
+    [Fact]
+    public Task NoNumberItSaysHarmsAnything()
+    {
+        double[] odd = [-1, 0, int.MinValue, int.MaxValue, long.MinValue, 9e18, 253402300800, 1e300];
+        var lines = new List<string>();
+        foreach (var message in Contracts.Object("windows/logic.json").Array("logic").Select(j => j.Element))
+        {
+            var name = message.GetProperty("m").GetString();
+            // a run's own, and the pipe's questions
+            if (name is "hello" or "beat" or "ready" or "ok" or "failed" or "damaged") continue;
+            var raw = message.GetRawText();
+            foreach (var at in Numbers(JsonNode.Parse(raw)!).ToList())
+                foreach (var n in odd)
+                {
+                    var changed = JsonNode.Parse(raw)!;
+                    Put(changed, at, n);
+                    lines.Add(changed.ToJsonString());
+                    // one of the year 9000 in the history would hide the next ones
+                    if (name == "readings") lines.Add($$$"""{"m":"readings","history":{{{1000 + lines.Count}}},"list":[]}""");
+                }
+        }
+        Assert.InRange(lines.Count, 500, 20_000);
+        var getters = typeof(LogicModel).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.CanRead && p.GetIndexParameters().Length == 0).ToList();
+        var failed = new List<string>();
+        return With(LogicRig.Works + "\non opened\n" + string.Join("\n", lines.Select(l => $"say {l}")) + LogicRig.Marks, async rig =>
+        {
+            var taken = 0;
+            rig.Model.Heard = _ =>
+            {
+                if (taken++ is var i && i >= lines.Count) return;
+                void Try(string what, Action read)
+                {
+                    try { read(); }
+                    catch (Exception e) { failed.Add($"{what}: {(e.InnerException ?? e).GetType().Name} after {lines[i]}"); }
+                }
+                foreach (var p in getters) Try(p.Name, () => p.GetValue(rig.Model));
+                Try("the minute", rig.Model.SystemTimeChanged);
+            };
+            rig.Model.Opened();
+            await rig.Said();
+            Assert.True(failed.Count == 0, $"{failed.Count}\n{string.Join("\n", failed.DistinctBy(f => f[..60]).Take(30))}");
+        });
+    }
+
+    static IEnumerable<object[]> Numbers(JsonNode node, params object[] path) => node switch
+    {
+        JsonObject o => o.Where(p => p.Value != null).SelectMany(p => Numbers(p.Value!, [.. path, p.Key])),
+        JsonArray a => a.Select((v, i) => (v, i)).Where(x => x.v != null).SelectMany(x => Numbers(x.v!, [.. path, x.i])),
+        JsonValue v when v.GetValueKind() == JsonValueKind.Number => [path],
+        _ => [],
+    };
+
+    static void Put(JsonNode node, object[] path, double n)
+    {
+        foreach (var step in path[..^1]) node = step is string key ? node[key]! : node[(int)step]!;
+        JsonNode value = Math.Abs(n) < 1e19 && n == Math.Truncate(n) ? JsonValue.Create((long)n) : JsonValue.Create(n);
+        if (path[^1] is string name) node[name] = value;
+        else node[(int)path[^1]] = value;
+    }
+
+    /// <summary>Two files were damaged: the person hears of both, one after the other.</summary>
+    [Fact]
+    public Task EveryDamagedFileIsTold() => With(LogicRig.Works + """
+
+        on opened
+        say {"m":"damaged","what":"treatments"}
+        say {"m":"damaged","what":"alerts"}
+        say {"m":"radio","on":true}
+        """, async rig =>
+    {
+        rig.Model.Opened();
+        await MainThread.Until(() => rig.Bluetooth.Found != null);
+        Assert.Equal("Your treatments were damaged", rig.Model.Damaged?.Title);
+        rig.Model.CloseDamaged();
+        Assert.Equal("What the alerts remembered was damaged", rig.Model.Damaged?.Title);
+        rig.Model.CloseDamaged();
+        Assert.Null(rig.Model.Damaged);
+    });
+
+    /// <summary>Another person's readings are here, and a line of the last one's comes late.</summary>
+    [Fact]
+    public void ALateLineOfAnEarlierHistoryIsNobodys()
+    {
+        var history = new LogicHistory();
+        void Comes(int number, params int[] minutes) =>
+            history.Take(new(number, [.. minutes.Select(m => new LogicRow(m * 60, 100 + number, null, null))]));
+        Comes(4, 1, 2);
+        Comes(9, 5);
+        Comes(4, 3);
+        Assert.Equal([109], history.Since(DateTimeOffset.UnixEpoch).Select(r => r.Mgdl));
+        Comes(9, 6);
+        Assert.Equal([109, 109], history.Since(DateTimeOffset.UnixEpoch).Select(r => r.Mgdl));
+        // the next run counts anew
+        history.Clear();
+        Comes(4, 7);
+        Assert.Equal([104], history.Since(DateTimeOffset.UnixEpoch).Select(r => r.Mgdl));
+    }
+
+    // MARK: sleep
+
+    /// <summary>Windows says that the PC goes to sleep, and the logic still says a plan: the notice for a stopped Sukrara
+    /// stays away until the PC is awake.</summary>
+    [Fact]
+    public Task APlanThatComesBeforeTheSleepLeavesNoNotice() => With(
+        LogicRig.Works + "\non sleeps\nplan 30" + LogicRig.Marks + "on awake\nplan 40", async rig =>
+        {
+            Assert.NotEmpty(rig.Center.Scheduled);
+            rig.Model.WillSleep();
+            await rig.Said();
+            Assert.Empty(rig.Center.Scheduled);
+            await rig.PassBeating(65);
+            Assert.Empty(rig.Center.Scheduled);
+            rig.Model.DidWake();
+            await MainThread.Until(() => rig.Center.Scheduled.Count > 0);
+            Assert.NotEmpty(rig.Center.Scheduled);
+        });
+
+    /// <summary>The sleep was called off, and Windows doesn't say so.</summary>
+    [Fact]
+    public Task ASleepThatNeverComesPutsTheNoticeBack() => With(LogicRig.Works, async rig =>
+    {
+        rig.Model.WillSleep();
+        await rig.PassBeating(110);
+        Assert.Empty(rig.Center.Scheduled);
+        await rig.PassBeating(75);
+        Assert.NotEmpty(rig.Center.Scheduled);
+    });
+
+    // MARK: rings that cross with an answer
+
+    const string VeryLow =
+        """{"m":"ring","q":5,"id":"v","slot":"level","kind":"very_low","side":"low","sound":true,"alarm":true,"escalated":false,"treated":0,"n":1,"at":1798135200,"threshold":55,"reading":null,"who":null,"relaxed":0,"canRelax":true,"because":null}""";
+
+    /// <summary>The logic rang before it heard of the mute: the sound comes after the click, and ends with the
+    /// answer.</summary>
+    [Theory, InlineData("muteAll"), InlineData("mute")]
+    public Task ARingThatCrossesAMuteIsSilentOnceItIsDone(string how) => With(
+        LogicRig.Works + $"\nanswer late 0.3\non {how}\nsay {VeryLow}", async rig =>
+        {
+            var done = rig.Model.Perform(
+                how == "mute" ? new AlertAction.Mute(AlertSide.Low, 30) : new AlertAction.MuteAll(rig.Clock.Now.AddHours(1)));
+            await MainThread.Until(() => rig.Player.Going.Count == 1);
+            Assert.False(done.IsCompleted);
+            Assert.True(await done);
+            Assert.Empty(rig.Player.Going);
+        });
 
     // MARK: why there is no value
 

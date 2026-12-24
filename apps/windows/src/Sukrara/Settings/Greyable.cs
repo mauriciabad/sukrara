@@ -4,7 +4,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
 using Sukrara.App;
 
 namespace Sukrara.Desktop;
@@ -87,11 +89,37 @@ public sealed partial class Greyable : UserControl
 
     void Show()
     {
-        holder.IsEnabled = why is null;
+        var (greyed, focused) = (why is not null, Focused());
+        if (!greyed) holder.IsEnabled = true;
         cover.Show(why is not null && Place != GreyedReason.Written);
         cover.Hint(why?.Reason);
         AutomationProperties.SetName(cover, why?.Reason ?? "");
         under.Say(Place == GreyedReason.Under ? why?.Reason : null);
+        // a button greyed by its own press keeps the keyboard, on the reason, and has it back afterwards: Windows would move it on
+        // to the next control, where an arrow key changes something
+        if (focused is { } how && (greyed ? cover : FocusManager.FindFirstFocusableElement(holder)) is Control next && next != Now())
+        {
+            UpdateLayout();
+            next.Focus(how);
+        }
+        if (greyed) holder.IsEnabled = false;
+    }
+
+    DependencyObject? Now() =>
+        XamlRoot is { } root && IsLoaded ? FocusManager.GetFocusedElement(root) as DependencyObject : null;
+
+    /// <summary>How the control, or the reason over it, has the keyboard; null = it hasn't.</summary>
+    FocusState? Focused()
+    {
+        var now = Now();
+        if (now != cover && (now is null || !Within(now))) return null;
+        return now is Control { FocusState: not FocusState.Unfocused and var how } ? how : FocusState.Programmatic;
+    }
+
+    bool Within(DependencyObject? element)
+    {
+        for (; element != null; element = VisualTreeHelper.GetParent(element)) if (element == holder) return true;
+        return false;
     }
 
     void Say()

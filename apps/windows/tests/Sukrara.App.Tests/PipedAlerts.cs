@@ -60,6 +60,18 @@ sealed class PipedAlerts : TimelineAlerts, IDisposable
     /// <summary>The logic knows that a source runs, and reads it from its disk when it starts anew.</summary>
     bool sourceRuns;
 
+    /// <summary>What plays the rules: the stand-in, or what <c>SUKRARA_TEST_LOGIC</c> names: a program, or the folder that has
+    /// <c>logic\</c> in it as beside an installed Sukrara.exe (the Kotlin's own run on GitHub).</summary>
+    static LogicCommand Command(string test)
+    {
+        if (Environment.GetEnvironmentVariable("SUKRARA_TEST_LOGIC") is not { Length: > 0 } other)
+            return LogicCommand.Of(LogicRig.Program, test);
+        other = Path.GetFullPath(other);
+        if (!Directory.Exists(other)) return LogicCommand.Of(other, test);
+        var installed = LogicCommand.Installed(other) ?? throw new DirectoryNotFoundException($"no logic in {other}");
+        return installed with { Arguments = $"{installed.Arguments} {test}" };
+    }
+
     /// <param name="kills">Each <see cref="Open"/> ends the process and waits for the next one; else the rules start anew in
     /// it.</param>
     public PipedAlerts(bool kills)
@@ -71,7 +83,7 @@ sealed class PipedAlerts : TimelineAlerts, IDisposable
         logics = new(Clock);
         model = new LogicModel(
             new(new LaunchMode.Test(), ServicesPlan.None, DataScope.Isolated(folder)), settings,
-            LogicCommand.Of(LogicRig.Program, kills ? "--test disk" : "--test"),
+            Command(kills ? "--test disk" : "--test"),
             new AlertDelivery(center, player, () => PcSoundState.On, new AlertText(AppLanguage.En)), logics,
             // no time passes but the timeline's: what waits for some, waits. A killed one starts again after its second
             (seconds, stop) => Task.Delay(kills && seconds <= 1 ? 5 : Timeout.Infinite, stop),

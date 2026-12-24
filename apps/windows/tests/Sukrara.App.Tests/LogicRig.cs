@@ -69,6 +69,7 @@ sealed class LogicRig
 
     readonly string folder = Directory.CreateTempSubdirectory("sukrara-logic-").FullName;
     readonly string script;
+    readonly string? program;
 
     public ToldTime Time { get; } = new();
     public FakeClock Clock => Time.Clock;
@@ -77,7 +78,7 @@ sealed class LogicRig
     public PcSoundState Sound { get; set; } = PcSoundState.On;
     public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
     public InMemorySettingsStore Settings { get; } = new();
-    public LogicModel Model { get; }
+    public LogicModel Model { get; private set; }
     public NotificationResponder Answers { get; } = new();
     public FakeBluetooth Bluetooth { get; } = new();
 
@@ -98,12 +99,18 @@ sealed class LogicRig
 
     LogicRig(string lines, string? program)
     {
+        this.program = program;
         Center = new FakeCenter(Clock);
         script = Path.Combine(folder, "script.txt");
         File.WriteAllText(script, lines);
         // the stand-in lives in real time: so do its readings
         Clock.SetForward((DateTimeOffset.UtcNow - Clock.Now).TotalSeconds);
-        Model = new LogicModel(
+        Model = Opened(program);
+    }
+
+    LogicModel Opened(string? program)
+    {
+        var model = new LogicModel(
             new(new LaunchMode.Test(), ServicesPlan.None, DataScope.Isolated(folder)), Settings,
             LogicCommand.Of(program ?? Program, $"\"{script}\""),
             new AlertDelivery(Center, Player, () => Sound, new AlertText(AppLanguage.En)), Clock, Time.Sleep,
@@ -111,7 +118,19 @@ sealed class LogicRig
         {
             Bluetooth = () => Bluetooth,
         };
-        Model.Hear(Answers);
+        model.Hear(Answers);
+        return model;
+    }
+
+    /// <summary>The PC was started again, over what the disk and Windows still have.</summary>
+    /// <param name="with">The logic's program now; null = the same.</param>
+    public async Task ThePCStartsAgain(string? with = null)
+    {
+        Model.SessionEnds();
+        await Until(() => !Started.Any(Runs));
+        Player.Going.Clear();
+        Model = Opened(with ?? program);
+        Model.Run();
     }
 
     /// <summary>The programs started so far, by their process's id.</summary>

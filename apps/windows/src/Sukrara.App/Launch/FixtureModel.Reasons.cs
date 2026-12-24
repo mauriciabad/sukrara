@@ -25,7 +25,7 @@ sealed partial class FixtureModel
 
     static readonly ValueList<JugglucoWait> juggluco =
     [
-        new JugglucoWait.Looking(), new JugglucoWait.NotFound(), new JugglucoWait.FirstReading(),
+        new JugglucoWait.Looking(), new JugglucoWait.Unchosen(), new JugglucoWait.NotFound(), new JugglucoWait.FirstReading(),
         new JugglucoWait.RefusedSecret(), new JugglucoWait.LocalNetworkDenied(), new JugglucoWait.Another(),
         new JugglucoWait.Unreachable("192.168.1.23"), new JugglucoWait.NotHomeNetwork("8.8.8.8"),
     ];
