@@ -1056,12 +1056,15 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   answer comes through until then: no reading, alert, setting or pump of theirs. Android asks first: your own glucose to
   someone else's *Delete the earlier history?* · *Nothing changes until they allow this phone. Then what it keeps from
   before is deleted…* (*Delete when allowed*); someone else's to a Sukrara *Is it the same person?*; your other phone
-  *Switch to…?*, the history stays, fenced. That answer is of two people: with another person's link, or once someone else
-  shows here, it is asked again before *Follow*, and a history that isn't said to be theirs goes when they allow it
-  (Settings › Source says so while it waits). With the history that stays, a dose or meal that both phones have under two
-  ids (a pen read on both, an import) counts once: theirs takes its place, by the import's rule (`HistoryImport.pairs`),
-  and what this phone logged before the link stays its own when the link is left. When it changes, the notification *You follow Ana now* · *This phone's glucose
-  and alerts now come from Ana's Sukrara.* The Mac keeps each source's history apart, so it asks nothing. With no source
+  *Switch to…?*, the history stays, fenced. That answer is of two people: with another person's link, or once someone
+  else shows here, it is asked again before *Follow*, and a history that isn't said to be theirs goes when they allow
+  it (Settings › Source says so while it waits). A question can stay open while a follow is allowed or an account
+  reads someone else, so any answer to one of a source change counts only for what was so when it was asked (who shows
+  here, the source, the invite), else it is asked anew (Android `AskedAbout`; Windows `StillSo`). With the history
+  that stays, a dose or meal that both phones have under two ids (a pen read on both, an import) counts once: theirs
+  takes its place, by the import's rule (`HistoryImport.pairs`), and what this phone logged before the link stays its
+  own when the link is left. When it changes, the notification *You follow Ana now* · *This phone's glucose and alerts
+  now come from Ana's Sukrara.* The Mac keeps each source's history apart, so it asks nothing. With no source
   that reads (signed out, no sensor) the link is the source at once, as before: there is nothing to go on.
 - **Settings › Source, the sensor and the pump as one thing** (#315, docs/44 "The model"; Android `SourcePageContent` from
   `SourceNow`, the hubs' own answers, `SourceNowTest`; the start page's row right after Alerts). *Whose glucose*; then

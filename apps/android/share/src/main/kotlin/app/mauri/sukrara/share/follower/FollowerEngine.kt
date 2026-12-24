@@ -1076,10 +1076,24 @@ class FollowerEngine(
 
     private suspend fun onInbound(m: RelayInbound) {
         when (m) {
-            is RelayInbound.Event -> receive(m.event, m.relay)
-            is RelayInbound.Ok -> if (m.accepted) markDelivered(m.eventId)
-            is RelayInbound.EndOfStored -> if (m.subscription == CHUNKS) scheduleHistoryCheck() else if (m.subscription == INBOX) inboxRead.value = true
-            else -> Unit
+            is RelayInbound.Event -> {
+                receive(m.event, m.relay)
+            }
+
+            is RelayInbound.Ok -> {
+                if (m.accepted) markDelivered(m.eventId)
+            }
+
+            is RelayInbound.EndOfStored -> {
+                when (m.subscription) {
+                    CHUNKS -> scheduleHistoryCheck()
+                    INBOX -> inboxRead.value = true
+                }
+            }
+
+            else -> {
+                Unit
+            }
         }
     }
 

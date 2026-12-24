@@ -218,12 +218,11 @@ private fun WaitingNote(
 private fun cancelRequest(
     u: SetupUi,
     actions: SetupActions,
-): List<Pair<String, () -> Unit>> =
-    if (u.follow.asked?.answer?.open == true) {
-        listOf(stringResource(R.string.sh_join_cancel_request) to actions.cancelRequest)
-    } else {
-        emptyList()
-    }
+): List<Pair<String, () -> Unit>> {
+    val asked = u.follow.asked
+    if (asked?.answer?.open != true) return emptyList()
+    return listOf(stringResource(R.string.sh_join_cancel_request) to actions.cancelRequest)
+}
 
 /** The name the wearer will see (optional). */
 @Composable

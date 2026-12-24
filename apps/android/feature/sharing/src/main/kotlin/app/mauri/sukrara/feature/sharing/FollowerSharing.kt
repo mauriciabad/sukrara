@@ -119,10 +119,21 @@ val FollowState.asked: AskedFollowState?
                     if (f.pairing?.let { it.code != null && !it.confirmed } == true) Link.Answer.Compare else Link.Answer.None
                 }
 
-                FollowStatus.Active -> Link.Answer.Allowed
-                FollowStatus.InviteUsed -> Link.Answer.InviteUsed
-                FollowStatus.Expired -> Link.Answer.Expired
-                FollowStatus.Declined, FollowStatus.Revoked -> Link.Answer.Declined
+                FollowStatus.Active -> {
+                    Link.Answer.Allowed
+                }
+
+                FollowStatus.InviteUsed -> {
+                    Link.Answer.InviteUsed
+                }
+
+                FollowStatus.Expired -> {
+                    Link.Answer.Expired
+                }
+
+                FollowStatus.Declined, FollowStatus.Revoked -> {
+                    Link.Answer.Declined
+                }
             }
         return AskedFollowState(Profile.shownName(f.wearer?.name.orEmpty()), answer, f.code)
     }
