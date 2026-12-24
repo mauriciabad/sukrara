@@ -104,7 +104,6 @@ object NsTreatmentSync {
         device: String,
     ): SyncPlan {
         fun inWindow(t: Instant) = !t.isBefore(from) && !t.isAfter(to)
-        val window = local.filter { inWindow(it.at) }
         val ownIds = local.filter { it.id !in ledger.pulled }.mapTo(HashSet()) { it.id } + ledger.pushed.keys
         val produced = LinkedHashMap<String, SyncEntry>()
         val oursOnSite = HashMap<String, JsonObject>()
@@ -122,12 +121,14 @@ object NsTreatmentSync {
         val delete = ArrayList<String>()
         val push = ArrayList<String>()
         val remove = ArrayList<String>()
-        val byId = window.associateBy { it.id }
+        val byId = local.associateBy { it.id }
         for ((id, e) in produced) {
-            val l = byId[id] ?: local.firstOrNull { it.id == id }
+            val l = byId[id]
             if (l == null || l.deleted || !same(l, e)) upsert += e
         }
-        for (l in window) {
+        for (l in local) {
+            // one given another day here is compared too when the site has it in this one: its date was put right there
+            if (!inWindow(l.at) && l.id !in oursOnSite) continue
             if (l.id in ledger.pulled) {
                 if (!l.deleted && l.id !in produced) delete += l.id
                 continue
@@ -161,7 +162,7 @@ object NsTreatmentSync {
         e: SyncEntry,
     ) = l.kind == e.kind && abs(l.amount - e.amount) < 1e-6 && l.at.epochSecond == e.at.epochSecond && l.note == e.note
 
-    private fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it != JsonNull }?.contentOrNull
+    internal fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it != JsonNull }?.contentOrNull
 
     private fun JsonObject.bool(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it != JsonNull }?.booleanOrNull
 

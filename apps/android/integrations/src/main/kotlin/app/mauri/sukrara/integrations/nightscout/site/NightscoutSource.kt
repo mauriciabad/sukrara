@@ -37,6 +37,7 @@ import app.mauri.sukrara.integrations.nightscout.NsClient
 import app.mauri.sukrara.integrations.nightscout.NsConfig
 import app.mauri.sukrara.integrations.nightscout.NsDocs
 import app.mauri.sukrara.integrations.nightscout.Outcome
+import app.mauri.sukrara.integrations.nightscout.site.NsTreatmentSync.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.ProducerScope
@@ -146,6 +147,27 @@ data class NsSourceState(
         } else {
             null
         }
+
+    /** Logged on this phone, not taken from a site. */
+    fun isOwn(id: String): Boolean = id !in ledger.pulled && id !in kept
+
+    /**
+     * This phone's entries the site should have as they are and [site] doesn't show: deleted there, or given a time outside the
+     * read. The source asks for each by its identifier, so that only a deleted one is deleted here.
+     */
+    fun unseen(
+        site: List<JsonObject>,
+        log: Collection<Treatment>,
+        day: ClosedRange<Instant>,
+    ): List<String> {
+        val there = site.mapNotNullTo(HashSet()) { it.text("identifier") }
+        return log
+            .filter { t ->
+                t.at in day && !t.deleted && t.id !in there && isOwn(t.id) &&
+                    (ledger.pushed[t.id] ?: Long.MIN_VALUE) >= t.modifiedAt.toEpochMilli()
+            }.map { it.id }
+            .sorted()
+    }
 }
 
 /** How treatments go with the site now. */
@@ -949,18 +971,22 @@ class NightscoutSource(
         client: NsClient,
         st: NsSourceState,
         now: Instant,
-        site: List<JsonObject>,
+        docs: List<JsonObject>,
     ) {
         val from = now.minus(SYNC_WINDOW)
         val to = now.plus(AHEAD)
         // a full read only: a capped answer could make an entry look deleted there
-        if (site.size >= TREATMENTS_MAX) return
+        if (docs.size >= TREATMENTS_MAX) return
         // imported history never goes up: the site may have it already, and a second copy would count twice
         val local =
             treatments.changedSince(from.minus(LOCAL_SLACK)).filterNot { it.fromLink || it.imported }.map { it.treatment }.filter {
-                it.id !in st.kept && !it.at.isBefore(from) &&
-                    !it.at.isAfter(to)
+                it.id !in st.kept
             }
+        // what the day doesn't show isn't deleted for that: its time may be another day's now. No answer: nothing is known
+        val site = docs.toMutableList()
+        for (id in st.unseen(docs, local, from..to)) {
+            site += client.treatmentsById(id).first ?: return
+        }
         val full = NsTreatmentSync.plan(from, to, site, local, st.ledger, st.device)
         // a site that moved without its earlier entries: they aren't deleted there, it never had them
         val kept = if (st.moved) full.delete.toSet() else emptySet()
