@@ -1,107 +1,58 @@
 # Sukrara — https://github.com/mauriciabad/sukrara
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
-# TEMPORARY, on windows-logic only (it replaces checks.yml there), and never lands. The logic on Linux and on Windows; Android's own
-# modules behind the logic on Linux. Words in the head commit's message choose: [android] = `check -x lint`, [lint] = lint,
-# [nologic] = without the logic's tests on Linux.
+# TEMPORARY, on ios-core only (it replaces checks.yml there), and never lands: gates K1 and K2 on a plain JVM. Words in the head
+# commit's message choose: [k1] [k2] = which tests, [breaks] = every deliberate break must be caught, [all] = all of the logic's tests,
+# [android] = Android's own modules.
 name: Checks
 on:
   push:
-    branches: [windows-logic]
+    branches: [ios-core]
 permissions:
   contents: read
 concurrency:
-  group: windows-logic
+  group: ios-core
   cancel-in-progress: true
 jobs:
-  linux:
+  core:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      SAYS: ${{ github.event.head_commit.message }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/gradle
         with:
           cache: test
-      # the rules before (round-13, Android 0.27.0) and the rules now, over the same random timelines of a phone
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: contains(github.event.head_commit.message, '[same]')
-        with:
-          ref: 4af549ff55e6bb8cbf676f31c9f3480b96637f8b
-          path: old
-      - name: A phone's rules are the same as before
-        if: contains(github.event.head_commit.message, '[same]')
-        run: .github/probe/same.sh
-      - name: Roboto for the card's tests
-        run: sudo apt-get update -q && sudo apt-get install -qy fonts-roboto-unhinted fonts-roboto > /dev/null; echo CARD_SANS=Roboto >> "$GITHUB_ENV"
-      - name: The logic compiles, with its tests
-        if: ${{ !cancelled() }}
+      - name: It compiles
         id: compiles
         working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue testClasses kit runtimeImage > compile.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' compile.log | head -100; tail -30 compile.log; exit 1; }
-      - name: The logic's tests, and Android's own over it
-        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && !contains(github.event.head_commit.message, '[nologic]') }}
+        run: ./gradlew --no-daemon --continue testClasses > compile.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' compile.log | head -80; tail -20 compile.log; exit 1; }
+      - name: K1, who follows
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[k1]') }}
         working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue test > test.log 2>&1 || { python3 ../../../.github/probe/summary.py build/test-results 6000 | grep -A1 -E '^(FAILED|TOTAL)'; grep -E 'went wrong' -A5 test.log | head -40; exit 1; }
-      - name: Android, ./gradlew check -x lint
-        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[android]') }}
+        run: ./gradlew --no-daemon --continue test --tests '*FollowerTimelinesTest' > k1.log 2>&1 || true; python3 ../../../.github/probe/said.py FOLLOWER
+      - name: K2, mostly asleep
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[k2]') }}
+        working-directory: apps/windows/logic
+        run: ./gradlew --no-daemon --continue test --tests '*AlertWake*' > k2.log 2>&1 || true; python3 ../../../.github/probe/said.py WAKE
+      - name: The deliberate breaks
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[breaks]') }}
+        run: python3 .github/probe/breaks.py
+      - name: All of the logic's tests, Android's own among them
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[all]') }}
+        working-directory: apps/windows/logic
+        run: ./gradlew --no-daemon --continue test > all.log 2>&1; r=$?; python3 ../../../.github/probe/said.py NOTHING; exit $r
+      - name: Android's modules
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[android]') }}
         working-directory: apps/android
-        run: ./gradlew --no-daemon --continue check -x lint > check.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|spotless|^ +[+-]' check.log | head -150; exit 1; }
-      - name: Room schemas the build exported are committed
-        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[android]') }}
-        run: git diff --exit-code -- 'apps/android/*/schemas' && test -z "$(git ls-files --others --exclude-standard -- 'apps/android/*/schemas')"
-      - name: Android, ./gradlew lint
-        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[lint]') }}
-        working-directory: apps/android
-        run: ./gradlew --no-daemon --continue lint > lint.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|error:|Error:|warning:|Warning:' lint.log | head -150; exit 1; }
-      - name: What passed
-        if: ${{ !cancelled() }}
-        run: |
-          python3 .github/probe/summary.py apps/windows/logic/build/test-results 3000
-          python3 .github/probe/output.py apps/windows/logic/build/test-results | grep -E '^[A-Z0-9 ]+[A-Za-z0-9 ,]*: ' || true
-          python3 .github/probe/summary.py apps/android 3000 | tail -60
+        run: ./gradlew --no-daemon --continue spotlessCheck :core:alerts:check :monitor:check :app:testDebugUnitTest -x lint > check.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|spotless|^ +[+-]' check.log | head -150; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: linux
-          if-no-files-found: ignore
-          path: |
-            same/*.txt
-            same/*.log
-            apps/windows/logic/*.log
-            apps/windows/logic/build/test-results
-            apps/android/*.log
-            apps/android/**/build/goldens-report
-            apps/android/**/build/reports/lint-results*.xml
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 90
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/gradle
-        with:
-          cache: windows-logic
-      - name: The logic compiles, with its tests
-        id: compiles
-        working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue testClasses kit runtimeImage > compile.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' compile.log | head -100; tail -30 compile.log; exit 1; }
-      - name: The process, and the logic's own tests
-        if: ${{ !cancelled() && steps.compiles.outcome == 'success' }}
-        working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue test > test.log 2>&1 || { PYTHONUTF8=1 python ../../../.github/probe/summary.py build/test-results 6000 | grep -A1 -E '^(FAILED|TOTAL)'; grep -E 'went wrong' -A5 test.log | head -40; exit 1; }
-      - name: What passed
-        if: ${{ !cancelled() }}
-        run: |
-          export PYTHONUTF8=1
-          python .github/probe/summary.py apps/windows/logic/build/test-results 3000
-          python .github/probe/output.py apps/windows/logic/build/test-results | grep -E '^[A-Z0-9 ]+[A-Za-z0-9 ,]*: ' || true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: windows
+          name: core
           if-no-files-found: ignore
           path: |
             apps/windows/logic/*.log
-            apps/windows/logic/build/test-results
+            apps/windows/logic/build/test-results/test/*.xml
+            breaks/*
