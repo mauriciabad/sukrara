@@ -1693,6 +1693,9 @@ watch; the watch shows the real value: check it against the phone, never photogr
       *Treatment* opens the amount on carbs (lows) / rapid (highs); *Remind less* → done with Undo, the button turns to
       *Remind as usual* on the next payload; *Mute* → that side's lengths; BACK leaves it; a payload with no ring closes it.
       With *Sparkline on alerts* off (Connect IQ app settings): the value and arrow, bigger.
+- [ ] An alert that the phone can't sound (#377; a watch with the app, the phone locked and connected to Android Auto, its player stopped with
+      `kill -STOP $(pidof mediaserver)`): the watch buzzes when it comes and again each minute, and has the alert all the time, but for the
+      moment between the two messages of a try (`Sukrara.Garmin`: two *push app* a try). Its *Mute*, or `kill -CONT` and the phone's sound, end it.
 - [ ] On the watch (`tools/install.sh watch`; the 9.3 simulator crashes showing one): a real low from the phone with
       the app closed and the phone locked → Garmin's notification (one buzz) sooner after the phone's ring than the
       30 s of 2026-11-23 (`Sukrara.Garmin` in logcat: *push app* before *push aura*), its icon the bell in the alert's
