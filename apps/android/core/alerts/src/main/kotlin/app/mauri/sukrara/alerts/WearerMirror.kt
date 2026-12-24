@@ -78,7 +78,7 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
         val muted = (sn != null && sn.until > now) || muteAllUntil > now
         val relaxed =
             sn != null && sn.relaxMin > 0 && lastShown[group]?.let { (t, lk) ->
-                lk.side == side && f.kind.severity <= lk.severity && now - t < sn.relaxMin * 60L
+                lk.side == side && f.kind.severity <= lk.severity && now - t < sn.relaxMin * 60L - ON_ITS_WAY_S
             } == true
         if (muted || relaxed) return false
         shown[group] = f
@@ -241,5 +241,13 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
         shown[g] = f
         lastShown[g] = ShownAt(now, f.kind)
         return f
+    }
+
+    private companion object {
+        /**
+         * Remind less counts from one alert's arrival here to the next one's, and the first may have been longer on its way: the
+         * repeat that is due isn't left for the one after it. The wearer's repeats are whole minutes apart (#385).
+         */
+        const val ON_ITS_WAY_S = 60L
     }
 }

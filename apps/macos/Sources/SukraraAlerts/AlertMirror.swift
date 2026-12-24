@@ -41,6 +41,10 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     /// #39: groups whose escalation already showed here (it breaks through this device's quiet states once).
     private var escalated: Set<AlertGroup> = []
 
+    /// Remind less counts from one alert's arrival here to the next one's, and the first may have been longer on its way: the
+    /// repeat that is due isn't left for the one after it. The wearer's repeats are whole minutes apart (#385).
+    static let onItsWay: TimeInterval = 60
+
     public init() {}
 
     public func muteAllEnd(at t: Date) -> Date? { muteAllUntil.flatMap { $0 > t ? $0 : nil } }
@@ -72,7 +76,7 @@ public struct AlertMirror: Codable, Equatable, Sendable {
                 sn.relaxMin > 0
                     && lastShown[g].map { last in
                         last.kind.side == side && kind.severity <= last.kind.severity
-                            && at.timeIntervalSince(last.at) < TimeInterval(sn.relaxMin * 60)
+                            && at.timeIntervalSince(last.at) < TimeInterval(sn.relaxMin * 60) - Self.onItsWay
                     } ?? false
             } ?? false
         if muted || relaxed { return false }

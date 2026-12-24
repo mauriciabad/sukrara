@@ -569,8 +569,9 @@ other"): its notifications, its badge / pill and its history. Nothing about them
   decide **without** them: the wearer runs the rules twice on the same readings and treatments, once for its own
   notifications (with its Mute / Remind less / Mute all) and once for the followers (without).
 - On a **follower that mirrors the wearer** (`source` "wearer"; a phone or the Mac) they quiet the wearer's alerts on
-  that device (dropped while muted; while relaxed, a repeat shows only if `relaxMin` has passed since the last one
-  shown, a more severe kind always shows). They end by the same time and margin rules on the readings that device
+  that device (dropped while muted; while relaxed, a repeat shows only if `relaxMin`, less a minute, has passed since the last one
+  shown came here, a more severe kind always shows: one alert is longer on its way than another, and the repeat that is due isn't
+  left for the next). They end by the same time and margin rules on the readings that device
   gets (not with the wearer's episode), and count by its own clock, whatever the wearer's says (#385; scenario `devices.txt`). What
   that device says of them, everywhere, is what holds the wearer's alerts back, never what its own rules would do. The wearer's `clear` removes the alert shown there even when a repeat in
   between was skipped.

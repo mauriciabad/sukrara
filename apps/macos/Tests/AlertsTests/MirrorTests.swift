@@ -40,6 +40,19 @@ import Testing
         #expect(first && !repeatShown && otherSide == nil && sameSide == "l2")
     }
 
+    /// #385: Remind less counts between the moments the wearer's alerts arrive, and the first took 4 s where the next takes 1: the
+    /// repeat 30 min later shows, the ones before it don't.
+    @Test func remindLessAllowsForTheWayHere() {
+        var m = AlertMirror()
+        let first = m.fire(.low, id: "l0", at: at(0).addingTimeInterval(4))
+        m.remindLess(.low, relaxMin: 30)
+        let early = stride(from: 5, through: 25, by: 5).filter {
+            m.fire(.low, id: "l\($0)", at: at($0).addingTimeInterval(1))
+        }
+        let due = m.fire(.low, id: "l30", at: at(30).addingTimeInterval(1))
+        #expect(first && early.isEmpty && due)
+    }
+
     @Test func muteSurvivesARelaunch() throws {
         var m = AlertMirror()
         _ = m.fire(.low, id: "l1", at: at(0))

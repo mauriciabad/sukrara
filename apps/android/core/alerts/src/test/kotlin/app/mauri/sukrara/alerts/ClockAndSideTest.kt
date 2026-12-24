@@ -105,6 +105,21 @@ class ClockAndSideTest {
         assertEquals(listOf(AlertKind.LOW), g.handle(fire("d", AlertKind.LOW, t0 + 1801), t0 + 2101, elapsed = 1801).fires())
     }
 
+    /**
+     * #385: *Remind less* counts between the moments the wearer's alerts arrive, and the first took 4 s where the next takes 1:
+     * the repeat 30 min later shows, the ones before it don't.
+     */
+    @Test fun remindLessAllowsForTheWayHere() {
+        val f = machine(AlertRole.FOLLOWER_MIRROR)
+        assertEquals(listOf(AlertKind.LOW), f.handle(fire("a", AlertKind.LOW), t0 + 4).fires())
+        f.handle(AlertInput.RemindLess(AlertKind.LOW), t0 + 60)
+        for (min in 5L..25L step 5) {
+            val at = t0 + min * 60
+            assertEquals(emptyList<AlertKind>(), f.handle(fire("b$min", AlertKind.LOW, at), at + 1).fires())
+        }
+        assertEquals(listOf(AlertKind.LOW), f.handle(fire("c", AlertKind.LOW, t0 + 1800), t0 + 1801).fires())
+    }
+
     /** #385: the wearer's alert held back here, shown at *Unmute* after the clock was set back: its reading is as old as it is. */
     @Test fun clockSetBackMovesTheWearersAlertHeldBack() {
         val f = machine(AlertRole.FOLLOWER_MIRROR)
