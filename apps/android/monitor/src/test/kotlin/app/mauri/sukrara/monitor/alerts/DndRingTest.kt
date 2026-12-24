@@ -14,7 +14,6 @@ import android.media.AudioManager
 import android.media.AudioManager.RINGER_MODE_NORMAL
 import android.media.AudioManager.RINGER_MODE_SILENT
 import android.media.AudioManager.RINGER_MODE_VIBRATE
-import android.os.Build
 import android.os.Looper
 import android.os.VibrationAttributes
 import android.os.VibratorManager
@@ -126,15 +125,19 @@ class DndRingTest {
         check("alarms only", nothing, rings)
     }
 
-    @Test fun `an override gets through, unless the mode takes none`() {
-        val priority = INTERRUPTION_FILTER_PRIORITY
-        dnd(priority, lets = ALARMS, override = true)
+    @Test fun `an override gets through`() {
+        dnd(INTERRUPTION_FILTER_PRIORITY, lets = ALARMS, override = true)
         check("alarms", both, both)
         // the alarm volume is off while alarms are
-        dnd(priority, override = true)
+        dnd(INTERRUPTION_FILTER_PRIORITY, override = true)
         check("nothing else", both, vibrates)
-        // a mode can say no to overrides from Android 15 on
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+    }
+
+    /** From Android 15; before, no mode can say so. */
+    @Test
+    @Config(sdk = [36])
+    fun `but not in a mode that takes none`() {
+        val priority = INTERRUPTION_FILTER_PRIORITY
         dnd(priority, lets = ALARMS, override = true, overrides = false)
         check("alarms, no app", nothing, both)
         dnd(priority, override = true, overrides = false)

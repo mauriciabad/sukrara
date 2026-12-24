@@ -1289,7 +1289,7 @@ Log effortlessly
 - Quick log pop-up by tapping the widget, the notification or the Quick Settings tile.
 
 Glucose always at a glance
-- Status bar chip via Live Update.
+- In the status bar: chip or icon.
 - Anywhere in the status bar with advanced setup.
 - Home screen widget. You never need to open the app.
 - Lock screen widget with advanced setup. No need to unlock or touch the phone.
@@ -1323,7 +1323,7 @@ Legal
 Sukrara is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Don't make treatment decisions based on it. Use at your own risk. All product and company names mentioned are trademarks of their respective owners. Sukrara is an independent project, not affiliated with them.
 ```
 
-**Full description, es-ES** (3936 characters):
+**Full description, es-ES** (3918 characters):
 
 ```text
 Sukrara muestra en tu móvil, en directo y de un vistazo, la glucosa de tu monitor continuo (MCG) y tu bomba de insulina: en la barra de estado, widgets, pantalla de bloqueo y notificaciones, así que casi nunca abres la app. Todas las alarmas que esperarías, con mínima fatiga gracias a funciones inteligentes y sonidos discretos. Comparte tu glucosa con familia y amigos, o contigo, con las apps para Android y macOS (y pronto más...). Compatible con el ecosistema DIY de diabetes (xDrip+, Nightscout...). Y con gráficas avanzadas, bonitas y fáciles de entender.
@@ -1362,7 +1362,7 @@ Registra sin esfuerzo
 - Registro rápido tocando el widget, la notificación o el ajuste rápido.
 
 Tu glucosa siempre a la vista
-- Chip en la barra de estado (actualización en directo).
+- En la barra de estado: chip o icono.
 - En cualquier sitio de la barra de estado, con configuración avanzada.
 - Widget de pantalla de inicio. Nunca tienes que abrir la app.
 - Widget de pantalla de bloqueo, con configuración avanzada. Sin desbloquear ni tocar el móvil.
