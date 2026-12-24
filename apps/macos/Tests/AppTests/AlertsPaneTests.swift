@@ -5,6 +5,7 @@ import Foundation
 import SukraraAlerts
 import SukraraCore
 import SukraraTesting
+import SwiftUI
 import Testing
 
 @testable import SukraraApp
@@ -33,6 +34,36 @@ import Testing
         #expect(QuietRuleKind.risingLow.summary(s.muteRisingLow) == "Off")
         for q in QuietRuleKind.allCases { #expect(q.format != nil, "\(q) has a number format") }
         #expect(QuietRuleKind.allCases.map { $0.minutesLabel }.filter { $0 == "Back in range within" }.count == 2)
+    }
+
+    final class Asked { var on = false }
+
+    private func settings() -> SettingsModel {
+        SettingsModel(
+            store: InMemorySettingsStore(), follow: FollowModel(status: .notFollowing, actions: nil, macName: "Mac"),
+            version: "0")
+    }
+
+    /// #337, as on Android: without No data nothing tells that readings stopped, so turning it off asks first. Turning it on,
+    /// and every other alert, acts at once.
+    @Test func turningNoDataOffAsksFirst() {
+        let m = settings()
+        let asked = Asked()
+        let asking = Binding(get: { asked.on }, set: { asked.on = $0 })
+        let noData = AlertsRangesPane.kindSwitch(m, .noData, asking: asking)
+        #expect(noData.wrappedValue)
+        noData.wrappedValue = false
+        #expect(asked.on && m.alerts.settings[.noData].on, "it only asks")
+        let question = AlertsRangesPane.noDataOffQuestion { m.alerts.update { $0[.noData].on = false } }
+        #expect(question.answers.map(\.title) == [L10n.t("Turn Off")])
+        #expect(m.alerts.settings[.noData].on, "Cancel, Return and Escape leave it on")
+        question.answers.first?.act()
+        #expect(!m.alerts.settings[.noData].on)
+        asked.on = false
+        noData.wrappedValue = true
+        #expect(!asked.on && m.alerts.settings[.noData].on)
+        AlertsRangesPane.kindSwitch(m, .low, asking: asking).wrappedValue = false
+        #expect(!asked.on && !m.alerts.settings[.low].on)
     }
 
     /// The test alert goes through the notifier as its own notification; the engine and its mutes don't see it.

@@ -21,6 +21,7 @@ struct AlertsRangesPane: View {
     @State private var editingNight: AlertKind?
     @State private var fineTuning = false
     @State private var endedOff = false
+    @State private var noDataOff = false
     @State private var editingQuiet: QuietRuleKind?
 
     var body: some View {
@@ -165,6 +166,9 @@ struct AlertsRangesPane: View {
             }
         }
         .formStyle(.grouped)
+        .question(
+            Self.noDataOffQuestion { model.alerts.update { $0[.noData].on = false } }, isPresented: $noDataOff
+        )
         .sheet(item: $editingQuiet) { which in
             QuietDetails(model: model, which: which) { editingQuiet = nil }
         }
@@ -304,11 +308,10 @@ struct AlertsRangesPane: View {
 
     /// One alert: its switch, a summary of what applies, and Details….
     private func kindRow(_ kind: AlertKind) -> some View {
-        let shown = model.shownAlerts[kind]
-        return ToggleDetailsRow(
+        ToggleDetailsRow(
             title: Self.kindName(kind),
             summary: Self.summary(kind, model.shownAlerts, unit: model.unit),
-            isOn: Binding(get: { shown.on }, set: { v in model.alerts.update { $0[kind].on = v } }),
+            isOn: Self.kindSwitch(model, kind, asking: $noDataOff),
             readOnlySource: model.alertsMirrored && kind != .noData ? model.mirrorSource : nil,
             detailsLabel: L10n.t("\(Self.kindName(kind)) alert details")
         ) { editing = kind }
@@ -373,6 +376,24 @@ struct AlertsRangesPane: View {
             title: L10n.t("Turn off Sensor ended?"),
             text: L10n.t(
                 "Nothing will tell you when readings stop after the sensor's end. No data is already quiet by then."),
+            answers: [.init(title: L10n.t("Turn Off"), act: off)])
+    }
+
+    /// `kind`'s switch. Without *No data* nothing tells that readings stopped: turning it off asks first (`asking`), as on
+    /// Android.
+    static func kindSwitch(_ model: SettingsModel, _ kind: AlertKind, asking: Binding<Bool>) -> Binding<Bool> {
+        Binding(
+            get: { model.shownAlerts[kind].on },
+            set: { on in
+                if kind == .noData, !on { asking.wrappedValue = true } else { model.alerts.update { $0[kind].on = on } }
+            })
+    }
+
+    static func noDataOffQuestion(_ off: @escaping () -> Void) -> Question {
+        Question(
+            title: L10n.t("Turn off the no data alert?"),
+            text: L10n.t(
+                "Nothing will tell you when readings stop arriving (sensor, Bluetooth, phone or internet problems)."),
             answers: [.init(title: L10n.t("Turn Off"), act: off)])
     }
 
@@ -569,6 +590,7 @@ struct AlertDetails: View {
     let controller: AlertController?
     let readOnly: Bool
     let done: () -> Void
+    @State private var noDataOff = false
 
     var body: some View {
         let shown = model.shownAlerts[kind]
@@ -583,7 +605,7 @@ struct AlertDetails: View {
                     } else {
                         Toggle(
                             L10n.t("\(name) alert"),
-                            isOn: Binding(get: { shown.on }, set: { v in model.alerts.update { $0[kind].on = v } }))
+                            isOn: AlertsRangesPane.kindSwitch(model, kind, asking: $noDataOff))
                     }
                     let id = "alerts.threshold.\(kind.rawValue)"
                     if let number = SettingsSpec.settings.first(where: { $0.id == id })?.number,
@@ -655,6 +677,9 @@ struct AlertDetails: View {
                 .padding([.horizontal, .bottom], 20)
         }
         .frame(width: 480, height: kind.group == .rate ? 620 : 520)
+        .question(
+            AlertsRangesPane.noDataOffQuestion { model.alerts.update { $0[.noData].on = false } },
+            isPresented: $noDataOff)
     }
 }
 

@@ -27684,6 +27684,38 @@
           }
         }
       }
+    },
+    "Turn off the no data alert?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off the no data alert?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Desactivar la alerta sin datos?"
+          }
+        }
+      }
+    },
+    "Nothing will tell you when readings stop arriving (sensor, Bluetooth, phone or internet problems)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing will tell you when readings stop arriving (sensor, Bluetooth, phone or internet problems)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada te avisará cuando dejen de llegar lecturas (problemas del sensor, Bluetooth, el móvil o internet)."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
