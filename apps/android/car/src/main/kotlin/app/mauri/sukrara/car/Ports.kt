@@ -63,9 +63,6 @@ interface MusicWatch {
      */
     fun wakes(): KeyWay?
 
-    /** The phone rings, or somebody is on a call, which has the car's screen. */
-    fun inCall(): Boolean
-
     interface Listener {
         /** Other music, or none for [LINGER_MS]. */
         fun music(now: Music?)
@@ -201,6 +198,8 @@ data class CoverRequest(
     val faces: Faces,
     /** When the picture changes next by its age alone, s: the same all through one step of it. */
     val step: Long?,
+    /** When its number is struck through everywhere, s (`valueOldAt`); null = it shows none that will be. */
+    val oldAt: Long?,
     /** How times and words are written. */
     val written: String,
     /** The parked check: this letter on both pictures instead of anything else. */

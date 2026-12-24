@@ -59,8 +59,8 @@ data class CarFacts(
     val wheel: WheelCheck = WheelCheck.Unchecked,
     /** Another form of the address's picture than the settings make of it; null = theirs. */
     val shape: CoverShape? = null,
-    /** What happens to our card once the driver has another one in front and ours holds an old number. */
-    val away: AwayCard = AwayCard.Waits,
+    /** A card that holds an old number out of sight is replaced (docs/58 "A card that was swiped away"). Only the bench turns it off. */
+    val replaces: Boolean = true,
 ) {
     val faces: Faces get() = CarFaces.of(way, wheel)
 

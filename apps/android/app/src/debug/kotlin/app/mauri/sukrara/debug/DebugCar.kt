@@ -6,7 +6,6 @@ package app.mauri.sukrara.debug
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import app.mauri.sukrara.car.AwayCard
 import app.mauri.sukrara.car.CarFacts
 import app.mauri.sukrara.car.PictureWay
 import app.mauri.sukrara.car.WheelCheck
@@ -26,7 +25,7 @@ object DebugCar {
     private const val WAY = "way"
     private const val WHEEL = "wheel"
     private const val SHAPE = "shape"
-    private const val AWAY = "away"
+    private const val REPLACE = "replace"
 
     private var now: MutableStateFlow<CarFacts>? = null
 
@@ -38,11 +37,10 @@ object DebugCar {
 
     /**
      * `CAR [--ez on true|false] [--es way apart|together] [--es wheel unchecked|works|stays|nocover]
-     * [--es shape any|cropped|tall|whole] [--es away stays|gone|waits] [--es letter A|off]`: `on` = the *Glucose in the car* switch;
+     * [--es shape any|cropped|tall|whole] [--ez replace true|false] [--es letter A|off]`: `on` = the *Glucose in the car* switch;
      * `way` = whether the card's picture and the car's own go apart; `wheel` = the parked check's answer; `shape` = the form of the
-     * card's picture (`any` = by *Size on the cover*); `away` = what happens to a card that was swiped away and holds an old number:
-     * nothing, none until the music starts, or a new one that waits behind (what a release does); `letter` = the parked check's letter
-     * on both pictures. Logs what counts now and what the car shows.
+     * card's picture (`any` = by *Size on the cover*); `replace` = whether a card that holds an old number out of sight is replaced (what a
+     * release does); `letter` = the parked check's letter on both pictures. Logs what counts now and what the car shows.
      */
     fun set(
         context: Context,
@@ -55,7 +53,7 @@ object DebugCar {
                 way = named(PictureWay.entries, intent.getStringExtra("way")) ?: was.way,
                 wheel = named(WheelCheck.entries, intent.getStringExtra("wheel")) ?: was.wheel,
                 shape = intent.getStringExtra("shape").let { if (it == null) was.shape else named(CoverShape.entries, it) },
-                away = named(AwayCard.entries, intent.getStringExtra("away")) ?: was.away,
+                replaces = intent.getBooleanExtra("replace", was.replaces),
             )
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -63,7 +61,7 @@ object DebugCar {
             .putString(WAY, next.way.name)
             .putString(WHEEL, next.wheel.name)
             .putString(SHAPE, next.shape?.name)
-            .putString(AWAY, next.away.name)
+            .putBoolean(REPLACE, next.replaces)
             .commit()
         state.value = next
         val graph = context.graph
@@ -84,7 +82,7 @@ object DebugCar {
             named(PictureWay.entries, p.getString(WAY, null)) ?: d.way,
             named(WheelCheck.entries, p.getString(WHEEL, null)) ?: d.wheel,
             named(CoverShape.entries, p.getString(SHAPE, null)),
-            named(AwayCard.entries, p.getString(AWAY, null)) ?: d.away,
+            p.getBoolean(REPLACE, d.replaces),
         )
     }
 

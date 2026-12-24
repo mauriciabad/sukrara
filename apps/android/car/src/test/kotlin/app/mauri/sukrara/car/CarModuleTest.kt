@@ -264,44 +264,40 @@ class CarModuleTest {
             assertEquals("active", told.told.last { it.endsWith("active") })
         }
 
-    @Test fun `left for another card, a new session waits behind it, and the buttons reach the music all the time`() =
+    @Test fun `a card that holds an old number out of sight is replaced, and the buttons reach the music all the time`() =
         runTest {
-            allowed = true
-            choices.value = CarChoices(on = true)
-            plays("com.music")
-            module()
-            screen(AndroidCarLink.PROJECTION)
-            val shelf = CarCoverProvider.shelf!!
-
-            /** Android Auto opens the cover that our card has now. */
-            fun opens() {
-                assertTrue(shelf.open(address()) != null)
-                settle()
+            fun reads(
+                mgdl: Int,
+                ageS: Long,
+            ) {
+                val now = Reading(clock.instant.minusSeconds(ageS), mgdl, null, SourceId.Libre3)
+                glucose.value = glucose.value.copy(latest = now, recent = listOf(now))
             }
 
             fun new() = told.told.toList().also { told.told.clear() }
-            opens()
-            val next = glucose.value.latest!!.copy(mgdl = 120)
-            glucose.value = glucose.value.copy(latest = next, recent = listOf(next))
+            allowed = true
+            choices.value = CarChoices(on = true)
+            plays("com.music")
+            reads(124, ageS = 295)
+            module()
+            screen(AndroidCarLink.PROJECTION)
+            assertTrue("the car opens it", CarCoverProvider.shelf!!.open(address()) != null)
+            settle()
+            reads(120, ageS = 0)
             settle()
             new()
-            passes(HeldCover.AWAY_MS + 100)
+            // 124 is struck in 6 s, and nobody opens the next cover
+            passes(6_000 + CarController.OPENED_WITHIN_MS + 100)
             assertEquals("the glucose goes first, and it still says what the music says", listOf("song"), new())
             assertFalse(told.words!!.containsKey(AndroidCardSession.ACCENT))
             told.buttons!!.onPause()
             passes(CardSession.GOODBYE_MS)
             assertEquals(listOf("inactive", "released"), new())
             passes(CarController.FORGET_MS)
-            assertEquals(listOf("state ${PlaybackState.STATE_PAUSED}", "song", "active"), new())
-            told.buttons!!.onSkipToNext()
-            passes(CarController.BARE_MS)
-            assertEquals("with the glucose now", listOf("song"), new())
+            assertEquals("another one, with the glucose", listOf("state ${PlaybackState.STATE_PAUSED}", "song", "active"), new())
             assertTrue(told.words!!.containsKey(AndroidCardSession.ACCENT))
-
-            opens()
-            passes(CarController.PASSING_MS)
-            assertEquals("is it still looked at?", listOf("song"), new())
-            opens()
+            told.buttons!!.onSkipToNext()
+            passes(CarController.PAUSED_MS)
             assertEquals(listOf("state ${PlaybackState.STATE_PLAYING}"), new())
             told.buttons!!.onSkipToNext()
             assertEquals(listOf("pause", "next", "next"), pressed)

@@ -5002,7 +5002,7 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   On the phone nothing is added: no notification, no second player.
 - **How** (`:car`): a media session of Sukrara's that says what the music app's says, right after it and never more, without any sound.
   Android Auto puts the card that started last in front, so music that starts brings the glucose with it. It says less in one case:
-  "paused" while it waits behind a card that the driver chose (below).
+  "paused" for the first 3 s of a card that replaces one out of sight (below).
 - **The cover** (`GlucoseCover`, surface `music-cover`, [One card on every surface](#one-card-on-every-surface)): the value, its arrow, its
   freshness and the metrics as on every card, and the reading's time at every age. Left out, because it can't be read or acted on while
   driving: treatments, lines, the pills, the range in words, the sensor's time left, the insulin rate. Drawn again at each reading and
@@ -5048,12 +5048,12 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
 - **Never an old value that looks current**: struck through and grey, then *no readings since*, by the [freshness
   steps](#freshness-every-glucose-surface). A picture that is due and can't be drawn within 30 s closes the card. One that is drawn stands
   there once Android Auto opens it: on the emulator within 2.5 s while the card is in front.
-- **Swiped to another card**: Android Auto loads covers only for the card in front, and would show the old picture for a moment when the
-  driver swipes back. So once a newer picture has waited there for 10 s, Sukrara's card is replaced by a new one, which holds none
-  (`HeldCover`, docs/58 *A card that was swiped away*). From then on the driver's card stays in front, also when the music pauses and goes on or
-  an alarm sounds; the glucose is one swipe away: the song's cover, then the current value, and a second or two later the *pause* button. The
-  music's buttons and keys work all the time. After a call that had the car's screen, the glucose comes back with the music. Whoever swipes
-  back within about 15 s of the first newer picture still sees the value before for a moment, with its time.
+- **Swiped to another card**: that one stays in front until music starts, and the glucose is one swipe away. Behind Android Auto's page *For
+  you* no covers are loaded, so a driver who swipes back may see the number they left for a moment, with its time, before the current one. Never
+  one that the rest of Sukrara has struck through: once the reading on that picture is 5 minutes old, or at its source's own
+  [step](#freshness-every-glucose-surface) (`valueOldAt`), and the car hasn't loaded a newer one, Sukrara's card is replaced by a new one that holds none
+  (docs/58 *A card that was swiped away*). At that moment Android Auto goes from *For you* to the music's own card, once; Sukrara's stays one
+  swipe away. The music's buttons and keys work all the time.
 - **Behind the wheel**: a screen that the car draws itself gets the song's own cover (without one, a dark picture), never the glucose, because
   Sukrara can't take a picture back from there. Every song goes out with two pictures: Android Auto's card opens the one with the glucose by its
   address, the car's own screens are sent the other (`CarFacts.way` = `PictureWay.Apart`, `CarDecisionsTest`). The page has nothing for it
@@ -5077,7 +5077,7 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   - Any real car: first of all that the screens it draws itself take the song's own cover, as Android Auto's test head unit did.
   - Real music apps. The emulator had a test player: every press obeyed, and a second one that started took the card. Not seen: going back from
     one app to another, and *play* on *Sukrara's card* starting the last one.
-  - That the new card after a swipe stays behind the driver's, and what stands on it in the first moment (check 13).
+  - That a card out of sight is replaced after 5 minutes without moving the screen more than once (check 13; seen with a shorter time).
   - A value that gets old, the colours of a low or a high, the night, small and portrait screens, on the car's screen.
   - An alert that sounds while the glucose is on the card; the headphones' *play* after it.
   - That the music's own card and keys are back by themselves if Sukrara stops.
@@ -5088,7 +5088,7 @@ row says the steps) → App info, then the row. *On, no car* (the page and its p
 another card, or the switch: the song's own cover is back at once and the music's own card 2 s later. *A look that waits for Whole cover* (the
 line under the size) → *Use Whole cover*, or another look. *The question before Whole cover* → *Cancel*, or *Use Whole cover*; back with *Fits any
 car*. *Sukrara's card* → its switch, or music that starts; *waiting* (its row) → music from an app that headphones can start, or its switch.
-*Swiped away* (the card waits behind the other one, with the current value) → swipe back, start another music app, or the switch. *Late, old, no
+*Swiped away* → swipe back, music that starts (not once the card was replaced), or the switch. *Late, old, no
 readings, warming up, ended* (on the cover, with the time) → the next reading; what needs doing is on the phone. *Access taken away* → the card
 closes within a minute and the music's is back; the row says it. *Disconnected, or monitoring stopped* → the card ends. *Tip open* → *Set up* or close; *closed* →
 *Undo*, *Show closed tips*. TalkBack reads the page like every settings page, and the preview with the card's own sentence; in the car the

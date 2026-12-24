@@ -173,7 +173,7 @@ internal class SessionWatch(
     }
 
     /** As the alerts ask it (`:monitor`'s `AndroidRingPhone.inCall`): some apps leave the phone in that mode without a call. */
-    override fun inCall(): Boolean =
+    private fun inCall(): Boolean =
         when (audio.mode) {
             AudioManager.MODE_NORMAL -> false
             AudioManager.MODE_IN_COMMUNICATION -> talking()

@@ -61,6 +61,7 @@ class GlucosePainterTest {
             song = song,
             faces = faces,
             step = null,
+            oldAt = null,
             written = "",
             letter = letter,
         )

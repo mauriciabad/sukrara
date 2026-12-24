@@ -69,7 +69,6 @@ class CarControllerTest {
         val told = mutableListOf<String>()
         val songs = mutableListOf<Song>()
         var keys: PendingIntent? = null
-        var buttons: MusicRemote? = null
 
         override fun open(
             tap: PendingIntent?,
@@ -78,7 +77,6 @@ class CarControllerTest {
         ) {
             told += "open"
             this.keys = keys
-            buttons = remote
         }
 
         override fun post(play: Play) {
@@ -134,13 +132,10 @@ class CarControllerTest {
         var now: Music? = null
         var allowed = true
         var broken = false
-        var calls = false
         var way: KeyWay? = KeyWay(null)
         var listener: MusicWatch.Listener? = null
 
         override fun wakes() = way
-
-        override fun inCall() = calls
 
         override fun start(listener: MusicWatch.Listener): Boolean {
             if (broken) error("a phone that fails")
@@ -182,7 +177,6 @@ class CarControllerTest {
         val watch = Watch()
         val painter = Painter()
         val log = mutableListOf<String>()
-        val sent = mutableListOf<CarCommand>()
         var access = true
         val now = { start + test.testScheduler.currentTime / 1000 }
         val controller =
@@ -192,9 +186,7 @@ class CarControllerTest {
                 watch = watch,
                 remote =
                     object : MusicRemote {
-                        override fun send(command: CarCommand) {
-                            sent += command
-                        }
+                        override fun send(command: CarCommand) = Unit
                     },
                 painter = painter,
                 shelf = shelf,
@@ -202,7 +194,6 @@ class CarControllerTest {
                 own = OwnCard({ Song("Sukrara", "Glucose", null, 0, null) }, { null }),
                 nowS = now,
                 log = { log += it },
-                elapsedMs = { test.testScheduler.currentTime },
             )
 
         /** The driver puts another card in front: the car opens no cover of ours any more. */
@@ -588,379 +579,185 @@ class CarControllerTest {
         runCurrent()
     }
 
-    /** Swiped away while 124 was current; the next reading has come, and the new card waits with it. What that told is read away. */
-    private fun TestScope.waiting(run: Run) {
-        driving(run)
-        run.swipedAway()
-        passes(60_000)
-        reads(run, 120)
-        passes(18_000)
-        assertEquals(listOf("One +g", "One", "drop", "open", "paused", "One", "One +g"), run.card.new())
+    /** A reading each minute from the next one on, down from 123: [n] of them. */
+    private fun TestScope.minutes(
+        run: Run,
+        n: Int,
+    ) {
+        for (i in 1..n) {
+            passes(60_000)
+            reads(run, 124 - i)
+        }
     }
 
-    @Test fun `swiped away for two minutes, no old number stands when the driver swipes back`() =
+    /** 124 is struck at 301 s, and the car had 10 s more to open a newer cover. */
+    private val due = 311_000L
+
+    @Test fun `out of sight the card is replaced once the number on it is struck everywhere, not before`() =
         car { run ->
             driving(run)
             run.swipedAway()
-            passes(60_000)
-            reads(run, 120)
-            assertEquals(listOf("One +g"), run.card.new())
-            passes(9_999)
-            assertEquals("a card in front may take a moment", emptyList<String>(), run.card.new())
+            minutes(run, 5)
+            assertEquals("the car holds 124, and new covers wait", List(5) { "One +g" }, run.card.new())
+            passes(due - 300_000 - 1)
+            assertEquals(emptyList<String>(), run.card.new())
             passes(1)
-            assertEquals("the car holds 124: is the driver back by now?", listOf("One"), run.card.new())
-            passes(2_000)
+            assertEquals("can it be seen by now?", listOf("One"), run.card.new())
+            passes(CardSession.GOODBYE_MS)
             assertEquals("no: the card goes, and 124 with it", listOf("drop"), run.card.new())
             passes(CarController.FORGET_MS - 1)
             assertEquals(emptyList<String>(), run.card.new())
             passes(1)
-            assertEquals("behind the driver's card, and without a number", listOf("open", "paused", "One"), run.card.new())
-            passes(2_000)
-            assertEquals(listOf("One +g"), run.card.new())
+            assertEquals("Android Auto must not bring it to the front", listOf("open", "paused", "One +g"), run.card.new())
+            passes(CarController.PAUSED_MS - 1)
+            assertEquals(emptyList<String>(), run.card.new())
+            passes(1)
+            assertEquals("the truth again", listOf("playing"), run.card.new())
             assertEquals(OnCard(music = "com.music.a"), run.controller.onCard.value)
-            passes(45_000)
-            reads(run, 118)
+            assertNull("no number stands until the current one is there", run.swipedBack())
             passes(20_000)
-            assertEquals("a new cover, and nothing is replaced again", listOf("One +g"), run.card.new())
+            assertEquals(emptyList<String>(), run.card.new())
+            assertEquals(119, GLUCOSE[run.shelf.holds])
+        }
 
-            assertNull("no number of ours until the newest is there", run.swipedBack())
-            runCurrent()
-            assertEquals("perhaps they only pass by", emptyList<String>(), run.card.new())
-            passes(CarController.PASSING_MS)
-            assertEquals("asked once more, and it is in front", listOf("One +g", "playing"), run.card.new())
-            assertEquals(118, GLUCOSE[run.shelf.holds])
-            passes(40_000)
-            reads(run, 115)
-            passes(20_000)
-            assertEquals("as before it was left", listOf("One +g"), run.card.new())
+    @Test fun `back within five minutes, a number stands for a moment that no surface has struck yet`() =
+        car { run ->
+            driving(run)
+            run.swipedAway()
+            minutes(run, 4)
+            assertEquals(124, run.swipedBack())
+            passes(50_000)
+            minutes(run, 10)
+            assertFalse("the car opens them again", "drop" in run.card.new())
         }
 
     @Test fun `away for forty minutes, the card was replaced once`() =
         car { run ->
             driving(run)
             run.swipedAway()
-            for (i in 1..40) {
-                passes(60_000)
-                reads(run, 124 - i)
-            }
-            passes(20_000)
+            minutes(run, 40)
             val told = run.card.new()
             assertEquals(1, told.count { it == "drop" })
             assertEquals(1, told.count { it == "open" })
-            assertFalse("it never took the front", "playing" in told)
-            assertEquals("the log says it once", 1, run.log.count { "another card" in it })
+            assertEquals("the log says it once", 1, run.log.count { "old picture" in it })
             assertNull(run.swipedBack())
-            passes(CarController.PASSING_MS)
             assertEquals(84, GLUCOSE[run.shelf.holds])
-            assertEquals("playing", run.card.new().last())
         }
 
-    @Test fun `without any new reading it is the picture's own next step that counts`() =
+    @Test fun `without any new reading it is the same, and in sight only the cover changes`() =
         car { run ->
             driving(run)
             run.swipedAway()
-            passes((scene.glucose.nextCardChangeAt(start)!! - start) * 1000 - 1_000)
-            assertEquals("still what every surface shows", emptyList<String>(), run.card.new())
-            passes(20_000)
-            assertEquals(listOf("One +g", "One", "drop", "open", "paused", "One", "One +g"), run.card.new())
-        }
-
-    @Test fun `back and forth quickly nothing is replaced`() =
-        car { run ->
-            driving(run)
-            repeat(5) {
-                run.swipedAway()
-                passes(5_000)
-                assertEquals("the current one, at once", 124, run.swipedBack())
-                passes(1_000)
-            }
-            assertEquals(emptyList<String>(), run.card.new())
-            run.swipedAway()
-            reads(run, 120)
-            passes(9_000)
-            assertEquals("for a moment the one before, whose successor is seconds old", 124, run.swipedBack())
-            passes(30_000)
-            assertEquals(listOf("One +g"), run.card.new())
-        }
-
-    @Test fun `a swipe over the waiting card to the next one doesn't bring it to the front`() =
-        car { run ->
-            waiting(run)
-            run.swipedBack()
-            runCurrent()
-            run.swipedAway()
-            passes(30_000)
-            assertEquals("asked, and nobody opened it", listOf("One +g"), run.card.new())
-            reads(run, 117)
-            passes(18_000)
+            passes(due + 9_000)
             assertEquals(
-                "the car holds 120 since then: once more, and it waits again",
-                listOf("One +g", "One", "drop", "open", "paused", "One", "One +g"),
+                "late, struck, then replaced",
+                listOf("One +g", "One +g", "One", "drop", "open", "paused", "One +g", "playing"),
                 run.card.new(),
             )
-            run.swipedBack()
-            passes(CarController.PASSING_MS)
-            assertEquals(listOf("One +g", "playing"), run.card.new())
-        }
+            run.controller.end()
+            run.card.new()
 
-    @Test fun `a car that takes long for every cover isn't asked without end`() =
-        car { run ->
-            waiting(run)
-
-            fun opensAfter(ms: Long) {
-                passes(ms)
-                run.shelf.carOpens(
-                    run.shelf.pictures.keys
-                        .last(),
-                )
-                runCurrent()
-            }
-            opensAfter(6_000)
-            passes(CarController.PASSING_MS)
-            opensAfter(6_000)
-            passes(CarController.PASSING_MS)
-            assertEquals("asked, and asked again after a late answer", listOf("One +g", "One +g"), run.card.new())
-            opensAfter(6_000)
-            passes(20_000)
-            assertEquals("the second late answer is one", listOf("playing"), run.card.new())
-        }
-
-    @Test fun `a car that loads a new card's first cover though nobody looks at it holds no number`() =
-        car { run ->
-            driving(run)
-            run.swipedAway()
-            reads(run, 120)
-            passes(15_500)
             run.shelf.blind = false
-            passes(1_000)
-            run.swipedAway()
-            passes(2_000)
-            assertEquals(listOf("One +g", "One", "drop", "open", "paused", "One", "One +g"), run.card.new())
-            assertNull(GLUCOSE[run.shelf.holds])
-            reads(run, 117)
-            passes(20_000)
-            assertEquals("nothing old is held: nothing is replaced", listOf("One +g"), run.card.new())
-        }
-
-    @Test fun `another song alone makes no number old`() =
-        car { run ->
-            driving(run)
-            run.swipedAway()
-            run.watch.listener!!.song(two)
-            passes(20_000)
-            assertEquals(listOf("Two +g"), run.card.new())
-            reads(run, 120)
-            passes(18_000)
-            assertEquals(listOf("Two +g", "Two", "drop", "open", "paused", "Two", "Two +g"), run.card.new())
-            run.watch.listener!!.song(one)
-            passes(20_000)
-            assertEquals("the waiting card has the new song too", listOf("One +g"), run.card.new())
-        }
-
-    @Test fun `music that pauses and goes on while the driver has another card in front leaves it there`() =
-        car { run ->
-            waiting(run)
-            for (s in listOf(paused, playing, paused, playing)) run.watch.listener!!.play(s)
-            assertEquals(List(4) { "paused" }, run.card.new())
-            run.watch.listener!!.play(paused)
-            run.card.new()
-            run.swipedBack()
-            passes(CarController.PASSING_MS)
-            assertEquals("ours again: the truth, which is paused", listOf("One +g", "paused"), run.card.new())
-            run.watch.listener!!.play(playing)
-            assertEquals(listOf("playing"), run.card.new())
-        }
-
-    @Test fun `paused by hand on the other card, it stays in front as the music goes on`() =
-        car { run ->
-            driving(run)
-            run.swipedAway()
-            run.watch.listener!!.play(paused)
-            passes(60_000)
-            reads(run, 120)
-            passes(18_000)
-            assertEquals("paused", run.card.new().first())
-            run.watch.listener!!.play(playing)
-            assertEquals(listOf("paused"), run.card.new())
-
-            // passed on the way to another card, which gives the car a number again, and paused once more
-            run.swipedBack()
+            run.controller.scene(scene.copy(glucose = glucose(124, run.now())))
             runCurrent()
-            run.swipedAway()
-            run.watch.listener!!.play(paused)
-            passes(30_000)
-            reads(run, 117)
-            passes(18_000)
             run.card.new()
-            run.watch.listener!!.play(playing)
-            assertEquals("it goes on waiting", listOf("paused"), run.card.new())
+            passes(30 * 60_000)
+            assertEquals("late, struck, no readings", List(3) { "One +g" }, run.card.new())
         }
 
     @Test fun `a driver who comes back just as the card would go keeps it`() =
         car { run ->
             driving(run)
             run.swipedAway()
-            reads(run, 120)
-            passes(10_500)
-            assertEquals(listOf("One +g", "One"), run.card.new())
+            minutes(run, 5)
+            passes(due - 300_000 + 1_500)
+            assertEquals("One", run.card.new().last())
             run.swipedBack()
             passes(30_000)
             assertEquals("the same card, playing all the time", listOf("One +g"), run.card.new())
-            assertEquals(120, GLUCOSE[run.shelf.holds])
+            assertEquals(119, GLUCOSE[run.shelf.holds])
         }
 
-    @Test fun `an app that begins a new session for each song leaves the driver's card in front`() =
+    @Test fun `what the music does meanwhile is said at once, but for the new card's first seconds`() =
         car { run ->
-            waiting(run)
-            run.watch.listener!!.music(a.copy(session = "A2"))
-            assertEquals(listOf("open", "paused", "paused"), run.card.new())
+            driving(run)
+            run.swipedAway()
+            minutes(run, 5)
+            run.card.new()
+            run.watch.listener!!.play(paused)
+            run.watch.listener!!.play(playing)
+            assertEquals("a start brings it to the front, as always", listOf("paused", "playing"), run.card.new())
+            passes(due - 300_000 + 1_000)
+            assertEquals(listOf("One"), run.card.new())
+            run.watch.listener!!.play(paused)
+            run.watch.listener!!.play(playing)
+            assertEquals("the old one, until it ends", listOf("paused", "playing"), run.card.new())
+            passes(1_000)
             run.watch.listener!!.song(two)
-            passes(20_000)
-            assertEquals(listOf("Two +g"), run.card.new())
-        }
-
-    @Test fun `another music app that starts just after a reading doesn't bring the old number with it`() =
-        car { run ->
-            driving(run)
-            run.swipedAway()
-            reads(run, 120)
-            passes(6_000)
-            run.watch.listener!!.music(b)
-            passes(1_999)
-            assertEquals(listOf("One +g", "One"), run.card.new())
-            passes(10_000)
-            assertEquals("a new card in front, with the glucose at once", listOf("drop", "open", "playing", "Podcast +g"), run.card.new())
-        }
-
-    @Test fun `an alarm while away doesn't bring the old number to the front as the music goes on`() =
-        car { run ->
-            driving(run)
-            run.swipedAway()
-            passes(60_000)
-            run.painter.takes = 600
-            run.controller.scene(scene.copy(glucose = glucose(62, run.now())))
-            passes(200)
-            // the alarm of that reading, before its cover is drawn
+            passes(CarController.FORGET_MS)
+            assertEquals(listOf("drop", "open", "paused", "Two +g"), run.card.new())
             run.watch.listener!!.play(paused)
-            passes(5_800)
-            assertEquals(listOf("paused", "One +g"), run.card.new())
             run.watch.listener!!.play(playing)
-            assertEquals("it isn't waited for the ten seconds, and ours doesn't start", listOf("One"), run.card.new())
-            passes(20_000)
-            assertEquals("the driver's card stays", listOf("drop", "open", "paused", "One", "One +g"), run.card.new())
-            assertNull(run.swipedBack())
-            passes(CarController.PASSING_MS)
-            assertEquals(62, GLUCOSE[run.shelf.holds])
-        }
-
-    @Test fun `after a call the glucose comes back with the music, and no old number with it`() =
-        car { run ->
-            driving(run)
-            run.watch.calls = true
-            run.watch.listener!!.play(paused)
-            run.swipedAway()
-            passes(60_000)
-            reads(run, 120)
-            run.watch.calls = false
-            passes(18_000)
-            assertEquals(listOf("paused", "One +g", "One", "drop", "open", "paused", "One", "One +g"), run.card.new())
-            run.watch.listener!!.play(playing)
-            assertNull(run.swipedBack())
+            assertEquals(listOf("paused", "paused"), run.card.new())
+            passes(CarController.PAUSED_MS)
             assertEquals(listOf("playing"), run.card.new())
         }
 
-    @Test fun `another music app that starts brings the glucose in front again`() =
+    @Test fun `switched off at any moment of it, nothing comes any more`() =
         car { run ->
-            waiting(run)
-            run.watch.listener!!.music(b)
-            runCurrent()
-            assertEquals(listOf("open", "paused", "playing", "Podcast +g"), run.card.new())
-            run.watch.listener!!.play(paused)
-            run.watch.listener!!.play(playing)
-            assertEquals(listOf("paused", "playing"), run.card.new())
-        }
-
-    @Test fun `switched off while away, nothing comes any more`() =
-        car { run ->
-            waiting(run)
-            run.controller.scene(scene.copy(choices = CarChoices(on = false)))
-            passes(60_000)
-            assertEquals(listOf("close"), run.card.new())
-
-            run.shelf.blind = false
-            driving(run)
-            run.swipedAway()
-            reads(run, 110)
-            passes(12_500)
-            assertEquals(listOf("One +g", "One", "drop"), run.card.new())
-            run.controller.end()
-            passes(60_000)
-            assertEquals("not even the new one that was due", emptyList<String>(), run.card.new())
-        }
-
-    @Test fun `an app over the whole screen replaces nothing, the covers are opened`() =
-        car { run ->
-            driving(run)
-            for (i in 1..10) {
+            for ((ms, told) in listOf(0L to "One", 2_000L to "drop", 6_000L to "One +g", 9_000L to "playing")) {
+                run.shelf.blind = false
+                run.watch.now = a
+                run.controller.scene(scene.copy(glucose = glucose(124, run.now())))
+                runCurrent()
+                run.swipedAway()
+                passes(due + ms)
+                assertEquals(told, run.card.new().last())
+                run.controller.end()
                 passes(60_000)
-                reads(run, 124 - i)
+                assertEquals("$ms", if (told == "drop") emptyList<String>() else listOf("close"), run.card.new())
             }
-            assertEquals(List(10) { "One +g" }, run.card.new())
         }
 
     @Test fun `a car that opens no picture at all keeps the card, which shows the song's own cover`() =
         car { run ->
             run.shelf.blind = true
             driving(run)
-            for (i in 1..10) {
-                passes(60_000)
-                reads(run, 124 - i)
-            }
+            minutes(run, 10)
             assertEquals(List(10) { "One +g" }, run.card.new())
         }
 
-    @Test fun `what is pressed always reaches the music, and play on a card that says paused brings the truth`() =
+    @Test fun `another person's number out of sight doesn't wait until it is old`() =
         car { run ->
             driving(run)
             run.swipedAway()
-            reads(run, 120)
-            passes(10_500)
-            assertEquals("the old card is about to end", "One", run.card.new().last())
-            run.card.buttons!!.send(CarCommand.Pause)
-            run.card.buttons!!.send(CarCommand.Play)
-            assertEquals(listOf<CarCommand>(CarCommand.Pause, CarCommand.Play), run.sent)
-            passes(8_000)
-            assertEquals("which said playing: nobody was misled", listOf("drop", "open", "paused", "One", "One +g"), run.card.new())
-            run.card.buttons!!.send(CarCommand.Next)
-            assertEquals(emptyList<String>(), run.card.new())
-            run.card.buttons!!.send(CarCommand.Play)
-            assertEquals(listOf("playing"), run.card.new())
-            assertEquals(listOf(CarCommand.Next, CarCommand.Play), run.sent.takeLast(2))
+            run.controller.scene(scene.copy(glucose = glucose(180, start, SourceSpec.TheirSukrara)))
+            passes(9_999)
+            assertEquals(listOf("One", "One +g"), run.card.new())
+            passes(9_001)
+            assertEquals(listOf("One", "drop", "open", "paused", "One +g", "playing"), run.card.new())
         }
 
-    @Test fun `the bench can see what happens without it, and with no card until the music starts`() =
+    @Test fun `Sukrara's own card is replaced too, and never plays`() =
+        car { run ->
+            driving(run, music = null)
+            run.swipedAway()
+            passes(due + 9_000)
+            val told = run.card.new()
+            assertEquals(1, told.count { it == "drop" })
+            assertEquals("Sukrara +g", told.last { it.startsWith("Sukrara") })
+            assertFalse("playing" in told)
+        }
+
+    @Test fun `the bench can see what stands there without it`() =
         car { run ->
             run.watch.now = a
-            for ((away, told) in listOf(AwayCard.Stays to emptyList<String>(), AwayCard.Gone to listOf("One", "drop"))) {
-                val s = scene.copy(facts = apart.copy(away = away))
-                run.shelf.blind = false
-                run.controller.scene(s)
-                runCurrent()
-                run.swipedAway()
-                run.controller.scene(s.copy(glucose = glucose(120, run.now())))
-                runCurrent()
-                run.card.new()
-                passes(60_000)
-                assertEquals("$away", told, run.card.new())
-                run.watch.listener!!.play(paused)
-                run.card.new()
-                run.watch.listener!!.play(playing)
-                runCurrent()
-                val again = if (away == AwayCard.Stays) listOf("playing") else listOf("open", "playing", "One +g")
-                assertEquals("$away", again, run.card.new())
-                run.controller.end()
-                run.card.new()
-            }
+            run.controller.scene(scene.copy(facts = apart.copy(replaces = false)))
+            runCurrent()
+            run.swipedAway()
+            passes(due + 60_000)
+            assertFalse("drop" in run.card.new())
+            assertEquals(124, run.swipedBack())
         }
 
     @Test fun `Sukrara's own card stands only where the media keys can be given back`() =

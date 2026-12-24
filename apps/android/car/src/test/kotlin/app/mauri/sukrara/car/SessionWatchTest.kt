@@ -471,15 +471,14 @@ class SessionWatchTest {
         givesKeys(null, "")
         nothing("nobody has them")
         givesKeys(null, "com.a")
-        assertFalse(watch.inCall())
         audio.mode = AudioManager.MODE_IN_CALL
-        assertTrue(watch.inCall())
+        nothing("a call has them")
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
-        assertFalse("an app left the phone so, nobody talks", watch.inCall())
+        watch.send(CarCommand.Play)
+        assertEquals("an app left the phone so, nobody talks", 2, sent().size)
         val voice = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).build()
         shadowOf(audio).setActivePlaybackConfigurationsFor(listOf(voice))
-        assertTrue("an internet call", watch.inCall())
-        nothing("a call has them")
+        nothing("an internet call has them")
         audio.mode = AudioManager.MODE_NORMAL
         Phone.allowed = false
         nothing("it can't be told")

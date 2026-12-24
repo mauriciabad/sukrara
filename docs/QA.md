@@ -2499,10 +2499,10 @@ redesign (the cover whole and bright). No picture goes in the repository. Each a
 - [ ] Three readings within one song: the card follows each one, and its time is the phone's. The car announces and scrolls nothing.
 - [ ] The card's buttons and the wheel's keys: pause, play, next, previous, next twice quickly; during a new song; after changing to
       another music app. The music obeys every one, and the card says what the music does.
-- [ ] Swipe to the music's own card, wait for two readings, swipe back: the song's cover, then the current value, never the old one, and *pause*
-      within two seconds. (Back within some 15 s of the first of them, the reading before may stand there for a moment, with its time.) Meanwhile
-      the other card stayed in front, and the wheel's keys worked. Once more with the car's own screen (its
-      radio, the camera) in front of Android Auto over a reading: write down which card is there afterwards.
+- [ ] Swipe on to Android Auto's own page (*For you*) and back within 4 minutes: the number you left for a moment at most, with its time, then the
+      current one. Again for 7 minutes: once, Android Auto goes to the music's own card by itself; swipe to the glucose: the current value at once,
+      never an old one, and the wheel's keys worked all the time. Write down how long an old number stood. Once more with the car's own screen
+      (its radio, the camera) in front of Android Auto for 7 minutes: which card is there afterwards?
 - [ ] A test alert while the glucose is on the card: next, pause and a tap on the card don't stop it. Only the phone does.
 - [ ] A call and a spoken direction: the call has the screen; afterwards the music's card with the glucose, playing or paused as the music is.
 - [ ] No music app open: no card of Sukrara's. With *Sukrara's card* on: one swipe away, still there after a minute (or its row says that it
