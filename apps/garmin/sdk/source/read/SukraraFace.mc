@@ -285,9 +285,15 @@ module SukraraFace {
             unit = u instanceof String ? u : "mgdl";
             var b = p.get("bands");
             if (b instanceof Array && b.size() == 6) {
-                bands = b as Array<Number>;
+                var n = 0;
+                while (n < 6 && b[n] instanceof Number) {
+                    n++;
+                }
+                if (n == 6) {
+                    bands = b as Array<Number>;
+                }
             }
-            var g = dict(p.get("g"));
+            var g = timed(p.get("g"), ["t"] as Array<String>);
             if (g != null) {
                 var v = g.get("v");
                 mgdl = v instanceof Number ? v : null;
@@ -302,17 +308,17 @@ module SukraraFace {
                 history = readings(p.get("hist"));
             }
             pill(dict(p.get("st")), t);
-            var l = treatment(payload, t);
+            var l = timed(treatment(payload, t), ["t"] as Array<String>);
             if (l != null) {
                 var items = l.get("items");
                 last = items instanceof Array ? items as Array<Dictionary> : null;
                 lastAt = (l.get("t") as Number) - skew;
             }
             sensorAt(dict(p.get("sensor")), g, t, skew);
-            var x = dict(p.get("tir"));
+            var x = timed(p.get("tir"), ["until"] as Array<String>);
             var pct = x != null && t < (x.get("until") as Number) ? x.get("pct") : null;
             tir = pct instanceof Number ? pct : null;
-            readPump(dict(p.get("pump")), t, skew);
+            readPump(timed(p.get("pump"), ["t", "old", "lost"] as Array<String>), t, skew);
         }
 
         // the pump until its data is lost: old from `old`, its state only while fresh and until its set end
@@ -341,6 +347,18 @@ module SukraraFace {
             return x instanceof Dictionary ? x as Dictionary<String, Object?> : null;
         }
 
+        // [x] as a part of the payload that has its [times], null when one is missing or no number: that part is left out by
+        // itself, and the glucose stays
+        private function timed(x as Object?, times as Array<String>) as Dictionary<String, Object?>? {
+            var d = dict(x);
+            for (var i = 0; d != null && i < times.size(); i++) {
+                if (!(d.get(times[i]) instanceof Number)) {
+                    d = null;
+                }
+            }
+            return d;
+        }
+
         // needed → auto, taken → quiet, paused / muted → muted; a countdown that ran out shows nothing
         private function pill(st as Dictionary<String, Object?>?, t as Number) as Void {
             if (st == null) {
@@ -365,7 +383,7 @@ module SukraraFace {
             var state = s.get("s");
             if ("none".equals(state) || "ended".equals(state)) {
                 sensor = state as String;
-            } else if ("warmup".equals(state)) {
+            } else if ("warmup".equals(state) && timed(s, ["start", "ready", "hold"] as Array<String>) != null) {
                 var start = s.get("start") as Number;
                 var ready = s.get("ready") as Number;
                 // a reading since the start ends the warm-up early
