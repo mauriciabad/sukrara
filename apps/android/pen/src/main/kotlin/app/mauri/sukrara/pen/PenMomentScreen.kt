@@ -141,6 +141,8 @@ fun PenMomentScreen(
     closeAfter: (typing: Boolean) -> Long? = { null },
     /** The countdown ended by itself. */
     onTimeUp: () -> Unit = onDone,
+    /** The keyboard's Done, while a dose is logged. */
+    onKeyboardAction: () -> Unit = onDone,
     /** How much of the tint the close has left (1 = all; [PenMomentClose.tint]), read while drawing. */
     tintLeft: () -> Float = { 1f },
 ) {
@@ -197,7 +199,9 @@ fun PenMomentScreen(
                                 PenMoment.Stage.Question, PenMoment.Stage.Message -> Message(m, look, text, nowS)
                             }
                         }
-                        if (m.stage != PenMoment.Stage.Reading) Answers(m, text, nowS, also, fields, onAction, onDone) { focused = it }
+                        if (m.stage != PenMoment.Stage.Reading) {
+                            Answers(m, text, nowS, also, fields, onAction, onKeyboardAction) { focused = it }
+                        }
                     }
                 }
                 if (m.stage == PenMoment.Stage.Reading) {
@@ -607,7 +611,7 @@ private fun Answers(
     also: PenAlsoTook,
     fields: List<TreatmentKind>,
     onAction: (PenAction) -> Unit,
-    onDone: () -> Unit,
+    onKeyboardAction: () -> Unit,
     onFocus: (Boolean) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -652,7 +656,7 @@ private fun Answers(
             }
         }
         // once the read is undone only the button saves: the keyboard's Done just puts the keyboard away
-        if (fields.isNotEmpty()) AlsoTook(also, fields, onDone.takeIf { dose }, onFocus)
+        if (fields.isNotEmpty()) AlsoTook(also, fields, onKeyboardAction.takeIf { dose }, onFocus)
     }
 }
 
