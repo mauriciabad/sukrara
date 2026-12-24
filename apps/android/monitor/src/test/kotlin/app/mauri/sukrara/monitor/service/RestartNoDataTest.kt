@@ -61,7 +61,7 @@ class RestartNoDataTest {
         private val test: TestScope,
         private val spec: SourceSpec,
     ) {
-        private val rig = AlertRig()
+        private val rig = AlertRig().apply { elapsed = 5_000 }
         private val dispatchers = TestDispatchers(StandardTestDispatcher(test.testScheduler))
         private val readings = InMemoryReadingsRepository()
         private val record = InMemoryStateStore(MonitorRecord())
@@ -71,6 +71,12 @@ class RestartNoDataTest {
         lateinit var source: Source
         val now: Instant get() = rig.clock.now()
         val alarmAt: Instant? get() = rig.alarm.at?.let(Instant::ofEpochSecond)
+
+        /** [time] passes: on the phone's clock, and on the one that nobody sets. */
+        private fun passes(time: Duration) {
+            rig.clock.advance(time)
+            rig.elapsed = rig.elapsed!! + time.seconds
+        }
 
         /** The process starts and the service attaches the alerts; the source isn't read yet. */
         fun start() {
@@ -106,18 +112,41 @@ class RestartNoDataTest {
         suspend fun ends(away: Duration) {
             process.cancel()
             test.runCurrent()
-            rig.clock.advance(away)
+            passes(away)
+        }
+
+        /** The alert's alarm starts the process, and Android refuses the service: the alerts run alone. */
+        suspend fun alarmAlone() {
+            runtime = rig.runtime()
+            runtime.tick()
+            test.runCurrent()
+        }
+
+        /** The person or the network sets the clock [by], and Android says so. */
+        suspend fun setClock(by: Duration) {
+            rig.clock.advance(by)
+            runtime.tick()
+            hub.onClockChanged()
+            test.runCurrent()
+        }
+
+        /** Another person's glucose from the source that is read (`AppGraph.anotherPersonRead`). */
+        suspend fun anotherPerson() {
+            hub.expectReadings(spec)
+            test.runCurrent()
+            readings.deleteAll()
+            runtime.reset()
+            hub.resetMonitoring()
+            test.runCurrent()
         }
 
         /** The phone sleeps: its clock goes on, nothing runs, and no alarm comes. */
-        fun sleeps(time: Duration) {
-            rig.clock.advance(time)
-        }
+        fun sleeps(time: Duration) = passes(time)
 
         /** [n] minutes go by, the exact alarm coming when it is due. */
         suspend fun minutes(n: Int) =
             repeat(n) {
-                rig.clock.advance(Duration.ofMinutes(1))
+                passes(Duration.ofMinutes(1))
                 test.testScheduler.advanceTimeBy(60_000)
                 test.runCurrent()
                 if (rig.alarm.at.let { it != null && it <= now.epochSecond }) {
@@ -165,6 +194,26 @@ class RestartNoDataTest {
         return SensorState.PastEnd(end, "X")
     }
 
+    /** Its sensor X ended and Y has warmed up for half an hour of its hour; then Android ended the process for 5 minutes. */
+    private suspend fun Phone.warming(): SensorState.WarmingUp {
+        start()
+        reads(SensorState.Active(now + Duration.ofMinutes(1), "X"))
+        reading()
+        minutes(2)
+        val warming = SensorState.WarmingUp(now + Duration.ofMinutes(60), "Y")
+        says(warming)
+        minutes(30)
+        assertEquals("quiet while it warms up", emptyList<Instant>(), rang)
+        ends(Duration.ofMinutes(5))
+        return warming
+    }
+
+    /** [eachPhone] past a sensor's end and again in a warm-up; `sensor` is what its source says of it once it knows. */
+    private fun eachSilence(test: suspend Phone.(what: String, first: SensorState, sensor: SensorState) -> Unit) {
+        eachPhone { what, first -> test("$what, past the end", first, past(ago = 300)) }
+        eachPhone { what, first -> test("$what, warming up", first, warming()) }
+    }
+
     @Test
     fun `a restart past the sensor's end rings no No data`() =
         eachPhone { what, first ->
@@ -184,18 +233,12 @@ class RestartNoDataTest {
     @Test
     fun `a restart in a warm-up rings no No data until the first reading is late`() =
         eachPhone { what, first ->
-            start()
-            reads(SensorState.Active(now + Duration.ofMinutes(1), "X"))
-            reading()
-            minutes(2)
-            val ready = now + Duration.ofMinutes(60)
-            says(SensorState.WarmingUp(ready, "Y"))
-            minutes(30)
-            ends(Duration.ofMinutes(5))
+            val sensor = warming()
+            val ready = sensor.readyAt!!
             start()
             reads(first)
             minutes(1)
-            says(SensorState.WarmingUp(ready, "Y"))
+            says(sensor)
             minutes(20)
             assertEquals("$what: warming up", emptyList<Instant>(), rang)
             minutes(60)
@@ -249,6 +292,127 @@ class RestartNoDataTest {
                 ends(Duration.ZERO)
             }
             assertEquals(what, since + Duration.ofMinutes(2), rang.firstOrNull())
+        }
+
+    /** The source has said its sensor in the start before: the next one waits for its word anew. */
+    @Test
+    fun `starts in a row ring nothing when the source speaks in each`() =
+        eachSilence { what, first, sensor ->
+            for (away in listOf(2L, 0L, 2L)) {
+                start()
+                reads(first)
+                minutes(1)
+                says(sensor)
+                ends(Duration.ofMinutes(away))
+            }
+            start()
+            reads(first)
+            minutes(1)
+            says(sensor)
+            minutes(5)
+            assertEquals(what, emptyList<Instant>(), rang)
+        }
+
+    /** Each start comes when the time of the one before is long over, and the phone didn't bring the exact alarm. */
+    @Test
+    fun `an app that never lives 2 minutes rings No data all the same`() =
+        eachSilence { what, first, _ ->
+            val since = now
+            repeat(4) {
+                start()
+                reads(first)
+                minutes(1)
+                ends(Duration.ofMinutes(5))
+            }
+            assertEquals(what, listOf(since + Duration.ofMinutes(6)), rang)
+        }
+
+    @Test
+    fun `a start hours after one whose source said nothing has 2 minutes of its own`() =
+        eachPhone { what, first ->
+            val sensor = past(ago = 300)
+            start()
+            reads(first)
+            ends(Duration.ofHours(3))
+            start()
+            reads(first)
+            minutes(1)
+            says(sensor)
+            minutes(30)
+            assertEquals(what, emptyList<Instant>(), rang)
+        }
+
+    @Test
+    fun `the alarm ends the 2 minutes without the service`() =
+        eachSilence { what, first, _ ->
+            start()
+            reads(first)
+            ends(Duration.ofMinutes(2))
+            alarmAlone()
+            assertEquals(what, listOf(now), rang)
+        }
+
+    @Test
+    fun `the alarm ends them too in a process that started before, without the service`() =
+        eachSilence { what, first, _ ->
+            start()
+            reads(first)
+            ends(Duration.ofMinutes(1))
+            alarmAlone()
+            assertEquals("$what: a minute left", emptyList<Instant>(), rang)
+            minutes(1)
+            assertEquals(what, listOf(now), rang)
+        }
+
+    /** *No sensor* counts after the 2 minutes. *A sensor*, without dates, doesn't end a warm-up whose end is known (SPEC §1). */
+    @Test
+    fun `a source that never answers in a warm-up`() =
+        eachPhone { what, first ->
+            val ready = warming().readyAt!!
+            start()
+            val since = now
+            reads(first)
+            minutes(100)
+            val due = if (first == SensorState.None) since + Duration.ofMinutes(2) else ready + Duration.ofMinutes(15)
+            assertEquals(what, due, rang.firstOrNull())
+        }
+
+    /** The 2 minutes are of time that passes, as every time the rules keep (SPEC §1 "The clock"). */
+    @Test
+    fun `a clock set back in the 2 minutes neither ends nor lengthens them`() =
+        eachPhone { what, first ->
+            past(ago = 300)
+            start()
+            reads(first)
+            minutes(1)
+            setClock(Duration.ofHours(-1))
+            assertEquals("$what: a minute left", emptyList<Instant>(), rang)
+            minutes(1)
+            assertEquals(what, listOf(now), rang)
+        }
+
+    @Test
+    fun `a clock set forward ends them`() =
+        eachPhone { what, first ->
+            past(ago = 300)
+            start()
+            reads(first)
+            minutes(1)
+            setClock(Duration.ofHours(1))
+            assertEquals(what, listOf(now), rang)
+        }
+
+    /** The old sensor is nothing to another person's source: it neither rings by it nor stays quiet for it. */
+    @Test
+    fun `a reset in the 2 minutes counts No data from the reset`() =
+        eachSilence { what, first, _ ->
+            start()
+            reads(first)
+            minutes(1)
+            anotherPerson()
+            val since = now
+            minutes(30)
+            assertEquals(what, listOf(since + Duration.ofMinutes(20)), rang)
         }
 
     @Test

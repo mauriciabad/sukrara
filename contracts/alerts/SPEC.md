@@ -147,7 +147,13 @@ It lasts until the source tells of another sensor. So no data and *Sensor ended*
 likes. The alerts run before the source is read, and until the source has read its pairing or was answered it says nothing of its
 sensor. What was saved of the sensor holds meanwhile, so no data doesn't ring for that moment, for **2 minutes at most**: as long
 as a Mac's source is asked. What the source says counts at once. If it still says nothing then, no sensor is known and no data
-counts as always: an old sensor's end never keeps it quiet for longer, also when the app starts again and again (`RestartNoDataTest`).
+counts as always (`RestartNoDataTest`):
+
+- **Starts in a row share the 2 minutes**, until the source has said its sensor. One that finds them over, by up to an hour, knows no
+  sensor until the source says one, in a warm-up too: an app that Android ends again and again rings, also from the alarm alone. One
+  that comes later has 2 minutes of its own. So an old sensor's end never keeps no data quiet for longer.
+- **A warm-up can last longer than the 2 minutes with an online source that never answers.** It says *a sensor, no dates*, and that
+  never ends a warm-up whose end is known: no data stays quiet until 15 min past it, as without a restart.
 
 **A phone that restarts and stays locked** (Android, #362). A phone that can't monitor before its first unlock (a follower's, one that
 reads another app) rings no data's alarm there as *No data · unlock your phone*, by what it saved before the restart. Past the sensor's
