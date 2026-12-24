@@ -1300,7 +1300,22 @@ class AlertRuntime(
     private fun isDue(
         group: AlertGroup,
         now: Long,
-    ) = !holding && unposted[group] == false && now - (rangAt[group] ?: 0) !in 0 until TRY_AGAIN_S
+    ) = !holding && unposted[group] == false && isNews(group, now) && now - (rangAt[group] ?: 0) !in 0 until TRY_AGAIN_S
+
+    /**
+     * Whether what [group]'s alert says is still known: the newer of its own reading and the last one is at most 15 min old, the age at
+     * which the rules end an alert. The wearer's alerts on a follower's phone end only by the wearer's word, which may never come (#372).
+     * No data stays true without a reading.
+     */
+    private fun isNews(
+        group: AlertGroup,
+        now: Long,
+    ): Boolean {
+        if (group == AlertGroup.NO_DATA) return true
+        val own = firing[group]?.let { it.reading?.t ?: it.at }
+        val newest = listOfNotNull(own, latest?.t).maxOrNull() ?: return true
+        return now - newest <= SensorTiming.STOPPED_AFTER_S
+    }
 
     /** The person has seen [group]'s alert (or her other app rings for it): a ring that nobody heard is no longer due. Was one? */
     private fun answered(group: AlertGroup): Boolean {
@@ -1346,7 +1361,10 @@ class AlertRuntime(
     /** Whether something rang that nobody heard and that is still to ring: the alarm is a minute away then. */
     private fun owesRing(now: Long): Boolean =
         (machine?.uiState(now)?.muteAllUntil ?: 0) <= now &&
-            (unheard.keys.any { inTime(it, now) } || unposted.any { (group, silent) -> !silent && group in firing })
+            (
+                unheard.keys.any { inTime(it, now) } ||
+                    unposted.any { (group, silent) -> !silent && group in firing && isNews(group, now) }
+            )
 
     /**
      * Runs one effect step (one real call; [group] for a notification slot); a failure is logged (step + exception

@@ -332,6 +332,31 @@ class AlertProvenRingTest {
             assertEquals("heard", 1, rig.loud("low"))
         }
 
+    /** Only the wearer's word ends it here, and their phone went offline after it. */
+    @Test fun `the wearer's alert that nobody heard rings no more once the readings are old`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(rig.followerState(rig.reading(45)))
+            val at = t0.epochSecond
+            val fire = AlertEvent(id = "a", k = AlertKind.VERY_LOW, state = AlertEvent.State.FIRE, at = at, t = at, sgv = 45, th = 55.0)
+            runtime.process(AlertInput.Remote(fire))
+            assertEquals(1, rig.loud("very_low"))
+            later(15)
+            runtime.tick()
+            assertEquals("15 min old", 2, rig.loud("very_low"))
+            later(1)
+            runtime.tick()
+            assertEquals("older", 2, rig.loud("very_low"))
+            assertTrue("nothing wakes the phone for it", rig.alarm.at!! > rig.clock.now().epochSecond + 60)
+            later(180)
+            runtime.tick()
+            assertEquals("hours old", 2, rig.loud("very_low"))
+            // a new reading, and the wearer hasn't said that it is over
+            runtime.onState(rig.followerState(rig.reading(46)))
+            assertEquals("known again", 3, rig.loud("very_low"))
+        }
+
     @Test fun `the wearer's answer, or their alert's end, never makes a follower's phone ring`() =
         runTest {
             for (end in listOf(AlertEvent.State.ANSWERED, AlertEvent.State.CLEAR)) {
