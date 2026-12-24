@@ -146,10 +146,11 @@ public struct NightscoutState: Codable, Equatable, Sendable {
         t.del && deletion(of: t).map { $0.site == nil } ?? (ledger.pushed[t.id] != nil)
     }
 
-    /// The site's documents as this round read them: which one each entry has there. What is remembered of an entry goes when it
-    /// is a day old and hasn't changed for a day.
+    /// The site's documents as this round read them: which one each entry has there. One that the site had and lacks now counts
+    /// as had only while it is deleted here: kept or sent again, it isn't deleted there, and must not look so at a later return.
+    /// What is remembered of an entry goes when it is a day old and hasn't changed for a day.
     public mutating func saw(_ site: [[String: Any]], window: ClosedRange<Int64>) {
-        var has = documents?[self.site] ?? [:]
+        var has = (documents?[self.site] ?? [:]).filter { entries[$0.key]?.del == true }
         for doc in site {
             guard let id = doc["_id"] as? String else { continue }
             if let own = doc["identifier"] as? String, entries[own] != nil {

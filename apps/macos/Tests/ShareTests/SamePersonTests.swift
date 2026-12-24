@@ -628,6 +628,36 @@ import Testing
         }
     }
 
+    /// The first site was put back to an earlier copy while this Mac read the other. Back at it, another app's dose that it lacks
+    /// stays here, and also at a later return, when this Mac's dose from after it is there again.
+    @Test func whatASitePutBackLacksStaysAtEachReturn() async throws {
+        try await NightscoutWorld.run(new: Site()) { w in
+            try await w.dose(1)
+            try await w.later()
+            let backup = Site()
+            backup.copy(w.old)
+            w.clock.advance(by: 60)
+            w.old.add(2, at: w.now)
+            try await w.dose(3)
+            try await w.later()
+            #expect(await w.amounts() == [1, 2, 3])
+            w.measure([w.new])
+            try await w.move()
+            w.old.copy(backup)
+            for _ in 0..<3 {
+                w.measure([w.old])
+                try await w.move(to: NightscoutWorld.first, from: NightscoutWorld.next)
+                try await w.later()
+                #expect(await w.amounts() == [1, 2, 3])
+                // this Mac's went up again; the other app's is the site's to have
+                #expect(w.old.treatments.compactMap { ($0["insulin"] as? NSNumber)?.doubleValue }.sorted() == [1, 3])
+                w.measure([w.new])
+                try await w.move()
+                try await w.later(on: [w.new])
+            }
+        }
+    }
+
     /// What is remembered of a deletion is about that version of the entry: one deleted since by nobody knows whom counts as a
     /// site's, and is back when the site has it.
     @Test func aRememberedDeletionIsAboutItsOwnVersion() {
