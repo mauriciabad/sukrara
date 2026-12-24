@@ -72,6 +72,12 @@ class AlertEngine(
     /** A reading came since the source started: no data counts from the readings alone (also an old first one). */
     private var sourceDelivered = false
 
+    /**
+     * No data fell due while nobody could hear the source ([slept]): it is asked first (SPEC §1 "A source that must be asked").
+     * null = nothing to wait for; always so on a phone that reads its own sensor.
+     */
+    private var asking: Asking? = null
+
     /** The current sensor: no `no_data` while it has ended or warms up (a running one clears). */
     var sensor: SensorWindow? = null
 
@@ -79,6 +85,59 @@ class AlertEngine(
     fun noDataSince(): Long? = (if (sourceDelivered) last?.t ?: 0 else maxOf(last?.t ?: 0, sourceStart)).takeIf { it > 0 }
 
     private fun sensorSilent(now: Long) = sensor?.with(last?.t)?.silent(last?.t, now) ?: false
+
+    private fun mustAsk(now: Long) = sensor?.with(last?.t)?.takeIf { it.mustAsk(now) }
+
+    /**
+     * Since when the source has said nothing: [noDataSince], or its word that the sensor has ended, which counts as a reading does
+     * until a reading of another sensor.
+     */
+    private fun silentSince(now: Long): Long? = noDataSince()?.let { maxOf(it, mustAsk(now)?.saidEnded ?: 0) }
+
+    /**
+     * This device slept [seconds] until [now], or was off: nothing could be heard. No data that fell due in that time, or falls due
+     * right after ([early] s), waits until the source was asked. Only a device whose source must be asked says so.
+     */
+    fun slept(
+        seconds: Long,
+        settings: AlertSettings,
+        now: Long,
+        early: Long = Asking.WAIT_S,
+    ) {
+        val still = asking
+        if (still != null) {
+            // not heard yet: the time awake since then counts, so waking again and again never puts it off for good
+            val awake = (now - still.from - seconds).takeIf { it >= Asking.ANSWER_S } ?: 0
+            asking = still.copy(from = now, awake = still.awake + awake)
+            return
+        }
+        val s = inForce(settings, now)
+        val since = silentSince(now) ?: return
+        // of one that is up, its next ring
+        val due = if (noDataUp(s, now)) episodes.getValue(AlertGroup.NO_DATA).next else since + noDataAfter(s)
+        if (due != Long.MAX_VALUE && now >= due - early) asking = Asking(from = now, since = since)
+    }
+
+    private fun noDataAfter(s: AlertSettings) = (s.rule(AlertKind.NO_DATA).threshold * 60).toLong()
+
+    /** No data has rung and that isn't over. */
+    private fun noDataUp(
+        s: AlertSettings,
+        now: Long,
+    ) = episodes[AlertGroup.NO_DATA]?.let { it.firedAt != null && (it.on || now - it.lastIn < hold(it, s)) } == true
+
+    /**
+     * Until when the source is waited for (null = it isn't). With the last sensor known past its end, as long as for any silence:
+     * someone may well be between sensors.
+     */
+    private fun askedUntil(
+        s: AlertSettings,
+        now: Long,
+    ): Long? =
+        asking?.let {
+            val wait = if (mustAsk(now) != null) maxOf(Asking.WAIT_S, noDataAfter(s)) else Asking.WAIT_S
+            it.from + maxOf(Asking.ANSWER_S, wait - it.awake)
+        }
 
     /** A stored reading newer than [last] (after a restart): no data counts from it. No evaluation: old news never alerts. */
     fun seed(r: AlertReading?) {
@@ -97,6 +156,7 @@ class AlertEngine(
             recent = recent,
             sourceStart = sourceStart,
             sourceDelivered = sourceDelivered,
+            asking = asking,
         )
 
     /**
@@ -111,6 +171,7 @@ class AlertEngine(
         muteAllUntil = m.muteAllUntil.takeIf { it > now } ?: 0
         sourceStart = m.sourceStart
         sourceDelivered = m.sourceDelivered
+        asking = m.asking
         recent = m.recent.sortedBy { it.t }
         seed(m.last)
         for ((g, e) in m.episodes) if (e.kind.group == g && now - e.lastIn < hold(e, s)) episodes[g] = e.copy()
@@ -243,6 +304,8 @@ class AlertEngine(
         last = last?.let { it.copy(t = it.t - delta) }
         recent = recent.map { it.copy(t = it.t - delta) }
         sourceStart = sourceStart.shiftedBack(delta)
+        asking = asking?.let { it.copy(from = it.from - delta, since = it.since - delta) }
+        sensor = sensor?.let { it.copy(saidAt = it.saidAt?.shiftedBack(delta)) }
     }
 
     /** The clock was put forward by [delta] s, and the doses with it: what is compared with their times goes too. */
@@ -268,8 +331,13 @@ class AlertEngine(
         val r = last
         val fresh = Rules.fresh(r, now)
         val noDataRule = s.rule(AlertKind.NO_DATA)
-        val since = noDataSince()
-        val noData = since != null && noDataRule.on && now - since >= noDataRule.threshold * 60 && !sensorSilent(now)
+        val since = silentSince(now)
+        val silent = since != null && now - since >= noDataRule.threshold * 60
+        // it answered: the next time nobody can hear it starts anew
+        if (!silent && since != null && asking.let { it != null && since > it.since }) asking = null
+        val waits = askedUntil(s, now).let { it != null && now < it }
+        // one that is up stays up; only its next ring waits ([step])
+        val noData = noDataRule.on && silent && !sensorSilent(now) && (!waits || noDataUp(s, now))
         // once no data holds, the last reading is no longer now: the level and rate alerts go (no data's own alert
         // says the last value and its time; SPEC §1 "Showing an alert")
         val level = if (noData) null else Rules.levelOf(r, s, now)
@@ -325,8 +393,11 @@ class AlertEngine(
         settings.night.nextSwitch(now, zone())?.let { c += it } // the rules switch: what matches changes
         val r = last
         val nd = s.rule(AlertKind.NO_DATA)
-        val since = noDataSince()
-        if (since != null && nd.on && episodes[AlertGroup.NO_DATA]?.on != true) c += since + (nd.threshold * 60).toLong()
+        val since = silentSince(now)
+        val asked = askedUntil(s, now)
+        if (since != null && nd.on && episodes[AlertGroup.NO_DATA]?.on != true) c += maxOf(since + noDataAfter(s), asked ?: 0)
+        // the time awake is counted as it goes: it can end (a sleep, a crash) without a word
+        if (asked != null && asked > now) c += now + Asking.ANSWER_S
         if (r != null) c += r.t + Rules.FRESH_S + 1 // level/rate alerts end when the reading goes stale
         sensor?.let { if (it.warming(r?.t, now)) c += it.warmupEndEpoch + SensorWindow.WARMUP_GRACE_S }
         for (e in episodes.values) if (e.on && e.next != Long.MAX_VALUE) c += e.next
@@ -423,6 +494,7 @@ class AlertEngine(
             return
         }
         ep.next = due(ep, want, s, d, now)
+        if (group == AlertGroup.NO_DATA) askedUntil(s, now)?.let { ep.next = maxOf(ep.next, it) }
         if (now < ep.next) {
             // between its alerts the episode's alert stays on screen: after a reading back in range for a moment or a
             // change to a milder kind it is shown again at once, without sound (its sound waits for the repeat)

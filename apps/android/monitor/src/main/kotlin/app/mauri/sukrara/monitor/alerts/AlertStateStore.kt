@@ -104,10 +104,11 @@ data class SavedSensor(
     val end: Long,
     val warmupEnd: Long,
     val disproved: Boolean = false,
+    val saidAt: Long? = null,
 ) {
-    constructor(w: SensorWindow) : this(w.startEpoch, w.endEpoch, w.warmupEndEpoch, w.disproved)
+    constructor(w: SensorWindow) : this(w.startEpoch, w.endEpoch, w.warmupEndEpoch, w.disproved, w.saidAt)
 
-    val window: SensorWindow get() = SensorWindow(start, end, warmupEnd, disproved)
+    val window: SensorWindow get() = SensorWindow(start, end, warmupEnd, disproved, saidAt)
 }
 
 /**

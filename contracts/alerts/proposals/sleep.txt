@@ -1,0 +1,120 @@
+# Sukrara: alert timelines for a computer that sleeps. PROPOSALS: new expectations need the owner's OK, so they aren't in
+# ../scenarios. Format and driver: ../SPEC.md §7, with three words of their own: `asks` (a line: the device is a computer, whose
+# source has to be asked, SPEC §1), `sleep <length>` (nothing runs, the clock goes on; at its end it wakes and looks at once) and
+# `answers off|on` (the source gives no answer / answers again: what it read meanwhile comes with the next answer).
+# The minutes are the Mac's rules as they are, by the Windows session. SleepProposalsTest runs them.
+
+scenario Asleep all night, the source answers a minute after waking
+asks
+0 glucose 120
+5 answers off, sleep 7h 55
+481 answers on => nothing
+end 510
+
+scenario Awake again without a network: No data after 2 minutes, then at its repeat
+asks
+0 glucose 120
+5 answers off, sleep 7h 55
+482 => No glucose data
+542 => No glucose data
+end 560
+
+scenario No data was up when it went to sleep: its next ring waits for the source too
+asks
+0 glucose 120
+10 sensor off
+29 => No glucose data
+35 answers off, sleep 7h 25
+482 => No glucose data
+542 => No glucose data
+end 560
+
+scenario The network is back a minute and a half after waking
+asks
+0 glucose 120
+5 answers off, sleep 7h 55
+481:30 answers on => nothing
+end 510
+
+scenario A short sleep changes nothing that isn't due
+asks
+0 glucose 120
+5 answers off, sleep 10
+24 => No glucose data
+end 60
+
+scenario Awake one minute between two sleeps: the minutes awake add up to the two
+asks
+0 glucose 120
+5 answers off, sleep 55
+61 sleep 59
+121 => No glucose data
+end 140
+
+scenario Wakes by itself for 7 s every 15 min: the seconds awake never add up to a ring, and the real waking has its 2 min
+asks
+0 glucose 120
+5 answers off, sleep 15
+20:07 sleep 14 min 53 s
+35:07 sleep 14 min 53 s
+50:07 sleep 14 min 53 s
+65:07 sleep 14 min 53 s
+80:07 sleep 14 min 53 s
+95:07 sleep 14 min 53 s
+110:07 sleep 14 min 53 s
+125:07 sleep 14 min 53 s
+140:07 sleep 14 min 53 s
+155:07 sleep 14 min 53 s
+170:07 sleep 14 min 53 s
+185:07 sleep 14 min 53 s
+200:07 sleep 14 min 53 s
+215:07 sleep 14 min 53 s
+230:07 sleep 14 min 53 s
+245:07 sleep 14 min 53 s
+260:07 sleep 14 min 53 s
+275:07 sleep 14 min 53 s
+290:07 sleep 14 min 53 s
+305:07 sleep 14 min 53 s
+320:07 sleep 14 min 53 s
+335:07 sleep 14 min 53 s
+350:07 sleep 14 min 53 s
+365:07 sleep 14 min 53 s
+380:07 sleep 14 min 53 s
+395:07 sleep 14 min 53 s
+410:07 sleep 14 min 53 s
+425:07 sleep 14 min 53 s
+440:07 sleep 14 min 53 s
+455:07 sleep 14 min 53 s
+482 => No glucose data
+end 500
+
+scenario The sensor ended while it slept and the source says so: quiet while it keeps saying it
+asks
+0 glucose 120
+5 sleep 7h 55
+60 sensor ended
+481 sensor said
+486 sensor said
+491 sensor said
+496 sensor said
+500 sensor said, answers off
+520 => No glucose data
+end 545
+
+scenario The sensor ended while it slept and nobody says so: its 20 minutes to say it, awake
+asks
+0 glucose 120
+5 answers off, sleep 7h 55
+60 sensor ended
+500 => No glucose data
+end 545
+
+scenario The sensor ended while it slept, and a new one's readings come
+asks
+0 glucose 120
+5 answers off, sleep 7h 55
+60 sensor ended
+70 sensor started
+130 sensor on
+481 answers on => nothing
+end 510

@@ -11,6 +11,7 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.pump.PumpAlarm
+import kotlinx.coroutines.flow.Flow
 
 /*
  * What the alert runtime drives. The Android implementations are AlertNotifier, AndroidAlarms.alertCheck and the module's
@@ -117,6 +118,17 @@ interface AlertPresenter {
 
     fun clearSensorEnded() = Unit
 }
+
+/**
+ * A computer: it sleeps and has to ask its source (SPEC §1 "A source that must be asked"), and it is never the wearer's own phone,
+ * whoever's glucose it shows. A phone has none.
+ */
+class SourceAsked(
+    /** How long nothing could run since this was last called (s): asleep, or stopped by the system. */
+    val slept: () -> Long,
+    /** When the source last answered in this run, with a reading or without (epoch s); null = not yet. */
+    val answeredAt: Flow<Long?>,
+)
 
 /** The one exact wake-up of the alert runtime: [AlertRuntime.tick] at [at] (epoch s); null = none needed. */
 fun interface AlertAlarm {
