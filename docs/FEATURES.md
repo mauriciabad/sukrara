@@ -149,7 +149,9 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   escalated and every follower that takes escalations (Android and Mac, on by default) shows **Very low · no
   response** (es *Muy baja · sin respuesta*, `copy.json` `headline_escalated`) at alarm volume / Time
   Sensitive, through its own Mute, Remind less and Mute all, once (its own quiet states apply to the escalated repeats
-  after it). An answer on the wearer's phone: tapping or swiping the alert, opening the app, any of its buttons
+  after it). An answer on the wearer's phone: tapping or swiping the alert, opening the app (a person does: by an icon or a
+  notification, else by the first touch in it; a screen that lights up by itself with Sukrara in front is nobody,
+  `OpenedByPersonActivity`, #372), any of its buttons
   (*Mute*, *Remind less*, *Unmute*, *Treatment*), *Mute all* or carbs logged after it fired; a Mute or Mute all set before it is no
   answer (nobody heard it). A swipe or the app's start that brings back a process Android had stopped is an answer too
   (Android: the runtime reads its saved alerts first, `AlertAnswerAfterRestartTest`). Answered after the escalation: the followers' alert turns plain again without sound. It

@@ -694,6 +694,11 @@ alert" labels.
   very low first fired. Not an answer: a
   Mute or Mute all set before it (nobody heard this alert, so it escalates all the same). The wait counts from the
   first very-low firing of the stretch (what the followers got, §2), checked on the timer.
+- **Opening the app is something a person does** (#372; wherever this document says that it answers): the icon, a tap on a
+  notification, a widget, a tile or a link; or, when Sukrara comes to the front without one (the recent apps, an unlock), the first touch
+  in it, a key or a click of TalkBack or a switch included. Coming to the front by itself answers nothing, neither the sound nor
+  the followers' wait: an alarm or a charger that lights the screen of a phone without a screen lock, the alarm's page that opens
+  or closes over the app, the phone turned or unfolded, the app restored, a sensor the phone lies against. In doubt it rings on.
 - **Answered after the escalation**: the wearer sends `answered` with the escalated `id`; followers show that very low
   again without the escalation and without sound ("follower answered very_low").
 - It ends with the very low: the wearer's `clear` of it, or a less severe kind (the stretch is over). One escalation

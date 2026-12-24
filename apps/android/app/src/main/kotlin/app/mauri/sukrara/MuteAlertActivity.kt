@@ -48,7 +48,8 @@ class MuteAlertActivity : ComponentActivity() {
         // "Mute lows" / "Silenciar bajas": the side as the mute lines name it, in the title's lower case (read once, in the
         // activity's own locale: it is recreated when that changes)
         val side = MuteText.sideName(kind.side, words).lowercase(resources.configuration.locales[0])
-        lifecycleScope.launch { graph.runningAlerts()?.runtime?.acknowledge(kind.wire) }
+        // not as Android makes it again (the phone turned): what rings by then may be a new one
+        if (savedInstanceState == null) lifecycleScope.launch { graph.runningAlerts()?.runtime?.acknowledge(kind.wire) }
         setContent {
             SukraraTheme {
                 var first by remember { mutableStateOf<Int?>(null) }

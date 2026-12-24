@@ -6,6 +6,7 @@ package app.mauri.sukrara
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import app.mauri.sukrara.OpenedByPersonActivity.Companion.byItself
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.sensor.pairing.Pairing
@@ -23,6 +24,8 @@ class SensorSetupActivity : Activity() {
         super.onCreate(savedInstanceState)
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             val fromTap = intent?.getBooleanExtra(NavTargets.EXTRA_FROM_SENSOR_TAP, false) ?: false
+            // a phone that lies against the sensor in bed reads it as an alarm lights the screen: nobody opened Sukrara (#372)
+            if (fromTap) launch.byItself()
             startActivity(SensorSetupGate.sign(launch, fromTap).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }
         finish()

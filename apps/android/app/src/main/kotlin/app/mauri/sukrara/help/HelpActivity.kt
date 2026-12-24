@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.MainActivity
+import app.mauri.sukrara.OpenedByPersonActivity.Companion.byItself
 import app.mauri.sukrara.Store
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.support.ReportKind
@@ -86,7 +87,8 @@ class HelpActivity : ComponentActivity() {
     override fun onRestart() {
         super.onRestart()
         if (model.ui.value.stack == listOf(HelpScreen.CannotOpen) && StartGuard.mended(this)) {
-            openPage(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // on a phone without a screen lock the screen that wakes is enough for it
+            openPage(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).byItself())
             finish()
         }
     }

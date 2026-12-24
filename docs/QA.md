@@ -422,6 +422,11 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       starts; *Close* on the alarm's page doesn't. A slow post (`ALERTS --es kinds low --el slowMs
       3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.
       *Recent activity* says who sounded it.
+- [ ] An alarm never answers itself (#372; screen lock *None*, Sukrara left in front, the screen off): *Very low* rings to its end ten
+      times of ten, and *Recent activity* never says *answered before it sounded*. The same with the lock's delay at 30 min, with the
+      screensaver on while charging, and with the phone turned or a charger plugged in while it rings. With a follower: *Very low · no
+      response* comes there after 5 min. The icon, a tap on the alert, and the recent apps plus one touch each stop the sound; with
+      TalkBack a double tap in the app does.
 - [ ] Quiet while heading back into range (#193): emulator `SYNTHETIC --ei cycle 135` (the trough now): *Very low
       glucose* rings; about 10 min later, rising, its repeat doesn't come and Active now / the home sheet say *Low
       alerts muted while rising back into range* with **Alert me anyway** (es *… mientras sube hacia el rango*);

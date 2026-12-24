@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
  * [OpenedFile], Import history imports it).
  */
 class MainActivity :
-    ComponentActivity(),
+    OpenedByPersonActivity(),
     ReaderModeHost {
     /** THE owner of this activity's reader mode: insulin pens on any page, a sensor alone on the new-sensor page. */
     override val readerMode = ReaderMode.of(this)
@@ -236,7 +236,10 @@ class MainActivity :
         // opening the app is an allowed foreground-service start: (re)start monitoring if something is set up; not
         // once the app has gone to the background again (Android would refuse and "Monitoring stopped" would show)
         onceOnScreen({ graph.ready.await() }) { graph.startMonitoring(StartReason.App) }
-        // opening the app while a very low rings is an answer on this phone: the followers' escalation is withdrawn (#39)
+    }
+
+    /** An answer to what is up on this phone: its sound stops, and the followers aren't told that a very low has none (#39). */
+    override fun opened() {
         lifecycleScope.launch { graph.alerts.runtime.acknowledge() }
     }
 }
