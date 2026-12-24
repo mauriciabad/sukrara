@@ -319,6 +319,12 @@ class CardLayoutTest {
             },
         )
 
+    /**
+     * The surfaces only Android has whose style no other surface shares: they keep every rule, but the answers they alone
+     * give aren't the Mac's to follow, so expect.json leaves them out.
+     */
+    private val androidOnly = setOf("music-cover")
+
     /** The shapes that are layout coverage only, not surfaces of the app (see [shapes]). */
     private val coverageOnly = setOf("lockscreen-shape", "value-only-shape")
 
@@ -813,7 +819,9 @@ class CardLayoutTest {
                         }
                         ds.first().second
                     }
-                if (rule["shared"].bool() == true) answers["$name|$key"] = answer.joinToString(" | ")
+                if (rule["shared"].bool() == true && rs.any { it.shape !in androidOnly }) {
+                    answers["$name|$key"] = answer.joinToString(" | ")
+                }
             }
         }
 
