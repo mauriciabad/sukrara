@@ -9,7 +9,6 @@ import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.ChartView
 import app.mauri.sukrara.graph.GlucoseCard
 import app.mauri.sukrara.graph.GraphPalette
-import app.mauri.sukrara.graph.MetricsCache
 import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.cardModelOf
 import com.sun.jna.Native

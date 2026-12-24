@@ -25,6 +25,7 @@ import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SystemClock
+import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
@@ -61,6 +62,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -137,15 +139,15 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
             wearerName = flow { emitAll(hub.state) }.map { it.link?.wearerName }.distinctUntilChanged(),
         )
     }
-    private val alertStore by lazy {
+    private val alertStore: AlertStateStore by lazy {
         AlertStateStore(settings.settings, data.typedStore("alert_state", AlertRecord.serializer(), AlertRecord(), AlertRecord()))
     }
 
-    private val pumpArrows =
+    private val pumpArrows: Flow<Boolean> =
         flow { emitAll(combine(spec, follower.engine.state) { s, f -> PumpArrows.of(s?.kind, (f as? FollowState.Following)?.source?.kind) }) }
             .distinctUntilChanged()
 
-    val hub by lazy {
+    val hub: GlucoseHubImpl by lazy {
         GlucoseHubImpl(
             scope,
             dispatchers,
@@ -155,11 +157,11 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
             spec,
         )
     }
-    val pumpHub by lazy {
+    val pumpHub: PumpHubImpl by lazy {
         PumpHubImpl(scope, dispatchers, clock, combine(spec, source.data) { s, r -> s?.let { r.pumpGlucose(it, null) } }, log = { log("pump", it) })
     }
 
-    val follower by lazy {
+    val follower: FollowerModule by lazy {
         FollowerModule(
             network = network,
             nearby = null,
@@ -188,7 +190,7 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
 
             override suspend fun set(settings: LluSourceSettings) = source.update { it.copy(libreLinkUpPatient = settings.patient) }
         }
-    val libreLinkUp by lazy {
+    val libreLinkUp: LibreLinkUpSource by lazy {
         LibreLinkUpSource(
             lluConfig,
             LluAccount(data.secureStore, start.lluServer?.let { (s, h) -> LibreLinkUp(data.http, s, h) { h } } ?: LibreLinkUp(data.http), clock),
@@ -210,7 +212,7 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
             override suspend fun set(settings: NsSourceSettings) =
                 source.update { it.copy(nightscoutUrl = settings.url, nightscoutTreatments = settings.treatments) }
         }
-    val nightscout by lazy {
+    val nightscout: NightscoutSource by lazy {
         NightscoutSource(
             nightscoutConfig,
             NightscoutAccount(data.secureStore, data.http, clock, dispatchers.io, network::online),
@@ -234,7 +236,7 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
 
             override suspend fun set(account: String, samePerson: Boolean) = source.update { it.copy(dexcomShareAccount = account) }
         }
-    val dexcom by lazy {
+    val dexcom: DexcomShareSource by lazy {
         DexcomShareSource(
             dexcomConfig,
             DexcomShareAccount(data.secureStore, DexcomShare(data.http), clock) { log("dexcom", it) },
@@ -248,11 +250,11 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
         )
     }
 
-    val config =
+    val config: StateFlow<GraphConfig> =
         flow { emitAll(GraphSettings.config(settings.settings, pumpArrows)) }
             .keptReading("graph settings") { GraphConfig() }
             .stateIn(scope, SharingStarted.Eagerly, GraphConfig())
-    private val presenter =
+    private val presenter: ToastPresenter =
         ToastPresenter(
             pipe,
             words,
@@ -262,10 +264,10 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
             staleS = { hub.state.value.latest?.toPoint()?.staleS },
         )
     val treatments: TreatmentsRepository get() = data.treatments
-    private val recent = flow { emitAll(data.treatments.since(clock.now() - java.time.Duration.ofDays(2))) }.keptReading("treatments") { emptyList() }
+    private val recent: Flow<List<Treatment>> = flow { emitAll(data.treatments.since(clock.now() - java.time.Duration.ofDays(2))) }.keptReading("treatments") { emptyList() }
 
-    private val alarm = HostAlarm(scope, clock, planned = { pipe.send("plan", "at" to it) }) { alerts.tick() }
-    val alerts by lazy {
+    private val alarm: HostAlarm = HostAlarm(scope, clock, planned = { pipe.send("plan", "at" to it) }) { alerts.tick() }
+    val alerts: AlertRuntime by lazy {
         AlertRuntime(
             alertStore,
             recent,
@@ -347,8 +349,8 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
     var invite: app.mauri.sukrara.protocol.invite.Invite? = null
 
     /** The newest two days of treatments, as the card draws them. */
-    val shownTreatments get() = treatmentsNow.value
-    private val treatmentsNow = recent.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val shownTreatments: List<Treatment> get() = treatmentsNow.value
+    private val treatmentsNow: StateFlow<List<Treatment>> = recent.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     val unit: GlucoseUnit get() = config.value.unit
 
