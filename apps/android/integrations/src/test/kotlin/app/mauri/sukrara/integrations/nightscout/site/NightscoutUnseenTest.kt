@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.nightscout.site
 
 import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.integrations.nightscout.NsDocs
 import kotlinx.coroutines.runBlocking
@@ -86,6 +87,24 @@ class NightscoutUnseenTest {
         }
     }
 
+    /** Deleted on the site, and so here; then someone puts it back there. */
+    @Test
+    fun aDosePutBackOnTheSiteIsBackHere() =
+        world {
+            val dose = dose(8.0)
+            later()
+            val documents = old.treatments
+            old.delete(dose.id)
+            later()
+            assertEquals(null, here(dose.id))
+            old.treatments = documents
+            repeat(2) {
+                later()
+                assertEquals(8.0, here(dose.id)?.amount)
+                assertEquals(listOf(8.0), old.units(dose.id))
+            }
+        }
+
     @Test
     fun aSetChangeStays() =
         world {
@@ -130,6 +149,40 @@ class NightscoutUnseenTest {
             assertEquals(false, state.moved)
         }
 
+    /** Only what the site should have is asked for: a dose that wasn't sent yet, once, as it goes up. */
+    @Test
+    fun aNewDoseIsAskedForOnce() =
+        world {
+            dose(8.0)
+            assertEquals(1, old.asked)
+        }
+
+    /** The site is taken away while the phone asks it about a dose: nothing it said is stored. */
+    @Test
+    fun aSiteTakenAwayWhileItAnswersChangesNothing() =
+        world {
+            val dose = dose(8.0)
+            later()
+            old.delete(dose.id)
+            old.add(2.0, now)
+            old.onAsked = { runBlocking { disconnect() } }
+            later()
+            assertEquals(listOf(8.0), amounts())
+        }
+
+    /** The history is deleted while the phone asks, and the same site is read again: its dose is its own, there once. */
+    @Test
+    fun aHistoryDeletedWhileTheSiteAnswersStartsAnew() =
+        world {
+            val dose = dose(8.0)
+            later()
+            old.delete(dose.id)
+            old.add(2.0, now)
+            old.onAsked = { runBlocking { leavePerson(NightscoutWorld.FIRST) } }
+            repeat(3) { later() }
+            assertBoth(old, 2.0)
+        }
+
     /** A dose changed here while the phone reads the site: the person's version stays, and goes up. */
     @Test
     fun aDoseChangedWhileTheSiteAnswersKeepsThePersonsVersion() =
@@ -156,5 +209,45 @@ class NightscoutUnseenTest {
             later()
             later()
             assertBoth(old, 6.0)
+        }
+
+    /** What else is stored with a dose (who logged it, the pen's keys) stays when the site corrects it, or has it back. */
+    @Test
+    fun aCorrectedDoseKeepsWhatIsStoredWithIt() =
+        world {
+            val dose = treatment(8.0)
+            log.upsertIfNewer(TreatmentRecord(dose, creator = "follower", penJson = """{"pen":"a"}"""))
+            later()
+            val documents = old.treatments
+            old.correct(dose.id, "insulin" to 4)
+            later()
+            old.delete(dose.id)
+            later()
+            assertEquals(null, here(dose.id))
+            old.treatments = documents
+            later()
+            val stored = log.get(dose.id)!!
+            assertEquals(8.0, here(dose.id)?.amount)
+            assertEquals("follower" to """{"pen":"a"}""", stored.creator to stored.penJson)
+        }
+
+    /** The clock was set back since the dose was logged: what the site says of it is stored all the same. */
+    @Test
+    fun aDoseFromAheadOfTheClockIsCorrectedAndDeletedToo() =
+        world {
+            val corrected = dose(8.0)
+            val deleted = dose(5.0)
+            val loop = old.add(2.0, now)
+            later()
+            clock.advance(Duration.ofHours(-1))
+            for (d in listOf(corrected, deleted)) old.correct(d.id, "created_at" to NsDocs.isoUtc(now.minusSeconds(600)))
+            old.correct(corrected.id, "insulin" to 4)
+            old.correct(loop, "insulin" to 2.5, "created_at" to NsDocs.isoUtc(now.minusSeconds(600)))
+            later()
+            assertBoth(old, 2.5, 4.0, 5.0)
+            old.delete(deleted.id)
+            old.delete(loop)
+            later()
+            assertBoth(old, 4.0)
         }
 }

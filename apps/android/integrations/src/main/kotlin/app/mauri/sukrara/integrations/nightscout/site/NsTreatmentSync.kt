@@ -55,6 +55,7 @@ data class SyncPlan(
 object NsTreatmentSync {
     private val LONG_NOTE = Regex("""^Long-acting insulin ([0-9]+(?:\.[0-9]+)?) U(?: · (.*))?$""")
     private val NOTE_EVENTS = setOf("Note", "Announcement")
+    private val FIELDS = listOf("insulin", "carbs", "note")
 
     /** The Sukrara id of a site document's entry ([field] insulin | carbs | note): reading it again never copies it. */
     fun pulledId(
@@ -93,6 +94,37 @@ object NsTreatmentSync {
         doc.number("carbs")?.takeIf { it > 0 }?.let { g -> out += SyncEntry(id("carbs"), TreatmentKind.Carbs, g, at, notes) }
         if (out.isEmpty() && event in NOTE_EVENTS && notes.isNotEmpty()) out += SyncEntry(id("note"), TreatmentKind.Note, 0.0, at, notes)
         return if (ownId != null) out.take(1) else out
+    }
+
+    /** What [site]'s documents say of this phone's own entries [ids], by those ids; a set change too, which no other app's stands for. */
+    fun own(
+        site: List<JsonObject>,
+        ids: Set<String>,
+    ): Map<String, SyncEntry> {
+        val out = LinkedHashMap<String, SyncEntry>()
+        for (doc in site) {
+            if (doc.bool("isValid") == false) continue
+            val id = doc.text("identifier")?.takeIf { it in ids } ?: continue
+            (entriesOf(doc, ownId = id).firstOrNull() ?: setChange(doc, id))?.let { out[id] = it }
+        }
+        return out
+    }
+
+    private fun setChange(
+        doc: JsonObject,
+        id: String,
+    ): SyncEntry? {
+        if (doc.text("eventType") != "Site Change") return null
+        return SyncEntry(id, TreatmentKind.SiteChange, 0.0, doc.time() ?: return null, doc.text("notes").orEmpty())
+    }
+
+    /**
+     * Every id an entry of [doc] could have here, whether it still stands for it: this phone's own by its identifier, another app's by
+     * field.
+     */
+    fun names(doc: JsonObject): List<String> {
+        val key = doc.text("identifier") ?: doc.text("_id") ?: return emptyList()
+        return listOf(key) + FIELDS.map { pulledId(key, it) }
     }
 
     fun plan(
@@ -157,7 +189,7 @@ object NsTreatmentSync {
         )
     }
 
-    private fun same(
+    fun same(
         l: Treatment,
         e: SyncEntry,
     ) = l.kind == e.kind && abs(l.amount - e.amount) < 1e-6 && l.at.epochSecond == e.at.epochSecond && l.note == e.note

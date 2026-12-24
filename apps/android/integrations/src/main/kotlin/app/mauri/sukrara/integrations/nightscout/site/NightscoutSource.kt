@@ -37,7 +37,7 @@ import app.mauri.sukrara.integrations.nightscout.NsClient
 import app.mauri.sukrara.integrations.nightscout.NsConfig
 import app.mauri.sukrara.integrations.nightscout.NsDocs
 import app.mauri.sukrara.integrations.nightscout.Outcome
-import app.mauri.sukrara.integrations.nightscout.site.NsTreatmentSync.text
+import app.mauri.sukrara.integrations.nightscout.site.NsSourceState.Companion.after
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.ProducerScope
@@ -60,7 +60,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -99,74 +98,6 @@ interface NetworkState {
 
                 override val back: Flow<Unit> = kotlinx.coroutines.flow.emptyFlow()
             }
-    }
-}
-
-/**
- * The person's site answers at [to] now ([NightscoutSource.moves]): kept until the pump's rows of the addresses before
- * ([from]; empty = nobody said whose the site is, so none follow) are under it too (#324).
- */
-@Serializable
-data class SiteMove(
-    val from: List<String>,
-    val to: String,
-)
-
-/** What the source remembers (typed state file `nightscout-source`): this install's name there and the treatment ledger. */
-@Serializable
-data class NsSourceState(
-    /** The site the ledger is about (its root); another site starts a new one. */
-    val site: String = "",
-    /** This install's name on the site (`Sukrara-<6 hex>`): its treatments go up with it. */
-    val device: String = "",
-    val ledger: NsSyncLedger = NsSyncLedger(),
-    /** The site refused a treatment write: the token can only read, Sukrara's treatments stay on the phone. */
-    val readOnly: Boolean = false,
-    /**
-     * The automatic fill's memory (#299): the site it is about, settled days, the person's *Stop*, its back-off, and how
-     * far the read-back of everything (the first one, or the person's *Bring back your history*) has got.
-     */
-    val fill: FillMemory = FillMemory(),
-    /** The sensor the site last said started (its *Sensor Start* / *Sensor Change*); empty = none known. */
-    val sensorId: String = "",
-    val sensorStartS: Long = 0,
-    /** When the sensor events were last asked for (epoch s). */
-    val sensorCheckedS: Long = 0,
-    /** The person's site moved here ([NightscoutSource.moves]): its first read deletes nothing on this phone. */
-    val moved: Boolean = false,
-    /** A move not finished yet, null = none. */
-    val move: SiteMove? = null,
-    /** Entries of the address before that the site doesn't have: they stay here, neither sent nor deleted. */
-    val kept: Set<String> = emptySet(),
-) {
-    val sensorLife: NsSensor? get() =
-        if (sensorId.isNotEmpty() &&
-            sensorStartS > 0
-        ) {
-            NsSensor(sensorId, Instant.ofEpochSecond(sensorStartS))
-        } else {
-            null
-        }
-
-    /** Logged on this phone, not taken from a site. */
-    fun isOwn(id: String): Boolean = id !in ledger.pulled && id !in kept
-
-    /**
-     * This phone's entries the site should have as they are and [site] doesn't show: deleted there, or given a time outside the
-     * read. The source asks for each by its identifier, so that only a deleted one is deleted here.
-     */
-    fun unseen(
-        site: List<JsonObject>,
-        log: Collection<Treatment>,
-        day: ClosedRange<Instant>,
-    ): List<String> {
-        val there = site.mapNotNullTo(HashSet()) { it.text("identifier") }
-        return log
-            .filter { t ->
-                t.at in day && !t.deleted && t.id !in there && isOwn(t.id) &&
-                    (ledger.pushed[t.id] ?: Long.MIN_VALUE) >= t.modifiedAt.toEpochMilli()
-            }.map { it.id }
-            .sorted()
     }
 }
 
@@ -523,9 +454,9 @@ class NightscoutSource(
     }
 
     /**
-     * The person's site at [from] answers at [to] from the next change of the address on: what came from it stays the site's,
-     * what was logged here goes up to it again (by its identifier: no copies), and everything it has is read back once. The
-     * [pump]'s rows follow when the person said it is the same person's. One write, before the address changes: cut short
+     * The person's site at [from] answers at [to] from the next change of the address on: this log goes on there, everything it
+     * has is read back once, and its first read settles what is known of each entry ([NsSourceState.arrive]). The [pump]'s
+     * rows follow when the person said it is the same person's. One write, before the address changes: cut short
      * between the two, the site before is still read, and nothing is lost or left behind.
      */
     suspend fun moves(
@@ -846,7 +777,6 @@ class NightscoutSource(
                 it.copy(
                     site = root,
                     device = device,
-                    ledger = it.ledger.copy(pushed = emptyMap()),
                     readOnly = false,
                     fill = FillMemory(),
                     sensorCheckedS = 0,
@@ -967,85 +897,123 @@ class NightscoutSource(
         return HistoryImport.pairs(others, entries).keys.mapTo(HashSet()) { it.treatment.id }
     }
 
+    /** The log of the last month as the site's treatments are compared with it: imported history and a left link's never go up. */
+    private suspend fun entries(now: Instant): Map<String, TreatmentRecord> =
+        treatments.changedSince(now.minus(LEDGER_KEEP)).filterNot { it.fromLink || it.imported }.associateBy { it.treatment.id }
+
+    /** What a round leaves to do on the site. */
+    private class Sending(
+        val push: List<Treatment>,
+        val remove: List<String>,
+        /** Deleted on the site, and now here: no longer an entry it has. */
+        val gone: List<String>,
+        val readOnly: Boolean,
+    )
+
+    /**
+     * The site's treatments of the last 24 hours ([docs]) against this phone's log. The log and what is remembered of the site are
+     * two stores, and Android can end the app between any two steps: each goes only by what an earlier one has stored.
+     */
     private suspend fun syncTreatments(
         client: NsClient,
         st: NsSourceState,
         now: Instant,
         docs: List<JsonObject>,
     ) {
-        val from = now.minus(SYNC_WINDOW)
-        val to = now.plus(AHEAD)
+        val day = now.minus(SYNC_WINDOW)..now.plus(AHEAD)
         // a full read only: a capped answer could make an entry look deleted there
         if (docs.size >= TREATMENTS_MAX) return
-        // imported history never goes up: the site may have it already, and a second copy would count twice
-        val local =
-            treatments.changedSince(from.minus(LOCAL_SLACK)).filterNot { it.fromLink || it.imported }.map { it.treatment }.filter {
-                it.id !in st.kept
-            }
         // what the day doesn't show isn't deleted for that: its time may be another day's now. No answer: nothing is known
         val site = docs.toMutableList()
-        for (id in st.unseen(docs, local, from..to)) {
+        for (id in store.data.first().unseen(docs, entries(now).values.map { it.treatment }, day)) {
             site += client.treatmentsById(id).first ?: return
         }
-        val full = NsTreatmentSync.plan(from, to, site, local, st.ledger, st.device)
-        // a site that moved without its earlier entries: they aren't deleted there, it never had them
-        val kept = if (st.moved) full.delete.toSet() else emptySet()
-        val plan = full.copy(delete = full.delete - kept)
-        if (st.moved) {
-            store.update { it.copy(moved = false, kept = it.kept + kept, ledger = it.ledger.copy(pulled = it.ledger.pulled - kept)) }
+        val sending = storing.withLock { settle(st.site, now, day, site) } ?: return
+        val sent = HashMap<String, Long>()
+        val removed = ArrayList(sending.gone)
+        val refused = !sending.readOnly && send(client, st.device, sending, sent, removed)
+        if (sent.isEmpty() && removed.isEmpty() && !refused) return
+        store.update {
+            if (it.site != st.site) return@update it
+            it.copy(ledger = it.ledger.copy(pushed = it.ledger.pushed - removed.toSet() + sent), readOnly = it.readOnly || refused)
         }
-        if (plan.empty) return
-        var ledger = st.ledger.copy(pulled = st.ledger.pulled - kept)
-        var readOnly = st.readOnly
-        val stamp = clock.now()
-        val own = local.filter { it.id !in st.ledger.pulled }.mapTo(HashSet()) { it.id }
-        val here = alreadyHere(plan.upsert.filter { e -> e.id !in own && local.none { it.id == e.id } }, from, to)
-        storing.withLock {
-            // another site, or nobody's, by now: these may be another person's
-            if (!reads(st.site)) return
-            for (e in plan.upsert) {
-                if (e.id in here) continue
-                val pulled = e.id !in own
-                val stored =
-                    Treatment(e.id, e.kind, e.amount, e.at, e.note, modifiedAt = stamp, deleted = false, origin = TreatmentOrigin.Phone)
-                treatments.upsertIfNewer(TreatmentRecord(stored, via = if (pulled) TreatmentRecord.FROM_NIGHTSCOUT else null))
-                ledger =
-                    if (pulled) {
-                        ledger.copy(pulled = ledger.pulled + e.id)
-                    } else {
-                        ledger.copy(pushed = ledger.pushed + (e.id to stamp.toEpochMilli()))
-                    }
-            }
-            for (id in plan.delete) {
-                val rec = treatments.get(id) ?: continue
-                treatments.upsertIfNewer(rec.copy(treatment = rec.treatment.copy(deleted = true, modifiedAt = stamp)))
-                ledger = ledger.copy(pushed = ledger.pushed - id)
-            }
-        }
-        if (!readOnly) {
-            val zone = clock.zone
-            for (id in plan.push) {
-                val t = local.firstOrNull { it.id == id } ?: continue
-                when (val o = client.upsertTreatment(NsDocs.treatment(t, st.device, zone))) {
-                    is Outcome.Ok -> ledger = ledger.copy(pushed = ledger.pushed + (id to t.modifiedAt.toEpochMilli()))
-                    is Outcome.AuthFailed -> readOnly = true
-                    else -> log("nightscout source: treatment not sent (${o.javaClass.simpleName})")
-                }
-                if (readOnly) break
-            }
-            for (id in plan.remove) {
-                if (readOnly) break
-                when (client.deleteTreatment(id)) {
-                    is Outcome.Ok -> ledger = ledger.copy(pushed = ledger.pushed - id)
-                    is Outcome.AuthFailed -> readOnly = true
-                    else -> Unit
-                }
+    }
+
+    /**
+     * What [site], the documents read at [root], changes here, stored in this order: the entries that are back, all that is
+     * remembered (from then on [root] has been read), the site's changes. null = another site, or nobody's, by now: these may be
+     * another person's.
+     */
+    private suspend fun settle(
+        root: String,
+        now: Instant,
+        day: ClosedRange<Instant>,
+        site: List<JsonObject>,
+    ): Sending? {
+        val before = store.data.first()
+        if (!reads(root) || before.site != root) return null
+        val records = entries(now)
+        val log = records.mapValuesTo(LinkedHashMap()) { it.value.treatment }
+        val at = clock.now()
+        var state = before.knowing(log.values)
+        if (state.moved) {
+            val (arrived, back) = state.arrive(site, log.values, day)
+            state = arrived
+            for (t in back) {
+                log[t.id] = t.copy(deleted = false, modifiedAt = t.after(at))
+                treatments.upsertIfNewer(records.getValue(t.id).copy(treatment = log.getValue(t.id)))
             }
         }
-        // the ledger keeps what can still be in a window read
-        val keep = treatments.changedSince(now.minus(LEDGER_KEEP)).mapTo(HashSet()) { it.treatment.id }
-        ledger = NsSyncLedger(ledger.pulled.filterTo(HashSet()) { it in keep }, ledger.pushed.filterKeys { it in keep })
-        store.update { if (it.site == st.site) it.copy(ledger = ledger, readOnly = readOnly) else it }
+        val all = state.plan(site, log.values, day)
+        val here = alreadyHere(all.upsert.filter { it.id !in log }, day.start, day.endInclusive)
+        val plan = all.copy(upsert = all.upsert.filter { it.id !in here })
+        val (applied, changed) = state.applied(plan, log, at)
+        changed.forEach { log[it.id] = it }
+        state = applied.saw(site, log, day)
+        store.update {
+            it.copy(
+                moved = state.moved,
+                kept = state.kept,
+                ledger = state.ledger,
+                documents = state.documents,
+                deletions = state.deletions,
+                past = state.past,
+            )
+        }
+        val gone = ArrayList<String>()
+        for (t in changed) {
+            val had = records[t.id] ?: TreatmentRecord(t)
+            // a version of the site's is no longer the watch's to take back, nor the pump's
+            val via = if (t.deleted) had.via else TreatmentRecord.FROM_NIGHTSCOUT.takeIf { !state.isOwn(t.id) }
+            // refused: the person changed it in this moment, and theirs stays
+            if (treatments.upsertIfNewer(had.copy(treatment = t, via = via)) && t.deleted) gone += t.id
+        }
+        return Sending(plan.push.map(log::getValue), plan.remove, gone, state.readOnly)
+    }
+
+    /** What goes to the site: what it took is in [sent] and [removed]. true = the token can only read. */
+    private fun send(
+        client: NsClient,
+        device: String,
+        sending: Sending,
+        sent: MutableMap<String, Long>,
+        removed: MutableList<String>,
+    ): Boolean {
+        for (t in sending.push) {
+            when (val o = client.upsertTreatment(NsDocs.treatment(t, device, clock.zone))) {
+                is Outcome.Ok -> sent[t.id] = t.modifiedAt.toEpochMilli()
+                is Outcome.AuthFailed -> return true
+                else -> log("nightscout source: treatment not sent (${o.javaClass.simpleName})")
+            }
+        }
+        for (id in sending.remove) {
+            when (client.deleteTreatment(id)) {
+                is Outcome.Ok -> removed += id
+                is Outcome.AuthFailed -> return true
+                else -> Unit
+            }
+        }
+        return false
     }
 
     /** Settings › Source's *Treatments both ways* turned back on, or a new token: writes are tried again. */
@@ -1085,7 +1053,6 @@ class NightscoutSource(
         /** The treatments window both ways. */
         val SYNC_WINDOW: Duration = Duration.ofHours(24)
         private val AHEAD: Duration = Duration.ofMinutes(10)
-        private val LOCAL_SLACK: Duration = Duration.ofDays(7)
         private val LEDGER_KEEP: Duration = Duration.ofDays(31)
 
         /** How often the site's sensor events are asked for (a new sensor shows within this). */

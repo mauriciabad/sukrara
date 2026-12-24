@@ -76,8 +76,15 @@ internal class FakeSite {
     /** What it is told is done, and its answer never arrives. */
     var losesAnswers = false
 
+    /** How often the phone changed something on it. */
+    var changes = 0
+
     /** Called once, while the phone reads the day's treatments. */
     var onRead: (() -> Unit)? = null
+
+    /** Called once, while the phone asks for an entry by its identifier; and how often it did. */
+    var onAsked: (() -> Unit)? = null
+    var asked = 0
 
     fun objectId(at: Instant = clock()): String = "%08x%016x".format(at.epochSecond, made.incrementAndGet())
 
@@ -131,6 +138,10 @@ internal class FakeSite {
                 .take(q("count")!!.toInt())
         val answer = JsonArray(found).toString()
         if (identifier == null && event == null) onRead?.also { onRead = null }?.invoke()
+        if (identifier != null) {
+            asked++
+            onAsked?.also { onAsked = null }?.invoke()
+        }
         return answer
     }
 
@@ -139,6 +150,7 @@ internal class FakeSite {
         what: () -> Unit,
     ): Response {
         end.step()
+        changes++
         what()
         if (losesAnswers) throw IOException("no answer")
         return reply(r, "[]")
@@ -178,12 +190,13 @@ internal class FakeSite {
         treatments = treatments.filterNot { it.isOf(id) }
     }
 
-    /** Another app's insulin on the site, given at [at] and sent then; its document's id. */
+    /** Another app's insulin on the site, given at [at], which gets there at [arrived]; its document's id. */
     fun add(
         units: Double,
         at: Instant,
+        arrived: Instant = at,
     ): String {
-        val id = objectId(at)
+        val id = objectId(arrived)
         treatments +=
             JsonObject(
                 mapOf("_id" to id, "eventType" to "Correction Bolus", "enteredBy" to "AndroidAPS", "created_at" to NsDocs.isoUtc(at))
@@ -360,6 +373,16 @@ internal class NightscoutWorld(
         open()
         scope.runCurrent()
     }
+
+    /** The history is deleted while the site answers: another person's glucose from now on ([url] empty = no site yet). */
+    suspend fun leavePerson(url: String) {
+        config.set(NsSourceSettings(url = url))
+        source.leavePerson()
+        log.deleteAll()
+    }
+
+    /** The source is taken away, and nothing else is changed. */
+    suspend fun disconnect() = config.set(NsSourceSettings())
 
     /** The app closed, or ended, and started again. */
     fun reopened() {

@@ -1375,29 +1375,32 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   setup's Connect; not for a saved address that never answered): *Is it the same person?*
   → *Same Person* (the readings, the log and the pump's rows go on under the new address, joined with what this Mac already
   had of it; what came from a site stays that site's and nothing the site already has goes up again, in any order of the
-  two answers: `NightscoutState.move`). Its first answer settles each entry of the last 24 h, there and here (#356,
-  `NightscoutState.arrive`), whether it is the same site, a copy, a new site or by mistake another person's. What the person did
-  on this Mac goes there: entries it lacks, a newer version, a deletion. What someone did on a site counts on that site: its
-  correction stays and comes here; a dose that another site deleted is back when this one has it, or has nothing of that
-  one. Only a deletion known to be the person's goes to the new address: one from before Sukrara remembered whose it was (up
-  to 0.23.0) counts as a site's. An entry it lacks counts as deleted there only when that is certain: the site says so, or it
-  lies between two entries of this Mac's that are there as the same documents (`_id`) and it reached the site within 2 min of
-  its time; at an address this Mac read before, only an entry it saw there then. In doubt it stays here and goes up: one too
-  many can be seen and deleted. So the last dose, deleted there before this Mac read it, comes back. Another app's entries that
-  the site lacks stay on this Mac; one that this app sent to both sites counts once. An entry changed on both sides: this Mac's
-  change goes up, as without a move. Until the new address answers, nothing changes) / *Someone Else* (the earlier
+  two answers: `NightscoutState.move`; what its first answer settles: below) / *Someone Else* (the earlier
   site's readings and log stay in its own folder on this Mac, and are there when it is read again) / *Cancel* (also Return and Escape: the
   fields go back to the site that is read). *Same Person* on
   a disk that refuses the move: the new address starts its own history and the earlier one is listed in *Also saved on this
   Mac*.
   Android, once the new site answered and while there is a history to lose: *Is this your site too?* → *It's mine* / *Is it
   the same person?* → *Same person* (the history stays, the pump's rows go on under the new address (`PumpStore.move`, #324): the move is noted before the address changes and
-  tried at every read until it is done (`NightscoutSource.moves`), so a full phone or the app ending on the way leaves none behind; what was logged here goes up to the new address; its first read
-  deletes nothing here), or *Someone else* → *Delete the earlier history?* (what goes, *Export CSV first*) → deleted
+  tried at every read until it is done (`NightscoutSource.moves`), so a full phone or the app ending on the way leaves none behind; what
+  its first answer settles: below), or *Someone else* → *Delete the earlier history?* (what goes, *Export CSV first*) → deleted
   before the new site is read. The new token is saved with the site it is for, beside the old one until the new address is
   saved (`NightscoutAccount`), so each address is only ever read with its own token, also when the app ends in between
   (#323); over your own site the glucose becomes someone else's, so it is never shared as yours. *Cancel*
   keeps the site read. A site still answering when it is changed never reaches the next one's history.
+  **What the first answer after *Same Person* settles** (both apps, #356; Mac `NightscoutState.arrive`, Android
+  `NsSourceState.arrive`): each entry of the last 24 h, there and here, whether it is the same site, a copy, a new site or by
+  mistake another person's. What the person did on this device goes there: entries it lacks, a newer version, a deletion. What
+  someone did on a site counts on that site: its correction stays and comes here; a dose that another site deleted is back when
+  this one has it, or has nothing of that one. Only a deletion known to be the person's goes to the new address: one from
+  before Sukrara remembered whose it was counts as a site's. An entry it lacks counts as deleted there only when that is
+  certain: the site says so, or it lies between two entries of this device's that are there as the same documents (`_id`) and
+  it reached the site within 2 min of its time; at an address this device read before, only an entry it saw there then. In doubt
+  it stays here and goes up: one too many can be seen and deleted. So the last dose, deleted there before this device read it,
+  comes back; one deleted here before it was ever sent doesn't. Another app's entries that the site lacks stay here; one that
+  this app sent to both sites counts once. An entry changed on both sides: this device's change goes up, as without a move. Until
+  the new address answers, nothing changes. Android remembers what a read will change before it changes it, so the app ending at
+  any moment loses and doubles nothing.
 
 **States and exits**: Source → *Nightscout* → *Continue* → Connect. Connect: typing → *Connect* → connecting (Back
 leaves, nothing saved) → refused / not https / not a Nightscout / no answer / no internet (the reason; fix and
