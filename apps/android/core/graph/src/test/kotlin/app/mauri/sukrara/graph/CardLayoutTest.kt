@@ -641,7 +641,8 @@ class CardLayoutTest {
             "arrows" to st.arrows.key,
             "face" to "${st.value || (st.graph != null && chart == null && r.layouts.any { it.part == CardPart.ALL })}",
             "value" to "${st.value}",
-            "graph" to "${st.graph != null}",
+            // a chart without treatments (the song's cover) has its own answers for what the treatments decide
+            "graph" to (if (st.graph?.treatments == false) "bare" else "${st.graph != null}"),
             "labels" to "${st.graph?.axisLabels ?: "-"}",
             "side" to "${st.graph?.side ?: "-"}",
             "hours" to "${st.graph?.windowS?.div(3600) ?: "-"}",
