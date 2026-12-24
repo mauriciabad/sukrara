@@ -919,6 +919,13 @@ dump("sites.json", {
         {"input": "http://192.168.1.20:1337", "root": "http://192.168.1.20:1337", "token": None, "problem": "https"},
         {"input": "http://127.0.0.1:1337", "root": "http://127.0.0.1:1337", "token": None, "problem": None},
         {"input": "http://localhost:1337/", "root": "http://localhost:1337", "token": None, "problem": None},
+        # names that only look like this device
+        {"input": "http://127.example.org", "root": "http://127.example.org", "token": None, "problem": "https"},
+        {"input": "http://127.0.0.1.example.org", "root": "http://127.0.0.1.example.org", "token": None,
+         "problem": "https"},
+        {"input": "http://localhost.example.org", "root": "http://localhost.example.org", "token": None,
+         "problem": "https"},
+        {"input": "https://127.example.org", "root": "https://127.example.org", "token": None, "problem": None},
         {"input": "https://user:pass@ns.example.org", "root": "https://user:pass@ns.example.org", "token": None,
          "problem": "url"},
         {"input": "ftp://ns.example.org", "root": "ftp://ns.example.org", "token": None, "problem": "url"},
