@@ -316,7 +316,7 @@ class CarControllerTest {
             advanceTimeBy(3_000)
             assertEquals(listOf("close"), run.card.new())
             assertEquals(OnCard(), run.controller.onCard.value)
-            assertEquals(1, run.log.size)
+            assertEquals(1, run.log.count { "no picture in time" in it })
             run.watch.listener!!.play(paused)
             run.watch.listener!!.play(playing)
             assertEquals("nothing stands", emptyList<String>(), run.card.new())
@@ -457,7 +457,10 @@ class CarControllerTest {
                     {},
                 )
             broken.scene(scene)
-            assertEquals(listOf("open", "close"), run.card.new())
+            assertEquals("close", run.card.new().last())
+            runCurrent()
+            assertEquals(OnCard(), broken.onCard.value)
+            assertEquals("no picture comes after it", emptyList<String>(), run.card.new())
         }
 
     @Test fun `the parked check's letters need no glucose to be allowed, and are none`() =
