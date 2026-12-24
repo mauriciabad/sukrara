@@ -627,7 +627,8 @@ Out of range it says the first of these that holds:
 2. this device's *Mute* or *Mute all*: its time left;
 3. a high is falling back into range (`muteFallingHigh`): the whole minutes the fall still needs to `high.mgdl` at that
    slope, counted from the newest reading. **Never *Take insulin***: when that time is over and no reading has come, there is
-   no pill;
+   no pill. A fall is known by fresh readings alone: 2 min 31 s after the last one it is over and 4 holds, by a timer, also on a
+   follower that mirrors the wearer's alerts;
 4. otherwise what to do: *Eat carbs* or *Take insulin*. Also while the alert only waits (before the first one, between two
    repeats, *Remind less*) or was swiped away, and once *Alert me anyway* lifted the quiet.
 

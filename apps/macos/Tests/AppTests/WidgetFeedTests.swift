@@ -2,11 +2,13 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
-import SukraraApp
+import SukraraAlerts
 import SukraraCore
 import SukraraGraph
 import SukraraTesting
 import Testing
+
+@testable import SukraraApp
 
 struct WidgetFeedTests {
     let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -94,6 +96,38 @@ struct WidgetFeedTests {
             read(22, CardAlerts(status: .paused(.high, until: end)))
         }
         #expect(reloads == 8)
+    }
+
+    /// #388: a Mac that mirrors the wearer's alerts loses the connection in the middle of a fall. The minutes end with the readings, in
+    /// the panel and in the widget, with no reading and nothing else to wake it.
+    @Test func aFallsMinutesEndWithTheReadingsOnAMirroringMac() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(
+            path: "sukrara-widget-\(UUID().uuidString)/glucose.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let clock = FakeClock(start)
+        let alerts = AlertController(
+            settings: AlertSettings(), clock: clock, store: MemoryAlertStore(), notifier: RecordingNotifier(),
+            wake: RecordingWake())
+        alerts.setMirroring(true)
+        let plan = LaunchPlan(mode: .test, services: .none, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(
+            plan: plan, clock: clock, alerts: alerts, widget: WidgetFeed(file: file, clock: clock, reload: { _ in }))
+        func widget() throws -> AlertStatus? { WidgetSnapshot.decode(try Data(contentsOf: file))?.data.alerts.status }
+
+        let falling = [240, 236, 232, 228, 224].enumerated().map { i, v in
+            Reading(t: start.addingTimeInterval(Double(i - 4) * 60), mgdl: v)
+        }
+        clock.advance(by: 150)
+        model.apply(readings: falling)
+        model.feedWidget()
+        let end = AlertStatus.paused(.high, until: start.timeIntervalSince1970 + 11 * 60)
+        #expect(model.cardAlerts.status == end)
+        #expect(try widget() == end)
+        // a second later the last reading is too old for a trend: the model wakes by itself
+        clock.advance(by: 1)
+        for _ in 0..<500 where model.cardAlerts.status == end { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.cardAlerts.status == .needed(.high))
+        #expect(try widget() == .needed(.high))
     }
 
     @Test func feedWritesTheSnapshotAndCountsReloads() throws {

@@ -330,7 +330,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   insulin*, which would ask for a second dose while the first one works; pressing it opens the same way out (on a phone
   that mirrors the wearer's alerts only the line: the wearer's phone decides). A rising low says *Eat carbs* on Android,
   the minutes it still needs on a Mac with its own rules (SPEC §2 "The pill under the value"). Out: **Alert me anyway** (this device, the rest of the episode), the move stalling or the readings
-  stopping (the alert at once if one came due), back in range, or the switch off.
+  stopping for 2.5 min, the pill's minutes with them, in the panel, the app and the widgets (the alert at once if one came due), back in range, or the switch off.
 - Headlines (never "glucose": the owner, 2026-11-14, "it's obvious it's glucose"): "Very low", "Low", "High", "Very high",
   "Extremely high", "Falling fast", "Rising fast", "No data" (es "Muy baja", "Baja", "Alta", "Muy alta", "Extremadamente alta",
   "Bajada rápida", "Subida rápida", "Sin datos"); mute lines name the side short: "Lows muted · 12 min left", "Lows: remind every

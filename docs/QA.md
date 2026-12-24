@@ -460,7 +460,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       200 with nothing logged: the card, the widget, the lock screen, the notification's card and the watch say *8m left* (or so) with
       the bell, never *Take insulin*, and count down. Pressed: *Highs muted while falling back into range* with **Alert me anyway**; on
       a phone that follows and mirrors the wearer's alerts the line alone, not *You muted them on this phone*. That phone without
-      a connection: *Take insulin* again 2.5 min after the last reading, as on the wearer's.
+      a connection: *Take insulin* again 2.5 min after the last reading, as on the wearer's; a Mac that mirrors them too, in the
+      panel and in the widget.
 - [ ] Emulator: `SYNTHETIC --ei cycle 135` (45 mg/dL now) and `--ei cycle 45` (215 mg/dL): real alerts through the
       rules; notification text, channel, sound, repeat.
 - [ ] Grouping (Android 16 / 17 emulators, chip on and off): `SYNTHETIC --ez on true --ei warmupMin 10` + `ALERTS --es
