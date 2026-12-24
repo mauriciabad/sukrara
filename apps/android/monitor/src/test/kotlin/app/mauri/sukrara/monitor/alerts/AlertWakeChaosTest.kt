@@ -64,7 +64,7 @@ class AlertWakeChaosTest {
         val rings: Int,
         val lost: List<Rang>,
         val more: List<Rang>,
-        /** More too, but in the second of a ring of the same place: the plan's repeat, and in it what has just come says another kind. */
+        /** More too, but planned for the very second in which something came that would have ended or changed it: a plan's known limit. */
         val tied: Int,
         val looks: Int,
         val crashes: Int,
@@ -85,10 +85,10 @@ class AlertWakeChaosTest {
                     val sc = day(seed, clock)
                     lateinit var awake: Awake
                     lateinit var asleep: Asleep
-                    AlertScenarios.run(sc) { s, t0 -> Awake(s, t0).also { awake = it } }
                     AlertScenarios.run(sc) { s, t0 -> Asleep(s, t0, chaos(seed)).also { asleep = it } }
-                    awake.ends((sc.end + 1) * 60L - 1)
                     asleep.ends((sc.end + 1) * 60L)
+                    AlertScenarios.run(sc) { s, t0 -> Awake(s, t0, asleep.forNothing).also { awake = it } }
+                    awake.ends((sc.end + 1) * 60L - 1)
                     val a = awake.rang.toMutableList()
                     val b = asleep.rang().toMutableList()
                     // two that wait for each other can need more than the rest of the second
@@ -100,8 +100,10 @@ class AlertWakeChaosTest {
                         a -= x
                         b -= y
                     }
-                    val tied = b.filter { x -> awake.rang.any { place(it) == place(x) && x.s - it.s in -2..2 } }
+                    val tied = b.filter { x -> asleep.two && (x.s in asleep.came || x.s - 1 in asleep.came) }
                     b -= tied.toSet()
+                    // after a crash the ring that is late and the next repeat can be one: heard all the same
+                    if (asleep.crashes > 0) a.removeAll { x -> asleep.rang().any { place(it) == place(x) && it.s in x.s..x.s + slack } }
                     seed to Count(awake.rang.size, a, b, tied.size, asleep.count, asleep.crashes, around(sc, (a + b).minOfOrNull { it.s }, awake.rang, asleep.rang()))
                 }.toList()
         println(

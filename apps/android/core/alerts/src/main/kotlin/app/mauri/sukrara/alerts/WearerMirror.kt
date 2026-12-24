@@ -243,7 +243,7 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
         return f
     }
 
-    private companion object {
+    companion object {
         /**
          * Remind less counts from one alert's arrival here to the next one's, and the first may have been longer on its way: the
          * repeat that is due isn't left for the one after it. The wearer's repeats are whole minutes apart (#385).

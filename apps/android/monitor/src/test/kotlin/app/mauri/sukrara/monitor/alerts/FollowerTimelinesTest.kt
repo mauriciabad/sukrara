@@ -205,7 +205,9 @@ class FollowerTimelinesTest {
     private companion object {
         const val OFF_AT_NIGHT = "No data off at night on this phone: the app starts again in the night"
         const val NIGHT_BEGINS = "No data only at night on this phone: the night begins with the readings gone"
-        val AT_FAULT = setOf("STAYS: $OFF_AT_NIGHT", "RESTARTS: $OFF_AT_NIGHT", "ALARM_ONLY: $OFF_AT_NIGHT") + Life.entries.map { "$it: $NIGHT_BEGINS" }
+
+        // the others start anew for the wearer's own No data of that second, and look at everything
+        val AT_FAULT = setOf("STAYS: $OFF_AT_NIGHT", "RESTARTS: $OFF_AT_NIGHT", "ALARM_ONLY: $OFF_AT_NIGHT", "STAYS: $NIGHT_BEGINS")
 
         const val NO_DATA = "No glucose data"
         const val LATE_S = 15 * 60L + 1

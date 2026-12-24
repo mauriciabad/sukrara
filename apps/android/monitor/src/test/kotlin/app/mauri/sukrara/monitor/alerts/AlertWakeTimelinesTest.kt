@@ -46,7 +46,10 @@ class AlertWakeTimelinesTest {
     class Awake(
         settings: AlertSettings,
         private val t0: Long,
+        /** It looks then too (s from [t0]), for nothing: what the rules decide hangs on when they look (an episode's hold). */
+        looks: List<Long> = emptyList(),
     ) : ScenarioDevice {
+        private val looks = ArrayDeque(looks.sorted())
         private val clock = FakeClock(Instant.ofEpochSecond(t0))
         private val rig = AlertRig(clock)
         val rang = mutableListOf<Rang>()
@@ -72,10 +75,13 @@ class AlertWakeTimelinesTest {
         private suspend fun at(t: Long, elapsed: Long, too: Boolean = false) {
             val offset = clock.now().epochSecond - (rig.elapsed ?: t0)
             while (true) {
-                val due = rig.alarm.at?.minus(offset)?.takeIf { if (too) it <= elapsed else it < elapsed } ?: break
+                val alarm = rig.alarm.at?.minus(offset)?.takeIf { if (too) it <= elapsed else it < elapsed }
+                val look = looks.firstOrNull()?.plus(t0)?.takeIf { it < elapsed }
+                val due = listOfNotNull(alarm, look).minOrNull() ?: break
+                if (due == look) looks.removeFirst()
                 rig.elapsed = maxOf(due, rig.elapsed ?: t0)
                 clock.instant = Instant.ofEpochSecond(rig.elapsed!! + offset)
-                rig.alarm.at = null
+                if (due == alarm) rig.alarm.at = null
                 runtime.tick()
             }
             clock.instant = Instant.ofEpochSecond(t)
@@ -142,6 +148,10 @@ class AlertWakeTimelinesTest {
             private set
         var crashes = 0
             private set
+
+        /** The seconds from [t0] in which something came, and in which it looked for nothing. */
+        val came = HashSet<Long>()
+        val forNothing = mutableListOf<Long>()
         val two get() = chaos?.two == true
         private val phone =
             WakePhone(
@@ -200,6 +210,7 @@ class AlertWakeTimelinesTest {
                 val s = scheduler.currentTime / 1000 + 1
                 if (s >= to / 1000 - 1) break
                 pass(chaos.random.nextLong(s, to / 1000 - 1) * 1000)
+                forNothing += scheduler.currentTime / 1000
                 look()
             }
             pass(to)
@@ -217,7 +228,10 @@ class AlertWakeTimelinesTest {
         override fun handle(input: AlertInput, t: Long, elapsed: Long): List<AlertEffect> {
             at(t, elapsed)
             // its own timer is what this phone hasn't; the notice of another clock comes with the next thing that wakes it
-            if (input !is AlertInput.Tick) look(WakeEvent.Given(input))
+            if (input !is AlertInput.Tick) {
+                came += elapsed - t0
+                look(WakeEvent.Given(input))
+            }
             return emptyList()
         }
 

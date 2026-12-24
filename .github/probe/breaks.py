@@ -20,7 +20,7 @@ BREAKS = [
     ("Swift's ring isn't believed", W, "if (ring.id in already) return true", ""),
     ("a wrong ring isn't stopped", W, "val stop = already.filterNot { id -> id in rangIds || up.any { id.startsWith(it) } }.toSet()", "val stop = emptySet<String>()"),
     ("Swift's table forgets a Mute", W, "Hush(side, sn.until).takeIf { sn.until > 0 }", "null as Hush?"),
-    ("Swift's table forgets Remind less", W, "Hush(side, it.at + sn.relaxMin * 60L, it.kind.severity)", "Hush(side, 0, 0)"),
+    ("Swift's table forgets Remind less", W, "Hush(side, it.at + sn.relaxMin * 60L - WearerMirror.ON_ITS_WAY_S, it.kind.severity)", "Hush(side, 0, 0)"),
     ("a refused ring is forgotten", W, "return r.slot !in silent", "return true"),
     ("the plan is No data only", W, "                Part.AHEAD -> {\n                    plan += r", "                Part.AHEAD -> {\n                    if (r.slot == \"no_data\") plan += r"),
     ("the plan ends after 12 h without a ring", W, "while (step(start + FURTHEST_S))", "while (step(start + ahead.seconds))"),

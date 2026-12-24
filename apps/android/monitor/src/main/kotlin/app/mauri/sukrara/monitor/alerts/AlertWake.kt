@@ -20,6 +20,7 @@ import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.PumpSetNow
 import app.mauri.sukrara.alerts.Rules
 import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.alerts.WearerMirror
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkState
@@ -184,7 +185,7 @@ data class Hushes(
     ): Boolean {
         if (off || e.state != AlertEvent.State.FIRE || e.k == AlertKind.NO_DATA || now - e.at > AlertEvent.MAX_AGE_S) return false
         if (takesEscalations && e.esc != null && e.k.group !in escalated) return true
-        return e.id !in heard && sides.none { (it.side ?: e.k.side) == e.k.side && it.until > e.at && e.k.severity <= (it.upTo ?: Int.MAX_VALUE) }
+        return e.id !in heard && sides.none { (it.side ?: e.k.side) == e.k.side && it.until > now && e.k.severity <= (it.upTo ?: Int.MAX_VALUE) }
     }
 }
 
@@ -680,7 +681,7 @@ private class Look(
                 val shown = m.lastShown[side.mainKind.group]?.takeIf { it.kind.side == side }
                 listOfNotNull(
                     Hush(side, sn.until).takeIf { sn.until > 0 },
-                    shown?.takeIf { sn.relaxMin > 0 }?.let { Hush(side, it.at + sn.relaxMin * 60L, it.kind.severity) },
+                    shown?.takeIf { sn.relaxMin > 0 }?.let { Hush(side, it.at + sn.relaxMin * 60L - WearerMirror.ON_ITS_WAY_S, it.kind.severity) },
                 )
             }
         return Hushes(
