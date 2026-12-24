@@ -106,13 +106,20 @@ import Testing
             try await settle()
         }
 
-        private func click(_ x: CGFloat, _ y: CGFloat) throws {
+        /// A click on *Log Anyway*, at the bottom left of `sheet`.
+        func clickLogAnyway(in sheet: NSWindow) async throws {
+            try await settle()
+            try click(60, 32, in: sheet)
+        }
+
+        private func click(_ x: CGFloat, _ y: CGFloat, in sheet: NSWindow? = nil) throws {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 NSApp.sendEvent(
                     try #require(
                         NSEvent.mouseEvent(
                             with: type, location: CGPoint(x: x, y: y), modifierFlags: [], timestamp: 0,
-                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+                            windowNumber: (sheet ?? window).windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                            pressure: 1
                         )))
             }
         }
@@ -252,6 +259,73 @@ import Testing
         #expect(try await h.becomes { h.rows.isEmpty && h.cursorIn(2) })
         try await h.enter()
         #expect(try await h.becomes { got.saved.count == 1 })
+    }
+
+    /// Two pens logged both doses, and they are typed again (#389). Left without an answer, *Already logged by the pen?* saves
+    /// nothing, neither the other insulin nor the carbs, and the form is as it was: Save asks again.
+    @Test(arguments: [("\r", 36), ("\u{1b}", 53)] as [(String, UInt16)])
+    func leavingThePenQuestionSavesNothing(_ key: String, _ code: UInt16) async throws {
+        let got = Got()
+        let t = Int64(Date().timeIntervalSince1970)
+        let pens = [
+            Treatment(id: "p1", k: .rapid, a: 4, t: t - 600, u: 1, o: .phone, pen: "NP1"),
+            Treatment(id: "p2", k: .long, a: 14, t: t - 300, u: 1, o: .phone, pen: "NP2"),
+        ]
+        let model = TreatmentsModel(
+            rows: pens.map { .init(treatment: $0, delivery: nil) }, canWrite: true, actions: nil)
+        let h = try await Host(
+            AddTreatmentView(
+                focus: .rapid, fields: .init(rapid: "4", long: "14", carbs: "45"),
+                penDuplicates: { model.penDuplicates(of: $0) },
+                save: { entries, _ in got.saved.append(entries) }, cancel: { got.cancelled += 1 }))
+        defer { h.close() }
+        let typed = h.all(NSTextField.self).map(\.stringValue)
+        #expect(typed.starts(with: ["4", "14", "45"]))
+        for _ in 0..<2 {
+            try await h.clickSave()
+            #expect(try await h.becomes { h.window.attachedSheet != nil })
+            let sheet = try #require(h.window.attachedSheet)
+            let press = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: sheet.windowNumber,
+                    context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
+            #expect(try await h.becomes { sheet.contentView?.performKeyEquivalent(with: press) == true })
+            #expect(try await h.becomes { h.window.attachedSheet == nil })
+            #expect(got.saved.isEmpty && got.cancelled == 0)
+            #expect(h.all(NSTextField.self).map(\.stringValue) == typed)
+        }
+    }
+
+    /// A dose that arrives while the question is open isn't in it (#389): *Log Anyway* saves nothing and asks again. The next one
+    /// saves everything typed, once.
+    @Test func logAnywayLooksOnceMore() async throws {
+        let got = Got()
+        let t = Int64(Date().timeIntervalSince1970)
+        let rapid = Treatment(id: "p1", k: .rapid, a: 4, t: t - 600, u: 1, o: .phone, pen: "NP1")
+        let long = Treatment(id: "p2", k: .long, a: 14, t: t - 300, u: 1, o: .phone, pen: "NP2")
+        let model = TreatmentsModel(rows: [.init(treatment: rapid, delivery: nil)], canWrite: true, actions: nil)
+        var boluses: [(t: Int64, units: Double)] = []
+        let h = try await Host(
+            AddTreatmentView(
+                focus: .rapid, fields: .init(rapid: "4", long: "14", carbs: "45"),
+                penDuplicates: { model.penDuplicates(of: $0) }, pumpDuplicates: { _ in boluses },
+                save: { entries, _ in got.saved.append(entries) }, cancel: { got.cancelled += 1 }))
+        defer { h.close() }
+        try await h.clickSave()
+        #expect(try await h.becomes { h.window.attachedSheet != nil })
+        let arrivals: [() -> Void] = [
+            { model.sync([rapid, long], deliveries: [:], canWrite: true) }, { boluses = [(t: t - 60, units: 3)] },
+        ]
+        for arrives in arrivals {
+            let sheet = try #require(h.window.attachedSheet)
+            arrives()
+            try await h.clickLogAnyway(in: sheet)
+            #expect(try await h.becomes { h.window.attachedSheet.map { $0 !== sheet } ?? false })
+            #expect(got.saved.isEmpty)
+        }
+        try await h.clickLogAnyway(in: try #require(h.window.attachedSheet))
+        #expect(try await h.becomes { h.window.attachedSheet == nil && !got.saved.isEmpty })
+        #expect(got.saved.map { $0.map(\.k) } == [[.rapid, .long, .carbs]])
     }
 
     /// Each side has its own time, and the other one starts folded.
