@@ -186,7 +186,8 @@ state file `car` (a car was seen once) and Sukrara's one notification access (`:
 - `SessionWatch` hears the other apps' media sessions and passes the car's buttons and raw keys to the one on the card, never to "whoever gets the
   keys now"; `AndroidCardSession` is Sukrara's own framework `MediaSession` (no sound, no focus, no notification); `GlucosePainter` draws
   with `GlucoseCover`; `MemoryShelf` + `CarCoverProvider` (`${applicationId}.carcover`, exported) serve the newest two pictures by a random address to
-  Android Auto alone.
+  Android Auto alone. Our session names the music app's own media button receiver, so that after Sukrara's alarm Android still knows whom the
+  headphones' *play* wakes (docs/58 "What our session must give back").
 
 ### Sharing
 

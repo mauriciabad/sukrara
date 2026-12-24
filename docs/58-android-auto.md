@@ -51,7 +51,7 @@ never more.**
 
 | The music | Sukrara's session | In front | Wheel, headphones, the card's buttons |
 |---|---|---|---|
-| No music app has a session | *Sukrara's card*, always "paused" (or no session, if that is off) | One swipe away; stays once swiped to [B] | *Play* goes on to the app Android would wake (the last that made a sound) [U]. The rest does nothing |
+| No music app has a session | No session; *Sukrara's card*, always "paused", if that is on | One swipe away; stays once swiped to [B] | *Play* goes on to the app Android would wake (the last that made a sound) [U]. The rest does nothing |
 | Paused | "paused", its position | As it was | Forwarded; ours changes only when the music does |
 | Starts | "playing", a moment after it | **Ours** [B] | To ours, forwarded: next, pause and like reached the player [B] |
 | Next song | The new song; still "playing" | Ours [B] | Forwarded |
@@ -78,6 +78,14 @@ never more.**
   was never touched, so its card and its keys are back [U]. The monitoring service starts again by itself, and the card with
   it.
 - **If the access is taken away**, ours closes at the next look (each reading, song and minute): the music's card is back.
+- **What our session must give back.** Android gives the media keys to the app that sounded last *and has a session*, and remembers
+  that session's receiver for later [P: `MediaSessionStack.updateMediaButtonSessionIfNeeded`,
+  `MediaSessionService.rememberMediaButtonReceiverLocked`, Android 13, 16, 17]. Sukrara's own alarm sounds in Sukrara's name, so while our session
+  is there and the music stands still, Android would forget the music app, and the headphones' *play* would wake nothing after the drive.
+  So our session names the music app's own receiver (`setMediaButtonReceiver`), and *Sukrara's card* stands only where that
+  receiver is known, or Android remembers no app at all: not without the access. What stays [P, not tried]: Android 14 and later don't keep
+  another app's receiver over a restart of the phone. An alarm with the music paused or absent, then a restart before anything
+  has played: *play* does nothing until a music app is opened once. *Sukrara's card* is therefore off until check 12 has passed.
 
 ### Two screens, two pictures
 
@@ -133,7 +141,8 @@ told apart is an unchecked one, so a rental never inherits the yes.
 | **Turns it off** | The same switch. The song's own cover comes back within 2 s | One tap |
 
 **What the mirror loses:** browse, search, queue and voice, which stay in the music app; buttons of the music app that we
-have no picture for; the full player, for as long as there is no declaration. A tap on the card opens the *music app* on the
+have no picture for; the full player, for as long as there is no declaration; after an alarm with the music paused and a restart of the
+phone, the headphones' *play*, until a music app is opened once ([above](#what-our-session-says)). A tap on the card opens the *music app* on the
 phone (its own `sessionActivity`).
 
 ### A low while driving
@@ -267,6 +276,12 @@ the song's: the value isn't put there for that either. *Read glucose aloud* is t
 - No Google library, nothing loaded from the internet: F-Droid is fine. An address of a cover on the internet isn't opened.
 - **The privacy policy** (English and Spanish) names the music: which app plays, its song, cover and buttons, only while the
   switch is on and a car is connected, never stored and never sent. Data safety doesn't change: nothing leaves the phone.
+  And who can see the card: any app with notification access sees a player with the song's words, its own cover and the range's colour, never
+  the value. **Once the number may stand behind the wheel** the bitmap has the value, and then those apps and a car connected by Bluetooth get
+  it too. The sentence for that day: "With *Behind the wheel* on, the cover with your glucose also reaches your car's own screens, also by
+  Bluetooth, and every app that you gave access to your notifications." · "Con *Detrás del volante* activado, la portada con tu
+  glucosa llega también a las pantallas propias del coche, también por Bluetooth, y a cualquier app a la que hayas dado acceso a tus
+  notificaciones."
 
 **The risk that stays:** Android Auto may stop showing undeclared sessions. Then the card is gone and the music's own is
 there: nothing breaks.
@@ -304,7 +319,8 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
 - **Due** is a picture from the moment it is asked for, not only at its next step: a new reading that can't be drawn closes the card
   after the same 30 s, and the first picture that comes brings it back.
 - **As built, beyond the design:** a music app that is stopped or failed reads as "paused" on our card (an error of theirs would
-  stand on it); while Android gives the media keys to a call or to Sukrara's own alarm, the music stays the app that had them last;
+  stand on it); while Android gives the media keys to a call or to Sukrara's own alarm, the music stays the app that had them last; a
+  music app that says no title for a while keeps its card as long as it plays;
   *play* without music goes nowhere in a call, or when Android won't say who has the keys; the music app's own buttons are passed on only
   from apps on media3, which say what a button's picture means (Spotify's aren't).
 - **Two pictures:** the address gets `CoverShape.CROPPED` for *Fits any car* and `WHOLE` for *Whole cover*; the bitmap the
@@ -347,13 +363,15 @@ lands after `ring-slow`: the alerts must be heard in the car before the car invi
 
 On the emulator, in this order. **1 decides the rest.**
 
-1. Two different pictures by address and bitmap, in two colours: which one does the card take, and which one the head unit's
-   own media data? *Apart* → `PictureWay.Apart`. *Together* or unclear → no release without the parked check.
+1. First: does Android Auto load a cover from Sukrara at all? The lab served a file, Sukrara a pipe, which can't be read twice. Then two
+   different pictures by address and bitmap: which one does the card take, and which one the head unit's own media data? *Apart* →
+   `PictureWay.Apart`. *Together* or unclear → no release without the parked check.
 2. The same song, five pictures a minute apart: does the card change each time, and does Android Auto send the car each one
-   or only at a new title?
+   or only at a new title? Again with another app open over the dashboard: are the addresses still opened? Only if they are may
+   `CarFacts.unopenedCloses` become the rule.
 3. The access given and the listener *unbound*: does `getActiveSessions` answer?
 4. The wheel's keys and the card's buttons, 20 each, with the mirror up: play, pause, twice quickly, next, during a new song,
-   after an app change. The music must obey each.
+   after an app change. The music must obey each. Then the switch off and on within 2 s, and *next* and *pause* on the card.
 5. Kill Sukrara while music plays; take the access away; switch off; pull the cable. Is the music's card back, do its keys
    work, is there no glucose anywhere?
 6. No music at connecting; *play* on *Sukrara's card*; Android Auto's *Start music automatically* when ours was the last
@@ -366,6 +384,10 @@ On the emulator, in this order. **1 decides the rest.**
 11. *Play / pause* pressed once, right after Sukrara's own alarm sound: the music reacts, the alarm neither stops nor counts as
     answered. Android 16 may give the next media key to the app whose player was heard last, which is Sukrara then. Our card
     passes it to the music it remembers.
+12. **The headphones' *play* after an alarm.** Music paused, an own alarm, the car disconnected, then *play* on a headset
+    (`adb shell input keyevent KEYCODE_MEDIA_PLAY`): the music app starts. The same without music and with *Sukrara's card* on; then both after a
+    restart of the phone. `adb shell settings get secure media_button_receiver` and `dumpsys media_session` ("Last MediaButtonReceiver") before
+    and after each. What passes decides the default of *Sukrara's card*.
 
 **How to run them** (a debug build with synthetic glucose; `debug` = `adb shell am broadcast -n
 app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.`…): `SYNTHETIC --ez on true`, then
@@ -374,7 +396,8 @@ app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.`…): `SYNTHE
 bitmap. `CAR --es letter A` (B, C, `off`) puts a letter on both. For 5, `adb shell am crash app.mauri.sukrara`, and `cmd notification
 disallow_listener`. For 7, `SYNTHETIC --ez frozen true`. For 8, `CAR --es shape cropped|tall|whole|any`. For 9 and 11, `SYNTHETIC --ez on true
 --ei cycle 135` (its lowest point). What Sukrara says: `adb shell dumpsys media_session` (session `SukraraCar`) and `adb logcat -s
-SukraraDebug`; `CAR` alone logs what counts and what the car shows.
+SukraraDebug Sukrara.car`: `CAR` alone logs what counts and what the car shows; `Sukrara.car` has every cover the car didn't open within
+10 s, with its reading's age, and every other app that asked for one. `CAR --ez unopened true` tries the rule that closes the card then.
 
 **In a real car, parked, before the number may stand behind the wheel by default** (until then it is each person's choice
 after the check):
