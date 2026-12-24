@@ -347,8 +347,10 @@ normal notification and says a Focus can hold it back.
   from a test alert, see #183 below, schema `alerts.unlockedSound`, Android-only); with *It only vibrated* (or Android
   saying it's on) Sukrara plays the channel's own sound itself while the user is present (screen on, past the keyguard;
   since #372 through `RingProof`, below, which also notices it without the answer: the answer only says that Android has
-  already vibrated). Left out: playing the sound when nobody answered (it would
-  ring twice for everyone with the setting off, the 2026-10-18 double-sound bug); following later changes to the setting
+  already vibrated). So the switch no longer means *only*: without the answer the phone buzzes, and about 3 s later it rings aloud
+  and buzzes again, at every alert while it is in use. Kept on purpose: an alert that only buzzes can be missed, the switch is
+  Android's for every app, and *No sound* on the alert keeps one that should only buzz. Left out: playing the sound at once
+  when nobody answered (it would ring twice for everyone with the setting off, the 2026-10-18 double-sound bug); following later changes to the setting
   (Android sends nothing an app may read; the answer stays changeable in Settings › Alert reliability). Not checked on
   a device yet (QA Q8: setting on, phone unlocked, *Test the sound*).
 - **Has it rung? (#361, #367, #372; 2026-12-24, from the Android 16 and 17 source and a bench with a real Android Auto).**
@@ -386,6 +388,7 @@ normal notification and says a Focus can hold it back.
     ring: as *Sensor ended* or one pump alarm goes, another that rings in the same moment isn't answered.
   - **Android that hangs:** a post, the alarm and Sukrara's player have a time limit (`TimedCalls`: 3, 1 and 2 s). When a post's
     is over Sukrara rings at once; a post that lands late is made silent.
+  - **Not known:** whether the phone's speaker is heard in a car. The bench had Android Auto on an emulator, with a lab app; no real car.
   - **Compared:** always Sukrara's own player (needs channels without sound: everybody's choices lost, and no sound at all when
     the app dies after the post); only where a car is known (`CarConnection` says so 7 s late, and it misses calls, watches and
     a hang).

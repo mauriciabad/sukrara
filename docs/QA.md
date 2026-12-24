@@ -473,7 +473,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       → *Test the sound*: the test alert rings once (`logcat -b events -s notification_alert`: one beep) and *I heard
       it* / *It only vibrated* appear; with Do Not Disturb on or the ringer on vibrate the button is off and says why.
       `adb shell settings put system notification_cooldown_vibrate_unlocked 1` (emulator only), test again: it only
-      vibrates (beep=0), Sukrara plays nothing during the test; *It only vibrated* → *Open Android's setting* shows; a
+      vibrates (beep=0), Sukrara plays nothing during the test. Not answered, or *I heard it*: a real alert buzzes, and 3 s later rings
+      aloud once and buzzes again (`SUKRARA`). *It only vibrated* → *Open Android's setting* shows; a
       real alert (`ALERTS --es kinds low`) then rings exactly once (Sukrara's player, beep=0 from Android). Back to 0,
       test, *I heard it*: a real alert rings exactly once (Android's). On the phone (owner): with the switch on and off,
       an alert sounds exactly once while unlocked.

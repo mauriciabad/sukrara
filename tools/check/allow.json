@@ -362,7 +362,7 @@
     "android.permission.POST_PROMOTED_NOTIFICATIONS": "the Live Update chip and the sensor-end countdown (:monitor; verify-apk.sh requires it)",
     "android.permission.RECEIVE_BOOT_COMPLETED": "monitoring and the alert check start again after a reboot (:monitor; also androidx.work)",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": "the alert checklist's No battery restrictions: monitoring must not be killed (:monitor)",
-    "android.permission.USE_EXACT_ALARM": "the alert check rings on time in Doze with the service dead (:monitor)",
+    "android.permission.USE_EXACT_ALARM": "the alert check rings on time in Doze with the service dead; on Android 17 also what lets an alert that Sukrara plays itself sound after a restart (#372; :monitor)",
     "android.permission.USE_FULL_SCREEN_INTENT": "the urgent-low alarm over the lock screen (:monitor)",
     "android.permission.ACCESS_NOTIFICATION_POLICY": "Do Not Disturb access: alarm-level alerts override a mode that silences alarms (:monitor)",
     "android.permission.VIBRATE": "alert and pen-read haptics (:monitor, :pen)",
