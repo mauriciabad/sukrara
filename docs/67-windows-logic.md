@@ -1,6 +1,6 @@
 # 67 — Windows: how the windows and the logic talk
 
-*2026-12-24 · interface, version 1, **draft**: from the Windows app's `AppModel` (what its windows really read and ask) and the
+*2026-12-24 · interface, version 1, **accepted by both sides**, nothing built yet: from the Windows app's `AppModel` (what its windows really read and ask) and the
 probe's messages (branch `windows-kotlin-probe`, `Main.kt`, `ToastPresenter.kt`) · becomes the schema both sides test*
 
 **Decided 2026-12-24** (the iOS session, whom the owner let decide): the logic of Sukrara for Windows is Android's Kotlin, in a small
@@ -38,13 +38,19 @@ rules for a PC that sleeps, a night on a real PC, and the card. This page is onl
 ```
 window → {"m":"start","v":1,"data":"C:\\…\\Sukrara\\logic","language":"es","zone":"Europe/Madrid","settings":{…},"online":true,"slept":0}
 logic  → {"m":"hello","v":1,"build":"0915c7c9"}
+logic  → {"m":"beat","starting":"readings"}        every 5 s until ready
 logic  → …every state once…
 logic  → {"m":"ready"}
 logic  → {"m":"beat","ran":1798135200}            every 5 s
 window → {"m":"quit","q":9}   logic → {"m":"ok","q":9}   and it ends
 ```
 
-- Before `ready` the window says *Starting…*, never *No data*.
+- Before `ready` the window says *Starting…*, never *No data*, and draws nothing of the last run as if it were now's.
+- **A slow start isn't a hang, and a hang isn't a slow start.** `hello` comes within 10 s of `start`, before any file is read. From
+  then on a `beat` every 5 s, from the start's own work, says what it does (`files`, `readings`, `alerts`); it stops when that work
+  stops. 15 s without a line is a hang, as later. **`ready` never waits for a network**, a sign-in or a first reading: only for what is
+  on the disk. Not ready after 2 min, however it beats: ended and started again, counted as a failure. From 20 s on the panel says
+  that nobody is alerting yet. The notice left with Windows by the last run stays until `ready` and the first `plan`.
 - `beat` comes from **the loop that runs the alert rules**, with the time they last ran (`ran`). A thread of its own would go on
   beating over rules that hang.
 - `quit`: 2 s to save. `ends` (Windows ends the session): the same in 1 s, and the window doesn't wait for more. After either the
@@ -177,13 +183,18 @@ In the Kotlin this is one seam: `data.settings` over a map filled by `start` and
    first, and the rest behind it.
 6. **What the C# knows and the Kotlin may not**: `answered` in this run, so a sensor that warms up counts as watched (docs/66).
 
-7. **Bluetooth from the phone** ("nearby"): Windows' Bluetooth is a WinRT API, so the radio stays in the C#. Its frames would cross as
-   they are (`{"m":"nearby","from":"AB:…","frame":"base64"}`, both ways), and the Kotlin's `BleProtocol` reads them. Version 2, after
-   the internet path works; until then `path` is never `nearby`.
-8. **Juggluco on this network** is the Mac's source alone; Android reads Juggluco on its own phone. Without it in Kotlin, Windows
-   doesn't get it, or it is written once, for both.
-9. **The rule *Windows is the Mac's twin*** (CLAUDE.md) no longer fits the logic: a new Mac file of rules needs no C# twin, but a
-   change of rules needs the Kotlin, as for Android. `twins.json` would say `{"none": "the logic: Kotlin"}` once condition 1 to 3 hold.
+1 to 5 are being answered from the Kotlin's code (branch `windows-logic`).
+
+## Settled
+
+- **Bluetooth from the phone** ("nearby"): Windows' Bluetooth is a WinRT API, so the radio stays in the C# and its frames cross as they
+  are (`{"m":"nearby","from":"AB:…","frame":"base64"}`, both ways). Version 2, after the internet path works; until then `path` is
+  never `nearby`.
+- **Juggluco on this network**: not on Windows in version 1. When it comes, it is written in Kotlin, once.
+- **The rule *Windows is the Mac's twin*** (CLAUDE.md) becomes: Windows' logic is Android's Kotlin, what the C# keeps is its windows, and
+  the check `twins` guards only what is still ported. It changes in one step with the iPhone's shared files.
+- **The rules for a computer that sleeps** go into Android's alert module, off for a phone that reads its own sensor; the ten timelines
+  stay proposals until the owner has said yes to them.
 
 ## In Sukrara
 
