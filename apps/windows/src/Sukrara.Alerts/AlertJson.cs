@@ -15,10 +15,16 @@ namespace Sukrara.Alerts;
 /// a value of another kind fails the whole read, and the caller starts fresh: alerts on, nothing muted.</summary>
 public static class AlertJson
 {
-    public static readonly JsonSerializerOptions Options = new(Coding.Options)
+    public static readonly JsonSerializerOptions Options = Own();
+
+    static JsonSerializerOptions Own()
     {
-        Converters = { new EpochSecondsJson(), new GroupMapJson() },
-    };
+        var o = new JsonSerializerOptions(Coding.Options);
+        // before the general ones, which have a form of their own for a map by an enum: the first that can, does
+        o.Converters.Insert(0, new EpochSecondsJson());
+        o.Converters.Insert(1, new GroupMapJson());
+        return o;
+    }
 
     static readonly JsonWriterOptions plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 

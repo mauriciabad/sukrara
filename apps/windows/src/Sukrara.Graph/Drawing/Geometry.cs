@@ -190,6 +190,7 @@ public sealed class DrawPath
 
     public DrawPath AddPath(DrawPath other)
     {
+        if (other.IsEmpty) return this; // nothing to add: the current point stays
         using var p = other.Sk();
         b.AddPath(p);
         (CurrentPoint, start, open, IsEmpty) = (other.CurrentPoint, other.start, other.open, IsEmpty && other.IsEmpty);

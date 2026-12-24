@@ -33,4 +33,15 @@ public class ClockTests
         Clock.WithHour24(!before, () => Assert.Equal(!before, Clock.Hour24));
         Assert.Equal(before, Clock.Hour24);
     }
+
+    [Fact]
+    public void ADayByItsName()
+    {
+        var day = new DateOnly(2026, 12, 23);
+        Assert.Equal("Wed, Dec 23", Clock.NamedDay(day, locale: CultureInfo.GetCultureInfo("en-US")));
+        Assert.Equal("Wed 23 Dec", Clock.NamedDay(day, locale: CultureInfo.GetCultureInfo("en-GB")));
+        Assert.Equal("Wednesday 23 Dec", Clock.NamedDay(day, full: true, locale: CultureInfo.GetCultureInfo("en-GB")));
+        Assert.Equal("Wed, Dec 23, 2026", Clock.NamedDay(day, year: true, locale: CultureInfo.GetCultureInfo("en-US")));
+        Assert.Equal("mié 23 dic", Clock.NamedDay(day, locale: CultureInfo.GetCultureInfo("es-ES")).Replace(".", ""));
+    }
 }

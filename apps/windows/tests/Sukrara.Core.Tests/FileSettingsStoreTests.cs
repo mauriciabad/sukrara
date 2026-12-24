@@ -1,6 +1,8 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using Sukrara.Testing;
+
 namespace Sukrara.Core.Tests;
 
 public sealed class FileSettingsStoreTests : IDisposable
@@ -48,7 +50,8 @@ public sealed class FileSettingsStoreTests : IDisposable
             Assert.Equal([1, 0, 255], s.Value(WindowsSettings.Alerts));
             Assert.Equal(6, s.Number(WindowsSettings.GraphHours));
         }
-        Assert.Equal(["settings.json"], Directory.GetFiles(folder).Select(Path.GetFileName));
+        Assert.Equal(
+            ["settings.json", "settings.previous.json"], Directory.GetFiles(folder).Select(Path.GetFileName).Order());
         Assert.Null(store.Unsaved);
     }
 
@@ -69,16 +72,67 @@ public sealed class FileSettingsStoreTests : IDisposable
     [InlineData("")]
     [InlineData("[]")]
     [InlineData("null")]
-    public void ABrokenFileIsKeptAside(string broken)
+    public void ABrokenFileIsKeptAsideAndTheSettingsComeBackFromBeforeTheLastChange(string broken)
     {
-        Directory.CreateDirectory(folder);
+        var before = Open();
+        before.Set([7, 7], WindowsSettings.Alerts);
+        before.Set("pill", WindowsSettings.MenubarValue);
+        before.Set("text", WindowsSettings.MenubarValue);
         File.WriteAllText(path, broken);
         var store = Open();
+        Assert.Equal([7, 7], store.Value(WindowsSettings.Alerts));
+        Assert.Equal("pill", store.Value(WindowsSettings.MenubarValue));
+        Assert.True(store.Lost is { Restored: true, Issue.File: "settings.json" });
+        Assert.Equal(broken, File.ReadAllText(store.Lost.Issue.Quarantined!));
+        // in the file again, not only in memory; and said until it is read, also after a restart
+        var again = Open();
+        Assert.Equal("pill", again.Value(WindowsSettings.MenubarValue));
+        Assert.Equal(store.Lost, again.Lost);
+        again.CloseLost();
+        Assert.Null(again.Lost);
+        Assert.Null(Open().Lost);
+    }
+
+    [Fact]
+    public void WithBothCopiesBrokenTheDefaultsAreSaid()
+    {
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(path, "{");
+        File.WriteAllText(Previous, "{");
+        var store = Open();
         Assert.Equal("mixed", store.Value(WindowsSettings.MenubarValue));
-        Assert.Equal(broken, File.ReadAllText(Path.Combine(folder, "settings.broken.json")));
+        Assert.True(store.Lost is { Restored: false });
         store.Set("text", WindowsSettings.MenubarValue);
         Assert.Equal("text", Open().Value(WindowsSettings.MenubarValue));
+        Assert.True(Open().Lost is { Restored: false }, "a change doesn't say it was read");
     }
+
+    /// <summary>A virus scanner took the file away: the settings come back all the same, and it is said.</summary>
+    [Fact]
+    public void AVanishedFileComesBack()
+    {
+        var before = Open();
+        before.Set("pill", WindowsSettings.MenubarValue);
+        before.Set(false, WindowsSettings.MenubarColor);
+        File.Delete(path);
+        var store = Open();
+        Assert.Equal("pill", store.Value(WindowsSettings.MenubarValue));
+        Assert.Equal(new FileSettingsStore.Loss(new StoreIssue("settings.json", null), Restored: true), store.Lost);
+    }
+
+    /// <summary>The good copy is what the app wrote, not what is in the file by then.</summary>
+    [Fact]
+    public void AFileDamagedWhileTheAppRunsNeverTakesTheGoodCopysPlace()
+    {
+        var store = Open();
+        store.Set("pill", WindowsSettings.MenubarValue);
+        File.WriteAllText(path, "{");
+        store.Set("text", WindowsSettings.MenubarValue);
+        File.WriteAllText(path, "{");
+        Assert.Equal("pill", Open().Value(WindowsSettings.MenubarValue));
+    }
+
+    string Previous => Path.Combine(folder, "settings.previous.json");
 
     [Fact]
     public void AChangeSaysItsKeyOnceStored()
@@ -114,6 +168,8 @@ public sealed class FileSettingsStoreTests : IDisposable
     public void WhatCantBeStoredIsInForceAndStoredLater()
     {
         var store = Open();
+        var said = new List<bool>();
+        store.UnsavedChanged += () => said.Add(store.Unsaved != null);
         Directory.CreateDirectory(path);
         store.Set("pill", WindowsSettings.MenubarValue);
         Assert.NotNull(store.Unsaved);
@@ -122,6 +178,25 @@ public sealed class FileSettingsStoreTests : IDisposable
         store.Set(false, WindowsSettings.MenubarColor);
         Assert.Null(store.Unsaved);
         Assert.Equal("pill", Open().Value(WindowsSettings.MenubarValue));
+        store.SaveAgain();
+        store.Set(true, WindowsSettings.MenubarColor);
+        Assert.Equal([true, false], said);
+    }
+
+    /// <summary><i>Try again</i> writes it without another change.</summary>
+    [Fact]
+    public void WhatWasntStoredIsOnTryAgain()
+    {
+        var store = Open();
+        store.Set("pill", WindowsSettings.MenubarValue);
+        DiskFull.Refuse(folder);
+        store.Set("text", WindowsSettings.MenubarValue);
+        store.SaveAgain();
+        Assert.NotNull(store.Unsaved);
+        DiskFull.Allow(folder);
+        store.SaveAgain();
+        Assert.Null(store.Unsaved);
+        Assert.Equal("text", Open().Value(WindowsSettings.MenubarValue));
     }
 
     /// <summary>A file held by another app for good isn't taken for an empty one: the next change would write over it.

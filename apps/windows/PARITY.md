@@ -5,28 +5,28 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **29 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **33 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
-| Foundation | 1035 lines: AppServices, Log, KeychainStore, ReadingsFileStore, SensorStateStore, StoreFiles | AppModel: every source, the stores, the settings, the alerts |
+| Foundation | 800 lines: AppServices, Log, ReadingsFileStore | AppModel: every source, the stores, the settings, the alerts |
 | Alerts | 3608 lines: AlertController, AlertLiveValue, AlertLog, AlertReport, AlertStateStore, AlertText, MirroredAlertSettings, Notifier, Sounds, TestAlertHold, TimeSensitive, CardAlertsMapping, AlertBeep, AlertSettingsStore, AlertSourcesSection, AlertsRangesPane |  |
-| Treatments | 2305 lines: EditTreatmentView, QuickActions, TreatmentQuietNote, TreatmentRow, TreatmentsModel, TreatmentsWindow, WhenPicker, TreatmentFileStore |  |
+| Treatments | 2252 lines: EditTreatmentView, QuickActions, TreatmentQuietNote, TreatmentRow, TreatmentsModel, TreatmentsWindow, WhenPicker |  |
 | Development and release builds | 2264 lines: AppBuild, DevOnline, KeptSecret, ShowcaseSnapshots, WindowSnapshots, CardSnapshots, ShowcaseCards, main | AppMain: the build's commit and date in the launch log; FixtureFollower: it only fills the card: no follower service, no Stop Following |
 | Updates | 205 lines: Updates, SparkleUpdater |  |
 | Mac menu and windows | 2740 lines: NoDataText, ShellSnapshots, OtherDevices, AboutView, AppWindows, Controls, ServiceIcon, WindowCoordinator, WindowVisibility | AppDelegate: windows, links, services; PanelView: everything around the card: reasons, alerts, treatments, updates, scrolling the chart; ContextMenu: every item but where the glucose shows, Open and Quit |
-| When Sukrara for Mac stops | 929 lines: StopKeeper, StopText, RestartRule, StopFiles, crash, main |  |
+| When Sukrara for Mac stops | 271 lines: StopKeeper, StopText |  |
 | First-run setup | 610 lines: SetupWindow |  |
 | Source: whose glucose and where it comes from | 903 lines: SourcePages, SourcePane, SourceSwitch, SourceWords, SourceSnapshots |  |
-| The map of how the glucose arrives | 2454 lines: FlowLine, FlowSnapshots, FlowTexts, SetupFlow, FlowLayout, FlowMap, FlowPicture, FlowPlan, FlowWords, SourceNow |  |
-| Nightscout as a source | 3458 lines: NightscoutRows, NightscoutEntries, NightscoutPoll, NightscoutPump, NightscoutSensorLife, NightscoutSite, NightscoutState, NightscoutTreatments, SourceHealth, NightscoutApi, NightscoutSource |  |
-| LibreLinkUp as a source | 2479 lines: LibreLinkUpRows, LibreLinkUp, LibreLinkUpState, LibreViewStatus, LibreLinkUpApi, LibreLinkUpSource |  |
-| Dexcom Share as a source | 2425 lines: DexcomShareRows, DexcomShare, DexcomSharePoll, DexcomShareState, DexcomShareApi, DexcomShareSource |  |
+| The map of how the glucose arrives | 788 lines: FlowLine, FlowSnapshots, FlowTexts, SetupFlow | SourceNow: its case for EasyView's pump, whose source isn't written |
+| Nightscout as a source | 2710 lines: NightscoutRows, NightscoutPump, NightscoutState, NightscoutSource | NightscoutApi: its tests; no source uses it yet |
+| LibreLinkUp as a source | 1888 lines: LibreLinkUpRows, LibreLinkUpApi, LibreLinkUpSource | LibreLinkUp: its contract cases haven't run; no source uses it yet; LibreLinkUpState: its contract cases haven't run; no source uses it yet; LibreViewStatus: its contract cases haven't run; no source uses it yet |
+| Dexcom Share as a source | 1908 lines: DexcomShareRows, DexcomShareApi, DexcomShareSource | DexcomShare: its contract cases haven't run; no source uses it yet; DexcomSharePoll: its contract cases haven't run; no source uses it yet; DexcomShareState: its contract cases haven't run; no source uses it yet |
 | MiniMed as a source | 3628 lines: CareLinkRows, CareLink, CareLinkPumpMap, CareLinkStamps, CareLinkState, CareLinkApi, CareLinkSource |  |
 | Following | 236 lines: SystemCamera |  |
-| Their phone and its source | 6427 lines: WearerQuietText, FollowController, FollowStatusViews, FollowStep, QRImport, QRScanner, QRScannerView, SyntheticCamera, FollowerAdapter, LeaveLink, LinkRules, FollowerPump, FollowerRuntime, FollowerService, FollowerSession, FollowerState, LeaveSender, LinkState, Derive, FollowerMessages, Hex, Invite, NostrCrypto, NostrSDKCrypto, Payloads, Profile, PumpPayload, SignedEvent, Wire, RelayPool, RelayTransport, ResumeOnce, WebSocket |  |
+| Their phone and its source | 5054 lines: WearerQuietText, FollowController, FollowStatusViews, FollowStep, QRImport, QRScanner, QRScannerView, SyntheticCamera, FollowerAdapter, LeaveLink, LinkRules, FollowerPump, FollowerRuntime, FollowerService, FollowerSession, LeaveSender, FollowerMessages, PumpPayload, RelayPool, RelayTransport, ResumeOnce, WebSocket | FollowerState: the state itself: only what the windows read of it is there; Invite: reading, checking and opening an invite; Payloads: every payload but an alert's, and reading them; Wire: tests of all but its tags, against contracts/apps/formats.json |
 | Readings and backfill | 1315 lines: HistoryRow, HistoryFill, Histories, KeptHistory, OldHistories |  |
 | Graph and value card | 416 lines: ChartGestures, GuideTip, GuideText, GuideView |  |
 | Insulin pump | 4891 lines: SyntheticPump, PumpPage, PumpPaneSnapshots, PumpPictureImage, InfusionSetModel, SetCards, SetSheets, SetTypeLook, EasyViewRows, InfusionSetPane, InsulinShapePage, ModeNamesPage, PumpAndSourceLists, PumpHeader, PumpPane, PumpWhose, PumpWords, EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource, PumpSnapshots |  |
@@ -37,11 +37,10 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 | Sensor life | 328 lines: SensorLookImage, SensorLifeRows, WornHeader |  |
 | Home screen | 416 lines: ReportWindow |  |
 | Blocked features | 138 lines: BlockedFeatures, LoginItem |  |
-| Data export | 190 lines: GlucoseCsv |  |
 | Settings | 3019 lines: Greyed, AlsoSaved, GeneralPane, MenubarSection, NumberSettingRow, PaneIcon, PickRow, ReadingsPane, SettingPages, SettingsModel, SettingsPreview, SettingsWindow |  |
 | Mac widgets | 557 lines: WidgetFeed, CombinedWidget, GraphWidget, SnapshotProvider, SukraraWidgetBundle, ValueWidget, WidgetEntryView, WidgetWords |  |
 | Share with followers | 388 lines: AvatarDrawing, IdentityEditor |  |
-| Sharing over Bluetooth | 796 lines: BleProtocol, NearbyCentral, NearbyLink, NearbyPairing |  |
+| Sharing over Bluetooth | 751 lines: BleProtocol, NearbyCentral, NearbyLink |  |
 | Juggluco on this network | 2123 lines: JugglucoRows, JugglucoApi, JugglucoLanSource, JugglucoSensors, LanPeople, TwoSensors |  |
 
 ## Only on the Mac

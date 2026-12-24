@@ -3,7 +3,12 @@
     <Project Path="src/Sukrara.Core/Sukrara.Core.csproj" />
     <Project Path="src/Sukrara.Graph/Sukrara.Graph.csproj" />
     <Project Path="src/Sukrara.Alerts/Sukrara.Alerts.csproj" />
+    <Project Path="src/Sukrara.Share/Sukrara.Share.csproj" />
     <Project Path="src/Sukrara.App/Sukrara.App.csproj" />
+    <Project Path="src/Sukrara.Restart/Sukrara.Restart.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+    </Project>
     <Project Path="src/Sukrara/Sukrara.csproj">
       <Platform Solution="*|x64" Project="x64" />
       <Platform Solution="*|ARM64" Project="ARM64" />
@@ -11,9 +16,11 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Sukrara.Testing/Sukrara.Testing.csproj" />
+    <Project Path="tests/Sukrara.StandIn/Sukrara.StandIn.csproj" />
     <Project Path="tests/Sukrara.Core.Tests/Sukrara.Core.Tests.csproj" />
     <Project Path="tests/Sukrara.Graph.Tests/Sukrara.Graph.Tests.csproj" />
     <Project Path="tests/Sukrara.Alerts.Tests/Sukrara.Alerts.Tests.csproj" />
+    <Project Path="tests/Sukrara.Share.Tests/Sukrara.Share.Tests.csproj" />
     <Project Path="tests/Sukrara.App.Tests/Sukrara.App.Tests.csproj" />
   </Folder>
 </Solution>

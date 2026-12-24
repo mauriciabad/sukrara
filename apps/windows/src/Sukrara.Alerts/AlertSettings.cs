@@ -481,7 +481,7 @@ public sealed record AlertSettings
     public byte[] Encoded() => AlertJson.Canonical(Json());
 }
 
-static class AlertSets
+public static class AlertSets
 {
     /// <summary>The list with <paramref name="kind"/>'s rule replaced.</summary>
     public static ValueList<AlertRule> With(this ValueList<AlertRule> rules, AlertKind kind, AlertRule rule) =>

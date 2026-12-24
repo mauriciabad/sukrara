@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="../Sukrara.Core/Sukrara.Core.csproj" />
     <InternalsVisibleTo Include="Sukrara.Alerts.Tests" />
+    <InternalsVisibleTo Include="Sukrara.Testing" />
   </ItemGroup>
 </Project>

@@ -65,6 +65,18 @@ public static class Clock
     public static string DayLabel(DateTimeOffset d, CultureInfo? locale = null) =>
         TimeZoneInfo.ConvertTime(d, TimeZoneInfo.Local).ToString("d MMM", locale ?? CultureInfo.CurrentCulture);
 
+    /// <summary>A day by its name, in the order its language puts them: "Wed 23 Dec" / "Wed, Dec 23"; with
+    /// <paramref name="full"/> "Wednesday 23 Dec", with <paramref name="year"/> "Wed 23 Dec 2026" (the Mac's
+    /// <c>.weekday().day().month()</c>). <paramref name="locale"/>: null = the language the app speaks.</summary>
+    public static string NamedDay(DateOnly d, bool full = false, bool year = false, CultureInfo? locale = null)
+    {
+        var f = locale ?? AppLanguage.Current.Locale;
+        var name = full ? "dddd" : "ddd";
+        var monthFirst = f.DateTimeFormat.MonthDayPattern.TrimStart().StartsWith('M');
+        return d.ToString(
+            monthFirst ? year ? $"{name}, MMM d, yyyy" : $"{name}, MMM d" : year ? $"{name} d MMM yyyy" : $"{name} d MMM", f);
+    }
+
     /// <summary>The graph's hour label: "21:00" / "9 PM" (the locale's day period).</summary>
     public static string HourLabel(int h, bool? hour24 = null, CultureInfo? locale = null)
     {

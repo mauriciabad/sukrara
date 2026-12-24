@@ -5,11 +5,17 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>
+    <!-- the helper carries its own .NET, which the SDK refuses beside a program that doesn't (NETSDK1151): these tests
+         run it where it was built and take nothing of it -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="../Sukrara.Testing/Sukrara.Testing.csproj" />
     <ProjectReference Include="../../src/Sukrara.Core/Sukrara.Core.csproj" />
+    <!-- RestartHelperTests runs the real helper, over a stand-in for Sukrara -->
+    <ProjectReference Include="../../src/Sukrara.Restart/Sukrara.Restart.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../Sukrara.StandIn/Sukrara.StandIn.csproj" ReferenceOutputAssembly="false" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

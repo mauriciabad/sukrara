@@ -5,5 +5,11 @@
   <!-- Test support: the contracts/ locator, fixtures and fakes (the Mac's SukraraTesting). -->
   <ItemGroup>
     <ProjectReference Include="../../src/Sukrara.Core/Sukrara.Core.csproj" />
+    <ProjectReference Include="../../src/Sukrara.Alerts/Sukrara.Alerts.csproj" />
+    <ProjectReference Include="../../src/Sukrara.Share/Sukrara.Share.csproj" />
+    <InternalsVisibleTo Include="Sukrara.Alerts.Tests" />
+    <InternalsVisibleTo Include="Sukrara.Core.Tests" />
+    <InternalsVisibleTo Include="Sukrara.Share.Tests" />
+    <InternalsVisibleTo Include="Sukrara.App.Tests" />
   </ItemGroup>
 </Project>

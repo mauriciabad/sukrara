@@ -111,6 +111,13 @@ public class DrawingTests
     }
 
     [Fact]
+    public void AddingAnEmptyPathKeepsThePoint()
+    {
+        var p = new DrawPath().Move(new Point(10, 20)).AddPath(new DrawPath()).AddLine(new Point(30, 20));
+        Assert.Equal(new Rect(10, 20, 20, 0), p.BoundingBoxOfPath);
+    }
+
+    [Fact]
     public void TheStateComesBack()
     {
         using var img = Draw(c =>

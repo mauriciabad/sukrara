@@ -1,6 +1,8 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using Sukrara.Testing;
+
 namespace Sukrara.Alerts.Tests;
 
 /// <summary>The shared alert timelines (<c>contracts/alerts/scenarios</c>, SPEC §7): the regression guard every
@@ -21,13 +23,13 @@ public sealed class ScenarioTests
                 "minute 0: expected [High glucose], got [Low glucose]",
                 "minute 5: expected [nothing], got [Low glucose]",
             ],
-            ScenarioDriver.Run(wrong[0]));
+            ScenarioRun.Run(wrong[0]));
         var missing = Scenario.Parse("t.txt", "scenario missing\n 0 glucose 69\n 5");
         Assert.Equal(
             [
                 "minute 0: expected [nothing], got [Low glucose]", "minute 5: expected [nothing], got [Low glucose]",
             ],
-            ScenarioDriver.Run(missing[0]));
+            ScenarioRun.Run(missing[0]));
     }
 
     public static TheoryData<Scenario> Scenarios => [.. Scenario.All()];
@@ -35,7 +37,7 @@ public sealed class ScenarioTests
     [Theory, MemberData(nameof(Scenarios), DisableDiscoveryEnumeration = true)]
     public void Timeline(Scenario sc)
     {
-        var diffs = ScenarioDriver.Run(sc);
+        var diffs = ScenarioRun.Run(sc);
         Assert.True(diffs.Count == 0, $"{sc}\n{string.Join("\n", diffs)}");
     }
 }

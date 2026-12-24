@@ -1,6 +1,8 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -21,14 +23,25 @@ public static class Coding
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters = { new RawValueJson(), new ValueListJson(), new ValueMapJson() },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { NullMayBeMissing } },
+        Converters = { new RawValueJson(), new ValueListJson(), new ValueSetJson(), new ValueMapJson() },
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { NullMayBeMissing, KeptThoughPrivate } },
     };
 
     static void NullMayBeMissing(JsonTypeInfo type)
     {
         foreach (var p in type.Properties)
             if (p.IsSetNullable || Nullable.GetUnderlyingType(p.PropertyType) != null) p.IsRequired = false;
+    }
+
+    /// <summary>What only the type itself may set (<c>{ get; private init; }</c>) is part of the value like the rest: .NET
+    /// would leave it out without a word, and a kept log would come back empty. What is worked out has no setter, and stays
+    /// out.</summary>
+    static void KeptThoughPrivate(JsonTypeInfo type)
+    {
+        foreach (var p in type.Properties)
+            if (p.Set is null && p.AttributeProvider is PropertyInfo { SetMethod: { } set } own
+                && set.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)))
+                p.Set = own.SetValue;
     }
 
     public static string Encode<T>(T value) => JsonSerializer.Serialize(value, Options);
@@ -82,29 +95,79 @@ sealed class ValueListJson : JsonConverterFactory
     }
 }
 
+/// <summary>A set as a list; texts in order, so the same set is always the same file.</summary>
+sealed class ValueSetJson : JsonConverterFactory
+{
+    public override bool CanConvert(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueSet<>);
+
+    public override JsonConverter CreateConverter(Type type, JsonSerializerOptions options) =>
+        (JsonConverter)Activator.CreateInstance(typeof(Of<>).MakeGenericType(type.GetGenericArguments()))!;
+
+    sealed class Of<T> : JsonConverter<ValueSet<T>>
+    {
+        public override ValueSet<T>? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            JsonSerializer.Deserialize<T[]>(ref reader, options)?.ToValueSet();
+
+        public override void Write(Utf8JsonWriter writer, ValueSet<T> value, JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            foreach (var x in value is ValueSet<string> texts ? texts.Order(StringComparer.Ordinal).Cast<T>() : value)
+                JsonSerializer.Serialize(writer, x, options);
+            writer.WriteEndArray();
+        }
+    }
+}
+
+/// <summary>A map as an object, its keys texts or an enum's stored names. Any other key has no such form: encoding one is
+/// an error at once, not a file that can't be read back.</summary>
 sealed class ValueMapJson : JsonConverterFactory
 {
     public override bool CanConvert(Type type) =>
-        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueMap<,>)
-        && type.GetGenericArguments()[0] == typeof(string);
+        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueMap<,>);
 
-    public override JsonConverter CreateConverter(Type type, JsonSerializerOptions options) =>
-        (JsonConverter)Activator.CreateInstance(typeof(Of<>).MakeGenericType(type.GetGenericArguments()[1]))!;
-
-    sealed class Of<V> : JsonConverter<ValueMap<string, V>>
+    public override JsonConverter CreateConverter(Type type, JsonSerializerOptions options)
     {
-        public override ValueMap<string, V>? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
-            JsonSerializer.Deserialize<Dictionary<string, V>>(ref reader, options)?.ToValueMap();
+        var (key, value) = (type.GetGenericArguments()[0], type.GetGenericArguments()[1]);
+        var converter =
+            key == typeof(string) ? typeof(ByText<>).MakeGenericType(value)
+            : key.IsEnum ? typeof(ByCase<,>).MakeGenericType(key, value)
+            : throw new NotSupportedException($"a map by {key.Name} has no JSON form");
+        return (JsonConverter)Activator.CreateInstance(converter)!;
+    }
 
-        public override void Write(Utf8JsonWriter writer, ValueMap<string, V> value, JsonSerializerOptions options)
+    abstract class Of<K, V> : JsonConverter<ValueMap<K, V>> where K : notnull
+    {
+        protected abstract string Name(K key);
+        protected abstract K Key(string name);
+
+        public override ValueMap<K, V>? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            JsonSerializer.Deserialize<Dictionary<string, V>>(ref reader, options)?
+                .ToValueMap(p => Key(p.Key), p => p.Value);
+
+        public override void Write(Utf8JsonWriter writer, ValueMap<K, V> value, JsonSerializerOptions options)
         {
             writer.WriteStartObject();
             foreach (var (k, v) in value)
             {
-                writer.WritePropertyName(k);
+                writer.WritePropertyName(Name(k));
                 JsonSerializer.Serialize(writer, v, options);
             }
             writer.WriteEndObject();
         }
+    }
+
+    sealed class ByText<V> : Of<string, V>
+    {
+        protected override string Name(string key) => key;
+        protected override string Key(string name) => name;
+    }
+
+    sealed class ByCase<K, V> : Of<K, V> where K : struct, Enum
+    {
+        protected override string Name(K key) => key.RawValue;
+
+        protected override K Key(string name) =>
+            RawValues.FromRawValue<K>(name) ?? throw new JsonException($"no such {typeof(K).Name}");
     }
 }

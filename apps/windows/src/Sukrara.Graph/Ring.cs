@@ -552,7 +552,7 @@ static class MetricGauge
     public static (string Number, string Unit) Text(
         SlotKind k, GlucoseMetrics m, GlucoseUnit unit, CultureInfo locale) => k switch
         {
-            SlotKind.Gmi => (m.Gmi.ToString("F1", locale), "%"),
+            SlotKind.Gmi => (Num.Fixed(m.Gmi, 1, locale), "%"),
             SlotKind.Average => (unit.Format(Num.Int(m.Mean), locale), ""),
             _ => (Num.Int(m.Cv).ToString(CultureInfo.InvariantCulture), "%"),
         };

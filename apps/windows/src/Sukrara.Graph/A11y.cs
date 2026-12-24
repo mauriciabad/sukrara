@@ -871,7 +871,7 @@ static class A11y
         {
             ring = b.Percent is { } pct ? w.Pump.BolusShare(w.Percent(Num.Int(pct)))
                 : w.Pump.Bolus(
-                    w.Decimal(b.Delivered.ToString("F1", CultureInfo.InvariantCulture)),
+                    w.Decimal(Num.Fixed(b.Delivered, 1)),
                     UnitsOf(PumpAmount.Of(b.Programmed, w.Locale), w));
         }
         else if (face.RingKind == OverrideKind.Extended && p.Extended is { } e)

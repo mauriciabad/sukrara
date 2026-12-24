@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 
 namespace Sukrara.Core;
@@ -71,6 +72,12 @@ public sealed class ValueSet<T> : IReadOnlySet<T>, IEquatable<ValueSet<T>>
     public bool IsProperSupersetOf(IEnumerable<T> other) => items.IsProperSupersetOf(other);
     public bool Overlaps(IEnumerable<T> other) => items.Overlaps(other);
     public bool SetEquals(IEnumerable<T> other) => items.SetEquals(other);
+
+    /// <summary>With <paramref name="item"/> in it.</summary>
+    public ValueSet<T> With(T item) => items.Contains(item) ? this : new([.. items, item]);
+
+    /// <summary>Without <paramref name="item"/>.</summary>
+    public ValueSet<T> Without(T item) => items.Contains(item) ? new([.. items.Where(x => !Equals(x, item))]) : this;
 
     public bool Equals(ValueSet<T>? other) =>
         ReferenceEquals(this, other) || other is not null && items.Count == other.Count && items.SetEquals(other.items);
@@ -166,6 +173,20 @@ public static class Num
 
     /// <summary><c>Int(x.rounded())</c>.</summary>
     public static int Int(double x) => checked((int)Rounded(x));
+
+    /// <summary>A number with <paramref name="decimals"/> places as C's <c>%.1f</c> and the Mac write it: a value exactly
+    /// half way goes to the even digit (0.25 → "0.2", 2.75 → "2.8"; .NET's own "F1" takes it away from zero).</summary>
+    public static string Fixed(double x, int decimals, CultureInfo? culture = null)
+    {
+        // twice the number in units of its last place: a whole odd number only when it is exactly half way (0.15 isn't:
+        // the nearest double lies under it)
+        var units = 2 * Math.Pow(10, decimals);
+        var twice = x * units;
+        if (Math.Abs(twice) < 1e15 && Math.FusedMultiplyAdd(x, units, -twice) == 0 && Math.Abs(twice % 2) == 1)
+            x = Math.Round(twice / 2, MidpointRounding.ToEven) / (units / 2);
+        return x.ToString(
+            "F" + decimals.ToString(CultureInfo.InvariantCulture), culture ?? CultureInfo.InvariantCulture);
+    }
 
     /// <summary><c>Int64(x.rounded())</c>.</summary>
     public static long Long(double x) => checked((long)Rounded(x));

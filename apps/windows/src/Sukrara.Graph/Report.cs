@@ -105,9 +105,9 @@ public sealed record GlucoseReport
                 $"{U(Num.Int(m.Mean))} {unit.Symbol}",
                 unit == GlucoseUnit.Mgdl ? Goal.Average.Text() : $"< {U(154)} {unit.Symbol}", Verdict(Goal.Average)),
             Gmi = new Metric(
-                $"{m.Gmi.ToString("F1", locale)} %  ·  {Num.Int(m.GmiMmolMol).ToString(CultureInfo.InvariantCulture)} mmol/mol",
+                $"{Num.Fixed(m.Gmi, 1, locale)} %  ·  {Num.Int(m.GmiMmolMol).ToString(CultureInfo.InvariantCulture)} mmol/mol",
                 Goal.Gmi.Text() + " · < 53", Verdict(Goal.Gmi)),
-            Cv = new Metric($"{m.Cv.ToString("F1", locale)} %", Goal.Cv.Text(), Verdict(Goal.Cv)),
+            Cv = new Metric($"{Num.Fixed(m.Cv, 1, locale)} %", Goal.Cv.Text(), Verdict(Goal.Cv)),
         };
     }
 

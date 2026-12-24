@@ -290,7 +290,7 @@ sealed record PumpFace
 
     /// <summary>"3.0" / "3,0": a bolus's count-up (C's <c>%.1f</c>, which rounds the stored number itself).</summary>
     internal static string OneDecimal(double v, CultureInfo locale) =>
-        v.ToString("F1", CultureInfo.InvariantCulture).Replace(".", locale.NumberFormat.NumberDecimalSeparator);
+        Num.Fixed(v, 1).Replace(".", locale.NumberFormat.NumberDecimalSeparator);
 
     /// <summary>Whether the body is drawn smaller than the outline (a band inside it, or the outside ring).</summary>
     public bool Banded => Border != FaceBorder.None;

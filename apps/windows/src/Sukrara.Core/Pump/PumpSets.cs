@@ -142,7 +142,7 @@ public static class PumpSets
     public static string NewCustomId() => $"{Own}-{Guid.NewGuid().ToString("N")[..8]}";
 
     /// <summary>The first <paramref name="n"/> characters, as a person counts them.</summary>
-    internal static string Prefix(string s, int n)
+    public static string Prefix(string s, int n)
     {
         var starts = StringInfo.ParseCombiningCharacters(s);
         return starts.Length <= n ? s : s[..starts[n]];

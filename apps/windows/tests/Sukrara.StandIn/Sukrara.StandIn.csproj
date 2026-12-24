@@ -1,0 +1,13 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A program that stands in for Sukrara.exe where a test needs a process that ends and is opened again
+       (RestartHelperTests). WinExe: opened by the helper, a console program would show a window. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Sukrara.Core/Sukrara.Core.csproj" />
+  </ItemGroup>
+</Project>

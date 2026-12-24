@@ -42,7 +42,7 @@ sealed record Scene(
         [.. Contracts.Object("graph/layout/scenes.json").Array("scenes").Select(Of)];
 
     /// <summary>The scenes' readings: the same integer maths as CardLayoutTest.</summary>
-    static Scene Of(Json o)
+    internal static Scene Of(Json o)
     {
         long N(string key) => (long)(o.Number(key) ?? 0);
         var rs = new List<GraphReading>();
