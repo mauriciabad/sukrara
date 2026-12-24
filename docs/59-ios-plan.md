@@ -1,191 +1,163 @@
 # 59 — Sukrara on iPhone and Apple Watch: the plan
 
-*2026-12-24 · nothing of this is on `next` · research in [60 sensors](60-apple-sensors.md), [61 places](61-apple-surfaces.md),
-[62 background, alerts, followers, publishing](62-apple-background.md), [63 shared code](63-shared-code.md),
-[64 feature parity](64-feature-parity.md). This page decides and orders; the reasons and links are there.*
-
-**The goal** (the owner, 2026-12-24): feature parity with Android that uses what only Apple has, a watch app that does what
-the Garmin ones do, and a foundation where no app forgets a feature and the logic isn't written in unrelated ways.
+*Second version, 2026-12-24 evening, after an independent review and the owner's answers. Nothing of it is on `next`. The reasons and links are in
+[60 sensors](60-apple-sensors.md), [61 places](61-apple-surfaces.md), [62 background, alerts, followers, publishing](62-apple-background.md),
+[63 shared code](63-shared-code.md), [64 feature parity](64-feature-parity.md). This page says what is built, in which order, and when a step is done.
+Files named without a folder are in `~/sukrara-backups/ios-foundation/` (they join the repo with F1).*
 
 ## In one page
 
-1. **The iPhone and the watch use the Mac's Swift.** Card, alert rules, sharing and models already build for both; 733 of 735 tests
-   passed on an iPhone simulator, the other two were about Mac-only ids. No Kotlin or Rust on Apple.
-2. **Three things keep the apps equal, and each catches another mistake**: shared code (Mac = iPhone = watch), shared
-   timelines and fixtures that every app runs (Swift = Kotlin = C#), and a list of every feature × app with a check.
-3. **The follower's iPhone app comes first, the wearer's right behind it.** The Mac already is a follower, so most of it exists,
-   and it proves the hardest promise early: a *Very low* that wakes somebody.
-4. **A follower's iPhone needs a small push relay of ours.** Nothing else rings a locked iPhone in seconds. It can't read
-   anything and stores nothing, but "no server" stops being true to the letter. The owner decides (Q1).
-5. **The iPhone reads the Libre 3 itself. The watch can too**, and the connection can move both ways, dependably only during
-   a workout. Under water nothing arrives; at the wall it does.
-6. **A foundation is laid first, by few agents in order; then many work in parallel**, each in its own folder with its own contract.
-7. **What could sink the plan is tested first on a real iPhone**, with throwaway apps, while the foundation is being laid.
+1. **What the person gets**: everything Android's Sukrara does, in Apple's own way: Dynamic Island, Lock Screen, StandBy, widgets, CarPlay, alarms through silent
+   mode, Siri, and a watch app with what the Garmin ones do. **A watch face can't be made**: only Apple may. Nearest: a ready Apple face with our complications, and
+   Sukrara Aura as a page of the watch app.
+2. **Five steps**, each one usable by somebody: **0** your iPhone shows your Pixel's glucose · **1** the family follows, and is woken · **2** an iPhone alone, with its own
+   sensor · **3** the Apple Watch · **4** everything Android has, and the App Store.
+3. **What keeps the apps equal**: shared code, shared timelines run through each app's *whole* alert path, and the list of features with its check.
+4. **One thing is open**: whether the iPhone's logic is Android's Kotlin or the Mac's Swift ([below](#the-open-choice-whose-logic)). Steps, screens and tests are the same in both.
 
-## Decisions
+## Decided
 
-Numbers are stable. **R** = recommended.
-
-### Needed from the owner
-
-| | Question | Options | Needed before |
-|---|---|---|---|
-| **Q1** | Does Sukrara run a push relay for followers on an iPhone? | **R: yes**, one small Cloudflare Worker, no accounts, nothing stored, end-to-end encrypted; free at our size. It's the only way that wakes a parent at night. README, website and privacy page change · no: a follower's iPhone shows glucose when open or near, and rings late or never | the alerts of milestone 1 |
-| **Q2** | Reading a Libre 3 needs Abbott's app certificate and private key. Android does it today, though docs/23 rule 2 forbids it and refuses the Dexcom G7 for it. Keep it? | **R: yes, as a written exception** ("only where nothing else reads your own sensor directly"), with legal advice before the App Store · hold the rule: no Libre 3 on iPhone and watch, and Android's goes too | milestone 2 |
-| **Q3** | Which iPhone app first? | **R: the follower's**, the wearer's right behind · the wearer's first: the owner's own use sooner, but it waits for Q2, a sensor and nights of testing | work after the foundation |
-| **Q4** | One listing with the Mac app? | **R: yes**, same id `app.mauri.sukrara` (as the simulator app has): one page, one privacy label, links work. **It can't be undone** once approved ([Apple](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-platforms/)) · a separate id | Q5 |
-| **Q5** | Ask Apple for Critical Alerts now, iPhone and watch? | **R: yes**: free, takes days to months, and belongs to the id. AlarmKit is the first way to ring, this is the second · after seeing AlarmKit on a device | now |
-| **Q6** | Does a forgotten feature block a change, or only remind? | **R: block**; one line answers it. Reminders are what we had · remind | the foundation |
-| **Q7** | New alert expectations: four scenarios (A–D), and the list of rings due when nothing new arrives | **R: yes to both.** They describe today's rules, change none, and an iPhone can't ring *No data* without the second | the foundation |
-
-### Taken as recommended unless the owner objects
-
-| | Decision | Why |
+| | Decision | By |
 |---|---|---|
-| D1 | TestFlight, then the App Store; AltStore PAL only if Apple refuses | Two apps like ours passed this autumn |
-| D2 | iOS 26.1 and watchOS 26 or newer | Alarms through silent mode need AlarmKit |
-| D3 | The watch reads the sensor in a workout or swim started in Sukrara; all day only after a test | The only mode with a guaranteed running time |
-| D4 | Cloud sources are offered on iPhone, and say that alerts can come late | iOS has no steady polling; the silent audio trick gets refused |
-| D5 | The Live Activity is renewed by opening the app, our buttons and an optional automation; tested: scheduled ahead | No server for it |
-| D6 | Left out: glucose in a contact's photo, on the app icon's badge and in a control | None can show its age; the photo may put glucose in iCloud |
-| D7 | The watch app opens on a plain page; Sukrara Aura as a page comes later, with its own design round | A rectangle isn't Garmin's circle |
-| D8 | An app-store permission is added to our GPL licence now | Easy with one copyright holder, hard later |
-| D9 | #182 is closed: no Kotlin Multiplatform on Apple | docs/63 §3 |
-| D10 | CarPlay app and Apple's private watch Bluetooth permissions: asked for after milestone 1 | Apple will want to see an app |
+| Order | Followers first, then the wearer, then the watch | proposed to the owner, no objection |
+| App ids | **One app id**, `app.mauri.sukrara`, shared with the Mac: one page in the store, which can't be split once Apple approved both. Its parts: `.widget` (exists), `.notify`, an App Group | owner |
+| Push relay | Small, open source in this repo, on Cloudflare's free plan with a warning at half the daily limit; a setting for one's own server's address from the first version; end-to-end encrypted, keeps no glucose | owner |
+| Home | **A, one page**: glucose, then the log, actions under the thumb. *15 g* and *20 g* in one tap during a low. Setup asks whether a *Low* rings in silent mode | owner |
+| Design language | **Apple's**: its Human Interface Guidelines and system components, nothing of Android's carried over unnoticed. `design/IOS-NATIVE.md` is the table every agent follows | owner |
+| No test app first | The checks on real alarms are part of the app (debug builds) and of steps 0 and 1 | owner |
+| Test iPhone | iPhone 17, iOS 27.3.1, ready; may ring at night | owner |
+| Oldest system | iOS 26.1, watchOS 26: alarms through silent mode need AlarmKit | this plan |
+| Windows | C# windows, Android's Kotlin as logic (`DECISION-WINDOWS.md`) | this session, delegated |
 
-**Decided:** real iPhones on the latest iOS can be borrowed (the owner, 2026-12-24). The owner wants a Windows app now and left its shape to the two sessions: they
-agreed on C# in one process, with its deciding code apart from the UI and tested by the same timelines. docs/63 §4 had recommended a Kotlin process; it needs a trial first.
+## The open choice: whose logic
 
-## How the apps stay equal
-
-| Layer | Holds together | Catches | Doesn't catch |
-|---|---|---|---|
-| **1. Same code** `packages/swift` | Mac, iPhone, watch | Everything in it: written once | What each app does around it |
-| **2. Same cases** `contracts/`, run through each app's **runtime**, not only its engine | Swift, Kotlin, C#; Garmin for its payload | Another answer to the same case. 9 of 23 past differences came from around the engine | A case nobody wrote |
-| **3. Same list** `contracts/features/features.json` + check | All six | A feature or change nobody answered for on another app | A `yes` that isn't true: QA walks do |
-
-- A new rule lands with its case first, then in Kotlin, Swift and C#. A new feature adds one line to the list.
-- Texts: Android's `strings.xml` is the source, a generator writes the iPhone's catalogue. 50 texts already differ in Spanish today.
-- `packages/swift` has no screens. Settings, alert decisions and sources in an app folder are a mistake: they go in `SukraraRuntime`.
-
-## The order
-
-```
-now ──► P  proofs on a real iPhone (throwaway apps) ───────────────┐ change the plan if one fails
-now ──► D  design round: drawings to choose from ───────────┐      │
-        F1 ► F2 ► F3 ► F4 ► F5  foundation, few agents      ▼      ▼
-                               └──► S1…S12 in parallel ──► M1 follower ► M2 wearer ► M3 watch ► M4 parity
-```
-
-### P. Proofs, first (one agent, one iPhone, throwaway apps outside the repo)
-
-| | Question | If it fails |
+| | Swift (the Mac's) | Kotlin (Android's) |
 |---|---|---|
-| P1 | Encrypted push → extension → alarm: seconds, locked, app swiped away, Sleep focus, a whole night | Milestone 1's promise changes; Critical Alerts decide |
-| P2 | Memory of that extension with our alert rules and decryption (about 24 MB allowed) | A smaller extension that rings first and judges later |
-| P3 | A planned *No data* alarm rings with the app dead, and after a restart before the first unlock | The setup says it can't |
-| P4 | A night with a Libre 3 on the iPhone: gaps, reconnections, battery | Milestone 2 waits for the fix |
-| P5 | The watch keeps the connection after leaving and coming back six times | The swim idea changes (docs/60 §5) |
-| P6 | A Live Activity scheduled ahead takes over from the old one at night | D5 without it |
+| Logic in all apps at parity, estimated | about 144,000 lines, 61,000 of them twice | about 88,000, almost nothing twice |
+| Proven | 733 of 735 tests on the simulator | 322 of 322 timelines and the sharing sequences on the simulator; builds for the watch |
+| Still to measure | — | memory in the notification extension (about 24 MB allowed), what an unexpected error does there |
+| Undo | easy | hard |
 
-P1 to P3 need any iPhone and our developer account; **P1 also needs Q1**. P4 needs a sensor and Q2. P5 needs an iPhone that can stay paired with one of the
-owner's watches: moving a watch to another iPhone erases it.
+**Leaning to Kotlin**, because little drift and a small code base count most after the alarms. Decided when memory is measured and an agent that wrote none of this has tried
+to refute it. If Kotlin: the iPhone starts with it, the Mac follows later, one part at a time with both running side by side. The card stays Swift on Apple either way.
 
-### F. Foundation (in this order, one agent on shared files at a time)
+## Step by step
+
+### Foundation (one agent at a time on shared files)
 
 | | What | Done when |
 |---|---|---|
-| **F1** | **Platforms as a list** in every registry and in `tools/check`: iPhone, watch and Windows. Join the Windows session's edits with docs/64 *Edits to the existing rules*. Turn on the feature check (Q6) | Both sessions' checks pass on one commit; `features.py` counts six apps |
-| **F2** | **Move the four Swift packages** to `packages/swift`: first a commit that only moves, then the paths, then the spike's iOS edits. At a quiet moment: branches with Mac changes (`dexcom-mac`, `mac-sound`, `clock-doses`, `same-person`) land first. Tell the Windows session before | Mac tests pass; the package's tests run on an iPhone simulator; CI builds both |
-| **F3** | **Contracts** (list below) | Android, Mac and Windows run them |
-| **F4** | **`SukraraRuntime`**: what decides in the Mac's `AppModel` and `AlertController`, behind protocols for clock, stores and notifications. High care: it is the alerts' path | The Mac behaves as before; every timeline passes through the runtime, restarts included; reviewed by an agent that didn't write it |
-| **F5** | **`apps/ios`** from the spike: app, widget, notification extension, watch app, watch widget; settings from the schema; text generator; picture tests; `install.sh iphone`; CI job; checks for hard-coded texts, greyed controls and debug values over the new folders | An empty app with every target installs on an iPhone, and every check knows it |
+| **F1** | **One joint change** with Windows, brought to the release session first: platforms as a list in `tools/check`, `surfaces.json`, `settings.json`, `apps.json`, `parity.json`, `gen.py`, CI; the feature list and its check switched on, blocking | All checks pass; `features.py` counts six apps |
+| **F2** | *Swift*: the four packages move to `packages/swift`. *Kotlin*: `:core:model`, `:core:alerts`, `:core:protocol` for all platforms, as the probe did; only `SukraraGraph` and `SukraraCore` move | Android, Mac and simulator tests pass |
+| **F3** | **Timelines for every app** ([list](#timelines-and-contracts-to-add)) through the whole alert path, also with a restart after every step | Android and Mac run them; Windows and iPhone as they arrive |
+| **F4** | **One runtime** for the iPhone and the app that shares its language: sources, restarts, clock, sleep, *No data*, what is saved when. Its core is small enough for the notification extension, which decides when the app is closed; one state file, two writers | The timelines pass through the app's entry and the extension's |
+| **F5** | **`apps/ios`** from the branch `ios-spike`: app, widget, notification extension, texts from Android's, settings from the schema, the store, picture tests, `install.sh iphone`, CI, a TestFlight build from `release.py` | It installs on the iPhone 17 |
 
-**F3, the contracts to add** (details in docs/63 §6 and docs/60 §7):
+F1 waits for Android 0.27.0, 0.28.0 and Mac 0.24.0. **F2 to F5 start before that**, on the branch `ios`.
 
-| | Contract | For |
+### Step 0 · Your iPhone shows your Pixel's glucose
+
+F5 plus: follow by link or QR, home A with the real card, the Live Activity, one widget. No alerts, and it says so.
+**Done when** the owner carries it for a day beside the Pixel and the numbers never differ, and never look current when old.
+
+### Step 1 · The family follows, and is woken
+
+| | Work | Folder |
 |---|---|---|
-| C1 | Runtime timelines: new steps for a source change, a late batch and the first reading after a restart | All. The most frequent cause of past differences |
-| C2 | The plan: rings due, and when, if nothing new arrives | iPhone; useful to Android and Windows |
-| C3 | Texts from one source; the 50 Spanish differences settled with GLOSSARY.md | iPhone, then Mac |
-| C4 | One rounding rule for exact halves. Today 0.25 u reads 0.3 on Android and 0.2 on the Mac | All |
-| C5 | Scenarios A–D, run on Android and Mac first | All |
-| C6 | `PROTOCOL-v2`: the version in four rules (says 4, is 5); a Bluetooth device name for Windows; push as a third transport (after Q1) | All |
-| C7 | Libre 3 exchange with made-up keys, the three receiver ID forms, moving the connection as a state machine | Milestones 2 and 3 |
-| C8 | Uploads as recorded requests; the wearer's sharing decisions; the watch payload | Milestones 2 and 3 |
+| **A1** | Alerts: alarms through silent mode, notifications with answers, *No data* planned for the whole night, *Alert reliability*, sounds | `apps/ios/App/Alerts` |
+| **A2** | The push relay; sending from Android; the extension that decrypts and rings; *not reached since* for the wearer; the setting for one's own server | `services/push`, Android `:share`, `apps/ios/Notifications` |
+| **A3** | Live Activity in all forms, renewal past 8 hours, Lock Screen and Home Screen widgets, StandBy, CarPlay | `apps/ios/Widget` |
+| **A4** | Home, log, treatment form, report | `apps/ios/App/Home` |
+| **A5** | First start and settings, Spanish, VoiceOver, large text | `apps/ios/App/Settings` |
 
-C1, C2, C4 and C5 come before F4. The rest can wait for the work that needs it.
+**Follows Android wearers**; an iPhone as wearer comes with step 2. Privacy page, README and website change with A2.
+**Done when**, on the iPhone 17: 200 test rings over three nights, none lost, 95 % within 15 s and none after 60 s; a week without a false *No data*; app swiped away,
+Sleep Focus, Low Power, after a restart; every state has a way out. Until then the app says that it isn't proven at night. A TestFlight build ends after 90 days: it warns two weeks before.
+**If rings are late or lost**: Critical Alerts, if Apple has granted them; if not, the app is offered for looking, not for waking.
 
-### D. Design round (from now, no code)
+### Step 2 · An iPhone alone, with its own sensor
 
-Drawn options for: home, the Live Activity in each form, the alert, the setup, the watch's pages. They look like iOS, not like Android's
-Material, with the same words, icons and card. An agent that didn't draw them checks them against the owner's UI checklist before the owner chooses.
-
-### S. Work in parallel (after F5)
-
-| | Work | Its folder | Starts from | Milestone |
-|---|---|---|---|---|
-| **S1** | Ringing: alarms, notifications with answers, planned *No data*, *Alert reliability* | `apps/ios/App/Alerts` | `SukraraRuntime`, C2, P1–P3 | 1 |
-| **S2** | Push: the relay, Android's and the iPhone's sending, the extension, *not reached since* for the wearer | `services/push`, `apps/ios/Notifications`, Android `:share` | C6, docs/62 §3 | 1 |
-| **S3** | Live Activity and widgets | `apps/ios/Widget` | `SukraraGraph`, docs/61 | 1 |
-| **S4** | Home, log, treatment form, report | `apps/ios/App/Home`, `Log`, `Report` | the Mac's models | 1 |
-| **S5** | Setup, settings, source page | `apps/ios/App/Settings`, `Setup` | the schema, docs/SETTINGS.md | 1 |
-| **S6** | `SukraraSensor`: Libre 3, then the G7 beside its app. From MIT sources, never from Juggluco or xDrip+ | `packages/swift/…/SukraraSensor` | C7, simulated sensors, P4 | 2 |
-| **S7** | Sharing as the wearer, Bluetooth nearby | `packages/swift/…/SukraraShare` | C8 | 2 |
-| **S8** | Uploads, Apple Health, then history import | `packages/swift/…/SukraraShare/Upload` | C8 | 2 |
-| **S9** | Insulin pens | `packages/swift/…/SukraraPens` | `contracts/pens` | 2 |
-| **S10** | Watch app, complications, logging | `apps/ios/Watch`, `WatchWidget` | C8, docs/61 §3 | 3 |
-| **S11** | The watch reads the sensor; workout and swim | `apps/ios/Watch/Sensor` | S6, C7, P5 | 3 |
-| **S12** | Siri, controls, Action button, Focus | `apps/ios/App/Intents` | S1, S4 | 4 |
-
-S6 to S9 are pure packages with simulated devices, so they can start right after F2 and their contract.
-
-**One integrator** owns `SukraraRuntime`, `contracts/`, the registries and the project's settings. Others ask for a change there; they don't make it.
-
-### Milestones
-
-| | Who can use it | Done when |
+| | Work | Folder |
 |---|---|---|
-| **M1** Follower | The family, on TestFlight, following an Android or an iPhone | S1–S5. A week with a real follower: every *Very low* rang, no false *No data*, every state has a way out |
-| **M2** Wearer | Somebody with a Libre 3 and only an iPhone | S6–S9. Seven nights beside Android or a meter; the checklist finds what would keep an alarm silent |
-| **M3** Watch | Both, with a Series 6 or newer | S10–S11. The Garmin list answered line by line; the move survives each failure of docs/60 §4.2; a real swim |
-| **M4** Parity | Everybody, App Store | `features.py gaps iphone` has no silent line and the platform is `out`; legal advice in; review video recorded on a real iPhone |
+| **B1** | Libre 3: scan, Bluetooth, reconnecting, history; then the G7 beside its app. Written from MIT sources, tried on simulated sensors first | sensors module |
+| **B2** | Sharing as the wearer, Bluetooth nearby, the warning when a very low isn't answered | sharing module |
+| **B3** | Cloud sources (they say that alerts can come late), pump data, uploads, Apple Health, import, export | sources module |
+| **B4** | Insulin pens | pens module |
 
-## Rules for the agents that build it
+**Before B1 reaches anyone else's phone**: the owner's decision on Abbott's certificate and key (docs/60, decision 1), whether it ships in the app or is fetched, and legal advice.
+**Done when**: seven nights beside Android; what a swipe, a restart, Airplane Mode and Bluetooth off do is known, shown and told.
 
-1. Read this page, your row's documents and `CLAUDE.md`. Not the five reports in full.
-2. Your own folder and branch. A need outside it goes to the integrator, in one paragraph.
-3. The case first, then the code. A rule that differs from Android is a bug, unless the list says it on purpose.
-4. **This Mac compiles one Swift build at a time, and CI has one Mac runner.** At most 4 or 5 agents, and no more than two of them on Swift; the
-   others on the push relay, Android's side, contracts, texts or design. While writing: only your package's tests (`swift test --filter`).
-   Full suites once, when the group is joined.
-5. Simulators: one at a time, shut down after. Never the owner's devices, except the agent of P and of a milestone's walk.
-6. GPL code by others never enters `apps/ios` or `packages/swift`, not even translated.
-7. No screen reaches the owner before an agent that didn't draw it has checked it.
-8. A feature is `yes` in the list only after its section of `docs/FEATURES.md` was walked on an iPhone.
+### Step 3 · The Apple Watch
 
-## The starting point
-
-| Where | What | State |
+| | Work | Folder |
 |---|---|---|
-| branch `ios-foundation` | This page, 60–64, the feature list (123 features, iPhone and watch filled in as proposals), its check | Check only prints notes |
-| branch `ios-spike` | The four packages building for iOS and watchOS; `apps/ios` with the real card, a widget and the Dynamic Island | 1,371 Mac tests pass; merges with `next` without conflicts (24 December). Never ran on a device |
-| `~/sukrara-backups/ios-foundation/` | `CONTRACT-GAPS.md` (scenarios A–D and the rest), `WINDOWS.md`, `parity/land.py`, the extension sketch, crypto proof, screenshots | Outside the repo |
+| **C1** | App: glucose, graph, logging with the crown and *Undo*, mute, report; for wearers and followers | `apps/ios/Watch` |
+| **C2** | Complications, Smart Stack, a ready Apple face | `apps/ios/WatchWidget` |
+| **C3** | The watch reads the Libre 3 in a workout or swim started in Sukrara; the connection goes over and comes back | `apps/ios/Watch/Sensor` |
+| **C4** | Sukrara Aura as a page, after a design round of its own | `apps/ios/Watch` |
 
-**First hour of the next session:** read this page · take the owner's answers to Q1–Q7 · ask *Sukrara Windows app build* for its shared-file commit ·
-start F1, P and D together. The switch for the feature check goes on with `land.py`, after reading its 12 `not-…` answers.
+**Done when** each line of the Garmin list has its answer, the handing over survives every failure of docs/60 §4.2, and somebody swam with it.
 
-## Found on the way (not part of this plan)
+### Step 4 · Everything, and the App Store
 
-- **Mac App Store**: from early 2027 an update needs a declared medical device status (#186).
-- **Android**: a sensor started by the newest *Libre by Abbott* uses a receiver ID that Sukrara doesn't know; the sensor offers missed minutes that
-  Sukrara doesn't read; Juggluco's C could go (docs/60).
-- **Mac**: the alert timelines run through its engine only, not through what surrounds it (C1, F4).
-- **Mac**: the 31 *on purpose* reasons in the feature list are an agent's wording: the owner reads them once.
-- `python3 tools/settings/gen.py --help` writes files instead of helping.
+Siri, controls, Action button and Focus (**D1**); what is left of the feature list (**D2**); App Store page, review video on a real iPhone, medical device statement, Critical Alerts, France (**D3**).
+**Done when** `features.py gaps iphone` is empty and the iPhone's `stage` is `out`.
 
-## What this plan doesn't know
+## Every feature has its step
 
-- Nothing ran on a real iPhone or watch. P1 to P6 are there for that; docs/60 to 62 list the smaller tests.
-- How long Apple takes for Critical Alerts, and whether review accepts the Libre 3 from us as it did from FLwatch.
-- Whether Abbott objects. Nobody we found has asked in public.
+From `contracts/features/features.json`. None is missing: a script compared this table with the list.
+
+| Work | Features |
+|---|---|
+| **0** | `glance.card` `glance.trend` `glance.arrow` `glance.unit` `glance.fresh` `follow.join` `follow.bluetooth` `app.home` `app.store` `data.keep` |
+| **A1** | `alerts.kinds` `alerts.nodata` `alerts.sounds` `alerts.auto_mute` `alerts.night` `alerts.mute` `alerts.dnd` `alerts.lock_page` `alerts.pill` `alerts.reliability` `alerts.lately` `sensor.ended` `app.running` `pump.rings` `pump.followers` |
+| **A2** | `follow.settings` `follow.why_stopped` `follow.leave` `share.profile` `app.versions` |
+| **A3** | `glance.live` `glance.notification` `glance.widgets` `glance.lock` `glance.car` |
+| **A4** | `glance.metrics` `glance.rewards` `glance.guide` `log.treatment` `log.list` `follow.log` `data.report` `sensor.life` `pump.card` `pump.boluses` `app.motion` |
+| **A5** | `app.setup` `app.settings` `app.search` `app.blocked` `app.languages` `app.private` `app.help` `source.whose` `source.map` |
+| **B1** | `sensor.libre3` `sensor.others` `sensor.pair` `sensor.move` `sensor.reminders` `sensor.calendar` `sensor.drawn` `app.locked_boot` |
+| **B2** | `share.invite` `share.bluetooth` `share.stopped` `share.backup` `alerts.escalation` |
+| **B3** | `source.nightscout` `source.librelinkup` `source.dexcom_share` `source.carelink` `pump.set` `pump.set_reminders` `pump.clock` `pump.high` `pump.whose` `pump.medtrum` `pump.which` `send.libreview` `send.tidepool` `send.nightscout` `send.health` `data.fill` `data.import` `data.export` `data.settings_file` |
+| **B4** | `log.pens` |
+| **C1–C4** | `send.watch` and the 20 `wrist.*` features the watch gets |
+| **D1, D2** | `glance.aloud` `log.quick` `glance.other_devices` `data.agp` `source.juggluco` `source.minimed_app` |
+
+## Timelines and contracts to add
+
+New expectations need the owner's yes; they describe today's rules. Details: `CONTRACT-GAPS.md`, `SLEEP-TIMELINES.md`.
+
+| | What | Found by |
+|---|---|---|
+| T1 | Every timeline through the app's whole alert path, and again with a restart after every step | five faults in the Mac's app in one day (#385) |
+| T2 | Four rules that only one or two timelines hold (carbs and followers, clock and mutes, corrections, a mute's end) | the Windows port |
+| T3 | A device that sleeps and has to ask its source: ten timelines | the same |
+| T4 | *Like an alarm* only at night; a change of time zone; late batches | #385 |
+| T5 | The plan: when *No data* would ring if nothing new came | iPhone and Windows ring with the app dead |
+| T6 | One rounding rule (0.25 u is 0.3 on Android, 0.2 on the Mac); one source of texts, 50 Spanish ones differ | docs/63 |
+| T7 | Push as a third way in the sharing protocol; Libre 3 exchange; handing the sensor over; uploads | steps 1 to 3 |
+
+## Rules for the agents
+
+1. Read this page, your row's documents, `IOS-NATIVE.md` for anything on a screen, and `CLAUDE.md`.
+2. Your folder and your branch. **One integrator** owns the runtime, `contracts/`, the registries, the texts' source and the project file; others ask.
+3. The timeline or case first, then the code. Android's behaviour is right unless the list says otherwise on purpose.
+4. This Mac compiles one Swift build at a time: at most 5 agents, two of them compiling Swift. Slow suites on GitHub, once per joined group.
+5. Nobody's GPL code but ours in `apps/ios` or what it links, not even translated.
+6. An agent that didn't draw or write it checks every screen and every change to alerts before the owner sees it.
+7. `yes` in the feature list only after its section of `docs/FEATURES.md` was walked on the iPhone.
+8. Before anything lands on `next`: tell the release session.
+
+## What is asked of the owner, and when
+
+| When | What |
+|---|---|
+| Now | T1 to T6: yes to the new timelines |
+| Before step 0 on the phone | Sign in to Apple once (ids, App Group), with the Mac's profiles renewed in the same go |
+| Step 1 | A free Cloudflare account; the push key; the text to Apple for Critical Alerts, read before it is sent; the iPhone where it may ring for three nights |
+| Step 2 | Abbott's certificate and key: keep it as a written exception (recommended) or not; legal advice; a sensor for the iPhone |
+| Step 3 | A watch paired with the test iPhone, which erases the watch first |
+| Step 4 | The medical device statement; France's form |
+
+## What can still change it
+
+Memory (the open choice) · Apple's push late at night (step 1) · Apple's or Abbott's objection (step 2) · watchOS dropping the sensor (step 3). Each step before is worth having without the next.
