@@ -101,6 +101,8 @@ public actor FollowerRuntime: FollowerService {
     private var generation = 0
     /// A join is between its lookup and its Keychain write (a second join is refused).
     private var beginning = false
+    /// A request beside another source is being taken back: an answer that comes meanwhile is too late, and the app never sees it.
+    private var cancelling = false
     private var link: LinkState = .notFollowing
     private var relays: (any RelayLink)?
     private var relayURLs: [String] = []
@@ -367,6 +369,14 @@ public actor FollowerRuntime: FollowerService {
         await publishSnapshot()
     }
 
+    /// Decided and closed to the wearer's answer in one turn of the actor: the leaving that follows waits for Bluetooth and disk.
+    public func cancelRequest() async -> Bool {
+        guard session?.state.beside == true, session?.state.status != .active, !cancelling else { return false }
+        cancelling = true
+        await unfollow(tell: true)
+        return true
+    }
+
     public func cancelJoin() { joinTask?.cancel() }
 
     public func joinNearby(_ offer: NearbyOffer) async throws(FollowerJoinError) {
@@ -563,6 +573,7 @@ public actor FollowerRuntime: FollowerService {
         // finds nothing of it)
         if keepHistory, let state = session?.state { await stores.keep?(state.identity, state.wearer?.name) }
         session = nil
+        cancelling = false
         persisted = nil
         lastHistoryRequest = nil
         // Stores first: a crash before the key removal is healed at the next start (no key → wipe).
@@ -967,6 +978,7 @@ public actor FollowerRuntime: FollowerService {
     }
 
     private func publishSnapshot() async {
+        if cancelling { return }
         if let state = session?.state {
             switch state.status {
             case .new, .requested:

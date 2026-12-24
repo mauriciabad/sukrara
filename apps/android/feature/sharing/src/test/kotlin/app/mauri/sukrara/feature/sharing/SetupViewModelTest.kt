@@ -688,6 +688,77 @@ class SetupViewModelTest {
             assertEquals(AskedBeside("theirs", "person-2", same = true), sent())
         }
 
+    /** #392: an answer counts for what was so when it was asked: while the question was open, someone else came to show here. */
+    @Test
+    fun `an answer given once another person shows here is asked again, and never sent`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)
+            roles.held = HistoryLoss(4 * 1440, 12, Instant.parse("2026-10-03T08:00:00Z"), Instant.parse("2026-11-10T07:00:00Z"))
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.reviewSource(SourceSpec.TheirSukrara)
+            val asked = vm.ui.first { it?.sourceChange != null }!!.sourceChange!!
+            roles.shownNow = "person-2"
+            vm.chooseSource(SourceSpec.TheirSukrara)
+            // *Same person* was said of person-1: nothing goes on, the question is about person-2 now
+            val again = vm.ui.first { it?.sourceChange.let { c -> c != null && c.about != asked.about } }!!
+            assertEquals(SetupStep.Source, again.step)
+            assertEquals("person-2", again.sourceChange!!.about!!.shown)
+
+            // said of person-2, and then person-3 shows before *Follow*: asked before anything is sent
+            vm.chooseSource(SourceSpec.TheirSukrara)
+            vm.ui.first { it?.step == SetupStep.Join }
+            roles.shownNow = "person-3"
+            vm.lookUp(LINK)
+            vm.ui.first { it?.join is JoinUi.Confirm }
+            vm.join("Bea")
+            vm.ui.first { it?.sourceChange != null }
+            assertNull(joinedAs)
+        }
+
+    /** #392: *Same person* was said with Ben's invite open; Ana's opens instead. */
+    @Test
+    fun `an answer counts for the invite it was said with`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)
+            roles.held = HistoryLoss(4 * 1440, 12, Instant.parse("2026-10-03T08:00:00Z"), Instant.parse("2026-11-10T07:00:00Z"))
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.reviewSource(SourceSpec.TheirSukrara)
+            vm.ui.first { it?.sourceChange != null }
+            vm.chooseSource(SourceSpec.TheirSukrara)
+            vm.ui.first { it?.step == SetupStep.Join }
+            vm.lookUp(BEN)
+            vm.ui.first { it?.join is JoinUi.Confirm }
+            vm.cancelInvite()
+            vm.lookUp(LINK)
+            vm.ui.first { it?.join is JoinUi.Confirm }
+            vm.join("Bea")
+            vm.ui.first { it?.sourceChange != null }
+            assertNull(joinedAs)
+        }
+
+    /** #392: the follow was allowed while *Switch to Nightscout?* was open: the link is the source now, so leaving it is asked. */
+    @Test
+    fun `a switch confirmed once the link took the source's place leaves the link alone`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            val sensor = SourceSpec(Person.Yours, SourceKind.PhoneApp)
+            vm.reviewSource(sensor)
+            vm.ui.first { it?.sourceChange != null }
+            roles.role.value = SourceSpec.TheirSukrara
+            events.clear()
+            vm.chooseSource(sensor)
+            testScheduler.advanceUntilIdle()
+            assertEquals(SourceSpec.TheirSukrara, roles.role.value)
+            assertTrue("$events", events.none { it.startsWith("source:") })
+        }
+
     /** The request sent last. */
     private fun sent() = (follower.state.value as FollowState.Following).beside!!
 

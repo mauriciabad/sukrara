@@ -24,7 +24,7 @@ struct WaitingForWearer: View {
                     if let code = follow.matchCode { MatchCodeLine(wearer: wearer, code: code) }
                 }
                 Spacer(minLength: 0)
-                Button(L10n.t("Cancel")) { Task { await follow.unfollow() } }
+                Button(L10n.t("Cancel")) { Task { await follow.cancelRequest() } }
             }
             .padding(4)
         }
@@ -70,7 +70,7 @@ struct AskedFollowRows: View {
                 Notice(AskedFollow.text(answer, name: follow.askedName))
                 HStack {
                     Button(L10n.t("New Link…"), action: newLink)
-                    Button(L10n.t("Not Now")) { Task { await follow.unfollow() } }
+                    Button(L10n.t("Not Now")) { Task { await follow.cancelRequest() } }
                 }
             }
             Text(AskedFollow.note(answer))
@@ -99,7 +99,7 @@ struct AskedFollowNote: View {
                 HStack {
                     Button(L10n.t("See Request…"), action: see)
                     Button(answer.open ? L10n.t("Cancel Request") : L10n.t("Not Now")) {
-                        Task { await follow.unfollow() }
+                        Task { await follow.cancelRequest() }
                     }
                 }
                 .buttonStyle(.bordered)

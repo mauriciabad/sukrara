@@ -128,6 +128,15 @@ public protocol FollowActions: AnyObject {
     func setName(_ name: String) async
     func cancelJoin() async
     func unfollow() async
+    /// Takes back a request beside the source in use, or closes one that ended; false once they allowed it.
+    func cancelRequest() async -> Bool
+}
+
+extension FollowActions {
+    public func cancelRequest() async -> Bool {
+        await unfollow()
+        return true
+    }
 }
 
 /// The follow UI's state: the link, the text typed or pasted, the invite waiting for *Follow*, the error shown, and the
@@ -299,6 +308,15 @@ public final class FollowModel {
     public func unfollow() async {
         confirmingUnfollow = false
         await actions?.unfollow()
+        status = .notFollowing
+        linkText = ""
+    }
+
+    /// *Cancel* (*Not Now* on one that ended). Beside the source in use it does nothing once they allowed it: the link is the
+    /// source by then, and *Stop Following* asks its own questions.
+    public func cancelRequest() async {
+        guard beside else { return await unfollow() }
+        guard await actions?.cancelRequest() ?? true else { return }
         status = .notFollowing
         linkText = ""
     }

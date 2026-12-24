@@ -197,7 +197,8 @@ class AskedFollowTest {
                 runCurrent()
                 follow.value = state(end)
                 runCurrent()
-                assertEquals("$end", 0, listening)
+                // an answer given in time may still come after the invite's end
+                assertEquals("$end", if (end == FollowStatus.Expired) 1 else 0, listening)
             }
             follow.value = state(FollowStatus.Requested)
             runCurrent()

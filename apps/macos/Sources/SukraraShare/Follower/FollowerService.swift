@@ -145,6 +145,9 @@ public protocol FollowerService: Sendable {
     func join(invite: Invite, beside: Bool) async throws(FollowerJoinError)
     func joinNearby(_ offer: NearbyOffer, beside: Bool) async throws(FollowerJoinError)
     func taken() async
+    /// *Cancel* on a request beside another source, or closing one that ended. False once the wearer allowed it: the link is
+    /// taking the source's place by then, and leaving it is another question. A request is cancelled or taken, never both.
+    func cancelRequest() async -> Bool
     /// The person compared the pairing codes on both devices: `same` lets the wearer's key in (held, or the next one);
     /// a different code ends the join (the follower key goes, nothing is sent). False when there was nothing to confirm.
     func confirmNearby(same: Bool) async -> Bool
@@ -172,6 +175,10 @@ extension FollowerService {
         try await joinNearby(offer)
     }
     public func taken() async {}
+    public func cancelRequest() async -> Bool {
+        await unfollow(keepHistory: false)
+        return true
+    }
 
     /// No pump (fakes that don't follow one).
     public func pump() async -> AsyncStream<FollowerPump> { AsyncStream { $0.finish() } }

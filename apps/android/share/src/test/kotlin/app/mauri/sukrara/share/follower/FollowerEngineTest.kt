@@ -590,7 +590,7 @@ class FollowerEngineTest {
             runCurrent()
             assertEquals("still waiting before the expiry", FollowStatus.Requested, (e.state.value as FollowState.Following).status)
             clock.instant = Instant.ofEpochSecond(expiry + 1)
-            advanceTimeBy(62_000)
+            advanceTimeBy(62_000 + FollowerEngine.INBOX_WAIT_MS)
             runCurrent()
             assertEquals(FollowStatus.Expired, (e.state.value as FollowState.Following).status)
             assertEquals(listOf(FollowerNotice.Expired), notices)

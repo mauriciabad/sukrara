@@ -114,7 +114,29 @@ data class SourceChange(
     val another: Boolean = false,
     /** Another Sukrara while a source reads here: nothing changes, the history included, until the other person allows it. */
     val waits: Boolean = false,
+    /** What it was asked about: the answer counts for that alone ([SetupViewModel.chooseSource]). */
+    val about: AskedAbout? = null,
 )
+
+/**
+ * What a question of a source change is about: the person who [shown] here (`SourcePort.shown`), the [source] stored, and the
+ * [wearer] whose invite it was asked over (their key; null = no invite yet). A question stays open while the world goes on (a
+ * follow is allowed, an account reads someone else), and an answer counts only while all of it is still so (#392).
+ */
+data class AskedAbout(
+    val shown: String,
+    val source: String,
+    val wearer: String? = null,
+) {
+    fun kept() = listOf(shown, source, wearer.orEmpty()).joinToString(SEP)
+
+    companion object {
+        private const val SEP = "|"
+
+        fun of(kept: String): AskedAbout? =
+            kept.split(SEP).takeIf { it.size == 3 }?.let { (shown, source, wearer) -> AskedAbout(shown, source, wearer.ifEmpty { null }) }
+    }
+}
 
 /**
  * The link a picked source leaves (contracts/sources/link.json `pick`): [keep] = *Keep following?* shows first (the link
@@ -291,8 +313,11 @@ class SetupViewModel(
     /** *Same person* on *Is it the same person?*, kept until the source is stored. */
     private val samePerson = saved.getMutableStateFlow(SAME_PERSON, false)
 
-    /** [leaving] and [samePerson] were said here of the next request to follow; one that is sent keeps them ([AskedBeside]). */
-    private val said = saved.getMutableStateFlow(SAID, false)
+    /**
+     * What [leaving] and [samePerson] were said of here ([AskedAbout.kept], null = nothing said): the source that waits to
+     * connect, or the next request to follow. One that is sent keeps them ([AskedBeside]).
+     */
+    private val said = saved.getMutableStateFlow<String?>(SAID, null)
 
     /** *Follow* on an invite whose person nothing was said of yet: it goes on once *Is it the same person?* is answered. */
     private var followNext: (() -> Unit)? = null
@@ -560,7 +585,7 @@ class SetupViewModel(
         // already asked, and no answer yet: that request, with its way out (looking at it says nothing new of whose it is)
         val waiting = (m.follower.state.value as? FollowState.Following)?.takeIf { it.asked?.answer?.open == true }?.beside
         if (spec.stream && waiting != null) {
-            said.value = false
+            said.value = null
             showConnect(askedSource(waiting))
             return
         }
@@ -587,6 +612,7 @@ class SetupViewModel(
                         whose = otherSomeone(spec, running),
                         waits =
                             replaces != null && spec.stream && SetupMachine.switchesWhenConnected(spec, replaces, connected(spec), running),
+                        about = now(),
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -723,12 +749,13 @@ class SetupViewModel(
      * *Stop following* on the leave questions: the link is left with [answers] (settings, history, the wearer told),
      * then the picked source is stored and its own step follows. The key store refusing leaves everything as it was.
      */
-    fun leaveAndChoose(answers: LeaveAnswers) =
-        act {
-            val change = sourceChange.value ?: return@act
-            if (!m.link.leave(answers, change.spec)) return@act
+    fun leaveAndChoose(answers: LeaveAnswers) {
+        val change = sourceChange.value ?: return
+        answer(change.spec, change) {
+            if (!m.link.leave(answers, change.spec)) return@answer
             storeSource(change.spec)
         }
+    }
 
     /**
      * Reading your sensor directly vs LibreLinkUp ([SetupUi.direct]): whether it is worth explaining (re-read on resume
@@ -817,16 +844,16 @@ class SetupViewModel(
      * alerts (the wearer's own alerts ↔ a stream's), resets the alert runtime first; a source change for the same
      * person keeps the episodes.
      */
-    fun chooseSource(spec: SourceSpec) =
-        act {
-            val change = sourceChange.value?.takeIf { it.spec == spec }
+    fun chooseSource(spec: SourceSpec) {
+        val change = sourceChange.value?.takeIf { it.spec == spec }
+        answer(spec, change) {
             leaving.value = change?.another == true
             samePerson.value = change?.whose != null && !change.another
             val stored = m.sources.stored.first()
             val reads = stored != null && m.sourceReads(stored)
             if (SetupMachine.switchesWhenConnected(spec, stored, connected(spec), reads)) {
                 sourceChange.value = null
-                said.value = spec.stream
+                said.value = (change?.about ?: now()).kept()
                 showConnect(spec)
                 followNext?.let {
                     followNext = null
@@ -837,6 +864,51 @@ class SetupViewModel(
                 storeSource(spec)
             }
         }
+    }
+
+    private fun saidOf(): AskedAbout? = said.value?.let { AskedAbout.of(it) }
+
+    /** What an answer given now would be about ([AskedAbout]). */
+    private suspend fun now(wearer: String? = null) =
+        AskedAbout(
+            m.sources.shown(),
+            m.sources.stored
+                .first()
+                ?.let(::idOf)
+                .orEmpty(),
+            wearer,
+        )
+
+    /**
+     * THE rule for an answer to a question of a source change (Windows' `StillSo`): it counts only for what was so when it was
+     * asked. While the question was open a follow may have been allowed, or someone else come to show here: then nothing of it
+     * is done, and what is so by now is asked.
+     */
+    private fun answer(
+        spec: SourceSpec,
+        change: SourceChange?,
+        block: suspend () -> Unit,
+    ) = act {
+        val about = change?.about
+        if (about == null || about == now(about.wearer)) return@act block()
+        sourceChange.value = null
+        askAgain(spec)
+    }
+
+    /** [spec] asked about anew, or the invite it was asked over, once this step is done. */
+    private fun askAgain(spec: SourceSpec) {
+        val again = followNext
+        followNext = null
+        viewModelScope.launch {
+            busy.first { !it }
+            if (again != null) {
+                again()
+            } else {
+                if (mode.value == Mode.Walk.name) shown.value = SetupStep.Source.name else alone.value = SetupStep.Source.name
+                reviewSource(spec)
+            }
+        }
+    }
 
     /** [spec]'s own step shows while the source stored goes on. */
     private fun showConnect(spec: SourceSpec) {
@@ -855,9 +927,9 @@ class SetupViewModel(
 
     /**
      * What a request to follow [wearer] (their key) waits beside (#392): the source stored, unless it is a stream. The history
-     * here stays only if it is that person's, and an answer to that is of two people: one said on this page counts for the
-     * invite followed next; one kept with an earlier request only for the same wearer's new link, while the same person shows here
-     * as then. Otherwise it is asked before anything is sent.
+     * here stays only if it is that person's, and an answer to that is of two people ([AskedAbout]): one said on this page, or
+     * kept with an earlier request, counts for the same wearer's invite while the same person shows here as then. Otherwise it is
+     * asked before anything is sent.
      */
     private suspend fun waitsFor(wearer: String): Waits {
         val stored = m.sources.stored.first()
@@ -868,14 +940,14 @@ class SetupViewModel(
                 ?: (was?.beside?.let(::askedSource) ?: SourceSpec.TheirSukrara).also { connecting.value = idOf(it) }
         val shown = m.sources.shown()
         if (stored.person != spec.person) return Waits(AskedBeside(spec.person.id, shown, same = false))
-        if (said.value) {
+        if (saidOf().let { it != null && it.shown == shown && (it.wearer == null || it.wearer == wearer) }) {
             val same = !leaving.value && (spec.person == Person.Yours || samePerson.value)
             return Waits(AskedBeside(spec.person.id, shown, same))
         }
         val before = was?.beside?.takeIf { was.identity == wearer && it.shown == shown && it.person == spec.person.id }
         if (before != null) return Waits(before)
         val held = m.sources.held() ?: return Waits(AskedBeside(spec.person.id, shown, same = spec.person == Person.Yours))
-        return Waits(null, first = SourceChange(spec, loss = null, replaces = stored, whose = held, waits = true))
+        return Waits(null, first = SourceChange(spec, loss = null, replaces = stored, whose = held, waits = true, about = now(wearer)))
     }
 
     /**
@@ -893,7 +965,7 @@ class SetupViewModel(
             sourceChange.value = waits.first
             return null
         }
-        return join(waits.asked).also { if (it == JoinResult.Joined) said.value = false }
+        return join(waits.asked).also { if (it == JoinResult.Joined) said.value = null }
     }
 
     /** *Cancel request* (the other person is told), or closing one that ended: the source in use goes on as it was. */
@@ -902,7 +974,7 @@ class SetupViewModel(
             val was = (m.follower.state.value as? FollowState.Following)?.beside
             if (!m.follower.cancelRequest()) return@act
             // the page stays: another link pasted here is asked beside the source too, never in its place
-            said.value = false
+            said.value = null
             connecting.value = was?.let { idOf(askedSource(it)) }
         }
 
@@ -942,6 +1014,8 @@ class SetupViewModel(
     private suspend fun switchWhenConnected() {
         val spec = connecting.value?.let(::specOf) ?: return
         connecting.value = null
+        // a follow was allowed while its step was open: the link is the source by now, and leaving it is asked first
+        if (saidOf().let { it != null && it.source != now().source }) return askAgain(spec)
         storeSource(spec)
     }
 
@@ -1040,6 +1114,10 @@ class SetupViewModel(
                 } catch (_: Exception) {
                     InviteLookup.Failed(JoinResult.Offline)
                 }
+            // what was said before any invite was open is about the first person whose invite opens, not the next one's
+            if (found is InviteLookup.Found) {
+                said.value = saidOf()?.let { it.copy(wearer = it.wearer ?: found.invite.identity.hex) }?.kept()
+            }
             joining.value =
                 when (found) {
                     is InviteLookup.Found -> JoinUi.Confirm(found.invite)

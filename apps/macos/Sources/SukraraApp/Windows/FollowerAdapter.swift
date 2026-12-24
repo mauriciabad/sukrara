@@ -104,6 +104,9 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
     /// A request withdrawn (*Cancel* while waiting): the link left through `AppModel.leaveLink`, nothing to keep.
     func unfollow() async { await leave(false) }
 
+    /// Nothing of theirs was received beside another source: only the request goes.
+    func cancelRequest() async -> Bool { await follower.cancelRequest() }
+
     /// THE one way out of a link (`AppModel.leaveLink`, set by the coordinator).
     var leave: (_ keepHistory: Bool) async -> Void = { _ in }
     /// A join begins (a link or nearby): true = beside a source that is read here, which goes on until the wearer allows this

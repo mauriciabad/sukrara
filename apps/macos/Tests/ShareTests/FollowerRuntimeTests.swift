@@ -99,6 +99,31 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
         await h.runtime.stop()
     }
 
+    /// #392: *Cancel* beside a source either takes the request back or, once the wearer allowed it, does nothing: never a link
+    /// removed that the app is making the source.
+    @Test func aRequestBesideASourceIsCancelledOrTakenNeverBoth() async throws {
+        for allowed in [true, false] {
+            let hub = FakeRelayHub(stored: [v.event("invite")])
+            let h = RuntimeHarness(now: v.now, hub: hub)
+            await h.runtime.start()
+            let link = (v.derivations["invite"] as! [String: Any])["link"] as! String
+            let invite = try await h.runtime.lookUp(link: link)
+            try await h.runtime.join(invite: invite, beside: true)
+            let state = try FollowerState.decode(
+                try #require(try h.secrets.read(account: KeychainStore.followerAccount)))
+            #expect(state.beside == true)
+            if allowed {
+                await hub.inject(try keyDelivery(to: try crypto.publicKey(of: state.follower)))
+                #expect(await eventually { await h.runtime.isFollowing })
+            }
+            #expect(await h.runtime.cancelRequest() == !allowed)
+            #expect(try (h.secrets.read(account: KeychainStore.followerAccount) != nil) == allowed)
+            // closed already: nothing left to cancel
+            #expect(await h.runtime.cancelRequest() == false)
+            await h.runtime.stop()
+        }
+    }
+
     @Test func joinRequestThenFollowFillsTheStores() async throws {
         let hub = FakeRelayHub(stored: [v.event("invite")])
         let h = RuntimeHarness(now: v.now, hub: hub)

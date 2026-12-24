@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara
 
+import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.AlertSource
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.LinkState
@@ -40,7 +42,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -126,9 +127,13 @@ class AskedFollowAlertsTest {
                 override fun clear(group: AlertGroup) = Unit
             }
 
+        private val alerts = AlertStateStore(InMemorySettingsRepository(), InMemoryStateStore(AlertRecord())) { "" }
+
+        /** Her phone's `alert` events, as the follower engine hands them on. */
+        private val hers = MutableSharedFlow<AlertEvent>()
         private val runtime =
             AlertRuntime(
-                AlertStateStore(InMemorySettingsRepository(), InMemoryStateStore(AlertRecord())) { "" },
+                alerts,
                 flowOf(emptyList()),
                 presenter,
                 AlertAlarm { alarmAt = it },
@@ -145,13 +150,15 @@ class AskedFollowAlertsTest {
         }
 
         /** The service and the alerts run on [own], and a request waits beside it. */
-        suspend fun asksBeside(own: SourceSpec) {
+        suspend fun asksBeside(
+            own: SourceSpec,
+            rules: AlertSource = AlertSource.WEARER,
+        ) {
+            alerts.updateSettings { it.copy(source = rules) }
             sources.set(own)
             hub.start()
             test.runCurrent()
-            // her low is 90, this phone's own the default 70: hers count once her Sukrara is the source (`alertMirror`)
-            val hers = AlertSettings().let { it.withRule(AlertKind.LOW, it.rule(AlertKind.LOW).copy(threshold = 90.0)) }
-            runtime.observe(scope, hub.state, spec.map { s -> hers.takeIf { s?.stream == true } }, emptyFlow())
+            runtime.observe(scope, hub.state, flowOf(null), hers)
             scope.launch { spec.collectLatest { s -> s?.let { hub.attach(inUse.getValue(it.kind)) } } }
             scope.launch {
                 AskedFollow(
@@ -160,7 +167,7 @@ class AskedFollowAlertsTest {
                     listen = { awaitCancellation() },
                     taken = { follow.value = (follow.value as FollowState.Following).copy(beside = null) },
                     resetMonitoring = ::reset,
-                    startMonitoring = {},
+                    startMonitoring = { hub.expectReadings(spec.first()!!) },
                 ).run()
             }
             answer(FollowStatus.Requested)
@@ -189,6 +196,13 @@ class AskedFollowAlertsTest {
                 .getValue(s.kind)
                 .out
                 .emit(listOf(Reading(clock.now(), mgdl, null, s.kind.readings(s.person).first())))
+            test.runCurrent()
+        }
+
+        /** Her phone says that a low of hers rings, by the 90 she set. */
+        suspend fun herLow(mgdl: Int) {
+            val at = clock.now().epochSecond
+            hers.emit(AlertEvent(id = "hers", k = AlertKind.LOW, state = AlertEvent.State.FIRE, at = at, t = at, sgv = mgdl, th = 90.0))
             test.runCurrent()
         }
 
@@ -224,9 +238,25 @@ class AskedFollowAlertsTest {
             phone.answer(FollowStatus.Active)
             assertEquals(SourceSpec.TheirSukrara, phone.source())
             assertTrue("the change itself rings nothing: ${phone.rang}", phone.rang.isEmpty())
-            // a low by her 90, not by this phone's 70; the episode of yours doesn't silence it
+            // *Settings from: Ana* (the default): a low by her 90, not by this phone's 70; the episode of yours doesn't silence it
             phone.reads(85)
+            phone.herLow(85)
             assertEquals("her low", listOf<Pair<AlertKind, Int?>>(AlertKind.LOW to 85), phone.rang)
+        }
+
+    @Test
+    fun `with this phone's own settings her low rings right after the change too`() =
+        runTest {
+            val phone = Phone(this)
+            phone.asksBeside(own, rules = AlertSource.OWN)
+            phone.reads(66)
+            assertEquals("your own low", listOf<Pair<AlertKind, Int?>>(AlertKind.LOW to 66), phone.rang)
+            phone.minutes(2)
+            phone.rang.clear()
+            phone.answer(FollowStatus.Active)
+            assertTrue("the change itself rings nothing: ${phone.rang}", phone.rang.isEmpty())
+            phone.reads(65)
+            assertEquals("her low", listOf<Pair<AlertKind, Int?>>(AlertKind.LOW to 65), phone.rang)
         }
 
     @Test
