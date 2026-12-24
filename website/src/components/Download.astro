@@ -8,6 +8,8 @@
  * GitHub), all in the page's language where they have one, and how to check the file is Sukrara's: the signing
  * certificate (Android) or the Developer ID and notarization (Mac), the file's SHA-256 as GitHub recorded it, GitHub's
  * own check of an immutable release, and the same file on GitHub.
+ * Windows has an installer for each kind of processor and no certificate, so its checksums are open on the page: they are
+ * what a person has to compare. Until its first release it says that it is coming and offers nothing.
  *   <Download app="android" />
  * The Garmin face (`app="garmin"`) has no file to download: its button leads to the Garmin page's Get it, and the other
  * column has Garmin's Connect IQ store badge (its listing, STORES.connectIq) above the steps.
@@ -24,7 +26,7 @@ import ConnectIqBadge from './ConnectIqBadge.astro';
 import Logo from './Logo.astro';
 
 interface Props {
-	app: 'android' | 'mac' | 'garmin';
+	app: 'android' | 'mac' | 'windows' | 'garmin';
 	/** The platform's name and what it needs above the button, and the other ways in beside it on wide screens (the
 	 *  home page). */
 	heading?: boolean;
@@ -34,7 +36,9 @@ const { app, heading = false } = Astro.props;
 const t = Astro.locals.t;
 const lang = Astro.locals.starlightRoute.lang === 'es' ? 'es' : 'en';
 /** Each app has its own releases (Android's are GitHub's Latest); the Garmin column links no release file. */
-const release = await latestRelease(app === 'mac' ? 'mac' : 'android');
+const release = await latestRelease(app === 'garmin' ? 'android' : app);
+/** Not released yet: nothing to offer. */
+const coming = app === 'windows' && !release.version;
 const file = release.file;
 const date = release.date && new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(release.date);
 const meta =
@@ -42,8 +46,12 @@ const meta =
 		? t('site.download.meta', { version: release.version, size: megabytes(file.size), date })
 		: t('site.download.newest');
 const name = file?.name ?? (app === 'android' ? 'Sukrara.apk' : 'Sukrara.dmg');
+/** The home page sends to the Windows page first: there it says what Windows warns about and what to compare. */
+const explains = app === 'windows' && heading;
+/** Windows' installer for ARM processors. */
+const arm = app === 'windows' && !heading ? release.files?.[1] : undefined;
 /** The platform's mark. */
-const logo = ({ android: 'android', mac: 'apple', garmin: 'garmin' } as const)[app];
+const logo = ({ android: 'android', mac: 'apple', windows: 'windows', garmin: 'garmin' } as const)[app];
 const prefix = lang === 'es' ? '/es' : '';
 /** The Garmin page's Get it (its anchor in each language). */
 const garminGet = `${prefix}/garmin/#${lang === 'es' ? 'descarga' : 'get-it'}`;
@@ -79,17 +87,30 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 						<a href={`${prefix}/garmin/aura/#${lang === 'es' ? 'pruébala' : 'try-it'}`}>{t('site.garmin.try')}</a>
 					</p>
 				</>
+			) : coming ? (
+				<div class="sk-download__soon">
+					{!heading && <Logo name={logo} size="1.75rem" />}
+					<p>
+						<strong>{t('site.windows.soon')}</strong>
+						{t('site.windows.soonNote')}
+						{heading && <a href={`${prefix}/windows/`}>{t('site.windows.soonMore')}</a>}
+					</p>
+				</div>
 			) : (
 				<>
-					<a class="sk-download__button" href={file?.url ?? release.page}>
+					<a
+						class="sk-download__button"
+						href={explains ? `${prefix}/windows/#${lang === 'es' ? 'descarga' : 'get-it'}` : (file?.url ?? release.page)}
+					>
 						<Logo name={logo} size="1.75rem" />
 						<span>
-							<strong>{t(app === 'android' ? 'site.download.android' : 'site.download.mac')}</strong>
+							<strong>{t(`site.download.${app}`)}</strong>
 							<small>{meta}</small>
 						</span>
-						<Icon name="download" size="1.25rem" />
+						<Icon name={explains ? 'right-arrow' : 'download'} size="1.25rem" />
 					</a>
 					<p class="sk-download__links">
+						{arm && <a href={arm.url}>{t('site.download.windowsArm', { size: megabytes(arm.size) })}</a>}
 						<a href={release.page}>{t('site.download.notes')}</a>
 					</p>
 				</>
@@ -111,11 +132,11 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 					<li>{t('site.garmin.step3')}</li>
 				</ol>
 			</div>
-		) : (
+		) : coming ? null : (
 			<div class="sk-download__more">
 				<ul class="sk-badges" role="list">
 					{
-						app === 'android' ? (
+						app === 'android' && (
 							<li>
 								<a class="sk-badge is-official" href={STORES.play(lang)}>
 									<Picture
@@ -128,7 +149,10 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 									/>
 								</a>
 							</li>
-						) : (
+						)
+					}
+					{
+						app === 'mac' && (
 							<li>
 								<a class="sk-badge is-official" href={STORES.appStore(lang)}>
 									<img src={lang === 'es' ? appStoreEs : appStoreEn} alt={t('site.store.appStore')} height="40" width="156" />
@@ -202,7 +226,7 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 					)
 				}
 
-				<details class="sk-verify">
+				<details class="sk-verify" open={app === 'windows' && !heading}>
 					<summary><Icon name="approve-check-circle" size="1.1rem" />{t('site.verify.title')}</summary>
 					{
 						app === 'android' ? (
@@ -215,6 +239,16 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 								</p>
 								<Code code={`apksigner verify --print-certs ${name}`} lang="sh" frame="none" wrap />
 							</>
+						) : app === 'windows' ? (
+							<>
+								<p>{t('site.verify.windows.hashes')}</p>
+								{release.files!.map(
+									(f) => f.sha256 && <Code code={`${f.name}\n${f.sha256.toUpperCase()}`} lang="txt" frame="none" wrap />,
+								)}
+								<p>{t('site.verify.windows.check')}</p>
+								<Code code={'Get-FileHash .\\Sukrara-*-Setup.exe'} lang="powershell" frame="none" wrap />
+								<p>{t('site.verify.windows.updates')}</p>
+							</>
 						) : (
 							<>
 								<p>{t('site.verify.mac.signed')}</p>
@@ -226,7 +260,7 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 						)
 					}
 					{
-						file?.sha256 && (
+						app !== 'windows' && file?.sha256 && (
 							<>
 								<p>{t('site.verify.hash')}</p>
 								<Code code={file.sha256} lang="txt" frame="none" wrap />
@@ -310,6 +344,28 @@ const brewId = `sk-brew-${crypto.randomUUID().slice(0, 8)}`;
 		text-decoration: none;
 		box-shadow: var(--sk-glow);
 		transition: transform 0.15s ease;
+	}
+	/* An app that isn't out yet, in the button's place: a dashed frame, nothing to press. */
+	.sk-download__soon {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		padding: 0.9rem 1.25rem;
+		border-radius: var(--sk-radius);
+		border: 1px dashed var(--sl-color-gray-4);
+		color: var(--sl-color-gray-2);
+	}
+	.sk-download__soon p {
+		margin: 0;
+		font-size: var(--sl-text-sm);
+		line-height: 1.5;
+	}
+	.sk-download__soon strong {
+		display: block;
+		font-family: var(--sk-font-display);
+		font-size: var(--sl-text-lg);
+		font-weight: 800;
+		color: var(--sl-color-white);
 	}
 	.sk-download__button:hover {
 		transform: translateY(-2px);

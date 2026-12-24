@@ -1,0 +1,24 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * Words that are true once Sukrara for Windows is out (lib/release.ts windowsReleased(): the first release turns them on by
+ * itself), and those until then:
+ *   On a Mac, <OnWindows>a PC </OnWindows>or another Android phone.
+ *   <OnWindows><p slot="before">It isn't out yet.</p>It's here.</OnWindows>
+ * `has`: only once Windows reads that source too (lib/windows.ts).
+ * In a sentence, put a space before the tag and one inside at its end: the sentence reads well with and without it. Never
+ * a heading: the page's table of contents would link it when it isn't there.
+ */
+import { windowsReleased } from '../lib/release';
+import { WINDOWS_READS, type WindowsSource } from '../lib/windows';
+
+interface Props {
+	has?: WindowsSource;
+}
+const { has } = Astro.props;
+const shown = (await windowsReleased()) && (!has || WINDOWS_READS[has]);
+---
+
+{shown ? <slot /> : <slot name="before" />}

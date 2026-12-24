@@ -1,11 +1,12 @@
 ---
 title: Galería de ajustes
-description: Los ajustes de Sukrara en Android y en el Mac, cada página entera, de arriba abajo, con datos inventados.
+description: Los ajustes de Sukrara en el móvil y en el ordenador, cada página entera, de arriba abajo, con datos inventados.
 editUrl: false
 lastUpdated: false
 ---
 
 import Gallery from '../../../components/Gallery.astro';
+import OnWindows from '../../../components/OnWindows.astro';
 
 Cada página entera, de arriba abajo, con datos inventados. Toca una para verla en grande.
 
@@ -111,3 +112,11 @@ Cada página entera, de arriba abajo, con datos inventados. Toca una para verla 
 ## Mac
 
 <Gallery pages={['macSetSource', 'macSetPump', 'macSetModeNames', 'macSetSet']} />
+
+## Windows
+
+<OnWindows>
+  <p slot="before">[Sukrara para Windows](/es/windows/) aún no ha salido. Así serán sus ajustes.</p>
+</OnWindows>
+
+<Gallery pages={['winSetTaskbar', 'winSetMetrics', 'winSetSet']} />

@@ -7,13 +7,17 @@
  * tried with a real one. Names only, no maker's logo. Only what a release has: docs/50 "In Sukrara" says each source's
  * state.
  *   <PumpList items={[{ pump: 'MiniMed 780G', through: 'CareLink', on: 'Android, Mac', when: '…', tried: '…', note: '…' }]} />
+ * `windows`: what Sukrara for Windows would read it from; the card says Windows once it does (lib/windows.ts).
  */
+import { windowsReleased } from '../lib/release';
+import { WINDOWS_READS, type WindowsSource } from '../lib/windows';
 import DsIcon from './DsIcon.astro';
 
 interface Pump {
 	pump: string;
 	through: string;
 	on: string;
+	windows?: WindowsSource;
 	when: string;
 	/** What was tried with a real pump. Without it the card says it wasn't. */
 	tried?: string;
@@ -24,6 +28,7 @@ interface Props {
 }
 const { items } = Astro.props;
 const t = Astro.locals.t;
+const released = await windowsReleased();
 ---
 
 <ul class="sk-pumps not-content">
@@ -35,7 +40,7 @@ const t = Astro.locals.t;
 					<dt>{t('site.pumps.through')}</dt>
 					<dd>{i.through}</dd>
 					<dt>{t('site.pumps.on')}</dt>
-					<dd>{i.on}</dd>
+					<dd>{released && i.windows && WINDOWS_READS[i.windows] ? `${i.on}, Windows` : i.on}</dd>
 					<dt>{t('site.pumps.when')}</dt>
 					<dd>{i.when}</dd>
 				</dl>

@@ -3,16 +3,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The pages of the apps' settings, each one whole from top to bottom, for a <Gallery>: name, caption (the page's own
- * title in the app, strings.xml / Localizable.xcstrings; then whose it is, where one page has several) and alt text in
- * both languages. The English pages show English light pictures, the Spanish
- * ones Spanish dark ones, whatever the viewer's theme, so a gallery always has one look.
+ * title in the app, strings.xml / Localizable.xcstrings / the Windows app's Strings; then whose it is, where one page has
+ * several) and alt text in both languages. The English pages show English light pictures, the Spanish ones Spanish dark
+ * ones, whatever the viewer's theme, so a gallery always has one look.
  * Where the pictures come from: website/README.md "Pictures".
  */
 import type { ImageMetadata } from 'astro';
 import type { Screen } from './screens';
 
 const FILES = import.meta.glob<ImageMetadata>(
-	['../assets/settings/{en,es}/*.webp', '../assets/mac/{en,es}/settings-*.webp'],
+	['../assets/settings/{en,es}/*.webp', '../assets/mac/{en,es}/settings-*.webp', '../assets/windows/{en,es}/settings-*.webp'],
 	{ eager: true, import: 'default' },
 );
 
@@ -33,6 +33,7 @@ const screen = (path: (lang: 'en' | 'es') => string, en: Words, es: Words): Scre
 });
 const page = (file: string, en: Words, es: Words) => screen((lang) => `settings/${lang}/${file}`, en, es);
 const macPage = (file: string, en: Words, es: Words) => screen((lang) => `mac/${lang}/settings-${file}`, en, es);
+const winPage = (file: string, en: Words, es: Words) => screen((lang) => `windows/${lang}/settings-${file}`, en, es);
 
 export const SETTINGS_SCREENS = {
 	setStart: page(
@@ -329,5 +330,20 @@ export const SETTINGS_SCREENS = {
 		'infusion-set',
 		['Infusion Set', 'Infusion Set on the Mac: the set in use with 7 days left, the last change, Log Change… and My Infusion Sets.'],
 		['Equipo de infusión', 'Equipo de infusión en el Mac: el equipo en uso con 1 día de retraso, el último cambio, Registrar cambio… y Mis equipos.'],
+	),
+	winSetTaskbar: winPage(
+		'taskbar',
+		['Taskbar', 'Taskbar on Windows: where you see your glucose (on the taskbar, floating or only the icon), how to keep the icon in sight, and the value, its pill and the trend, each with a drawing.'],
+		['Barra de tareas', 'Barra de tareas en Windows: dónde ves tu glucosa (en la barra, flotante o solo el icono), cómo tener el icono a la vista, y el valor, su píldora y la tendencia, cada uno con un dibujo.'],
+	),
+	winSetMetrics: winPage(
+		'metrics',
+		['Metrics', 'Metrics on Windows: an example with an insulin pump on top, then the metrics beside the glucose, the temporary ones, how many show and in which order.'],
+		['Métricas', 'Métricas en Windows: arriba un ejemplo con una bomba de insulina, y después las métricas junto a la glucosa, las temporales, cuántas se ven y en qué orden.'],
+	),
+	winSetSet: winPage(
+		'infusion-set',
+		['Infusion set', 'Infusion set on Windows: the set in use with 7 days left, the last change, Log change… and the time left on the graph.'],
+		['Equipo de infusión', 'Equipo de infusión en Windows: el equipo en uso con 7 días por delante, el último cambio, Registrar cambio… y el tiempo restante en la gráfica.'],
 	),
 } satisfies Record<string, Screen>;

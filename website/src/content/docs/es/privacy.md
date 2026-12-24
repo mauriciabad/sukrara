@@ -4,8 +4,8 @@ description: Qué guarda Sukrara en tu móvil, qué envía y adónde (solo cuand
 ---
 
 *Sukrara para Android (la versión de Google Play y la de GitHub), Sukrara para Mac (la versión de la App Store y la de
-GitHub), Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
-Connect IQ o de GitHub) y esta web. Última modificación: 2026-12-23; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
+GitHub), Sukrara para Windows, Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
+Connect IQ o de GitHub) y esta web. Última modificación: 2026-12-24; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
 
 **En resumen:** Sukrara no tiene cuentas, ni servidor propio, ni analíticas, ni anuncios, ni informes de fallos. Tu
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
@@ -123,7 +123,7 @@ Un informe o una idea viaja en tu propio correo o en otra app que elijas. Sukrar
 ## Las personas que te siguen
 
 Reciben lo que compartes: lecturas, alertas, inicio y fin del sensor, tratamientos con notas, los ajustes que
-replican, tu nombre y tu imagen. Su móvil o su Mac guarda las lecturas sin límite de tiempo. Si les permites añadir
+replican, tu nombre y tu imagen. Su móvil o su ordenador guarda las lecturas sin límite de tiempo. Si les permites añadir
 entradas, pueden enviarte tratamientos y notas. Quitar a alguien detiene lo que recibe a partir de ese momento; lo que
 ya ha recibido se queda en su dispositivo.
 
@@ -142,6 +142,24 @@ Guarda las lecturas sin límite de tiempo y tus claves en el Llavero del Mac, so
 También guarda qué lo detuvo las últimas veces, si alguna vez se cerró por un error, como en el móvil: nunca un valor de
 glucosa ni un nombre, y nada lo envía. La cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
 
+## Sukrara para Windows
+
+La app de Windows sigue a quien lleva el sensor por internet: se conecta a los mismos relés y envía tu solicitud para
+seguir (con un nombre y una imagen), los mensajes cifrados que mantienen el seguimiento en marcha (peticiones de claves
+nuevas y de lecturas perdidas) y, si se permite, los tratamientos que añades, todo con cifrado de extremo a extremo. Cuando puede
+leer en su lugar una fuente en línea, se conecta a ese servicio solo si lo eliges, y le envía lo que dice la tabla de arriba.
+No usa Bluetooth.
+
+Lee la lista de actualizaciones de esta web (`sukrara.mauri.app/appcast-windows.xml`) una vez al día, lo que puedes
+desactivar en Ajustes › General › Actualizaciones, y cuando eliges *Buscar actualizaciones…*, y descarga una actualización de
+GitHub. Los dos ven tu dirección IP; no se envía nada más.
+
+Todo lo que guarda está en ese PC, en la carpeta `%LOCALAPPDATA%\Sukrara` de tu cuenta de Windows: las lecturas sin límite de
+tiempo, los tratamientos, tus ajustes, el registro de diagnóstico y qué lo detuvo las últimas veces, si alguna vez se cerró
+por un error. Nada los envía. Windows cifra tus claves y tus inicios de sesión para que solo tu cuenta de Windows en ese PC
+pueda leerlos. La notificación de una alerta, con la glucosa, se queda en la lista de notificaciones de Windows hasta que la
+quitas. Desinstalar Sukrara deja la carpeta, por si la vuelves a instalar: elimínala para eliminarlo todo.
+
 ## Sukrara para Garmin
 
 La esfera, la app de reloj y el campo de datos reciben lo que muestran solo de Sukrara para Android en el móvil con el
@@ -158,9 +176,9 @@ del campo lo desactiva).
 
 ## Cuánto dura cada cosa y cómo borrarla
 
-- **En tu móvil o Mac:** lecturas sin límite de tiempo, tratamientos hasta que los borres. Si borras un tratamiento,
+- **En tu móvil u ordenador:** lecturas sin límite de tiempo, tratamientos hasta que los borres. Si borras un tratamiento,
   también se borra para tus seguidores y en LibreView, Tidepool y Nightscout. Desinstala la app para borrarlo todo,
-  claves incluidas. *Dejar de seguir*, en el dispositivo de un seguidor, borra de ese dispositivo lo que ha recibido de
+  claves incluidas; en un PC, elimina también [la carpeta de Sukrara](#sukrara-para-windows). *Dejar de seguir*, en el dispositivo de un seguidor, borra de ese dispositivo lo que ha recibido de
   ti.
 - **En los relays:** cada mensaje lleva una caducidad, tras la cual los relays lo borran: las lecturas en directo y las
   alertas, tras 1 hora; el historial de lecturas, tras 7 días; los tratamientos, los ajustes y la lista de seguidores,

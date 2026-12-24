@@ -4,8 +4,8 @@ description: What Sukrara keeps on your phone, what it sends where (only when yo
 ---
 
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
-GitHub version), Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
-the Connect IQ store or GitHub) and this website. Last changed 2026-12-23; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
+GitHub version), Sukrara for Windows, Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
+the Connect IQ store or GitHub) and this website. Last changed 2026-12-24; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
@@ -116,7 +116,7 @@ A report or an idea travels in your own email, or in another app you pick. Sukra
 ## The people who follow you
 
 They receive what you share: readings, alerts, sensor start and end, treatments with notes, the settings they mirror,
-your name and picture. Their phone or Mac keeps the readings with no time limit. If you allow them to add entries,
+your name and picture. Their phone or computer keeps the readings with no time limit. If you allow them to add entries,
 they can send you treatments and notes. Removing someone stops what they get from then on; what they already received
 stays on their device.
 
@@ -135,6 +135,23 @@ your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. It al
 times, if it ever crashed, as on the phone: never a glucose value or a name, and nothing sends it. The camera reads an invite QR code only
 while the scanner is open: nothing is recorded or sent.
 
+## Sukrara for Windows
+
+The Windows app follows a wearer over the internet: it connects to the same relays and sends your follow request (with a
+name and a picture), the encrypted messages that keep the follow working (requests for new keys and for missed readings)
+and, if allowed, the treatments you add, all end-to-end encrypted. Where it can read an online source instead, it connects to
+that service only when you choose it, and sends it what the table above says. It uses no Bluetooth.
+
+It reads the list of updates from this website (`sukrara.mauri.app/appcast-windows.xml`) once a day, which you can turn off
+in Settings › General › Updates, and when you choose *Check for updates…*, and downloads an update from GitHub. Both see your
+IP address; nothing else is sent.
+
+Everything it keeps is on that PC, in your Windows account's folder `%LOCALAPPDATA%\Sukrara`: readings with no time limit,
+treatments, your settings, the diagnostic log and what stopped it the last times, if it ever crashed. Nothing sends them.
+Your keys and sign-ins are encrypted by Windows, so that only your Windows account on that PC can read them. An alert's
+notification, with the glucose in it, stays in Windows' own list of notifications until it's cleared. Uninstalling Sukrara
+leaves the folder, in case you install it again: delete it to delete everything.
+
 ## Sukrara for Garmin
 
 The watch face, the watch app and the data field get what they show only from Sukrara for Android on the phone the
@@ -151,9 +168,9 @@ off).
 
 ## How long things last, and how to delete them
 
-- **On your phone or Mac:** readings with no time limit, treatments until you delete them. Delete a treatment and it is
+- **On your phone or computer:** readings with no time limit, treatments until you delete them. Delete a treatment and it is
   also deleted for your followers and in LibreView, Tidepool and Nightscout. Uninstall to delete everything, keys
-  included. A follower's *Stop following* deletes what they received from you on that device.
+  included; on a PC, delete [Sukrara's folder](#sukrara-for-windows) too. A follower's *Stop following* deletes what they received from you on that device.
 - **On the relays:** every message carries an expiry, after which relays delete it: live readings and alerts after 1
   hour, readings history after 7 days, treatments, settings and the follower list after 30 days, the encrypted backup
   of your sharing after 90 days. Sukrara doesn't send separate deletion requests; relays run by others decide how

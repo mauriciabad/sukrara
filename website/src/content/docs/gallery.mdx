@@ -1,11 +1,12 @@
 ---
 title: Settings gallery
-description: Sukrara’s settings on Android and on the Mac, each page whole, from top to bottom, with made-up data.
+description: Sukrara’s settings on the phone and on the computer, each page whole, from top to bottom, with made-up data.
 editUrl: false
 lastUpdated: false
 ---
 
 import Gallery from '../../components/Gallery.astro';
+import OnWindows from '../../components/OnWindows.astro';
 
 Each page whole, from top to bottom, with made-up data. Pick one to see it large.
 
@@ -111,3 +112,11 @@ Each page whole, from top to bottom, with made-up data. Pick one to see it large
 ## Mac
 
 <Gallery pages={['macSetSource', 'macSetPump', 'macSetModeNames', 'macSetSet']} />
+
+## Windows
+
+<OnWindows>
+  <p slot="before">[Sukrara for Windows](/windows/) isn’t out yet. This is how its settings will look.</p>
+</OnWindows>
+
+<Gallery pages={['winSetTaskbar', 'winSetMetrics', 'winSetSet']} />

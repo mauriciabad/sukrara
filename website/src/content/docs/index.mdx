@@ -1,6 +1,6 @@
 ---
 title: Your sugar, now
-description: Your CGM glucose and insulin pump, live in the status bar, widgets, lock screen and notifications. Discreet alarms. Shared with family and friends, end-to-end encrypted. Android and Mac, free and open source.
+description: Your CGM glucose and insulin pump, live in the status bar, widgets, lock screen and notifications. Discreet alarms. Shared with family and friends, end-to-end encrypted. On your phone and your computer, free and open source.
 template: splash
 editUrl: false
 lastUpdated: false
@@ -14,6 +14,10 @@ hero:
     - text: Get it for Mac
       link: /mac/#get-it
       variant: secondary
+    # shown once it is out (components/overrides/Hero.astro)
+    - text: Get it for Windows
+      link: /windows/#get-it
+      variant: secondary
 ---
 
 import { LinkButton } from '@astrojs/starlight/components';
@@ -26,6 +30,7 @@ import Split from '../../components/landing/Split.astro';
 import Tile from '../../components/landing/Tile.astro';
 import Tiles from '../../components/landing/Tiles.astro';
 import Works from '../../components/landing/Works.astro';
+import OnWindows from '../../components/OnWindows.astro';
 import Screenshot from '../../components/Screenshot.astro';
 import FaceTour from '../../components/face-playground/FaceTour.astro';
 
@@ -35,6 +40,9 @@ import FaceTour from '../../components/face-playground/FaceTour.astro';
     <Tile shot="statusBar" title="Status bar" width={1080} crop>A Live Update chip, or anywhere with advanced setup.</Tile>
     <Tile shot="lockscreen" title="Lock screen" width={360}>No need to unlock or touch the phone.</Tile>
     <Tile shot="macPanel" title="Mac menu bar" width={230} href="/mac/">With the same alarms, and widgets.</Tile>
+    <OnWindows>
+      <Tile shot="winPanel" title="Windows taskbar" width={230} href="/windows/">With the same alarms, or floating over your windows.</Tile>
+    </OnWindows>
   </Tiles>
 </Section>
 
@@ -66,7 +74,7 @@ import FaceTour from '../../components/face-playground/FaceTour.astro';
   <Split>
     - A NovoPen Echo® Plus logs its doses, and tells priming apart.
     - From the notification, a widget or Quick Settings.
-    - From your Mac, or a follower's phone.
+    - From your computer, or a follower's phone.
     <div slot="aside"><Screenshot name="lockTreatment" width={340} /></div>
   </Split>
 </Section>
