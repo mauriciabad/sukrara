@@ -141,6 +141,8 @@ class ProcessTest {
                 val sent = p.got.mapNotNull { it.m as? Readings }
                 val numbers = sent.map { it.history }
                 assertEquals("a line of an older history after a newer one: $numbers", numbers.sorted(), numbers)
+                // the window ignores a number it has replaced: each stands for one history, in one piece
+                assertEquals(numbers.distinct().size, numbers.zipWithNext().count { (a, b) -> a != b } + 1)
                 assertTrue("no new history: $numbers", numbers.last() > numbers.first())
                 val old = sent.filter { it.history == numbers.first() }.sumOf { it.list.size }
                 val new = sent.filter { it.history == numbers.last() }.flatMap { it.list }

@@ -378,6 +378,8 @@ class Logic(
         step("files")
         pumpHub.open(data.pumpStore)
         source.heal()
+        // `sources` says who is signed in, before `ready`
+        libreLinkUp.account.load()
         follower.engine.load()
         step("readings")
         hub.start()

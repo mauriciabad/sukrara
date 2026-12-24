@@ -94,7 +94,7 @@ class TestWorld(
         val done: List<AlertEffect> =
             when (m) {
                 is Time -> {
-                    set(m.t)
+                    set(m.t, m.elapsed)
                     emptyList()
                 }
 
@@ -148,9 +148,12 @@ class TestWorld(
         return null
     }
 
-    private fun set(t: Long) {
+    private fun set(
+        t: Long,
+        elapsed: Long?,
+    ) {
         val back = maxOf(0, time.t - t)
-        time.elapsed += maxOf(0, t - time.t)
+        time.elapsed = elapsed ?: (time.elapsed + maxOf(0, t - time.t))
         time.t = t
         // the clock was set back: what was read is as old as it was
         world = world.copy(t = t, elapsed = time.elapsed, reading = world.reading?.let { it.copy(t = it.t - back) })

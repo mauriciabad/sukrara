@@ -71,6 +71,10 @@ enum class Heard {
     @SerialName("nobody") NOBODY,
 }
 
+/** The window couldn't do or read what this side sent. */
+@Serializable @SerialName("failed")
+data class NotDone(val q: Int? = null, val why: String) : ToLogic
+
 @Serializable @SerialName("mute")
 data class Mute(override val q: Int, val side: String, val minutes: Int) : Question
 
@@ -137,9 +141,20 @@ data class BringBack(override val q: Int, val kind: String, val on: Boolean) : Q
 @Serializable @SerialName("deleteKept")
 data class DeleteKept(override val q: Int, val id: String) : Question
 
-/** A Nightscout site; [token] null = the one it has stays. No data class: its text would hold the token. */
+/** A Nightscout site, or a Juggluco on this network; [token] null = the one it has stays, empty = none. No data class: its text would hold the token. */
 @Serializable @SerialName("site")
-class Site(override val q: Int, val url: String, val token: String? = null, val treatments: Boolean, val same: Boolean? = null) : Question
+class Site(
+    override val q: Int,
+    val kind: String,
+    val url: String,
+    val token: String? = null,
+    val treatments: Boolean,
+    val same: Boolean? = null,
+) : Question
+
+/** Looks for what can be read on this network: [SourceSetUp.found]. */
+@Serializable @SerialName("look")
+data class LookFor(override val q: Int, val kind: String) : Question
 
 /** What an invite's [link] says: [InviteSays]. No data class: the link is a secret. */
 @Serializable @SerialName("invite")
@@ -214,9 +229,13 @@ data class Zone(override val q: Int, val id: String) : Question
 @Serializable @SerialName("network")
 data class Network(override val q: Int, val online: Boolean, val again: Boolean) : Question
 
-/** `--test`: it is [t] now. Nothing is looked at for it: that is `clock`'s, so that what comes at the same moment comes first. */
+/**
+ * `--test`: it is [t] now. Nothing is looked at for it: that is `clock`'s, so that what comes at the same moment comes first.
+ * [elapsed] (s, not in logic.json): the clock that never jumps, when this one was put forward; else what [t] went on by.
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable @SerialName("time")
-data class Time(override val q: Int, val t: Long) : Question
+data class Time(override val q: Int, val t: Long, @EncodeDefault(EncodeDefault.Mode.NEVER) val elapsed: Long? = null) : Question
 
 /** `--test`: the rules start anew over what is saved, as after the end of the process. */
 @Serializable @SerialName("again")
@@ -566,10 +585,25 @@ data class SourceSetUp(
     val treatments: Boolean? = null,
     val readOnly: Boolean = false,
     val fill: Fill? = null,
+    /** What a look on this network found; null = none was made. */
+    val found: List<Found>? = null,
 )
 
 @Serializable
-data class Waits(val id: String, val name: String? = null, val glucose: Boolean, val other: Boolean)
+data class Waits(
+    val id: String,
+    val name: String? = null,
+    /** It has some. */
+    val glucose: Boolean,
+    /** There are readings or treatments here, and this may be another person. */
+    val other: Boolean,
+    /** The person said no to it. */
+    val declined: Boolean = false,
+)
+
+/** [secret]: it asks for one. */
+@Serializable
+data class Found(val address: String, val secret: Boolean)
 
 @Serializable
 data class Ahead(val start: Long, val end: Long)

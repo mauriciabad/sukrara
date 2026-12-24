@@ -81,7 +81,7 @@ class MessagesTest {
         fun known(of: SerialDescriptor) = of.getElementDescriptor(1).elementDescriptors.map { it.serialName }.toSet()
         val here = known(ToLogic.serializer().descriptor) + known(ToWindow.serializer().descriptor)
         val there = listOf("logic", "window", "test").flatMap(::examples).map { it.text("m") }.toSet()
-        assertEquals((there + "cancelSignIn").sorted(), here.sorted()) // agreed after b2a90d10d: its example is on its way
+        assertEquals(there.sorted(), here.sorted())
     }
 
     @Test fun aMissingFieldIsNone() {

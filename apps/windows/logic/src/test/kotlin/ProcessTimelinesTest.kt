@@ -94,26 +94,17 @@ class ProcessTimelinesTest {
     ) : ScenarioDevice {
         val child = Child(folder.newFolder()).also { running += it }
         private val up = HashMap<String, Ring>()
-        private var now = t0
-        private var passed = t0
 
         init {
-            child.ask { Time(it, t0) }
+            child.ask { Time(it, t0, t0) }
             child.ask { set(it, settings) }
             child.ask { Given(it, device = if (asks) "computer" else "phone") }
         }
 
-        /** The clock on, as it goes; then set back, if it was. */
         private fun time(
             t: Long,
             elapsed: Long,
-        ): List<ToWindow> {
-            val goesOn = now + (elapsed - passed)
-            passed = elapsed
-            now = t
-            val got = if (goesOn > t) child.ask { Time(it, goesOn) } else emptyList()
-            return got + child.ask { Time(it, t) }
-        }
+        ) = child.ask { Time(it, t, elapsed) }
 
         private fun set(
             q: Int,

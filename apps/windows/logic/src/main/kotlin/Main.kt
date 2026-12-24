@@ -96,6 +96,8 @@ fun main(args: Array<String>) {
 
             is Start -> Unit
 
+            is NotDone -> System.err.println("the window couldn't take ${m.q}: ${m.why.take(20)}")
+
             // the phone nearby: this side of it isn't written yet, and `radio` is never asked for
             is Nearby, is Frame, is Wrote -> Unit
         }
