@@ -16,6 +16,8 @@ data class Music(
     val play: Play,
     /** Its own page on the phone, which a tap on the card opens; null = it names none. */
     val tap: PendingIntent? = null,
+    /** The way to it for a media key once nobody has a session ([CardSession.open]); null = it has none that Sukrara could name. */
+    val keys: PendingIntent? = null,
 )
 
 /**
@@ -111,14 +113,15 @@ object MusicChoice {
      * [keys] = the session Android gives the media keys to: the app that last made a sound
      * (`MediaSessionManager.getMediaKeyEventSession`). It decides, because an app can say "playing" in silence: another glucose
      * app's card, or a lyrics app that mirrors us as we would mirror it. While Android gives them to a call or, after Sukrara's own
-     * alarm, to Sukrara, [keys] stays the music app that had them last. [shown] = the one on the card now.
+     * alarm, to Sukrara, [keys] stays the music app that had them last. [shown] = the one on the card now: while it plays it
+     * stays, also when it says no title for a while (a radio between two songs), or its buttons would go with the title.
      */
     fun of(
         all: List<Candidate>,
         keys: Any?,
         shown: Any?,
     ): Candidate? {
-        val usable = all.filter(Candidate::usable)
+        val usable = all.filter { it.usable || (it.session == shown && it.active && it.local) }
         val anyActive = usable.any { it.active }
         return usable.firstOrNull { it.session == keys }
             ?: usable.firstOrNull { it.session == shown && (it.active || !anyActive) }

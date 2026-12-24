@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -22,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowPausedAsyncTask
 import java.io.FileNotFoundException
 
@@ -66,8 +68,9 @@ class CarCoversTest {
         val (old, before, newest) = List(3) { shelf.put(picture()) }
         assertNull(shelf.open(old))
         assertTrue(shelf.open(before) != null && shelf.open(newest) != null)
-        assertEquals(newest, shelf.opened.value)
+        assertTrue(shelf.opened(newest) && !shelf.opened(old))
         shelf.clear()
+        assertFalse(shelf.opened(newest))
         assertThrows(FileNotFoundException::class.java) { provider.openFile(newest, "r") }
         assertNull(provider.getType(newest))
     }
@@ -77,7 +80,7 @@ class CarCoversTest {
         assertEquals("image/png", provider.getType(address))
         val read = ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(address, "r")).use { BitmapFactory.decodeStream(it) }
         assertEquals(6, read.width)
-        assertEquals(address, shelf.opened.value)
+        assertTrue(shelf.opened(address))
     }
 
     @Test fun `nobody else does, nobody writes, and nothing is listed`() {
@@ -87,7 +90,9 @@ class CarCoversTest {
             shadowOf(provider).setCallingPackage(caller)
             assertThrows(SecurityException::class.java) { provider.openFile(address, "r") }
         }
-        assertNull(shelf.opened.value)
+        assertFalse(shelf.opened(address))
+        val refused = ShadowLog.getLogsForTag(CAR_TAG).map { it.msg }
+        assertEquals(listOf("com.other", "null", "app.mauri.sukrara").map { "cover refused to $it" }, refused)
         assertNull(provider.query(Uri.parse("content://$authority"), null, null, null, null))
     }
 

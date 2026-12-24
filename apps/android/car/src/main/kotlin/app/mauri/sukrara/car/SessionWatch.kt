@@ -3,7 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.car
 
+import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
@@ -17,6 +21,11 @@ import android.view.KeyEvent
 import app.mauri.sukrara.core.model.Survived
 import java.util.concurrent.Executor
 
+/** The music app that played last, from one drive to the next, in memory only: what plays is never stored. */
+internal class LastMusic {
+    var app: String? = null
+}
+
 /**
  * The music on this phone ([MusicWatch]) and its buttons ([MusicRemote]), through the media sessions that Sukrara's notification
  * access lets it see. Everything runs on [handler]'s thread, the car's: a state goes from the music's callback to our session in the
@@ -29,6 +38,7 @@ internal class SessionWatch(
     private val context: Context,
     private val access: MusicAccess,
     private val handler: Handler,
+    private val last: LastMusic,
     private val log: (String) -> Unit,
 ) : MusicWatch,
     MusicRemote {
@@ -42,13 +52,20 @@ internal class SessionWatch(
     /** The one on the card. */
     private var shown: Heard? = null
 
+    /** The one that was on it until just now and still has its session: the buttons are its for the seconds the card waits. */
+    private var leaving: Heard? = null
+
     /** The music app that had the media keys last ([MusicChoice.of]). */
     private var keys: MediaSession.Token? = null
 
     private val changed = MediaSessionManager.OnActiveSessionsChangedListener { safely { hear(it.orEmpty()) } }
     private val keysChanged = MediaSessionManager.OnMediaKeyEventSessionChangedListener { _, _ -> safely(::choose) }
     private val onThread = Executor { handler.post(it) }
-    private val gone = Runnable { safely { listener?.music(null) } }
+    private val gone =
+        Runnable {
+            leaving = null
+            safely { listener?.music(null) }
+        }
 
     override fun start(listener: MusicWatch.Listener): Boolean {
         try {
@@ -74,6 +91,7 @@ internal class SessionWatch(
         heard.forEach(Heard::leave)
         heard = emptyList()
         shown = null
+        leaving = null
         keys = null
     }
 
@@ -97,11 +115,14 @@ internal class SessionWatch(
         val was = shown
         if (now === was) return
         shown = now
+        leaving = null
         handler.removeCallbacks(gone)
         if (now != null) {
+            last.app = now.controller.packageName
             now.music()?.let(to::music)
             return
         }
+        leaving = was
         // it ended while it played: it can't say "paused" any more, and ours must not go on alone
         if (was != null && was !in heard) was.play.takeIf { it.active }?.let { to.play(it.paused(SystemClock.elapsedRealtime())) }
         handler.postDelayed(gone, MusicWatch.LINGER_MS)
@@ -115,7 +136,8 @@ internal class SessionWatch(
         }
 
     override fun send(command: CarCommand) {
-        val c = shown?.controller ?: return wake(command)
+        val music = shown ?: leaving?.takeIf { it in heard } ?: return wake(command)
+        val c = music.controller
         val t = c.transportControls
         when (command) {
             is CarCommand.Key -> c.dispatchMediaButtonEvent(command.event)
@@ -127,7 +149,7 @@ internal class SessionWatch(
             CarCommand.Forward -> t.fastForward()
             CarCommand.Back -> t.rewind()
             is CarCommand.SeekTo -> t.seekTo(command.ms)
-            is CarCommand.Button -> shown?.custom(command.action)?.let { t.sendCustomAction(it, it.extras) }
+            is CarCommand.Button -> music.custom(command.action)?.let { t.sendCustomAction(it, it.extras) }
         }
     }
 
@@ -140,18 +162,47 @@ internal class SessionWatch(
                 else -> emptyList()
             }
         if (events.isEmpty()) return
-        val to =
-            try {
-                sessions.mediaKeyEventSessionPackageName
-            } catch (e: SecurityException) {
-                // it can't be told, so the key could come back here without end
-                ""
-            }
+        // it can't be told: the key could come back here without end
+        val to = keysPackage().orEmpty()
         if (to.isEmpty() || to == context.packageName || audio.mode != AudioManager.MODE_NORMAL) {
             log("play goes nowhere: no music app has the keys")
             return
         }
         events.forEach(audio::dispatchMediaKeyEvent)
+    }
+
+    /** Who Android gives a media key to now, or would wake with it; "" = nobody, null = no access. */
+    private fun keysPackage(): String? =
+        try {
+            sessions.mediaKeyEventSessionPackageName
+        } catch (e: SecurityException) {
+            null
+        }
+
+    override fun wakes(): KeyWay? {
+        val to = keysPackage() ?: return null
+        if (to.isEmpty()) return KeyWay(null)
+        // Sukrara itself, after its own alarm: the music app from before is the one to give them back to
+        if (to == context.packageName) return last.app?.let(::keysOf)?.let(::KeyWay)
+        // a call has them now, or an app without a way: no session of ours
+        val keys = keysOf(to) ?: return null
+        last.app = to
+        return KeyWay(keys)
+    }
+
+    /**
+     * What wakes [app] with a media key: its own receiver, the one Android's media libraries declare. Mutable, because Android puts
+     * the key in; it names the one receiver it goes to. Null = it has none that another app may name.
+     */
+    private fun keysOf(app: String): PendingIntent? {
+        val press = Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(app)
+        val receiver =
+            context.packageManager
+                .queryBroadcastReceivers(press, PackageManager.ResolveInfoFlags.of(0))
+                .firstOrNull { it.activityInfo.exported && it.activityInfo.permission == null }
+                ?.activityInfo ?: return null
+        val named = Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(ComponentName(receiver.packageName, receiver.name))
+        return PendingIntent.getBroadcast(context, 0, named, PendingIntent.FLAG_MUTABLE)
     }
 
     /** One other app's session. */
@@ -160,7 +211,10 @@ internal class SessionWatch(
     ) : MediaController.Callback() {
         val session: MediaSession.Token = controller.sessionToken
         private var local = true
+
+        /** The last song it named, also while it names none ([titled]). */
         private var song: Song? = null
+        private var titled = false
         private var custom = emptyList<PlaybackState.CustomAction>()
         var play: Play = NOTHING
             private set
@@ -170,14 +224,18 @@ internal class SessionWatch(
             controller.registerCallback(this, handler)
             read(controller.playbackState)
             song = songOf(controller.metadata)
+            titled = song != null
             local = isLocal(controller.playbackInfo)
         }
 
         fun leave() = controller.unregisterCallback(this)
 
-        fun candidate() = Candidate(session, controller.packageName, play.active, hasTitle = song != null, local)
+        fun candidate() = Candidate(session, controller.packageName, play.active, titled, local)
 
-        fun music(): Music? = song?.let { Music(session, controller.packageName, it, play, controller.sessionActivity) }
+        fun music(): Music? {
+            val app = controller.packageName
+            return song?.let { Music(session, app, it, play, controller.sessionActivity, keysOf(app)) }
+        }
 
         fun custom(action: String) = custom.firstOrNull { it.action == action }
 
@@ -191,9 +249,11 @@ internal class SessionWatch(
         override fun onMetadataChanged(metadata: MediaMetadata?) =
             safely {
                 val now = songOf(metadata)
-                if (now.looksAs(song)) return@safely
-                song = now
-                if (this === shown && now != null) listener?.song(now)
+                titled = now != null
+                if (now != null && !now.looksAs(song)) {
+                    song = now
+                    if (this === shown) listener?.song(now)
+                }
                 choose()
             }
 
@@ -275,12 +335,10 @@ internal fun songOf(metadata: MediaMetadata?): Song? {
 }
 
 /** The same words and a cover with the same pixels: apps say the same song again and again, each time with a new copy of its cover. */
-private fun Song?.looksAs(other: Song?): Boolean {
-    if (this == null || other == null) return this === other
-    return copy(cover = null) == other.copy(cover = null) && same(cover, other.cover)
-}
+private fun Song.looksAs(other: Song?): Boolean =
+    other != null && copy(cover = null) == other.copy(cover = null) && same(cover, other.cover)
 
 private fun same(
     a: Bitmap?,
     b: Bitmap?,
-) = a === b || a != null && b != null && a.sameAs(b)
+) = a === b || (a != null && b != null && a.sameAs(b))

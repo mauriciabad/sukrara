@@ -9,27 +9,30 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import app.mauri.sukrara.core.model.Survived
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.io.FileNotFoundException
 import java.util.UUID
+
+/** The bench's lines in logcat (debug level): what the car asked for and didn't, never a song or a value. */
+internal const val CAR_TAG = "Sukrara.car"
 
 /** [CoverShelf] in memory only: nothing of a cover is ever written to the phone's storage. Any thread. */
 internal class MemoryShelf(
     private val authority: String,
 ) : CoverShelf {
-    private val pictures = LinkedHashMap<Uri, Bitmap>()
-    private val newest = MutableStateFlow<Uri?>(null)
+    private class Shelved(
+        val picture: Bitmap,
+        var opened: Boolean = false,
+    )
 
-    override val opened: StateFlow<Uri?> = newest.asStateFlow()
+    private val pictures = LinkedHashMap<Uri, Shelved>()
 
     /** An address of its own for every picture: the car keeps what it loaded from an old one, and nobody can guess one. */
     override fun put(picture: Bitmap): Uri {
         val address = Uri.parse("content://$authority/${UUID.randomUUID()}")
         synchronized(pictures) {
-            pictures[address] = picture
+            pictures[address] = Shelved(picture)
             while (pictures.size > KEPT) pictures.remove(pictures.keys.first())
         }
         return address
@@ -38,11 +41,9 @@ internal class MemoryShelf(
     fun has(address: Uri): Boolean = synchronized(pictures) { address in pictures }
 
     /** The picture Android Auto opens now; null = it is gone. */
-    fun open(address: Uri): Bitmap? {
-        val picture = synchronized(pictures) { pictures[address] } ?: return null
-        newest.value = address
-        return picture
-    }
+    fun open(address: Uri): Bitmap? = synchronized(pictures) { pictures[address]?.also { it.opened = true }?.picture }
+
+    override fun opened(address: Uri): Boolean = synchronized(pictures) { pictures[address]?.opened == true }
 
     override fun clear() = synchronized(pictures) { pictures.clear() }
 
@@ -65,7 +66,10 @@ class CarCoverProvider : ContentProvider() {
         mode: String,
     ): ParcelFileDescriptor {
         if (mode != "r") throw SecurityException("read-only")
-        if (callingPackage != AndroidCarLink.ANDROID_AUTO) throw SecurityException("only for Android Auto")
+        if (callingPackage != AndroidCarLink.ANDROID_AUTO) {
+            Log.d(CAR_TAG, "cover refused to $callingPackage")
+            throw SecurityException("only for Android Auto")
+        }
         val picture = shelf?.open(uri) ?: throw FileNotFoundException("no such cover")
         return openPipeHelper(uri, TYPE, null, picture) { output, _, _, _, p -> write(output, p) }
     }

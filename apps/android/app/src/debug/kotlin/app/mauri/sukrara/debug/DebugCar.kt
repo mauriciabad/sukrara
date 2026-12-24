@@ -25,6 +25,7 @@ object DebugCar {
     private const val WAY = "way"
     private const val WHEEL = "wheel"
     private const val SHAPE = "shape"
+    private const val UNOPENED = "unopened"
 
     private var now: MutableStateFlow<CarFacts>? = null
 
@@ -35,9 +36,10 @@ object DebugCar {
     private fun state(context: Context) = now ?: MutableStateFlow(read(context)).also { now = it }
 
     /**
-     * `CAR [--ez on true|false] [--es way apart|together] [--es wheel unchecked|works|stays|nocover] [--es shape any|cropped|tall|whole]
-     * [--es letter A|off]`: `on` = the *Glucose in the car* switch; `way` = whether the card's picture and the car's own go
-     * apart; `wheel` = the parked check's answer; `shape` = the form of the card's picture (`any` = by *Size on the cover*);
+     * `CAR [--ez on true|false] [--es way apart|together] [--es wheel unchecked|works|stays|nocover]
+     * [--es shape any|cropped|tall|whole] [--ez unopened true|false] [--es letter A|off]`: `on` = the *Glucose in the car* switch;
+     * `way` = whether the card's picture and the car's own go apart; `wheel` = the parked check's answer; `shape` = the form of the
+     * card's picture (`any` = by *Size on the cover*); `unopened` = a picture that the car doesn't open within 30 s closes the card;
      * `letter` = the parked check's letter on both pictures. Logs what counts now and what the car shows.
      */
     fun set(
@@ -51,6 +53,7 @@ object DebugCar {
                 way = named(PictureWay.entries, intent.getStringExtra("way")) ?: was.way,
                 wheel = named(WheelCheck.entries, intent.getStringExtra("wheel")) ?: was.wheel,
                 shape = intent.getStringExtra("shape").let { if (it == null) was.shape else named(CoverShape.entries, it) },
+                unopenedCloses = intent.getBooleanExtra("unopened", was.unopenedCloses),
             )
         context
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -58,6 +61,7 @@ object DebugCar {
             .putString(WAY, next.way.name)
             .putString(WHEEL, next.wheel.name)
             .putString(SHAPE, next.shape?.name)
+            .putBoolean(UNOPENED, next.unopenedCloses)
             .commit()
         state.value = next
         val graph = context.graph
@@ -78,6 +82,7 @@ object DebugCar {
             named(PictureWay.entries, p.getString(WAY, null)) ?: d.way,
             named(WheelCheck.entries, p.getString(WHEEL, null)) ?: d.wheel,
             named(CoverShape.entries, p.getString(SHAPE, null)),
+            p.getBoolean(UNOPENED, d.unopenedCloses),
         )
     }
 

@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.CarPort
 import app.mauri.sukrara.core.model.CarState
@@ -84,14 +85,16 @@ class CarModule(
     private val ownTap: () -> PendingIntent?,
     /** The diagnostic log: what happened, never a song or a value. */
     private val log: (String) -> Unit,
+    private val looper: () -> Looper = { HandlerThread("car").apply { start() }.looper },
 ) {
     private val link = AndroidCarLink(context, dispatchers.io)
     private val shelf = MemoryShelf(context.packageName + CarCoverProvider.AUTHORITY_SUFFIX)
 
     /** The car thread: made for the first car, then kept (it sleeps). */
-    private val handler by lazy { Handler(HandlerThread("car").apply { start() }.looper) }
+    private val handler by lazy { Handler(looper()) }
     private val thread: CoroutineDispatcher by lazy { handler.asCoroutineDispatcher("car") }
     private val session by lazy { AndroidCardSession(context, handler, shelf, gone = shelf::clear) }
+    private val last = LastMusic()
 
     private val connected = MutableStateFlow(false)
     private val letter = MutableStateFlow<Char?>(null)
@@ -136,7 +139,8 @@ class CarModule(
             }
         }
         scope.keep("car card") {
-            val on = combine(from.choices, connected) { c, car -> c.on && car }
+            // where no glucose may stand, nobody listens to the music and nothing is read
+            val on = combine(from.choices, connected, from.facts, letter) { c, car, f, l -> c.on && car && (f.shows || l != null) }
             on.distinctUntilChanged().collectLatest { if (it) drive() }
         }
     }
@@ -145,7 +149,7 @@ class CarModule(
     private suspend fun drive() =
         withContext(thread) {
             coroutineScope {
-                val music = SessionWatch(context, access, handler, log)
+                val music = SessionWatch(context, access, handler, last, log)
                 val controller =
                     CarController(
                         scope = this,
@@ -159,6 +163,8 @@ class CarModule(
                         nowS = { clock.now().epochSecond },
                         log = log,
                     )
+                // an Android Auto that ended without a word while the switch was off
+                link.look()
                 try {
                     launch { scenes().collect(controller::scene) }
                     launch { controller.onCard.collect { onCard.value = it } }

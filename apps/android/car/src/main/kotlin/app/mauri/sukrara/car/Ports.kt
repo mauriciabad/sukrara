@@ -17,7 +17,6 @@ import app.mauri.sukrara.graph.CarCover
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 
 /** Whether Android Auto shows on a car's screen now (`content://androidx.car.app.connection`, 2 = projection). */
 interface CarLink {
@@ -58,6 +57,12 @@ interface MusicWatch {
 
     fun stop()
 
+    /**
+     * What our session would take from the phone while there is no music: the way to the app that Android wakes with *play*. Null = it
+     * can't be told, or the app has no way that Sukrara could name: then no session of ours may stand without music (docs/58).
+     */
+    fun wakes(): KeyWay?
+
     interface Listener {
         /** Other music, or none for [LINGER_MS]. */
         fun music(now: Music?)
@@ -73,6 +78,11 @@ interface MusicWatch {
         const val LINGER_MS = 3_000L
     }
 }
+
+/** Where a media key goes when no app has a session; [keys] null = nowhere, so there is nothing to lose. */
+data class KeyWay(
+    val keys: PendingIntent?,
+)
 
 /** A button of the car's card, a key of the wheel or of the headphones. */
 sealed interface CarCommand {
@@ -119,10 +129,15 @@ interface MusicRemote {
 interface CardSession {
     /**
      * Makes it if there is none; one that is saying goodbye stays. The car sees it once it has a state and a song. [tap] = what a
-     * tap on the card opens on the phone: the music app's own page, else ours.
+     * tap on the card opens on the phone: the music app's own page, else ours. [remote] = where its buttons go from now on.
+     *
+     * [keys] = what Android sends a media key to once nobody has a session any more. After Sukrara's own alarm Android takes our
+     * session for the last one that played, forgets the music app and remembers only what this one names. Without it the headphones'
+     * *play* would wake nothing after the drive.
      */
     fun open(
         tap: PendingIntent?,
+        keys: PendingIntent?,
         remote: MusicRemote,
     )
 
@@ -192,8 +207,8 @@ data class CoverRequest(
 interface CoverShelf {
     fun put(picture: Bitmap): Uri
 
-    /** The newest address Android Auto opened: one it doesn't open within 10 s is written to the log. */
-    val opened: StateFlow<Uri?>
+    /** Android Auto has opened this address since [put]: the only sign of what the car took. */
+    fun opened(address: Uri): Boolean
 
     fun clear()
 }

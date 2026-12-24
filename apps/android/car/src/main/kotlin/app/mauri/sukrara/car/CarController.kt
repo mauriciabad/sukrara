@@ -5,6 +5,8 @@ package app.mauri.sukrara.car
 
 import android.app.PendingIntent
 import android.graphics.Bitmap
+import android.net.Uri
+import android.util.Log
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.GlucoseState
@@ -115,8 +117,13 @@ internal class CarController(
     /** A picture was asked for and isn't up yet. */
     private var deadline: Job? = null
 
+    /** The picture that is up isn't opened by the car yet, and one was in this drive. */
     private var unopened: Job? = null
     private var saidUnopened = false
+    private var everOpened = false
+
+    /** Without music: what our session must give back ([MusicWatch.wakes]), asked once for as long as *Sukrara's card* stands. */
+    private var way: KeyWay? = null
 
     private val card = MutableStateFlow(OnCard())
 
@@ -131,7 +138,7 @@ internal class CarController(
     fun look() =
         guarded {
             val s = scene ?: return@guarded
-            listen(s.choices.on && s.connected && s.monitoring && access())
+            listen(s.choices.on && s.connected && s.monitoring && s.mayStand && access())
             update(s)
         }
 
@@ -167,20 +174,31 @@ internal class CarController(
         if (on == watching) return
         // before start(), which says the music at once
         watching = on
-        if (on && watch.start(this)) return
+        if (on && started()) return
         watching = false
-        if (!on) watch.stop()
+        watch.stop()
         music = null
     }
 
+    @Suppress("TooGenericExceptionCaught")
+    private fun started(): Boolean =
+        try {
+            watch.start(this)
+        } catch (e: Throwable) {
+            // the next look tries again
+            Survived.report("car music", e)
+            false
+        }
+
     private fun update(s: CarScene) {
+        way = if (watching && music == null && s.choices.ownCard) way ?: watch.wakes() else null
         val inputs =
             CarInputs(
                 on = s.choices.on,
                 connected = s.connected,
                 monitoring = s.monitoring,
                 access = watching,
-                ownCard = s.choices.ownCard,
+                ownCard = way != null,
                 music = music,
                 faces = s.facts.faces,
                 checking = s.letter != null,
@@ -231,7 +249,7 @@ internal class CarController(
     /** The card is up and says what the music says. */
     private fun stand(m: Music?) {
         val of = m?.session ?: OWN
-        if (!up || of != postedOf) session.open(m?.tap ?: own.tap(), remote)
+        if (!up || of != postedOf) session.open(m?.tap ?: own.tap(), if (m == null) way?.keys else m.keys, remote)
         up = true
         val play = m?.play ?: Play.OWN
         if (of != postedOf || play != posted) post(of, play)
@@ -267,7 +285,7 @@ internal class CarController(
         shown = r
         card.value = if (r.hasGlucose) OnCard(m?.app, own = m == null) else OnCard()
         settle(r)
-        watchOpened(pictures, r)
+        watchOpened(pictures.address)
     }
 
     /** [r] is up: nothing is due until its own next step. */
@@ -288,11 +306,13 @@ internal class CarController(
     /** The glucose off, the song's own cover on, now. */
     private fun plain() {
         val song = wordsOf(music.takeIf { postedOf != OWN })
-        session.post(song, plainPictures(song, shelf))
+        val pictures = plainPictures(song, shelf)
+        session.post(song, pictures)
         words = song
         shown = null
         stepDue?.cancel()
         card.value = OnCard()
+        watchOpened(pictures.address)
     }
 
     /** A picture that is due didn't come: the music's own card is better than an old value. */
@@ -315,13 +335,15 @@ internal class CarController(
         listOf(songDue, stepDue, deadline, unopened).forEach { it?.cancel() }
         songDue = null
         deadline = null
-        if (up) session.close()
+        val was = up
         up = false
         posted = null
         postedOf = null
         words = null
         shown = null
         card.value = OnCard()
+        // last: it may fail, and the card is gone for us all the same
+        if (was) session.close()
     }
 
     private fun wordsOf(m: Music?): Song = m?.song ?: own.song()
@@ -349,20 +371,24 @@ internal class CarController(
         )
     }
 
-    private fun watchOpened(
-        pictures: CarPictures,
-        r: CoverRequest,
-    ) {
+    /** What the car took of the picture that is up now: everything else here only knows what was posted. */
+    private fun watchOpened(address: Uri) {
         unopened?.cancel()
-        if (saidUnopened) return
         unopened =
             scope.launch {
                 delay(OPENED_WITHIN_MS)
-                if (shown !== r || shelf.opened.value == pictures.address) return@launch
+                if (opened(address)) return@launch
+                val read = scene?.glucose?.latest?.t?.epochSecond
+                Log.d(CAR_TAG, "cover not opened after 10 s, reading ${read?.let { nowS() - it }} s old")
+                if (!saidUnopened) log("the car hasn't opened the cover's address")
                 saidUnopened = true
-                log("the car hasn't opened the cover's address")
+                delay(PictureAge.GRACE_S * 1000 - OPENED_WITHIN_MS)
+                // a car that opens none shows the other picture, which is the song's own
+                if (!opened(address) && everOpened && scene?.facts?.unopenedCloses == true) guarded(::tooLate)
             }
     }
+
+    private fun opened(address: Uri) = shelf.opened(address).also { if (it) everOpened = true }
 
     /** Whatever fails here closes the card and ends there: the alerts ring in this process. */
     @Suppress("TooGenericExceptionCaught")
@@ -390,6 +416,9 @@ internal class CarController(
     }
 }
 
+/** There is something to show in this car: a glucose value, or the check's letter. */
+internal val CarScene.mayStand: Boolean get() = facts.shows || letter != null
+
 /** The monitoring service runs. */
 internal val CarScene.monitoring: Boolean get() = glucose.service == ServiceState.Running
 
@@ -409,7 +438,9 @@ internal fun GlucoseState.drawn() =
 
 /** Another person's or source's glucose than [before], or none any more: [before] may not stand a moment longer. */
 private fun CoverRequest.isOfAnother(before: CoverRequest): Boolean =
-    glucose.spec != before.glucose.spec || glucose.name != before.glucose.name || glucose.latest == null && before.glucose.latest != null
+    glucose.spec != before.glucose.spec ||
+        glucose.name != before.glucose.name ||
+        (glucose.latest == null && before.glucose.latest != null)
 
 /** A song without glucose: its own cover on both pictures, or a dark one. */
 internal fun plainPictures(

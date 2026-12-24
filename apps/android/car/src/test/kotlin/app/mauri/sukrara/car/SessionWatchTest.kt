@@ -5,6 +5,8 @@ package app.mauri.sukrara.car
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.MediaMetadata
@@ -19,6 +21,7 @@ import android.view.KeyEvent
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -68,6 +71,14 @@ class SessionWatchTest {
             var keys: MediaSession.Token? = null
             var keysOf = ""
             var changed: (() -> Unit)? = null
+
+            fun forget() {
+                allowed = true
+                keys = null
+                keysOf = ""
+                changed = null
+                pressed.clear()
+            }
         }
     }
 
@@ -117,7 +128,8 @@ class SessionWatchTest {
             override fun openAppInfo() = Unit
         }
     private val log = mutableListOf<String>()
-    private val watch = SessionWatch(app, access, Handler(Looper.getMainLooper())) { log += it }
+    private val last = LastMusic()
+    private val watch = SessionWatch(app, access, Handler(Looper.getMainLooper()), last) { log += it }
 
     /** What was heard, one line each. */
     private val heard = mutableListOf<String>()
@@ -140,13 +152,21 @@ class SessionWatchTest {
 
     private fun said(p: Play) = if (p.active) "playing" else "paused"
 
-    @Before fun setUp() {
-        Phone.allowed = true
-        Phone.keys = null
-        Phone.keysOf = ""
-        Phone.changed = null
-        pressed.clear()
+    @Before fun setUp() = Phone.forget()
+
+    /** [pkg] is a music app with a receiver for media keys, as Android's media libraries declare it. */
+    private fun installs(
+        pkg: String,
+        exported: Boolean = true,
+    ) {
+        val receiver = ComponentName(pkg, "$pkg.Keys")
+        shadowOf(app.packageManager).run {
+            addReceiverIfNotPresent(receiver).exported = exported
+            addIntentFilterForReceiver(receiver, IntentFilter(Intent.ACTION_MEDIA_BUTTON))
+        }
     }
+
+    private fun wakes(way: KeyWay?) = way?.keys?.let { shadowOf(it).savedIntent.component?.packageName }
 
     private fun new(): List<String> {
         shadowOf(Looper.getMainLooper()).idle()
@@ -289,6 +309,66 @@ class SessionWatchTest {
         assertEquals(emptyList<String>(), new())
     }
 
+    @Test fun `a radio that says no title for a while keeps the card and its buttons`() {
+        val radio = player("com.radio")
+        starts(radio)
+        watch.start(listener)
+        new()
+        shadowOf(radio).executeOnMetadataChanged(words(null))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(MusicWatch.LINGER_MS * 3))
+        assertEquals(emptyList<String>(), new())
+        watch.send(CarCommand.Pause)
+        assertEquals(listOf("pause"), pressed)
+        shadowOf(radio).executeOnMetadataChanged(words("Song of com.radio"))
+        assertEquals("the same song again is no news", emptyList<String>(), new())
+        shadowOf(radio).executeOnMetadataChanged(words("Next"))
+        assertEquals(listOf("Next"), new())
+    }
+
+    @Test fun `the buttons still reach a music app that is about to lose the card`() {
+        val a = player("com.a")
+        starts(a)
+        watch.start(listener)
+        new()
+        shadowOf(a).executeOnPlaybackStateChanged(state(paused))
+        shadowOf(a).executeOnMetadataChanged(words(null))
+        assertEquals(listOf("paused"), new())
+        watch.send(CarCommand.Next)
+        assertEquals("its session is there for now", listOf("next"), pressed)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(MusicWatch.LINGER_MS + 100))
+        assertEquals(listOf("none"), new())
+        watch.send(CarCommand.Next)
+        assertEquals(1, pressed.size)
+    }
+
+    @Test fun `without music it knows whom Android wakes with play, also after Sukrara's own alarm`() {
+        installs("com.music")
+        watch.start(listener)
+        assertEquals("nobody: nothing to lose", KeyWay(null), watch.wakes())
+        givesKeys(null, "com.music")
+        assertEquals("com.music", wakes(watch.wakes()))
+        givesKeys(null, app.packageName)
+        assertEquals("the one from before", "com.music", wakes(watch.wakes()))
+        givesKeys(null, "com.android.server.telecom")
+        assertNull("a call has no way", watch.wakes())
+        assertEquals("com.music", last.app)
+        installs("com.private", exported = false)
+        givesKeys(null, "com.private")
+        assertNull("a way that isn't open to others", watch.wakes())
+        Phone.allowed = false
+        assertNull("no access", watch.wakes())
+    }
+
+    @Test fun `after Sukrara's own alarm, an app that nobody remembers can't be given its keys back`() {
+        installs("com.music")
+        watch.start(listener)
+        givesKeys(null, app.packageName)
+        assertNull(watch.wakes())
+        starts(player("com.music"))
+        new()
+        assertEquals("until it has played", "com.music", wakes(watch.wakes()))
+    }
+
     @Test fun `the same song said again with a copy of its cover is no news`() {
         val a = player("com.a")
         starts(a)
@@ -397,7 +477,8 @@ class SessionWatchTest {
         nothing("it can't be told")
     }
 
-    private companion object {
-        val pressed = mutableListOf<String>()
+    companion object {
+        /** What reached another app's session. */
+        internal val pressed = mutableListOf<String>()
     }
 }

@@ -10,16 +10,26 @@ import android.content.ContentValues
 import android.content.Intent
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Looper
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.ServiceState
+import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.TestDispatchers
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.RoundedFont
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -31,6 +41,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -40,11 +51,20 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
 
 /** What the module knows of the car, and that nothing of it runs without one or with the switch off (#366). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(
+    sdk = [36],
+    shadows = [
+        SessionWatchTest.Phone::class, SessionWatchTest.Player::class, SessionWatchTest.Controls::class,
+        AndroidCardSessionTest.Told::class,
+    ],
+)
 class CarModuleTest {
     /** Android Auto's side of `CarConnection`. */
     class Auto : ContentProvider() {
@@ -58,7 +78,10 @@ class CarModuleTest {
             sort: String?,
         ): Cursor {
             asked++
-            if (broken) error("an Android Auto that fails")
+            if (fails > 0) {
+                fails--
+                error("an Android Auto that fails")
+            }
             return MatrixCursor(arrayOf(AndroidCarLink.STATE)).apply { addRow(arrayOf(screen)) }
         }
 
@@ -85,6 +108,19 @@ class CarModuleTest {
 
     private val app: Application = RuntimeEnvironment.getApplication()
     private val choices = MutableStateFlow(CarChoices())
+    private val facts = MutableStateFlow(CarFacts(PictureWay.Apart))
+    private val clock = FakeClock()
+    private val glucose =
+        Reading(clock.instant, 124, null, SourceId.Libre3).let { r ->
+            MutableStateFlow(
+                GlucoseState.Initial.copy(
+                    spec = SourceSpec.YourSensor,
+                    latest = r,
+                    recent = listOf(r),
+                    service = ServiceState.Running,
+                ),
+            )
+        }
     private val record = InMemoryStateStore(CarRecord())
     private val log = mutableListOf<String>()
     private var looked = 0
@@ -108,7 +144,10 @@ class CarModuleTest {
     @Before fun setUp() {
         asked = 0
         screen = 0
-        broken = false
+        fails = 0
+        SessionWatchTest.Phone.forget()
+        AndroidCardSessionTest.Told.forget()
+        RoundedFont.init(app)
         Robolectric.setupContentProvider(Auto::class.java, AndroidCarLink.AUTHORITY)
     }
 
@@ -117,22 +156,24 @@ class CarModuleTest {
             context = app,
             scope = backgroundScope,
             dispatchers = TestDispatchers(StandardTestDispatcher(testScheduler)),
-            clock = FakeClock(),
+            clock = clock,
             from =
                 CarInflow(
                     choices = choices,
-                    glucose = MutableStateFlow(GlucoseState.Initial),
+                    glucose = glucose,
                     treatments = flowOf(emptyList()),
                     config = flowOf(GraphConfig()),
                     stored = emptyFlow(),
                     older = emptyFlow(),
                     pump = flowOf(PumpState.None),
                     ticks = emptyFlow(),
+                    facts = facts,
                 ),
             record = record,
             access = access,
             ownTap = { null },
             log = { log += it },
+            looper = Looper::getMainLooper,
         ).also {
             it.start()
             runCurrent()
@@ -142,9 +183,104 @@ class CarModuleTest {
     private fun TestScope.screen(now: Int) {
         screen = now
         app.sendBroadcast(Intent(AndroidCarLink.UPDATED))
-        shadowOf(Looper.getMainLooper()).idle()
-        runCurrent()
+        settle()
     }
+
+    /** The car thread is the main one here; it and the test's own clock hand work to each other until both are done. */
+    private fun TestScope.settle() =
+        repeat(8) {
+            shadowOf(Looper.getMainLooper()).idle()
+            runCurrent()
+        }
+
+    /** The car thread's time passes. */
+    private fun TestScope.passes(ms: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        settle()
+    }
+
+    private val sessions = app.getSystemService(MediaSessionManager::class.java)
+
+    private fun plays(pkg: String): MediaController {
+        val c = MediaController(app, MediaSession(app, pkg).sessionToken)
+        shadowOf(c).setPackageName(pkg)
+        shadowOf(c).setPlaybackState(PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 0, 1f, 1).build())
+        shadowOf(c).setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "Song").build())
+        shadowOf(sessions).addController(c)
+        return c
+    }
+
+    private val told get() = AndroidCardSessionTest.Told
+    private val pressed get() = SessionWatchTest.pressed
+
+    private fun address(): Uri = Uri.parse(told.words!!.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI))
+
+    @Test fun `a whole drive, from the car that connects to the card that is gone`() =
+        runTest {
+            allowed = true
+            choices.value = CarChoices(on = true)
+            plays("com.music")
+            val port = module().port
+            assertEquals("no car, no card", emptyList<String>(), told.told)
+            screen(AndroidCarLink.PROJECTION)
+            assertEquals("com.music", port.state.value.onMusicOf)
+            assertEquals(PlaybackState.STATE_PLAYING, told.last!!.state)
+            assertEquals("Song", told.words!!.getString(MediaMetadata.METADATA_KEY_TITLE))
+            assertTrue("active" in told.told)
+            val shelf = CarCoverProvider.shelf!!
+            val glucose = address()
+            assertTrue(shelf.has(glucose))
+            told.buttons!!.onSkipToNext()
+            assertEquals(listOf("next"), pressed)
+
+            screen(0)
+            assertNull(port.state.value.onMusicOf)
+            assertFalse("nobody may open the glucose any more", shelf.has(glucose))
+            assertEquals(PlaybackState.STATE_PAUSED, told.last!!.state)
+            passes(CardSession.GOODBYE_MS + 100)
+            assertEquals(listOf("inactive", "released"), told.told.takeLast(2))
+            assertFalse(shelf.has(address()))
+        }
+
+    @Test fun `off and on again at once, the buttons still reach the music`() =
+        runTest {
+            allowed = true
+            choices.value = CarChoices(on = true)
+            plays("com.music")
+            module()
+            screen(AndroidCarLink.PROJECTION)
+            choices.value = CarChoices(on = false)
+            settle()
+            assertEquals("a goodbye", PlaybackState.STATE_PAUSED, told.last!!.state)
+            passes(500)
+            choices.value = CarChoices(on = true)
+            settle()
+            assertEquals(PlaybackState.STATE_PLAYING, told.last!!.state)
+            told.buttons!!.onSkipToNext()
+            told.buttons!!.onPause()
+            assertEquals(listOf("next", "pause"), pressed)
+            passes(CardSession.GOODBYE_MS * 2)
+            assertFalse("it stays", "released" in told.told)
+        }
+
+    @Test fun `in a car that wasn't checked nothing is listened to and no session is made`() =
+        runTest {
+            allowed = true
+            facts.value = CarFacts()
+            choices.value = CarChoices(on = true)
+            val music = plays("com.music")
+            val port = module().port
+            val before = looked
+            screen(AndroidCarLink.PROJECTION)
+            assertTrue(port.state.value.connected)
+            assertEquals(emptyList<String>(), told.told)
+            assertEquals(emptyList<Any>(), shadowOf(music).callbacks)
+            assertEquals("nor is the access asked for", before, looked)
+            port.showLetter('A')
+            settle()
+            assertTrue("the parked check's letter needs no glucose", "active" in told.told)
+            assertNull(port.state.value.onMusicOf)
+        }
 
     @Test fun `a car that connects and goes is known, and remembered`() =
         runTest {
@@ -162,13 +298,19 @@ class CarModuleTest {
 
     @Test fun `an Android Auto that fails is no car`() =
         runTest {
-            broken = true
             val port = module().port
+            fails = 1
             screen(AndroidCarLink.PROJECTION)
-            assertFalse(port.state.value.connected)
-            broken = false
+            assertFalse("not known yet", port.state.value.connected)
+            testScheduler.advanceTimeBy(AndroidCarLink.AGAIN_MS + 1)
+            settle()
+            assertTrue("one failure is nothing", port.state.value.connected)
+            fails = 2
             screen(AndroidCarLink.PROJECTION)
             assertTrue(port.state.value.connected)
+            testScheduler.advanceTimeBy(AndroidCarLink.AGAIN_MS + 1)
+            settle()
+            assertFalse("two are", port.state.value.connected)
         }
 
     @Test fun `switched off, a connected car is all that is looked at`() =
@@ -198,6 +340,6 @@ class CarModuleTest {
     private companion object {
         var asked = 0
         var screen = 0
-        var broken = false
+        var fails = 0
     }
 }

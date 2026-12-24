@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.car
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadata
@@ -16,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -69,10 +71,38 @@ class AndroidCardSessionTest {
         }
 
         @Implementation
+        fun setMediaButtonReceiver(keys: PendingIntent?) {
+            wakes = keys
+        }
+
+        @Implementation
         fun release() {
             told += "released"
         }
+
+        companion object {
+            val told = mutableListOf<String>()
+            var last: PlaybackState? = null
+            var words: MediaMetadata? = null
+            var buttons: MediaSession.Callback? = null
+
+            /** What Android sends a media key to once nobody has a session. */
+            var wakes: PendingIntent? = null
+
+            fun forget() {
+                told.clear()
+                last = null
+                words = null
+                buttons = null
+                wakes = null
+            }
+        }
     }
+
+    private val told get() = Told.told
+    private val last get() = Told.last
+    private val words get() = Told.words
+    private val buttons get() = Told.buttons
 
     private val app = RuntimeEnvironment.getApplication()
     private val shelf = MemoryShelf("test")
@@ -99,17 +129,12 @@ class AndroidCardSessionTest {
             listOf(MusicButton("like", "Like", R.drawable.car_ic_heart)),
         )
 
-    @Before fun setUp() {
-        told.clear()
-        last = null
-        words = null
-        buttons = null
-    }
+    @Before fun setUp() = Told.forget()
 
     private fun new() = told.toList().also { told.clear() }
 
     private fun up(accent: Int? = 0xFF3DD47A.toInt()): Uri {
-        session.open(null, remote)
+        session.open(null, null, remote)
         session.post(playing)
         val address = shelf.put(drawn)
         session.post(song, CarPictures(address, cover, accent))
@@ -117,7 +142,7 @@ class AndroidCardSessionTest {
     }
 
     @Test fun `the car sees it only once it has a state and a song`() {
-        session.open(null, remote)
+        session.open(null, null, remote)
         session.post(playing)
         assertEquals(listOf("state ${PlaybackState.STATE_PLAYING}"), new())
         session.post(song, CarPictures(shelf.put(drawn), cover, null))
@@ -185,6 +210,54 @@ class AndroidCardSessionTest {
         assertEquals(0, gone)
     }
 
+    @Test fun `opened again with another drive's music, the buttons are that one's`() {
+        up()
+        session.close()
+        val before = sent.size
+        val next = mutableListOf<CarCommand>()
+        session.open(
+            null,
+            null,
+            object : MusicRemote {
+                override fun send(command: CarCommand) {
+                    next += command
+                }
+            },
+        )
+        buttons!!.onSkipToNext()
+        assertEquals(listOf<CarCommand>(CarCommand.Next), next)
+        assertEquals(before, sent.size)
+    }
+
+    @Test fun `it names the music app for the media keys, also when that changes`() {
+        fun way(action: String) = PendingIntent.getBroadcast(app, 0, Intent(action), PendingIntent.FLAG_IMMUTABLE)
+        session.open(null, way("a"), remote)
+        assertEquals(way("a"), Told.wakes)
+        session.open(null, way("b"), remote)
+        assertEquals(way("b"), Told.wakes)
+    }
+
+    @Test fun `a goodbye that fails ends the session all the same`() {
+        up()
+        new()
+        val broken = AndroidCardSession(app, Handler(Looper.getMainLooper()), NoShelf) { gone++ }
+        broken.open(null, null, remote)
+        broken.post(playing)
+        broken.post(song, CarPictures(Uri.parse("content://a/b"), cover, null))
+        assertThrows(IllegalStateException::class.java) { broken.close() }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS + 100))
+        assertEquals("released", new().last())
+        assertEquals(1, gone)
+    }
+
+    private object NoShelf : CoverShelf {
+        override fun put(picture: Bitmap): Uri = error("full")
+
+        override fun opened(address: Uri) = false
+
+        override fun clear() = Unit
+    }
+
     @Test fun `every press goes to the music and changes nothing here`() {
         up()
         new()
@@ -221,12 +294,5 @@ class AndroidCardSessionTest {
         b.onPlayFromMediaId("1", null)
         assertEquals(10, sent.size)
         assertEquals(emptyList<String>(), new())
-    }
-
-    private companion object {
-        val told = mutableListOf<String>()
-        var last: PlaybackState? = null
-        var words: MediaMetadata? = null
-        var buttons: MediaSession.Callback? = null
     }
 }

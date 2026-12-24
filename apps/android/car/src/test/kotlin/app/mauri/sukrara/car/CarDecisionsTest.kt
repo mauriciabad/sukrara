@@ -81,6 +81,15 @@ class CarDecisionsTest {
         assertNull(pick(emptyList(), "music", "music"))
     }
 
+    @Test fun `a radio that plays on without a title keeps its card, one that stopped or was never on it doesn't`() {
+        val radio = Candidate("radio", "com.radio", active = true, hasTitle = false, local = true)
+        assertEquals(radio, pick(listOf(radio), "radio", "radio"))
+        assertNull(pick(listOf(radio), "radio", null))
+        assertNull(pick(listOf(radio.copy(active = false)), "radio", "radio"))
+        val other = Candidate("other", "com.other", active = false, hasTitle = true, local = true)
+        assertEquals("another that has the keys", other, pick(listOf(radio, other), "other", "radio"))
+    }
+
     @Test fun `a player without a title or one that casts to a speaker is no music for the car`() {
         val casts = Candidate("casts", "com.casts", active = true, hasTitle = true, local = false)
         val nameless = Candidate("nameless", "com.nameless", active = true, hasTitle = false, local = true)
@@ -114,8 +123,9 @@ class CarDecisionsTest {
 
     /** Until the bench has shown that card and car take different pictures, no number stands in a car that wasn't checked. */
     @Test fun `what a release knows of Android Auto and the car is the strictest`() {
-        assertEquals(CarFacts(PictureWay.Together, WheelCheck.Unchecked, null), CarFacts())
+        assertEquals(CarFacts(PictureWay.Together, WheelCheck.Unchecked, null, unopenedCloses = false), CarFacts())
         assertEquals(nowhere, CarFacts().faces)
+        assertFalse(CarFacts().shows)
     }
 
     @Test fun `a picture is too old half a minute after its own next step`() {

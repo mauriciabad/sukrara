@@ -4,6 +4,7 @@
 package app.mauri.sukrara.car
 
 import android.app.PendingIntent
+import android.content.Intent
 import android.graphics.Bitmap
 import android.media.session.PlaybackState
 import android.net.Uri
@@ -17,7 +18,6 @@ import app.mauri.sukrara.graph.nextCardChangeAt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -29,7 +29,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 import java.time.Instant
 
 /** When the card says what: scripts of the music, the car and the glucose against what our session was told, in order (#366). */
@@ -48,7 +50,7 @@ class CarControllerTest {
     private val b = Music("B", "com.music.b", Song("Podcast", "Ben", null, 0, null), playing)
 
     private val apart = CarFacts(PictureWay.Apart)
-    private val scene = CarScene(CarChoices(on = true), connected = true, facts = apart, glucose = glucose(124, start))
+    private val scene = CarScene(CarChoices(on = true, ownCard = true), connected = true, facts = apart, glucose = glucose(124, start))
 
     private fun glucose(
         mgdl: Int,
@@ -65,12 +67,15 @@ class CarControllerTest {
     ) : CardSession {
         val told = mutableListOf<String>()
         val songs = mutableListOf<Song>()
+        var keys: PendingIntent? = null
 
         override fun open(
             tap: PendingIntent?,
+            keys: PendingIntent?,
             remote: MusicRemote,
         ) {
             told += "open"
+            this.keys = keys
         }
 
         override fun post(play: Play) {
@@ -94,9 +99,18 @@ class CarControllerTest {
 
     private class Shelf : CoverShelf {
         val pictures = mutableMapOf<Uri, Bitmap>()
-        override val opened = MutableStateFlow<Uri?>(null)
 
-        override fun put(picture: Bitmap): Uri = Uri.parse("content://test/${pictures.size}").also { pictures[it] = picture }
+        /** The car opens every picture; [blind] = none from now on. */
+        var blind = false
+        private val seen = mutableSetOf<Uri>()
+
+        override fun opened(address: Uri) = address in seen
+
+        override fun put(picture: Bitmap): Uri =
+            Uri.parse("content://test/${pictures.size}").also {
+                pictures[it] = picture
+                if (!blind) seen += it
+            }
 
         override fun clear() = pictures.clear()
     }
@@ -104,9 +118,14 @@ class CarControllerTest {
     private class Watch : MusicWatch {
         var now: Music? = null
         var allowed = true
+        var broken = false
+        var way: KeyWay? = KeyWay(null)
         var listener: MusicWatch.Listener? = null
 
+        override fun wakes() = way
+
         override fun start(listener: MusicWatch.Listener): Boolean {
+            if (broken) error("a phone that fails")
             if (!allowed) return false
             this.listener = listener
             listener.music(now)
@@ -424,7 +443,7 @@ class CarControllerTest {
             run.controller.look()
             assertNull("no other app is listened to any more", run.watch.listener)
             runCurrent()
-            assertEquals("Sukrara's own needs no access", listOf("open", "paused", "Sukrara +g"), run.card.new())
+            assertEquals("nor is there a card of Sukrara's own", listOf("close"), run.card.new())
             run.access = true
             run.watch.allowed = false
             run.controller.look()
@@ -499,14 +518,123 @@ class CarControllerTest {
             assertTrue(run.log.none { l -> l.any(Char::isDigit) || "One" in l })
         }
 
-    @Test fun `a cover's address that the car never opens is said once, without the song`() =
+    @Test fun `every picture that the car doesn't open is said, with the reading's age and nothing else`() =
         car { run ->
+            run.shelf.blind = true
             driving(run)
             advanceTimeBy(10_001)
-            assertEquals(listOf("the car hasn't opened the cover's address"), run.log)
             run.watch.listener!!.song(two)
             advanceTimeBy(10_001)
-            assertEquals(1, run.log.size)
+            val lines = ShadowLog.getLogsForTag(CAR_TAG).map { it.msg }
+            assertEquals(listOf("cover not opened after 10 s, reading 10 s old", "cover not opened after 10 s, reading 20 s old"), lines)
+            assertEquals("the person's log hears of it once", listOf("the car hasn't opened the cover's address"), run.log)
+        }
+
+    @Test fun `a new picture that the car doesn't open closes the card only once that is known to mean something`() =
+        car { run ->
+            for ((closes, told) in listOf(false to emptyList<String>(), true to listOf("close"))) {
+                val s = scene.copy(facts = apart.copy(unopenedCloses = closes))
+                run.shelf.blind = false
+                run.watch.now = a
+                run.controller.scene(s)
+                advanceTimeBy(10_001)
+                run.shelf.blind = true
+                run.controller.scene(s.copy(glucose = glucose(68, start)))
+                runCurrent()
+                run.card.new()
+                advanceTimeBy(29_000)
+                assertEquals(emptyList<String>(), run.card.new())
+                advanceTimeBy(2_000)
+                assertEquals("$closes", told, run.card.new())
+                run.controller.end()
+                run.card.new()
+            }
+        }
+
+    @Test fun `a car that opens no picture at all keeps the card, which shows the song's own cover`() =
+        car { run ->
+            run.shelf.blind = true
+            run.watch.now = a
+            run.controller.scene(scene.copy(facts = apart.copy(unopenedCloses = true)))
+            runCurrent()
+            run.card.new()
+            advanceTimeBy(60_000)
+            assertEquals(emptyList<String>(), run.card.new())
+        }
+
+    @Test fun `Sukrara's own card stands only where the media keys can be given back`() =
+        car { run ->
+            run.watch.way = null
+            run.controller.scene(scene)
+            runCurrent()
+            assertEquals("nobody knows whom they would be taken from", emptyList<String>(), run.card.new())
+            val keys = PendingIntent.getBroadcast(RuntimeEnvironment.getApplication(), 0, Intent("a"), PendingIntent.FLAG_IMMUTABLE)
+            run.watch.way = KeyWay(keys)
+            run.controller.look()
+            runCurrent()
+            assertEquals(listOf("open", "paused", "Sukrara +g"), run.card.new())
+            assertEquals(keys, run.card.keys)
+            run.watch.way = null
+            run.controller.look()
+            runCurrent()
+            assertEquals("asked once for as long as it stands", emptyList<String>(), run.card.new())
+            run.watch.listener!!.music(a.copy(keys = keys))
+            assertEquals(keys, run.card.keys)
+        }
+
+    @Test fun `a phone that fails to say what plays is asked again at the next look`() =
+        car { run ->
+            run.watch.now = a
+            run.watch.broken = true
+            run.controller.scene(scene)
+            runCurrent()
+            assertEquals(emptyList<String>(), run.card.new())
+            run.watch.broken = false
+            run.controller.look()
+            runCurrent()
+            assertEquals(listOf("open", "playing", "One +g"), run.card.new())
+        }
+
+    @Test fun `where no glucose may stand nobody listens to the music`() =
+        car { run ->
+            run.watch.now = a
+            run.controller.scene(scene.copy(facts = CarFacts()))
+            assertNull(run.watch.listener)
+        }
+
+    @Test fun `a goodbye that fails still counts as gone`() =
+        car { run ->
+            var fails = true
+            val controller =
+                CarController(
+                    backgroundScope,
+                    object : CardSession by run.card {
+                        override fun close() {
+                            run.card.close()
+                            if (fails) error("out of memory")
+                        }
+                    },
+                    run.watch,
+                    object : MusicRemote {
+                        override fun send(command: CarCommand) = Unit
+                    },
+                    run.painter,
+                    run.shelf,
+                    { true },
+                    OwnCard({ one }, { null }),
+                    run.now,
+                    {},
+                )
+            run.watch.now = a
+            controller.scene(scene)
+            runCurrent()
+            run.card.new()
+            controller.scene(scene.copy(connected = false))
+            assertEquals("once, not at every look", listOf("close"), run.card.new())
+            fails = false
+            controller.scene(scene)
+            runCurrent()
+            assertEquals(listOf("open", "playing", "One +g"), run.card.new())
         }
 
     private companion object {

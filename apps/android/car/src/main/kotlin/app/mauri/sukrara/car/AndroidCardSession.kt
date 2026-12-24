@@ -28,15 +28,23 @@ internal class AndroidCardSession(
     private var session: MediaSession? = null
     private var song: Song? = null
     private var play: Play? = null
+
+    /** The buttons' way now: a session that is opened again during its goodbye gets the new drive's. */
+    private var remote: MusicRemote? = null
     private val end = Runnable { release() }
 
+    @Suppress("DEPRECATION") // the one that replaced it names only Sukrara's own receivers
     override fun open(
         tap: PendingIntent?,
+        keys: PendingIntent?,
         remote: MusicRemote,
     ) {
         handler.removeCallbacks(end)
-        val s = session ?: MediaSession(context, TAG).also { it.setCallback(Buttons(remote), handler) }
+        this.remote = remote
+        val s = session ?: MediaSession(context, TAG).also { it.setCallback(Buttons(), handler) }
         session = s
+        // first: Android may give this session the media keys, and remember its way, from the moment it is there
+        s.setMediaButtonReceiver(keys)
         s.setSessionActivity(tap)
     }
 
@@ -64,10 +72,11 @@ internal class AndroidCardSession(
 
     override fun close() {
         if (session == null) return
-        play?.let { post(it.paused(SystemClock.elapsedRealtime())) }
-        song?.let { post(it, plainPictures(it, shelf)) }
+        // first: it ends whatever fails below
         handler.removeCallbacks(end)
         handler.postDelayed(end, CardSession.GOODBYE_MS)
+        play?.let { post(it.paused(SystemClock.elapsedRealtime())) }
+        song?.let { post(it, plainPictures(it, shelf)) }
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -81,6 +90,7 @@ internal class AndroidCardSession(
         session = null
         song = null
         play = null
+        remote = null
         gone()
     }
 
@@ -88,9 +98,7 @@ internal class AndroidCardSession(
      * What the car presses. Each goes to the music; what the music then says changes our card, never the press. Nothing here
      * reaches Sukrara's alerts: a car answers none (contracts/alerts/SPEC.md §4).
      */
-    private class Buttons(
-        private val remote: MusicRemote,
-    ) : MediaSession.Callback() {
+    private inner class Buttons : MediaSession.Callback() {
         /** Handed on as it came, so that a double press means what the music app says. */
         override fun onMediaButtonEvent(intent: Intent): Boolean {
             val key = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java) ?: return false
@@ -122,7 +130,7 @@ internal class AndroidCardSession(
         @Suppress("TooGenericExceptionCaught")
         private fun send(command: CarCommand) {
             try {
-                remote.send(command)
+                remote?.send(command)
             } catch (e: Throwable) {
                 Survived.report("car buttons", e)
             }

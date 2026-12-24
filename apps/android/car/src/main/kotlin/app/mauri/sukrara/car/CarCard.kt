@@ -15,7 +15,7 @@ data class CarInputs(
     val monitoring: Boolean,
     /** Notification access: what plays can be seen and its buttons passed on. */
     val access: Boolean,
-    /** *Sukrara's card*, for when there is no music. */
+    /** *Sukrara's card*, for when there is no music, is on, and it costs the headphones' *play* nothing ([MusicWatch.wakes]). */
     val ownCard: Boolean,
     val music: Music?,
     /** Where a glucose value may go in this car ([CarFaces]). */

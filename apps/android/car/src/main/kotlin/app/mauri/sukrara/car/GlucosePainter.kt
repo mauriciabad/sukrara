@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingHistory
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.graph.CardModel
@@ -20,6 +21,7 @@ import app.mauri.sukrara.graph.GlucoseCover
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.cardModelOf
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import app.mauri.sukrara.graph.stats.MetricsCache
 import app.mauri.sukrara.graph.stats.toPoint
 import kotlinx.coroutines.CancellationException
@@ -32,6 +34,22 @@ internal class GlucosePainter(
     private val clock: Clock,
     private val one: CoroutineDispatcher,
 ) : CoverPainter {
+    /** The last request's days as points: a song skipped doesn't count them again. On [one] only. */
+    private var counted: Counted? = null
+
+    private class Counted(
+        val stored: List<Reading>,
+        val live: List<Reading>,
+        val points: List<GlucosePoint>,
+    )
+
+    private fun points(r: CoverRequest): List<GlucosePoint> {
+        counted?.let { if (it.stored === r.stored && it.live === r.glucose.recent) return it.points }
+        val points = ReadingHistory.join(r.stored, r.glucose.recent).map { it.toPoint() }
+        counted = Counted(r.stored, r.glucose.recent, points)
+        return points
+    }
+
     @Suppress("TooGenericExceptionCaught") // out of memory too: no cover is worth the alerts beside it
     override suspend fun paint(request: CoverRequest): Covers? =
         withContext(one) {
@@ -80,7 +98,7 @@ internal class GlucosePainter(
             r.treatments,
             now,
             CardWords.of(context.resources),
-            MetricsCache(ReadingHistory.join(r.stored, r.glucose.recent).map { it.toPoint() }, s, r.older),
+            if (r.cover.options.metrics > 0) MetricsCache(points(r), s, r.older) else null,
             PumpCard.forCard(r.pump, s, r.treatments, r.config.pumpParams()),
         )
     }

@@ -12,6 +12,7 @@ import app.mauri.sukrara.core.model.Survived
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
@@ -49,7 +50,7 @@ internal class AndroidCarLink(
             trySend(Unit)
             awaitClose { context.unregisterReceiver(receiver) }
         }.conflate()
-            .map { onScreen() }
+            .map { onScreen() ?: onceMore() ?: false }
             .distinctUntilChanged()
             .flowOn(io)
 
@@ -57,19 +58,27 @@ internal class AndroidCarLink(
         looks.tryEmit(Unit)
     }
 
-    /** No Android Auto, an old one that has no such provider, or one that fails: no car. */
+    /** One question that failed ends no drive: Android Auto may be starting again. Failing twice, there is no car. */
+    private suspend fun onceMore(): Boolean? {
+        delay(AGAIN_MS)
+        return onScreen()
+    }
+
+    /** False = no car, no Android Auto, or an old one that has no such provider; null = it failed. */
     @Suppress("TooGenericExceptionCaught")
-    private fun onScreen(): Boolean =
+    private fun onScreen(): Boolean? {
         try {
-            context.contentResolver.acquireUnstableContentProviderClient(PROVIDER)?.use { auto ->
-                auto.query(PROVIDER, arrayOf(STATE), null, null, null)?.use {
+            val auto = context.contentResolver.acquireUnstableContentProviderClient(PROVIDER) ?: return false
+            return auto.use { a ->
+                a.query(PROVIDER, arrayOf(STATE), null, null, null)?.use {
                     it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(STATE)) == PROJECTION
                 }
-            } == true
+            }
         } catch (e: Exception) {
             Survived.report("car link", e)
-            false
+            return null
         }
+    }
 
     companion object {
         /** The constants of `androidx.car.app.connection.CarConnection`. */
@@ -77,6 +86,9 @@ internal class AndroidCarLink(
         const val AUTHORITY = "androidx.car.app.connection"
         const val STATE = "CarConnectionState"
         const val PROJECTION = 2
+
+        /** How long a failed question waits for its second try, ms. */
+        const val AGAIN_MS = 3_000L
 
         private val PROVIDER: Uri = Uri.parse("content://$AUTHORITY")
 
