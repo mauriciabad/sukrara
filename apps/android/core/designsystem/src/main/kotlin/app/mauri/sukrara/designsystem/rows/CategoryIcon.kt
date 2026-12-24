@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,8 +57,9 @@ fun CategoryIcon(
     modifier: Modifier = Modifier,
 ) {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val shape = remember { AdaptiveIconShape() }
     Box(
-        modifier.size(40.dp).clip(AdaptiveIconShape).background(Color(if (dark) category.dark else category.light)),
+        modifier.size(40.dp).clip(shape).background(Color(if (dark) category.dark else category.light)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = Color(category.fg), modifier = Modifier.size(24.dp))
@@ -66,14 +68,14 @@ fun CategoryIcon(
 
 /**
  * The device's adaptive icon mask (what SettingsLib's AdaptiveIconShapeDrawable fills);
- * [android.graphics.drawable.AdaptiveIconDrawable.getIconMask] is in a 100 × 100 box.
+ * [android.graphics.drawable.AdaptiveIconDrawable.getIconMask] is in a 100 × 100 box. Asked for each icon, never kept for the
+ * process: the person can change it, and a test that sets its own would change the pictures of the next one.
  */
-private object AdaptiveIconShape : Shape {
-    private val mask by lazy {
+private class AdaptiveIconShape : Shape {
+    private val mask =
         android.graphics.drawable
             .AdaptiveIconDrawable(android.graphics.drawable.ColorDrawable(), android.graphics.drawable.ColorDrawable())
             .iconMask
-    }
 
     override fun createOutline(
         size: Size,
@@ -85,5 +87,7 @@ private object AdaptiveIconShape : Shape {
         return Outline.Generic(p.asComposePath())
     }
 
-    private const val MASK_SIZE = 100f
+    private companion object {
+        const val MASK_SIZE = 100f
+    }
 }
