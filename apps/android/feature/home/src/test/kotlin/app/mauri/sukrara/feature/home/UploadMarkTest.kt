@@ -44,7 +44,7 @@ class UploadMarkTest {
             glucose = glucose,
             now = NOW,
             look = look,
-            reason = NoDataReason.of(glucose, look),
+            reason = NoDataReason.of(glucose, look, NOW),
             banner = null,
             firstProblem = null,
             nextSetupStep = null,

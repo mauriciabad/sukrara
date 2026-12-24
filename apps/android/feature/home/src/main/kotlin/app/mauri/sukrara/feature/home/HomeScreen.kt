@@ -860,7 +860,8 @@ private fun SensorLine(
         ShowCountdownButton(onShowCountdown, Modifier.padding(horizontal = 4.dp))
     }
     val ends = state.glucose.sensorAt(state.now).endsAt ?: return
-    val left = Duration.between(state.now, ends).seconds
+    // in whole seconds, as the sensor's phase is decided: a sensor still running is never "past its end"
+    val left = ends.epochSecond - state.now.epochSecond
     val early = EarlyReadings.until(state.glucose.sensor, state.now)
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) {
         Reveal(early != null) {

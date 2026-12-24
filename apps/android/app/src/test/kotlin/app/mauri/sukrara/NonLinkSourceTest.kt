@@ -163,9 +163,10 @@ class NonLinkSourceTest {
             check("path") { assertNull(hub.state.value.link) }
             check("noData") {
                 val state = GlucoseState.Initial.copy(spec = llu, link = ana)
+                val now = java.time.Instant.EPOCH
                 assertNotEquals(
                     NoDataReason.LinkRevoked,
-                    NoDataReason.of(state, homeLook(state, java.time.Instant.EPOCH, GlucoseUnit.MGDL)),
+                    NoDataReason.of(state, homeLook(state, now, GlucoseUnit.MGDL), now),
                 )
             }
 

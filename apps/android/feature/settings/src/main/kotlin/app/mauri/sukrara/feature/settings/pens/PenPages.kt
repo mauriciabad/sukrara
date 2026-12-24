@@ -681,7 +681,7 @@ fun DosesReadPage(
     PenSnackbar(vm.actions, host)
     if (review) {
         val ui by vm.review.collectAsStateWithLifecycle()
-        ReviewPage(ui, pen, host, vm.actions::undoRead, onBack, { open = it }, modifier, vm.now())
+        ReviewPage(ui, pen, host, vm.now(), vm.actions::undoRead, onBack, { open = it }, modifier)
         open?.let { s -> SessionSheet(s, questions, vm.actions) { open = null } }
         return
     }
@@ -757,11 +757,11 @@ private fun ReviewPage(
     ui: ReviewUi?,
     pen: PenInfo?,
     host: SnackbarHostState,
+    now: Long,
     onUndo: () -> Unit,
     onBack: () -> Unit,
     onOpen: (PenSessionInfo) -> Unit,
     modifier: Modifier = Modifier,
-    now: Long = System.currentTimeMillis() / 1000,
 ) {
     var undoing by rememberSaveable { mutableStateOf(false) }
     val haptics = rememberHaptics()

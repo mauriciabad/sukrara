@@ -38,7 +38,7 @@ class NoDataReasonTest {
     private fun reason(
         state: GlucoseState,
         now: java.time.Instant = NOW,
-    ) = NoDataReason.of(state, homeLook(state, now, GlucoseUnit.MGDL), now = now)
+    ) = NoDataReason.of(state, homeLook(state, now, GlucoseUnit.MGDL), now)
 
     @Test fun `a fresh value has no reason`() = assertNull(reason(Samples.wearer()))
 
@@ -158,12 +158,12 @@ class NoDataReasonTest {
         val state = Samples.wearer(ageMin = 25).from(juggluco)
         val look = homeLook(state, NOW, GlucoseUnit.MGDL)
         // not installed: says so, with Source (choose another, or install it)
-        val missing = NoDataReason.of(state, look, PhoneAppProblem.Missing, now = NOW)
+        val missing = NoDataReason.of(state, look, NOW, PhoneAppProblem.Missing)
         assertEquals(NoDataReason.PhoneAppSilent(PhoneAppProblem.Missing, state.latest!!.t), missing)
         assertEquals(HomeAction.OpenSource, missing?.action)
         assertEquals(
             NoDataReason.PhoneAppSilent(PhoneAppProblem.Unreachable, state.latest!!.t),
-            NoDataReason.of(state, look, PhoneAppProblem.Unreachable, now = NOW),
+            NoDataReason.of(state, look, NOW, PhoneAppProblem.Unreachable),
         )
         // nothing known: Juggluco sent nothing new
         assertEquals(NoDataReason.PhoneAppSilent(null, state.latest!!.t), reason(state))
@@ -171,7 +171,7 @@ class NoDataReasonTest {
         val never = Samples.noSensorYet(juggluco)
         assertEquals(
             NoDataReason.PhoneAppSilent(PhoneAppProblem.Missing, null),
-            NoDataReason.of(never, homeLook(never, NOW, GlucoseUnit.MGDL), PhoneAppProblem.Missing, now = NOW),
+            NoDataReason.of(never, homeLook(never, NOW, GlucoseUnit.MGDL), NOW, PhoneAppProblem.Missing),
         )
     }
 
@@ -256,7 +256,7 @@ class NoDataReasonTest {
     @Test fun `two apps on one sensor show even while the last value still shows`() {
         val conflict = SensorConflict(OtherReader.LibreApp, refused = false, appPackage = "com.freestylelibre3.app.es")
         val state = Samples.wearer(ageMin = 3, sensor = SensorState.ActionNeeded(SensorAction.TakeOver))
-        val r = NoDataReason.of(state, homeLook(state, NOW, GlucoseUnit.MGDL), conflict = conflict, now = NOW)
+        val r = NoDataReason.of(state, homeLook(state, NOW, GlucoseUnit.MGDL), NOW, conflict = conflict)
         assertEquals(NoDataReason.UsedByAnotherApp(conflict), r)
         assertEquals(R.string.reason_two_apps_move to HomeAction.MoveToLibreApp, secondAction(r!!))
     }
@@ -266,18 +266,18 @@ class NoDataReasonTest {
         val withValue = Samples.wearer(ageMin = 1)
         assertEquals(
             NoDataReason.GaveBack(midway),
-            NoDataReason.of(withValue, homeLook(withValue, NOW, GlucoseUnit.MGDL), moveBack = midway, now = NOW),
+            NoDataReason.of(withValue, homeLook(withValue, NOW, GlucoseUnit.MGDL), NOW, moveBack = midway),
         )
         assertEquals(HomeAction.ContinueMoving, NoDataReason.GaveBack(midway).action)
         val gave = MoveProgress(at = 1, done = true)
         val none = Samples.wearer(ageMin = 30)
-        val r = NoDataReason.of(none, homeLook(none, NOW, GlucoseUnit.MGDL), moveBack = gave, now = NOW)
+        val r = NoDataReason.of(none, homeLook(none, NOW, GlucoseUnit.MGDL), NOW, moveBack = gave)
         assertEquals(NoDataReason.GaveBack(gave), r)
         assertEquals(HomeAction.SeeGlucoseHere, r?.action)
         assertEquals(R.string.reason_take_back to HomeAction.TakeSensorBack, secondAction(r!!))
         // done with LibreLinkUp: its glucose shows, nothing to say
         val viaLlu = gave.copy(viaLlu = true)
-        assertNull(NoDataReason.of(withValue, homeLook(withValue, NOW, GlucoseUnit.MGDL), moveBack = viaLlu, now = NOW))
+        assertNull(NoDataReason.of(withValue, homeLook(withValue, NOW, GlucoseUnit.MGDL), NOW, moveBack = viaLlu))
     }
 
     @Test fun `an unusable pairing asks for a scan of the sensor`() {
@@ -326,23 +326,23 @@ class NoDataReasonTest {
     @Test fun `the Libre app's sensor ended offers to start the new one in Sukrara only where the move may be offered`() {
         val llu = Samples.wearer(sensor = SensorState.Ended).copy(spec = SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
         val look = homeLook(llu, NOW, GlucoseUnit.MGDL)
-        assertTrue((NoDataReason.of(llu, look, moveOffered = true, now = NOW) as NoDataReason.SensorEnded).move)
-        assertFalse((NoDataReason.of(llu, look, now = NOW) as NoDataReason.SensorEnded).move)
+        assertTrue((NoDataReason.of(llu, look, NOW, moveOffered = true) as NoDataReason.SensorEnded).move)
+        assertFalse((NoDataReason.of(llu, look, NOW) as NoDataReason.SensorEnded).move)
         // a sensor Sukrara reads: never (it's already here)
         val here = Samples.wearer(sensor = SensorState.Ended)
-        assertFalse((NoDataReason.of(here, look, moveOffered = true, now = NOW) as NoDataReason.SensorEnded).move)
+        assertFalse((NoDataReason.of(here, look, NOW, moveOffered = true) as NoDataReason.SensorEnded).move)
     }
 
     @Test fun `a sensor started in another app opens that app when it is on this phone, else Settings Source`() {
         val miniMed = Samples.wearer(sensor = SensorState.Ended).copy(spec = SourceSpec(Person.Yours, SourceKind.MiniMed))
         val look = homeLook(miniMed, NOW, GlucoseUnit.MGDL)
-        val here = NoDataReason.of(miniMed, look, sensorApp = SensorApp.MiniMedMobile, now = NOW)
+        val here = NoDataReason.of(miniMed, look, NOW, sensorApp = SensorApp.MiniMedMobile)
         assertEquals(HomeAction.OpenSensorApp, here?.action)
         // MiniMed Mobile on another phone (CareLink alone)
-        assertEquals(HomeAction.OpenSource, NoDataReason.of(miniMed, look, now = NOW)?.action)
+        assertEquals(HomeAction.OpenSource, NoDataReason.of(miniMed, look, NOW)?.action)
         // Sukrara's own sensor is paired here, whatever is installed
         val own = Samples.wearer(sensor = SensorState.Ended)
-        assertEquals(HomeAction.PairSensor, NoDataReason.of(own, homeLook(own, NOW, GlucoseUnit.MGDL), now = NOW)?.action)
+        assertEquals(HomeAction.PairSensor, NoDataReason.of(own, homeLook(own, NOW, GlucoseUnit.MGDL), NOW)?.action)
     }
 
     @Test fun `ended and warming up replace any number`() {
@@ -363,7 +363,7 @@ class NoDataReasonTest {
         val look = homeLook(state, NOW, GlucoseUnit.MGDL)
         assertEquals("the old sensor's value doesn't show", GlucoseLook.State.WARMING_UP, look.state)
         val home = MiniMedHome(MiniMedChannelState.WarmingUp)
-        assertEquals(NoDataReason.MiniMedSilent(home), NoDataReason.of(state, look, miniMed = home, now = NOW))
+        assertEquals(NoDataReason.MiniMedSilent(home), NoDataReason.of(state, look, NOW, miniMed = home))
     }
 
     @Test fun `native core missing has no action but says why`() {

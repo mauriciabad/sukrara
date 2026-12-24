@@ -260,6 +260,12 @@ sealed interface NoDataReason {
         fun of(
             state: GlucoseState,
             look: GlucoseLook,
+            /**
+             * The moment home is drawn for, the one [look] was decided at ([HomeUiState.now]). It has no default: a reason that
+             * reads the phone's clock itself speaks of another moment than the lines around it (*Sensor ended* right above
+             * *Sensor ends in 6 days*).
+             */
+            now: Instant,
             /** Why Juggluco on this phone sends nothing, when it is the source and that is known. */
             phoneApp: PhoneAppProblem? = null,
             /**
@@ -271,8 +277,6 @@ sealed interface NoDataReason {
             conflict: SensorConflict? = null,
             /** The way back to the Libre app, null = none. */
             moveBack: MoveProgress? = null,
-            /** Now: whether the followed person's phone is still heard (#265). */
-            now: Instant = Instant.now(),
             /** MiniMed's notification channel, when MiniMed is the source (docs/51). */
             miniMed: MiniMedHome? = null,
             /** The app this source's new sensor is started in, when it is on this phone. */

@@ -59,7 +59,7 @@ class HomeTextTest {
                 glucose = glucose,
                 now = NOW,
                 look = look,
-                reason = NoDataReason.of(glucose, look, now = NOW),
+                reason = NoDataReason.of(glucose, look, NOW),
                 banner = widgetBanner?.let { BannerKind.AddWidget },
                 firstProblem = AlertReadiness.Ready.firstProblem,
                 nextSetupStep = null,

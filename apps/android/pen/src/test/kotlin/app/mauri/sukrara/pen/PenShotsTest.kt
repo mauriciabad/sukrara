@@ -475,7 +475,7 @@ class PenShotsTest {
             glucose = g,
             now = at,
             look = look,
-            reason = NoDataReason.of(g, look),
+            reason = NoDataReason.of(g, look, at),
             banner = if (taps.any) BannerKind.TapsBlocked else null,
             firstProblem = null,
             nextSetupStep = null,

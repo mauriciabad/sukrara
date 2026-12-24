@@ -344,6 +344,8 @@ machine (CI's `linux-amd64`) pixel by pixel through the hash, elsewhere by the c
   commit of `goldens/` (`git log -1 -- apps/android/<module>/goldens`), kept 90 days.
 - **App icons:** the app loads them off the main thread. A test that takes a picture of a page with one gives it
   `LocalInspectionMode provides true`: the icon is there from the first frame, not only when the machine is fast.
+- **The moment:** a picture is drawn for a fixed `now`, never today's. Code it draws takes `now` as an argument without a
+  default (`= Instant.now()` lets a test forget it, and then one line of the page speaks of another day than the rest).
 - **Record on CI** (the usual way): `gh workflow run goldens.yml --ref <branch>` runs `./gradlew recordGoldens`, commits
   the changed `goldens/*.txt` and website copies to the branch, uploads every picture as its `goldens` artifact
   (look at them before merging) and runs Checks again.

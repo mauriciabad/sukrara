@@ -9,6 +9,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.PenDoseInfo
 import app.mauri.sukrara.core.model.PenEntryInfo
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -208,6 +209,27 @@ class HomeViewModelTest {
             runCurrent()
             assertEquals(PenNotice(PenNotice.Kind.ChangedSince), vm.penNotice.value)
             assertEquals(listOf("answer a Suggested", "answer b Same(entry=null)"), deps.writes)
+        }
+
+    /** The reason under the card and the end's line go by the moment home has from its clock, never by the phone's own (#362). */
+    @Test fun `the sensor's end is decided once, for home's own moment, on any day`() =
+        runTest(dispatcher) {
+            for (now in Samples.FAR_DAYS) {
+                for ((endsIn, ended) in listOf(Duration.ofDays(6) to false, Duration.ofMinutes(-49) to true)) {
+                    val deps = Deps()
+                    deps.clock.instant = now
+                    deps.glucose.value = Samples.wearerAt(now, SensorState.Active(now.plus(endsIn)), ageMin = if (ended) 49 else 1)
+                    val vm = HomeViewModel(deps)
+                    val first = vm.state.value
+                    backgroundScope.launch { vm.state.collect {} }
+                    runCurrent()
+                    for (s in listOf(first, vm.state.value)) {
+                        assertEquals(now, s.now)
+                        assertEquals("$now, $endsIn", ended, s.reason is NoDataReason.SensorEnded)
+                        assertEquals("$now, $endsIn", ended, s.glucose.sensorAt(s.now) == SensorState.Ended)
+                    }
+                }
+            }
         }
 
     @Test fun `the report counts its period off the main thread, and 90 days count the stored days before home's month`() =
