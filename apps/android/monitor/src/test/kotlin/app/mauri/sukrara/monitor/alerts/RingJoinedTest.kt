@@ -181,6 +181,7 @@ class RingJoinedTest {
                 listOf<suspend (AlertRuntime, String) -> Unit>(
                     { r, _ -> r.mute("low", 30) },
                     { r, _ -> r.muteAll(30) },
+                    { r, _ -> r.remindLess("low") },
                     { r, id ->
                         r.swiped("low", id)
                         r.acknowledge("low")
@@ -199,12 +200,13 @@ class RingJoinedTest {
                 advanceUntilIdle()
                 assertEquals("$i", emptyList<Any>(), phone.played)
             }
-            // the swipe of an older notification leaves the ring alone
+            // the swipe of an older notification leaves the ring alone, and so does what is said about the highs
             val runtime = rig.runtime(presenter = Shade(rig.presenter, proof()))
             launch { runtime.onState(low) }
             launch {
                 delay(500)
                 runtime.swiped("low", "older")
+                runtime.mute("high", 30)
             }
             advanceUntilIdle()
             assertEquals(1, phone.played.size)

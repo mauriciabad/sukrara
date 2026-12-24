@@ -5,8 +5,10 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.AlertGroup
+import app.mauri.sukrara.alerts.AlertInput
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.SensorState
@@ -218,6 +220,137 @@ class AlertProvenRingTest {
                 rig.clock.instant = rig.clock.now().plusSeconds(60)
                 runtime.tick()
                 assertEquals("$i", 1, rig.presenter.log.count { it == "show low" })
+            }
+        }
+
+    private fun AlertRig.loud(kind: String) = presenter.log.count { it == "show $kind" }
+
+    private fun AlertRig.after(s: Long) {
+        clock.instant = clock.now().plusSeconds(s)
+    }
+
+    /** They answer some seconds after the ring that nobody heard: long enough for it to be due again. */
+    @Test fun `an answer never makes a ring that nobody sounded ring, nor in a process that it starts`() =
+        runTest {
+            fun answer(
+                name: String,
+                how: suspend (AlertRuntime, String) -> Unit,
+            ) = name to how
+            val answers =
+                listOf(
+                    answer("remind less") { r, _ -> r.remindLess("low") },
+                    answer("mute") { r, _ -> r.mute("low", 30) },
+                    answer("mute all") { r, _ -> r.muteAll(30) },
+                    answer("the app opened") { r, _ -> r.acknowledge() },
+                    answer("swiped") { r, id ->
+                        r.swiped("low", id)
+                        r.acknowledge("low")
+                        r.dismissed("low", id)
+                    },
+                )
+            for (restarted in listOf(false, true)) {
+                for ((name, answer) in answers) {
+                    val rig = AlertRig()
+                    val phone = Proving(rig.presenter)
+                    phone.by = Rang.By.NOBODY
+                    val before = rig.runtime(presenter = phone)
+                    before.onState(rig.wearerState(rig.reading(60)))
+                    rig.after(20)
+                    val runtime = if (restarted) rig.runtime(presenter = phone) else before
+                    answer(
+                        runtime,
+                        rig.presenter.posts
+                            .last()
+                            .id,
+                    )
+                    assertEquals("$name, restarted: $restarted", 1, rig.loud("low"))
+                    rig.after(60)
+                    runtime.tick()
+                    assertEquals("$name, restarted: $restarted, a minute later", 1, rig.loud("low"))
+                }
+            }
+        }
+
+    /** Highs and lows share one notification: what the person says about the highs answers no low. */
+    @Test fun `muting the highs leaves a low that nobody heard due`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(low)
+            rig.after(20)
+            runtime.mute("high", 30)
+            runtime.remindLess("high")
+            assertEquals(1, rig.loud("low"))
+            rig.after(40)
+            runtime.tick()
+            assertEquals(2, rig.loud("low"))
+        }
+
+    @Test fun `a treatment that doesn't quiet a ring that nobody sounded doesn't make it ring either`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(low)
+            rig.after(20)
+            runtime.onDoses(Doses(rapid = listOf(rig.clock.now().epochSecond)))
+            assertEquals(1, rig.loud("low"))
+            assertEquals("its minute stays", t0.epochSecond + 60, rig.alarm.at)
+            rig.after(40)
+            runtime.tick()
+            assertEquals(2, rig.loud("low"))
+        }
+
+    /** The source may have started again with that reading, which the rules are told first ([AlertRig.wearerState]). */
+    @Test fun `a reading back in range ends a ring that nobody sounded without posting it loud`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(low)
+            later(1)
+            runtime.onState(rig.wearerState(rig.reading(120)))
+            later(1)
+            runtime.tick()
+            assertEquals(1, rig.loud("low"))
+            assertEquals(emptyMap<AlertGroup, String>(), rig.presenter.slots)
+        }
+
+    /** The rules end the worse alert and show the milder one without sound: here it still has to be heard. */
+    @Test fun `a very low that nobody heard and is a low now rings as a low`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(rig.wearerState(rig.reading(45)))
+            assertEquals(1, rig.loud("very_low"))
+            later(1)
+            phone.by = Rang.By.SUKRARA
+            runtime.onState(rig.wearerState(rig.reading(60)))
+            assertEquals(1, rig.loud("very_low"))
+            assertEquals(1, rig.loud("low"))
+            later(1)
+            runtime.tick()
+            assertEquals("heard", 1, rig.loud("low"))
+        }
+
+    @Test fun `the wearer's answer, or their alert's end, never makes a follower's phone ring`() =
+        runTest {
+            for (end in listOf(AlertEvent.State.ANSWERED, AlertEvent.State.CLEAR)) {
+                val rig = AlertRig()
+                val phone = Proving(rig.presenter)
+                phone.by = Rang.By.NOBODY
+                val runtime = rig.runtime(presenter = phone)
+                runtime.onState(rig.followerState(rig.reading(45)))
+
+                fun event(state: AlertEvent.State): AlertEvent {
+                    val now = rig.clock.now().epochSecond
+                    return AlertEvent(id = "a", k = AlertKind.VERY_LOW, state = state, at = now, t = now, sgv = 45, th = 55.0, esc = 5)
+                }
+                runtime.process(AlertInput.Remote(event(AlertEvent.State.FIRE)))
+                assertEquals(1, rig.loud("very_low"))
+                rig.after(20)
+                runtime.process(AlertInput.Remote(event(end)))
+                rig.after(60)
+                runtime.tick()
+                assertEquals("$end", 1, rig.loud("very_low"))
             }
         }
 
