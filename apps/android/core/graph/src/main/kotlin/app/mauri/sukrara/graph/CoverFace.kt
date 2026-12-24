@@ -71,12 +71,9 @@ internal class CoverFace(
 
     private val slots = GlucoseCard.arranged(style, this.model, null, style.maxSlots, false, PALETTE).items
 
-    /** The colour of the newest value's range, lighter under the veil, where the number and the words are white instead. */
-    private val hue = if (current && latest != null) pale(PALETTE.at(bands, latest.sgv)) else OLD.inkSoft
-    private val ink = if (veiled) Color.WHITE else hue
+    /** The colour of the newest value's range: the number's, its arrow's and the newest dot's. */
+    private val hue = if (current && latest != null) (if (veiled) VEILED else PALETTE).at(bands, latest.sgv) else OLD.inkSoft
     private val soft = if (veiled) Color.WHITE else PALETTE.inkSoft
-
-    private fun pale(c: Int) = if (veiled) ColorUtils.blendARGB(c, Color.WHITE, 0.45f) else c
 
     /** Draws it, after [darken] made the cover dark where it says. */
     fun draw(darken: (CoverShade) -> Unit) {
@@ -248,7 +245,7 @@ internal class CoverFace(
      */
     private fun fitted(box: RectF): Number {
         val text = look.text.orEmpty()
-        val paint = ValueGlyphs.numberPaint(ink, box.height() / ValueGlyphs.CAP)
+        val paint = ValueGlyphs.numberPaint(hue, box.height() / ValueGlyphs.CAP)
         val digits = Rect().also { paint.getTextBounds(DIGITS, 0, DIGITS.length, it) }
         paint.textSize *= box.height() / digits.height()
         val r = Rect()
@@ -423,6 +420,19 @@ internal class CoverFace(
          */
         internal val PALETTE = GraphPalette.DARK.copy(bg = 0, inkSoft = 0xFFD8D8DC.toInt(), grid = 0xFF7C7C82.toInt())
         internal val OLD = PALETTE.copy(inkSoft = GraphPalette.DARK.inkSoft)
+
+        /**
+         * The ranges' colours under the older card's veil, which leaves white 2.9:1 on black and the app's own very low 1.5.
+         * The reds, the orange and the magenta are lightened until they are read as well as the app's green and amber (2.1:1
+         * and more), not further: a lighter red is no longer red there. Very low stays the deeper red, low is the lighter one.
+         */
+        internal val VEILED =
+            PALETTE.copy(
+                veryLow = 0xFFFF9DA5.toInt(),
+                low = 0xFFFFB0AF.toInt(),
+                veryHigh = 0xFFFF9A5A.toInt(),
+                extremelyHigh = 0xFFF78FEA.toInt(),
+            )
 
         /** Where [rows] puts the parts the card itself draws, on a square cover [w] px wide with an old reading and two metrics. */
         fun cardBoxes(w: Float): List<Pair<CardPart, RectF>> {
