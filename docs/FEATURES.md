@@ -1258,7 +1258,7 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   min or a new token: `contracts/sources/nightscout/poll.json`; asleep: *On a sleeping phone* below). Glucose entries only (no calibrations, finger sticks);
   the rate from the site's 5-minute delta; LO / HI as 39 / 401; below 13 an `sgv` is a sensor's error code, no reading; this install's own upload is never read back (by its
   device name), another Sukrara's is (`entries.json`). https only, plain http only to the device itself (a local test
-  site); redirects never followed; the access token is exchanged for a JWT (refreshed), an API secret goes as its
+  site at `localhost` or `127.0.0.1`, never a name that only begins like it); redirects never followed; the access token is exchanged for a JWT (refreshed), an API secret goes as its
   SHA-1, never in a URL or a log. No socket.io push in this step: the timed ask gets within seconds of the uploader.
 - **Its health, in words** (`contracts/sources/health.json`, the same on home, Settings › Source and the Connect step):
   *Live · last reading 2 min ago*, *Late · last reading 9 min ago* (readings in gaps), *Nothing new from Nightscout: its
