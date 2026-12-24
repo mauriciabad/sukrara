@@ -34,6 +34,7 @@ class AlertRestartEveryStepTest {
     /** The shade: what [FakePresenter] keeps, with all of what each notification says. */
     private class Shade(private val base: FakePresenter, private val now: () -> Long) : AlertPresenter by base {
         val says = mutableMapOf<AlertGroup, String>()
+        val header = mutableMapOf<AlertGroup, String>()
         val rings = mutableListOf<String>()
 
         override fun show(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?, relaxedMin: Int, now: Long) {
@@ -41,8 +42,9 @@ class AlertRestartEveryStepTest {
             val r = firing.reading
             val look = r?.let { AlertLiveValue.look(it, now) }
             says[firing.kind.group] =
-                "${firing.kind.wire} value=${r?.mgdl} read=${r?.t} arrow=${look?.arrow} late=${look?.late} old=${look?.struck} " +
+                "${firing.kind.wire} value=${r?.mgdl} arrow=${look?.arrow} late=${look?.late} old=${look?.struck} " +
                 "treated=${firing.treated} escalated=${firing.escalated} remind=$relaxedMin threshold=${firing.threshold}"
+            header[firing.kind.group] = r?.t.toString()
             if (!silent) rings += "${now()} ${firing.kind.wire} value=${r?.mgdl} treated=${firing.treated}"
         }
 
@@ -100,6 +102,7 @@ class AlertRestartEveryStepTest {
             val p = rig.published
             seen[rig.elapsed!!] =
                 AlertGroup.entries.associate { "shade ${it.wire}" to shade.up(it) } +
+                AlertGroup.entries.associate { "header ${it.wire}" to if (shade.up(it) == "-") "-" else shade.header[it].orEmpty() } +
                 mapOf(
                     "alarm" to rig.alarm.at.toString(),
                     "firing" to p.firingKinds.sorted().toString(),
@@ -178,6 +181,9 @@ class AlertRestartEveryStepTest {
         var ran = 0
         var differ = 0
         var against = 0
+        var idle = 0
+        var rang = 0
+        var stands = 0
         for (sc in AlertScenarios.load()) {
             // the hub's state would need the scenario's sensor, imports and clock: those run without it only
             if (feeds && sc.lines.any { l -> l.events.any { it.startsWith("sensor") || it.startsWith("import") || it.startsWith("clock") } }) continue
@@ -190,6 +196,11 @@ class AlertRestartEveryStepTest {
             if (errors.isNotEmpty()) {
                 against++
                 errors.forEach { println("CONTRACT $name ${sc.file}: ${sc.title}: $it") }
+            }
+            // only a follower's pump or sensor in it: the wearer's phone, which this is about, heard nothing
+            if (whole.seen.isEmpty()) {
+                idle++
+                continue
             }
             val t0 = whole.seen.firstKey()
             val out = mutableListOf<String>()
@@ -214,9 +225,11 @@ class AlertRestartEveryStepTest {
             }
             open.forEach { (k, v) -> out += "$k | ${clock(v.first)}-end | ${v.second} | ${v.third}" }
             if (out.isNotEmpty()) differ++
+            if (out.any { it.startsWith("rings") }) rang++
+            if (out.any { it.startsWith("shade") }) stands++
             out.forEach { println("DIFF $name ${sc.file}: ${sc.title} | $it") }
         }
-        println("SUMMARY $name: $ran timelines, $differ differ in anything, $against against the contract's own expectations")
+        println("SUMMARY $name: $ran timelines ($idle without an input here), $differ differ in anything, $rang in what rang, $stands in what stands, $against against the contract's own expectations")
     }
 
     @Test fun startAlone() = compare(feeds = false)

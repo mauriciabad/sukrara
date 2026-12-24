@@ -27,7 +27,7 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon test --tests '*AlertRestartEveryStepTest' > test.log 2>&1 || { grep -E '^e:|went wrong|FAILED' test.log | head -30; exit 1; }
           python3 ../../../.github/probe/output.py build/test-results > restart.txt
-          grep -E '^(TESTS|SUMMARY|BASE|CONTRACT)' restart.txt || true
+          grep -E '^(TESTS|THREW|SUMMARY|BASE|CONTRACT)' restart.txt || true
           wc -l restart.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

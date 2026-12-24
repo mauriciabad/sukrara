@@ -8,5 +8,7 @@ import xml.etree.ElementTree as ET
 for f in glob.glob(sys.argv[1] + "/**/*.xml", recursive=True):
     s = ET.parse(f).getroot()
     print("TESTS", s.get("name"), s.get("tests"), "failed", s.get("failures"), s.get("errors"))
+    for c in s.iter("failure"):
+        print("THREW", (c.text or "")[:900])
     for o in s.iter("system-out"):
         print(o.text or "")
