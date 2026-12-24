@@ -3,12 +3,23 @@
      Copyright (C) 2026 Maurici Abad
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  The Google Play build's differences from the merged manifest (docs/20-publishing.md › Flavors): none since the owner's
-  decision of 2026-11-11 (#142). The Play build keeps USE_EXACT_ALARM (the missed-reading alarm, re-alerts and
+  The Google Play build's differences from the merged manifest (docs/20-publishing.md › Flavors): Import
+  history reads only Sukrara's own records from Health Connect, so the two permissions to read other apps' glucose go
+  (docs/57 Q1: one new declaration at a time, once Play has accepted a version again). Nothing else since the owner's
+  decision of 2026-11-11 (#142): the Play build keeps USE_EXACT_ALARM (the missed-reading alarm, re-alerts and
   escalations must fire on time; Play's exact-alarm declaration says why) and the root features (the System UI
   module's provider, hello receiver and SYSTEMUI_STATE permission). The list it must end up with is
-  tools/check/allow.json `permissions` changed by `play_permissions` (both empty now: ManifestTest; verify-apk.sh
+  tools/check/allow.json `permissions` changed by `play_permissions` (ManifestTest; verify-apk.sh
   on the bundle's universal APK, from tools/release/play-bundle.sh).
   Play approved both with 0.14.5 (2026-11-16).
 -->
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="android.permission.health.READ_BLOOD_GLUCOSE"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.health.READ_HEALTH_DATA_HISTORY"
+        tools:node="remove" />
+</manifest>

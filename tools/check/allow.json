@@ -377,14 +377,18 @@
     "android.permission.CAMERA": "scanning the invite QR on the join step (:feature:sharing ScanInvite)",
     "android.permission.NFC": "starting / taking over a Libre 3 and reading a pen with a tap (:sensor, :pen)",
     "android.permission.health.WRITE_BLOOD_GLUCOSE": "Health Connect blood glucose, opt-in (:integrations PlatformHealth)",
+    "android.permission.health.READ_BLOOD_GLUCOSE": "Import history from Health Connect: the glucose other apps saved, only from the apps the person picks (docs/57; :integrations PlatformHealth; the GitHub version only: play_permissions removes it)",
+    "android.permission.health.READ_HEALTH_DATA_HISTORY": "Import history from Health Connect: more than the last 30 days (docs/57; :integrations PlatformHealth; the GitHub version only: play_permissions removes it)",
     "app.mauri.sukrara.permission.SYSTEMUI_STATE": "our own signature permission: only Sukrara feeds the System UI module (:monitor)",
     "app.mauri.sukrara.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "androidx.core's signature permission for ContextCompat.registerReceiver (not shown to the person)"
   },
   "play_permissions": {
-    "_why": "The Play build declares `permissions` without the GitHub version's updater (#188: Play brings the updates and its policy forbids an app updating itself). Since the owner's decision of 2026-11-11 (#142) it keeps USE_EXACT_ALARM (with Play's exact-alarm declaration) and the System UI module's SYSTEMUI_STATE. Play approved both with 0.14.5 (2026-11-16).",
+    "_why": "The Play build declares `permissions` without the GitHub version's updater (#188: Play brings the updates and its policy forbids an app updating itself) and without reading other apps' glucose from Health Connect (docs/57 Q1). Since the owner's decision of 2026-11-11 (#142) it keeps USE_EXACT_ALARM (with Play's exact-alarm declaration) and the System UI module's SYSTEMUI_STATE. Play approved both with 0.14.5 (2026-11-16).",
     "remove": {
       "android.permission.REQUEST_INSTALL_PACKAGES": "no updater in the Play build: :update is a full-flavor dependency only",
-      "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION": "no updater in the Play build: :update is a full-flavor dependency only"
+      "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION": "no updater in the Play build: :update is a full-flavor dependency only",
+      "android.permission.health.READ_BLOOD_GLUCOSE": "Import history reads back only Sukrara's own records from Health Connect in the Play build, until Play has accepted a version again (docs/57 Q1; app/src/play/AndroidManifest.xml, Store.HEALTH_OTHER_APPS)",
+      "android.permission.health.READ_HEALTH_DATA_HISTORY": "as READ_BLOOD_GLUCOSE: its own records need no permission for the past"
     },
     "add": {}
   },
@@ -406,6 +410,7 @@
     "intent:com.librelink.app.ThirdPartyIntegration.GLUCOSE_READING": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:com.librelink.app.ThirdPartyIntegration.SENSOR_ACTIVATE": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
     "intent:glucodata.Minute": "glucose broadcasts: the apps that receive this format, listed for the person to allow (:integrations Broadcaster)",
+    "intent:android.intent.action.VIEW_PERMISSION_USAGE": "Import history from Health Connect: the names and icons of the apps that saved glucose there (docs/57; every app that uses Health Connect declares it with the category HEALTH_PERMISSIONS; :integrations HealthConnectImportPage)",
     "intent:android.support.customtabs.action.CustomTabsService": "CareLink's sign-in in the browser's Auth Tab: the browser that can open one (docs/51 D5; :integrations CareLinkSignInActivity)",
     "package:com.freestylelibre3.app": "an official Libre app next to Sukrara can stop the sensor (two apps on one sensor): the new-sensor flow warns first, the source probes the link, the way back finds the Libre app (:feature:sensor OfficialApps, :sensor ReaderApps)",
     "package:com.freestylelibre3.app.us": "an official Libre app next to Sukrara can stop the sensor (two apps on one sensor): the new-sensor flow warns first, the source probes the link, the way back finds the Libre app (:feature:sensor OfficialApps, :sensor ReaderApps)",

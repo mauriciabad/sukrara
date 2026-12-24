@@ -9,10 +9,12 @@ import app.mauri.sukrara.debug.DebugFakes
 import app.mauri.sukrara.debug.DebugFault
 import app.mauri.sukrara.debug.DebugRelays
 import app.mauri.sukrara.debug.FakeGarminConnect
+import app.mauri.sukrara.debug.FakeHealthConnect
 import app.mauri.sukrara.debug.SimulatorConnectIq
 import app.mauri.sukrara.debug.SyntheticPump
 import app.mauri.sukrara.debug.SyntheticSource
 import app.mauri.sukrara.integrations.garmin.ConnectIqPort
+import app.mauri.sukrara.integrations.healthconnect.HealthReader
 import kotlinx.coroutines.withContext
 
 /**
@@ -47,6 +49,9 @@ internal object BuildVariant {
 
     /** The `TANDEM` command's local fake Tandem Source (scheme to host:port), or null: Tandem's hosts. */
     fun tandemServer(context: Context): Pair<String, String>? = DebugFakes.tandemServer(context)
+
+    /** The `HEALTHCONNECT_FAKE` command's made-up records for Import history, or null: this phone's Health Connect. */
+    fun healthConnect(context: Context): HealthReader? = FakeHealthConnect.saved(context)
 
     /** The `DEXCOMSHARE` command's fake server (a URL each region is a path of), null = Dexcom's own. */
     fun dexcomShareServer(context: Context): String? = DebugFakes.dexcomShareServer(context)

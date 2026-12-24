@@ -40,7 +40,12 @@ object AppsSearch {
                 keywords = IntegrationsR.string.in_garmin_keywords,
             ),
             row(IntegrationsR.string.in_bc_title, IntegrationsR.string.in_apps_phone_group, Seen.Wearer),
-            row(IntegrationsR.string.in_hc_title, IntegrationsR.string.in_apps_phone_group, Seen.Wearer),
+            row(
+                IntegrationsR.string.in_hc_title,
+                IntegrationsR.string.in_apps_phone_group,
+                Seen.Wearer,
+                keywords = IntegrationsR.string.in_hc_keywords,
+            ),
             row(IntegrationsR.string.in_nsapi_title, IntegrationsR.string.in_apps_phone_group),
             row(
                 IntegrationsR.string.in_apps_xdrip,
@@ -64,6 +69,7 @@ object AppsSearch {
                     trail,
                     SearchTarget.Other(OtherPage.Import),
                     group = IntegrationsR.string.in_apps_files_group,
+                    keywords = IntegrationsR.string.in_import_keywords,
                     highlight = null,
                     seen = Seen.Wearer,
                 ),

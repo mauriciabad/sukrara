@@ -1062,6 +1062,9 @@ below). The website and About call them the *GitHub version* and the *Google Pla
   download, worker, receiver or `REQUEST_INSTALL_PACKAGES` (`allow.json` `play_permissions` removes it), and
   `Store.updates()` returns null, so About has no update rows (`ManifestTest`; `verify-apk.sh --play`: no
   `app.mauri.sukrara.update` class in the mapping, no updater in the manifest, no `api.github.com` in the dex).
+- **Import history from Health Connect reads only Sukrara's own records in the Play build** (docs/57 Q1): the two
+  permissions to read other apps' glucose are removed from its manifest and its page says so, so that one new declaration
+  doesn't meet the open full-screen one in the same review.
 - **About says which version it is** (*0.12.0 · Google Play version* / *GitHub version*) and links to the website's
   [Versions](https://sukrara.mauri.app/android/#versions) (`website/src/content/docs/android.mdx`: same app and key; who updates
   each; where to get each; anything a store version leaves out, today only the updater). No disabled rows and no
@@ -1077,7 +1080,7 @@ The bundle has no language splits (`bundle.language.enableSplit = false`): Sukra
 split that Play didn't install would leave that choice without strings. arm64 only, like the APK.
 
 **Checks.** `ManifestTest` also reads the play flavor's merged manifest: its permissions are `allow.json`'s with
-`play_permissions` applied (empty now), `USE_EXACT_ALARM` and no `SCHEDULE_EXACT_ALARM`, the System UI module's
+`play_permissions` applied (no updater, no reading of other apps' glucose), `USE_EXACT_ALARM` and no `SCHEDULE_EXACT_ALARM`, the System UI module's
 provider, hello receiver and permission, and the same components as the GitHub build but the updater's receiver. `tools/release/play-bundle.sh`
 builds the bundle signed with the release key (password from the Keychain, `--no-daemon`) and checks it: signer =
 `android-cert.sha256`, base module only, arm64 only, the Libre 3 core, the R8 mapping in `BUNDLE-METADATA` (Play
@@ -1171,10 +1174,17 @@ by Abbott.") [[G10]](https://support.google.com/googleplay/android-developer/ans
 [store listing](#google-play-store-listing-drafts-en--es). Privacy policy URL: https://sukrara.mauri.app/privacy (in the
 app: Settings › About › *Privacy policy*).
 
-**Health Connect** (App content, after the upload): `WRITE_BLOOD_GLUCOSE` only. Purpose: "Writes the glucose
-readings of the person's own sensor to Health Connect, once a minute, so other health apps they choose can use them.
-Off until the person turns it on in Share with apps. Sukrara reads nothing from Health Connect." The rationale screen
-is the app's `HealthPermissionsRationale` alias of MainActivity.
+**Health Connect** (App content, after the upload): `WRITE_BLOOD_GLUCOSE` only. Purpose: "For two things, each
+off until the person asks for it. In Share with apps, it writes the glucose readings of the person's own sensor to Health
+Connect, once a minute, so other health apps they choose can use them. In Import history, it lets the person bring back the
+readings Sukrara itself wrote there before, for example on their previous phone: Health Connect lets an app read its own
+records with this permission, and nothing is written for it. Sukrara reads no other app's records." The rationale screen is the app's `HealthPermissionsRationale` alias of MainActivity.
+
+*When the Play build reads other apps too* (docs/57 Q1: once Play has accepted a version again; `Store.HEALTH_OTHER_APPS`,
+`app/src/play/AndroidManifest.xml`, `allow.json` `play_permissions`): `READ_BLOOD_GLUCOSE` and `READ_HEALTH_DATA_HISTORY`,
+"Reads the glucose other apps saved in Health Connect, only from the apps the person picks, to show their past readings on
+the graph and in reports. Off until they ask for it. The readings stay on the phone and reach only the followers they
+invited." The privacy page's line on the Google Play build changes with it.
 
 **Permission declarations that appear after the first upload** (each in English). State on 2026-11-11: full-screen
 intent and exact alarms saved; the foreground service not saved (needs the video,

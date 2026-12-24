@@ -129,6 +129,7 @@ import app.mauri.sukrara.integrations.garmin.WatchEntry
 import app.mauri.sukrara.integrations.garmin.WatchLogged
 import app.mauri.sukrara.integrations.garmin.WatchQuiet
 import app.mauri.sukrara.integrations.garmin.WatchUndone
+import app.mauri.sukrara.integrations.healthconnect.HcMemory
 import app.mauri.sukrara.integrations.healthconnect.HcState
 import app.mauri.sukrara.integrations.history.CareLinkImportProgress
 import app.mauri.sukrara.integrations.history.LastImport
@@ -859,7 +860,7 @@ class AppGraph(
                 },
             sourceChanges = sourceChanges,
             // an import added readings, or a damaged history got its rows back
-            historyChanges = merge(onceUnlocked { flow { emitAll(integrations.historyAdded) } }, data.historyBroughtBack),
+            historyChanges = merge(onceUnlocked { flow { emitAll(integrations.historyChanged) } }, data.historyBroughtBack),
             // monitoring that began before the first unlock reads the stored days as soon as they open (#315)
             historyOpen = unlocked,
             rawReadings = hubReadings,
@@ -1244,6 +1245,10 @@ class AppGraph(
                 ),
             // a lost one only forgets what the last import said (the history it added stays)
             lastImport = data.typedStore("history-import-last", LastImport.serializer(), LastImport(), whenCorrupt = LastImport()),
+            // a lost one only makes the person start the next import from Health Connect again
+            healthImport = data.typedStore("health-connect-import", HcMemory.serializer(), HcMemory(), whenCorrupt = HcMemory()),
+            healthOtherApps = Store.HEALTH_OTHER_APPS,
+            healthFake = BuildVariant.healthConnect(app),
             careLinkConfig = careLinkConfig,
             anotherCareLinkPerson = { anotherPersonRead(SourceKind.MiniMed) },
             sensorLife = ::lifeSettings,

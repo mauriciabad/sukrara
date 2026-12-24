@@ -726,7 +726,9 @@ content the app wraps in the settings page frame (`AppsRoute`, `LibreViewRoute`,
 - `healthconnect/` — `HealthConnectSync` (`healthConnect.on`; readings store → written-minute runs, backoff, in the typed
   store `health-connect`), `PlatformHealth` (platform `android.health.connect`, glucose only), `HealthConnectPage`
   (permission sheet via `RequestMultiplePermissions`; `MainActivity` routes `VIEW_PERMISSION_USAGE` +
-  `HEALTH_PERMISSIONS` from the `.HealthPermissionsRationale` alias to it).
+  `HEALTH_PERMISSIONS` from the `.HealthPermissionsRationale` alias to it). Import history's side (docs/57):
+  `HealthConnectHistory` (pure rules), `HealthConnectImport` (permissions, the apps on, records a page at a time; memory in
+  the typed store `health-connect-import`), `HealthConnectImportPage`; `HistoryImporter` stores what it reads.
 - `tidepool/` — `TidepoolClient` (session login, token refresh; https, no redirects), `TidepoolData` (cbg / food /
   insulin / notes with origin ids), `TidepoolQueue` (pure plan), `TidepoolUploader` (settings JSON `apps.tidepool`;
   token + user id only in SecureStore `tidepool`, the email in SecureStore `tidepool-email`, the password never stored;

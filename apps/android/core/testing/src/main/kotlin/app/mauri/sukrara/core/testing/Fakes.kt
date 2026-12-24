@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.storage.HistoryImport
 import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.ImportCount
 import app.mauri.sukrara.core.model.storage.ImportEntry
+import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.PumpReport
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.SecureStore
@@ -21,6 +22,7 @@ import app.mauri.sukrara.core.model.storage.SettingSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.StoredSpan
+import app.mauri.sukrara.core.model.storage.ThisImport
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.supersedes
@@ -235,11 +237,25 @@ class InMemoryHistoryImport(
     override suspend fun importReadings(
         batch: List<Reading>,
         report: Boolean,
+        ours: ThisImport?,
     ): ImportCount {
-        val plan = HistoryImport.readings(readings.all, batch, report)
+        val plan = HistoryImport.readings(readings.all, batch, report, ours)
         readings.removeImported(plan.remove)
         readings.addImported(plan.add)
-        return ImportCount(plan.add.size, plan.remove.size)
+        ours?.stored(plan.add)
+        return ImportCount(plan.add.size, plan.remove.size, plan.spare)
+    }
+
+    /** Runs before a deletion (a test's storage error). */
+    var beforeDelete: () -> Unit = {}
+
+    override suspend fun imported(source: ImportSource): StoredSpan = readings.spanOf(setOf(source.readings))
+
+    override suspend fun deleteImported(source: ImportSource): Int {
+        beforeDelete()
+        val mine = readings.all.filter { it.source == source.readings }
+        readings.removeImported(mine)
+        return mine.size
     }
 
     override suspend fun importTreatments(
@@ -255,6 +271,11 @@ class InMemoryHistoryImport(
         from: Instant,
         to: Instant,
     ): List<Reading> = readings.all.filter { it.t >= from && it.t < to }
+
+    override suspend fun newestLive(): Instant? {
+        val live = readings.all.filter { !it.imported }
+        return live.filterNot(readings.earlier).maxOfOrNull { it.t } ?: HistoryImportStore.LONG_AGO.takeIf { live.isNotEmpty() }
+    }
 }
 
 /** Imports [batch] as one device's entries (tests that build records). */

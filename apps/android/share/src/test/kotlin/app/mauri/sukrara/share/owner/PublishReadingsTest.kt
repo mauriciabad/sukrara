@@ -117,6 +117,24 @@ class PublishReadingsTest {
         assertTrue("$limit min", PublishReadings.IMPORTED_HOLD > limit * 60)
     }
 
+    /** *Delete what came from Health Connect*: no one gets them again, and the relays' hour is replaced, also by an empty one. */
+    @Test fun importedReadingsTheWearerDeletedAreSentToNobodyAgain() {
+        val own = listOf(reading(now - 4 * 3600, 118), reading(now - 60, 120))
+        val all = own + imported(now - 4 * 3600 + 600, 260) + imported(now - 7200, 240) + imported(now - 23 * 3600, 250)
+        assertEquals(setOf(118, 120, 240, 250, 260), sent(publisher.onReadings(s, all, now)))
+        val after = publisher.onReadings(s, own, now + 60)
+        val hours = after.associate { it.tag("d") to ReadingsCodec.decodeChunk(decrypt(it.content)).readings.map { r -> r.sgv } }
+        val expected =
+            mapOf(
+                Wire.chunkD(s.sid, Wire.hourOf(now - 4 * 3600)) to listOf(118),
+                Wire.chunkD(s.sid, Wire.hourOf(now - 7200)) to emptyList(),
+                Wire.chunkD(s.sid, Wire.hourOf(now - 23 * 3600)) to emptyList(),
+            )
+        assertEquals(expected, hours)
+        assertEquals("a new follower", setOf(118, 120), sent(publisher.republish(s, now + 61)))
+        assertTrue("once", publisher.onReadings(s, own, now + 62).isEmpty())
+    }
+
     private fun live(events: List<SignedEvent>) =
         events
             .filter {

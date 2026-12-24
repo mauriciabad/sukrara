@@ -214,7 +214,7 @@ class SettingsPagesTest {
             "pump.setReminders",
             // Settings › Insulin pump › Omnipod 5 (:integrations' page, docs/54 I4)
         ) + SettingsSpec.SETTINGS.map { it.id }.filter { it.startsWith("pens.") || it.startsWith("apps.") } +
-            setOf("healthConnect.on")
+            setOf("healthConnect.on", "healthConnect.importApps")
 
     /** Not on a settings page, or internal format / state with no row. */
     private val pending =

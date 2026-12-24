@@ -55,6 +55,7 @@ class ScreenMotionTest {
             GarminWatchRoute(1, "Watch", page = "x"),
             XdripRoute,
             HealthConnectRoute,
+            HealthConnectImportRoute,
             NewSensorKey,
             LibreViewSignInKey,
             SensorSettingsKey,

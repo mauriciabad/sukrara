@@ -58,6 +58,10 @@ fun parentOf(route: AppRoute): AppRoute? =
             SettingsKey.of(SettingsRoute.ImportExport)
         }
 
+        HealthConnectImportRoute -> {
+            ImportRoute
+        }
+
         NightscoutUploadRoute, LibreViewRoute, TidepoolRoute, NightscoutApiRoute, BroadcastsRoute, GarminRoute, XdripRoute,
         HealthConnectRoute,
         -> {
@@ -123,7 +127,7 @@ internal fun AppRoute.keepsWork(): Boolean =
     when (this) {
         SetupRoute, is SetupStepRoute, NewSensorKey, LibreViewSignInKey, ReplaceIdentityRoute, MoveBackKey, KeepHereKey,
         ImportRoute, ImportLibreViewRoute, ExportRoute, ExportAllRoute, CareLinkKey, MedtrumRoute, Omnipod5Route, ShareRoute,
-        TidepoolRoute, NightscoutUploadRoute, ProfileRoute, BackupRoute, is ConnectPumpKey,
+        TidepoolRoute, NightscoutUploadRoute, ProfileRoute, BackupRoute, is ConnectPumpKey, HealthConnectImportRoute,
         -> {
             true
         }

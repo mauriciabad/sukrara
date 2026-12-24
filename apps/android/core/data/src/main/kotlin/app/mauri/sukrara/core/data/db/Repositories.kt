@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data.db
 
+import app.mauri.sukrara.core.data.readings.EarlierClock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingRank
 import app.mauri.sukrara.core.model.SiteSet
@@ -17,8 +18,10 @@ import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.PenLedgerRepository
 import app.mauri.sukrara.core.model.storage.PumpReport
+import app.mauri.sukrara.core.model.storage.ReadingImport
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StoredSpan
+import app.mauri.sukrara.core.model.storage.ThisImport
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
@@ -139,8 +142,12 @@ class RoomTreatmentsRepository(
 class RoomHistoryImport(
     private val liveReadings: LiveDao<ReadingDao>,
     private val liveTreatments: LiveDao<TreatmentDao>,
-    /** When a corrected entry's new version was made. */
+    /** When a corrected entry's new version was made, and the time a clock set back is judged by. */
     private val now: () -> Instant = Instant::now,
+    /** What was set aside of this database: a deleted import's rows never come back from it ([DamagedDatabase.without]). */
+    private val damaged: DamagedDatabase<*>? = null,
+    /** A stored reading of the clock from before it was set back (`EarlierClock`): not the source's last one now (#355). */
+    private val earlier: (Reading) -> Boolean = { false },
 ) : HistoryImportStore {
     /** On one database for good. */
     constructor(readings: ReadingDao, treatments: TreatmentDao) : this(LiveDao.of(readings), LiveDao.of(treatments))
@@ -151,14 +158,35 @@ class RoomHistoryImport(
     override suspend fun importReadings(
         batch: List<Reading>,
         report: Boolean,
+        ours: ThisImport?,
     ): ImportCount {
         if (batch.isEmpty()) return ImportCount(0)
         val reach = ReadingRank.REACH.toMillis()
         val from = batch.minOf { it.t.toEpochMilli() } - reach
         val to = batch.maxOf { it.t.toEpochMilli() } + reach
-        return readings.importAround(from, to) { stored ->
-            val plan = HistoryImport.readings(stored.map { it.toReading() }, batch, report)
-            plan.add.map { it.toEntity() } to plan.remove.map { it.toEntity() }
+        var plan = ReadingImport(emptyList())
+        val count =
+            readings.importAround(from, to) { stored ->
+                plan = HistoryImport.readings(stored.map { it.toReading() }, batch, report, ours)
+                plan.add.map { it.toEntity() } to plan.remove.map { it.toEntity() }
+            }
+        ours?.stored(plan.add)
+        return count.copy(spare = plan.spare)
+    }
+
+    override suspend fun imported(source: ImportSource): StoredSpan = readings.span(listOf(source.readings.id)).toSpan()
+
+    override suspend fun deleteImported(source: ImportSource): Int {
+        val id = source.readings.id
+        return if (damaged == null) deleteAll(id) else damaged.without(id) { deleteAll(id) }
+    }
+
+    private suspend fun deleteAll(source: String): Int {
+        var deleted = 0
+        while (true) {
+            val n = readings.deleteSome(source, DELETE_AT_ONCE)
+            if (n == 0) return deleted
+            deleted += n
         }
     }
 
@@ -181,10 +209,27 @@ class RoomHistoryImport(
         to: Instant,
     ): List<Reading> = readings.range(from.toEpochMilli(), to.toEpochMilli()).map { it.toReading() }
 
+    override suspend fun newestLive(): Instant? {
+        val imported = SourceId.Imported.map { it.id }
+        var until = (now() + EarlierClock.AHEAD).toEpochMilli()
+        // one of the clock from before says nothing about now: the one before it
+        while (true) {
+            val r = readings.newestExcept(imported, until)?.toReading() ?: break
+            if (!earlier(r)) return r.t
+            until = r.t.toEpochMilli() - 1
+        }
+        return if (readings.newestExcept(imported, Long.MAX_VALUE) == null) null else HistoryImportStore.LONG_AGO
+    }
+
     override suspend fun slotsPerHour(
         from: Instant,
         to: Instant,
     ): Map<Long, Int> = readings.slotsPerHour(from.toEpochMilli(), to.toEpochMilli()).associate { it.hour to it.slots }
+
+    private companion object {
+        /** Readings deleted in one transaction. */
+        const val DELETE_AT_ONCE = 5_000
+    }
 }
 
 internal fun SpanRow.toSpan() = StoredSpan(count, oldest?.let(Instant::ofEpochMilli), newest?.let(Instant::ofEpochMilli))

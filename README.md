@@ -299,7 +299,11 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   insulin); a t:slim X2 or Mobi pump's
   history from Tandem Source, after a note on what comes back, its upload delay and Tandem's terms, and a sign-in on
   Tandem's own page (the pump's sensor readings, boluses and carbs, basal, Control-IQ's automatic boluses, Sleep and
-  Exercise, set changes and alarms; history only, never live) (Settings › Share with apps › Import history). A CSV you open with Sukrara (*Open* on your browser's download, *Open with* in Files) is imported at
+  Exercise, set changes and alarms; history only, never live); and on Android the glucose other apps saved in Health
+  Connect, from the apps you turn on (a Dexcom app's readings, 3 hours late) and deleted again in one step if they were someone
+  else's; holes then fill by themselves when you
+  open Sukrara. The Google Play version reads back only what Sukrara itself saved there, for now (Settings › Share with
+  apps › Import history). A CSV you open with Sukrara (*Open* on your browser's download, *Open with* in Files) is imported at
   once. Your own Nightscout site brings back everything it has by itself once, at setup or its first connection (it goes
   on where it got to if the app closes), and its *Bring back your history* reads it all again. With your own CareLink
   signed in or your own Nightscout site, missing days of the last 90 come back by themselves: at setup, after a

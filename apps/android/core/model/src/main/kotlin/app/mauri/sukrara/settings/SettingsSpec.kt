@@ -338,6 +338,7 @@ object SettingsSpec {
         SettingInfo("pump.iobBeside", "enum", null, false, null, "statusbar:barText", "defaults:menubarPumpIob", null, null, null, listOf()),
         SettingInfo("pump.easyViewSecret", "secret", null, false, null, "secure:easyViewPump", "keychain:easyViewPumpSecret", null, null, null, listOf()),
         SettingInfo("healthConnect.on", "bool", null, false, null, "integrations:healthConnect", "", null, "android", "Health Connect is an Android platform store; macOS has none for a follower", listOf()),
+        SettingInfo("healthConnect.importApps", "string", null, false, null, "integrations:healthConnectApps", "", null, "android", "Health Connect is an Android platform store; the Mac can't read Apple Health", listOf()),
     )
 
     /** The Preferences DataStore files (one per area); secrets (store 'secure') are in the SecureStore, the source (store
@@ -514,5 +515,6 @@ object SettingsSpec {
         const val BAR_TEXT = "barText"
         const val EASY_VIEW_PUMP = "easyViewPump"
         const val HEALTH_CONNECT = "healthConnect"
+        const val HEALTH_CONNECT_APPS = "healthConnectApps"
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.storage.ImportSource
+import app.mauri.sukrara.core.model.storage.StoredSpan
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.integrations.broadcasts.AppProblem
@@ -46,10 +47,20 @@ import app.mauri.sukrara.integrations.garmin.GarminWatch
 import app.mauri.sukrara.integrations.garmin.LinkReport
 import app.mauri.sukrara.integrations.garmin.WatchPayload
 import app.mauri.sukrara.integrations.garmin.WatchProfile
+import app.mauri.sukrara.integrations.healthconnect.HcAccess
 import app.mauri.sukrara.integrations.healthconnect.HcActions
+import app.mauri.sukrara.integrations.healthconnect.HcApp
+import app.mauri.sukrara.integrations.healthconnect.HcAppRow
+import app.mauri.sukrara.integrations.healthconnect.HcImportActions
+import app.mauri.sukrara.integrations.healthconnect.HcImportRow
+import app.mauri.sukrara.integrations.healthconnect.HcImportUi
+import app.mauri.sukrara.integrations.healthconnect.HcKind
+import app.mauri.sukrara.integrations.healthconnect.HcLook
 import app.mauri.sukrara.integrations.healthconnect.HcStatus
 import app.mauri.sukrara.integrations.healthconnect.HcUi
 import app.mauri.sukrara.integrations.healthconnect.HealthConnectContent
+import app.mauri.sukrara.integrations.healthconnect.HealthConnectHistory
+import app.mauri.sukrara.integrations.healthconnect.HealthConnectImportContent
 import app.mauri.sukrara.integrations.healthconnect.HealthConnectSync
 import app.mauri.sukrara.integrations.history.ImportActions
 import app.mauri.sukrara.integrations.history.ImportContent
@@ -138,6 +149,22 @@ class IntegrationsGallery {
         val r = LinkReport(now - Duration.ofMinutes(3), emptyList(), null, null, version)
         return copy(report = r, reports = mapOf(WatchProfile.Face to r))
     }
+
+    /** Import history › Health Connect: Sukrara's own from the phone before, a sensor's, Lingo's and a meter's. */
+    private val healthApps =
+        HcLook.Found(
+            listOf(
+                HcAppRow(HcApp(HealthConnectHistory.OWN, HcKind.Own, 43_200, now - Duration.ofDays(140), now), "Sukrara", on = true),
+                HcAppRow(HcApp("com.dexcom.g7", HcKind.Sensor, 8_640, now - Duration.ofDays(30), now), "Dexcom G7", on = true),
+                HcAppRow(
+                    HcApp("com.abbott.lingo.wellness", HcKind.Clipped, 5_760, now - Duration.ofDays(20), now),
+                    "Lingo",
+                    on = false,
+                ),
+                HcAppRow(HcApp("com.dexcom.stelo", HcKind.Few, 6, now - Duration.ofHours(4), now), "Stelo", on = false),
+                HcAppRow(HcApp("com.example.meter", HcKind.Other, 0, null, null), null, on = false),
+            ),
+        )
 
     private val pages: List<Pair<String, @Composable () -> Unit>> =
         listOf(
@@ -264,7 +291,13 @@ class IntegrationsGallery {
             "import-idle" to
                 {
                     ImportContent(
-                        ImportUi(true, ImportState.Idle, tidepoolSignedIn = true, tidepoolEmail = "me@example.com"),
+                        ImportUi(
+                            true,
+                            ImportState.Idle,
+                            tidepoolSignedIn = true,
+                            tidepoolEmail = "me@example.com",
+                            health = HcImportRow(HcAccess.All, on = 3),
+                        ),
                         ImportActions(),
                     )
                 },
@@ -607,6 +640,82 @@ class IntegrationsGallery {
                     now,
                     HcActions(),
                 )
+            },
+            "health-import-ask" to {
+                HealthConnectImportContent(HcImportUi(wearer = true, access = HcAccess.Ask), HcImportActions())
+            },
+            "health-import-refused" to {
+                HealthConnectImportContent(HcImportUi(wearer = true, access = HcAccess.Refused, asked = true), HcImportActions())
+            },
+            "health-import-looking" to {
+                HealthConnectImportContent(
+                    HcImportUi(wearer = true, access = HcAccess.All, look = HcLook.Looking(now - Duration.ofDays(90))),
+                    HcImportActions(),
+                )
+            },
+            "health-import-recent" to {
+                HealthConnectImportContent(HcImportUi(wearer = true, access = HcAccess.Recent, look = healthApps), HcImportActions())
+            },
+            "health-import-none" to {
+                HealthConnectImportContent(
+                    HcImportUi(wearer = true, access = HcAccess.All, look = HcLook.Found(emptyList())),
+                    HcImportActions(),
+                )
+            },
+            "health-import-running" to {
+                HealthConnectImportContent(
+                    HcImportUi(
+                        wearer = true,
+                        access = HcAccess.All,
+                        look = healthApps,
+                        state =
+                            ImportState.Running(
+                                ImportSource.HealthConnect,
+                                21_000,
+                                51_840,
+                                ImportTally(readings = 9_120),
+                                reached = now - Duration.ofDays(70),
+                            ),
+                    ),
+                    HcImportActions(),
+                )
+            },
+            "health-import-done" to {
+                HealthConnectImportContent(
+                    HcImportUi(
+                        wearer = true,
+                        access = HcAccess.All,
+                        look = healthApps,
+                        state =
+                            ImportState.Done(
+                                ImportSource.HealthConnect,
+                                ImportTally(23_040, spare = 28_800, tooNew = 3, later = true),
+                                now,
+                            ),
+                        here = StoredSpan(23_040, now - Duration.ofDays(140), now),
+                    ),
+                    HcImportActions(),
+                )
+            },
+            "health-import-choose" to {
+                HealthConnectImportContent(
+                    HcImportUi(wearer = true, access = HcAccess.All, look = HcLook.Found(healthApps.apps.map { it.copy(on = false) })),
+                    HcImportActions(),
+                )
+            },
+            "health-import-play" to {
+                HealthConnectImportContent(
+                    HcImportUi(
+                        wearer = true,
+                        access = HcAccess.Own,
+                        otherApps = false,
+                        look = HcLook.Found(healthApps.apps.take(1)),
+                    ),
+                    HcImportActions(),
+                )
+            },
+            "health-import-unavailable" to {
+                HealthConnectImportContent(HcImportUi(wearer = true, access = HcAccess.Unavailable), HcImportActions())
             },
             "health-follower" to { HealthConnectContent(HcUi(false, HcStatus.Follower), now, HcActions()) },
             "export" to { ExportContent(ExportUi(ExportPeriod.Days(14), true, export), ExportActions()) },

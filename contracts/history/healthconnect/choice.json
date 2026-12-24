@@ -1,0 +1,9 @@
+{
+ "_about": "Which apps are on after *Import* ('setting', healthConnect.importApps): 'stored' = the ones on before, 'shown' = the apps the page offers now, 'on' = the ones turned on there. An app that isn't on the page keeps what it had. Written by generate.py.",
+ "cases": [
+  {"name": "the first import: the one turned on", "stored": [], "shown": ["app.mauri.sukrara", "com.dexcom.g7"], "on": ["com.dexcom.g7"], "setting": ["com.dexcom.g7"]},
+  {"name": "the page holds fewer apps than before (reading taken away, or nothing in the last 30 days): the one not shown stays on", "stored": ["com.dexcom.g7"], "shown": ["app.mauri.sukrara"], "on": ["app.mauri.sukrara"], "setting": ["app.mauri.sukrara", "com.dexcom.g7"]},
+  {"name": "one shown and turned off goes, the one not shown stays", "stored": ["com.dexcom.g7", "com.eveningoutpost.dexdrip"], "shown": ["app.mauri.sukrara", "com.eveningoutpost.dexdrip"], "on": ["app.mauri.sukrara"], "setting": ["app.mauri.sukrara", "com.dexcom.g7"]},
+  {"name": "everything shown and turned on", "stored": ["com.dexcom.g7"], "shown": ["app.mauri.sukrara", "com.dexcom.g7", "com.eveningoutpost.dexdrip"], "on": ["app.mauri.sukrara", "com.dexcom.g7", "com.eveningoutpost.dexdrip"], "setting": ["app.mauri.sukrara", "com.dexcom.g7", "com.eveningoutpost.dexdrip"]}
+ ]
+}

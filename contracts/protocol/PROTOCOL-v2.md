@@ -36,6 +36,10 @@ No reading says it was **imported** (Import history), and a follower's *No data*
 wearer's phone sends an imported reading newer than its source's own last one only with the source's next reading, or once it is
 5 h old ([SPEC §1 "Imported readings"](../alerts/SPEC.md)).
 
+**Readings the wearer deleted** (what an import brought from someone else): the wearer's phone sends the hours of the last 24 that had
+them again without them, `"r":[]` when none is left, so the relays and new followers have only the rest. A follower's device adds what
+a chunk has and removes nothing: it keeps what it had already stored.
+
 | Event | kind | signed by | tags | content (decrypted) |
 |---|---|---|---|---|
 | **live** | 21078 | `D` | `["gk", gk_n]`, exp now+1 h | `{"v":5,"t":unix_s,"sgv":mgdl,"r":rate|null,"dev":src,"ss"?,"se"?,"sw"?}` → `G_n`; or reading-less `{"v":5,"ss","se","sw"}` ([sensor life](#sensor-life)) |

@@ -72,6 +72,7 @@ object DebugFakes {
             PREFIX + "TANDEM" to ::tandem,
             PREFIX + "DEXCOMSHARE" to ::dexcomShare,
             PREFIX + "MEDTRUM" to ::medtrum,
+            PREFIX + "HEALTHCONNECT_FAKE" to FakeHealthConnect.Companion::set,
             PREFIX + "CARELINK_REPORT" to ::careLinkReport,
             PREFIX + "LIBREVIEW_WEB" to ::libreViewPage,
             PREFIX + "HISTORY_BENCH" to HistoryBench::run,

@@ -24,7 +24,8 @@ import java.util.TreeMap
  * [CHUNK_EVERY] by default) — with `created_at`
  * strictly increasing per hour. Keeps the last [BACKFILL_HOURS] in memory (what a new follower or a rotation gets).
  * An **imported** reading newer than the source's own last one waits ([held]): on a follower's device it would end or put
- * off *No data* while the source is silent (contracts/alerts/SPEC.md §1 "Imported readings", #324).
+ * off *No data* while the source is silent (contracts/alerts/SPEC.md §1 "Imported readings", #324). One the wearer deleted
+ * since (*Delete what came from Health Connect*) goes from here too: its hour is sent again without it ([importedGone]).
  * The wearer's sensor (PROTOCOL-v2 "Sensor life") rides on every live event; a **reading-less live event** carries it
  * alone when it changes ([onSensor]: a new sensor, one that ended early, none any more) and at every [tick] while the
  * sensor warms up, so followers see a warm-up and a sensor end before any reading. Not thread-safe: the engine calls
@@ -44,6 +45,12 @@ class PublishReadings(private val ctx: OwnerContext) {
     /** Imported readings that wait ([held]): with the source's next reading, else at the [tick] after [IMPORTED_HOLD]. */
     private var waiting: List<WireReading> = emptyList()
 
+    /** The times in [readings] that came from imported ones: only those may go again ([importedGone]). */
+    private val imported = HashSet<Long>()
+
+    /** Hours that lost an imported reading ([importedGone]) and weren't sent since. */
+    private val lost = HashSet<Long>()
+
     /** The sensor every live event carries (null = the wearer knows none). */
     private var sensor: SensorLife? = null
 
@@ -58,6 +65,7 @@ class PublishReadings(private val ctx: OwnerContext) {
         val minT = Wire.hourOf(now) - (BACKFILL_HOURS - 1) * Wire.HOUR
         val out = mutableListOf<SignedEvent>()
         clockSetBack(new, now)
+        importedGone(new, now)
         val own = new.filter { !it.imported && it.t.epochSecond <= now + FUTURE_SLACK }.maxOfOrNull { it.t.epochSecond } ?: 0
         val (later, send) = new.sortedBy { it.t }.partition { it.imported && held(it.t.epochSecond, own, now) }
         waiting = later.map(::wire)
@@ -65,6 +73,7 @@ class PublishReadings(private val ctx: OwnerContext) {
             val w = wire(r)
             if (w.t < minT || w.t > now + FUTURE_SLACK) continue
             val had = readings.put(w.t, w)
+            if (r.imported) imported += w.t else imported -= w.t
             if (had != w) dirty += Wire.hourOf(w.t)
             val corrected = w.t == newestLive && had != null && had.sgv != w.sgv
             if (!r.imported && (w.t > newestLive || corrected) && now - w.t < LIVE_MAX_AGE) {
@@ -88,6 +97,23 @@ class PublishReadings(private val ctx: OwnerContext) {
         newestLive = readings.lastEntry()?.key ?: 0
     }
 
+    /**
+     * Imported readings handed out that the hub's ([new], the last [HUB_HOURS] at least) no longer has: the wearer deleted what
+     * the import brought, or the source's own replaced one. Nobody gets them any more: a new follower, a rotation, and
+     * the relays, whose hour is replaced. What a follower's device already stored stays there.
+     */
+    private fun importedGone(new: List<Reading>, now: Long) {
+        if (imported.isEmpty()) return
+        val here = new.mapTo(HashSet()) { it.t.epochSecond }
+        val gone = imported.filter { it > now - HUB_HOURS * Wire.HOUR + FUTURE_SLACK && it !in here }
+        for (t in gone) {
+            readings -= t
+            imported -= t
+            dirty += Wire.hourOf(t)
+            lost += Wire.hourOf(t)
+        }
+    }
+
     private fun wire(r: Reading) = WireReading(r.t.epochSecond, r.mgdl, r.sensorRate)
 
     /**
@@ -104,7 +130,10 @@ class PublishReadings(private val ctx: OwnerContext) {
     private fun release(now: Long) {
         val (still, due) = waiting.partition { now - it.t < IMPORTED_HOLD }
         waiting = still
-        for (w in due) if (readings.put(w.t, w) != w) dirty += Wire.hourOf(w.t)
+        for (w in due) {
+            if (readings.put(w.t, w) != w) dirty += Wire.hourOf(w.t)
+            imported += w.t
+        }
     }
 
     /** Every hour of the last 24 h again under the current epoch (start, approval, rotation, a follower's request). */
@@ -174,7 +203,9 @@ class PublishReadings(private val ctx: OwnerContext) {
             dirty -= h
             val rows = readings.subMap(h, h + Wire.HOUR).values
             val pump = if (pumpOn) pumpRows[h] ?: PumpRows() else null
-            if (rows.isEmpty() && (pump == null || pump.isEmpty())) continue
+            // one that was sent and lost the readings it had goes out empty: the relays would keep the one with them
+            val emptied = lost.remove(h) && h in chunkSentAt
+            if (rows.isEmpty() && (pump == null || pump.isEmpty()) && !emptied) continue
             val createdAt = maxOf(now, (chunkCreatedAt[h] ?: 0) + 1)
             out += ctx.events.chunk(s.device(ctx.crypto), s.readKey(ctx.crypto).public, s.sid, h, rows, createdAt, pump)
             chunkSentAt[h] = now
@@ -186,6 +217,8 @@ class PublishReadings(private val ctx: OwnerContext) {
     private fun prune(now: Long) {
         val cutoff = Wire.hourOf(now) - BACKFILL_HOURS * Wire.HOUR
         readings.headMap(cutoff).clear()
+        imported.removeIf { it < cutoff }
+        lost.removeIf { it < cutoff }
         pumpRows = pumpRows.filterKeys { it >= cutoff }
         dirty.removeIf { it < cutoff }
         chunkSentAt.keys.removeIf { it < cutoff - Wire.HOUR }
@@ -194,6 +227,9 @@ class PublishReadings(private val ctx: OwnerContext) {
 
     companion object {
         const val BACKFILL_HOURS = 25L
+
+        /** The hub's window: what it lacks inside it isn't stored any more. */
+        const val HUB_HOURS = 24L
         const val CHUNK_EVERY = 300L
         const val LIVE_MAX_AGE = 600L
         const val FUTURE_SLACK = 60L

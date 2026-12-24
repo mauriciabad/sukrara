@@ -325,6 +325,88 @@
     <string name="in_hc_unavailable">Needs Health Connect, which is off or not on this phone</string>
     <string name="in_hc_unavailable_short">Not available on this phone</string>
     <string name="in_hc_footer">When you turn it on, the last 30 days go in first. Each minute is one record, so nothing is written twice. LO and HI readings have no number and are left out. Turning it off stops writing; delete what was written in Health Connect.</string>
+    <string name="in_hc_keywords">Dexcom, Stelo, health, import, delete imported</string>
+    <!-- Import history › Health Connect (docs/57): the glucose other apps saved there -->
+    <string name="in_hcim_title">Import from Health Connect</string>
+    <string name="in_hcim_group">On this phone</string>
+    <string name="in_hcim_row">Glucose that other apps saved on this phone, also from before Sukrara</string>
+    <!-- The Google Play version: only Sukrara's own records -->
+    <string name="in_hcim_row_own">What Sukrara saved there before</string>
+    <plurals name="in_hcim_row_on">
+        <item quantity="one">%d app on. Missing readings come in when you open Sukrara</item>
+        <item quantity="other">%d apps on. Missing readings come in when you open Sukrara</item>
+    </plurals>
+    <!-- The row on Share with apps › Health Connect -->
+    <string name="in_hcim_door">Past readings saved there, to see them in Sukrara</string>
+    <string name="in_hcim_intro">Only history, never live glucose: some apps save it 3 hours late.</string>
+    <string name="in_hcim_allow">Allow reading glucose</string>
+    <!-- "Blood glucose" and "past data" are Health Connect's own words -->
+    <string name="in_hcim_allow_summary">Health Connect asks: turn on blood glucose and past data</string>
+    <string name="in_hcim_allow_own">Allow Sukrara in Health Connect</string>
+    <string name="in_hcim_allow_own_summary">Once it may write glucose there, Sukrara can read back what it saved</string>
+    <string name="in_hcim_refused">Health Connect doesn\'t let Sukrara read glucose</string>
+    <string name="in_hcim_refused_own">Health Connect doesn\'t let Sukrara write glucose, so it can\'t read back what it saved</string>
+    <string name="in_hcim_past">Allow past data</string>
+    <string name="in_hcim_past_summary">Now only the last 30 days can come in</string>
+    <string name="in_hcim_past_refused">Allow past data there: now only the last 30 days can come in</string>
+    <string name="in_hcim_apps">Apps that saved glucose</string>
+    <string name="in_hcim_looking">Looking through Health Connect…</string>
+    <string name="in_hcim_look_failed">Health Connect isn\'t answering</string>
+    <!-- 1 = how many ("8,640"), 2 = the first one's day ("23 Nov 2026") -->
+    <plurals name="in_hcim_readings">
+        <item quantity="one">%1$s reading since %2$s</item>
+        <item quantity="other">%1$s readings since %2$s</item>
+    </plurals>
+    <plurals name="in_hcim_own">
+        <item quantity="one">%1$s reading Sukrara saved here since %2$s. LO and HI ones aren\'t there</item>
+        <item quantity="other">%1$s readings Sukrara saved here since %2$s. LO and HI ones aren\'t there</item>
+    </plurals>
+    <string name="in_hcim_not_sensor">No sensor readings: fingersticks don\'t come in</string>
+    <!-- 1 and 2 = its range, 3 = the unit: "55 to 200 mg/dL" -->
+    <string name="in_hcim_clipped">Lingo saves only %1$s to %2$s %3$s, so your lows would be missing</string>
+    <string name="in_hcim_others">Other apps</string>
+    <string name="in_hcim_play">The Google Play version of Sukrara can\'t read other apps yet</string>
+    <string name="in_hcim_gone">An app that isn\'t on this phone any more</string>
+    <string name="in_hcim_none">No app has saved glucose here</string>
+    <string name="in_hcim_none_summary">In the Dexcom app, turn on Health Connect in Connections: its readings arrive 3 hours late. The Libre apps don\'t save here: import from LibreView.</string>
+    <string name="in_hcim_none_own">Sukrara hasn\'t saved glucose here</string>
+    <string name="in_hcim_few">Too few readings yet to tell if a sensor took them: look again later</string>
+    <!-- Above the switches, all off until the person turns one on -->
+    <string name="in_hcim_yours">Turn on only apps with your own glucose</string>
+    <string name="in_hcim_yours_summary">Sukrara can\'t tell whose it is. This phone may hold someone else\'s: your child\'s, or that of who used it before you.</string>
+    <string name="in_hcim_unfinished">The last import didn\'t finish: import again to get the rest</string>
+    <string name="in_hcim_delete">Delete what came from Health Connect</string>
+    <!-- 1 = how many ("14,400"), 2 = in_hcim_days or in_hcim_day -->
+    <plurals name="in_hcim_here">
+        <item quantity="one">%1$s reading, %2$s</item>
+        <item quantity="other">%1$s readings, %2$s</item>
+    </plurals>
+    <string name="in_hcim_days">from %1$s to %2$s</string>
+    <string name="in_hcim_day">from %1$s</string>
+    <string name="in_hcim_delete_title">Delete what came from Health Connect?</string>
+    <!-- 1 = in_hcim_here -->
+    <string name="in_hcim_delete_text">This deletes from Sukrara: %1$s. The rest of your history stays.\n\nEvery app here is turned off, so nothing comes back by itself. Health Connect keeps its own: you can import again.\n\nYour followers\' devices keep the readings they already have.</string>
+    <string name="in_hcim_delete_none">Nothing here came from Health Connect</string>
+    <string name="in_hcim_deleting">Deleting…</string>
+    <string name="in_hcim_delete_failed">Not everything was deleted. Try again.</string>
+    <string name="in_hcim_import">Import</string>
+    <string name="in_hcim_pick">Turn on an app</string>
+    <string name="in_hcim_running">Importing from Health Connect…</string>
+    <string name="in_hcim_done">Imported from Health Connect</string>
+    <!-- 1 = "8,640 readings" -->
+    <string name="in_hcim_added">Added %1$s</string>
+    <!-- Not added because this import had one close enough: an app that saves one a minute, or two apps with one sensor -->
+    <plurals name="in_hcim_spare">
+        <item quantity="one">%s left out: Sukrara keeps one reading every 3 minutes</item>
+        <item quantity="other">%s left out: Sukrara keeps one reading every 3 minutes</item>
+    </plurals>
+    <plurals name="in_hcim_too_new">
+        <item quantity="one">%s newer one left for later: if your sensor doesn\'t bring it, it comes in when you open Sukrara</item>
+        <item quantity="other">%s newer ones left for later: what your sensor doesn\'t bring comes in when you open Sukrara</item>
+    </plurals>
+    <string name="in_hcim_err_refused">Health Connect doesn\'t let Sukrara read glucose any more. What was added stays: allow it again, then import again.</string>
+    <string name="in_hcim_err_unavailable">Health Connect isn\'t answering. What was added stays: import again later.</string>
+    <string name="in_import_keywords">Health Connect, delete imported, Dexcom, Stelo, Tidepool, Tandem, LibreView, CareLink, CSV, health</string>
     <string name="in_bc_loop_twice_title">AndroidAPS may get each reading twice</string>
     <string name="in_bc_loop_twice">xDrip+ and GlucoDataHandler can pass readings on to AndroidAPS. If one of them does, switch AndroidAPS off here or turn their forwarding off, so AndroidAPS gets each reading once.</string>
     <string name="in_nsapi_also_lan">also on Wi-Fi %1$s</string>
@@ -369,8 +451,8 @@
     <string name="in_lv_interval">Upload every</string>
     <!-- Import history (Settings › Share with apps › Import history, setup's Bring your history back) -->
     <string name="in_import_title">Import history</string>
-    <string name="in_import_row_summary">Everything from Tidepool, Tandem Source, LibreView or a file; CareLink keeps 90 days</string>
-    <string name="in_import_intro">Sukrara starts with an empty history. Bring it back from where it already is: everything Tidepool, Tandem Source, LibreView or a file has, and CareLink\'s last 90 days. Nothing is added twice: importing again adds only what is missing, and from CareLink it also corrects what an earlier import got wrong.</string>
+    <string name="in_import_row_summary">From Health Connect, Tidepool, Tandem Source, LibreView or a file; CareLink keeps 90 days</string>
+    <string name="in_import_intro">Sukrara starts with an empty history. Bring it back from where it already is: Health Connect on this phone, everything Tidepool, Tandem Source, LibreView or a file has, and CareLink\'s last 90 days. Nothing is added twice: importing again adds only what is missing, and from CareLink it also corrects what an earlier import got wrong.</string>
     <string name="in_import_follower">Your history is the person you follow\'s: it comes from their phone, so there is nothing to import here.</string>
     <!-- Import history before setup is answered (no source yet) -->
     <string name="in_import_setup_first">Set up Sukrara first: it imports history only for your own glucose.</string>
@@ -434,40 +516,40 @@
     <!-- The pump's own history an import brought; %1$s: the list of the six counts below that aren't 0 -->
     <string name="in_import_pump">From the pump: %1$s</string>
     <plurals name="in_import_pump_doses">
-        <item quantity="one">%d automatic dose</item>
-        <item quantity="other">%d automatic doses</item>
+        <item quantity="one">%s automatic dose</item>
+        <item quantity="other">%s automatic doses</item>
     </plurals>
     <plurals name="in_import_pump_basal">
-        <item quantity="one">%d basal rate</item>
-        <item quantity="other">%d basal rates</item>
+        <item quantity="one">%s basal rate</item>
+        <item quantity="other">%s basal rates</item>
     </plurals>
     <plurals name="in_import_pump_parts">
-        <item quantity="one">%d set or reservoir change</item>
-        <item quantity="other">%d set and reservoir changes</item>
+        <item quantity="one">%s set or reservoir change</item>
+        <item quantity="other">%s set and reservoir changes</item>
     </plurals>
     <plurals name="in_import_pump_modes">
-        <item quantity="one">%d suspension or mode</item>
-        <item quantity="other">%d suspensions and modes</item>
+        <item quantity="one">%s suspension or mode</item>
+        <item quantity="other">%s suspensions and modes</item>
     </plurals>
     <plurals name="in_import_pump_alarms">
-        <item quantity="one">%d alarm</item>
-        <item quantity="other">%d alarms</item>
+        <item quantity="one">%s alarm</item>
+        <item quantity="other">%s alarms</item>
     </plurals>
     <plurals name="in_import_pump_iob">
-        <item quantity="one">active insulin %d time</item>
-        <item quantity="other">active insulin %d times</item>
+        <item quantity="one">active insulin %s time</item>
+        <item quantity="other">active insulin %s times</item>
     </plurals>
     <!-- Under what came in: what the service's history doesn't have, so it can't come back -->
     <string name="in_import_carelink_missing">CareLink\'s history has no active insulin, and automatic insulin only as a total per day. Both come live, while you\'re signed in to CareLink.</string>
     <string name="in_import_carelink_missing_iob">CareLink\'s history has no active insulin: it comes live, while you\'re signed in to CareLink.</string>
     <string name="in_import_tandem_missing_iob">Tandem Source\'s history has no active insulin.</string>
     <plurals name="in_import_pump_events">
-        <item quantity="one">%d other pump row left out (programmed basal, glucose alerts, sensor errors)</item>
-        <item quantity="other">%d other pump rows left out (programmed basal, glucose alerts, sensor errors)</item>
+        <item quantity="one">%s other pump row left out (programmed basal, glucose alerts, sensor errors)</item>
+        <item quantity="other">%s other pump rows left out (programmed basal, glucose alerts, sensor errors)</item>
     </plurals>
     <plurals name="in_import_pump_off">
-        <item quantity="one">Boluses and meals from the pump are off: %d left out</item>
-        <item quantity="other">Boluses and meals from the pump are off: %d left out</item>
+        <item quantity="one">Boluses and meals from the pump are off: %s left out</item>
+        <item quantity="other">Boluses and meals from the pump are off: %s left out</item>
     </plurals>
     <string name="in_import_cancel">Cancel</string>
     <string name="in_import_file">Choose a file</string>
@@ -491,33 +573,33 @@
     <string name="in_import_ok">OK</string>
     <string name="in_import_added">Added %1$s and %2$s</string>
     <plurals name="in_import_readings">
-        <item quantity="one">%d reading</item>
-        <item quantity="other">%d readings</item>
+        <item quantity="one">%s reading</item>
+        <item quantity="other">%s readings</item>
     </plurals>
     <plurals name="in_import_entries">
-        <item quantity="one">%d treatment</item>
-        <item quantity="other">%d treatments</item>
+        <item quantity="one">%s treatment</item>
+        <item quantity="other">%s treatments</item>
     </plurals>
     <plurals name="in_import_already">
-        <item quantity="one">%d was already here</item>
-        <item quantity="other">%d were already here</item>
+        <item quantity="one">%s was already here</item>
+        <item quantity="other">%s were already here</item>
     </plurals>
     <!-- Stored readings and entries a pump's report put right: an earlier import had them at another time, or twice -->
     <plurals name="in_import_corrected">
-        <item quantity="one">%d corrected: at the wrong time, or twice</item>
-        <item quantity="other">%d corrected: at the wrong time, or twice</item>
+        <item quantity="one">%s corrected: at the wrong time, or twice</item>
+        <item quantity="other">%s corrected: at the wrong time, or twice</item>
     </plurals>
     <plurals name="in_import_no_clock">
-        <item quantity="one">%d left out: Sukrara can\'t tell the pump\'s clock yet, and guessing could show it twice. Import again in a few hours.</item>
-        <item quantity="other">%d left out: Sukrara can\'t tell the pump\'s clock yet, and guessing could show them twice. Import again in a few hours.</item>
+        <item quantity="one">%s left out: Sukrara can\'t tell the pump\'s clock yet, and guessing could show it twice. Import again in a few hours.</item>
+        <item quantity="other">%s left out: Sukrara can\'t tell the pump\'s clock yet, and guessing could show them twice. Import again in a few hours.</item>
     </plurals>
     <plurals name="in_import_too_new">
-        <item quantity="one">%d from the last 15 minutes or later left out</item>
-        <item quantity="other">%d from the last 15 minutes or later left out</item>
+        <item quantity="one">%s from the last 15 minutes or later left out</item>
+        <item quantity="other">%s from the last 15 minutes or later left out</item>
     </plurals>
     <plurals name="in_import_skipped">
-        <item quantity="one">%d row Sukrara doesn\'t keep left out (finger-sticks, ketones)</item>
-        <item quantity="other">%d rows Sukrara doesn\'t keep left out (finger-sticks, ketones)</item>
+        <item quantity="one">%s row Sukrara doesn\'t keep left out (finger-sticks, ketones)</item>
+        <item quantity="other">%s rows Sukrara doesn\'t keep left out (finger-sticks, ketones)</item>
     </plurals>
     <string name="in_import_err_not_glucose">This isn\'t a glucose file. Choose a Sukrara export, LibreView\'s Download glucose data file or CareLink\'s Data export (CSV).</string>
     <string name="in_import_err_dates">Sukrara can\'t read the dates in this file (the first one it couldn\'t read: “%1$s”), so nothing was added. Download the file again from LibreView and choose it here as it is: opening and saving it in a spreadsheet app can change its dates. Or choose a Sukrara export of the earlier app. If it still fails, tap Report the problem so Sukrara learns this date layout.</string>

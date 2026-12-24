@@ -50,6 +50,13 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
   de informes de CareLink con el inicio de sesión de CareLink que ya tienes (tu id de paciente, los días pedidos, la
   hora de tu móvil) y lee la exportación que hace de la misma forma; solo se guarda hasta dónde llegó la importación
   (los días hechos, los recuentos) hasta que termina.
+- **La glucosa de Health Connect** (Importar historial › Health Connect), solo después de que lo permitas allí: Sukrara
+  mira qué apps guardaron glucosa, cuántas lecturas y desde cuándo, y guarda las lecturas de las apps que elijas, con su
+  hora. Después vuelve a mirar cuando abres Sukrara, por si te faltan lecturas. No lee nada más de allí. Las lecturas se
+  quedan en tu móvil como el resto de tu historial y solo llegan a las personas con las que compartes. Desactiva una app en
+  esa página, o quita el permiso en Health Connect, y deja de hacerlo; lo que entró se queda hasta que lo elimines, también en esa
+  página y todo a la vez, con *Eliminar lo que vino de Health Connect*. La versión de Google Play solo
+  lee lo que guardó allí la propia Sukrara.
 - **Un registro de diagnóstico** de lo que ha hecho Sukrara (llegó una lectura, sonó una alerta), nunca qué decía una
   lectura. No sale del móvil salvo que lo envíes en un informe.
 - **Un informe que estás escribiendo** y las imágenes que le has añadido, ya tapadas, hasta que lo envíes y toques *Listo*
@@ -79,7 +86,7 @@ almacenamiento* en los ajustes de Android para Sukrara, lo borra todo.
 | **Tandem Source** (Importar historial) | Inicias sesión en la propia página de Tandem: Sukrara nunca ve tu contraseña ni guarda la sesión. Descarga una vez el registro de tu bomba y no sube nada. | Tandem (tandemdiabetes.com) |
 | **Nightscout como fuente** (configuración inicial o Ajustes › Fuente, en el móvil o el Mac) | Tu token de acceso (que se cambia por un inicio de sesión de corta duración) o tu API secret (enviado solo como su hash SHA-1), guardado cifrado en el dispositivo; Sukrara lee la glucosa y los tratamientos del sitio y, con *Tratamientos en ambos sentidos*, escribe la insulina, los hidratos y las notas que registras aquí con un nombre de dispositivo aleatorio. Solo a una dirección `https://`. Nada de lo que vino del sitio se vuelve a subir a él. | Tu propio sitio de Nightscout (o el de la persona) |
 | **Subida a Nightscout** (Compartir con apps › Nightscout) | Lecturas de glucosa, insulina, hidratos, notas, cambios de sensor (con el número del sensor), el nivel de batería del móvil y si se está cargando, y un nombre de dispositivo aleatorio. Solo a una dirección `https://`. | Tu propio sitio de Nightscout |
-| **Health Connect** (Compartir con apps › Health Connect) | Tus lecturas de glucosa (solo escritura; Sukrara no lee nada de Health Connect). Si lo desactivas, se quedan en Health Connect; bórralas allí. | Health Connect, en tu móvil |
+| **Health Connect** (Compartir con apps › Health Connect) | Tus lecturas de glucosa. Si lo desactivas, se quedan en Health Connect; bórralas allí. | Health Connect, en tu móvil |
 | **Sukrara en tu reloj Garmin** (Compartir con apps › Garmin, activado siempre que Garmin Connect está instalado) | A cada app de Sukrara en tu reloj (las esferas, la app del reloj, el campo de datos), solo lo que muestra: cada lectura y las horas recientes (hasta 24), el estado de tus alertas y la que suena ahora, tus tratamientos (hasta 24 horas) y cantidades habituales, el tiempo en rango y los números del informe de glucosa, las fechas del sensor y los ajustes de visualización; a la app del reloj, además, una clave que firma lo que devuelve. Cada app pide también lo mismo a este móvil (127.0.0.1:17582), que solo se abre mientras se sabe que un reloj tiene una app de Sukrara: entonces cualquier app de este móvil también puede leerlo, y otras esferas de tu reloj pueden leer la parte de las esferas del mismo modo (solo lectura). De vuelta desde la app del reloj, a través de Garmin Connect en este móvil a Sukrara en él (127.0.0.1): los tratamientos que registras y los silencios que pones ahí, cada uno firmado, para que ninguna otra app pueda añadirlos. El campo de datos guarda tu glucosa en la actividad (activado por defecto, un ajuste del campo lo desactiva); tu reloj la sincroniza con tu cuenta de Garmin junto con el resto de la actividad. El interruptor *Enviar a Sukrara en tu reloj* lo desactiva todo. | Tu reloj Garmin, a través de Garmin Connect en este móvil; la glucosa de una actividad, con la actividad, a tu cuenta de Garmin |
 | **Apps de este móvil** (Compartir con apps: avisos a apps, servidor xDrip+, API de Nightscout) | Cada lectura nueva (y el número del sensor) a las apps que elijas, una a una. Mientras está activado, el servidor xDrip+ deja que cualquier app de este móvil lea las últimas 24 horas de glucosa; la API de Nightscout (lecturas y tratamientos) necesita su secreto, y *También en este Wi-Fi* la sirve sin cifrar a los dispositivos de tu red de casa. Con Juggluco como fuente, Sukrara lo lee en el propio móvil. | Apps de este móvil; dispositivos de tu Wi-Fi si lo permites |
 | **Fin del sensor en tu calendario** (Ajustes › Fin del sensor) | Un evento cuando termina el sensor, con su número. Por defecto, en el calendario propio de Sukrara en el móvil; si eliges el calendario de una de tus cuentas, esa cuenta lo sincroniza. | Tu calendario |
@@ -159,7 +166,8 @@ del campo lo desactiva).
 ## Cuánto dura cada cosa y cómo borrarla
 
 - **En tu móvil o Mac:** lecturas sin límite de tiempo, tratamientos hasta que los borres. Si borras un tratamiento,
-  también se borra para tus seguidores y en LibreView, Tidepool y Nightscout. Desinstala la app para borrarlo todo,
+  también se borra para tus seguidores y en LibreView, Tidepool y Nightscout. Si eliminas lo que vino de
+  Health Connect, los dispositivos de tus seguidores conservan las lecturas que ya habían recibido. Desinstala la app para borrarlo todo,
   claves incluidas. *Dejar de seguir*, en el dispositivo de un seguidor, borra de ese dispositivo lo que ha recibido de
   ti.
 - **En los relays:** cada mensaje lleva una caducidad, tras la cual los relays lo borran: las lecturas en directo y las

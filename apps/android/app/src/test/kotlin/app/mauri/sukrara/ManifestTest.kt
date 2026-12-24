@@ -303,6 +303,16 @@ class ManifestTest {
         assertEquals(listOf("android.intent.action.MY_PACKAGE_REPLACED"), actions)
     }
 
+    /** One new health data type at a time (docs/57 Q1): Google Play's build reads back only what Sukrara itself saved. */
+    @Test
+    fun `only the GitHub build may read other apps' glucose from Health Connect`() {
+        for (p in listOf("android.permission.health.READ_BLOOD_GLUCOSE", "android.permission.health.READ_HEALTH_DATA_HISTORY")) {
+            assertTrue(p, p in elements("uses-permission").map { it.attr("name") })
+            assertFalse(p, p in play.names("uses-permission"))
+        }
+        assertTrue("android.permission.health.WRITE_BLOOD_GLUCOSE" in play.names("uses-permission"))
+    }
+
     @Test
     fun `the queries are exactly allow-json's`() {
         val queries =

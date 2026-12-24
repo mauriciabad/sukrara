@@ -111,6 +111,7 @@ import app.mauri.sukrara.integrations.export.ExportPage
 import app.mauri.sukrara.integrations.export.ExportPeriod
 import app.mauri.sukrara.integrations.garmin.GarminApp
 import app.mauri.sukrara.integrations.garmin.GarminPage
+import app.mauri.sukrara.integrations.healthconnect.HealthConnectImportPage
 import app.mauri.sukrara.integrations.healthconnect.HealthConnectPage
 import app.mauri.sukrara.integrations.history.ImportPage
 import app.mauri.sukrara.integrations.libreview.LibreViewPage
@@ -276,6 +277,10 @@ data object XdripRoute : AppRoute
 /** Settings › Share with apps › Health Connect (also what Health Connect opens as the privacy rationale). */
 @Serializable
 data object HealthConnectRoute : AppRoute
+
+/** Import history › Health Connect (docs/57; also from Share with apps › Health Connect). */
+@Serializable
+data object HealthConnectImportRoute : AppRoute
 
 /** One settings page ([SettingsRoute]) on the back stack: [page] names it, [kind] is an alert kind page's contract id. */
 @Serializable
@@ -1179,6 +1184,7 @@ fun SukraraNavigation(
                                     openTidepool = { backStack.push(TidepoolRoute) },
                                     // the MiniMed source's own CareLink page: its *Sign in again* (Back returns here)
                                     openCareLinkSource = { backStack.push(CareLinkKey) },
+                                    openHealthConnect = { backStack.push(HealthConnectImportRoute) },
                                     libreViewPage = key == ImportLibreViewRoute,
                                 )
                             }
@@ -1245,7 +1251,16 @@ fun SukraraNavigation(
                     }
                     entry<HealthConnectRoute> {
                         SettingsPage(stringResource(IntegrationsR.string.in_hc_title), { backStack.pop(HealthConnectRoute) }) {
-                            HealthConnectPage(viewModel(factory = graph.integrations.healthConnectViewModels), graph.clock::now)
+                            HealthConnectPage(
+                                viewModel(factory = graph.integrations.healthConnectViewModels),
+                                graph.clock::now,
+                                openImport = { backStack.push(HealthConnectImportRoute) },
+                            )
+                        }
+                    }
+                    entry<HealthConnectImportRoute> {
+                        SettingsPage(stringResource(IntegrationsR.string.in_hcim_title), { backStack.pop(HealthConnectImportRoute) }) {
+                            HealthConnectImportPage(viewModel(factory = graph.integrations.healthImportViewModels))
                         }
                     }
                     entry<MedtrumRoute> {

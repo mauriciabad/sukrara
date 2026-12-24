@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.data.carelink.CareLinkParse
@@ -74,6 +75,11 @@ import app.mauri.sukrara.designsystem.rows.SettingsIntro
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.integrations.R
+import app.mauri.sukrara.integrations.healthconnect.HcAccess
+import app.mauri.sukrara.integrations.healthconnect.HcImportRow
+import app.mauri.sukrara.integrations.healthconnect.HealthConnectImport
+import app.mauri.sukrara.integrations.healthconnect.healthImportSummary
+import app.mauri.sukrara.integrations.healthconnect.number
 import app.mauri.sukrara.integrations.ui.dayWithYear
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.widget.dialog.SettingsDialog
@@ -85,6 +91,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
@@ -120,6 +127,8 @@ data class ImportUi(
     val last: LastImport? = null,
     /** Tandem Source's row (docs/54 I6): its account's region as last chosen, else the phone's country's; null: no row. */
     val tandem: TandemRegion? = null,
+    /** Health Connect's row (docs/57): what it allows and the apps on; null: not wired (tests of other rows). */
+    val health: HcImportRow? = null,
 ) {
     val running: Boolean get() = state is ImportState.Running
 }
@@ -139,6 +148,8 @@ class ImportActions(
     val openCareLink: () -> Unit = {},
     /** The system picker, several files at once. */
     val chooseFile: () -> Unit = {},
+    /** Import history › Health Connect: what is allowed, its apps, *Import*. */
+    val openHealthConnect: () -> Unit = {},
     /** Tandem's sign-in page in Sukrara for the account in [TandemRegion] (after the row's note); the download follows. */
     val signInTandem: (TandemRegion) -> Unit = {},
     val stop: () -> Unit = {},
@@ -167,6 +178,8 @@ class ImportViewModel(
     private val tandem: TandemSource? = null,
     /** The phone's country: the Tandem account's region until the person picks one. */
     country: String = Locale.getDefault().country,
+    /** Health Connect on this phone (docs/57); null: no row (tests). */
+    private val healthConnect: HealthConnectImport? = null,
 ) : ViewModel() {
     /** The region of the last Tandem sign-in started (this page's life), else the phone's country's. */
     private val tandemRegion = MutableStateFlow(TandemRegion.of(country))
@@ -197,7 +210,19 @@ class ImportViewModel(
                 last,
             )
         }.combine(tandemRegion) { ui, region -> ui.copy(tandem = region.takeIf { tandem != null }) }
+            .combine(healthRow()) { ui, health -> ui.copy(health = health) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private fun healthRow(): Flow<HcImportRow?> {
+        val health = healthConnect ?: return flowOf(null)
+        health.recheck()
+        return combine(health.permissions.filterNotNull(), health.choice) { p, choice -> HcImportRow.of(p, health.otherApps, choice) }
+    }
+
+    /** The page is in front again: Health Connect's permissions may have changed. */
+    fun recheck() {
+        healthConnect?.recheck()
+    }
 
     /** A file opened with Sukrara that this page hasn't taken yet. */
     val opened: StateFlow<Uri?> = openedFile.asStateFlow()
@@ -303,6 +328,8 @@ fun ImportPage(
     modifier: Modifier = Modifier,
     /** Settings › Source › MiniMed › CareLink (its *Sign in again*). */
     openCareLinkSource: () -> Unit = {},
+    /** Import history › Health Connect. */
+    openHealthConnect: () -> Unit = {},
     /** Opens LibreView's page in Sukrara at once (home's and setup's *Bring back 90 days from LibreView*, #299). */
     libreViewPage: Boolean = false,
 ) {
@@ -310,6 +337,10 @@ fun ImportPage(
     val openedFile by viewModel.opened.collectAsStateWithLifecycle()
     val refusal by viewModel.refusal.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    LifecycleResumeEffect(viewModel) {
+        viewModel.recheck()
+        onPauseOrDispose {}
+    }
     // a CSV opened with Sukrara (Chrome's Open, Files' Open with): imported at once, or why not, once the page's state is read
     LaunchedEffect(openedFile, ui != null) {
         if (openedFile != null && ui != null) viewModel.takeOpened(context)
@@ -360,6 +391,7 @@ fun ImportPage(
                 openLibreViewBrowser = { open(context, LibreViewWeb.SITE) },
                 openCareLink = { open(context, careLinkSite(Locale.getDefault().country)) },
                 chooseFile = { picker.open(context, FILE_TYPES) },
+                openHealthConnect = openHealthConnect,
                 signInTandem = { region -> viewModel.beginTandem(region)?.let(tandemPage::launch) },
                 stop = viewModel::stop,
                 dismiss = viewModel::dismiss,
@@ -470,7 +502,7 @@ fun ImportContent(
         SettingsGroup { CardRow { RefusalCard(OpenedFile.Refusal.Busy, dismissRefusal) } }
     }
     Reveal(ui.state !is ImportState.Idle) {
-        SettingsGroup { CardRow { ImportStatus(ui, actions, openTandem = { tandem = true }) } }
+        SettingsGroup { CardRow { ImportStatus(ui.state, actions, openTandem = { tandem = true }) } }
     }
     // once its card is put away (or the app restarted), the last import's outcome stays here
     val last = ui.last
@@ -478,9 +510,21 @@ fun ImportContent(
         if (last != null) SettingsGroup(title = stringResource(R.string.in_import_last)) { CardRow { LastImportLines(last) } }
     }
     // one import at a time: its card is right above
+    val needsEnd = greyedUnless(!ui.running, stringResource(R.string.in_import_needs_end))
+    ui.health?.let { health ->
+        SettingsGroup(title = stringResource(R.string.in_hcim_group), greyedAbove = needsEnd) {
+            NavigationRow(
+                stringResource(R.string.in_hc_title),
+                actions.openHealthConnect,
+                summary = healthImportSummary(health.copy(unfinished = health.unfinished && !ui.running)),
+                greyed = greyedUnless(health.access != HcAccess.Unavailable, stringResource(R.string.in_hc_unavailable_short)),
+                leading = { ServiceIcon(Service.HealthConnect) },
+            )
+        }
+    }
     SettingsGroup(
         title = stringResource(R.string.in_import_accounts_group),
-        greyedAbove = greyedUnless(!ui.running, stringResource(R.string.in_import_needs_end)),
+        greyedAbove = needsEnd,
     ) {
         if (ui.tidepoolSignedIn) {
             ActionRow(
@@ -559,7 +603,7 @@ fun ImportContent(
     }
     SettingsGroup(
         title = stringResource(R.string.in_apps_files_group),
-        greyedAbove = greyedUnless(!ui.running, stringResource(R.string.in_import_needs_end)),
+        greyedAbove = needsEnd,
     ) {
         ActionRow(
             stringResource(R.string.in_import_file),
@@ -669,13 +713,12 @@ private fun TandemNote(
 
 /** The running import (progress, what it added so far, *Stop*) or how it ended (*OK*). */
 @Composable
-private fun ImportStatus(
-    ui: ImportUi,
+internal fun ImportStatus(
+    state: ImportState,
     actions: ImportActions,
     openTandem: () -> Unit,
 ) {
     val haptics = rememberHaptics()
-    val state = ui.state
     LaunchedEffect(state is ImportState.Done, state is ImportState.Failed) {
         when (state) {
             is ImportState.Done -> {
@@ -697,16 +740,16 @@ private fun ImportStatus(
                     if (state.steps == 0) {
                         // how far back isn't known ahead (Tidepool): the day it got back to instead
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        state.reached?.let {
-                            Text(stringResource(R.string.in_import_reached, dayWithYear(it)), style = MaterialTheme.typography.bodyMedium)
-                        }
                     } else {
                         val target = state.step.toFloat() / state.steps
                         val progress by animateFloatAsState(target, Motion.defaultSpatial(LocalReducedMotion.current), label = "import")
                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                     }
+                    state.reached?.let {
+                        Text(stringResource(R.string.in_import_reached, dayWithYear(it)), style = MaterialTheme.typography.bodyMedium)
+                    }
                     state.online?.let { OnlineLines(it) }
-                    Text(addedText(state.tally, counting = true), style = MaterialTheme.typography.bodyMedium)
+                    Text(addedText(state.tally, state.source, counting = true), style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = actions.stop) { Text(stringResource(R.string.in_import_stop)) }
                 }
 
@@ -727,7 +770,7 @@ private fun ImportStatus(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    Text(addedText(state.tally), style = MaterialTheme.typography.bodyMedium)
+                    Text(addedText(state.tally, state.source), style = MaterialTheme.typography.bodyMedium)
                     Text(
                         stringResource(if (online != null) R.string.in_import_stopped_online else R.string.in_import_stopped_body),
                         style = MaterialTheme.typography.bodyMedium,
@@ -752,7 +795,7 @@ private fun ImportStatus(
                     state.online?.takeIf { it.days > 0 }?.let {
                         Text(stringResource(R.string.in_import_days, it.daysDone, it.days), style = MaterialTheme.typography.bodyMedium)
                     }
-                    if (state.tally.added > 0) Text(addedText(state.tally), style = MaterialTheme.typography.bodyMedium)
+                    if (state.tally.added > 0) Text(addedText(state.tally, state.source), style = MaterialTheme.typography.bodyMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val why = state.why
                         if (state.source == ImportSource.Tandem) {
@@ -861,7 +904,7 @@ private fun LastImportLines(last: LastImport) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TallyLines(last.tally, last.importSource.takeIf { last.outcome == LastImport.Outcome.Done })
+        TallyLines(last.tally, last.importSource, whole = last.outcome == LastImport.Outcome.Done)
     }
 }
 
@@ -913,25 +956,30 @@ private fun OnlineLines(o: OnlineProgress) {
 @Composable
 private fun TallyLines(
     t: ImportTally,
-    /** Whose history came in whole (what it lacks is said); null: it didn't. */
+    /** Whose history it is; null: an unknown one's. */
     source: ImportSource?,
     online: OnlineProgress? = null,
+    /** It came in whole: what it lacks is said. */
+    whole: Boolean = true,
 ) {
     val fmt = remember { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()) }
+    // Health Connect's come in later by themselves while an app other than Sukrara is on
+    val tooNew = if (t.later) R.plurals.in_hcim_too_new else R.plurals.in_import_too_new
     val lines =
         listOfNotNull(
             if (online?.none == true) stringResource(R.string.in_import_carelink_none) else null,
             online?.since?.let { stringResource(R.string.in_import_carelink_since, fmt.format(it)) },
-            addedText(t),
+            addedText(t, source),
             if (t.pump.any) pumpText(t.pump) else null,
-            if (online?.none == true) null else missingText(t.pump, source),
-            if (t.alreadyHere > 0) pluralStringResource(R.plurals.in_import_already, t.alreadyHere, t.alreadyHere) else null,
-            if (t.corrected > 0) pluralStringResource(R.plurals.in_import_corrected, t.corrected, t.corrected) else null,
-            if (t.noClock > 0) pluralStringResource(R.plurals.in_import_no_clock, t.noClock, t.noClock) else null,
-            if (t.tooNew > 0) pluralStringResource(R.plurals.in_import_too_new, t.tooNew, t.tooNew) else null,
-            if (t.skipped > 0) pluralStringResource(R.plurals.in_import_skipped, t.skipped, t.skipped) else null,
-            if (t.pumpOff > 0) pluralStringResource(R.plurals.in_import_pump_off, t.pumpOff, t.pumpOff) else null,
-            if (t.pumpEvents > 0) pluralStringResource(R.plurals.in_import_pump_events, t.pumpEvents, t.pumpEvents) else null,
+            if (online?.none == true || !whole) null else missingText(t.pump, source),
+            if (t.alreadyHere > 0) pluralStringResource(R.plurals.in_import_already, t.alreadyHere, number(t.alreadyHere)) else null,
+            if (t.spare > 0) pluralStringResource(R.plurals.in_hcim_spare, t.spare, number(t.spare)) else null,
+            if (t.corrected > 0) pluralStringResource(R.plurals.in_import_corrected, t.corrected, number(t.corrected)) else null,
+            if (t.noClock > 0) pluralStringResource(R.plurals.in_import_no_clock, t.noClock, number(t.noClock)) else null,
+            if (t.tooNew > 0) pluralStringResource(tooNew, t.tooNew, number(t.tooNew)) else null,
+            if (t.skipped > 0) pluralStringResource(R.plurals.in_import_skipped, t.skipped, number(t.skipped)) else null,
+            if (t.pumpOff > 0) pluralStringResource(R.plurals.in_import_pump_off, t.pumpOff, number(t.pumpOff)) else null,
+            if (t.pumpEvents > 0) pluralStringResource(R.plurals.in_import_pump_events, t.pumpEvents, number(t.pumpEvents)) else null,
         )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (line in lines) Text(line, style = MaterialTheme.typography.bodyMedium)
@@ -949,7 +997,7 @@ private fun pumpText(p: PumpTally): String {
             R.plurals.in_import_pump_modes to p.modes,
             R.plurals.in_import_pump_alarms to p.alarms,
             R.plurals.in_import_pump_iob to p.activeInsulin,
-        ).filter { it.second > 0 }.map { (words, n) -> pluralStringResource(words, n, n) }
+        ).filter { it.second > 0 }.map { (words, n) -> pluralStringResource(words, n, number(n)) }
     return stringResource(R.string.in_import_pump, ListFormatter.getInstance().format(parts))
 }
 
@@ -971,6 +1019,8 @@ private fun missingText(
 @Composable
 private fun addedText(
     t: ImportTally,
+    /** Health Connect has no treatments to count. */
+    source: ImportSource?,
     counting: Boolean = false,
 ): String {
     val reduced = LocalReducedMotion.current
@@ -986,10 +1036,12 @@ private fun addedText(
         } else {
             t.entries
         }
+    val read = pluralStringResource(R.plurals.in_import_readings, readings, number(readings))
+    if (source == ImportSource.HealthConnect) return stringResource(R.string.in_hcim_added, read)
     return stringResource(
         R.string.in_import_added,
-        pluralStringResource(R.plurals.in_import_readings, readings, readings),
-        pluralStringResource(R.plurals.in_import_entries, entries, entries),
+        read,
+        pluralStringResource(R.plurals.in_import_entries, entries, number(entries)),
     )
 }
 
@@ -1024,17 +1076,21 @@ private fun failureText(
         }
 
         ImportFailure.Refused -> {
-            stringResource(if (source == ImportSource.Tandem) R.string.in_import_err_tandem_refused else R.string.in_import_err_refused)
+            stringResource(
+                when (source) {
+                    ImportSource.Tandem -> R.string.in_import_err_tandem_refused
+                    ImportSource.HealthConnect -> R.string.in_hcim_err_refused
+                    else -> R.string.in_import_err_refused
+                },
+            )
         }
 
         ImportFailure.Unavailable -> {
             stringResource(
-                if (source ==
-                    ImportSource.Tandem
-                ) {
-                    R.string.in_import_err_tandem_unavailable
-                } else {
-                    R.string.in_import_err_unavailable
+                when (source) {
+                    ImportSource.Tandem -> R.string.in_import_err_tandem_unavailable
+                    ImportSource.HealthConnect -> R.string.in_hcim_err_unavailable
+                    else -> R.string.in_import_err_unavailable
                 },
             )
         }
@@ -1048,12 +1104,24 @@ private fun failureText(
         }
     }
 
+/** Whose import [this] is about, null when there is none. */
+internal val ImportState.origin: ImportSource?
+    get() =
+        when (this) {
+            is ImportState.Running -> source
+            is ImportState.Done -> source
+            is ImportState.Stopped -> source
+            is ImportState.Failed -> source
+            ImportState.Idle -> null
+        }
+
 private fun runningTitle(s: ImportSource): Int =
     when (s) {
         ImportSource.Tidepool -> R.string.in_import_running_tidepool
         ImportSource.LibreView -> R.string.in_import_running_libreview
         ImportSource.CareLink -> R.string.in_import_running_carelink
         ImportSource.Tandem -> R.string.in_import_running_tandem
+        ImportSource.HealthConnect -> R.string.in_hcim_running
         ImportSource.File -> R.string.in_import_running_file
     }
 
@@ -1063,6 +1131,7 @@ private fun doneTitle(s: ImportSource): Int =
         ImportSource.LibreView -> R.string.in_import_done_libreview
         ImportSource.CareLink -> R.string.in_import_done_carelink
         ImportSource.Tandem -> R.string.in_import_done_tandem
+        ImportSource.HealthConnect -> R.string.in_hcim_done
         ImportSource.File -> R.string.in_import_done_file
     }
 

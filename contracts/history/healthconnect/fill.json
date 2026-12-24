@@ -1,0 +1,23 @@
+{
+ "_about": "When Sukrara comes to the front: which span of Health Connect it reads by itself, [from, until] in seconds, null = nothing. 'last' = the last look that ended (an import or a fill; null = none did), 'held' = where it had to stop because the source was quiet (its last reading; null = it didn't), 'newest_live' = the newest reading that isn't imported, 'apps' = the apps turned on. Written by generate.py.",
+ "rules": {"again_s": 900, "look_back_s": 604800, "overlap_s": 86400, "newest_age_s": 900},
+ "cases": [
+  {"name": "opened an hour after the last look: the last week, up to 15 minutes ago", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 8636400, "held": null, "newest_live": 8639940, "expect": [8035200, 8639100]},
+  {"name": "opened again 14 minutes later: not yet", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 8639160, "held": null, "newest_live": 8639940, "expect": null},
+  {"name": "15 minutes later", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 8639100, "held": null, "newest_live": 8639940, "expect": [8035200, 8639100]},
+  {"name": "not opened for a month: from a day before the last look", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 6048000, "held": null, "newest_live": 8639940, "expect": [5961600, 8639100]},
+  {"name": "the source has been quiet for 2 hours: never newer than its last reading, so No data still counts from it", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 8636400, "held": null, "newest_live": 8632800, "expect": [8035200, 8632800]},
+  {"name": "quiet for 10 days: the last week has nothing older than its last reading", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 8636400, "held": null, "newest_live": 7776000, "expect": null},
+  {"name": "it reads again after 10 days: from where the last look had to stop", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 8636400, "held": 7776000, "newest_live": 8639940, "expect": [7776000, 8639100]},
+  {"name": "it stopped an hour ago: the last week, as always", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 8636400, "held": 8636400, "newest_live": 8639940, "expect": [8035200, 8639100]},
+  {"name": "the source never gave a reading: nothing by itself", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 8636400, "held": null, "newest_live": null, "expect": null},
+  {"name": "nothing imported yet, so no app is on: only the person starts it", "now": 8640000, "own_glucose": true, "read": true, "apps": [], "importing": false, "last": null, "held": null, "newest_live": 8639940, "expect": null},
+  {"name": "the import was stopped or cut off, so no look ever ended: the last week all the same, the app is on", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": null, "held": null, "newest_live": 8639940, "expect": [8035200, 8639100]},
+  {"name": "every app turned off", "now": 8640000, "own_glucose": true, "read": true, "apps": [], "importing": false, "last": 8636400, "held": null, "newest_live": 8639940, "expect": null},
+  {"name": "only Sukrara's own records: what it wrote it has", "now": 8640000, "own_glucose": true, "read": true, "apps": ["app.mauri.sukrara"], "importing": false, "last": 8636400, "held": null, "newest_live": 8639940, "expect": null},
+  {"name": "reading taken away in Health Connect", "now": 8640000, "own_glucose": true, "read": false, "apps": ["com.dexcom.g7"], "importing": false, "last": 8636400, "held": null, "newest_live": 8639940, "expect": null},
+  {"name": "this phone shows someone else's glucose", "now": 8640000, "own_glucose": false, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 8636400, "held": null, "newest_live": 8639940, "expect": null},
+  {"name": "another import runs", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": true, "last": 8636400, "held": null, "newest_live": 8639940, "expect": null},
+  {"name": "the phone's clock went back: not before the last look again", "now": 8640000, "own_glucose": true, "read": true, "apps": ["com.dexcom.g7"], "importing": false, "last": 8645000, "held": null, "newest_live": 8639940, "expect": null}
+ ]
+}

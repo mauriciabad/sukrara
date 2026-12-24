@@ -383,6 +383,10 @@ _Avoid_: archive, past data · archivo
 To add history from a file or from another service.
 _Avoid_: **bring back your history**, backfill, restore · **recuperar tu historial**, restaurar
 
+**Health Connect** · Health Connect (Android in Spanish calls it *Salud conectada*):
+Where health apps on an Android phone keep and share what they measured.
+_Avoid_: Google Fit (another app)
+
 **Export** · Exportar:
 To save history or settings as a file.
 
