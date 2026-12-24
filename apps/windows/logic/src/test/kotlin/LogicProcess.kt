@@ -105,8 +105,10 @@ class LogicProcess(
 
     fun ms(g: Got) = (g.at - began) / 1_000_000
 
-    /** What it takes of the machine's memory, in words. */
-    fun memory(): String {
+    /** What it takes of the machine's memory and has taken of its processor, in words. */
+    fun memory(): String = "${resident()}; ${process.info().totalCpuDuration().map { it.toMillis() }.orElse(-1)} ms of processor in ${(System.nanoTime() - began) / 1_000_000_000} s"
+
+    private fun resident(): String {
         val pid = process.pid()
         if (File("/proc/$pid/status").exists()) {
             return File("/proc/$pid/status").readLines().filter { it.startsWith("VmRSS") || it.startsWith("RssAnon") }.joinToString { it.replace(Regex("\\s+"), " ") }

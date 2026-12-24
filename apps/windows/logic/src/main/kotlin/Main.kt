@@ -126,5 +126,5 @@ private suspend fun begin(
     readings.first { step("readings") }
     states.follow(logic.scope)
     logic.follow()
-    logic.scope.launch { readings.follow(logic.hub.state.map { it.recent }, logic.trends) }
+    logic.scope.launch { readings.follow(logic.hub.state.map { it.recent }, logic.trends, logic.data.historyBroughtBack) }
 }

@@ -11,6 +11,7 @@ import app.mauri.sukrara.monitor.hub.GlucoseHistory
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -81,13 +82,17 @@ class ReadingsOut(
         rows.chunked(LINE).forEach { send(Readings(history, it)) }
     }
 
-    /** [recent]: the hub's last day, with every reading that comes; [trends]: how their trend is worked out. */
+    /**
+     * [recent]: the hub's last day, with every reading that comes; [trends]: how their trend is worked out; [back]: rows of a damaged
+     * database came back, which may all be older than a day.
+     */
     suspend fun follow(
         recent: Flow<List<Reading>>,
         trends: Flow<TrendUse>,
+        back: Flow<Unit>,
     ) {
         older()
-        combine(recent, trends, ::Pair).collect { (live, how) ->
+        combine(recent, trends, back.onStart { emit(Unit) }) { live, how, _ -> live to how }.collect { (live, how) ->
             val here = live.mapTo(HashSet()) { it.t.epochSecond }
             val since = here.minOrNull() ?: Long.MIN_VALUE
             val gone = sent.keys.any { it > since && it !in here }
