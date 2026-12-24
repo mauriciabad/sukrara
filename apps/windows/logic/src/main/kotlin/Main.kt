@@ -59,13 +59,14 @@ fun main(args: Array<String>) {
     val questions = Channel<Question>(Channel.UNLIMITED)
     logic.scope.launch {
         val world = told?.let { TestWorld(logic, it, File(dir, "test-world.json").takeIf { "disk" in args }, pipe::send) }
+        var states: States? = null
         try {
             if (world != null) {
                 logic.startTest()
                 world.open()
                 States(logic, pipe::send).once()
             } else {
-                begin(logic, pipe)
+                states = begin(logic, pipe)
             }
         } catch (e: Exception) {
             System.err.println("the start failed: ${e.javaClass.simpleName}")
@@ -77,7 +78,7 @@ fun main(args: Array<String>) {
             for (question in questions) world.answer(question)
         } else {
             launch { logic.loop.run() }
-            val answers = Answers(logic, pipe::send)
+            val answers = Answers(logic, pipe::send) { states?.now() }
             for (question in questions) answers.answer(question)
         }
     }
@@ -121,7 +122,7 @@ private fun end(
 private suspend fun begin(
     logic: Logic,
     pipe: Pipe,
-) {
+): States {
     var told = 0L
 
     fun step(what: String) {
@@ -136,9 +137,11 @@ private suspend fun begin(
     val states = States(logic, pipe::send)
     states.once()
     val readings = ReadingsOut(logic.readings, logic.rawReadings, logic.moment.clock, pipe::send)
-    logic.sentHistory = { readings.sentHistory.takeIf { logic.histories.value != null } }
+    logic.sentHistory = { if (logic.histories.value.let { it != null && it == logic.sentOf.value }) readings.sentHistory else -1 }
     readings.first { step("readings") }
+    logic.sentOf.value = logic.histories.value
     states.follow(logic.scope)
     logic.follow()
-    logic.scope.launch { readings.follow(logic.hub.state.map { it.recent }, logic.trends, logic.data.historyBroughtBack, logic.histories) }
+    logic.scope.launch { readings.follow(logic.hub.state.map { it.recent }, logic.trends, logic.data.historyBroughtBack, logic.histories, logic.sentOf) }
+    return states
 }

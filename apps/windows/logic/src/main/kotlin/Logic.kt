@@ -67,10 +67,18 @@ import java.io.File
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -84,7 +92,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 /** What one start of the process is given ([main]). */
@@ -99,7 +106,7 @@ class Setup(
 
 /** Everything behind the windows, wired as Android's `AppGraph` wires it: the stores, the sources, the hub and the alerts. */
 class Logic(
-    start: Setup,
+    private val start: Setup,
     private val send: (ToWindow) -> Unit,
     val moment: Moment = RealTime(),
 ) {
@@ -113,7 +120,17 @@ class Logic(
     /** The settings the window gave. */
     val given = WindowSettings()
     val data = DataModule(storage, BUILD, dispatchers, clock, Retention(), DesktopSecretBox(File(start.dir, "keys"), start.lock)) { true }
-    private val fence = data.typedStore("history", HistoryFence.serializer(), HistoryFence(), HistoryFence())
+
+    /** Whose history is here, and the others that are kept. */
+    val people =
+        HistoryIndex().let { none ->
+            Histories(
+                data.typedStore("histories", HistoryIndex.serializer(), none, none),
+                data.typedStore("histories-backup", HistoryIndex.serializer(), none, none),
+                storage,
+                moment.clock,
+            )
+        }
 
     val source =
         SourceStore(
@@ -121,7 +138,6 @@ class Logic(
             data.typedStore("source-backup", SourceRecord.serializer(), SourceRecord(), SourceRecord()),
         )
     val spec: Flow<SourceSpec?> = source.data.map { it.spec }.distinctUntilChanged()
-    private val sourceChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     val settings: FollowerSettingsBridge by lazy {
         FollowerSettingsBridge(
@@ -193,7 +209,8 @@ class Logic(
     private val lluConfig =
         object : LluSourceConfig {
             override val data = source.data.map { LluSourceSettings(it.libreLinkUpPatient) }.distinctUntilChanged()
-            override val person: Flow<Person?> = source.data.map { it.spec?.person }.distinctUntilChanged()
+            // of several people nobody is picked here, not the account's own either: the person says whom (docs/67 "The sources")
+            override val person: Flow<Person?> = flowOf(Person.Theirs)
 
             override suspend fun set(settings: LluSourceSettings) = source.update { it.copy(libreLinkUpPatient = settings.patient) }
         }
@@ -208,7 +225,8 @@ class Logic(
             dispatchers.io,
             combine(spec, source.data) { s, r -> r.lifeOf(SourceKind.LibreLinkUp, s) },
             log = { log("librelinkup", it) },
-            anotherPerson = { anotherPerson() },
+            // whom it reads changed, and their history isn't here yet: it is started again over it ([follow])
+            anotherPerson = { awaitCancellation() },
             wakes = wakes,
         )
     }
@@ -264,11 +282,14 @@ class Logic(
 
     val pumpArrowsNow: StateFlow<Boolean> by lazy { pumpArrows.stateIn(scope, SharingStarted.Eagerly, false) }
 
-    /** Whose readings are here, by a number; null while those of the person before are being deleted. */
+    /** Whose readings are here, by a number; null while another person's take their place. */
     val histories = MutableStateFlow<Int?>(0)
     private var history = 0
 
-    /** The number the window knows the readings by ([Readings.history]); null before the first, and while they are being deleted. */
+    /** Which of [histories] the window has the first line of. */
+    val sentOf = MutableStateFlow<Int?>(null)
+
+    /** The number the window knows the readings by ([Readings.history]); null before the first, -1 = it has none of those here. */
     var sentHistory: () -> Int? = { null }
 
     /** The loop that runs the rules by the time. */
@@ -333,7 +354,7 @@ class Logic(
     }
 
     init {
-        data.fence = { fence.data.first().at }
+        data.fence = { HistoryFence(people.now().current.fenceS).at }
         // a connection from before a sleep or another network looks open and never answers: the first call after it would time out
         network.watch { data.http.connectionPool.evictAll() }
     }
@@ -374,6 +395,7 @@ class Logic(
      */
     suspend fun start(step: (String) -> Unit) {
         step("files")
+        people.open()
         storage.step = { step("files") }
         data.ready()
         data.unlock()
@@ -400,24 +422,139 @@ class Logic(
         loop.look(force = true)
     }
 
-    /** The source, as it is now and as it changes. */
+    /** The source, as it is now and as it changes: the history of whom it reads opens before a reading of theirs can come. */
     fun follow() {
         scope.keep("source", vital = true) {
-            combine(spec, sourceChanges.onStart { emit(Unit) }) { s, _ -> s }.collectLatest { s -> s?.let { read(it) }?.let { attach(it) } }
+            combine(reading, asks) { r, n -> r to n }.distinctUntilChanged().collectLatest { (now, n) ->
+                val (spec, whom) = now
+                withContext(NonCancellable) { settle(spec, whom) }
+                settled.value = n
+                spec?.let { s -> read(s)?.let { attach(it, s.kind, whom) } }
+            }
+        }
+    }
+
+    /** Whom source [kind] reads by what is kept in [r]; null = nobody yet. */
+    private fun whomOf(
+        kind: SourceKind?,
+        r: SourceRecord,
+    ): Whom? =
+        when (kind) {
+            SourceKind.LibreLinkUp -> r.libreLinkUpPatient
+            SourceKind.Nightscout -> r.nightscoutUrl
+            SourceKind.DexcomShare -> r.dexcomShareAccount
+            else -> ""
+        }.ifEmpty { null }?.let { Whom(kind!!, it) }
+
+    private val reading: Flow<Pair<SourceSpec?, Whom?>> = source.data.map { it.spec to whomOf(it.spec?.kind, it) }.distinctUntilChanged()
+
+    /** The history before is being closed. */
+    @Volatile private var closing: Job? = null
+
+    /** Counts what was asked of the source, and what of it the loop ([follow]) has done. */
+    private val asks = MutableStateFlow(0)
+    private val settled = MutableStateFlow(0)
+
+    /** Runs [change], and waits until the source that reads by it does, over the history of whom it reads. */
+    private suspend fun asked(change: suspend () -> Unit) {
+        change()
+        val n = asks.updateAndGet { it + 1 }
+        withTimeout(ASKED_MS) { settled.first { it >= n } }
+        // the window has the first line of a new history before the answer
+        withTimeoutOrNull(SENT_MS) { sentOf.first { it == histories.value } }
+    }
+
+    /** The history of [whom] is the one here; nothing reads meanwhile. */
+    private suspend fun settle(
+        spec: SourceSpec?,
+        whom: Whom?,
+    ) {
+        if (spec == null) return
+        val named = whom?.copy(name = nameOf(whom))
+        when (val next = people.next(spec.kind, named)) {
+            Settle.Stay -> Unit
+            is Settle.Open -> open(next.to)
+        }
+        // whose readings are here now, in its own words: what it would delete for another is kept apart already
+        if (whom?.kind == SourceKind.LibreLinkUp) lluState.update { if (it.held == whom.id) it else it.copy(held = whom.id) }
+    }
+
+    private suspend fun nameOf(w: Whom): String? =
+        when (w.kind) {
+            SourceKind.LibreLinkUp -> lluState.data.first().let { s -> s.people.firstOrNull { it.id == w.id }?.name ?: s.name }
+            SourceKind.Nightscout -> w.id.substringAfter("://")
+            else -> null
+        }?.ifEmpty { null }
+
+    /**
+     * The history that [to] says is opened in the place of this one. What is known here of the one before goes first from every
+     * store and rule; a change that can't be ended once it is on the disk ends the process, whose next start opens the new one.
+     */
+    private suspend fun open(to: HistoryIndex) {
+        val before = people.now().now
+        val empty = readings.span().count == 0 && data.treatments.recent(Instant.EPOCH, 1).isEmpty() && data.pumpStore.attached().isEmpty()
+        histories.value = null
+        var changed = false
+        try {
+            pumpHub.another {
+                closing = data.anotherHistory {
+                    people.open(to)
+                    changed = true
+                }
+            }
+            source.update { it.anotherShown() }
+            alerts.reset()
+            hub.resetMonitoring()
+            shown()
+            if (empty) {
+                scope.launch {
+                    closing?.join()
+                    people.delete(before)
+                }
+            }
+        } catch (e: Exception) {
+            if (changed) start.restart("the history of another person didn't open: ${e.javaClass.simpleName}")
+            throw e
+        } finally {
+            histories.value = ++history
+        }
+        log("histories", "another person's history is open")
+    }
+
+    /** Until the hub shows nothing but what is in the history that is open now. */
+    private suspend fun shown() {
+        val now = clock.now()
+        val here = readings.range(now - Duration.ofDays(3), now + Duration.ofDays(1)).map { it.t to it.mgdl }
+        val all = here.toHashSet()
+        val newest = here.lastOrNull()?.takeIf { it.first > now - GlucoseHubImpl.WINDOW + Duration.ofHours(1) }
+        withTimeout(SHOWN_MS) {
+            hub.state.first { s ->
+                val shows = (s.recent + listOfNotNull(s.latest)).map { it.t to it.mgdl }
+                shows.all { it in all } && (newest == null || newest in shows)
+            }
         }
     }
 
     /** `--test`: the stores only; the messages are the world. */
     suspend fun startTest() {
+        people.open()
         data.ready()
         data.unlock()
         follower.engine.load()
     }
 
-    private suspend fun attach(s: ReadingSource) =
-        coroutineScope {
+    /** Reads [s] of [whom], whose history is here: what comes of anybody else (whom it reads has just changed) isn't stored. */
+    private suspend fun attach(
+        s: ReadingSource,
+        kind: SourceKind,
+        whom: Whom?,
+    ) = coroutineScope {
             (s as? PumpSourcing)?.let { p -> keep("source pump") { p.pumps.collectLatest { it?.let { pump -> pumpHub.attach(pump) } } } }
-            hub.attach(s)
+            hub.attach(
+                object : ReadingSource by s {
+                    override val readings = s.readings.filter { whomOf(kind, source.data.first()) == whom }
+                },
+            )
         }
 
     private suspend fun read(s: SourceSpec): ReadingSource? =
@@ -429,30 +566,44 @@ class Logic(
             else -> null
         }
 
-    /** Another source than the one read now, whose history [choose] would delete unless it is the same person's. */
-    suspend fun changes(next: SourceSpec) = source.data.first().spec.let { it != null && it != next }
-
-    /** Whose glucose and where from; another person's history goes first, asked about by the window that calls this. */
+    /**
+     * Whose glucose and where from. [same]: the person said that they are the one whose history is here (null = nobody was asked: they
+     * go where they were, or beside it). Nothing is deleted.
+     */
     suspend fun choose(
         next: SourceSpec,
-        same: Boolean,
-    ) {
-        if (!same && changes(next)) anotherPerson()
-        source.update { it.with(next, samePerson = same) }
-        sourceChanges.emit(Unit)
+        same: Boolean?,
+    ) = asked {
+        val before = source.data.first()
+        val fence = if (same == true && before.spec?.kind != next.kind) readings.latest().first()?.t?.epochSecond else null
+        people.update { i ->
+            val h = i.current
+            i.copy(said = SaidOf(next.kind.id, same)).with(if (fence != null) h.copy(fenceS = fence) else h)
+        }
+        // said of another's pump, it would put their insulin beside this glucose
+        source.update { r -> r.with(next, samePerson = same == true).let { if (same == true || before.spec == next) it else it.anotherShown() } }
     }
 
-    private suspend fun anotherPerson() {
-        histories.value = null
-        try {
-            data.readings.deleteAll()
-            data.treatments.deleteAll()
-            data.pumpStore.deleteAll()
-            alerts.reset()
-            hub.resetMonitoring()
-        } finally {
-            histories.value = ++history
+    /** LibreLinkUp reads [patient] from now on; [same] as in [choose]. */
+    suspend fun readPatient(
+        patient: String,
+        same: Boolean?,
+    ) {
+        if (source.data.first().spec?.kind != SourceKind.LibreLinkUp) return libreLinkUp.choose(patient)
+        asked {
+            if (source.data.first().libreLinkUpPatient != patient) people.update { it.copy(said = SaidOf(SourceKind.LibreLinkUp.id, same)) }
+            libreLinkUp.choose(patient)
         }
+    }
+
+    /** Deletes a history that isn't the one here, for good. */
+    suspend fun deleteKept(id: String): Boolean {
+        val gone = people.now().others.firstOrNull { it.id == id } ?: return false
+        closing?.join()
+        if (!people.delete(id)) return false
+        // the next account's person is no longer compared with them
+        lluState.update { s -> if (Whom(SourceKind.LibreLinkUp, s.held).key in gone.people) s.copy(held = "") else s }
+        return true
     }
 
     /** LibreLinkUp's account as it is now: what it gives puts it back, whatever a sign-in did meanwhile. */
@@ -460,17 +611,32 @@ class Logic(
         val secret = data.secureStore.read(LluAccount.NAME)
         val patient = source.data.first().libreLinkUpPatient
         val state = lluState.data.first()
+        val index = people.now()
         return {
             if (secret == null) data.secureStore.delete(LluAccount.NAME) else data.secureStore.write(LluAccount.NAME, secret)
             libreLinkUp.account.load()
             libreLinkUp.keepPerson()
             lluState.update { state }
-            source.update { it.copy(libreLinkUpPatient = patient) }
+            val here = people.now().current
+            val was = index.all.firstOrNull { it.id == here.id }
+            if (source.data.first().spec?.kind == SourceKind.LibreLinkUp && (here.id != index.now || here.people != was?.people)) {
+                // it had read somebody already: what was here before is here again, and what began with them goes
+                asked {
+                    people.update { it.copy(said = SaidOf(back = if (here.id == index.now) SaidOf.NEW else index.now)) }
+                    source.update { it.copy(libreLinkUpPatient = patient) }
+                }
+                if (was?.people.isNullOrEmpty()) scope.launch { deleteKept(here.id) }
+            } else {
+                source.update { it.copy(libreLinkUpPatient = patient) }
+            }
             libreLinkUp.kick()
         }
     }
 
     companion object {
+        private const val ASKED_MS = 20_000L
+        private const val SENT_MS = 5_000L
+        private const val SHOWN_MS = 10_000L
         const val BUILD = "0.1.0"
 
         /** The sources the window can choose now; the others come with their sign-ins (part 2). */

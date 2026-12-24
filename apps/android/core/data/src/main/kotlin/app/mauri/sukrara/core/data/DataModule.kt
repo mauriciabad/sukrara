@@ -45,6 +45,7 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -402,6 +403,32 @@ class DataModule(
         }
     }
 
+    /**
+     * Another history from here on, where [place] keeps several apart: [change] makes it name the other's files. The one before is
+     * closed and stays as it is. No source runs meanwhile (the caller's part), and nothing of either is copied or deleted. Returns
+     * once the readers follow; what was open is closed behind them.
+     */
+    suspend fun anotherHistory(change: suspend () -> Unit): Job {
+        val h = checkNotNull(synchronized(this) { hub }) { "no hub" }
+        var open = emptyList<RoomDatabase>()
+        h.another {
+            change()
+            damagedHistory.leave()
+            damagedPump.leave()
+            open = listOfNotNull(history.another(), pumpHistory.another())
+        }
+        earlierClock.clear()
+        attempt("damaged history") { damagedHistory.goOn() }
+        attempt("damaged pump database") { damagedPump.goOn() }
+        attempt("history") { place.open(database) }
+        attempt("pump database") { place.open(pumpDatabase) }
+        return scope.keep("the history before") {
+            // once its last readers let go of it: closed under them, they would fail
+            delay(LET_GO_MS)
+            open.forEach { it.close() }
+        }
+    }
+
     private val broughtBack = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** The history got rows back from a damaged database ([DamagedDatabase]): who holds stored days reads them again. */
@@ -430,6 +457,8 @@ class DataModule(
     }
 
     private companion object {
+        const val LET_GO_MS = 3_000L
+
         /** What comes back from a damaged database: what the person has, then what sharing already handled. */
         val HISTORY_TABLES = listOf("readings", "treatments", "pen_ledger", "seen_wraps", "outbox", "rejects")
         val PUMP_TABLES =

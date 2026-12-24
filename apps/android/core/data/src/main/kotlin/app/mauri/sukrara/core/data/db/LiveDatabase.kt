@@ -61,6 +61,9 @@ class LiveDatabase<T : RoomDatabase>(
         generation.update { it + 1 }
     }
 
+    /** Another file has the name from here on: the readers follow. What was open until now, for the caller to close; null = nothing was. */
+    fun another(): T? = synchronized(this) { open.also { open = null } }.also { generation.update { it + 1 } }
+
     fun <D> dao(of: (T) -> D): LiveDao<D> =
         object : LiveDao<D> {
             override val now get() = of(this@LiveDatabase.now)

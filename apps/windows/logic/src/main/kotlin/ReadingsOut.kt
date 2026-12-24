@@ -12,6 +12,7 @@ import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
@@ -100,11 +101,11 @@ class ReadingsOut(
         trends: Flow<TrendUse>,
         back: Flow<Unit>,
         histories: Flow<Int?>,
+        sentOf: MutableStateFlow<Int?>,
     ) {
-        var sentOf: Int? = 0
         histories.collectLatest { whose ->
-            if (whose != sentOf && whose != null) first()
-            sentOf = whose
+            if (whose != null && whose != sentOf.value) first()
+            sentOf.value = whose
             if (whose != null) goOn(recent, trends, back)
         }
     }

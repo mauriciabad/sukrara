@@ -22,6 +22,8 @@ import java.util.TimeZone
 class Answers(
     private val logic: Logic,
     private val send: (ToWindow) -> Unit,
+    /** Sends what changed of the states: what a question did is told before its answer. */
+    private val tell: suspend () -> Unit = {},
 ) {
     /** The sign-in of each source that is on its way or was the last thing done to its account, and what puts the account back. */
     private class SigningIn(
@@ -50,7 +52,7 @@ class Answers(
         }
         // what the person does with the account next stands on the sign-in: there is no way back behind it
         if (m is Choose || m is Patient || m is SignOut || m is Retry) signingIn.values.removeAll { !it.job.isActive }
-        if (m is SignIn || m is Retry || m is Patient || m is Awake) logic.scope.launch { answered(m) } else answered(m)
+        if (m is SignIn || m is Retry || m is Awake || m is DeleteKept) logic.scope.launch { answered(m) } else answered(m)
     }
 
     private suspend fun answered(m: Question) {
@@ -64,6 +66,7 @@ class Answers(
                 logic.log("window", "${m.javaClass.simpleName} failed: ${e.javaClass.simpleName}")
                 "error"
             }
+        tell()
         send(if (refused == null) Ok(m.q) else Failed(m.q, refused))
     }
 
@@ -88,8 +91,8 @@ class Answers(
             is Retry -> return libreLinkUp(m.kind) { recheck().problem() }
 
             is Patient -> {
-                val id = m.id ?: return "unknown"
-                return libreLinkUp(m.kind) { choose(id).let { null } }
+                val id = m.id ?: return libreLinkUp(m.kind) { keepPerson().let { null } }
+                return libreLinkUp(m.kind) { logic.readPatient(id, m.same).let { null } }
             }
 
             is SignOut -> return libreLinkUp(m.kind) { signOut().let { null } }
@@ -102,9 +105,10 @@ class Answers(
             is Choose -> {
                 val kind = SourceKind.entries.firstOrNull { it.id == m.kind && it in Logic.KINDS } ?: return "unknown"
                 val next = SourceSpec(Person.of(m.person) ?: return "unknown", kind)
-                if (m.same == null && logic.changes(next)) return "whose"
-                logic.choose(next, m.same == true)
+                logic.choose(next, m.same)
             }
+
+            is DeleteKept -> return if (logic.deleteKept(m.id)) null else "unknown"
 
             // the sources are asked first, then the rules look
             is Awake -> {

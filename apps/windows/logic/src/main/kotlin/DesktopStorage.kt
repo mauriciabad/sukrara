@@ -26,7 +26,7 @@ import kotlin.reflect.KClass
 
 /**
  * A desktop's storage for [app.mauri.sukrara.core.data.DataModule]: everything under [dir], with the SQLite that comes with
- * Room. A database found damaged at its opening is set aside there and then, and its rows come back behind the start; damage found
+ * Room, and the databases of the [history] that is open in a folder of its own ([Histories]). A database found damaged at its opening is set aside there and then, and its rows come back behind the start; damage found
  * later is noted beside it and ends the process ([restart]), because Windows doesn't move a file that is open: the next start sets
  * it aside, also when a look over the whole file doesn't show what a query ran into.
  */
@@ -42,10 +42,24 @@ class DesktopStorage(
     override val files get() = File(dir, "files")
     override val deviceFiles get() = files
 
-    override fun database(name: String) = File(dir, "databases/$name")
+    /** The history that is open: whose databases these are. */
+    @Volatile var history: String = FIRST
+
+    private fun folder(id: String) = File(dir, "histories/$id")
+
+    /** The ids of all there are. */
+    fun histories(): List<String> = File(dir, "histories").list().orEmpty().filter { folder(it).isDirectory }
+
+    /** False = something of it couldn't go (Windows: a file that is still open). */
+    fun delete(id: String): Boolean {
+        require(id.isNotEmpty() && id != history) { "the history that is open" }
+        return !folder(id).exists() || folder(id).deleteRecursively()
+    }
+
+    override fun database(name: String) = File(folder(history), name)
 
     /** A query found [name]'s file damaged ([restart]). */
-    private fun noted(name: String) = File(dir, "databases/damaged-$name")
+    private fun noted(name: String) = File(folder(history), "damaged-$name")
 
     override fun <T : RoomDatabase> builder(
         type: KClass<T>,
@@ -190,11 +204,12 @@ class DesktopStorage(
     /** Windows' performance counter goes on through sleep. */
     override fun elapsedMs() = System.nanoTime() / 1_000_000
 
-    private companion object {
-        const val ROWID = "salvage_rowid"
-        const val BATCH = 200
-        const val STEP = 32L
-        const val MOST_STEP = 1L shl 24
+    companion object {
+        const val FIRST = "1"
+        private const val ROWID = "salvage_rowid"
+        private const val BATCH = 200
+        private const val STEP = 32L
+        private const val MOST_STEP = 1L shl 24
     }
 }
 

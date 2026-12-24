@@ -10,9 +10,12 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** A LibreLinkUp of this machine: one person is shared, with a reading a minute of [mgdl]. The shapes are contracts/sources/librelinkup's. */
+/** A LibreLinkUp of this machine: one person is shared, or [two], with a reading a minute of [mgdl]. The shapes are contracts/sources/librelinkup's. */
 class FakeLibreLinkUp : AutoCloseable {
     @Volatile var mgdl = 120
+
+    /** Bea is shared too, at [BEAS]. */
+    @Volatile var two = false
 
     /** How long it takes to answer (ms). */
     @Volatile var slow = 0L
@@ -28,8 +31,8 @@ class FakeLibreLinkUp : AutoCloseable {
             val data =
                 when {
                     path == "/llu/auth/login" -> """{"user":{"id":"$ACCOUNT","firstName":"Alex","lastName":"Example","country":"DE"},"authTicket":$TICKET,"invitations":null}"""
-                    path == "/llu/connections" -> "[${connection()}]"
-                    path.endsWith("/graph") -> """{"connection":${connection()},"activeSensors":[],"graphData":[]}"""
+                    path == "/llu/connections" -> listOfNotNull(connection(PATIENT), connection(BEA).takeIf { two }).toString()
+                    path.endsWith("/graph") -> """{"connection":${connection(if (BEA in path) BEA else PATIENT)},"activeSensors":[],"graphData":[]}"""
                     else -> null
                 }
             val body = (data?.let { """{"status":0,"data":$it,"ticket":$TICKET}""" } ?: "{}").encodeToByteArray()
@@ -40,15 +43,15 @@ class FakeLibreLinkUp : AutoCloseable {
         server.start()
     }
 
-    private fun connection(): String {
+    private fun connection(patient: String): String {
         val now = System.currentTimeMillis() / 1000
         val at = now - now % 60
-        val v = mgdl
+        val v = if (patient == BEA) BEAS else mgdl
         val sensor = """{"deviceId":"","sn":"0D00SYN0A1","a":${now - 3 * 86_400},"w":60,"pt":4,"s":false,"lj":false}"""
         val glucose =
             """{"FactoryTimestamp":"${stamp(at)}","Timestamp":"${stamp(at)}","type":1,"ValueInMgPerDl":$v,"MeasurementColor":1,""" +
                 """"GlucoseUnits":1,"Value":$v,"isHigh":false,"isLow":false,"TrendArrow":3,"TrendMessage":null}"""
-        return """{"id":"c-1","patientId":"$PATIENT","country":"DE","status":2,"firstName":"Ana","lastName":"Example","targetLow":70,""" +
+        return """{"id":"c-1","patientId":"$patient","country":"DE","status":2,"firstName":"${if (patient == BEA) "Bea" else "Ana"}","lastName":"Example","targetLow":70,""" +
             """"targetHigh":180,"uom":1,"sensor":$sensor,"glucoseMeasurement":$glucose,"glucoseItem":$glucose,"created":1700000000}"""
     }
 
@@ -59,6 +62,8 @@ class FakeLibreLinkUp : AutoCloseable {
     companion object {
         private const val ACCOUNT = "11111111-1111-4111-8111-111111111111"
         const val PATIENT = "22222222-2222-4222-8222-222222222222"
+        const val BEA = "33333333-3333-4333-8333-333333333333"
+        const val BEAS = 211
         private val TICKET = """{"token":"synthetic.token","expires":${System.currentTimeMillis() / 1000 + 15_552_000},"duration":15552000000}"""
         private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("M/d/yyyy h:mm:ss a", Locale.US)
     }

@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 
@@ -56,7 +58,7 @@ class States(
             combine(logic.follower.engine.state, logic.hub.state, ::linkOf),
             logic.hub.state.map { sensorOf(it.sensor) },
             logic.follower.engine.wearerSettings.map(::sharedOf),
-            combine(logic.spec, logic.libreLinkUp.view, ::sourcesOf),
+            combine(logic.spec, logic.libreLinkUp.view, logic.people.data, ::sourcesOf),
         ).map { it.distinctUntilChanged() }
 
     /** What was sent last of each. */
@@ -64,15 +66,20 @@ class States(
 
     suspend fun once() = all.forEachIndexed { i, f -> send(f.first().also { sent[i] = it }) }
 
-    fun follow(scope: CoroutineScope) =
-        all.forEachIndexed { i, f ->
-            scope.launch {
-                f.collect {
-                    if (it != sent[i]) send(it)
-                    sent[i] = it
-                }
-            }
+    private val turn = Mutex()
+
+    /** Each as it is now, not as it was when it was heard to change: [now] may have been there meanwhile. */
+    private suspend fun send(i: Int) =
+        turn.withLock {
+            val now = all[i].first()
+            if (now != sent[i]) send(now)
+            sent[i] = now
         }
+
+    /** What changed goes out now. */
+    suspend fun now() = all.indices.forEach { send(it) }
+
+    fun follow(scope: CoroutineScope) = all.forEachIndexed { i, f -> scope.launch { f.collect { send(i) } } }
 
     companion object {
         private fun String.id() = replaceFirstChar(Char::lowercase)
@@ -187,8 +194,11 @@ class States(
         fun sourcesOf(
             spec: SourceSpec?,
             llu: LluSourceView,
-        ): ToWindow =
-            Sources(
+            histories: HistoryIndex,
+        ): ToWindow {
+            // one that an account still stands for isn't kept beside it: it comes back when that is chosen
+            val stand = listOfNotNull(llu.patient.ifEmpty { null }?.let { Whom(SourceKind.LibreLinkUp, it).key })
+            return Sources(
                 chosen = spec?.let { Chosen(it.person.id, it.kind.id) },
                 list =
                     listOf(
@@ -206,7 +216,12 @@ class States(
                         ),
                         SourceSetUp(kind = SourceKind.Sukrara.id),
                     ),
+                kept =
+                    histories.others.filter { h -> stand.none { it in h.people } }.sortedByDescending { it.at }
+                        .map { KeptHistory(it.id, it.kind.orEmpty(), it.name, it.at) },
+                keepsApart = true,
             )
+        }
 
         fun linkOf(
             f: FollowState,

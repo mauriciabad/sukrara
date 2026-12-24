@@ -11,6 +11,8 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SystemClock
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -133,9 +135,10 @@ class ProcessTest {
                 assertNull(p.ask { Quit(it) })
                 p.ended(3)
             }
+            server.two = true
             theirs(server).use { p ->
                 p.ready()
-                assertNull(p.ask { Choose(it, "yours", "libreLinkUp", same = false, history = p.history) })
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, same = false, history = p.history) })
                 val first = p.rows()
                 Thread.sleep(8_000)
                 val sent = p.got.mapNotNull { it.m as? Readings }
@@ -159,21 +162,95 @@ class ProcessTest {
                 p.ready()
                 p.signIn()
                 p.await("a reading") { it is Glucose && it.reading != null }
+                server.two = true
                 val old = p.history!!
-                assertNull(p.ask { Choose(it, "yours", "libreLinkUp", same = false, history = old) })
-                // its first line may come before the answer, which `ask` reads past
-                val end = System.nanoTime() + 30_000_000_000
-                while (p.history == old && System.nanoTime() < end) Thread.sleep(50)
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, same = false, history = old) })
+                // its first line came before the answer
                 assertTrue("still history $old", p.history!! > old)
-
-                fun chosen() = p.got.mapNotNull { it.m as? Sources }.last().chosen
-                assertEquals("changed", p.ask { Choose(it, "theirs", "libreLinkUp", same = false, history = old) })
-                assertEquals("changed", p.ask { Choose(it, "theirs", "libreLinkUp", same = false) })
+                assertEquals("changed", p.ask { Choose(it, "yours", "libreLinkUp", same = false, history = old) })
+                assertEquals("changed", p.ask { Choose(it, "yours", "libreLinkUp", same = false) })
                 assertEquals("changed", p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = old) })
                 Thread.sleep(1_000)
-                assertEquals(Chosen("yours", "libreLinkUp"), chosen())
+                assertEquals(FakeLibreLinkUp.BEA, p.sources().list.first { it.kind == "libreLinkUp" }.reads)
             }
         }
+
+    private fun LogicProcess.sources() = got.mapNotNull { it.m as? Sources }.last()
+
+    /** The values of the history that the window has now. */
+    private fun LogicProcess.values() =
+        got.mapNotNull { it.m as? Readings }.let { all -> all.filter { it.history == all.last().history }.flatMap { it.list } }.map { it[1].jsonPrimitive.int }.toSet()
+
+    private fun LogicProcess.shows(mgdl: Int) = await("a reading of $mgdl", 40) { it is Glucose && it.reading?.mgdl == mgdl }
+
+    /**
+     * Two people, each with a history of their own: whoever isn't read is kept, nobody's reading is among another's, and who comes
+     * back finds everything, also after a new start and one that is killed as it changes. Nobody is picked among several.
+     */
+    @Test fun twoPeopleApart() {
+        val ana = 100..199
+        fill(3)
+        FakeLibreLinkUp().use { server ->
+            server.two = true
+            var anas = ""
+            theirs(server).use { p ->
+                p.ready()
+                p.signIn()
+                Thread.sleep(3_000)
+                assertTrue("picked by itself", p.got.none { (it.m as? Glucose)?.reading?.mgdl == 120 && (it.m as Glucose).name != null })
+                assertNull(p.sources().list.first().reads)
+                assertEquals(2, p.sources().list.first().people.size)
+                assertTrue(p.sources().keepsApart)
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, same = true, history = p.history) })
+                p.shows(120)
+                assertTrue("${p.rows()}", p.rows() > 4_000)
+                // Bea, whom nobody said anything of: apart
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, history = p.history) })
+                p.shows(FakeLibreLinkUp.BEAS)
+                assertEquals(setOf(FakeLibreLinkUp.BEAS), p.values())
+                val kept = p.sources().kept.single()
+                assertEquals("libreLinkUp" to "Ana", kept.kind to kept.name?.substringBefore(' '))
+                anas = kept.id
+                assertEquals("unknown", p.ask { DeleteKept(it, "9") })
+            }
+            // it was killed; Bea is still who is read
+            theirs(server).use { p ->
+                p.ready()
+                assertEquals(setOf(FakeLibreLinkUp.BEAS), p.values())
+                assertEquals(anas, p.sources().kept.single().id)
+                p.send(Patient(800, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history))
+                Thread.sleep(30)
+            }
+            // killed as it changed: one or the other, never both
+            theirs(server).use { p ->
+                p.ready()
+                val now = p.values()
+                assertTrue("mixed: $now", now == setOf(FakeLibreLinkUp.BEAS) || now.all { it in ana })
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history) })
+                p.shows(120)
+                assertTrue("${p.values()}", p.values().all { it in ana })
+                assertTrue("${p.rows()} rows of hers came back", p.rows() > 4_000)
+                val bea = p.sources().kept.single()
+                assertEquals("Bea", bea.name?.substringBefore(' '))
+                assertNull(p.ask { DeleteKept(it, bea.id) })
+                assertEquals(emptyList<KeptHistory>(), p.sources().kept)
+                assertEquals(listOf(anas), File(dir, "histories").list()?.toList())
+                println("APART: ${p.rows()} rows of the first person back")
+            }
+        }
+    }
+
+    /** With both copies of the index lost, nothing is shown as anybody's and nothing is gone. */
+    @Test fun theIndexLost() {
+        fill(2)
+        for (f in listOf("histories", "histories-backup")) File(dir, "files/state").apply { mkdirs() }.resolve("$f.json").writeText("{")
+        LogicProcess(dir).use { p ->
+            p.ready()
+            assertEquals(0, p.rows())
+            assertEquals(listOf("1"), p.sources().kept.map { it.id })
+            assertEquals(setOf("1", "2"), File(dir, "histories").list()?.toSet())
+        }
+    }
 
     /** The account that was there, or none, is there again, whether the sign-in was on its way or had just succeeded. */
     @Test fun aSignInCalledOff() =
@@ -318,9 +395,12 @@ class ProcessTest {
     /** Every reading of 90 days, one a minute, in the logic's own database. */
     private fun fill(days: Long): Int {
         val now = Instant.now().epochSecond / 60 * 60
-        val data = DataModule(DesktopStorage(dir) { error(it) }, "test", DefaultDispatchers, SystemClock, Retention(), DesktopSecretBox(File(dir, "keys"), KeyLock.None)) { true }
+        val storage = DesktopStorage(dir) { error(it) }
+        val data = DataModule(storage, "test", DefaultDispatchers, SystemClock, Retention(), DesktopSecretBox(File(dir, "keys"), KeyLock.None)) { true }
         var n = 0
+        fun index(name: String) = data.typedStore(name, HistoryIndex.serializer(), HistoryIndex(), HistoryIndex())
         runBlocking {
+            Histories(index("histories"), index("histories-backup"), storage, SystemClock).open()
             for (day in days downTo 1) {
                 val from = now - day * 86_400
                 data.readings.upsert((0 until 1_440).map { i -> Reading(Instant.ofEpochSecond(from + i * 60), 100 + i % 60, null, SourceId.LibreLinkUp) })
@@ -343,7 +423,7 @@ class ProcessTest {
     @Test fun ninetyDaysThenDamaged() {
         val t = System.nanoTime()
         val n = fill(90)
-        val db = File(dir, "databases/${SukraraDatabase.FILE}")
+        val db = File(dir, "histories/1/${SukraraDatabase.FILE}")
         println("FILLED: $n readings in ${Duration.ofNanos(System.nanoTime() - t).toMillis()} ms, ${db.length() / 1024} KB")
         LogicProcess(dir).use { p ->
             val ready = p.ready(120)
@@ -362,7 +442,7 @@ class ProcessTest {
         }
         broughtBack("DAMAGED", n)
         // a query found it, and the look at the start sees nothing wrong: set aside all the same
-        File(dir, "databases/damaged-${SukraraDatabase.FILE}").createNewFile()
+        File(dir, "histories/1/damaged-${SukraraDatabase.FILE}").createNewFile()
         broughtBack("DAMAGED by a query", n)
         LogicProcess(dir).use { p ->
             p.ready()
@@ -378,7 +458,7 @@ class ProcessTest {
         println("$what: ready after ${p.ms(ready)} ms; longest silence ${p.longestSilence(ready)} ms")
         assertTrue(p.longestSilence(ready) < 5_000)
         val all = p.all(n - 3_000)
-        println("$what: ${p.rows()} of $n rows back $all ms after the start; ${File(dir, "databases").list()?.sorted()}")
+        println("$what: ${p.rows()} of $n rows back $all ms after the start; ${File(dir, "histories/1").list()?.sorted()}")
         assertEquals(listOf(Damaged("readings")), p.got.map { it.m }.filterIsInstance<Damaged>())
         assertTrue("${p.rows()} of $n", p.rows() > n - 3_000)
         Thread.sleep(11_000) // noted as done, and some beats
