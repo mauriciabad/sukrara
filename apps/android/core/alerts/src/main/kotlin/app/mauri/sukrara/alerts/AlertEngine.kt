@@ -440,10 +440,11 @@ class AlertEngine(
     /**
      * The rise back into range holds [want] in [e] (SPEC §2 `muteRisingLow`, #193): any low alert; a very low only once a
      * very low has alerted in the episode (never its first alert, nor the escalation from low to very low), and not by the
-     * reading it is up with: another look at that one would take its first alert away as it rings (#394).
+     * reading it is up with, until its repeat is due: another look at that one would take its first alert away as it rings (#394).
      */
     private fun risingHolds(e: Episode, want: AlertKind, s: AlertSettings, now: Long): Boolean {
-        val alerted = e.firedAt != null && e.firedKind == AlertKind.VERY_LOW && e.shown?.reading?.t != last?.t
+        val justRang = e.shown?.reading?.t == last?.t && now < e.next
+        val alerted = e.firedAt != null && e.firedKind == AlertKind.VERY_LOW && !justRang
         return (want != AlertKind.VERY_LOW || alerted) && Rules.risingBackIntoRange(want, recent, s, now)
     }
 

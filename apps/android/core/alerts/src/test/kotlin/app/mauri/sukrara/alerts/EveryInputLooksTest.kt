@@ -161,6 +161,19 @@ class EveryInputLooksTest {
         assertEquals(listOf(AlertKind.VERY_LOW), reads(6).filterIsInstance<AlertEffect.Clear>().map { it.kind })
     }
 
+    /** Its repeats wait for the rise, also one of a minute that is due before the next reading: only its first alert never does. */
+    @Test fun aVeryLowsRepeatBeforeTheNextReadingWaitsForTheRise() {
+        val s = AlertSettings().withRule(AlertKind.VERY_LOW, KindRule(true, 55.0, 1, alarm = true))
+        val m = machine(AlertRole.WEARER, s)
+        m.start(null, null, null, t0)
+        m.handle(AlertInput.MuteAll(t0 + 300), t0)
+        val first = (0..5).map { m.handle(AlertInput.Reading(AlertReading(t0 + it * 60, 44 + it * 2)), t0 + it * 60) }.last()
+        assertEquals(listOf(AlertKind.VERY_LOW), first.rang())
+        assertEquals("its repeat", t0 + 360, first.next())
+        assertEquals(emptyList<AlertKind>(), m.handle(AlertInput.Tick, t0 + 360).rang())
+        assertEquals(emptyList<AlertKind>(), m.handle(AlertInput.Reading(AlertReading(t0 + 370, 56)), t0 + 370).rang())
+    }
+
     /** Every role wakes when the night starts and ends: a No data that is off until then rings at that moment. */
     @Test fun theNightsStartAndEndAreLookedAt() {
         val rule = AlertSettings.DEFAULT_RULES.getValue(AlertKind.NO_DATA)
