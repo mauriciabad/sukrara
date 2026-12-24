@@ -5,48 +5,39 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **33 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **58 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
-| Foundation | 800 lines: AppServices, Log, ReadingsFileStore | AppModel: every source, the stores, the settings, the alerts |
-| Alerts | 3608 lines: AlertController, AlertLiveValue, AlertLog, AlertReport, AlertStateStore, AlertText, MirroredAlertSettings, Notifier, Sounds, TestAlertHold, TimeSensitive, CardAlertsMapping, AlertBeep, AlertSettingsStore, AlertSourcesSection, AlertsRangesPane |  |
-| Treatments | 2252 lines: EditTreatmentView, QuickActions, TreatmentQuietNote, TreatmentRow, TreatmentsModel, TreatmentsWindow, WhenPicker |  |
-| Development and release builds | 2264 lines: AppBuild, DevOnline, KeptSecret, ShowcaseSnapshots, WindowSnapshots, CardSnapshots, ShowcaseCards, main | AppMain: the build's commit and date in the launch log; FixtureFollower: it only fills the card: no follower service, no Stop Following |
-| Updates | 205 lines: Updates, SparkleUpdater |  |
-| Mac menu and windows | 2740 lines: NoDataText, ShellSnapshots, OtherDevices, AboutView, AppWindows, Controls, ServiceIcon, WindowCoordinator, WindowVisibility | AppDelegate: windows, links, services; PanelView: everything around the card: reasons, alerts, treatments, updates, scrolling the chart; ContextMenu: every item but where the glucose shows, Open and Quit |
-| When Sukrara for Mac stops | 271 lines: StopKeeper, StopText |  |
-| First-run setup | 610 lines: SetupWindow |  |
-| Source: whose glucose and where it comes from | 903 lines: SourcePages, SourcePane, SourceSwitch, SourceWords, SourceSnapshots |  |
-| The map of how the glucose arrives | 788 lines: FlowLine, FlowSnapshots, FlowTexts, SetupFlow | SourceNow: its case for EasyView's pump, whose source isn't written |
+| Foundation | 371 lines: ReadingsFileStore | AppModel: the logic behind it (sources, link, stores, alerts), which waits for the decision C# or Kotlin (README.md, Paused); AppServices: the sources, the notifications and the stores for the logic that isn't there |
+| Development and release builds | 2185 lines: DevOnline, KeptSecret, ShowcaseSnapshots, WindowSnapshots, CardSnapshots, ShowcaseCards, main | AppMain: the build's commit and date in the launch log |
+| Updates |  | Updates: its engine is parked until there is a key and a release; SparkleUpdater: a key and a first release |
+| Mac menu and windows | 673 lines: ShellSnapshots | AppDelegate: handing on `sukrara:` links; opening the setup by itself, once there is a source to set up |
+| First-run setup |  | SetupFlow: the same steps; SetupWindow: the phone, pump, source and follow steps, which need Settings › Source |
+| Source: whose glucose and where it comes from | 423 lines: SourcePages, SourceSwitch, SourceSnapshots | SourcePane: choosing and signing in to a source; SourceWords: the words of the sources that can't be chosen yet |
+| The map of how the glucose arrives | 47 lines: FlowSnapshots | SourceNow: its case for EasyView's pump, whose source isn't written |
 | Nightscout as a source | 2710 lines: NightscoutRows, NightscoutPump, NightscoutState, NightscoutSource | NightscoutApi: its tests; no source uses it yet |
 | LibreLinkUp as a source | 1888 lines: LibreLinkUpRows, LibreLinkUpApi, LibreLinkUpSource | LibreLinkUp: its contract cases haven't run; no source uses it yet; LibreLinkUpState: its contract cases haven't run; no source uses it yet; LibreViewStatus: its contract cases haven't run; no source uses it yet |
 | Dexcom Share as a source | 1908 lines: DexcomShareRows, DexcomShareApi, DexcomShareSource | DexcomShare: its contract cases haven't run; no source uses it yet; DexcomSharePoll: its contract cases haven't run; no source uses it yet; DexcomShareState: its contract cases haven't run; no source uses it yet |
 | MiniMed as a source | 3628 lines: CareLinkRows, CareLink, CareLinkPumpMap, CareLinkStamps, CareLinkState, CareLinkApi, CareLinkSource |  |
 | Following | 236 lines: SystemCamera |  |
-| Their phone and its source | 5054 lines: WearerQuietText, FollowController, FollowStatusViews, FollowStep, QRImport, QRScanner, QRScannerView, SyntheticCamera, FollowerAdapter, LeaveLink, LinkRules, FollowerPump, FollowerRuntime, FollowerService, FollowerSession, LeaveSender, FollowerMessages, PumpPayload, RelayPool, RelayTransport, ResumeOnce, WebSocket | FollowerState: the state itself: only what the windows read of it is there; Invite: reading, checking and opening an invite; Payloads: every payload but an alert's, and reading them; Wire: tests of all but its tags, against contracts/apps/formats.json |
-| Readings and backfill | 1315 lines: HistoryRow, HistoryFill, Histories, KeptHistory, OldHistories |  |
-| Graph and value card | 416 lines: ChartGestures, GuideTip, GuideText, GuideView |  |
-| Insulin pump | 4891 lines: SyntheticPump, PumpPage, PumpPaneSnapshots, PumpPictureImage, InfusionSetModel, SetCards, SetSheets, SetTypeLook, EasyViewRows, InfusionSetPane, InsulinShapePage, ModeNamesPage, PumpAndSourceLists, PumpHeader, PumpPane, PumpWhose, PumpWords, EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource, PumpSnapshots |  |
-| Metrics beside the glucose | 888 lines: MetricsPages, MetricsPane, RingOrderList |  |
-| Graph and metrics | 1333 lines: ChartEase, ChartScroll, GraphPages, GraphPane, GraphSettings, PlaceSettings, RangeSpans |  |
-| Read glucose aloud | 119 lines: GlobalShortcut, ReadAloud |  |
-| Trend arrow | 310 lines: TrendArrowSection |  |
-| Sensor life | 328 lines: SensorLookImage, SensorLifeRows, WornHeader |  |
-| Home screen | 416 lines: ReportWindow |  |
-| Blocked features | 138 lines: BlockedFeatures, LoginItem |  |
-| Settings | 3019 lines: Greyed, AlsoSaved, GeneralPane, MenubarSection, NumberSettingRow, PaneIcon, PickRow, ReadingsPane, SettingPages, SettingsModel, SettingsPreview, SettingsWindow |  |
-| Mac widgets | 557 lines: WidgetFeed, CombinedWidget, GraphWidget, SnapshotProvider, SukraraWidgetBundle, ValueWidget, WidgetEntryView, WidgetWords |  |
-| Share with followers | 388 lines: AvatarDrawing, IdentityEditor |  |
+| Their phone and its source | 5021 lines: FollowController, FollowStatusViews, FollowStep, QRImport, QRScanner, QRScannerView, SyntheticCamera, FollowerAdapter, LeaveLink, LinkRules, FollowerPump, FollowerRuntime, FollowerService, FollowerSession, LeaveSender, FollowerMessages, PumpPayload, RelayPool, RelayTransport, ResumeOnce, WebSocket | FollowerState: the state itself: only what the windows read of it is there; Invite: reading, checking and opening an invite; Payloads: every payload but an alert's, and reading them; Wire: tests of all but its tags, against contracts/apps/formats.json |
+| Readings and backfill | 636 lines: HistoryRow, HistoryFill, Histories, KeptHistory |  |
+| Insulin pump | 1863 lines: PumpPaneSnapshots, EasyViewRows, PumpWhose, EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource, PumpSnapshots | PumpAndSourceLists: the lists of sources, which can't be chosen yet; PumpPane: choosing and signing in to a pump's source |
+| Sensor life | 204 lines: SensorLifeRows |  |
+| Settings | 380 lines: AlsoSaved, PickRow |  |
+| Mac widgets | 418 lines: CombinedWidget, GraphWidget, SnapshotProvider, SukraraWidgetBundle, ValueWidget, WidgetEntryView, WidgetWords | WidgetFeed: only its interface: the Widgets board needs a packaged version |
 | Sharing over Bluetooth | 751 lines: BleProtocol, NearbyCentral, NearbyLink |  |
 | Juggluco on this network | 2123 lines: JugglucoRows, JugglucoApi, JugglucoLanSource, JugglucoSensors, LanPeople, TwoSensors |  |
 
 ## Only on the Mac
 
+- `SukraraApp/Launch/AlertBeep.swift`: keeps the Mac's test runs silent; on Windows SystemSoundOutput itself plays nothing in a test or fixture run
 - `SukraraApp/Launch/BrandIcon.swift`: the Dock icon of an unbundled run: a Windows .exe carries its icon
 - `SukraraApp/Menus/MainMenu.swift`: macOS' menu bar menus: Windows' text boxes have their editing keys by themselves
 - `SukraraApp/StatusItem/MenubarItemView.swift`: SwiftUI's preview of the menu bar item: Windows' settings will show MenubarPicture itself
 - `SukraraAppStore/main.swift`: the App Store executable: on Windows the Store version is the same program (Distribution)
 - `SukraraCore/Entitlements.swift`: macOS entitlements from a provisioning profile: Windows has none
+- `SukraraShare/OldHistories.swift`: a one-time move out of the Mac's folders of 0.23.0 and before: no Windows PC ever had them

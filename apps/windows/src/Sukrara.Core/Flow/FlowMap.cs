@@ -3,11 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 namespace Sukrara.Core;
 
-/// <summary>The device the map is on: it names itself (<i>This PC</i>), and a computer uploads nothing. <see cref="Mac"/>
-/// is the contract's word for any computer.</summary>
+/// <summary>The device the map is on: it names itself (<i>This PC</i>), and a computer uploads nothing.
+/// <see cref="Mac"/> is the contract's word for any computer.</summary>
 public enum FlowDevice { Phone, Mac }
 
-/// <summary>Whose glucose shows: it words the sentences. <see cref="Unsaid"/> = a computer, which doesn't ask.</summary>
+/// <summary>Whose glucose shows: it words the sentences. <see cref="Unsaid"/> = a computer, which doesn't
+/// ask.</summary>
 public enum FlowWhose { Yours, Theirs, Unsaid }
 
 /// <summary>Where the glucose comes from (sources.json ids, every app's).</summary>
@@ -61,8 +62,8 @@ public enum FlowLink
 /// <summary>One place of the person's clinic that Sukrara sends to (Android's alone).</summary>
 public sealed record FlowSend(FlowPlace Place, bool Glucose = true, FlowNow Now = FlowNow.Works);
 
-/// <summary>What the map is drawn from: what the app knows now, never what was chosen and hasn't connected. A computer's,
-/// unless said otherwise (the contract's cases run Android's too).</summary>
+/// <summary>What the map is drawn from: what the app knows now, never what was chosen and hasn't connected. A
+/// computer's, unless said otherwise (the contract's cases run Android's too).</summary>
 public sealed record FlowState
 {
     public FlowDevice Device { get; init; } = FlowDevice.Mac;
@@ -101,15 +102,15 @@ public enum FlowList { Sensor, App, Online, Other, PumpTogether, PumpApart, Pump
 /// same): the stops, the ways with their signs, and what a screen reader says. One pure function of what the app knows,
 /// so a page can't draw something it doesn't. Where anything stands is <see cref="FlowLayout"/>'s.
 ///
-/// The rules: a way Sukrara uses is always drawn; one it doesn't use only when the person must know it. A pump that isn't
-/// on the card never reaches Sukrara here either, whatever the caller says (<see cref="Held"/>).</summary>
+/// The rules: a way Sukrara uses is always drawn; one it doesn't use only when the person must know it. A pump that
+/// isn't on the card never reaches Sukrara here either, whatever the caller says (<see cref="Held"/>).</summary>
 public static class FlowMap
 {
     /// <summary>The map of <paramref name="s"/>.</summary>
     public static FlowPicture Of(FlowState s) => new Drawing(s).Draw();
 
-    /// <summary>The map of a section of the lists: how it works in general, with the person's own source where it shows.
-    /// </summary>
+    /// <summary>The map of a section of the lists: how it works in general, with the person's own source where it
+    /// shows. </summary>
     public static FlowPicture List(FlowList section, FlowState? s = null) => new Drawing(s ?? new()).List(section);
 
     /// <summary>The pump isn't known to be the person's whose glucose shows (docs/44 "Whose pump", <c>PumpPerson</c>).
@@ -174,7 +175,8 @@ public static class FlowMap
                 place,
                 new(place, name ?? FlowName.Usual(place)) { Grey = grey, Note = note, Offer = offer ?? [] });
 
-        /// <summary>A way between two places, each put on the map as itself when nothing else named it before.</summary>
+        /// <summary>A way between two places, each put on the map as itself when nothing else named it
+        /// before.</summary>
         void Way(FlowPlace from, FlowPlace to, FlowVia via, FlowNow now = FlowNow.Works)
         {
             Stop(from);
@@ -456,7 +458,8 @@ public static class FlowMap
             Way(FlowPlace.Pump, app, FlowVia.Bluetooth, Now(FlowLink.Pump));
             Way(app, FlowPlace.Sukrara, FlowVia.Phone, held ? FlowNow.Held : Now(FlowLink.PumpApp));
             if (held) Say(FlowSay.PumpHeld, Pump);
-            else if (Works(FlowLink.Pump) && Works(FlowLink.PumpApp)) Say(FlowSay.PumpOnPhone, Pump, new FlowName(called));
+            else if (Works(FlowLink.Pump) && Works(FlowLink.PumpApp))
+                Say(FlowSay.PumpOnPhone, Pump, new FlowName(called));
             else PumpQuiet(new(called));
         }
 
@@ -477,7 +480,8 @@ public static class FlowMap
                     if (held) Say(FlowSay.PumpHeld, Pump);
                     else if (Works(FlowLink.PumpApp))
                         Say(
-                            FlowSay.PumpOnline, Pump, new FlowName(FlowWord.EasyPatch), new FlowName(FlowWord.EasyView));
+                            FlowSay.PumpOnline, Pump, new FlowName(FlowWord.EasyPatch),
+                            new FlowName(FlowWord.EasyView));
                     else PumpQuiet(new(FlowWord.EasyView));
                     break;
                 case FlowPump.MiniMed: MiniMedPump(held); break;
@@ -510,8 +514,8 @@ public static class FlowMap
             else Say(FlowSay.PumpStopped, Pump, site);
         }
 
-        /// <summary>A 780G beside another sensor: the pump by MiniMed Mobile's notification and CareLink, as far as each
-        /// is on.</summary>
+        /// <summary>A 780G beside another sensor: the pump by MiniMed Mobile's notification and CareLink, as far as
+        /// each is on.</summary>
         void MiniMedPump(bool held)
         {
             var phone = s.Notification && !Mac && s.Whose == FlowWhose.Yours;

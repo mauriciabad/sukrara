@@ -14,5 +14,9 @@
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <PackageVersion Include="ZXing.Net" Version="0.16.11" />
+    <!-- libsodium's Ed25519: whether an update is Sukrara's (UpdateKey). MIT, libsodium ISC; it pins libsodium itself -->
+    <PackageVersion Include="NSec.Cryptography" Version="26.4.0" />
+    <!-- swaps an update's folder for the old one's, and makes the installer; whose the update is, UpdateKey checks -->
+    <PackageVersion Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 </Project>

@@ -14,6 +14,10 @@ sealed record MenuItem(string Text = "", Action? Do = null)
     public bool Choice { get; init; }
     /// <summary>What a click on the icon does: written bold.</summary>
     public bool Default { get; init; }
+    /// <summary>The keys that do the same from any app, at the line's right edge.</summary>
+    public string? Keys { get; init; }
+    /// <summary>Why it can't be used now: written at the line's right edge, where Narrator reads it too.</summary>
+    public Greyed? Greyed { get; init; }
     public IReadOnlyList<MenuItem> Children { get; init; } = [];
 }
 
@@ -21,8 +25,8 @@ sealed record MenuItem(string Text = "", Action? Do = null)
 /// Narrator and the keyboard know it.</summary>
 static partial class SystemMenu
 {
-    const uint MF_SEPARATOR = 0x800, MF_CHECKED = 8, MF_POPUP = 0x10, MFT_RADIOCHECK = 0x200, TPM_RETURNCMD = 0x100,
-        TPM_RIGHTBUTTON = 2;
+    const uint MF_SEPARATOR = 0x800, MF_GRAYED = 1, MF_CHECKED = 8, MF_POPUP = 0x10, MFT_RADIOCHECK = 0x200,
+        TPM_RETURNCMD = 0x100, TPM_RIGHTBUTTON = 2;
 
     [LibraryImport("user32")] private static partial nint CreatePopupMenu();
     [LibraryImport("user32")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool DestroyMenu(nint menu);
@@ -59,7 +63,9 @@ static partial class SystemMenu
         {
             // "&" marks a key in Windows' menus
             var text = item.Text.Replace("&", "&&", StringComparison.Ordinal);
+            if (item is { Keys: { } keys, Greyed: null }) text = $"{text}\t{keys}";
             if (item.Text.Length == 0) AppendMenuW(menu, MF_SEPARATOR, 0, null);
+            else if (item.Greyed is { } why) AppendMenuW(menu, MF_GRAYED, 0, $"{text}\t{why.Reason}");
             else if (item.Children.Count > 0) AppendMenuW(menu, MF_POPUP, (nuint)Build(item.Children, actions), text);
             else
             {

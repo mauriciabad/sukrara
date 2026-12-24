@@ -8,6 +8,8 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+        <ResourceDictionary Source="ms-appx:///Settings/Kit.xaml" />
+        <ResourceDictionary Source="ms-appx:///Treatments/TreatmentLooks.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <ResourceDictionary.ThemeDictionaries>
         <!-- the recessed module behind the card, as on the Mac: black 18 % in dark mode, white 50 % in light mode -->

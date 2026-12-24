@@ -1,0 +1,15 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Page x:Class="Sukrara.Desktop.GuidesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer>
+    <StackPanel MaxWidth="640" Padding="36,24" Spacing="16">
+      <TextBlock x:Name="Heading" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+                 AutomationProperties.HeadingLevel="Level1" />
+      <TextBlock x:Name="Intro" Style="{StaticResource KitValue}" TextWrapping="Wrap" />
+      <StackPanel x:Name="Sections" Spacing="28" Margin="0,8,0,0" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

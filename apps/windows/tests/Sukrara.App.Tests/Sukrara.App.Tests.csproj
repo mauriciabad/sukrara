@@ -10,8 +10,14 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="NSec.Cryptography" />
+    <PackageReference Include="Velopack" />
     <ProjectReference Include="../Sukrara.Testing/Sukrara.Testing.csproj" />
     <ProjectReference Include="../../src/Sukrara.App/Sukrara.App.csproj" />
     <Using Include="Xunit" />
+    <!-- the contracts' cases and how a wrong one is told, as in every test project -->
+    <Compile Include="../Sukrara.Core.Tests/Check.cs" Link="Check.cs" />
+    <!-- the updater lives in the exe, but only its window needs WinUI -->
+    <Compile Include="../../src/Sukrara/Updater/*.cs" Exclude="../../src/Sukrara/Updater/*.xaml.cs" LinkBase="Updater" />
   </ItemGroup>
 </Project>

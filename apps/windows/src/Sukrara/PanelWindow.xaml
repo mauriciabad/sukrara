@@ -9,79 +9,59 @@
   <Window.SystemBackdrop>
     <DesktopAcrylicBackdrop />
   </Window.SystemBackdrop>
-  <!-- docs/65-windows-look.md, A3: the overview, what needs attention, Add treatment, four tiles, whose glucose it is -->
-  <Grid x:Name="Root" Width="388" RowDefinitions="Auto,Auto">
-    <Grid.KeyboardAccelerators>
-      <KeyboardAccelerator Key="Escape" Invoked="Escape" />
-    </Grid.KeyboardAccelerators>
-    <Grid.Resources>
-      <Style x:Key="Tile" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="Height" Value="48" />
-      </Style>
-      <Style x:Key="TileText" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
-        <Setter Property="HorizontalAlignment" Value="Center" />
-        <Setter Property="Margin" Value="0,4,0,0" />
-      </Style>
-    </Grid.Resources>
-
-    <StackPanel Padding="12" Spacing="12">
-      <l:CardView x:Name="Card" />
-      <StackPanel x:Name="Reason" Spacing="4" Margin="4,0" Visibility="Collapsed">
-        <TextBlock x:Name="ReasonTitle" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-        <TextBlock x:Name="ReasonText" TextWrapping="Wrap"
-                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+  <!-- docs/65-windows-look.md, A3: the overview, what needs attention, Add treatment, the tiles, whose glucose it is -->
+  <Grid x:Name="Root" Width="388" RowDefinitions="*,Auto">
+    <ScrollViewer x:Name="Scroll" IsTabStop="True" UseSystemFocusVisuals="False" VerticalScrollBarVisibility="Auto">
+      <StackPanel x:Name="Rows" Padding="12" Spacing="12" VerticalAlignment="Top">
+        <StackPanel x:Name="MadeUp" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+          <FontIcon Glyph="&#xE7BA;" FontSize="14" />
+          <TextBlock Text="{l:T Key='Synthetic data (dev build)'}" Style="{StaticResource KitDetail}" />
+        </StackPanel>
+        <l:CardView x:Name="Card" Width="364" Height="220" />
+        <l:Attention x:Name="Attention" />
+        <StackPanel Spacing="4">
+          <l:Greyable x:Name="AddPart">
+            <Button x:Name="Add" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Click="AddPressed">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon Glyph="&#xE710;" FontSize="14" />
+                <TextBlock Text="{l:T Key='Add treatment'}" />
+              </StackPanel>
+            </Button>
+          </l:Greyable>
+          <TextBlock x:Name="CantAdd" Style="{StaticResource KitDetail}" HorizontalAlignment="Center"
+                     TextAlignment="Center" Visibility="Collapsed" />
+        </StackPanel>
+        <l:Greyable x:Name="SetPart">
+          <Button x:Name="SetChange" HorizontalAlignment="Stretch" Click="SetPressed">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="{l:T Key='Log set change'}" />
+              <TextBlock x:Name="SetDays" Style="{StaticResource KitValue}" />
+            </StackPanel>
+          </Button>
+        </l:Greyable>
+        <Grid x:Name="Tiles" ColumnSpacing="8" />
       </StackPanel>
+    </ScrollViewer>
 
-      <StackPanel x:Name="Actions" Spacing="8">
-        <Button x:Name="AddTreatment" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch"
-                IsEnabled="False">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <FontIcon Glyph="&#xE710;" FontSize="14" />
-            <TextBlock Text="{l:T Key='Add treatment'}" />
-          </StackPanel>
-        </Button>
-        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
-          <StackPanel>
-            <Button x:Name="MuteAll" Style="{StaticResource Tile}" IsEnabled="False">
-              <FontIcon Glyph="&#xE7ED;" FontSize="16" />
-            </Button>
-            <TextBlock Text="{l:T Key='Mute all'}" Style="{StaticResource TileText}" />
-          </StackPanel>
-          <StackPanel Grid.Column="1">
-            <Button x:Name="Treatments" Style="{StaticResource Tile}" IsEnabled="False">
-              <FontIcon Glyph="&#xE8FD;" FontSize="16" />
-            </Button>
-            <TextBlock Text="{l:T Key='Treatments'}" Style="{StaticResource TileText}" />
-          </StackPanel>
-          <StackPanel Grid.Column="2">
-            <Button x:Name="Report" Style="{StaticResource Tile}" IsEnabled="False">
-              <FontIcon Glyph="&#xE9D2;" FontSize="16" />
-            </Button>
-            <TextBlock Text="{l:T Key='Report'}" Style="{StaticResource TileText}" />
-          </StackPanel>
-          <StackPanel Grid.Column="3">
-            <Button x:Name="Pump" Style="{StaticResource Tile}" IsEnabled="False">
-              <FontIcon Glyph="&#xEB42;" FontSize="16" />
-            </Button>
-            <TextBlock Text="{l:T Key='Pump'}" Style="{StaticResource TileText}" />
-          </StackPanel>
-        </Grid>
-        <!-- nothing is greyed without its reason -->
-        <TextBlock x:Name="NotYet" Text="{l:T Key='Not in this version yet'}" HorizontalAlignment="Center"
-                   Style="{ThemeResource CaptionTextBlockStyle}"
-                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-      </StackPanel>
-    </StackPanel>
-
-    <Border x:Name="Strip" Grid.Row="1" Padding="16,0" Height="48"
-            Background="{ThemeResource LayerOnAcrylicFillColorDefaultBrush}"
+    <Border Grid.Row="1" Padding="16,0,8,0" Height="48" Background="{ThemeResource LayerOnAcrylicFillColorDefaultBrush}"
             BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
-      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        <TextBlock Text="{l:T Key='Synthetic data (dev build)'}" VerticalAlignment="Center"
-                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-      </StackPanel>
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <TextBlock x:Name="Whose" Style="{StaticResource KitStrong}" VerticalAlignment="Center" />
+          <Button x:Name="PathButton" Style="{StaticResource SubtleButtonStyle}" Click="PathPressed">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <FontIcon x:Name="PathGlyph" FontSize="14" />
+              <TextBlock x:Name="PathWord" Style="{StaticResource KitValue}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <Button x:Name="OpenButton" Grid.Column="1" Style="{StaticResource SubtleButtonStyle}" Click="OpenPressed">
+          <FontIcon Glyph="&#xE737;" FontSize="16" />
+        </Button>
+        <Button x:Name="SettingsButton" Grid.Column="2" Style="{StaticResource SubtleButtonStyle}" Click="SettingsPressed">
+          <FontIcon Glyph="&#xE713;" FontSize="16" />
+        </Button>
+      </Grid>
     </Border>
   </Grid>
 </Window>

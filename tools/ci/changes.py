@@ -32,7 +32,7 @@ import sys
 #   the release scripts run on the release Mac). apps/macos/VERSION reaches only Bundle/bundle.sh's Info.plist, and
 #   the release command's gate bundles, notarizes and launch-smokes the app with the new version before anything is
 #   published, so the version commit doesn't run the Mac job again over an unchanged app.
-# - windows: its tests read contracts/, its texts come from the Mac's String Catalog (Sukrara.App.csproj). The list of
+# - windows: its tests read contracts/, its texts and drawings are the Mac's (Sukrara.App.csproj). The list of
 #   twins (apps/windows/twins.json) is checked by the rules job.
 # - website: it publishes docs/ (the reports and developer docs), shows copies of Android goldens and the brand,
 #   reads the alert contracts (the sound test page), draws the watch face with tools/watchface (the playground), and
@@ -50,7 +50,8 @@ GROUPS = {
                 ["apps/android/fastlane/", "apps/android/CHANGELOG.md", "contracts/apps/apps.json"]),
     "mac": (["apps/macos/", "contracts/", "assets/"], ["apps/macos/AppStore/whats-new/", "apps/macos/VERSION",
                                                         "apps/macos/CHANGELOG.md", "contracts/apps/apps.json"]),
-    "windows": (["apps/windows/", "contracts/", "apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings"],
+    "windows": (["apps/windows/", "contracts/", "apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings",
+                 "apps/macos/Sources/SukraraApp/Resources/"],
                 ["apps/windows/CHANGELOG.md", "apps/windows/README.md", "apps/windows/PORTING.md", "apps/windows/PARITY.md",
                  "apps/windows/twins.json", "contracts/apps/apps.json"]),
     "website": (["website/", "docs/", "assets/", "contracts/", "apps/", "tools/release/android-cert.sha256",

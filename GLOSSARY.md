@@ -629,6 +629,10 @@ _Avoid_: tray, notification area, system tray · bandeja, área de notificación
 The same glucose over the other windows, wherever the person leaves it.
 _Avoid_: capsule, widget, overlay · cápsula, superposición
 
+**Do not disturb** · No molestar:
+Windows' own quiet time, by the name Windows gives it. On a Mac it is a *Focus*.
+_Avoid_: quiet hours, focus assist, silent mode · horas de silencio, asistente de concentración
+
 **Pill** · Píldora:
 The coloured shape behind the glucose in the menu bar.
 

@@ -46,6 +46,9 @@ readonly record struct TaskbarInfo(Rect Bar, Rect? Tray, Rect? Apps, double Scal
         < (Vertical ? Bar.Width : Bar.Height) / 2;
 }
 
+/// <summary>A screen: all of it, and what taskbars leave free of it (screen pixels).</summary>
+readonly record struct ScreenInfo(Rect Whole, Rect Work);
+
 /// <summary>Where the glucose stands and how much of it. Pure, in screen pixels.</summary>
 readonly record struct GlanceSpot(Rect At, MenubarRoom Room, bool Vertical);
 
@@ -84,19 +87,21 @@ static class GlancePlace
         return null;
     }
 
-    /// <summary>Floating with its centre at <paramref name="centre"/>, always whole on a screen: on the one that has the
-    /// centre, else (a screen that is gone) above the clock of the main one.</summary>
+    /// <summary>Floating with its centre at <paramref name="centre"/>, always whole on a screen's work area: on the screen
+    /// that has the centre (also over its taskbar), else (a screen that is gone) above the clock of the main one. null = Windows
+    /// lists no screen (they are changing): stay where it is.</summary>
     /// <param name="centre">Where the person left it; null = nowhere yet.</param>
     /// <param name="size">Its size, pixels.</param>
-    /// <param name="screens">The work area of every screen, the main one first.</param>
+    /// <param name="screens">Every screen, the main one first.</param>
     /// <param name="gap">Its distance from the corner when it has no place yet.</param>
-    public static Rect Floating(Point? centre, Size size, IReadOnlyList<Rect> screens, double gap)
+    public static Rect? Floating(Point? centre, Size size, IReadOnlyList<ScreenInfo> screens, double gap)
     {
-        var on = screens[0];
+        if (screens.Count == 0) return null;
+        var on = screens[0].Work;
         var known = false;
         if (centre is { } c)
             foreach (var s in screens)
-                if (s.Contains(c)) { (on, known) = (s, true); break; }
+                if (s.Whole.Contains(c)) { (on, known) = (s.Work, true); break; }
         var x = known ? centre!.Value.X - size.Width / 2 : on.MaxX - size.Width - gap;
         var y = known ? centre!.Value.Y - size.Height / 2 : on.MaxY - size.Height - gap;
         return new Rect(

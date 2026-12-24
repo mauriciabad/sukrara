@@ -71,7 +71,11 @@ public class GlancePlaceTests
         Assert.False(Bar.Hidden);
     }
 
-    static readonly Rect[] Screens = [new(0, 0, 1920, 1020), new(-1280, 0, 1280, 1024)];
+    static readonly ScreenInfo[] Screens =
+    [
+        new(new Rect(0, 0, 1920, 1080), new Rect(0, 0, 1920, 1020)),
+        new(new Rect(-1280, 0, 1280, 1024), new Rect(-1280, 0, 1280, 984)),
+    ];
 
     [Fact]
     public void ItFloatsWhereItWasLeftWholeOnThatScreen()
@@ -90,6 +94,20 @@ public class GlancePlaceTests
         Assert.Equal(home, GlancePlace.Floating(new Point(3000, 500), size, Screens, 15));
         Assert.Equal(home, GlancePlace.Floating(null, size, Screens, 15));
     }
+
+    /// <summary>A drag begins over the taskbar, and may end over the second screen's: it stays under the mouse's screen,
+    /// above that taskbar, and never leaps to the clock.</summary>
+    [Fact]
+    public void OverATaskbarItStaysOnThatScreen()
+    {
+        var size = new Size(200, 60);
+        Assert.Equal(new Rect(500, 960, 200, 60), GlancePlace.Floating(new Point(600, 1050), size, Screens, 15));
+        Assert.Equal(new Rect(-740, 924, 200, 60), GlancePlace.Floating(new Point(-640, 1010), size, Screens, 15));
+    }
+
+    [Fact]
+    public void WhileTheScreensChangeItHasNoPlace() =>
+        Assert.Null(GlancePlace.Floating(new Point(500, 300), new Size(200, 60), [], 15));
 
     [Fact]
     public void LettingGoOfItOverTheTaskbarPutsItBack()

@@ -1,0 +1,133 @@
+﻿# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+<#
+.SYNOPSIS
+Opens a debug build of Sukrara for Windows with made-up data, presses and types what it is told, and pictures the app's own
+windows (never the rest of the screen). Offline, with settings of its own that go at the end. docs/QA.md Q39.
+
+.EXAMPLE
+tools\windows\ui.ps1 -Out C:\temp\look -Do 'pic home','press Tratamientos','pic treatments'
+.EXAMPLE
+tools\windows\ui.ps1 -Out C:\temp\look -Open add -Theme dark -Do 'focus Rápida','keys 45{ENTER}','wait 1','tree Sukrara'
+
+.PARAMETER Do
+The steps, in order:
+  pic <name>     pictures every window of the app: <name>-1.png, <name>-2.png…
+  tree [<title>] lists the elements of its windows, as a screen reader finds them, and what the fields hold
+  press <name>   presses, selects or opens the element of that name
+  focus <name>   puts the keyboard in it
+  keys <keys>    types on the keyboard (SendKeys' names: {ENTER}, {TAB}, {ESC}, ^v); only while a window of the app is in front
+  open           starts Sukrara a second time
+  wait <s>       waits
+#>
+param(
+    [Parameter(Mandatory)][string]$Out,
+    [string[]]$Do = @('pic look'),
+    [string]$Open = '',
+    [ValidateSet('', 'light', 'dark')][string]$Theme = '',
+    [string]$Exe = (Join-Path $PSScriptRoot '..\..\apps\windows\artifacts\bin\Sukrara\debug_win-x64\Sukrara.exe')
+)
+$ErrorActionPreference = 'Stop'
+$Exe = (Resolve-Path $Exe).Path
+New-Item -ItemType Directory -Force $Out | Out-Null
+$Out = (Resolve-Path $Out).Path
+$own = Join-Path ([IO.Path]::GetTempPath()) ('sukrara-ui-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory $own | Out-Null
+$env:SUKRARA_DEV = '1'; $env:SUKRARA_FIXTURE = '1'; $env:SUKRARA_DEV_HOME = Join-Path $own 'home'
+$env:SUKRARA_OPEN = $Open; $env:SUKRARA_THEME = $Theme
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Drawing; using System.Runtime.InteropServices; using System.Text;
+public static class SukraraWindows {
+    delegate bool Each(IntPtr h, IntPtr l);
+    [DllImport("user32")] static extern bool EnumWindows(Each e, IntPtr l);
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out Box r);
+    [DllImport("user32")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+    [DllImport("user32")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
+    [StructLayout(LayoutKind.Sequential)] struct Box { public int L, T, R, B; }
+    public static List<IntPtr> Of(uint pid) {
+        var o = new List<IntPtr>();
+        EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) o.Add(h); return true; }, IntPtr.Zero);
+        return o;
+    }
+    public static bool InFront(uint pid) { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p == pid; }
+    public static string Picture(IntPtr h, string file) {
+        Box r; GetWindowRect(h, out r); int w = r.R - r.L, t = r.B - r.T; if (w < 8 || t < 8) return null;
+        var title = new StringBuilder(200); GetWindowTextW(h, title, 200);
+        using (var b = new Bitmap(w, t)) {
+            using (var g = Graphics.FromImage(b)) { var dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); }
+            b.Save(file);
+        }
+        return System.IO.Path.GetFileName(file) + "  " + w + " x " + t + "  " + title;
+    }
+}
+'@
+[void][SukraraWindows]::SetProcessDpiAwarenessContext([IntPtr](-4))
+$Automation = [System.Windows.Automation.AutomationElement]
+$below = [System.Windows.Automation.TreeScope]::Descendants
+$said = Join-Path $own 'said.txt'
+$app = Start-Process $Exe -PassThru -RedirectStandardError $said
+
+function Get-Windows { [SukraraWindows]::Of($app.Id) | ForEach-Object { $Automation::FromHandle($_) } }
+function Find-Element([string]$name) {
+    $named = New-Object System.Windows.Automation.PropertyCondition($Automation::NameProperty, $name)
+    foreach ($w in Get-Windows) {
+        $hit = $w.FindAll($below, $named) | Where-Object { $_.Current.ControlType.ProgrammaticName -ne 'ControlType.Text' } | Select-Object -First 1
+        if ($hit) { return $hit }
+    }
+    throw "nothing is called '$name'"
+}
+function Invoke-Element($element) {
+    $p = $null
+    if ($element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke() }
+    elseif ($element.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p)) { $p.Select() }
+    elseif ($element.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle() }
+    elseif ($element.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$p)) { $p.Expand() }
+    else { throw "'$($element.Current.Name)' can't be pressed" }
+}
+
+try {
+    # the glucose on the taskbar is the first window there is; a busy PC takes its time
+    for ($i = 0; $i -lt 100 -and !$app.HasExited -and [SukraraWindows]::Of($app.Id).Count -eq 0; $i++) { Start-Sleep -Milliseconds 200 }
+    Start-Sleep 3
+    foreach ($step in $Do) {
+        if ($app.HasExited) { throw "Sukrara ended by itself: exit $($app.ExitCode)" }
+        $what, $with = $step -split ' ', 2
+        switch ($what) {
+            'pic' { $n = 0; foreach ($h in [SukraraWindows]::Of($app.Id)) { $n++; [SukraraWindows]::Picture($h, (Join-Path $Out "$with-$n.png")) } }
+            'tree' {
+                foreach ($w in Get-Windows) {
+                    if ($with -and $w.Current.Name -notlike "*$with*") { continue }
+                    "== $($w.Current.Name)"
+                    foreach ($e in $w.FindAll($below, [System.Windows.Automation.Condition]::TrueCondition)) {
+                        $c = $e.Current
+                        $v = $null
+                        $holds = if ($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$v) -and $v.Current.Value) { " = '$($v.Current.Value)'" }
+                        if ($c.Name) { "  $($c.ControlType.ProgrammaticName -replace 'ControlType\.', '') '$($c.Name)'$holds$(if (!$c.IsEnabled) { ' (greyed)' })$(if ($c.HelpText) { " - $($c.HelpText)" })" }
+                    }
+                }
+            }
+            'press' { Invoke-Element (Find-Element $with); Start-Sleep -Milliseconds 900 }
+            'focus' { (Find-Element $with).SetFocus(); Start-Sleep -Milliseconds 300 }
+            'keys' {
+                # never into another program
+                if (![SukraraWindows]::InFront($app.Id)) { throw 'no window of Sukrara is in front: nothing was typed' }
+                [System.Windows.Forms.SendKeys]::SendWait($with); Start-Sleep -Milliseconds 400
+            }
+            'open' { Start-Process $Exe -Wait; Start-Sleep 2 }
+            'wait' { Start-Sleep ([double]$with) }
+            default { throw "no such step: $step" }
+        }
+    }
+}
+finally {
+    if (!$app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit(5000) | Out-Null }
+    $lines = @(Get-Content $said -Encoding UTF8 | Where-Object { $_ -notmatch 'app: launched' })
+    if ($lines) { '--- Sukrara said:'; $lines | Select-Object -Last 20 }
+    Remove-Item -Recurse -Force $own -ErrorAction SilentlyContinue
+}

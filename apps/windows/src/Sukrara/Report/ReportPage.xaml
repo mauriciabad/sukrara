@@ -1,0 +1,59 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Page x:Class="Sukrara.Desktop.ReportPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:l="using:Sukrara.Desktop">
+  <Page.Resources>
+    <!-- a goal beside its number: met, missed, or alone where too little data can't tell -->
+    <Style x:Key="GoalChip" TargetType="Border">
+      <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Background" Value="{ThemeResource SystemFillColorNeutralBackgroundBrush}" />
+    </Style>
+    <Style x:Key="GoalChipMet" TargetType="Border" BasedOn="{StaticResource GoalChip}">
+      <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+    </Style>
+    <Style x:Key="GoalChipMissed" TargetType="Border" BasedOn="{StaticResource GoalChip}">
+      <Setter Property="Background" Value="{ThemeResource SystemFillColorCautionBackgroundBrush}" />
+    </Style>
+    <Style x:Key="GoalText" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+      <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="GoalTextMet" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+      <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+    </Style>
+    <Style x:Key="GoalTextMissed" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+      <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+    </Style>
+    <Style x:Key="Line" TargetType="Border">
+      <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Margin" Value="0,4" />
+    </Style>
+  </Page.Resources>
+  <ScrollViewer>
+    <StackPanel MaxWidth="640" Padding="36,24" Spacing="16">
+      <TextBlock Text="{l:T Key='Glucose report'}" Style="{StaticResource TitleTextBlockStyle}"
+                 AutomationProperties.HeadingLevel="Level1" />
+      <SelectorBar x:Name="Periods" SelectionChanged="PeriodChosen" Margin="-12,0"
+                   AutomationProperties.Name="{l:T Key='Period'}" />
+      <!-- the report: as wide as the page needs, and as high as one with every number, so choosing a period moves nothing -->
+      <StackPanel x:Name="Numbers" Spacing="16" MinHeight="420">
+        <StackPanel.OpacityTransition>
+          <ScalarTransition Duration="0:0:0.15" />
+        </StackPanel.OpacityTransition>
+      </StackPanel>
+      <StackPanel Spacing="8" HorizontalAlignment="Left">
+        <ContentPresenter x:Name="ExportPlace" HorizontalAlignment="Left" />
+        <TextBlock x:Name="Saved" Style="{StaticResource KitDetail}" Visibility="Collapsed"
+                   AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="NotSaved" Style="{StaticResource KitWrong}" Visibility="Collapsed"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</Page>

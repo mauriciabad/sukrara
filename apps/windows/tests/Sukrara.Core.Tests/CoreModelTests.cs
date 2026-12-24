@@ -79,6 +79,50 @@ public class ValueTests
         Assert.Equal(2, m.Count);
     }
 
+    // `==` on them: without operators of their own it would ask for the same object, and nothing would warn about it
+
+    [Fact]
+    public void ListsCompareByWhatTheyHoldWithTheOperatorToo()
+    {
+        ValueList<int> a = [1, 2], same = [1, 2], other = [2, 1];
+        ValueList<int>? none = null;
+        Assert.True(a == same && !(a != same));
+        Assert.True(a != other && !(a == other));
+        Assert.True(a != none && none != a && !(a == none) && !(none == a));
+        Assert.True(none == null && !(none != null));
+    }
+
+    [Fact]
+    public void SetsCompareByWhatTheyHoldWithTheOperatorToo()
+    {
+        ValueSet<string> a = ["low", "high"], same = ["high", "low"], other = ["low"];
+        ValueSet<string>? none = null;
+        Assert.True(a == same && !(a != same));
+        Assert.True(a != other && !(a == other));
+        Assert.True(a != none && none != a && !(a == none) && !(none == a));
+        Assert.True(none == null && !(none != null));
+    }
+
+    [Fact]
+    public void MapsCompareByWhatTheyHoldWithTheOperatorToo()
+    {
+        var a = ValueMap<string, int>.Empty.With("a", 1).With("b", 2);
+        var same = ValueMap<string, int>.Empty.With("b", 2).With("a", 1);
+        var other = a.With("b", 3);
+        ValueMap<string, int>? none = null;
+        Assert.True(a == same && !(a != same));
+        Assert.True(a != other && !(a == other));
+        Assert.True(a != none && none != a && !(a == none) && !(none == a));
+        Assert.True(none == null && !(none != null));
+    }
+
+    [Fact]
+    public void AWearersSettingsCompareSoToo()
+    {
+        static WearerSettings? Of(int low) => WearerSettings.Of($"{{\"graph\":{{\"low\":{low}}}}}", "Marta");
+        Assert.True(Of(70) == Of(70) && Of(70) != Of(72) && Of(70) != null);
+    }
+
     [Fact]
     public void RawValuesGoBothWays()
     {

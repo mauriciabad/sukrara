@@ -26,7 +26,24 @@
     <!-- WinUI finds the application by the name App.xaml; ours is another (Sukrara.App is a namespace) -->
     <Page Remove="DesktopApp.xaml" />
     <ApplicationDefinition Include="DesktopApp.xaml" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+    <PackageReference Include="NSec.Cryptography" />
+    <PackageReference Include="Velopack" />
     <ProjectReference Include="../Sukrara.App/Sukrara.App.csproj" />
+    <!-- Sukrara.Restart.exe beside Sukrara.exe: it starts the app again after a crash (StopKeeper) -->
+    <ProjectReference Include="../Sukrara.Restart/Sukrara.Restart.csproj" />
   </ItemGroup>
+  <!-- WinUI brings its own texts in 80 languages; Sukrara speaks two -->
+  <Target Name="OnlySukrarasLanguages" BeforeTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents"
+          DependsOnTargets="GetWindowsAppSDKNativePlatform">
+    <PropertyGroup><WinUITexts>runtimes-framework\win-$(NativePlatform)\native</WinUITexts></PropertyGroup>
+    <ItemGroup>
+      <MicrosoftWindowsAppSDKFilesExcluded Include="%(WindowsAppSdkComponentPackages.Identity)$(WinUITexts)\**\*.mui"
+        Exclude="%(WindowsAppSdkComponentPackages.Identity)$(WinUITexts)\en-us\*.mui;%(WindowsAppSdkComponentPackages.Identity)$(WinUITexts)\es-*\*.mui" />
+    </ItemGroup>
+  </Target>
+  <!-- a release has no symbols: the ones of its version stay with its build -->
+  <Target Name="NoSymbolsInTheRelease" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup><ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" /></ItemGroup>
+  </Target>
 </Project>

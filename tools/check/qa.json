@@ -7,6 +7,7 @@
     {"paths": ["apps/android/core/graph/*", "apps/macos/Sources/SukraraGraph/*", "contracts/graph/*"],
      "qa": ["Q2 Graph and value card", "Q3 Android widgets", "Q5 Status bar", "Q6 Mac menubar panel", "Q7 Mac widgets"]},
     {"paths": ["apps/macos/Sources/SukraraApp/*"], "qa": ["Q6 Mac menubar panel"]},
+    {"paths": ["apps/windows/src/*"], "qa": ["Q39 Sukrara for Windows"]},
     {"paths": ["apps/macos/Sources/SukraraRestart/*", "apps/macos/Sources/SukraraCrash/*", "apps/macos/Sources/SukraraCore/Restart/*", "apps/macos/Sources/SukraraApp/System/Stop*"], "qa": ["Q37 Sukrara for Mac stops and comes back"]},
     {"paths": ["contracts/trend/*", "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/TrendRate.kt", "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/TrendReadings.kt", "apps/android/feature/settings/*TrendArrowPage.kt", "apps/macos/Sources/SukraraCore/Model/TrendRate.swift", "apps/macos/Sources/SukraraApp/Windows/Settings/TrendArrowSection.swift"], "qa": ["Q26 Trend arrow"]},
     {"paths": ["apps/macos/Sources/SukraraWidget/*"], "qa": ["Q7 Mac widgets"]},

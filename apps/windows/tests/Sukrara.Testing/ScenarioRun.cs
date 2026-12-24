@@ -116,9 +116,11 @@ public sealed class ScenarioRun
     long? nextReading;
 
     /// <summary>Runs <paramref name="sc"/> on the devices <paramref name="make"/> gives (null = the bare rules) and returns
-    /// one line per minute that differs; empty when everything matches.</summary>
-    public static List<string> Run(Scenario sc, Func<ScenarioSetup, ScenarioDevice>? make = null) =>
-        new ScenarioRun(sc, make ?? (setup => new MachineDevice(setup))).Run();
+    /// one line per minute that differs; empty when everything matches. <paramref name="clears"/> false: when an alert goes
+    /// away isn't compared.</summary>
+    public static List<string> Run(
+        Scenario sc, Func<ScenarioSetup, ScenarioDevice>? make = null, bool clears = true) =>
+        new ScenarioRun(sc, make ?? (setup => new MachineDevice(setup))).Run(clears);
 
     ScenarioRun(Scenario sc, Func<ScenarioSetup, ScenarioDevice> make)
     {
@@ -585,7 +587,7 @@ public sealed class ScenarioRun
         imports.RemoveAll(Goes);
     }
 
-    List<string> Run()
+    List<string> Run(bool clears)
     {
         // when each device asked to be woken, on the timeline's time
         long? timer = null;
@@ -638,14 +640,17 @@ public sealed class ScenarioRun
             if (next is not { } following) break;
             t = following;
         }
-        return Differences();
+        return Differences(clears);
     }
 
-    List<string> Differences()
+    List<string> Differences(bool clears)
     {
         // the wearer's and the follower's actions are compared apart (their order within a minute is free)
-        static List<string> Split(IEnumerable<string> l) =>
-            [.. l.OrderBy(x => x.StartsWith(FollowerSays, StringComparison.Ordinal))];
+        List<string> Split(IEnumerable<string> l) =>
+        [
+            .. l.Where(x => clears || !Scenario.Words(x).Contains("clear"))
+                .OrderBy(x => x.StartsWith(FollowerSays, StringComparison.Ordinal)),
+        ];
         static string Said(List<string> l) => l.Count == 0 ? "[nothing]" : $"[{string.Join(", ", l)}]";
         var expected = sc.Lines.ToDictionary(l => l.Minute, l => l.Expect);
         var diffs = new List<string>();

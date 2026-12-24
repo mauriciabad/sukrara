@@ -69,6 +69,35 @@ public class LaunchModeTests
         }
     }
 
+    /// <summary>A notification clicked while Sukrara wasn't running starts it as its own icon does; nothing else may ride
+    /// along.</summary>
+    [Fact]
+    public void AClickedNotificationStartsTheApp()
+    {
+        const string clicked = "----AppNotificationActivated:";
+        Assert.Equal(Plan(Installed), Plan(Installed, [clicked]));
+        Assert.Equal(Plan(Installed), Plan(Installed, [clicked, "-Embedding"]));
+        foreach (var args in new string[][] { [clicked, "x"], [clicked + "x"], ["-Embedding"], [clicked, "-Embedding", "x"] })
+            Assert.IsType<LaunchError.UnknownArgument>(Refused(() => Plan(Installed, args)));
+        // a dev build still needs its opt-in
+        Assert.IsType<LaunchError.DevBuildNeedsOptIn>(Refused(() => Plan(RepoRelease, [clicked])));
+    }
+
+    /// <summary>The installer runs the app in four ways, and in no other; as a launch each of them is refused.</summary>
+    [Fact]
+    public void OnlyTheInstallersOwnArgumentsAreTheInstallers()
+    {
+        foreach (var hook in new[] { "--veloapp-install", "--veloapp-updated", "--veloapp-obsolete", "--veloapp-uninstall" })
+        {
+            Assert.True(LaunchPlan.FromInstaller([hook, "1.2.3"]));
+            Assert.False(LaunchPlan.FromInstaller([hook]));
+            Assert.False(LaunchPlan.FromInstaller([hook, "1.2.3", "x"]));
+            Assert.IsType<LaunchError.UnknownArgument>(Refused(() => Plan(Installed, [hook, "1.2.3"])));
+        }
+        foreach (var args in new string[][] { [], ["--veloapp-firstrun", "1.2.3"], ["--Veloapp-install", "1.2.3"], ["1.2.3", "--veloapp-install"] })
+            Assert.False(LaunchPlan.FromInstaller(args));
+    }
+
     [Fact]
     public void DevBuildsAreRecognised()
     {
@@ -100,6 +129,31 @@ public class LaunchModeTests
         var error = Refused(() => Plan(RepoRelease, null, Dev, ("SUKRARA_DEV_HOME", home)));
         Assert.Equal(new LaunchError.DevHomeIsUserHome(), error);
         Assert.Equal(2, error.ExitCode);
+    }
+
+    /// <summary>A path that only looks like another one: a dev run through it would write the person's real settings.
+    /// (A junction, since a symbolic link needs rights a PC may not give.)</summary>
+    [Fact]
+    public void ALinkToTheUsersDataIsTheUsersData()
+    {
+        var there = Directory.CreateTempSubdirectory("sukrara-launch").FullName;
+        try
+        {
+            var data = Directory.CreateDirectory(Path.Combine(there, "Local", "Sukrara")).FullName;
+            var link = Path.Combine(there, "link");
+            using (var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                "cmd.exe", ["/c", "mklink", "/J", link, data])
+            { CreateNoWindow = true, RedirectStandardOutput = true })!)
+                made.WaitForExit();
+            Assert.Equal(BuildInfo.Real(data), BuildInfo.Real(link), ignoreCase: true);
+            Assert.Equal(BuildInfo.Real(data), BuildInfo.Real(@"\\?\" + data), ignoreCase: true);
+            foreach (var dev in new[] { data, link, link + @"\", @"\\?\" + data })
+                Assert.IsType<LaunchError.DevHomeIsUserHome>(Assert.Throws<LaunchException>(() => LaunchPlan.Parse(
+                    [], DebugBuild, k => k == "SUKRARA_DEV" ? "1" : k == "SUKRARA_DEV_HOME" ? dev : null,
+                    Path.Combine(there, "home"), Path.Combine(there, "Local"), _ => false)).Error);
+            Directory.Delete(link); // the link alone: what it leads to stays until the end
+        }
+        finally { Directory.Delete(there, recursive: true); }
     }
 
     [Fact]

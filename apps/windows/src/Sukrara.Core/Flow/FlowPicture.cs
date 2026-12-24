@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 namespace Sukrara.Core;
 
-/// <summary>What a stop of the map is: a device has its sign in a grey disc, an app its icon, an account its icon with a
-/// cloud.</summary>
+/// <summary>What a stop of the map is: a device has its sign in a grey disc, an app its icon, an account its icon with
+/// a cloud.</summary>
 public enum FlowKind { Device, App, Account }
 
 /// <summary>Everything that can stand on the map (contracts/sources/flow.json), in the order the map reads them;
@@ -95,8 +95,8 @@ public sealed record FlowStop(FlowPlace Place, FlowName Name)
     /// <summary>Not connected, or nothing arrives from it.</summary>
     public bool Grey { get; init; }
     public FlowWord? Note { get; init; }
-    /// <summary>What the person could set up here (the clinic; Android's alone, a computer sends nothing), the first one
-    /// drawn.</summary>
+    /// <summary>What the person could set up here (the clinic; Android's alone, a computer sends nothing), the first
+    /// one drawn.</summary>
     public ValueList<FlowPlace> Offer { get; init; } = [];
 }
 
@@ -106,15 +106,15 @@ public sealed record FlowWay(FlowPlace From, FlowPlace To, FlowVia Via, FlowNow 
 /// <summary>A sentence of what a screen reader says (flow.json <c>sentences</c>).</summary>
 public sealed record FlowSaid(FlowSay Say, ValueList<FlowName> Args);
 
-/// <summary>The map, before any place or size: what <see cref="FlowMap"/> makes and <see cref="FlowLayout"/> puts on the
-/// page.</summary>
+/// <summary>The map, before any place or size: what <see cref="FlowMap"/> makes and <see cref="FlowLayout"/> puts on
+/// the page.</summary>
 public sealed record FlowPicture
 {
     public ValueList<FlowStop> Stops { get; }
     public ValueList<FlowWay> Ways { get; }
     public ValueList<FlowSaid> Says { get; }
-    /// <summary>The stops that have nothing to send: no device, and nothing comes to them. Their ways are faint, so what
-    /// still arrives is what is still dark.</summary>
+    /// <summary>The stops that have nothing to send: no device, and nothing comes to them. Their ways are faint, so
+    /// what still arrives is what is still dark.</summary>
     public ValueSet<FlowPlace> Idle { get; }
 
     public FlowPicture(ValueList<FlowStop> stops, ValueList<FlowWay> ways, ValueList<FlowSaid> says)

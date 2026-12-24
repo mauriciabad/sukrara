@@ -8,7 +8,8 @@ namespace Sukrara.App;
 
 /// <summary>Where the taskbar's buttons are. Windows 11 draws them itself and its old inner windows no longer say it, so
 /// this asks its accessibility tree (UI Automation), as a screen reader does. That takes a tenth of a second and waits for
-/// Explorer: it runs on a thread of its own, and the glucose uses the last answer.</summary>
+/// Explorer: it runs on a thread of its own, only when an app came or went (<see cref="Look"/>), and the glucose uses the
+/// last answer.</summary>
 sealed partial class TaskbarButtons : IDisposable
 {
     static readonly Guid Automation = new("ff48dba4-60ef-4201-aa87-54103eef594e");
@@ -33,21 +34,49 @@ sealed partial class TaskbarButtons : IDisposable
     /// <summary>The last answer; null = none yet, or Windows doesn't say.</summary>
     public Found? Last => last;
 
-    volatile bool wanted = true;
+    /// <summary>Windows tells of most changes, not of all (a widget's news, an icon pinned): it is asked now and then
+    /// too.</summary>
+    static readonly TimeSpan anyway = TimeSpan.FromSeconds(30);
+    /// <summary>The buttons slide to their new place.</summary>
+    static readonly TimeSpan settling = TimeSpan.FromMilliseconds(600);
+    /// <summary>An app that changes its title ten times a second asks for nothing more.</summary>
+    static readonly TimeSpan pause = TimeSpan.FromSeconds(2);
+
+    readonly SemaphoreSlim asked = new(1, 1);
+    volatile bool wanted;
 
     /// <summary>Whether the glucose is on the taskbar: nobody is asked otherwise.</summary>
-    public bool Wanted { get => wanted; set => wanted = value; }
+    public bool Wanted
+    {
+        get => wanted;
+        set
+        {
+            if (wanted == value) return;
+            wanted = value;
+            if (value) Look();
+        }
+    }
+
+    /// <summary>The buttons may have moved: ask again.</summary>
+    public void Look()
+    {
+        try { if (asked.CurrentCount == 0) asked.Release(); }
+        catch (SemaphoreFullException) { } // asked already
+    }
 
     public TaskbarButtons() => _ = Task.Run(async () =>
     {
-        using var clock = new PeriodicTimer(TimeSpan.FromSeconds(3));
         try
         {
-            do
+            while (true)
             {
-                if (Wanted) last = Read();
+                await asked.WaitAsync(anyway, stop.Token).ConfigureAwait(false);
+                if (!Wanted) continue;
+                last = Read();
+                await Task.Delay(settling, stop.Token).ConfigureAwait(false);
+                last = Read();
+                await Task.Delay(pause, stop.Token).ConfigureAwait(false);
             }
-            while (await clock.WaitForNextTickAsync(stop.Token).ConfigureAwait(false));
         }
         catch (OperationCanceledException) { }
     });

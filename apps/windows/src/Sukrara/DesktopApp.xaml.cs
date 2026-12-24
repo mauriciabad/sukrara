@@ -8,80 +8,169 @@ using Sukrara.Core;
 
 namespace Sukrara.Desktop;
 
-/// <summary>The running app: the tray icon and the panel over one model. It has no main window, so closing one never
-/// ends it: only <i>Quit Sukrara</i> does.</summary>
+/// <summary>The running app: the tray icon, the glucose and the panel over one model (<see cref="AppDelegate"/> starts
+/// and stops what is behind them), and its windows (<see cref="DesktopWindows"/>). Closing one never ends it: only <i>Quit
+/// Sukrara</i>, or Windows, does.</summary>
 public sealed partial class DesktopApp : Application
 {
-    readonly AppModel model;
-    readonly SingleInstance only;
-    TrayIcon? tray;
-    PanelWindow? panel;
-    Glance? glance;
-    DispatcherQueueTimer? clock;
+    /// <summary>After Windows didn't take the tray's picture: Explorer is busy or starting.</summary>
+    static readonly TimeSpan TrayAgain = TimeSpan.FromSeconds(3);
 
-    internal DesktopApp(LaunchPlan plan, SingleInstance only)
+    readonly AppDelegate app;
+    readonly SingleInstance only;
+    TrayIcon tray = null!;
+    Glance glance = null!;
+    DesktopWindows windows = null!;
+    DispatcherQueueTimer trayAgain = null!;
+    /// <summary>Says the glucose; null = this run has no voice.</summary>
+    Action? readAloud;
+    /// <summary>What Windows tells, let go in this order when quitting.</summary>
+    readonly List<IDisposable> watches = [];
+
+    internal DesktopApp(LaunchPlan plan, SettingsStoring settings, SingleInstance only)
     {
         this.only = only;
-        model = new AppModel(plan, new FileSettingsStore(plan.Data.Paths.Settings));
-        // WinUI ends the app at an error and keeps the reason to itself: say it first
-        UnhandledException += (_, e) => Console.Error.WriteLine($"Sukrara stopped: {e.Exception}");
+        // first, so that whatever fails after it is recorded and mended
+        // the null: this version shows no notifications, so an update can leave none
+        var services = new AppServices(plan, UpdateWindow.Updater(plan, () => app?.Model, () => null, Quit));
+        plan.Services.Start(services);
+        app = new AppDelegate(services.Model(settings, Environment.GetEnvironmentVariable), services);
+        // WinUI ends the app at an error and keeps the reason to itself
+        UnhandledException += (_, e) =>
+        {
+            app.Crashed(e.Exception);
+            Console.Error.WriteLine($"Sukrara stopped: {e.Exception}");
+        };
 #if DEBUG
         // a colour or style that doesn't exist is named here; the error alone doesn't say which
         DebugSettings.IsXamlResourceReferenceTracingEnabled = true;
         DebugSettings.XamlResourceReferenceFailed += (_, e) => Console.Error.WriteLine(e.Message);
 #endif
         InitializeComponent();
+#if DEBUG
+        // to look at the other theme without changing this PC's
+        if (Environment.GetEnvironmentVariable("SUKRARA_THEME") is { Length: > 0 } theme)
+            RequestedTheme = theme == "dark" ? ApplicationTheme.Dark : ApplicationTheme.Light;
+#endif
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        Tick();
+        var model = app.Model;
+        var queue = DispatcherQueue.GetForCurrentThread();
+        trayAgain = queue.CreateTimer();
+        (trayAgain.Interval, trayAgain.IsRepeating) = (TrayAgain, false);
+        trayAgain.Tick += (_, _) => DrawTray();
+
         tray = new TrayIcon();
         glance = new Glance(model);
-        panel = new PanelWindow(model, tray);
-        tray.Selected += () => panel.Toggle(tray.Place);
-        tray.MenuAsked += at => SystemMenu.Show(
-            tray.Window, at, TrayMenu.Of(model, glance, () => panel.Open(tray.Place), Quit));
-        glance.Clicked += () => panel.Toggle(glance.Place);
-        glance.MenuAsked += at => SystemMenu.Show(glance.Handle, at, TrayMenu.OfGlance(model, glance));
+        windows = new DesktopWindows(model, tray, beside: () => glance.Place ?? tray.Place, Quit);
+        windows.Active += app.DidBecomeActive;
+        tray.Pressed += windows.Panel.Pressed;
+        tray.Selected += () => windows.Panel.Toggle(tray.Place, icon: true);
+        tray.MenuAsked += at => SystemMenu.Show(tray.Handle, at,
+            [.. TrayMenu.Of(model, glance, windows, windows.Coordinator.AddTreatment, readAloud, Quit), .. Tries]);
         tray.PictureNeeded += DrawTray;
+        tray.SystemChanged += app.SystemChanged;
+        tray.CloseAsked += Quit;
+        glance.CloseAsked += Quit;
+        tray.SessionEnds += app.SessionEnds;
+        glance.Pressed += windows.Panel.Pressed;
+        glance.Clicked += () => windows.Panel.Toggle(glance.Place, icon: false);
+        glance.MenuAsked += at => SystemMenu.Show(glance.Handle, at, TrayMenu.OfGlance(glance));
         model.Changed += DrawTray;
         DrawTray();
-        var queue = DispatcherQueue.GetForCurrentThread();
-        only.WhenAsked(() => queue.TryEnqueue(() => panel.Open(glance.Place ?? tray.Place)));
-        clock = queue.CreateTimer();
-        clock.Interval = TimeSpan.FromSeconds(30);
-        clock.Tick += (_, _) => Tick();
-        clock.Start();
+
+        Watch(model);
+        only.WhenAsked(() => queue.TryEnqueue(windows.OpenMain));
+        app.DidFinishLaunching();
+        windows.Welcome();
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("SUKRARA_OPEN") is { Length: > 0 } open) windows.Try(open);
+#endif
     }
 
-    void Tick()
+    /// <summary>What Windows tells the model: sleep, waking and the way out to the internet.</summary>
+    void Watch(AppModel model)
     {
-#if DEBUG
-        // the made-up wearer's sensor goes on sending
-        if (model.Plan.Mode is LaunchMode.Fixture)
-        {
-            model.Apply(FixtureWearer.Card(DateTimeOffset.Now));
-            return;
-        }
-#endif
-        model.Tick(DateTimeOffset.Now);
+        var power = new PowerWatch();
+        power.WillSleep += model.WillSleep;
+        power.DidWake += model.DidWake;
+        watches.Add(power);
+        watches.Add(new NetworkWatch(model.NetworkChanged));
+        // only the installed app takes the system-wide keys: a dev run may have the person's own copy beside it
+        if (model.Plan.IsOffline) return;
+        var (keys, voice) = (new HotKey(), new WindowsVoice());
+        var aloud = new ReadAloud(voice);
+        readAloud = () => aloud.Toggle(model.MenubarTitle.AccessibilityLabel);
+        var shortcut = new GlobalShortcut(keys, readAloud);
+        void Follow() => shortcut.Set(model.Settings.Value(WindowsSettings.ReadAloudShortcut));
+        model.Changed += Follow;
+        Follow();
+        watches.AddRange([shortcut, keys, voice]);
     }
 
     void DrawTray()
     {
-        var title = model.TrayTitle;
+        var title = app.Model.TrayTitle;
         using var picture = TrayPicture.Draw(title, TrayIcon.PictureSize, TrayIcon.TaskbarIsDark);
-        tray?.Show(picture, title.Tooltip);
+        if (tray.Show(picture, title.Tooltip)) trayAgain.Stop();
+        else trayAgain.Start();
     }
 
-    void Quit()
+    /// <summary>Quits in order: the model stops and saves while the icon still shows, then what is on screen goes. Each
+    /// step on its own: none keeps the app from ending.</summary>
+    void Quit() => MainActor.Start(async () =>
     {
-        clock?.Stop();
-        glance?.Dispose();
-        tray?.Dispose();
-        panel?.Close();
+        foreach (var watch in watches) AppDelegate.Attempt($"{watch.GetType().Name} not let go", watch.Dispose);
+        watches.Clear();
+        await app.Quit();
+        AppDelegate.Attempt("the tray's timer not stopped", trayAgain.Stop);
+        AppDelegate.Attempt("the glucose not taken away", glance.Dispose);
+        AppDelegate.Attempt("the tray icon not taken away", tray.Dispose);
+        AppDelegate.Attempt("the windows not closed", windows.Quit);
         Exit();
-    }
+    });
+
+#if DEBUG
+    /// <summary>A fixture run's menu also has every scene and reason to try.</summary>
+    IEnumerable<MenuItem> Tries => app.Model is not FixtureModel person ? [] :
+    [
+        new(),
+        new AlertTryout(person.Plan.Data.Paths).Menu,
+        new("Glucose")
+        {
+            Children =
+            [
+                .. FixtureModel.Scene.AllCases.Select(s => new MenuItem(s.ToString(), () => person.Glucose = s)
+                {
+                    Choice = true, Checked = person.Glucose == s,
+                }),
+            ],
+        },
+        new("Reason for no value")
+        {
+            Children =
+            [
+                new MenuItem("None", () => person.Tried = null) { Choice = true, Checked = person.Tried == null },
+                .. FixtureModel.Reasons.Select(g => new MenuItem(g.Of)
+                {
+                    Children =
+                    [
+                        .. g.Reasons.Select(r => new MenuItem(Title(r), () => person.Tried = r)
+                        {
+                            Choice = true, Checked = person.Tried == r,
+                        }),
+                    ],
+                }),
+            ],
+        },
+    ];
+
+    static string Title(NoDataReason reason) =>
+        NoDataText.Of(reason, DateTimeOffset.Now.TimeIntervalSince1970).Title;
+#else
+    static IEnumerable<MenuItem> Tries => [];
+#endif
 }

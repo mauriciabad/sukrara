@@ -155,6 +155,12 @@ public sealed partial class AlertEngine
     }
 
     public AlertSettings Settings => Context.Settings;
+
+    /// <summary>The PC is in another time zone (a journey): the night is where it is now (SPEC §1 "Night alerts": local time
+    /// of the device), from the next input on. The Mac keeps the zone it was opened in (2026-12-24); Android reads it each
+    /// time, as this does.</summary>
+    public void Moved(TimeZoneInfo zone) => Context = Context with { TimeZone = zone };
+
     /// <summary>The rules in force at the moment being handled: the night set inside its window (SPEC §1 "Night
     /// alerts"). </summary>
     AlertSettings inForce;

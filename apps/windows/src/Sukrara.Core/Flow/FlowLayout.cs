@@ -6,9 +6,10 @@ namespace Sukrara.Core;
 /// <summary>Where everything of a <see cref="FlowPicture"/> stands (#315; every app's the same, number for number:
 /// contracts/sources/flow-layout.json): from the stops and the ways alone, so no setup says where anything goes.
 ///
-/// Left to right, the devices first. Every way is one stroke from the middle of a circle to the middle of the next, seen
-/// only between them. The long way is the lowest. What hears the same sensor as Sukrara stands in its column. When a name
-/// doesn't fit at the person's text size, the same map turns: top to bottom, the names beside, at full size.</summary>
+/// Left to right, the devices first. Every way is one stroke from the middle of a circle to the middle of the next,
+/// seen only between them. The long way is the lowest. What hears the same sensor as Sukrara stands in its column. When
+/// a name doesn't fit at the person's text size, the same map turns: top to bottom, the names beside, at full
+/// size.</summary>
 public static class FlowLayout
 {
     /// <summary>The radius of a stop, and of Sukrara's.</summary>
@@ -161,7 +162,8 @@ public static class FlowLayout
             return found;
         }
 
-        /// <summary>A column after the last stop that sends to it; what isn't connected first, each in its own.</summary>
+        /// <summary>A column after the last stop that sends to it; what isn't connected first, each in its
+        /// own.</summary>
         void Columns()
         {
             for (var i = 0; i < Puts.Count; i++)
@@ -326,8 +328,8 @@ public static class FlowLayout
 
     // MARK: how a way runs
 
-    /// <summary>The height at <paramref name="u"/> of the line from one end of <paramref name="t"/> to the other, bowed by
-    /// <paramref name="by"/> in the middle: one even arc.</summary>
+    /// <summary>The height at <paramref name="u"/> of the line from one end of <paramref name="t"/> to the other, bowed
+    /// by <paramref name="by"/> in the middle: one even arc.</summary>
     static double Bowed(Twin t, double by, double u, bool turned)
     {
         var a = turned ? t.From.At.Swapped : t.From.At;
@@ -336,9 +338,9 @@ public static class FlowLayout
         return a.Y + (b.Y - a.Y) * k + 4 * by * k * (1 - k);
     }
 
-    /// <summary>A way, from the middle of a circle to the middle of the next, cut at the circles: it goes on behind them.
-    /// Along = the way the map runs (right, or down when <paramref name="turned"/>). <paramref name="side"/>: how far the
-    /// bow goes when turned.</summary>
+    /// <summary>A way, from the middle of a circle to the middle of the next, cut at the circles: it goes on behind
+    /// them. Along = the way the map runs (right, or down when <paramref name="turned"/>). <paramref name="side"/>: how
+    /// far the bow goes when turned.</summary>
     static ValueList<FlowPoint> Arc(Graph m, Leg l, bool turned, double side)
     {
         var a = turned ? l.A.At.Swapped : l.A.At;
@@ -487,8 +489,8 @@ public static class FlowLayout
         return new(l.W, l.Faint, line, cut, disc, sign);
     }
 
-    /// <summary>Where the disc of a broken or held way stands: in the middle, on a very short way further on, so some red
-    /// shows.</summary>
+    /// <summary>Where the disc of a broken or held way stands: in the middle, on a very short way further on, so some
+    /// red shows.</summary>
     static int Cut(ValueList<FlowPoint> p)
     {
         var length = FlowPoint.LengthOf(p);

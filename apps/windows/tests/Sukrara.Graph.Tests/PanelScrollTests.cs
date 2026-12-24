@@ -8,12 +8,13 @@ using Sukrara.Testing;
 namespace Sukrara.Graph.Tests;
 
 /// <summary>The overview's graph scrolled and zoomed (contracts/graph/layout/scenes.json <c>scroll</c>; Android's twin:
-/// PanelScrollTest.kt): each case is drawn with the view the panel gives once it has arrived at a window (its end and length,
-/// the visible readings' y range: <c>ChartEase</c>, whose own tests are the app's), and the graph shows only what is in its
-/// window. It equals the graph drawn with the visible data alone (every reading and treatment outside the window removed,
-/// now = the window's end, the time shown = the window's length): the % column, the y range, the range labels, the lines, the
-/// distribution and the plot; the Now pill shows only while scrolled or zoomed; treatment labels only up to rules.json
-/// <c>treatmentLabels</c>; and the font-independent <c>expect</c> of each case, which every app checks.</summary>
+/// PanelScrollTest.kt): each case is drawn with the view the panel gives once it has arrived at a window (its end and
+/// length, the visible readings' y range: <c>ChartEase</c>, whose own tests are the app's), and the graph shows only
+/// what is in its window. It equals the graph drawn with the visible data alone (every reading and treatment outside
+/// the window removed, now = the window's end, the time shown = the window's length): the % column, the y range, the
+/// range labels, the lines, the distribution and the plot; the Now pill shows only while scrolled or zoomed; treatment
+/// labels only up to rules.json <c>treatmentLabels</c>; and the font-independent <c>expect</c> of each case, which
+/// every app checks.</summary>
 public partial class PanelScrollTests
 {
     const double Now = GraphFixtures.Now;
@@ -65,7 +66,8 @@ public partial class PanelScrollTests
             List<string> same = ["chart.pct", "chart.y", "chart.values", "chart.markers", "chart.lines"];
             if (scrolled.First("chart.markers") == null) same.Add("time.text");
             foreach (var n in same) Assert.True(Info(scrolled, n) == Info(alone, n), $"{n}: the visible data alone");
-            foreach (var n in new[] { "chart.distribution", "chart.distribution.dots", "chart.distribution.cut", "chart.plot" })
+            string[] places = ["chart.distribution", "chart.distribution.dots", "chart.distribution.cut", "chart.plot"];
+            foreach (var n in places)
                 Assert.True(Box(scrolled, n) == Box(alone, n), $"{n}: the visible data alone");
             // the y range is the visible readings'
             int lo = (int)visible.Min(r => r.V), hi = (int)visible.Max(r => r.V);
@@ -74,7 +76,8 @@ public partial class PanelScrollTests
                 + $"{Math.Min(GlucoseStats.MaxMg, Math.Max(Math.Max(b.High + 40, b.VeryHigh + 8), hi + 8))}",
                 Info(scrolled, "chart.y"));
             Assert.Equal(
-                back > 0 ? $"{(int)((from - Now) / 60)}m..{(int)((end - Now) / 60)}m" : "", Info(scrolled, "chart.window"));
+                back > 0 ? $"{(int)((from - Now) / 60)}m..{(int)((end - Now) / 60)}m" : "",
+                Info(scrolled, "chart.window"));
             var labelled = scrolled.All("chart.label").Count > 0;
             var labels = marks.Any(m => m.K != "note" && config.Marks.Label(m.K));
             Assert.Equal(length <= most && labels, labelled);

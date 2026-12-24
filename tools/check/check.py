@@ -83,7 +83,8 @@ Checks
               glyph in a string literal outside the TrendAngle files (Android graph/CardModel.kt, Mac SukraraGraph
               Freshness.swift) and allow.json 'trend_names_ok' (the xDrip+ broadcast's own rule). Whole tree.
   clock       every clock time goes through THE clock formatter with the one 24-hour setting (Android :core:graph
-              ClockText.kt, Mac SukraraCore Clock.swift; no own hour24 flag or time formatter elsewhere)
+              ClockText.kt, Mac SukraraCore Clock.swift, Windows Sukrara.Core Clock.cs; no own hour24 flag or time
+              formatter elsewhere)
   debug       debug code is compiled out of release builds: Android DebugReceiver / DebugFakes / DebugRelays / Synthetic* in
               src/debug (never named in src/main or src/release, manifests included); Mac debugsend / DebugFakes /
               Synthetic* only inside #if DEBUG or in the snapshot / test targets
@@ -98,7 +99,7 @@ Checks
               across platforms): generated SettingsSpec.kt/.swift up to date; every entry on both platforms or 'only'
               with the reason; alert 'path's are fields of contracts/alerts/SPEC.md §3 and options 'alertKind' its
               kinds; 'mirrorExcept' only on mirrored '{kind}' rows; no stored key written by hand
-              (Android *PreferencesKey("…"), Mac forKey: "…" / @AppStorage("…")): keys come from SettingsSpec.Keys;
+              (Android *PreferencesKey("…"), Mac forKey: "…" / @AppStorage("…"), Windows new SettingSpec<…>("…")): keys come from SettingsSpec.Keys;
               number settings only through the one input pattern (NumberDialog / NumberSettingRow; NumberSpec values
               only from the generated file). Whole tree.
   states      complete flows (the user, 2026-10-21: "There's no way to unmute! On any platform"): every '## ' feature
@@ -108,9 +109,9 @@ Checks
               (take it off the list). Whole file at the change's revision.
   durations   every user-visible duration goes through THE formatter (the user, 2026-10-21: "Showing 60 min and 120
               min is long, 1 h and 2 h is better. This applies everywhere in the UI; the mistake is repeated in many
-              places"): Android :core:model Durations.kt, Mac SukraraCore Durations.swift, cases in contracts/settings/durations.json.
+              places"): Android :core:model Durations.kt, Mac SukraraCore Durations.swift, Windows Durations.cs, cases in contracts/settings/durations.json.
               Fails on a minute count written by hand: a string template / format with a number followed by min / m
-              (Kotlin, Swift), a minutes placeholder in strings.xml outside the duration_* keys, the Words duration
+              (Kotlin, Swift, C#), a minutes placeholder in strings.xml outside the duration_* keys, the Words duration
               formats used outside Durations. Logs and data are exempt (log calls, tests, a line marked
               '// duration-ok: <why>', allow.json 'durations_ok' files with the reason). Whole tree.
   greyed      nothing is greyed without its reason (docs/SETTINGS.md §2; the owner, 2026-12-16: "users may not understand
@@ -118,7 +119,7 @@ Checks
               back handler (GREY_NOT_UI) is only the `usable` of a `Greyable(reason) { usable -> … }` around it; no
               composable takes an `enabled: Boolean` (it takes `greyed: Greyed?`, the shared rows have nothing else), nor
               fades itself (alpha 0.38, `alphaForEnabled`) or sets `disabled()`. Mac: `.disabled(` and `isEnabled =` only in
-              Greyed.swift: everything else is `.greyed(reason)`. An empty reason fails. What isn't a greyed control is in
+              Greyed.swift: everything else is `.greyed(reason)`. Windows: `IsEnabled =` (C#, XAML) only in Greyable.cs. An empty reason fails. What isn't a greyed control is in
               allow.json 'greyed_ok' (path, a piece of the line, the reason). Whole tree.
   back        every page goes back the same way (#341: "Many new settings pages don't have proper back gesture animation";
               docs/FEATURES.md "Screen motion"). Android app source: Back is ScreenHost's and the open pages are
@@ -715,11 +716,15 @@ def check_debug_docs(ch, rep):
 CLEARTEXT = re.compile(r"""["'](?:http|ws)(?:["':])""", re.I)
 NETWORK = re.compile(r"openConnection\(|newWebSocket\(|Request\.Builder\(|\.toURL\(")
 MAC_NETWORK = re.compile(r"URLSession\(|URLSession\.shared|webSocketTask\(|NWConnection\(")
+WIN_NETWORK = re.compile(r"\bnew (?:HttpClient|SocketsHttpHandler|HttpClientHandler|ClientWebSocket|TcpClient|UdpClient|Socket)\b"
+                         r"|\b(?:HttpClient|ClientWebSocket|WebView2) \w+ = new\(|EnsureCoreWebView2Async|WebRequest\.Create")
+# a certificate accepted by our own code: never, nowhere
+WIN_TLS = re.compile(r"ServerCertificateCustomValidationCallback|RemoteCertificateValidationCallback|DangerousAccept")
 
 
 def check_cleartext(ch, rep):
-    """cleartext: whole-tree scan of the Android app's main Kotlin and the Mac app's Swift (not only the change): a
-    cleartext URL or scheme, or a new place that opens connections, fails unless allow.json lists that exact spot with
+    """cleartext: whole-tree scan of the Android app's main Kotlin, the Mac app's Swift and the Windows app's C# (not only
+    the change): a cleartext URL or scheme, or a new place that opens connections, fails unless allow.json lists that exact spot with
     its reason."""
     allow = load("allow.json")
     clear_ok, net_ok = allow["cleartext_ok"], allow["network_ok"]
@@ -728,6 +733,14 @@ def check_cleartext(ch, rep):
               *([ch.rev] if ch.rev else []), "--", ANDROID + "*.kt", ok=True)
     mac = git("grep", "-n", "-I", "-E", "-i", *where, "-e", r"(\"|')(http|ws)(\"|'|:)|URLSession\(|URLSession\.shared|webSocketTask\(|NWConnection\(",
               *([ch.rev] if ch.rev else []), "--", MAC_SOURCES + "*.swift", ok=True)
+    win = []
+    for p in tree_files(ch):
+        if p.startswith(WIN_SOURCES) and p.endswith(".cs") and not p.startswith(WIN_DEBUG_TARGETS):
+            for n, l in code_lines(ch.blob(p) or ""):
+                if WIN_TLS.search(l):
+                    rep.add("FAIL", "cleartext", "%s:%d judges a server's certificate itself. Windows does it: remove it." % (p, n))
+                if CLEARTEXT.search(l) or WIN_NETWORK.search(l):
+                    win.append("%s:%d:%s" % (p, n, l))
     files = set(tree_files(ch))
     for e in clear_ok + net_ok:
         rep.pending(files, e["path"], "cleartext", "allow.json entry")
@@ -736,12 +749,13 @@ def check_cleartext(ch, rep):
     if re.search(r'<base-config[^>]*cleartextTrafficPermitted="true"', xml):
         rep.add("FAIL", "cleartext", "%s permits cleartext app-wide. Keep the base config off and allow cleartext\n"
                 "only per domain (loopback today), with the reason in tools/check/allow.json." % nsc)
-    for line in out.splitlines() + mac.splitlines():
+    for line in out.splitlines() + mac.splitlines() + win:
         if ch.rev and line.startswith(ch.rev + ":"):
             line = line[len(ch.rev) + 1:]
         path, _, rest = line.partition(":")
         n, _, text = rest.partition(":")
-        if text.lstrip().startswith(("//", "*", "/*")) or not (match(path, [ANDROID_MAIN]) or path.startswith(MAC_SOURCES)):
+        if text.lstrip().startswith(("//", "*", "/*")) or \
+                not (match(path, [ANDROID_MAIN]) or path.startswith((MAC_SOURCES, WIN_SOURCES))):
             continue
         for m in CLEARTEXT.finditer(text):
             if not any(e["path"] == path and e["contains"] in text for e in clear_ok):
@@ -749,7 +763,8 @@ def check_cleartext(ch, rep):
                         "loopback (network_security_config); use https:// / wss://, or add this\n"
                         "exact spot to tools/check/allow.json cleartext_ok with the reason." % (path, n, text.strip()[:60]))
                 break
-        if (MAC_NETWORK if path.endswith(".swift") else NETWORK).search(text) and not any(e["path"] == path for e in net_ok):
+        opens = MAC_NETWORK if path.endswith(".swift") else WIN_NETWORK if path.endswith(".cs") else NETWORK
+        if opens.search(text) and not any(e["path"] == path for e in net_ok):
             rep.add("FAIL", "cleartext", "%s:%s opens a connection in a file not on tools/check/allow.json network_ok. Make sure the\n"
                     "URL can only be https:// / wss:// (or loopback), then list the file with the reason." % (path, n))
 
@@ -920,6 +935,8 @@ def check_card(ch, rep):
                 for n, l in code:
                     for m in ref.finditer(l):
                         obj, member = m.group(1), m.group(2)
+                        if lang == "cs" and l[m.start()].islower():
+                            continue  # C#: a property that has the type's name (light.Ink.A), not the renderer's type
                         if member not in api.get(obj, []):
                             rep.add("FAIL", "card-api", "%s:%d uses %s.%s, an internal of the card renderer. Surfaces only choose the size, their\n"
                                     "place's settings and the CardPart, and take the value from GlucoseCard.face; the card's layout,\n"
@@ -967,57 +984,67 @@ def check_card(ch, rep):
 # Android: the card renderer owns clock formatting (brief 08); the time *source* interface is :core:model Clock
 CLOCK_KT = ANDROID + "core/graph/src/main/kotlin/app/mauri/sukrara/graph/ClockText.kt"
 CLOCK_SWIFT = MAC_SOURCES + "SukraraCore/Clock.swift"
+CLOCK_CS = WIN_SOURCES + "Sukrara.Core/Clock.cs"
 # files that write times as data or log text (not the user's clock): path -> why. Add an entry with the reason.
 CLOCK_OK = {}
 
 
 def app_code(p):
-    """'kt' / 'swift' for app source (Android main Kotlin, Mac Sources outside the test / snapshot targets), else None."""
+    """'kt' / 'swift' / 'cs' for app source (Android main Kotlin, Mac Sources and Windows src outside the test / snapshot
+    targets), else None."""
     if p.endswith(".kt") and match(p, [ANDROID_KT]):
         return "kt"
     if p.endswith(".swift") and p.startswith(MAC_SOURCES) and not p.startswith(MAC_DEBUG_TARGETS):
         return "swift"
+    if p.endswith(".cs") and p.startswith(WIN_SOURCES) and not p.startswith(WIN_DEBUG_TARGETS):
+        return "cs"
     return None
 
 
-# the formatter's own setting (Android ClockText.hour24, Mac Clock.hour24) is the one allowed read
-LOCAL_HOUR24 = re.compile(r"(?<!Clock\.)(?<!ClockText\.)\bhour24\b")
+# the formatter's own setting (Android ClockText.hour24, Mac Clock.hour24, Windows Clock.Hour24) is the one allowed read
+LOCAL_HOUR24 = re.compile(r"(?<!Clock\.)(?<!ClockText\.)\b[hH]our24\b")
 KT_TIME_FMT = re.compile(r"is24HourFormat\(|getTimeFormat\(|ofLocalizedTime\(|SimpleDateFormat\(\s*\"[^\"]*[Hhk]{1,2}:mm")
 SWIFT_TIME_FMT = re.compile(r"time:\s*\.(shortened|standard|complete)|\.timeStyle|fromTemplate:\s*\"[^\"]*[Hhj]")
+
+CS_TIME_FMT = re.compile(r"\bTo(?:Short|Long)TimeString\(|\b(?:Short|Long)TimePattern\b|\bToString\(\"(?:[tTgG]\"|[fF]\"\s*[,)])|"
+                         r"\"[^\"\n]*(?<![A-Za-z])(?:HH?|hh?):mm")
+TIME_FMT = {"kt": KT_TIME_FMT, "swift": SWIFT_TIME_FMT, "cs": CS_TIME_FMT}
 
 
 def check_clock(ch, rep):
     """clock: every clock time goes through THE clock formatter with the one 24-hour setting (the user, 2026-10-21: the
     value widget wrote "08:59" beside the chart cards' "8:59 AM"). No own hour24 flag, is24HourFormat or time
-    formatter outside it (Android :core:graph ClockText.kt, Mac SukraraCore Clock.swift; the app injects the system
-    setting on a line that names ClockText.hour24Source / Clock.hour24Source). Whole tree; data / log formats are
+    formatter outside it (Android :core:graph ClockText.kt, Mac SukraraCore Clock.swift, Windows Sukrara.Core Clock.cs;
+    the app injects the system setting on a line that names ClockText.hour24Source / Clock.hour24Source). Whole tree; data / log formats are
     listed in CLOCK_OK."""
     for p in tree_files(ch):
         lang = app_code(p)
-        kt = lang == "kt"
-        if not lang or p in (CLOCK_KT, CLOCK_SWIFT) or p in CLOCK_OK:
+        if not lang or p in (CLOCK_KT, CLOCK_SWIFT, CLOCK_CS) or p in CLOCK_OK:
             continue
         for n, l in code_lines(ch.blob(p) or ""):
             if "Clock.hour24Source" in l or "ClockText.hour24Source" in l:
                 continue
             if "yyyy" in l:  # ISO / wire timestamps are data, not the user's clock
                 continue
-            bad = (KT_TIME_FMT if kt else SWIFT_TIME_FMT).search(l) or LOCAL_HOUR24.search(l)
+            bad = TIME_FMT[lang].search(l) or LOCAL_HOUR24.search(l)
             if bad:
                 rep.add("FAIL", "clock", "%s:%d formats a clock time or reads the 24-hour setting itself (%s). Use the clock\n"
-                        "formatter (Android ClockText, Mac Clock: time / dateTime / minuteOfDay / hourLabel, Freshness.timeText)\n"
+                        "formatter (Android ClockText, Mac and Windows Clock: time / dateTime / minuteOfDay / hourLabel,\n"
+                        "Freshness.timeText)\n"
                         "with its default setting."
                         % (p, n, bad.group(0)))
 
 
 TREND_KT = KT_MODEL + "TrendRate.kt"
 TREND_SWIFT = MAC_SOURCES + "SukraraCore/Model/TrendRate.swift"
+TREND_CS = WIN_SOURCES + "Sukrara.Core/Model/TrendRate.cs"
 # the TrendAngle files: the one place a band becomes a text arrow or a Nightscout direction name
 TREND_ANGLE = (ANDROID + "core/graph/src/main/kotlin/app/mauri/sukrara/graph/CardModel.kt",
-               MAC_SOURCES + "SukraraGraph/Freshness.swift")
-SENSOR_RATE = re.compile(r"\bsensorRate\b")
+               MAC_SOURCES + "SukraraGraph/Freshness.swift",
+               WIN_SOURCES + "Sukrara.Graph/Freshness.cs")
+SENSOR_RATE = re.compile(r"\b[sS]ensorRate\b")
 # a reading's trend written: Kotlin copy(… trend = …) / Reading(… trend = …) (a data class: no other way); Swift
-# Reading(… trend: …) (its setter is internal to SukraraCore: the compiler stops the rest)
+# Reading(… trend: …) and C# with { … Trend = … } (their setter is internal to the core: the compiler stops the rest)
 KT_TREND_CALL = re.compile(r"\b(copy|Reading)\(")
 KT_TREND_ARG = re.compile(r"\s*trend\s*=(?!=)")
 # Reading(t, mgdl, sensorRate, source, trend): a fifth argument is the trend
@@ -1068,7 +1095,8 @@ def kt_trend_written(code, k):
             return True
     return False
 SWIFT_TREND_WRITE = re.compile(r"\bReading\([^)]*\btrend:")
-TREND_ANNOTATE = re.compile(r"\bTrendRate\.annotate\s*\(")
+CS_TREND_WRITE = re.compile(r"\{[^{}]*\bTrend\s*=(?![=>])")
+TREND_ANNOTATE = re.compile(r"\bTrendRate\.[aA]nnotate\s*\(")
 TREND_NAME = re.compile(r'"(?:DoubleUp|SingleUp|FortyFiveUp|Flat|FortyFiveDown|SingleDown|DoubleDown)"')
 TREND_GLYPH = re.compile(r'"[^"\n]*[⇈↑↗↘↓⇊][^"\n]*"|"→"')
 
@@ -1084,7 +1112,7 @@ def check_trend(ch, rep):
         if not lang:
             continue
         kt = lang == "kt"
-        own = p in (TREND_KT, TREND_SWIFT)
+        own = p in (TREND_KT, TREND_SWIFT, TREND_CS)
         code = code_lines(ch.blob(p) or "")
         for k, (n, l) in enumerate(code):
             if not own and kt and kt_trend_written(code, k):
@@ -1095,9 +1123,10 @@ def check_trend(ch, rep):
                         "reads the reading's trend (Reading.rate / .trend, contracts/trend); the sensor's rate is only stored,\n"
                         "sent and written to device records: a file that must is listed in allow.json sensor_rate_ok with\n"
                         "the reason." % (p, n))
-            if not own and not kt and SWIFT_TREND_WRITE.search(l):
+            if not own and not kt and (SWIFT_TREND_WRITE.search(l) if lang == "swift" else
+                                       p.startswith(WIN_SOURCES + "Sukrara.Core/") and CS_TREND_WRITE.search(l)):
                 rep.add("FAIL", "trend", "%s:%d writes a reading's trend. Only TrendRate.annotate does (%s), at the one\n"
-                        "place readings are read." % (p, n, TREND_SWIFT))
+                        "place readings are read." % (p, n, TREND_SWIFT if lang == "swift" else TREND_CS))
             if not own and p not in annotate_ok and TREND_ANNOTATE.search(l):
                 rep.add("FAIL", "trend", "%s:%d calls TrendRate.annotate. THE trend is worked out at one place per platform\n"
                         "(allow.json trend_annotate_ok, with the reason); everything else reads Reading.trend." % (p, n))
@@ -1112,12 +1141,14 @@ def check_trend(ch, rep):
 
 DURATIONS_KT = KT_MODEL + "Durations.kt"
 DURATIONS_SWIFT = MAC_SOURCES + "SukraraCore/Durations.swift"
+DURATIONS_CS = WIN_SOURCES + "Sukrara.Core/Durations.cs"
 DURATIONS_LEVEL = "FAIL"
 # a number (template, interpolation or format directive) followed by a minute unit inside a string literal
 KT_MINUTES = re.compile(r"(\$\{[^}\"]*\}\s?|\$[A-Za-z_]\w*\s|%(\d\$)?d\s?)(min|mins|minutes|m)\b")
 SWIFT_MINUTES = re.compile(r"(\\\([^\"]*?\)|%(\d\$)?d)\s?(min|mins|minutes|m)\b")
+CS_MINUTES = re.compile(r"\{[^{}\"]*\}\s?(min|mins|minutes|m)\b")
 XML_MINUTES = re.compile(r"%(\d\$)?d\s?(min|mins|minutes|minutos|m)\b")
-LOG_CALL = re.compile(r"\b(log|Log\.[a-z]|log\.[a-z]|logger|print|NSLog|EventLog\.[a-z]+|Logger\.[a-z]+)\s*\(|\bStrings\.log\b|\brec\.add\(")
+LOG_CALL = re.compile(r"\b(log|Log\.[a-z]|log\.[a-z]|logger|print|NSLog|EventLog\.[a-z]+|Logger\.[a-z]+)\s*\(|\bStrings\.log\b|\brec\.[aA]dd\(")
 
 
 def check_durations(ch, rep):
@@ -1125,9 +1156,8 @@ def check_durations(ch, rep):
     ok_files = load("allow.json").get("durations_ok", {})
     for p in tree_files(ch):
         lang = app_code(p)
-        kt = lang == "kt"
         xml = match(p, [ANDROID + "*/src/main/res/values*/strings.xml"])
-        if not (lang or xml) or p in (DURATIONS_KT, DURATIONS_SWIFT) or p in ok_files:
+        if not (lang or xml) or p in (DURATIONS_KT, DURATIONS_SWIFT, DURATIONS_CS) or p in ok_files:
             continue
         text = ch.blob(p) or ""
         if xml:
@@ -1141,22 +1171,26 @@ def check_durations(ch, rep):
                     rep.add(DURATIONS_LEVEL, "durations", "%s:%d writes minutes by hand (%s). Take the duration as %%1$s and pass\n"
                             "Durations.text(min) (\"1 h 30 min\"), or Durations.compact on the card." % (p, n, m.group(3).strip()[:60]))
             continue
+        pattern, home = {"kt": (KT_MINUTES, DURATIONS_KT), "swift": (SWIFT_MINUTES, DURATIONS_SWIFT),
+                         "cs": (CS_MINUTES, DURATIONS_CS)}[lang]
         for n, l in code_lines(text):
             if "duration-ok:" in l or LOG_CALL.search(l):
                 continue
             for lit in re.findall(r'"(?:[^"\\]|\\.)*"', l):
-                if (KT_MINUTES if kt else SWIFT_MINUTES).search(lit):
+                if pattern.search(lit):
                     rep.add(DURATIONS_LEVEL, "durations", "%s:%d writes minutes by hand (%s): use Durations.text / compact (%s),\n"
-                            "which writes 60 min as \"1 h\"." % (p, n, lit[:60], DURATIONS_KT if kt else DURATIONS_SWIFT))
+                            "which writes 60 min as \"1 h\"." % (p, n, lit[:60], home))
                     break
 
 
 GREYED_MAC = MAC_SOURCES + "SukraraApp/Windows/Greyed.swift"
 GREYED_KT = ANDROID + "core/designsystem/src/main/kotlin/app/mauri/sukrara/designsystem/rows/Greyed.kt"
+# Windows: the one file that greys (the reason itself is Sukrara.App/Windows/Greyed.cs)
+GREYED_CS = WIN_SOURCES + "Sukrara/Settings/Greyable.cs"
 # `enabled` of things nobody sees greyed: gestures, back and NFC handling
 GREY_NOT_UI = {"PageBackHandler", "BackHandler", "PredictiveBackHandler", "NfcReaderMode", "SwipeToDelete", "scrollable"}
 KT_GREY_LOOK = re.compile(r"\balpha\([^)]*\b0?\.3[0-9]*f|\balphaForEnabled\(|(?<![.\w])disabled\(\)")
-EMPTY_REASON = re.compile(r"\b(?:Greyed\(\s*(?:reason\s*[:=]\s*)?|greyedUnless\([^\n\"]*,\s*|\.unless\([^\n\"]*,\s*)\"\s*\"")
+EMPTY_REASON = re.compile(r"\b(?:Greyed\(\s*(?:reason\s*[:=]\s*)?|greyedUnless\([^\n\"]*,\s*|\.[uU]nless\([^\n\"]*,\s*)\"\s*\"")
 
 
 def callee_of(text, k):
@@ -1211,9 +1245,23 @@ def check_greyed(ch, rep):
     files = tree_files(ch)
     for p in files:
         lang = app_code(p)
-        if not lang or p in (GREYED_MAC, GREYED_KT):
+        if p.endswith(".xaml") and p.startswith(WIN_SOURCES):
+            # comments out, their lines kept
+            text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), ch.blob(p) or "", flags=re.S)
+            for n, l in enumerate(text.splitlines(), 1):
+                if re.search(r"\bIsEnabled\s*=|\bProperty=\"IsEnabled\"", l):
+                    bad(p, n, l, "dims a control without a reason: a Greyable with its Greyed.Unless(usable, …)")
+            continue
+        if not lang or p in (GREYED_MAC, GREYED_KT, GREYED_CS):
             continue
         text = ch.blob(p) or ""
+        if lang == "cs":
+            for n, l in code_lines(text):
+                if re.search(r"\bIsEnabled\s*=(?![=>])", l):
+                    bad(p, n, l, "dims a control without a reason: a Greyable with its Greyed.Unless(usable, …)")
+                if EMPTY_REASON.search(l):
+                    bad(p, n, l, "has an empty reason")
+            continue
         if lang == "swift":
             if not p.startswith(MAC_SOURCES + "SukraraApp/"):
                 continue
@@ -1323,13 +1371,16 @@ KEY_NAME = re.compile(r"^[a-z][A-Za-z0-9]*$")
 # a stored key written by hand (keys come from SettingsSpec.Keys)
 KT_LITERAL_KEY = re.compile(r"\b(?:boolean|int|long|float|double|string|stringSet|byteArray)PreferencesKey\(\s*\"")
 SWIFT_LITERAL_KEY = re.compile(r"\bforKey:\s*\"|@AppStorage\(\s*\"")
+CS_LITERAL_KEY = re.compile(r"\bSettingSpec<[^>]*>\s*(?:\w+\s*=\s*new\s*)?\(\s*\"")
 # a number setting's input outside the one pattern (NumberDialog / NumberSettingRow)
 KT_NUMBER_INPUT = re.compile(r"\b(NumberRange|IntChoiceDialog|NumberChoiceDialog|Slider)\(|KeyboardType\.(Number|Decimal)\b"
                              r"|\blistOf\(\s*-?\d+(?:\.\d+)?\s*[,)]")
 SWIFT_NUMBER_INPUT = re.compile(r"\bStepper\(|TextField\([^)]*\bvalue:|ForEach\(\s*(\d+\s*\.\.[.<]\s*\d|\[\s*-?\d)")
+CS_NUMBER_INPUT = re.compile(r"\bnew\s+(?:NumberBox|Slider)\b|\b(?:NumberBox|Slider)\s+\w+\s*=\s*new\(")
 # the settings screens: every page of :feature:settings and a placed widget's own settings
 KT_SETTINGS_SCREENS = [ANDROID + "feature/settings/src/main/*", ANDROID + "widgets/src/main/*/WidgetConfigActivity.kt"]
 SWIFT_SETTINGS_SCREENS = MAC_SOURCES + "SukraraApp/Windows/Settings/*"
+CS_SETTINGS_SCREENS = WIN_SOURCES + "Sukrara/Settings/*"
 
 
 def alert_fields(spec):
@@ -1468,24 +1519,27 @@ def check_settings(ch, rep):
                     % (SETTINGS_SCHEMA, ", ".join(listed), ALERT_SPEC, ", ".join(sorted(kinds))))
     for p in tree_files(ch):
         lang = app_code(p)
-        if not lang or p in (SETTINGS_KT, SETTINGS_SWIFT):
+        if not lang or p in (SETTINGS_KT, SETTINGS_SWIFT, SETTINGS_CS):
             continue
         src = ch.blob(p) or ""
-        kt = lang == "kt"
-        screen = match(p, KT_SETTINGS_SCREENS) and "fun NumberDialog(" not in src if kt else \
-            match(p, [SWIFT_SETTINGS_SCREENS]) and "struct NumberSettingRow" not in src
+        screens, input_name, declared, literal, number_input = {
+            "kt": (KT_SETTINGS_SCREENS, "NumberDialog", "fun NumberDialog(", KT_LITERAL_KEY, KT_NUMBER_INPUT),
+            "swift": ([SWIFT_SETTINGS_SCREENS], "NumberSettingRow", "struct NumberSettingRow", SWIFT_LITERAL_KEY, SWIFT_NUMBER_INPUT),
+            "cs": ([CS_SETTINGS_SCREENS], "NumberSettingRow", "class NumberSettingRow", CS_LITERAL_KEY, CS_NUMBER_INPUT),
+        }[lang]
+        screen = match(p, screens) and declared not in src
         for n, l in code_lines(src):
-            if re.search(r"\bNumberSpec\(", l) and "class NumberSpec" not in l and "struct NumberSpec" not in l:
+            if re.search(r"\bNumberSpec(?:\s+\w+\s*=\s*new)?\(", l) and not re.search(r"\b(?:class|struct|record) NumberSpec\b", l):
                 rep.add("FAIL", "settings", "%s:%d makes a NumberSpec by hand. Number formats come from %s (generated)."
                         % (p, n, SETTINGS_SCHEMA))
-            if (KT_LITERAL_KEY if kt else SWIFT_LITERAL_KEY).search(l) and "settings-ok" not in l:
+            if literal.search(l) and "settings-ok" not in l:
                 rep.add("FAIL", "settings", "%s:%d writes a stored key by hand. Take it from SettingsSpec.Keys (add the setting to\n"
                         "%s and run tools/settings/gen.py), or mark a non-setting key // settings-ok: <why>." % (p, n, SETTINGS_SCHEMA))
-            bad = screen and (KT_NUMBER_INPUT if kt else SWIFT_NUMBER_INPUT).search(l)
+            bad = screen and number_input.search(l)
             if bad and "settings-ok" not in l:
                 rep.add("FAIL", "settings", "%s:%d a number setting's input outside the one pattern (%s). Use %s with its\n"
                         "SettingsSpec number, or mark a non-number line // settings-ok: <why>."
-                        % (p, n, bad.group(0).strip(), "NumberDialog" if kt else "NumberSettingRow"))
+                        % (p, n, bad.group(0).strip(), input_name))
 
 
 def check_looks(ch, rep):
@@ -1515,9 +1569,9 @@ def check_paths(ch, rep):
     """paths: see the module doc. The files these checks read or exempt by name, and the folders / globs they scan."""
     files = tree_files(ch)
     present = set(files)
-    named = [CLOCK_KT, CLOCK_SWIFT, DURATIONS_KT, DURATIONS_SWIFT, SETTINGS_SCHEMA, SETTINGS_KT, SETTINGS_SWIFT, SETTINGS_CS, ALERT_SPEC,
+    named = [CLOCK_KT, CLOCK_SWIFT, CLOCK_CS, DURATIONS_KT, DURATIONS_SWIFT, DURATIONS_CS, SETTINGS_SCHEMA, SETTINGS_KT, SETTINGS_SWIFT, SETTINGS_CS, ALERT_SPEC,
              SURFACES, CATALOG, NSC, GLOSSARY, "docs/FEATURES.md", "contracts/settings/durations.json", TREND_KT, TREND_SWIFT,
-             *TREND_ANGLE, GREYED_KT, GREYED_MAC]
+             TREND_CS, *TREND_ANGLE, GREYED_KT, GREYED_MAC, GREYED_CS]
     allow = load("allow.json")
     named += sorted(allow.get("durations_ok", {}))
     for key in ("sensor_rate_ok", "trend_annotate_ok", "trend_names_ok"):
@@ -1532,7 +1586,7 @@ def check_paths(ch, rep):
         if not any(fnmatch.fnmatchcase(p, v["path"]) for p in files):
             rep.add("FAIL", "paths", "allow.json vendored '%s' matches no tracked file: take the entry off the list."
                     % v["path"])
-    for glob in (ANDROID_KT, KT_MODEL + "*.kt", MAC_SOURCES + "*.swift", *KT_SETTINGS_SCREENS, SWIFT_SETTINGS_SCREENS, *MAC_REUSED,
+    for glob in (ANDROID_KT, KT_MODEL + "*.kt", MAC_SOURCES + "*.swift", WIN_SOURCES + "*.cs", *KT_SETTINGS_SCREENS, SWIFT_SETTINGS_SCREENS, *MAC_REUSED,
                  *SWIFT_FORMATTED, *(d + "*" for d in MAC_DEBUG_TARGETS), *(g for g, _, _ in WORD_TEXTS)):
         if not any(fnmatch.fnmatchcase(p, glob) for p in files):
             rep.add("FAIL", "paths", "tools/check/check.py scans '%s', which matches no tracked file: point it at the\n"

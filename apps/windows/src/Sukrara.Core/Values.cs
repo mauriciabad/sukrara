@@ -10,7 +10,8 @@ namespace Sukrara.Core;
 
 /// <summary>An immutable list equal to another with the same items in the same order, as Swift's arrays are: a record
 /// that holds one compares by what it holds (a plain list would compare by reference, and every "did it change?" of the
-/// app would say yes). Written <c>[a, b]</c>.</summary>
+/// app would say yes). <c>==</c> compares so too, here and in the other two; where the very same object is meant,
+/// <c>ReferenceEquals</c>. Written <c>[a, b]</c>.</summary>
 [CollectionBuilder(typeof(ValueList), nameof(ValueList.Create))]
 public sealed class ValueList<T> : IReadOnlyList<T>, IEquatable<ValueList<T>>
 {
@@ -29,6 +30,8 @@ public sealed class ValueList<T> : IReadOnlyList<T>, IEquatable<ValueList<T>>
         || other is not null && items.AsSpan().SequenceEqual(other.items, EqualityComparer<T>.Default);
 
     public override bool Equals(object? obj) => Equals(obj as ValueList<T>);
+    public static bool operator ==(ValueList<T>? a, ValueList<T>? b) => Equals(a, b);
+    public static bool operator !=(ValueList<T>? a, ValueList<T>? b) => !(a == b);
 
     public override int GetHashCode()
     {
@@ -83,6 +86,8 @@ public sealed class ValueSet<T> : IReadOnlySet<T>, IEquatable<ValueSet<T>>
         ReferenceEquals(this, other) || other is not null && items.Count == other.Count && items.SetEquals(other.items);
 
     public override bool Equals(object? obj) => Equals(obj as ValueSet<T>);
+    public static bool operator ==(ValueSet<T>? a, ValueSet<T>? b) => Equals(a, b);
+    public static bool operator !=(ValueSet<T>? a, ValueSet<T>? b) => !(a == b);
 
     public override int GetHashCode()
     {
@@ -141,6 +146,8 @@ public sealed class ValueMap<K, V> : IReadOnlyDictionary<K, V>, IEquatable<Value
             && items.All(p => other.items.TryGetValue(p.Key, out var v) && EqualityComparer<V>.Default.Equals(p.Value, v));
 
     public override bool Equals(object? obj) => Equals(obj as ValueMap<K, V>);
+    public static bool operator ==(ValueMap<K, V>? a, ValueMap<K, V>? b) => Equals(a, b);
+    public static bool operator !=(ValueMap<K, V>? a, ValueMap<K, V>? b) => !(a == b);
 
     public override int GetHashCode()
     {

@@ -103,6 +103,8 @@ jobs:
         run: python3 tools/relay/test_relay.py
       - name: The release command's tests (the apps registry, change files, CHANGELOGs, notes, store request bodies; no network, no keys)
         run: python3 tools/release/test_release.py
+      - name: Windows release script (tools/release/windows-release.py)
+        run: python3 tools/release/test_windows_release.py
       - name: The shared formats' release check (a format change releases every app that speaks it, the watch apps first)
         run: python3 tools/formats/test_release_check.py
       # The independent Python reference (poc/spec/reference, frozen) with PROTOCOL-v2's rules: every sync sequence

@@ -5,10 +5,11 @@ using System.Runtime.InteropServices;
 
 namespace Sukrara.App;
 
-/// <summary>The Win32 calls the tray icon needs: WinUI has none for the notification area.</summary>
+/// <summary>The Win32 calls more than one part of the app needs. One that a single file needs is declared there.
+/// </summary>
 static unsafe partial class Native
 {
-    public const uint WM_DESTROY = 0x0002, WM_CONTEXTMENU = 0x007B, WM_SETTINGCHANGE = 0x001A, WM_DISPLAYCHANGE = 0x007E,
+    public const uint WM_CLOSE = 0x0010, WM_ENDSESSION = 0x0016, WM_TIMECHANGE = 0x001E, WM_LBUTTONDOWN = 0x0201, WM_CONTEXTMENU = 0x007B, WM_SETTINGCHANGE = 0x001A, WM_DISPLAYCHANGE = 0x007E,
         WM_DPICHANGED = 0x02E0, WM_APP = 0x8000, WM_USER = 0x0400;
     public const uint NIN_SELECT = WM_USER, NIN_KEYSELECT = WM_USER + 1;
     public const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETFOCUS = 3, NIM_SETVERSION = 4;
@@ -141,7 +142,7 @@ static unsafe partial class Native
 
     [LibraryImport("user32")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetWindowRect(nint hWnd, out RECT r);
+    public static partial bool GetWindowRect(nint hWnd, out RECT r);
 
     [LibraryImport("user32")]
     [return: MarshalAs(UnmanagedType.Bool)]

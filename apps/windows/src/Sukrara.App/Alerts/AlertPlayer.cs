@@ -1,0 +1,189 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+using Sukrara.Core;
+
+namespace Sukrara.App;
+
+/// <summary>Plays the alerts' own sounds (Windows only: on the Mac the notification plays them). One sound at a time, and
+/// one per notification: a new one of the same notification replaces its old one.</summary>
+interface AlertPlaying
+{
+    /// <summary>Plays <paramref name="sound"/> (<see cref="AlertSound.Pack"/>'s name) for the notification
+    /// <paramref name="id"/>: once, or again and again <paramref name="untilAnswered"/> (until <see cref="Stop"/>).
+    /// <paramref name="failed"/>: it can't be heard, and why; the caller rings another way. It may come at once or later
+    /// (the speakers went away), at most once, and never after <see cref="Stop"/>.</summary>
+    void Play(string id, string sound, bool untilAnswered, Action<string> failed);
+
+    /// <summary>The notification was answered, or is gone: its sound ends at once.</summary>
+    void Stop(string id);
+}
+
+/// <summary>What can play one sound on the PC's default output. Everything is called and answers on the UI
+/// thread.</summary>
+interface SoundOutput
+{
+    /// <summary>Plays <paramref name="clip"/> once. <paramref name="started"/>: it sounds now.
+    /// <paramref name="ended"/>: null = it played to its end, else why it can't. A second call ends the first
+    /// one.</summary>
+    void Play(SoundClip clip, Action started, Action<string?> ended);
+
+    /// <summary>Silence at once: neither <c>started</c> nor <c>ended</c> comes after it.</summary>
+    void Stop();
+
+    /// <summary>The default output is another one now (headphones plugged in or out).</summary>
+    event Action? OutputChanged;
+}
+
+/// <summary>Whose turn it is to sound.
+/// <list type="bullet">
+/// <item>Two alerts at once both sound, one after the other; one like an alarm goes first, and again after every other
+/// until it is answered.</item>
+/// <item>Nothing is trusted to play: a sound that doesn't start, or doesn't end, in its time has failed. It is tried once
+/// more, then the caller hears of it and lets Windows ring.</item>
+/// <item>Another output (the headphones came out): the sound that was playing starts again there.</item>
+/// </list></summary>
+sealed class AlertPlayer : AlertPlaying
+{
+    /// <summary>How long (s) a sound may take to start: the first one wakes Windows' audio, on a busy PC.</summary>
+    internal const double StartsWithin = 4;
+    /// <summary>How much longer than itself (s) it may take to end.</summary>
+    internal const double EndsWithin = 4;
+    /// <summary>The silence (s) between two sounds, and between a sound and itself.</summary>
+    internal const double Pause = 1;
+    const int Tries = 2;
+
+    static readonly Log log = new("sounds");
+
+    sealed class Ring(string id, string name, SoundClip clip, bool untilAnswered, Action<string> failed)
+    {
+        public string Id => id;
+        public string Name => name;
+        public SoundClip Clip => clip;
+        public bool UntilAnswered => untilAnswered;
+        public Action<string> Failed => failed;
+        public int Tried { get; set; }
+    }
+
+    readonly SoundOutput output;
+    readonly Func<string, SoundClip?> load;
+    readonly Func<double, CancellationToken, Task> sleep;
+    /// <summary>Waiting for their turn, the next one first.</summary>
+    readonly List<Ring> waiting = [];
+    Ring? playing;
+    /// <summary>What is waited for: the sound's start, its end, or the pause's.</summary>
+    MainTask? wait;
+
+    public AlertPlayer(
+        SoundOutput output, Func<string, SoundClip?>? load = null, Func<double, CancellationToken, Task>? sleep = null)
+    {
+        this.output = output;
+        this.load = load ?? SoundLibrary.Load;
+        this.sleep = sleep ?? Sleep.For;
+        output.OutputChanged += () =>
+        {
+            if (playing is not { } ring) return;
+            log.Info("another output: the sound starts again");
+            ring.Tried = 0;
+            Start(ring);
+        };
+    }
+
+    public void Play(string id, string sound, bool untilAnswered, Action<string> failed)
+    {
+        Stop(id);
+        if (load(sound) is not { } clip)
+        {
+            failed("no such sound");
+            return;
+        }
+        var ring = new Ring(id, sound, clip, untilAnswered, failed);
+        if (untilAnswered) waiting.Insert(0, ring);
+        else waiting.Add(ring);
+        // the silence after a sound is no reason to wait
+        if (playing == null) Next();
+    }
+
+    public void Stop(string id)
+    {
+        waiting.RemoveAll(r => r.Id == id);
+        if (playing?.Id != id) return;
+        output.Stop();
+        playing = null;
+        Next();
+    }
+
+    void Next()
+    {
+        wait?.Cancel();
+        wait = null;
+        if (waiting.Count == 0) return;
+        var ring = waiting[0];
+        waiting.RemoveAt(0);
+        ring.Tried = 0;
+        playing = ring;
+        Start(ring);
+    }
+
+    void Start(Ring ring)
+    {
+        ring.Tried++;
+        Within(StartsWithin, ring, "it doesn't start");
+        try
+        {
+            output.Play(
+                ring.Clip,
+                started: () => Within(ring.Clip.Seconds + EndsWithin, ring, "it doesn't end"),
+                ended: why =>
+                {
+                    if (why == null) Played(ring);
+                    else Failed(ring, why);
+                });
+        }
+        // whatever is wrong with this PC's audio, the alert has to ring another way
+        catch (Exception e)
+        {
+            log.Error("a sound can't be played", e);
+            Failed(ring, $"{e.GetType().Name} 0x{e.HResult:X8}");
+        }
+    }
+
+    /// <summary>The sound has failed unless something else is waited for by then.</summary>
+    void Within(double seconds, Ring ring, string why) => After(seconds, () => Failed(ring, why));
+
+    void After(double seconds, Action then)
+    {
+        wait?.Cancel();
+        wait = MainActor.Start(async stop =>
+        {
+            await sleep(seconds, stop);
+            stop.ThrowIfCancellationRequested();
+            then();
+        });
+    }
+
+    void Played(Ring ring)
+    {
+        if (playing != ring) return;
+        playing = null;
+        if (ring.UntilAnswered) waiting.Add(ring);
+        if (waiting.Count == 0) wait?.Cancel();
+        else After(Pause, Next);
+    }
+
+    void Failed(Ring ring, string why)
+    {
+        if (playing != ring) return;
+        output.Stop();
+        log.Error($"sound {ring.Name} failed: {why}");
+        if (ring.Tried < Tries)
+        {
+            Start(ring);
+            return;
+        }
+        playing = null;
+        ring.Failed(why);
+        // what `Failed` led to may have started another
+        if (playing == null) Next();
+    }
+}

@@ -647,16 +647,75 @@ version can't read glucose yet*, in the icon's tooltip and the panel, and never 
   of range, one to three small triangles above it (rising) or below (falling), a filled square only when very low, very high
   or extremely high; struck when old, the sensor's sign crossed out without readings, a flag once the sensor has ended, a
   small × while muted. Its tooltip is the overview's whole sentence.
-- **The panel** opens at what was clicked, whole on that screen, with THE overview. What it will have (Add treatment, Mute
-  all, Treatments, Report, Pump) is there greyed, with *Not in this version yet* under it.
+- **The panel** opens at what was clicked, whole on that screen ([below](#sukraras-window-panel-and-settings-windows)).
+- **It never freezes on an old number**: Windows is asked each time whether the icon is there and it is put back when it isn't
+  (Explorer started again, another scale), and a picture Windows didn't take is sent again after 3 s.
 - A click never takes the keyboard from the app in front; Narrator reads the glucose's sentence. One Sukrara runs at a time: starting
-  it again opens the panel.
+  it again opens the window.
 
 **States and exits**: *On the taskbar* → drag it off or right-click › *Float*, or *Only the icon*. *Floating* → drag it onto the
 taskbar or right-click › *Put back on the taskbar*; *Size* there. *Only the icon* → the icon's right-click › *Where you see your
 glucose*. *Hidden* (*Hide for 1 h*, *Hide until tomorrow*: 6:00 the next morning) → by itself, or the icon's right-click ›
 *Show glucose again*. *Hidden in full screen or with the taskbar* → by itself. *Panel open* → Esc, a second click, a click
 elsewhere. *Quit Sukrara* → the icon's right-click; starting Sukrara again brings it all back.
+
+## Sukrara's window, panel and settings (Windows)
+
+docs/65. The Mac's panel, windows and settings, in the shape Windows apps have: one window with pages. A debug build fills it
+with made-up data; a release build says that this version can't read glucose yet.
+
+- **The panel** (a click on the icon or the glucose): THE overview, scrolled and zoomed as the Mac's; what needs attention
+  (`Attention`: why there is no value and what to do, the notices in the Mac's order, each side's alerts with their ways out);
+  *Add treatment*, *Log set change* when one is due, *Mute all*, *Treatments*, *Report*, *Pump*, and whose glucose it is and how it
+  arrives. It closes with Esc, a second click or a click elsewhere, and never while one of its menus is open.
+- **The window** (Start › Sukrara, or *Open window* in the panel): **Home** (the overview as large as the window lets it, the same
+  attention block as the panel, today's treatments), **Treatments**, **Report** (with *Export CSV…*), **Insulin pump**, and below
+  **Guides** and **Settings**. Closing it leaves Sukrara running beside the clock; it says so the first time.
+- **Settings** is a start page with a row per page, the page's path on top and a search. The Mac's pages in the Mac's order, plus
+  **Taskbar** (where the glucose is seen and how it looks there). It always opens on its start page, so the Mac's `settings.pane` isn't
+  used. *Source*, and what of *Insulin pump* needs one, is greyed: *Not in this version yet*.
+- **A dose is what is on screen**: a field hears every key at once, *Save* reads what the fields hold at that moment, a redraw never
+  writes over typing, and what the form writes itself (a step of the arrows, a logged amount) leaves the cursor at the end. One
+  press logs once, a held Enter too, and the key that saved presses nothing behind the window. *Add treatment* waits until the log
+  has the entry; what couldn't be stored stays typed, with the reason (the Mac closes first).
+- **Drawing never ends the app**: a picture that can't be drawn leaves its place empty (never the one before, an old glucose) and is
+  logged; the alerts go on.
+- **Setup** (`SetupFlow`): Welcome, Alerts, *Where do you want to see your glucose?*, Notifications, Start with Windows, Done. It goes on
+  where it was left. It says that a PC that sleeps or is off alerts nobody. The phone, pump, source and follow steps come with
+  *Settings › Source*; until then it doesn't open by itself.
+- **Back by itself after a crash**: as on the Mac ([next section](#when-sukrara-for-mac-stops)), by `Sukrara.Restart.exe`, which ends with
+  *Quit*. Ended in Task Manager it stays closed. Signing out or shutting down is a quit. Settings damaged on the disk come back from
+  the copy before the last change, and the panel says so.
+
+**States and exits**: *Panel open* → Esc, a second click, a click elsewhere. *Window open* → its ×, and Start › Sukrara brings it back.
+*A settings page* → its path, Alt+←, or another page. *Add treatment* → *Save*, *Cancel*, Esc (what is open in it first), its ×; an entry →
+*Edit*, *Delete*, then *Undo* or Ctrl+Z. *Muted* → *Unmute* in the panel, on Home, in the overview's pill or the icon's right-click.
+*Setup left halfway* → *Finish setup* in the panel. *Sukrara running with nothing on screen* → the icon behind the ^, or Start ›
+Sukrara; *Quit Sukrara* in the icon's right-click ends it.
+
+## Alerts on this PC (Windows)
+
+How the alerts of [Alerts](#alerts) reach the person on Windows (`Notifier`, `AlertController`, `LastWord`). Written and tested over every
+timeline of `contracts/alerts/scenarios`, a second time with a crash after every instant; **not connected yet: this version alerts nobody**.
+
+- **A notification with Sukrara's own sound**, played by Sukrara: it repeats like an alarm where the kind says so, and stops with the
+  answer, the alert's end or the notification's ×, whatever the logic says then. Its buttons are the Mac's: *Treatment*, *Repeat less*,
+  *Mute* with a length to pick. If the sound can't be played, Windows' own rings instead.
+- **While it is up** it shows the newest value, changed without a sound. Dismissed, it stays away until its next ring, also after a
+  restart. Never two sounds for one alert.
+- **Do not disturb**: alerts like an alarm pass it; the others only with *Sukrara alerts during Do not disturb*. Settings › Alerts › *Send
+  test alert* says what would hold one back: notifications off, Do not disturb, the PC's or Sukrara's volume, no speakers.
+- **Sukrara may have stopped** (`LastWord`, Windows only): one notification always waits in Windows for 2 minutes after *No data* would
+  ring, moved on by every reading. If Sukrara dies, hangs or can't start, nobody moves it, and Windows shows it by itself with an
+  alarm's sound and *Open Sukrara*. Taken away on *Quit*, before the PC sleeps, and while *No data* is off or nothing is read. Windows drops
+  such a notice of an app that has never shown one (tried on Windows 11 26300), so every start shows one that nobody sees.
+- **A PC that sleeps or is off alerts nobody**: said in the setup and in Settings › Alerts. On waking, what was due rings at once,
+  except *No data*, which first asks the source ([SPEC](../contracts/alerts/SPEC.md) §1).
+- **Night is where the PC is now**: a change of time zone counts at once.
+
+**States and exits**: *An alert up* → *Treatment*, *Repeat less*, *Mute*, a click (the panel), its × (it repeats as set), or glucose back in
+range. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
+itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page.
 
 ## When Sukrara for Mac stops
 

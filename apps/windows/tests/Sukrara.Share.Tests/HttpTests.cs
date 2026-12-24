@@ -40,7 +40,8 @@ public class HttpTests
                 + "Set-Cookie: a=1; Expires=Thu, 24 Dec 2026 10:00:00 GMT\r\nSet-Cookie: b=2\r\n\r\nwait";
         });
         var request = To(server, "/login?q=1").With("Content-Type", "application/x-www-form-urlencoded")
-            .With("Cookie", "s=9") with { Method = "POST", Body = "user=a"u8.ToArray() };
+            .With("Cookie", "s=9") with
+        { Method = "POST", Body = "user=a"u8.ToArray() };
         var answer = await Http.Send(request, Test);
         // any status is an answer
         Assert.Equal(429, answer.Status);
@@ -295,7 +296,8 @@ public class HttpTests
     {
         var request = new HttpRequest(new Uri("https://a.example/token/secret?key=secret"))
         {
-            Method = "POST", Body = "secret"u8.ToArray(),
+            Method = "POST",
+            Body = "secret"u8.ToArray(),
         }.With("api-secret", "secret");
         Assert.Equal("HttpRequest(POST)", request.ToString());
         Assert.Equal("HttpAnswer(200, 6 bytes)", Answers.Text("secret").ToString());

@@ -10,21 +10,18 @@ namespace Sukrara.App;
 
 /// <summary>Sukrara's icon in the notification area (the Mac's status item): a picture and a tooltip, and what the person
 /// does with it. It comes back by itself when Explorer starts again, and asks for a new picture when the taskbar's size
-/// or colour changes. Made and used on the UI thread, whose message loop it lives in.</summary>
-sealed unsafe class TrayIcon : IDisposable
+/// or colour changes. Its window also hears what Windows tells every app: the time, the settings, the end.</summary>
+sealed unsafe class TrayIcon() : NativeWindow("app.mauri.sukrara.tray", 0, 0)
 {
     const uint Message = Native.WM_APP + 1, Id = 1;
-    const string ClassName = "app.mauri.sukrara.tray";
 
-    /// <summary>One per process: Windows calls back a plain function, not an object.</summary>
-    static TrayIcon? live;
-
-    readonly nint window;
+    // a real (never shown) window, not a message-only one: only top-level windows hear that Explorer started again
     readonly uint taskbarCreated = Native.RegisterWindowMessageW("TaskbarCreated");
     nint icon;
     string tip = "";
-    bool shown;
 
+    /// <summary>The button went down on it: what is open now may close before the click ends.</summary>
+    public event Action? Pressed;
     /// <summary>A click, or Enter / Space with the keyboard on it.</summary>
     public event Action? Selected;
     /// <summary>A right click, or the menu key: the menu goes at this point of the screen (pixels).</summary>
@@ -32,30 +29,13 @@ sealed unsafe class TrayIcon : IDisposable
     /// <summary>The taskbar's size, colour or screen changed: draw the picture again (<see cref="PictureSize"/>,
     /// <see cref="TaskbarIsDark"/>).</summary>
     public event Action? PictureNeeded;
-
-    /// <summary>The window its menu belongs to.</summary>
-    public nint Window => window;
-
-    public TrayIcon()
-    {
-        if (live != null) throw new InvalidOperationException("one tray icon per process");
-        var instance = Native.GetModuleHandleW(0);
-        fixed (char* name = ClassName)
-        {
-            var c = new Native.WNDCLASSEXW
-            {
-                cbSize = (uint)sizeof(Native.WNDCLASSEXW),
-                lpfnWndProc = &WindowProc,
-                hInstance = instance,
-                lpszClassName = name,
-            };
-            Native.RegisterClassExW(c);
-        }
-        live = this;
-        // a real (never shown) window, not a message-only one: only top-level windows hear that Explorer started again
-        window = Native.CreateWindowExW(0, ClassName, "Sukrara", 0, 0, 0, 0, 0, 0, 0, instance, 0);
-        if (window == 0) throw new InvalidOperationException($"no tray window ({Marshal.GetLastPInvokeError()})");
-    }
+    /// <summary>The clock, the time zone or a regional setting changed: nothing read from them before holds.</summary>
+    public event Action? SystemChanged;
+    /// <summary>Windows or an installer asks the app to end: quit in order.</summary>
+    public event Action? CloseAsked;
+    /// <summary>The person signs out or the PC shuts down: Windows ends the app as soon as this returns, so what must be
+    /// kept is on the disk by then, without waiting for anything that needs this thread.</summary>
+    public event Action? SessionEnds;
 
     /// <summary>How many pixels wide and tall the picture must be: 16 at 100 %, 20 at 125 %, 24 at 150 %, 32 at 200 %.
     /// </summary>
@@ -76,15 +56,28 @@ sealed unsafe class TrayIcon : IDisposable
         is not int light || light == 0;
 
     /// <summary>Shows <paramref name="picture"/> (<see cref="PictureSize"/> pixels square) with
-    /// <paramref name="tooltip"/>, which is also what Narrator says.</summary>
-    public void Show(SKBitmap picture, string tooltip)
+    /// <paramref name="tooltip"/>, which is also what Narrator says. False = Windows didn't take it (Explorer is busy or
+    /// starting): ask again soon, or an old number stays.</summary>
+    public bool Show(SKBitmap picture, string tooltip)
     {
         var old = icon;
         icon = MakeIcon(picture);
         // Windows takes 127 characters
         tip = tooltip.Length <= 127 ? tooltip : tooltip[..126] + "…";
-        shown = Send(shown ? Native.NIM_MODIFY : Native.NIM_ADD) || Send(Native.NIM_ADD);
+        var shown = Put();
         if (old != 0) Native.DestroyIcon(old);
+        return shown;
+    }
+
+    /// <summary>Changes the icon there is, or adds it. Whether there is one is asked of Windows each time and never
+    /// remembered: it can go (Explorer ended) or stay (a new "taskbar created" for a new scale) without a word.
+    /// </summary>
+    bool Put()
+    {
+        if (Send(Native.NIM_MODIFY)) return true;
+        // none there, or one that no longer answers: away with it, or adding fails
+        Send(Native.NIM_DELETE);
+        return Send(Native.NIM_ADD);
     }
 
     /// <summary>Where the icon is on the screen (pixels); null while Windows keeps it in the overflow or says nothing.
@@ -96,15 +89,14 @@ sealed unsafe class TrayIcon : IDisposable
             var id = new Native.NOTIFYICONIDENTIFIER
             {
                 cbSize = (uint)sizeof(Native.NOTIFYICONIDENTIFIER),
-                hWnd = window,
+                hWnd = Handle,
                 uID = Id,
             };
-            return Native.Shell_NotifyIconGetRect(id, out var r) == 0 && r.Right > r.Left
-                ? new Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : null;
+            return Native.Shell_NotifyIconGetRect(id, out var r) == 0 && r.Right > r.Left ? Taskbar.Of(r) : null;
         }
     }
 
-    /// <summary>Gives the keyboard back to the notification area (after Esc in the panel or the menu).</summary>
+    /// <summary>Gives the keyboard back to the notification area, after Esc in what was opened from the icon.</summary>
     public void Focus() => Send(Native.NIM_SETFOCUS);
 
     bool Send(uint what)
@@ -112,7 +104,7 @@ sealed unsafe class TrayIcon : IDisposable
         var data = new Native.NOTIFYICONDATAW
         {
             cbSize = (uint)sizeof(Native.NOTIFYICONDATAW),
-            hWnd = window,
+            hWnd = Handle,
             uID = Id,
             uFlags = Native.NIF_MESSAGE | Native.NIF_ICON | Native.NIF_TIP | Native.NIF_SHOWTIP,
             uCallbackMessage = Message,
@@ -125,27 +117,15 @@ sealed unsafe class TrayIcon : IDisposable
         return ok;
     }
 
-    [UnmanagedCallersOnly]
-    static nint WindowProc(nint hWnd, uint msg, nint w, nint l)
+    protected override nint? Received(uint message, nint w, nint l)
     {
-        try
-        {
-            if (live is { } t && hWnd == t.window && t.Handle(msg, w, l)) return 0;
-        }
-        catch (Exception e)
-        {
-            // an exception may not cross into Windows: it would end the app, and its alerts with it
-            System.Diagnostics.Trace.TraceError($"tray: {e}");
-        }
-        return Native.DefWindowProcW(hWnd, msg, w, l);
-    }
-
-    bool Handle(uint msg, nint w, nint l)
-    {
-        if (msg == Message)
+        if (message == Message)
         {
             switch ((uint)l & 0xFFFF)
             {
+                case Native.WM_LBUTTONDOWN:
+                    Pressed?.Invoke();
+                    break;
                 case Native.NIN_SELECT or Native.NIN_KEYSELECT:
                     Selected?.Invoke();
                     break;
@@ -154,53 +134,55 @@ sealed unsafe class TrayIcon : IDisposable
                     MenuAsked?.Invoke(new Point((short)(w & 0xFFFF), (short)((w >> 16) & 0xFFFF)));
                     break;
             }
-            return true;
+            return 0;
         }
-        if (msg == taskbarCreated)
+        if (message == taskbarCreated)
         {
-            shown = icon != 0 && Send(Native.NIM_ADD);
             PictureNeeded?.Invoke();
-            return true;
+            return 0;
         }
-        if (msg is Native.WM_SETTINGCHANGE or Native.WM_DISPLAYCHANGE or Native.WM_DPICHANGED) PictureNeeded?.Invoke();
-        return false;
+        switch (message)
+        {
+            case Native.WM_CLOSE:
+                // Windows would destroy the window and leave the app running with no icon and no way out
+                CloseAsked?.Invoke();
+                return 0;
+            // w = 0: it was called off, another app refused
+            case Native.WM_ENDSESSION:
+                if (w != 0) SessionEnds?.Invoke();
+                return 0;
+            case Native.WM_TIMECHANGE:
+                SystemChanged?.Invoke();
+                break;
+            case Native.WM_SETTINGCHANGE:
+                SystemChanged?.Invoke();
+                PictureNeeded?.Invoke();
+                break;
+            case Native.WM_DISPLAYCHANGE or Native.WM_DPICHANGED:
+                PictureNeeded?.Invoke();
+                break;
+        }
+        return null;
     }
 
     static nint MakeIcon(SKBitmap picture)
     {
-        int w = picture.Width, h = picture.Height;
-        var info = new Native.BITMAPINFOHEADER
-        {
-            biSize = (uint)sizeof(Native.BITMAPINFOHEADER),
-            biWidth = w,
-            biHeight = -h,
-            biPlanes = 1,
-            biBitCount = 32,
-        };
-        var color = Native.CreateDIBSection(0, info, 0, out var bits, 0, 0);
-        if (color == 0) throw new InvalidOperationException("no bitmap for the tray icon");
-        // an icon's colours aren't multiplied by their opacity
-        using (var pixels = picture.PeekPixels())
-            pixels.ReadPixels(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Unpremul), bits, w * 4);
-        var mask = Native.CreateBitmap(w, h, 1, 1, 0);
+        using var color = new NativeBitmap(picture, SKAlphaType.Unpremul);
+        var mask = Native.CreateBitmap(picture.Width, picture.Height, 1, 1, 0);
         try
         {
-            var made = Native.CreateIconIndirect(new Native.ICONINFO { fIcon = 1, hbmMask = mask, hbmColor = color });
-            return made != 0 ? made : throw new InvalidOperationException("no tray icon");
+            var made = Native.CreateIconIndirect(new Native.ICONINFO { fIcon = 1, hbmMask = mask, hbmColor = color.Handle });
+            return made != 0 ? made : throw new InvalidOperationException("no tray icon: Windows is out of them");
         }
-        finally
-        {
-            Native.DeleteObject(mask);
-            Native.DeleteObject(color);
-        }
+        finally { Native.DeleteObject(mask); }
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
-        if (live != this) return;
-        live = null;
-        if (shown) Send(Native.NIM_DELETE);
+        if (Handle == 0) return;
+        Send(Native.NIM_DELETE);
         if (icon != 0) Native.DestroyIcon(icon);
-        Native.DestroyWindow(window);
+        icon = 0;
+        base.Dispose();
     }
 }

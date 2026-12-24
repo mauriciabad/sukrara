@@ -49,8 +49,9 @@ public sealed record FlowRun(int Track, double Start, double End, int Until);
 /// together. The rest is long enough to read a row's title and its line under it (about 15 words) with nothing moving
 /// beside them, and a run longer than usual keeps <see cref="Rest"/> ms of it.
 ///
-/// Within one phone a drop is fastest, over the internet slowest, and over the air nearby (Bluetooth, Wi-Fi) in between:
-/// a hop to the next device, with no server in it. What may go over the internet is dashed as it, and as slow.</summary>
+/// Within one phone a drop is fastest, over the internet slowest, and over the air nearby (Bluetooth, Wi-Fi) in
+/// between: a hop to the next device, with no server in it. What may go over the internet is dashed as it, and as
+/// slow.</summary>
 public static class FlowBeat
 {
     public const double Every = 9000;
@@ -112,12 +113,13 @@ public sealed record FlowPlan(
         return [.. runs];
     }
 
-    /// <summary>The time inside the stop <paramref name="into"/> leads to (ms): from its tip to as far on the other side,
-    /// half at the pace it came with and half at the pace it leaves with. A fork has one time, at its ways' mean pace, so
-    /// that they start together.</summary>
+    /// <summary>The time inside the stop <paramref name="into"/> leads to (ms): from its tip to as far on the other
+    /// side, half at the pace it came with and half at the pace it leaves with. A fork has one time, at its ways' mean
+    /// pace, so that they start together.</summary>
     double Crossing(FlowTrack into)
     {
-        var on = Tracks.Where(t => !t.Faint && t.Way.From == into.Way.To).Select(t => FlowBeat.Pace(t.Way.Via)).ToList();
+        var on = Tracks.Where(t => !t.Faint && t.Way.From == into.Way.To)
+            .Select(t => FlowBeat.Pace(t.Way.Via)).ToList();
         if (on.Count == 0) return 0;
         var spot = Spots.First(s => s.Stop.Place == into.Way.To);
         return (spot.At - into.Points[^1]).Length * (FlowBeat.Pace(into.Way.Via) + on.Average());

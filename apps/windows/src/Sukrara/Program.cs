@@ -4,17 +4,22 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Sukrara.App;
+using Sukrara.Core;
 
 namespace Sukrara.Desktop;
 
 /// <summary>The app's entry point: decide the launch plan, then start the tray app or refuse visibly (AppMain.swift).
-/// </summary>
+///</summary>
 static class Program
 {
     [STAThread]
     static int Main(string[] args)
     {
+        // installed, updated, removed: no launch, and nothing of one may begin
+        if (LaunchPlan.FromInstaller(args)) return InstallHooks.Run(args);
         LaunchPlan plan;
+        SingleInstance? only;
+        FileSettingsStore settings;
         try
         {
             plan = LaunchPlan.Parse(
@@ -22,21 +27,42 @@ static class Program
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 path => Directory.Exists(path) || File.Exists(path));
+            only = SingleInstance.Claim(plan.Data);
+            if (only is null) return 0; // the running Sukrara opens its panel instead
+            settings = Settings(plan);
         }
         catch (LaunchException e)
         {
             return Refuse(e.Error);
         }
-        using var only = SingleInstance.Claim(plan.Data);
-        if (only is null) return 0; // the running Sukrara opens its panel instead
-        WinRT.ComWrappersSupport.InitializeComWrappers();
-        Application.Start(started =>
+        using (only)
         {
-            SynchronizationContext.SetSynchronizationContext(
-                new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
-            _ = new DesktopApp(plan, only);
-        });
+            // the installed app writes its log; a dev run tells its terminal
+            if (!plan.IsOffline) RotatingFileLog.Installed(plan.Data.Paths);
+            else Log.Sink = line => Console.Error.WriteLine($"{line.Category}: {line.Text}");
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            Application.Start(started =>
+            {
+                SynchronizationContext.SetSynchronizationContext(
+                    new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+                _ = new DesktopApp(plan, settings, only);
+            });
+        }
+        // Velopack takes the folder once this process has ended
+        if (OwnPrograms.Awaited) OwnPrograms.WaitForTheOthers();
         return 0;
+    }
+
+    /// <summary>The person's settings. Read before anything shows: a file that can't be opened ends the launch with a
+    /// message.</summary>
+    static FileSettingsStore Settings(LaunchPlan plan)
+    {
+        try { return new FileSettingsStore(plan.Data.Paths.Settings); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine(e);
+            throw new LaunchException(new LaunchError.SettingsUnreadable());
+        }
     }
 
     static BuildInfo CurrentBuild => new(

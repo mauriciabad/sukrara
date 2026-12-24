@@ -22,7 +22,7 @@ if [ -z "${SELFTEST_TMP:-}" ]; then  # the first call: the baseline, the workers
   trap 'rm -rf "$tmp"' EXIT
   trap 'exit 1' INT TERM
   cp "$real_index" "$tmp/index"
-  GIT_INDEX_FILE="$tmp/index" python3 -I "$root/tools/check/check.py" --staged --only static 2>&1 | grep '^FAIL' > "$tmp/baseline"
+  GIT_INDEX_FILE="$tmp/index" python3 -I -X utf8 "$root/tools/check/check.py" --staged --only static 2>&1 | grep '^FAIL' > "$tmp/baseline"
   jobs="${SELFTEST_JOBS:-$(getconf _NPROCESSORS_ONLN)}" workers="" cases=0
   while [ "$jobs" -gt 0 ]; do
     SELFTEST_TMP="$tmp" SELFTEST_WORKER="$jobs" sh "$0" &
@@ -72,7 +72,7 @@ judge() {
 # found <check.py args…>: its FAIL lines, or all it printed after STOPPED when it ended without a verdict (a crash, an
 # argument it doesn't take)
 found() {
-  if out="$(python3 -I "$root/tools/check/check.py" "$@" 2>&1)" || printf '%s' "$out" | grep -q '^Checks failed (tools/check/run.sh)'; then
+  if out="$(python3 -I -X utf8 "$root/tools/check/check.py" "$@" 2>&1)" || printf '%s' "$out" | grep -q '^Checks failed (tools/check/run.sh)'; then
     printf '%s\n' "$out" | grep '^FAIL'
   else
     printf 'STOPPED\n%s\n' "$out"
@@ -288,6 +288,41 @@ case_ "a cleartext URL in Mac Swift fails" fail cleartext apps/macos/Sources/Suk
 let u = URL(string: \"http://example.org\")"
 case_ "a new URLSession in Mac Swift fails" fail cleartext apps/macos/Sources/SukraraApp/N.swift "$HDR
 let s = URLSession(configuration: .ephemeral)"
+case_ "a cleartext URL in Windows C# fails" fail cleartext apps/windows/src/Sukrara.Share/N.cs "$HDR
+static class N { public const string U = \"http://example.org\"; }"
+case_ "a new HttpClient in Windows C# fails" fail cleartext apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static readonly HttpClient c = new(); }"
+case_ "a certificate judged by our own code fails" fail cleartext apps/windows/src/Sukrara.Share/N.cs "$HDR
+static class N { static void M(SocketsHttpHandler h) => h.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true; }"
+case_ "made-up data in Windows C# outside #if DEBUG fails" fail debug apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static object R => RealisticSynthetic.Readings(0, 1); }"
+case_ "made-up data in Windows C# inside #if DEBUG passes" pass debug apps/windows/src/Sukrara.App/N.cs "$HDR
+#if DEBUG
+static class N { static object R => RealisticSynthetic.Readings(0, 1); }
+#endif"
+case_ "a clock time written by hand in Windows C# fails" fail clock apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static string M(DateTimeOffset d) => d.ToString(\"HH:mm\"); }"
+case_ "Windows C# that takes the clock formatter passes" pass clock apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static string M(DateTimeOffset d) => Clock.Time(d); }"
+case_ "minutes written by hand in Windows C# fail" fail durations apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static string M(int m) => \$\"{m} min\"; }"
+case_ "a Windows control dimmed without a reason fails" fail greyed apps/windows/src/Sukrara/N.cs "$HDR
+static class N { static void M(Button b) => b.IsEnabled = false; }"
+case_ "a Windows control dimmed in XAML fails" fail greyed apps/windows/src/Sukrara/N.xaml "<Button IsEnabled=\"False\" />"
+case_ "an empty reason in Windows C# fails" fail greyed apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static Greyed? M(bool on) => Greyed.Unless(on, \"\"); }"
+case_ "a hand-written settings key in Windows C# fails" fail settings apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static readonly SettingSpec<string> S = new(\"glucosePlace\", \"\"); }"
+case_ "a number format made by hand in Windows C# fails" fail settings apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static readonly NumberSpec S = new(0, 1, 1, 0); }"
+case_ "a Slider in a Windows settings page fails" fail settings apps/windows/src/Sukrara/Settings/N.cs "$HDR
+static class N { static object M() => new Slider(); }"
+case_ "the sensor's own rate read by a Windows surface fails" fail trend apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { static double? M(Reading r) => r.SensorRate; }"
+case_ "a trend arrow written by hand in Windows C# fails" fail trend apps/windows/src/Sukrara.App/N.cs "$HDR
+static class N { const string Up = \"↗\"; }"
+case_ "a Mac file without a word about its Windows twin fails" fail twins apps/macos/Sources/SukraraCore/Selftest.swift "$HDR"
+gone "a listed Windows twin that is gone fails" fail twins apps/windows/src/Sukrara.Graph/Ink.cs
 case_ "an image outside the allowed folders fails" fail images apps/android/x/shot.png 'not really a png'
 case_ "an image in the frozen PoC passes" pass "" poc/spikes/brand/assets/x/icon.png 'not really a png'
 case_ "a PNG docs picture fails (WebP)" fail images docs/img/x/shot.png 'not really a png'
@@ -334,7 +369,7 @@ gone "a surface's file, gone, fails (strict)" fail card-surface \
 if mine; then
   cp "$real_index" "$GIT_INDEX_FILE"
   git -C "$root" update-index --force-remove tools/check/strict "$durations"
-  lax="$(python3 -I "$root/tools/check/check.py" --staged --only static 2>&1)"
+  lax="$(python3 -I -X utf8 "$root/tools/check/check.py" --staged --only static 2>&1)"
   judge "the same without tools/check/strict passes" pass paths "$lax"
   if printf '%s' "$lax" | grep -q '^NOTE \[pending\] 1 file'; then ok "... and is counted as pending"
   else bad "a missing named file without tools/check/strict isn't counted as pending" "$lax"; fi
@@ -368,6 +403,22 @@ coupling "a merge whose branch says Parity-skip passes" pass parity:graph --merg
 coupling "a Parity-skip on the merge commit itself passes" pass parity:graph --merge-of "$(merge "$base" "$one" "Merge one-sided
 
 Parity-skip: graph: said once for the whole branch")"
+
+# a Mac file that has a Windows twin changes with it (apps/windows/twins.json)
+twin=apps/macos/Sources/SukraraGraph/Ink.swift
+maconly="$(commit "$base" "Mac only
+
+Features-skip: self-test" "$twin" "$HDR")"
+macsaid="$(commit "$base" "Mac only
+
+Parity-skip: windows: a font of the Mac's own
+Features-skip: self-test" "$twin" "$HDR")"
+both="$(commit "$maconly" "and Windows
+
+Features-skip: self-test" apps/windows/src/Sukrara.Graph/Ink.cs "$HDR")"
+coupling "a Mac change without its Windows twin fails" fail twins --range "$base..$maconly"
+coupling "Parity-skip: windows passes" pass twins --range "$base..$macsaid"
+coupling "a Mac change with its Windows twin passes" pass twins --range "$base..$both"
 
 # words: GLOSSARY.md over the texts a commit adds or edits, in their language, with its switch (words-strict) on
 on="$(commit "$base" "the words check on" tools/check/words-strict "$base")"
@@ -420,7 +471,7 @@ git -C "$root" update-index --force-remove tools/check/words-strict
 off="$(git -C "$root" commit-tree "$(git -C "$root" write-tree)" -p "$base" -m "text, without the switch")"
 coupling "without tools/check/words-strict a word the glossary rules out passes" pass words --range "$base..$off"
 if mine; then
-  noted="$(python3 -I "$root/tools/check/check.py" --only coupling --range "$base..$off" 2>&1)"
+  noted="$(python3 -I -X utf8 "$root/tools/check/check.py" --only coupling --range "$base..$off" 2>&1)"
   if printf '%s' "$noted" | grep -q '^NOTE \[words\] "gráfico"'; then ok "... and is a NOTE"
   else bad "a word the glossary rules out isn't noted without tools/check/words-strict" "$noted"; fi
 fi

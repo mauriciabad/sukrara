@@ -73,6 +73,8 @@
   ],
   "strings_warn_only": [],
   "cleartext_ok": [
+    {"path": "apps/windows/src/Sukrara/Updater/UpdateFeed.cs", "contains": "XNamespace sparkle = \"http://", "reason": "the name of the feed's XML namespace, never opened: the feed itself is https only (UpdateFeedTests)"},
+    {"path": "apps/windows/src/Sukrara.Core/Nightscout/NightscoutSite.cs", "contains": "scheme == \"http\" && !IsLoopback(host)", "reason": "NightscoutSite.swift's twin: reads the address typed and refuses http:// except to this PC (localhost or a real loopback address, never a name); opens nothing"},
     {
       "path": "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/support/Redact.kt",
       "contains": "\"http\",",
@@ -170,6 +172,7 @@
     }
   ],
   "network_ok": [
+    {"path": "apps/windows/src/Sukrara.Share/Http.cs", "reason": "THE Windows app's one HTTP client (URLSession's twin) for every source: https with Windows' own certificate check, no redirect followed, no cookie kept; plain http only for a request that says AllowCleartext (HttpTests), which only Juggluco on this network and Nightscout on this PC may; tests use fakes or a loopback server"},
     {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/medtrum/EasyView.kt",
       "reason": "THE Medtrum EasyView client (the Medtrum pump source, docs/54 I5, contracts/sources/medtrum): https only to EasyView's two fixed hosts (easyview.medtrum.eu / easyview.medtrum.fr, EasyView.HOSTS: the person picks the server, never types a host), redirects never followed, no cookie jar (the session cookie is the account's, sent by hand); another scheme or host only from tests (MockWebServer, loopback) or a debug build's MEDTRUM command (src/debug, loopback / 10.0.2.2)"
@@ -299,12 +302,17 @@
     {"path": "apps/android/feature/sharing/src/main/kotlin/app/mauri/sukrara/feature/sharing/setup/SetupScreens.kt", "contains": "ScreenHost(", "reason": "the steps a setup step opened from Settings goes on to: one view model, pages in the shared host over each other"}
   ],
   "greyed_ok": [
+    {"path": "apps/windows/src/Sukrara.App/Alerts/SystemSoundOutput.cs", "contains": "mine.CommandManager.IsEnabled = false", "reason": "not a control: the media keys, which must not pause an alert's sound"},
+    {"path": "apps/windows/src/Sukrara/Settings/Controls.cs", "contains": "if (secret != null) secret.IsEnabled = !value;", "reason": "a password while its form is being sent (a PasswordBox has no read-only): the form's button says One moment… beside it"},
+    {"path": "apps/windows/src/Sukrara/Settings/Controls.cs", "contains": "item.IsEnabled = false;", "reason": "a menu's line: its reason stands in the menu itself, at the line's right edge (KeyboardAcceleratorTextOverride), and Narrator reads it (HelpText)"},
+    {"path": "apps/windows/src/Sukrara.App/System/WindowsVoice.cs", "contains": "player.CommandManager.IsEnabled = false", "reason": "not a control: the media keys, which aren't for a spoken glucose"},
     {"path": "apps/macos/Sources/SukraraApp/StatusItem/ContextMenu.swift", "contains": "item.isEnabled = enabled", "reason": "an NSMenuItem: its reason is the item's help tag, set beside it"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Settings/SettingPages.swift", "contains": ".disabled(page != nil)", "reason": "the pane under another page, invisible there: nothing greyed is seen"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentsWindow.swift", "contains": ".disabled(setShown != nil)", "reason": "the amounts keeping their room under the set's side, invisible there: nothing greyed is seen"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentRow.swift", "contains": ".disabled(true)", "reason": "a context menu's line that is itself the reason (\"From your pump: Sukrara can't change or delete it\")"}
   ],
   "sensor_rate_ok": {
+    "apps/windows/src/Sukrara.Core/Model/Reading.cs": "the model: the stored field (Reading.swift's twin)",
     "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/Reading.kt": "the model: the stored field and LO / HI normalising (a flag has no rate)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/db/Repositories.kt": "storage: the history keeps the sensor's own rate",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/RecentReadings.kt": "storage: the device-protected window keeps the sensor's own rate",
@@ -315,6 +323,7 @@
     "apps/macos/Sources/SukraraCore/Model/Reading.swift": "the model: the stored field (Codable key rate) and LO / HI normalising",
     "apps/macos/Sources/SukraraCore/Stores/ReadingsFileStore.swift": "storage: readings.csv keeps the sensor's own rate",
     "apps/macos/Sources/SukraraCore/Export/GlucoseCsv.swift": "a device record: the CSV's rate column is the sensor's own (contracts/export)",
+    "apps/windows/src/Sukrara.Core/Export/GlucoseCsv.cs": "a device record: the CSV's rate column is the sensor's own (contracts/export)",
     "apps/macos/Sources/SukraraShare/Lan/JugglucoApi.swift": "an input: Juggluco's rate is the sensor's own",
     "apps/macos/Sources/SukraraCore/Nightscout/NightscoutEntries.swift": "an input: a Nightscout entry's 5-minute delta / 5 is its uploader's rate (contracts/sources/nightscout/entries.json)",
     "apps/macos/Sources/SukraraCore/LibreLinkUp/LibreLinkUp.swift": "an input: LibreLinkUp's TrendArrow as the live reading's rate (contracts/sources/librelinkup/graph.json)",
@@ -326,6 +335,8 @@
     "apps/macos/Sources/SukraraApp/Windows/WindowSnapshots.swift": "synthetic snapshot readings, built with a sensor rate"
   },
   "trend_annotate_ok": {
+    "apps/windows/src/Sukrara.App/Launch/FixtureModel.cs": "a debug build's made-up person (#if DEBUG): its readings are annotated as the one place would, and never leave the run",
+    "apps/windows/src/Sukrara/Alerts/AlertTryout.cs": "a dev run's real notifications of made-up alerts (#if DEBUG, docs/QA.md): its readings are annotated as the one place would",
     "apps/android/widgets/src/main/kotlin/app/mauri/sukrara/widgets/WidgetPreview.kt": "the widget picker's made-up sample day: never stored, so it never passes through TrendReadings; without it the picker shows the no-trend ring (#315)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/TrendReadings.kt": "THE one place on Android: every read of the readings repository",
     "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/TrendArrowPage.kt": "the Trend arrow page previews what each choice would show for the same readings",

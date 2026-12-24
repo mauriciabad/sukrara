@@ -35,8 +35,8 @@ public enum PumpHeld
 }
 
 /// <summary>What Settings › Source knows of the glucose and the pump now (Android <c>SourceNow</c>): the hubs' own
-/// answers, never what was only chosen. The map (<see cref="Flow"/>) and the rows are made of it, so a pump that doesn't
-/// show never looks as if it arrived.</summary>
+/// answers, never what was only chosen. The map (<see cref="Flow"/>) and the rows are made of it, so a pump that
+/// doesn't show never looks as if it arrived.</summary>
 public sealed record SourceNow
 {
     /// <summary>Where the glucose comes from; null = nothing chosen.</summary>
@@ -120,8 +120,8 @@ public sealed record SourceNow
     FlowNow PumpNow(long now) =>
         PumpAt == null ? FlowNow.Waiting : PumpLink(now) == Core.PumpLink.Fresh ? FlowNow.Works : FlowNow.Broken;
 
-    /// <summary>A pump that only comes with the glucose is drawn once it speaks, or was chosen; a site without one draws
-    /// none.</summary>
+    /// <summary>A pump that only comes with the glucose is drawn once it speaks, or was chosen; a site without one
+    /// draws none.</summary>
     FlowPump? FlowPump => Pump switch
     {
         null => null,
@@ -130,8 +130,8 @@ public sealed record SourceNow
         { } pump => Core.FlowPump.FromRawValue(pump.RawValue),
     };
 
-    /// <summary>How an online source's glucose comes, by its state (sources/health.json): only <c>Works</c> may look as if
-    /// data came, and nothing is broken before the first reading unless the source says so.</summary>
+    /// <summary>How an online source's glucose comes, by its state (sources/health.json): only <c>Works</c> may look as
+    /// if data came, and nothing is broken before the first reading unless the source says so.</summary>
     public static FlowNow GlucoseOf(SourceHealth.State health, bool hasReadings) => health switch
     {
         SourceHealth.State.Connecting => FlowNow.Waiting,

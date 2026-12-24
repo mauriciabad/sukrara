@@ -1,0 +1,267 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tests for windows-release.py's checks, signature and feed: python3 tools/release/test_windows_release.py (no build, no
+network, no key: the signatures are RFC 8032's own)."""
+import base64
+import importlib.util
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("windows_release", os.path.join(HERE, "windows-release.py"))
+wr = importlib.util.module_from_spec(spec)
+sys.modules["windows_release"] = wr
+spec.loader.exec_module(wr)
+
+SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+
+
+def program(machine=0x8664, version=(0, 2, 0), more=b""):
+    """The least of a Windows program these checks read."""
+    head = b"MZ" + b"\0" * 58 + struct.pack("<I", 64) + b"PE\0\0" + struct.pack("<H", machine)
+    said = struct.pack("<IIII", 0xFEEF04BD, 0x10000, version[0] << 16 | version[1], version[2] << 16)
+    return head + said + more
+
+
+def a_build(**changed):
+    files = {"Sukrara.exe": program(), "Sukrara.Restart.exe": program(), "Sukrara.dll": program(more=b"FeedUpdater\0"),
+             "createdump.exe": program(), "es-ES/words.txt": b"words"}
+    files.update(changed)
+    return {k: v for k, v in files.items() if v is not None}
+
+
+class Checks(unittest.TestCase):
+    def problems(self, files, arch="x64"):
+        return wr.file_problems(files, arch, "0.2.0", {"FixtureModel"})
+
+    def test_a_good_build_has_none(self):
+        self.assertEqual(self.problems(a_build()), [])
+        # a .NET library for no processor in particular
+        self.assertEqual(self.problems(a_build(**{"Lib.dll": program(0x14C)})), [])
+        # and what isn't a program
+        self.assertEqual(self.problems(a_build(**{"A.winmd": program(0x14C), "es-ES/A.dll.mui": program(0x14C)})), [])
+
+    def test_what_must_not_be_released_is_named(self):
+        self.assertEqual(self.problems(a_build(**{"libSkiaSharp.pdb": b"x"})), ["libSkiaSharp.pdb: debug symbols"])
+        self.assertEqual(self.problems(a_build(**{"Sukrara.App.dll": program(more=b"\0FixtureModel\0")})),
+                         ["Sukrara.App.dll has made-up data in it: FixtureModel"])
+        self.assertEqual(self.problems(a_build(**{"libSkiaSharp.dll": program(0xAA64)})),
+                         ["libSkiaSharp.dll is for another processor (0xaa64)"])
+        self.assertEqual(len(self.problems(a_build(), arch="arm64")), 4)
+        self.assertEqual(self.problems(a_build(**{"Sukrara.exe": program(version=(0, 1, 0))})),
+                         ["Sukrara.exe is version 0.1.0, not 0.2.0"])
+        self.assertEqual(self.problems(a_build(**{"Sukrara.Restart.exe": None})), ["Sukrara.Restart.exe is missing"])
+
+    def test_the_debug_types_come_from_the_sources(self):
+        types = wr.debug_types(wr.ROOT)
+        self.assertTrue({"FixtureModel", "SyntheticPump"} <= types, types)
+        # the release has these
+        self.assertFalse({"LaunchPlan", "AppServices", "FeedUpdater"} & types)
+
+    def test_the_package_id_is_never_the_readings_folder(self):
+        self.assertEqual(wr.package_id(wr.ROOT), "app.mauri.sukrara")
+        with tempfile.TemporaryDirectory() as root:
+            for path, text in (
+                (wr.IDS_SOURCE, 'const string AppID = "app.mauri.sukrara"; const string Folder = "Sukrara";'),
+                (wr.PLACE_SOURCE, 'const string PackageID = "sukrara";'),
+            ):
+                os.makedirs(os.path.dirname(os.path.join(root, path)), exist_ok=True)
+                wr.write(os.path.join(root, path), text)
+            with self.assertRaises(wr.Refused):
+                wr.package_id(root)
+
+    def test_vpk_and_the_library_are_one_version(self):
+        wr.same_vpk(wr.ROOT)
+
+    def test_a_key_in_the_app_is_a_key(self):
+        key = wr.public_key(wr.ROOT)
+        self.assertTrue(key is None or len(key) == 32)
+
+
+class Packages(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.folder)
+
+    def package(self, files, version="0.2.0", arch="x64", updater=True):
+        path = os.path.join(self.folder, "a.nupkg")
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("app.mauri.sukrara.nuspec", "<id>app.mauri.sukrara</id><version>%s</version><machineArchitecture>%s"
+                       "</machineArchitecture><mainExe>Sukrara.exe</mainExe>" % (version, arch))
+            for n, data in files.items():
+                z.writestr("lib/app/" + n, data)
+            if updater:
+                z.writestr("lib/app/Squirrel.exe", b"x")
+        return path
+
+    def problems(self, path, built):
+        return wr.package_problems(path, built, "app.mauri.sukrara", "0.2.0", "x64")
+
+    def test_it_holds_what_was_built(self):
+        built = a_build()
+        packed = {k: v for k, v in built.items() if k != "createdump.exe"}  # vpk leaves it out
+        self.assertEqual(self.problems(self.package(packed), built), [])
+        self.assertEqual(self.problems(self.package(dict(packed, **{"es-ES/words.txt": b"other"})), built),
+                         ["es-ES/words.txt isn't the one that was built"])
+        self.assertEqual(self.problems(self.package(dict(packed, extra=b"x")), built),
+                         ["extra is in it and wasn't built"])
+        del packed["Sukrara.dll"]
+        self.assertEqual(self.problems(self.package(packed, updater=False), built),
+                         ["Sukrara.dll isn't in it", "the updater is missing"])
+
+    def test_it_says_what_it_is(self):
+        built = a_build(**{"createdump.exe": None})
+        self.assertEqual(self.problems(self.package(built, version="0.1.0", arch="arm64"), built),
+                         ["it says version = 0.1.0, not 0.2.0", "it says machineArchitecture = arm64, not x64"])
+
+
+class Signature(unittest.TestCase):
+    # RFC 8032 §7.1, tests 1 to 3: key, message, signature
+    VECTORS = [
+        ("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "",
+         "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46b"
+         "d25bf5f0595bbe24655141438e7a100b"),
+        ("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72",
+         "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c"
+         "387b2eaeb4302aeeb00d291612bb0c00"),
+        ("fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025", "af82",
+         "6291d657deec24024827e69c3abe01a30ce548a284743a445e3680d7db5ac3ac18ff9b538d16f290ae67f760984dc659"
+         "4a7c15e9716ed28dc027beceea1ec40a"),
+    ]
+
+    def test_it_is_the_check_the_app_does(self):
+        for key, message, signature in self.VECTORS:
+            key, message, signature = map(bytes.fromhex, (key, message, signature))
+            self.assertTrue(wr.signed(key, message, signature))
+            self.assertFalse(wr.signed(key, message + b"x", signature))
+            self.assertFalse(wr.signed(key, message, signature[:-1] + bytes([signature[-1] ^ 1])))
+            self.assertFalse(wr.signed(bytes(32), message, signature))
+        self.assertFalse(wr.signed(bytes.fromhex(self.VECTORS[0][0]), b"", bytes.fromhex(self.VECTORS[1][2])))
+
+
+class Feed(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.folder)
+        self.feed = os.path.join(self.folder, "appcast-windows.xml")
+
+    def release(self, version):
+        return {"version": version, "files": [
+            {"name": "Sukrara-%s-%s%s" % (version, arch, end), "kind": kind, "arch": arch, "size": 5}
+            for arch in ("x64", "arm64") for kind, end in (("nupkg", ".nupkg"), ("Setup.exe", "-Setup.exe"))]}
+
+    def add(self, version, signature="S" * 86 + "=="):
+        r = self.release(version)
+        wr.write_items(wr.ROOT, self.feed, r, {f["name"]: signature for f in r["files"]}, date="now")
+        return [i for i in ET.parse(self.feed).getroot().iter("item")]
+
+    def test_an_item_per_processor_newest_first(self):
+        self.add("0.1.0")
+        items = self.add("0.2.0")
+        self.assertEqual([i.find("title").text for i in items],
+                         ["Sukrara 0.2.0 (x64)", "Sukrara 0.2.0 (arm64)", "Sukrara 0.1.0 (x64)", "Sukrara 0.1.0 (arm64)"])
+        file = items[0].find("enclosure").attrib
+        self.assertEqual(file["url"], "https://github.com/mauriciabad/sukrara/releases/download/windows-v0.2.0/"
+                                      "Sukrara-0.2.0-x64.nupkg")
+        self.assertEqual((file[SPARKLE + "os"], file["length"]), ("windows-x64", "5"))
+        self.assertEqual(items[0].find(SPARKLE + "minimumSystemVersion").text, "10.0.17763")
+
+    def test_a_release_made_again_takes_its_own_place(self):
+        self.add("0.1.0")
+        self.add("0.2.0")
+        items = self.add("0.2.0", signature="T" * 86 + "==")
+        self.assertEqual(len(items), 4)
+        self.assertTrue(items[0].find("enclosure").get(SPARKLE + "edSignature").startswith("T"))
+
+    def test_the_notes_are_the_macs_code_with_windows_links(self):
+        notes = wr.notes_of(wr.APP, "## 0.2.0 — 2026-12-24\n\n- **New**: see [how](PORTING.md).\n", "0.2.0")
+        self.assertIn("<li><b>New</b>", notes)
+        # appcast.py joins paths as the computer does; `sign`, which writes the real feed, runs on the Mac
+        self.assertIn("/blob/windows-v0.2.0/apps/windows/PORTING.md", notes.replace("\\", "/"))
+        # and the Mac's stay the Mac's
+        self.assertEqual((wr.appcast.TAG, wr.appcast.MAC_DIR), ("mac-v", "apps/macos"))
+
+
+class Refusals(unittest.TestCase):
+    """A repository of its own: what stops a release."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        self.put(wr.KEY_SOURCE, 'public static string? Public => "%s";' % base64.b64encode(bytes(32)).decode())
+        self.put("tools/check/strict", "")
+        self.put("apps/windows/src/App.cs", "1")
+        self.put("apps/windows/VERSION", "0.1.0")
+        self.git("init", "-q")
+        self.commit("0.1.0")
+
+    def put(self, path, text):
+        full = os.path.join(self.root, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        wr.write(full, text)
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", self.root, "-c", "user.name=t", "-c", "user.email=t@example.test", "-c",
+                        "commit.gpgsign=false", "-c", "core.hooksPath="] + list(args), check=True, capture_output=True)
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    def problems(self):
+        return " / ".join(wr.release_problems(self.root, wr.APP))
+
+    def test_the_release_commit_may_be_built(self):
+        self.assertEqual(self.problems(), "")
+        # another app moved on since: this one is still what it was
+        self.put("apps/android/a.kt", "2")
+        self.commit("android")
+        self.assertEqual(self.problems(), "")
+
+    def test_a_dirty_tree_is_refused(self):
+        self.put("docs/a.md", "x")
+        self.put("apps/windows/src/App.cs", "2")
+        self.assertIn("the tree has changes: apps/windows/src/App.cs, docs/", self.problems())
+
+    def test_a_change_after_the_release_commit_is_refused(self):
+        self.put("apps/windows/src/App.cs", "2")
+        self.commit("later")
+        self.assertIn("differs from its release commit", self.problems())
+
+    def test_without_a_key_nothing_is_released(self):
+        self.put(wr.KEY_SOURCE, "public static string? Public => null;")
+        self.put("apps/windows/VERSION", "0.2.0")
+        self.commit("0.2.0")
+        self.assertIn("no update key", self.problems())
+
+    def sign(self, release, key_file=None):
+        folder = os.path.join(self.root, "out")
+        os.makedirs(folder, exist_ok=True)
+        wr.write(os.path.join(folder, "a.nupkg"), "a")
+        wr.write(os.path.join(folder, "release.json"), wr.json.dumps(release))
+        with self.assertRaises(wr.Refused) as said:
+            wr.sign(self.root, folder, key_file, "feed.xml")
+        self.assertFalse(os.path.exists(os.path.join(self.root, "feed.xml")))
+        return str(said.exception)
+
+    def test_only_the_owners_mac_signs(self):
+        good = {"version": "0.1.0", "dryRun": False, "files": [
+            {"name": "a.nupkg", "kind": "nupkg", "arch": "x64", "size": 1,
+             "sha256": wr.hashlib.sha256(b"a").hexdigest()}]}
+        self.assertIn("the owner's step, on the Mac that has the key", self.sign(good))
+        self.assertIn("inside the repository", self.sign(good, os.path.join(self.root, "key")))
+        self.assertIn("dry run", self.sign(dict(good, dryRun=True)))
+        good["files"][0]["sha256"] = "0" * 64
+        self.assertIn("isn't the file that was built", self.sign(good))
+
+
+if __name__ == "__main__":
+    unittest.main()

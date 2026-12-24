@@ -1,0 +1,282 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System.Xml.Linq;
+using SkiaSharp;
+using Sukrara.Alerts;
+using Sukrara.Core;
+using Sukrara.Graph;
+using Sukrara.Testing;
+
+namespace Sukrara.App.Tests;
+
+/// <summary>What Windows gets for an alert, and what an answer to it does: from the button in the XML to the rules.
+/// </summary>
+public sealed class NotificationAnswerTests
+{
+    readonly FakeClock clock = new(steady: true);
+    readonly AlertRig rig;
+    static readonly string level = AlertNotificationIDs.NotificationID(AlertGroup.Level);
+
+    public NotificationAnswerTests() => rig = new AlertRig(clock);
+
+    void Reads(int mgdl) => rig.Alerts.Reading(new(clock.Now, mgdl, -0.5));
+
+    static XElement Xml(NotificationRequest r) => FakeCenter.Xml(r);
+
+    // MARK: the notification (docs/65-windows-look.md, A4)
+
+    [Fact]
+    public void AVeryLowStaysOnScreenWithItsValueAListAndItsButtons()
+    {
+        rig.Alerts.CanLog = () => true;
+        Reads(50);
+        var toast = Xml(rig.Center.Up[level]);
+        Assert.Equal("alarm", toast.Attribute("scenario")?.Value);
+        Assert.Equal(["Very low", "50 mg/dL ○"], toast.Descendants("text").Select(t => t.Value));
+        var picture = Assert.Single(toast.Descendants("image"));
+        Assert.Equal("appLogoOverride", picture.Attribute("placement")?.Value);
+        Assert.StartsWith("file:///", picture.Attribute("src")?.Value);
+        var list = Assert.Single(toast.Descendants("input"));
+        Assert.Equal(
+            ("selection", "Mute for", "30"),
+            (list.Attribute("type")?.Value, list.Attribute("title")?.Value, list.Attribute("defaultInput")?.Value));
+        Assert.Equal(
+            ["15 min", "30 min", "1 h", "2 h"], list.Elements("selection").Select(s => s.Attribute("content")!.Value));
+        Assert.Equal(
+            ["Treatment", "Repeat less", "Mute"], toast.Descendants("action").Select(a => a.Attribute("content")!.Value));
+        // Sukrara plays it itself
+        Assert.Equal("true", Assert.Single(toast.Elements("audio")).Attribute("silent")?.Value);
+    }
+
+    [Fact]
+    public void AnOrdinaryAlertIsAnOrdinaryBanner()
+    {
+        Reads(62);
+        Assert.Null(Xml(rig.Center.Up[level]).Attribute("scenario"));
+        Assert.Equal(["Repeat less", "Mute"],
+            Xml(rig.Center.Up[level]).Descendants("action").Select(a => a.Attribute("content")!.Value));
+    }
+
+    static XElement Of(NotificationContent c) =>
+        XElement.Parse(ToastXml.Of(new("id", c), category: null, new AlertText(AppLanguage.En)));
+
+    /// <summary>What Windows sounds and what goes through Do not disturb.</summary>
+    [Fact]
+    public void LevelsAndSoundsInWindowsWords()
+    {
+        static (string?, string?, string?, string?) Said(InterruptionLevel level, AlertSound sound)
+        {
+            var t = Of(new("t", "b", level) { Sound = sound });
+            var audio = t.Element("audio")!;
+            return (t.Attribute("scenario")?.Value, audio.Attribute("silent")?.Value, audio.Attribute("src")?.Value,
+                audio.Attribute("loop")?.Value);
+        }
+        const string alarm = "ms-winsoundevent:Notification.Looping.Alarm";
+        Assert.Equal(
+            (null, null, "ms-winsoundevent:Notification.Default", "false"),
+            Said(InterruptionLevel.Active, AlertSound.System));
+        Assert.Equal(("urgent", "true", null, null), Said(InterruptionLevel.TimeSensitive, AlertSound.None));
+        Assert.Equal(("alarm", null, alarm, "true"), Said(InterruptionLevel.Alarm, AlertSound.System));
+        Assert.Equal(("alarm", null, alarm, "true"), Said(InterruptionLevel.Alarm, AlertSound.Alarm));
+        Assert.Equal(("alarm", null, alarm, "false"), Said(InterruptionLevel.Alarm, AlertSound.AlarmOnce));
+        Assert.Equal((null, null, alarm, "false"), Said(InterruptionLevel.Active, AlertSound.Alarm));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Said(InterruptionLevel.Active, new AlertSound.Pack("quest_low_1")));
+    }
+
+    /// <summary>A name or a reason with anything in it: one odd character must not cost the notification.</summary>
+    [Fact]
+    public void AnyTextIsReadable()
+    {
+        var t = Of(new("a < b & \"c\"", "Ana\u0000\u001b 🩸 \ud800 <x/>", InterruptionLevel.Active));
+        Assert.Equal(["a < b & \"c\"", "Ana 🩸  <x/>"], t.Descendants("text").Select(x => x.Value));
+    }
+
+    [Fact]
+    public void WhatWindowsHandsBackIsReadBack()
+    {
+        var info = new[] { ("side", "low"), ("firing", "a&b=c 1") }.ToValueMap(p => p.Item1, p => p.Item2);
+        var request = new NotificationRequest(level, new("t", "b", InterruptionLevel.Active) { UserInfo = info });
+        var argument = NotificationResponse.Argument(request, AlertNotificationIDs.MuteAction);
+        Assert.Equal(
+            new NotificationResponse(level, AlertNotificationIDs.MuteAction, info, "60"),
+            NotificationResponse.Of(argument, new Dictionary<string, string> { [ToastXml.MuteList] = "60" }));
+        // another app's, or an old version's
+        foreach (var other in new[] { "", "hello", "id=x", "action=y", "&&" })
+            Assert.Null(NotificationResponse.Of(other, new Dictionary<string, string>()));
+    }
+
+    // MARK: the answers
+
+    [Fact]
+    public void MuteWithALengthFromTheList()
+    {
+        Reads(50);
+        Assert.True(rig.Player.Going.ContainsKey(level));
+        Assert.True(rig.Answers(level, AlertNotificationIDs.MuteAction, "60"));
+        Assert.Empty(rig.Player.Going);
+        Assert.False(rig.Center.Up.ContainsKey(level));
+        Assert.Equal(new QuietReason.SideMuted(clock.Now.AddHours(1)), Assert.Single(rig.Alerts.UI.Quiets).Quiet);
+        var note = rig.Center.Up[AlertNotificationIDs.MutedNotificationID(AlertSide.Low)];
+        Assert.Equal("Lows muted", note.Content.Title);
+        // and its way back
+        Assert.True(rig.Answers(note.Id, AlertNotificationIDs.UnmuteAction));
+        Assert.Empty(rig.Alerts.UI.Quiets);
+        Assert.True(rig.Player.Going.ContainsKey(level)); // still very low: it rings at once
+    }
+
+    [Fact]
+    public void RepeatLessStopsTheSoundAndLeavesTheAlertInTheList()
+    {
+        Reads(50);
+        // slower than the very low's 5 min
+        Assert.True(rig.Answers(level, AlertNotificationIDs.RemindLessAction));
+        Assert.Empty(rig.Player.Going);
+        var again = rig.Center.Up[level].Content;
+        Assert.Equal(InterruptionLevel.Passive, again.Level);
+        Assert.Equal(AlertNotificationIDs.AlertRelaxedCategory, again.Category);
+        Assert.Equal(0, rig.PanelsOpened);
+    }
+
+    [Fact]
+    public void AClickOpensThePanelAndTheAlertIsSeen()
+    {
+        Reads(50);
+        Assert.True(rig.Answers(level, NotificationResponse.Default));
+        Assert.Equal(1, rig.PanelsOpened);
+        Assert.Empty(rig.Player.Going);
+        Assert.Equal([AlertGroup.Level], rig.Alerts.DismissedGroups);
+        clock.Advance(60);
+        Reads(48);
+        Assert.False(rig.Center.Up.ContainsKey(level)); // until its next ring
+        clock.Advance(240);
+        Reads(47);
+        Assert.True(rig.Player.Going.ContainsKey(level));
+    }
+
+    [Fact]
+    public void ItsCrossStopsTheSoundAndOpensNothing()
+    {
+        Reads(50);
+        Assert.True(rig.Answers(level, NotificationResponse.Dismiss));
+        Assert.Equal((0, 0), (rig.PanelsOpened, rig.Player.Going.Count));
+        Assert.Equal([AlertGroup.Level], rig.Alerts.DismissedGroups);
+    }
+
+    /// <summary>The same answer in the panel, the notification still on screen: silence, and it leaves the
+    /// screen.</summary>
+    [Fact]
+    public void AnAnswerInThePanelStopsTheSoundToo()
+    {
+        Reads(50);
+        rig.Alerts.Perform(new AlertAction.RemindLess(AlertSide.Low));
+        Assert.Empty(rig.Player.Going);
+        Assert.Equal(InterruptionLevel.Passive, rig.Center.Up[level].Content.Level);
+        clock.Advance(1800);
+        Reads(50);
+        Assert.True(rig.Player.Going.ContainsKey(level));
+        rig.Alerts.Perform(new AlertAction.MuteAll(clock.Now.AddHours(1)));
+        Assert.Empty(rig.Player.Going);
+        Assert.False(rig.Center.Up.ContainsKey(level));
+    }
+
+    /// <summary>Whatever goes wrong after, who closed an alarm has silence.</summary>
+    [Fact]
+    public void TheSoundStopsAlsoWhenTheRulesFail()
+    {
+        Reads(50);
+        rig.Responder.Ask = _ => throw new InvalidOperationException("the logic is gone");
+        Assert.Throws<InvalidOperationException>(() => rig.Answers(level, NotificationResponse.Dismiss));
+        Assert.Empty(rig.Player.Going);
+        // nobody there at all
+        rig.Open(new());
+        rig.Notifier.PostTest(AlertKind.VeryLow);
+        rig.Responder.Settings = () => null;
+        rig.Responder.Ask = _ => { };
+        Assert.True(rig.Answers("test-very_low", NotificationResponse.Dismiss));
+        Assert.Empty(rig.Player.Going);
+    }
+
+    /// <summary>The other notifications' answers go where they belong.</summary>
+    [Fact]
+    public void EachAnswerReachesItsOwn()
+    {
+        var asked = new List<AlertAction>();
+        var (updated, logged, off, opened) = (0, 0, 0, 0);
+        var responder = new NotificationResponder
+        {
+            Ask = asked.Add,
+            Settings = () => new(),
+            UpdateSukrara = () => updated++,
+            LogSetChange = () => logged++,
+            HighCheckOff = () => off++,
+            OpenPanel = () => opened++,
+        };
+        void Answer(string action, string? typed, params (string, string)[] info) =>
+            responder.Respond(new("id", action, info.ToValueMap(p => p.Item1, p => p.Item2), typed));
+        var (check, ended, pump, low) = (
+            (Notifier.HighCheckKey, Notifier.HighCheckSide), (Notifier.SensorEndedKey, Notifier.SensorEndedSide),
+            (Notifier.PumpKey, "pump_blocked"), (Notifier.SideKey, "low"));
+        Answer(NotificationResponse.Dismiss, null, check);
+        Answer(NotificationResponse.Default, null, check);
+        Answer(NotificationResponse.Dismiss, null, ended);
+        Answer(NotificationResponse.Default, null, pump);
+        Answer(NotificationResponse.Dismiss, null, low, (Notifier.FiringKey, "f1"));
+        Assert.Equal(
+            [
+                new AlertAction.HighCheckSeen(), new AlertAction.HighCheckSeen(), new AlertAction.SensorEndedSeen(),
+                new AlertAction.PumpSeen(PumpAlertKind.Blocked), new AlertAction.Dismissed(AlertSide.Low, "f1"),
+            ],
+            asked);
+        Assert.Equal(2, opened);
+        asked.Clear();
+        Answer(AlertNotificationIDs.HighCheckChangedAction, null, check);
+        Answer(AlertNotificationIDs.HighCheckOffAction, null, check);
+        Answer(AlertNotificationIDs.UpdateAction, null, (Notifier.SideKey, "no_data"));
+        Assert.Equal((1, 1, 1), (logged, off, updated));
+        Assert.Empty(asked);
+        Answer(AlertNotificationIDs.TreatmentAction, null, low);
+        Answer(AlertNotificationIDs.MuteAction, "15", low);
+        Answer(AlertNotificationIDs.UnmuteAction, null, (Notifier.SideKey, "sideways")); // no such side
+        Answer(NotificationResponse.Default, null); // the note that monitoring stopped: only the panel
+        Assert.Equal([new AlertAction.Treatment(AlertSide.Low), new AlertAction.Mute(AlertSide.Low, 15)], asked);
+        Assert.Equal(3, opened);
+    }
+
+    // MARK: the picture
+
+    static AlertPicture Picture(double mgdl, double age = 0, GlucoseUnit unit = GlucoseUnit.Mgdl)
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        return new(AlertText.Look(new(now.AddSeconds(-age), mgdl), now, unit: unit), (int)mgdl, new Bands());
+    }
+
+    /// <summary>The value on its range's colour; an old one on grey, in range on black. Always readable (4.5:1), and
+    /// inside the square.</summary>
+    [Fact]
+    public void TheValueLargeOnItsRangesColour()
+    {
+        Assert.Equal(RangeState.VeryLow.Color(dark: false), Picture(50).Fill);
+        Assert.Equal(RangeState.Low.Color(dark: false), Picture(62).Fill);
+        Assert.Equal(RangeState.ExtremelyHigh.Color(dark: false), Picture(320).Fill);
+        var fills = new[] { Picture(50).Fill, Picture(62).Fill, Picture(120).Fill, Picture(50, age: 400).Fill };
+        Assert.Equal(4, fills.Distinct().Count());
+        foreach (var (mgdl, unit) in new[]
+                 {
+                     (39, GlucoseUnit.Mgdl), (50, GlucoseUnit.Mgdl), (120, GlucoseUnit.Mgdl), (401, GlucoseUnit.Mgdl),
+                     (398, GlucoseUnit.Mgdl), (398, GlucoseUnit.Mmol),
+                 })
+        {
+            using var drawn = SKBitmap.Decode(Picture(mgdl, unit: unit).Png());
+            Assert.Equal((AlertPicture.Pixels, AlertPicture.Pixels), (drawn.Width, drawn.Height));
+            Assert.Equal(0, drawn.GetPixel(0, 0).Alpha); // round corners
+            var fill = drawn.GetPixel(AlertPicture.Pixels / 2, 3);
+            // the ink never reaches the edge: a margin all around in the fill's colour alone
+            for (var y = 20; y < 76; y++)
+                foreach (var x in new[] { 3, AlertPicture.Pixels - 4 }) Assert.Equal(fill, drawn.GetPixel(x, y));
+            Assert.True(Enumerable.Range(8, 80).Any(x => drawn.GetPixel(x, 48) != fill), $"{mgdl}: no ink");
+        }
+        Assert.Null(Picture(62, age: 3600).Png()); // too old to be a value at all
+    }
+}

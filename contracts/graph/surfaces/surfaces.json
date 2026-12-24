@@ -791,7 +791,8 @@
       "Ink": [
         "Font",
         "Draw",
-        "Width"
+        "Width",
+        "Bounds"
       ],
       "TextModel": [],
       "Freshness": [
@@ -799,7 +800,8 @@
         "NextChange",
         "NextChangeAt",
         "ValueText",
-        "WithStale"
+        "WithStale",
+        "Fresh"
       ],
       "Guide": [
         "Image",
@@ -807,6 +809,7 @@
         "Sections",
         "Items",
         "Item",
+        "Part",
         "Section",
         "Now",
         "Ground",
@@ -826,12 +829,17 @@
         "Quiet"
       ]
     },
-    "value_text_ok": [],
+    "value_text_ok": [
+      {
+        "path": "apps/windows/src/Sukrara.App/Alerts/AlertText.cs",
+        "why": "no data's last value and the sensor's LO / HI bounds in the alert's words; log lines (the value itself comes from GlucoseCard.Face, surface alert-notification)"
+      }
+    ],
     "surfaces": [
       {
         "id": "menubar-card",
         "kind": "card",
-        "entry": "PanelWindow → CardView (GlucoseCard.PictureOf)",
+        "entry": "PanelWindow, HomePage → CardView → PanelCard (GlucoseCard.PictureOf)",
         "parts": [
           "all"
         ],
@@ -841,9 +849,10 @@
             196
           ]
         ],
-        "size": "the panel's card",
+        "size": "the panel's card; on Home the same card as large as the window lets it",
         "files": [
-          "apps/windows/src/Sukrara/CardView.cs"
+          "apps/windows/src/Sukrara.App/Panel/PanelCard.cs",
+          "apps/windows/src/Sukrara/CardView.xaml.cs"
         ]
       },
       {
@@ -852,7 +861,7 @@
         "entry": "AppModel.Look → MenubarTitle, TrayTitle",
         "what": "the glucose on the taskbar or floating (MenubarPicture: value, arrow and sparkline, as the Mac's menu bar item), and the notification area's icon (TrayPicture: the value with its trend as marks above or below, 16 pixels at 100 %)",
         "files": [
-          "apps/windows/src/Sukrara.App/AppModel.cs",
+          "apps/windows/src/Sukrara.App/AppModel.Shown.cs",
           "apps/windows/src/Sukrara.App/StatusItem/MenubarTitle.cs",
           "apps/windows/src/Sukrara.App/StatusItem/MenubarPicture.cs",
           "apps/windows/src/Sukrara.App/Tray/TrayTitle.cs",
@@ -862,19 +871,25 @@
       {
         "id": "alert-notification",
         "kind": "glyph",
-        "pending": "not built yet: the Mac's 'Alerts' (docs/FEATURES.md)",
-        "files": []
+        "entry": "AlertText.Body",
+        "what": "an alert notification's body, as the Mac's: the newest reading's value and arrow, its time once late; updated without sound while the alert is up",
+        "files": [
+          "apps/windows/src/Sukrara.App/Alerts/AlertText.cs"
+        ]
       },
       {
         "id": "trend-preview",
         "kind": "glyph",
-        "pending": "not built yet: the Mac's 'Trend arrow' (docs/FEATURES.md)",
-        "files": []
+        "entry": "TrendPreview.Look",
+        "what": "Settings › Readings › Trend arrow's live preview, as the Mac's: the newest value and its arrow as the card shows them, and where the trend came from",
+        "files": [
+          "apps/windows/src/Sukrara.App/Windows/Settings/TrendArrowSection.cs"
+        ]
       },
       {
         "id": "guide",
         "kind": "card",
-        "pending": "not built yet: the Mac's 'Graph and value card' (docs/FEATURES.md)",
+        "entry": "GuidesPage (Guide.Image)",
         "parts": [
           "value",
           "slots",
@@ -886,12 +901,16 @@
             132
           ]
         ],
-        "files": []
+        "size": "the Guides page's pictures (contracts/guide), as the Mac's Graph and Metrics window",
+        "files": [
+          "apps/windows/src/Sukrara/Guides/GuidesPage.xaml.cs",
+          "apps/windows/src/Sukrara.App/Windows/Settings/SettingsPreview.cs"
+        ]
       },
       {
         "id": "settings-example",
         "kind": "card",
-        "pending": "not built yet: the Mac's 'Settings' (docs/FEATURES.md)",
+        "entry": "RowPicture.Example (ExampleCard.Image)",
         "parts": [
           "all"
         ],
@@ -901,7 +920,10 @@
             196
           ]
         ],
-        "files": []
+        "size": "the settings pages' preview, as the Mac's",
+        "files": [
+          "apps/windows/src/Sukrara.App/Windows/Settings/SettingsPreview.cs"
+        ]
       },
       {
         "id": "widget-value",

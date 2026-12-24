@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Sukrara.Core;
 
 namespace Sukrara.App.Tests;
 
@@ -15,6 +16,28 @@ public partial class L10nTests
         Assert.Equal("Sukrara · reading at %@", L10n.Key($"Sukrara · reading at {time}"));
         Assert.Equal("%lld of %@", L10n.Key($"{n} of {time}"));
         Assert.True(L10n.Has("Sukrara · reading at %@"));
+    }
+
+    /// <summary>A dose is said as rounded, and in the person's own numbers.</summary>
+    [Fact]
+    public void AValueKeepsTheFormatItIsWrittenWith()
+    {
+        var dose = 2.4999999;
+        Assert.Equal("%@ U", L10n.Key($"{dose:0.0} U"));
+        Assert.Equal("%@ of %lld", L10n.Key($"{3:00} of {7}"));
+        AppLanguage.Forced = AppLanguage.En;
+        Assert.Equal("2.5 xyz", L10n.F($"{dose:0.0} xyz"));
+        AppLanguage.Forced = AppLanguage.Es;
+        Assert.Equal("2,5 xyz", L10n.F($"{dose:0.0} xyz"));
+    }
+
+    /// <summary>The Mac's catalog also says some English otherwise than its key.</summary>
+    [Fact]
+    public void ItsEnglishIsTheCatalogsToo()
+    {
+        AppLanguage.Forced = AppLanguage.En;
+        Assert.Equal("Ends", L10n.T("End"));
+        Assert.Equal("nobody says this", L10n.T("nobody says this"));
     }
 
     [Fact]
@@ -57,19 +80,34 @@ public partial class L10nTests
             foreach (var key in marked)
             {
                 found++;
-                if (!L10n.Has(key) && !L10n.Has(key.Replace("%@", "%lld"))) missing.Add($"{Path.GetFileName(file)}: {key}");
+                if (!Marks(key).Any(L10n.Has)) missing.Add($"{Path.GetFileName(file)}: {key}");
             }
         }
         Assert.True(found > 3, "the search finds the app's texts");
         Assert.Empty(missing);
     }
 
+    /// <summary>The keys <paramref name="key"/> can be in a catalog: the source doesn't tell which of its marks stand for a
+    /// text (%@) and which for a whole number (%lld).</summary>
+    static IEnumerable<string> Marks(string key) => key.IndexOf("%@", StringComparison.Ordinal) is >= 0 and var at
+        ? from rest in Marks(key[(at + 2)..]) from mark in new[] { "%@", "%lld" } select key[..at] + mark + rest
+        : [key];
+
     [Fact]
     public void WindowsOwnTextsAreOnlyThoseTheMacDoesntHave()
     {
-        using var own = JsonDocument.Parse(L10n.Resource("Strings.json"));
         using var mac = JsonDocument.Parse(L10n.Resource("Localizable.xcstrings"));
         var theirs = mac.RootElement.GetProperty("strings");
-        Assert.Empty(own.RootElement.EnumerateObject().Where(e => theirs.TryGetProperty(e.Name, out _)).Select(e => e.Name));
+        var seen = new HashSet<string>();
+        foreach (var name in L10n.Own)
+        {
+            using var own = JsonDocument.Parse(L10n.Resource(name));
+            foreach (var e in own.RootElement.EnumerateObject())
+            {
+                Assert.False(theirs.TryGetProperty(e.Name, out _), $"{name}: the Mac's catalog has '{e.Name}'");
+                Assert.True(seen.Add(e.Name), $"{name}: '{e.Name}' is in two of Windows' catalogs");
+            }
+        }
+        Assert.NotEmpty(seen);
     }
 }

@@ -68,4 +68,6 @@ public sealed class WearerSettings : IEquatable<WearerSettings>
 
     public override bool Equals(object? obj) => Equals(obj as WearerSettings);
     public override int GetHashCode() => HashCode.Combine(Wearer, root.EnumerateObject().Count());
+    public static bool operator ==(WearerSettings? a, WearerSettings? b) => Equals(a, b);
+    public static bool operator !=(WearerSettings? a, WearerSettings? b) => !(a == b);
 }

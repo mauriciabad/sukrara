@@ -160,6 +160,23 @@ public sealed record BuildInfo(bool IsDebugBuild, string Folder, Distribution Di
 
     internal static string Normal(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 
+    /// <summary>Where <paramref name="path"/> really is: every link in it (a junction, a symbolic link) followed, and
+    /// without Windows' long-path prefix. What doesn't exist yet stays as written.</summary>
+    internal static string Real(string path)
+    {
+        var at = Normal(path.StartsWith(@"\\?\", StringComparison.Ordinal) && !path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)
+            ? path[4..] : path);
+        var real = Path.GetPathRoot(at)!;
+        foreach (var part in at[real.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var next = Path.Combine(real, part);
+            try { real = new DirectoryInfo(next).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? next; }
+            catch (IOException) { real = next; } // not there, or a link in a circle
+            catch (UnauthorizedAccessException) { real = next; }
+        }
+        return Normal(real);
+    }
+
     /// <summary>Windows' paths don't tell upper from lower case.</summary>
     internal static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }
@@ -183,6 +200,11 @@ public abstract record LaunchError(int ExitCode, string Message)
     public sealed record DevHomeIsUserHome() : LaunchError(2,
         "SUKRARA_DEV_HOME is where the installed Sukrara keeps its data: a dev run must use separate data. Choose "
         + "another folder.");
+
+    /// <summary>The settings are there and can't be read (another program holds the file): starting without them would
+    /// write over them, and ring or stay quiet by other rules than the person's.</summary>
+    public sealed record SettingsUnreadable() : LaunchError(4, L10n.T(
+        "Your settings can't be read: another program may be using the file. Restart the PC and open Sukrara again. Until then nothing alerts you here."));
 }
 
 public sealed class LaunchException(LaunchError error) : Exception(error.Message)
@@ -206,11 +228,13 @@ public sealed record LaunchPlan(
     /// <param name="localAppData">Their local app data folder.</param>
     /// <param name="exists">File check used to find a git checkout around the program.</param>
     /// <exception cref="LaunchException">The launch is refused.</exception>
+    /// <remarks>The one thing Windows itself passes: a notification clicked while Sukrara wasn't running
+    /// (<see cref="FromNotification"/>).</remarks>
     public static LaunchPlan Parse(
         IReadOnlyList<string> args, BuildInfo build, Func<string, string?> env, string home, string localAppData,
         Func<string, bool> exists)
     {
-        if (args.Count > 0) throw new LaunchException(new LaunchError.UnknownArgument(args[0]));
+        if (args.Count > 0 && !FromNotification(args)) throw new LaunchException(new LaunchError.UnknownArgument(args[0]));
         if (!build.IsDevBuild(home, exists))
             return new LaunchPlan(
                 new LaunchMode.Normal(), ServicesPlan.AllFor(build.Distribution), DataScope.User(localAppData),
@@ -219,8 +243,8 @@ public sealed record LaunchPlan(
         var user = BuildInfo.Normal(SukraraPaths.User(localAppData).Root);
         var devHome = BuildInfo.Normal(
             env("SUKRARA_DEV_HOME") is { Length: > 0 } chosen ? chosen : user + ".dev");
-        if (BuildInfo.Same(devHome, user) || BuildInfo.Same(devHome, BuildInfo.Normal(localAppData))
-            || BuildInfo.Same(devHome, BuildInfo.Normal(home)))
+        // a link to the person's own data is the person's own data
+        if (new[] { user, localAppData, home }.Any(own => BuildInfo.Same(BuildInfo.Real(devHome), BuildInfo.Real(own))))
             throw new LaunchException(new LaunchError.DevHomeIsUserHome());
         var fixture = env("SUKRARA_FIXTURE") == "1";
         if (fixture && !build.IsDebugBuild) throw new LaunchException(new LaunchError.DebugOnly());
@@ -228,6 +252,17 @@ public sealed record LaunchPlan(
             fixture ? new LaunchMode.Fixture() : new LaunchMode.Normal(), ServicesPlan.None,
             DataScope.Isolated(devHome), build.Distribution);
     }
+
+    /// <summary>Whether Windows started the app for a clicked notification: the Windows App SDK's argument, to which COM may
+    /// add its own.</summary>
+    public static bool FromNotification(IReadOnlyList<string> args) =>
+        args is ["----AppNotificationActivated:"] or ["----AppNotificationActivated:", "-Embedding"];
+
+    /// <summary>Whether the installer or the updater (Velopack) runs this version for a moment: it was installed, it took
+    /// another's place, another takes its place, it is removed. It does its part and ends; no window, no service. Exactly
+    /// these four, each with the version; <c>Program</c> asks before <see cref="Parse"/>, which refuses any other.</summary>
+    public static bool FromInstaller(IReadOnlyList<string> args) =>
+        args is ["--veloapp-install" or "--veloapp-updated" or "--veloapp-obsolete" or "--veloapp-uninstall", _];
 
     /// <summary>The plan for an offline render: no services, data under <paramref name="scratch"/>. Debug builds only.
     /// </summary>

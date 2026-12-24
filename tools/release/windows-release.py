@@ -1,0 +1,544 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Makes a release of Sukrara for Windows (docs/66-windows-distribution.md), in two steps on two computers:
+
+    python tools/release/windows-release.py build [--out DIR]      on Windows: builds, packs, checks; signs nothing
+    python3 tools/release/windows-release.py sign DIR [--key-file FILE]    on the owner's Mac: signs, writes the feed
+    python tools/release/windows-release.py build --dry-run        the first step from any tree, to try it: nothing in
+                                                                   it can be released
+
+`build` refuses a tree that isn't its release commit (what tools/release/build-info.sh asks of the other apps), builds
+Sukrara for x64 and arm64 as a release, looks at every file for what must not be in one (debug symbols, made-up data,
+another processor's or version's programs), packs each with Velopack's vpk (pinned in apps/windows/.config, the same
+version as the app's package) and looks at the packages again. It leaves in DIR (apps/windows/artifacts/release/<version>):
+Sukrara-<version>-<arch>-Setup.exe (what people download), Sukrara-<version>-<arch>.nupkg (what the app updates from),
+SHA256SUMS.txt and release.json (what the second step needs).
+
+`sign` never runs where the key isn't: the key is made and kept on the owner's Mac (`generate_keys --account
+sukrara-windows`, Sparkle's tool, as the Mac app's). It checks that DIR is what `build` left, signs each package with
+Sparkle's sign_update, checks the signature with the very key the app has (UpdateKey.cs) and writes the items into
+website/public/appcast-windows.xml, through the Mac feed's own code (appcast.py). It publishes nothing: the GitHub release
+with these files comes first, then the feed is committed, so no item names a download that isn't there yet.
+
+Python 3.9 stdlib. Tests: python3 tools/release/test_windows_release.py
+"""
+import argparse
+import base64
+import email.utils
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import zipfile
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools", "release"))
+import appcast  # noqa: E402
+import versions  # noqa: E402
+
+WINDOWS = "apps/windows/"
+SOURCES = WINDOWS + "src/"
+KEY_SOURCE = SOURCES + "Sukrara/Updater/UpdateKey.cs"
+IDS_SOURCE = SOURCES + "Sukrara.Core/Identifiers.cs"
+PLACE_SOURCE = SOURCES + "Sukrara/Updater/VelopackPlace.cs"
+FEED = "website/public/appcast-windows.xml"
+ACCOUNT = "sukrara-windows"  # the key's name in the Mac's keychain
+MIN_WINDOWS = "10.0.17763"  # Sukrara.csproj's TargetPlatformMinVersion
+MAIN_EXE = "Sukrara.exe"
+PROGRAMS = (MAIN_EXE, "Sukrara.Restart.exe")
+# what vpk calls a processor, .NET, and a program's own header
+ARCHS = {"x64": ("x64", 0x8664), "arm64": ("ARM64", 0xAA64)}
+ANY_PROCESSOR = 0x14C  # a .NET library that isn't for one in particular says it is for a 32-bit PC
+# the app's entry in contracts/apps/apps.json, until it is there (docs/66 › What this needs from others)
+APP = {
+    "id": "windows", "version": WINDOWS + "VERSION", "tag": "windows-v", "changelog": WINDOWS + "CHANGELOG.md",
+    "paths": [WINDOWS],
+    "exclude": [WINDOWS + f for f in ("VERSION", "CHANGELOG.md", "README.md", "PORTING.md", "PARITY.md")],
+    "build": ["contracts/alerts/sounds/mac/", "assets/brand/sukrara/macos/",
+              "apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings", "apps/macos/Sources/SukraraApp/Resources/"],
+}
+
+
+class Refused(Exception):
+    """The release can't go on; says why and what to do."""
+
+
+def read(root, path):
+    with open(os.path.join(root, path), encoding="utf-8-sig") as f:
+        return f.read()
+
+
+def git(root, *args):
+    p = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True, encoding="utf-8")
+    return p.returncode, p.stdout.rstrip()
+
+
+def windows_app(root):
+    """The registry's entry once it has one."""
+    apps = versions.by_id(versions.load_apps(read(root, versions.REGISTRY)))
+    return apps.get("windows", APP)
+
+
+# MARK: may it be released
+
+def release_problems(root, app):
+    """Why this tree isn't the release commit's ([] when it is): as build-info.sh asks, and nothing changed at all."""
+    if git(root, "rev-parse", "--git-dir")[0] != 0:
+        return ["this isn't a git checkout"]
+    if git(root, "rev-parse", "--is-shallow-repository")[1] != "false":
+        return ["this clone is shallow"]
+    out = []
+    dirty = git(root, "status", "--porcelain")[1].splitlines()
+    if dirty:
+        out.append("the tree has changes: %s%s" % (", ".join(l[3:] for l in dirty[:3]), "…" if len(dirty) > 3 else ""))
+    base = git(root, "log", "-1", "--format=%H", "--", app["version"])[1]
+    if not base:
+        return out + ["no commit changed %s" % app["version"]]
+    changed = git(root, "diff", "--name-only", base, "--", *versions.built_from(app))[1].splitlines()
+    if changed:
+        out.append("what it is built from differs from its release commit %s: %s" % (base[:8], ", ".join(changed[:3])))
+    if not os.path.exists(os.path.join(root, "tools/check/strict")):
+        out.append("tools/check/strict is missing (every registry file must exist before a release)")
+    if public_key(root) is None:
+        out.append("the app has no update key (%s): the owner makes it first" % KEY_SOURCE)
+    return out
+
+
+def constant(text, name):
+    """A C# constant's value: `const string Folder = "Sukrara";`"""
+    m = re.search(r"const string %s = (?:\"([^\"]*)\"|(\S+));" % name, text)
+    if not m:
+        raise Refused("no constant %s: the script and the app no longer fit" % name)
+    return m.group(1) if m.group(1) is not None else m.group(2)
+
+
+def package_id(root):
+    """The name Velopack installs it under. Uninstalling deletes %LOCALAPPDATA%\\<id> whole, so it is never the folder with
+    the person's readings, nor one around it or in it."""
+    ids = read(root, IDS_SOURCE)
+    pid = constant(read(root, PLACE_SOURCE), "PackageID")
+    if pid.startswith("SukraraIDs."):
+        pid = constant(ids, pid.split(".", 1)[1])
+    data = constant(ids, "Folder")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", pid) or pid.strip(".").lower() == data.lower():
+        raise Refused("the package's id %r is where the readings are (%r): uninstalling would delete them" % (pid, data))
+    return pid
+
+
+def public_key(root):
+    """The key in the app that will check its updates; None = it has none."""
+    m = re.search(r"Public => (?:\"([A-Za-z0-9+/=]*)\"|null);", read(root, KEY_SOURCE))
+    if not m:
+        raise Refused("%s says no key and no null: the script and the app no longer fit" % KEY_SOURCE)
+    if m.group(1) is None:
+        return None
+    key = base64.b64decode(m.group(1), validate=True)
+    if len(key) != 32:
+        raise Refused("%s: not an Ed25519 key" % KEY_SOURCE)
+    return key
+
+
+# MARK: what must not be in a release
+
+def debug_types(root):
+    """The types the sources declare only inside #if DEBUG: made-up people, pumps, trials. Read from the code, so a new
+    one is looked for too."""
+    inside, outside = set(), set()
+    declares = re.compile(r"^(?:\w+ )*(?:class|record|struct|interface|enum) (?:struct |class )?(\w+)")
+    for folder, _, files in os.walk(os.path.join(root, SOURCES)):
+        for name in files:
+            if not name.endswith(".cs") or "Sukrara.Snap" in folder:
+                continue
+            stack = []
+            for line in read(folder, name).splitlines():
+                word = line.strip()
+                if word.startswith("#if"):
+                    stack.append(word == "#if DEBUG")
+                elif word.startswith(("#else", "#elif")) and stack:
+                    stack[-1] = False
+                elif word.startswith("#endif") and stack:
+                    stack.pop()
+                m = declares.match(line)
+                if m:
+                    (inside if any(stack) else outside).add(m.group(1))
+    return inside - outside
+
+
+def machine(data):
+    """The processor a program or library is for; None = it is neither."""
+    if len(data) < 64 or data[:2] != b"MZ":
+        return None
+    at = struct.unpack_from("<I", data, 60)[0]
+    return struct.unpack_from("<H", data, at + 4)[0] if data[at:at + 4] == b"PE\0\0" else None
+
+
+def file_version(data):
+    """The version Windows shows of a program, "0.2.0"; None = it says none."""
+    at = data.find(struct.pack("<I", 0xFEEF04BD))
+    if at < 0:
+        return None
+    high, low = struct.unpack_from("<II", data, at + 8)
+    return "%d.%d.%d" % (high >> 16, high & 0xFFFF, low >> 16)
+
+
+def file_problems(files, arch, version, debug):
+    """What is wrong in a build's files ({path in it: bytes})."""
+    out = []
+    want = ARCHS[arch][1]
+    for name in PROGRAMS:
+        if name not in files:
+            out.append("%s is missing" % name)
+        elif file_version(files[name]) != version:
+            out.append("%s is version %s, not %s" % (name, file_version(files[name]), version))
+    for name, data in sorted(files.items()):
+        if name.lower().endswith(".pdb"):
+            out.append("%s: debug symbols" % name)
+        # only what runs: descriptions (.winmd) and texts (.mui) are for every processor
+        m = machine(data) if name.lower().endswith((".exe", ".dll")) else None
+        if m is not None and m != want and not (m == ANY_PROCESSOR and name.lower().endswith(".dll")):
+            out.append("%s is for another processor (0x%x)" % (name, m))
+        if os.path.basename(name).startswith("Sukrara") and m is not None:
+            # a type's name stands in the library as it is, with a zero behind it
+            found = sorted(t for t in debug if t.encode() + b"\0" in data)
+            if found:
+                out.append("%s has made-up data in it: %s" % (name, ", ".join(found)))
+    return out
+
+
+def folder_files(folder):
+    out = {}
+    for d, _, names in os.walk(folder):
+        for n in names:
+            path = os.path.join(d, n)
+            with open(path, "rb") as f:
+                out[os.path.relpath(path, folder).replace(os.sep, "/")] = f.read()
+    return out
+
+
+def package_problems(path, built, pid, version, arch):
+    """What is wrong in a package: it has to say what it is, and hold the build that was looked at, byte for byte."""
+    out = []
+    inside = "lib/app/"
+    # vpk's own: the updater, what starts the app from its folder, and what the package says of itself
+    added = {"Squirrel.exe", "sq.version", MAIN_EXE[:-4] + "_ExecutionStub.exe"}
+    left_out = re.compile(r"(^|/)createdump\.exe$")
+    with zipfile.ZipFile(path) as z:
+        try:
+            spec = z.read(pid + ".nuspec").decode("utf-8")
+        except KeyError:
+            return ["it has no %s.nuspec" % pid]
+        for name, want in (("id", pid), ("version", version), ("machineArchitecture", arch), ("mainExe", MAIN_EXE)):
+            m = re.search(r"<%s>([^<]*)</%s>" % (name, name), spec)
+            if not m or m.group(1) != want:
+                out.append("it says %s = %s, not %s" % (name, m.group(1) if m else "nothing", want))
+        have = {n[len(inside):]: z.read(n) for n in z.namelist() if n.startswith(inside) and not n.endswith("/")}
+    for name in sorted(set(built) - set(have)):
+        if not left_out.search(name):
+            out.append("%s isn't in it" % name)
+    for name in sorted(set(have) - set(built) - added):
+        out.append("%s is in it and wasn't built" % name)
+    out += ["%s isn't the one that was built" % n for n in sorted(set(have) & set(built)) if have[n] != built[n]]
+    out += ["the updater is missing"] if "Squirrel.exe" not in have else []
+    return out
+
+
+# MARK: build
+
+def run(args, cwd, env=None):
+    print("$ " + " ".join(os.path.basename(a) if i == 0 else a for i, a in enumerate(args)), flush=True)
+    if subprocess.run(args, cwd=cwd, env=env).returncode != 0:
+        raise Refused("%s failed" % os.path.basename(args[0]))
+
+
+def dotnet():
+    """The .NET that has an SDK: a PC can have one more that only runs programs."""
+    name = "dotnet" + (".exe" if os.name == "nt" else "")
+    homes = [os.environ.get("DOTNET_ROOT"), os.path.dirname(shutil.which("dotnet") or ""),
+             os.path.join(os.path.expanduser("~"), ".dotnet")]
+    for home in homes:
+        if home and os.path.isdir(os.path.join(home, "sdk")):
+            return os.path.join(home, name)
+    raise Refused("no .NET SDK (apps/windows/global.json says which; docs/DEVELOPMENT.md)")
+
+
+def same_vpk(root):
+    """vpk makes what the app's library reads: the two are one version."""
+    tool = json.loads(read(root, WINDOWS + ".config/dotnet-tools.json"))["tools"]["vpk"]["version"]
+    package = re.search(r'Include="Velopack" Version="([^"]+)"', read(root, WINDOWS + "Directory.Packages.props"))
+    if not package or package.group(1) != tool:
+        raise Refused("vpk is %s and the app's Velopack %s: they go together" % (tool, package and package.group(1)))
+
+
+def build(root, out, dry_run):
+    if os.name != "nt":
+        raise Refused("the build runs on Windows only (WinUI); `sign` is the step for the Mac")
+    app, version = windows_app(root), read(root, WINDOWS + "VERSION").strip()
+    versions.parse_version(version)
+    problems = release_problems(root, app)
+    for p in problems:
+        print("%s: %s" % ("a release would be refused" if dry_run else "refusing", p), flush=True)
+    if problems and not dry_run:
+        raise Refused("a release is built from its release commit, with nothing changed")
+    pid = package_id(root)
+    same_vpk(root)
+    debug = debug_types(root)
+    if not debug:
+        raise Refused("found no debug type in the sources: the search is broken, or there are none left")
+    out = os.path.abspath(out or os.path.join(root, WINDOWS, "artifacts", "release", version))
+    if os.path.isdir(out) and os.listdir(out):
+        raise Refused("%s isn't empty: a release made again starts from nothing (delete it)" % out)
+    windows, net = os.path.join(root, WINDOWS), dotnet()
+    env = dict(os.environ, DOTNET_ROOT=os.path.dirname(os.path.realpath(net)), DOTNET_NOLOGO="1",
+               DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_ROLL_FORWARD="Major")
+    run([net, "tool", "restore"], windows, env)
+    commit = git(root, "rev-parse", "HEAD")[1]
+    files = []
+    for arch, (platform, _) in ARCHS.items():
+        work = os.path.join(out, "work", arch)
+        publish = os.path.join(work, "app")
+        # a development build never says it is a release (AppBuild)
+        says = [] if dry_run else ["-p:SukraraBuild=release"]
+        run([net, "publish", "src/Sukrara/Sukrara.csproj", "-c", "Release", "-v", "q", "-p:Platform=" + platform,
+             "-p:ArtifactsPath=" + os.path.join(work, "build"), "-o", publish] + says, windows, env)
+        built = folder_files(publish)
+        stop("the %s build" % arch, file_problems(built, arch, version, debug))
+        packed = os.path.join(work, "packed")
+        # Sukrara has no code of Velopack's in Main, which vpk looks for: Velopack runs a version with a hook's argument, and
+        # LaunchPlan.FromInstaller and InstallHooks answer it, tested. No desktop icon: the Start menu is enough.
+        run([net, "vpk", "--yes", "--skip-updates", "pack", "--skipVeloAppCheck", "--packId", pid, "--packVersion", version,
+             "--packDir", publish, "--outputDir", packed, "--runtime", "win-" + arch, "--channel", "win-" + arch,
+             "--mainExe", MAIN_EXE, "--packTitle", "Sukrara", "--packAuthors", "Maurici Abad", "--aumid",
+             constant(read(root, IDS_SOURCE), "AppID"), "--shortcuts", "StartMenuRoot", "--noPortable", "--delta", "None"],
+            windows, env)
+        package = one(packed, "-full.nupkg")
+        stop("the %s package" % arch, package_problems(package, built, pid, version, arch))
+        for kind, source in (("nupkg", package), ("Setup.exe", one(packed, "-Setup.exe"))):
+            name = "Sukrara-%s-%s%s" % (version, arch, ".nupkg" if kind == "nupkg" else "-Setup.exe")
+            shutil.move(source, os.path.join(out, name))
+            files.append({"name": name, "kind": kind, "arch": arch, "size": os.path.getsize(os.path.join(out, name)),
+                          "sha256": sha256(os.path.join(out, name))})
+        print("%s: %d files, %.0f MB, checked" % (arch, len(built), sum(map(len, built.values())) / 1e6), flush=True)
+    shutil.rmtree(os.path.join(out, "work"))
+    write(os.path.join(out, "SHA256SUMS.txt"), "".join("%s  %s\n" % (f["sha256"], f["name"]) for f in files))
+    release = {"version": version, "commit": commit, "dryRun": dry_run, "files": files}
+    write(os.path.join(out, "release.json"), json.dumps(release, indent=2) + "\n")
+    if dry_run:
+        # the feed as `sign` would write it, with no signature: the app refuses it
+        feed = os.path.join(out, "appcast-windows.xml")
+        write_items(root, feed, release, {f["name"]: "A" * 86 + "==" for f in files})
+        print("a dry run: nothing of it is signed, and nothing can be released from it")
+    else:
+        print("next, the owner's step, on the Mac with the key: python3 tools/release/windows-release.py sign %s" % out)
+    for f in files:
+        print("%s  %.1f MB" % (os.path.join(out, f["name"]), f["size"] / 1e6))
+
+
+def stop(what, problems):
+    if problems:
+        raise Refused("%s can't be released:\n  %s" % (what, "\n  ".join(problems)))
+
+
+def one(folder, end):
+    found = [n for n in os.listdir(folder) if n.endswith(end)]
+    if len(found) != 1:
+        raise Refused("vpk left %d files *%s" % (len(found), end))
+    return os.path.join(folder, found[0])
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for piece in iter(lambda: f.read(1 << 20), b""):
+            h.update(piece)
+    return h.hexdigest()
+
+
+def write(path, text):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+# MARK: sign
+
+def signed(key, data, signature):
+    """Whether `signature` is `key`'s of `data` (Ed25519, RFC 8032 §6): the check the app does, with the app's key, so a
+    package signed with another one is found here and not by everyone's updater. Public values only."""
+    p, q = 2 ** 255 - 19, 2 ** 252 + 27742317777372353535851937790883648493
+    d = -121665 * pow(121666, p - 2, p) % p
+
+    def add(a, b):
+        e = (a[1] - a[0]) * (b[1] - b[0]) % p
+        f = (a[1] + a[0]) * (b[1] + b[0]) % p
+        g, h = 2 * a[3] * b[3] * d % p, 2 * a[2] * b[2] % p
+        e, f, g, h = f - e, h - g, h + g, f + e
+        return (e * f % p, g * h % p, f * g % p, e * h % p)
+
+    def times(n, a):
+        o = (0, 1, 1, 0)
+        while n:
+            if n & 1:
+                o = add(o, a)
+            a, n = add(a, a), n >> 1
+        return o
+
+    def point(raw):
+        y = int.from_bytes(raw, "little")
+        sign, y = y >> 255, y & ((1 << 255) - 1)
+        if y >= p:
+            return None
+        x2 = (y * y - 1) * pow(d * y * y + 1, p - 2, p) % p
+        x = pow(x2, (p + 3) // 8, p)
+        if (x * x - x2) % p:
+            x = x * pow(2, (p - 1) // 4, p) % p
+        if (x * x - x2) % p or (x == 0 and sign):
+            return None
+        x = p - x if x & 1 != sign else x
+        return (x, y, 1, x * y % p)
+
+    if len(key) != 32 or len(signature) != 64:
+        return False
+    a, r, s = point(key), point(signature[:32]), int.from_bytes(signature[32:], "little")
+    if a is None or r is None or s >= q:
+        return False
+    h = int.from_bytes(hashlib.sha512(signature[:32] + key + data).digest(), "little") % q
+    base = point((4 * pow(5, p - 2, p) % p).to_bytes(32, "little"))
+    left, right = times(s, base), add(r, times(h, a))
+    return (left[0] * right[2] - right[0] * left[2]) % p == 0 and (left[1] * right[2] - right[1] * left[2]) % p == 0
+
+
+def sign(root, folder, key_file, feed):
+    release = json.loads(read(folder, "release.json"))
+    if release["dryRun"]:
+        raise Refused("%s is a dry run's: it may be any tree's build" % folder)
+    for f in release["files"]:
+        path = os.path.join(folder, f["name"])
+        if not os.path.exists(path) or sha256(path) != f["sha256"]:
+            raise Refused("%s isn't the file that was built" % f["name"])
+    key = public_key(root)
+    if key is None:
+        raise Refused("the app has no update key (%s)" % KEY_SOURCE)
+    if key_file and os.path.realpath(key_file).startswith(os.path.realpath(root) + os.sep):
+        raise Refused("the key is inside the repository: it is kept outside, and never committed")
+    tool = os.path.join(root, "apps/macos/.build/artifacts/sparkle/Sparkle/bin/sign_update")
+    if not os.path.exists(tool):
+        raise Refused(
+            "no sign_update here (%s). Signing is the owner's step, on the Mac that has the key:\n"
+            "  1. copy %s to it\n"
+            "  2. there: swift build in apps/macos once, for Sparkle's tools\n"
+            "  3. there: python3 tools/release/windows-release.py sign <the folder>" % (tool, folder))
+    signatures = {}
+    for f in release["files"]:
+        if f["kind"] != "nupkg":
+            continue  # people compare its checksum; only what the app installs by itself is signed
+        path = os.path.join(folder, f["name"])
+        whose = ["--ed-key-file", key_file] if key_file else ["--account", ACCOUNT]
+        p = subprocess.run([tool] + whose + ["-p", path], capture_output=True, text=True)
+        signature = p.stdout.strip()
+        if p.returncode != 0:
+            raise Refused("sign_update failed: is the key %s in the keychain? %s" % (ACCOUNT, p.stderr.strip()))
+        with open(path, "rb") as data:
+            if not signed(key, data.read(), base64.b64decode(signature)):
+                raise Refused("%s was signed with another key than the app's (%s)" % (f["name"], KEY_SOURCE))
+        signatures[f["name"]] = signature
+    write_items(root, os.path.join(root, feed), release, signatures)
+    print("%s has %s. Next: the GitHub release %s with every file of %s, then commit the feed." % (
+        feed, release["version"], windows_app(root)["tag"] + release["version"], folder))
+
+
+HEAD = """<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The update feed of Sukrara for Windows, GitHub version: https://sukrara.mauri.app/appcast-windows.xml. Written by
+     tools/release/windows-release.py; commit it once the GitHub release is published, so no item names a download that isn't
+     there yet. An item per version and processor. Never edit an item's signature or length by hand. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Sukrara for Windows</title>
+    <link>https://sukrara.mauri.app/windows/</link>
+    <description>Updates of Sukrara for Windows (the GitHub version).</description>
+    <language>en</language>
+  </channel>
+</rss>
+"""
+
+
+def feed_item(app, version, file, signature, notes, date):
+    """One item, as appcast.py's, with the processor it is for."""
+    release = "%s/releases/tag/%s%s" % (appcast.REPO, app["tag"], version)
+    lines = [
+        "    <item>",
+        "      <title>Sukrara %s (%s)</title>" % (version, file["arch"]),
+        "      <pubDate>%s</pubDate>" % date,
+        "      <sparkle:version>%d</sparkle:version>" % versions.version_code(version),
+        "      <sparkle:shortVersionString>%s</sparkle:shortVersionString>" % version,
+        "      <sparkle:minimumSystemVersion>%s</sparkle:minimumSystemVersion>" % MIN_WINDOWS,
+        "      <sparkle:fullReleaseNotesLink>%s</sparkle:fullReleaseNotesLink>" % release,
+    ]
+    if notes:
+        lines.append("      <description><![CDATA[%s]]></description>" % notes.replace("]]>", "]]&gt;"))
+    lines += [
+        '      <enclosure url="%s/releases/download/%s%s/%s" length="%d" type="application/octet-stream"' % (
+            appcast.REPO, app["tag"], version, file["name"], file["size"]),
+        '        sparkle:os="windows-%s" sparkle:edSignature="%s"/>' % (file["arch"], signature),
+        "    </item>",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def notes_of(app, changelog, version):
+    """The changelog entry as HTML by appcast.py, which writes the Mac's: its tag and folder are module constants, so they
+    are the Windows app's while it runs (docs/66 proposes arguments)."""
+    was = appcast.TAG, appcast.MAC_DIR
+    appcast.TAG, appcast.MAC_DIR = app["tag"], os.path.dirname(app["changelog"])
+    try:
+        return appcast.notes(changelog, version)
+    finally:
+        appcast.TAG, appcast.MAC_DIR = was
+
+
+def write_items(root, feed, release, signatures, date=None):
+    """The version's items into the feed, newest first; the same version's go (a release made again)."""
+    app, version = windows_app(root), release["version"]
+    changelog = os.path.join(root, app["changelog"])
+    notes = notes_of(app, read(root, app["changelog"]), version) if os.path.exists(changelog) else None
+    date = date or email.utils.formatdate(usegmt=True)
+    text = read(os.path.dirname(feed), os.path.basename(feed)) if os.path.exists(feed) else HEAD
+    text = re.sub(r"    <item>\n      <title>Sukrara %s \(\w+\)</title>\n.*?    </item>\n" % re.escape(version), "", text,
+                  flags=re.S)
+    items = "".join(
+        feed_item(app, version, f, signatures[f["name"]], notes, date) for f in release["files"] if f["kind"] == "nupkg")
+    at = text.find("    <item>")
+    at = at if at >= 0 else text.find("  </channel>")
+    if at < 0:
+        raise Refused("%s has no <channel>" % feed)
+    write(feed, text[:at] + items + text[at:])
+
+
+def main(argv):
+    p = argparse.ArgumentParser(description="Makes a release of Sukrara for Windows; publishes nothing.")
+    steps = p.add_subparsers(dest="step", required=True)
+    b = steps.add_parser("build", help="on Windows: build, pack and check")
+    b.add_argument("--out", help="an empty folder (default: apps/windows/artifacts/release/<version>)")
+    b.add_argument("--dry-run", action="store_true", help="from any tree, to try it; nothing in it can be released")
+    s = steps.add_parser("sign", help="on the Mac with the key: sign and write the feed")
+    s.add_argument("folder", help="what `build` left")
+    s.add_argument("--key-file", help="Sparkle's private key file, outside the repository (default: the keychain)")
+    s.add_argument("--feed", default=FEED)
+    a = p.parse_args(argv)
+    try:
+        if a.step == "build":
+            build(ROOT, a.out, a.dry_run)
+        else:
+            sign(ROOT, a.folder, a.key_file, a.feed)
+    except (Refused, ValueError) as e:
+        sys.exit("windows-release.py: %s" % e)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

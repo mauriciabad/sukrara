@@ -1,0 +1,201 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+using Sukrara.Core;
+using Sukrara.Desktop;
+using Velopack.Locators;
+
+namespace Sukrara.App.Tests;
+
+/// <summary>Sukrara in a folder as Velopack installs it, without installing anything: which files are where, and what would
+/// be started.</summary>
+public sealed class UpdaterPlaceTests : IDisposable
+{
+    readonly string root = Path.Combine(Path.GetTempPath(), "sukrara-place-" + Guid.NewGuid().ToString("N"));
+    readonly FakeLink link = new();
+    readonly Installed installed;
+    readonly VelopackPlace place;
+
+    string Packages => Path.Combine(root, "packages");
+    string Running => Path.Combine(Packages, "app.mauri.sukrara-0.1.0-win-x64-full.nupkg");
+
+    public UpdaterPlaceTests()
+    {
+        Directory.CreateDirectory(Packages);
+        File.WriteAllBytes(Path.Combine(root, "Update.exe"), []);
+        // the installer leaves the running version's package
+        File.WriteAllBytes(Running, UpdateMaker.Package("0.1.0"));
+        installed = new Installed(root, Packages);
+        place = new VelopackPlace(installed, link);
+    }
+
+    public void Dispose() => Directory.Delete(root, recursive: true);
+
+    static CancellationToken Test => TestContext.Current.CancellationToken;
+
+    /// <summary>Velopack's own stand-in for an installed app, whose programs only say what they were started with.</summary>
+    sealed class Installed(string root, string packages) : TestVelopackLocator(
+        VelopackPlace.PackageID, "0.1.0", packages, Path.Combine(root, "current"), root, Path.Combine(root, "Update.exe")),
+        IProcessImpl
+    {
+        public List<string> Started { get; } = [];
+        public override IProcessImpl Process => this;
+        string IProcessImpl.GetCurrentProcessPath() => Path.Combine(AppContentDir!, "Sukrara.exe");
+        uint IProcessImpl.GetCurrentProcessId() => 4321;
+        void IProcessImpl.StartProcess(string exePath, IEnumerable<string> args, string workDir, bool showWindow) =>
+            Started.Add($"{Path.GetFileName(exePath)} {string.Join(' ', args)}");
+        void IProcessImpl.Exit(int exitCode) => throw new InvalidOperationException("Sukrara quits by itself, in order");
+    }
+
+    sealed class FakeLink : BackLink
+    {
+        public string? Command { get; private set; }
+        public void Set(string command) => Command = command;
+        public void Remove() => Command = null;
+    }
+
+    /// <summary>Uninstalling deletes the folder it was installed in: never the one with the readings, one above it or one in
+    /// it.</summary>
+    [Fact]
+    public void ItIsNeverInstalledWhereTheReadingsAre()
+    {
+        const string local = @"C:\Users\ana\AppData\Local";
+        var app = Path.Combine(local, VelopackPlace.PackageID) + @"\";
+        var data = SukraraPaths.User(local).Root + @"\";
+        Assert.False(app.StartsWith(data, StringComparison.OrdinalIgnoreCase));
+        Assert.False(data.StartsWith(app, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task AnUpdateIsKeptBesideTheVersionThatRuns()
+    {
+        Assert.Null(place.Ready);
+        await place.Keep(new Version(0, 2, 0), UpdateMaker.Package("0.2.0"), Test);
+        Assert.Equal(new Version(0, 2, 0), place.Ready);
+        // nothing was started, and nothing offers to go back from what isn't in place
+        Assert.Empty(installed.Started);
+        Assert.Null(link.Command);
+        // Velopack keeps only the newest: the running version's was put aside first
+        Assert.False(File.Exists(Running));
+        Assert.True(place.CanGoBack);
+        // a newer one takes its place
+        await place.Keep(new Version(0, 3, 0), UpdateMaker.Package("0.3.0"), Test);
+        Assert.Equal(new Version(0, 3, 0), place.Ready);
+        place.Drop();
+        Assert.Null(place.Ready);
+        Assert.True(place.CanGoBack);
+    }
+
+    [Fact]
+    public async Task VelopackSwapsOnceSukraraEndedAndTheButtonPutsTheOldOneBack()
+    {
+        await place.Keep(new Version(0, 2, 0), UpdateMaker.Package("0.2.0"), Test);
+        Assert.True(place.RestartsAfterThis());
+        Assert.Equal(
+            [
+                $"Update.exe --silent apply --package {Path.Combine(Packages, "app.mauri.sukrara-0.2.0-full.nupkg")} "
+                + $"--waitPid 4321 --rootDir {root} --packageDir {Packages}",
+            ],
+            installed.Started);
+        var before = Path.Combine(root, "before", "0.1.0.nupkg");
+        Assert.True(File.Exists(before));
+        Assert.Equal(
+            $"\"{Path.Combine(root, "Update.exe")}\" --silent apply --package \"{before}\" --rootDir \"{root}\" "
+            + $"--packageDir \"{Packages}\"",
+            link.Command);
+        // the new version watches: neither is needed
+        place.ForgetBefore();
+        Assert.False(place.CanGoBack || Directory.Exists(Path.Combine(root, "before")));
+        Assert.Null(link.Command);
+    }
+
+    [Fact]
+    public async Task WithoutTheUpdaterOrAnUpdateNothingEnds()
+    {
+        Assert.False(place.RestartsAfterThis());
+        await place.Keep(new Version(0, 2, 0), UpdateMaker.Package("0.2.0"), Test);
+        File.Delete(Path.Combine(root, "Update.exe"));
+        Assert.False(place.RestartsAfterThis());
+        Assert.Empty(installed.Started);
+    }
+
+    [Fact]
+    public async Task WithoutThePackageOfTheVersionThatRunsThereIsNoButton()
+    {
+        File.Delete(Running);
+        await place.Keep(new Version(0, 2, 0), UpdateMaker.Package("0.2.0"), Test);
+        Assert.True(place.RestartsAfterThis());
+        Assert.False(place.CanGoBack);
+        Assert.Null(link.Command);
+    }
+
+    // MARK: removed
+
+    sealed class FakeLogin(LoginItem.Status status, bool fails = false) : LoginService
+    {
+        public LoginItem.Status Status { get; private set; } = status;
+        public void Register() => throw new InvalidOperationException();
+        public void Unregister()
+        {
+            if (fails) throw new UnauthorizedAccessException();
+            Status = LoginItem.Status.Off;
+        }
+    }
+
+    [Fact]
+    public void RemovedNothingOfSukraraIsHeardAgain()
+    {
+        var login = new FakeLogin(LoginItem.Status.On);
+        link.Set("back");
+        var notices = 0;
+        InstallHooks.Removed(login, link, () => notices++);
+        Assert.Equal((LoginItem.Status.Off, null, 1), (login.Status, link.Command, notices));
+        // switched off in Windows' own list it is still there
+        login = new FakeLogin(LoginItem.Status.NeedsApproval);
+        InstallHooks.Removed(login, link, () => { });
+        Assert.Equal(LoginItem.Status.Off, login.Status);
+        // and what fails keeps nothing else from going
+        InstallHooks.Removed(new FakeLogin(LoginItem.Status.On, fails: true), link, () => notices++);
+        Assert.Equal(2, notices);
+    }
+
+    [Theory]
+    [InlineData("--veloapp-install")]
+    [InlineData("--veloapp-updated")]
+    [InlineData("--veloapp-obsolete")]
+    public void InstalledOrUpdatedItEndsAtOnce(string hook)
+    {
+        string[] args = [hook, "0.2.0"];
+        Assert.True(LaunchPlan.FromInstaller(args));
+        Assert.Equal(0, InstallHooks.Run(args));
+    }
+
+    // MARK: the programs that end first
+
+    [Fact]
+    public void AllOfSukrarasProgramsEndBeforeTheFolderIsReplaced()
+    {
+        var left = 3;
+        var waited = 0.0;
+        Assert.True(OwnPrograms.WaitForTheOthers(
+            running: () => left-- > 0 ? ["Sukrara.Restart"] : [], wait: s => waited += s));
+        Assert.InRange(waited, 0.2, 0.4);
+        // one that doesn't end is Velopack's to end, and doesn't hold the update
+        waited = 0;
+        Assert.False(OwnPrograms.WaitForTheOthers(running: () => ["Sukrara.Restart"], wait: s => waited += s));
+        Assert.InRange(waited, OwnPrograms.Patience - 0.2, OwnPrograms.Patience + 0.2);
+        // Velopack waits a minute for the app itself
+        Assert.True(OwnPrograms.Patience < 60);
+    }
+
+    /// <summary>Every program Sukrara's projects make for its folder is on the list.</summary>
+    [Fact]
+    public void TheListHasEveryProgramOfTheFolder()
+    {
+        var src = Path.GetFullPath(Path.Combine(Testing.Contracts.Root, "..", "apps", "windows", "src"));
+        var programs = Directory.EnumerateFiles(src, "*.csproj", SearchOption.AllDirectories)
+            .Where(p => File.ReadAllText(p).Contains("<OutputType>WinExe</OutputType>", StringComparison.Ordinal))
+            .Select(p => Path.GetFileNameWithoutExtension(p)!);
+        Assert.Equal(programs.Order(StringComparer.Ordinal), OwnPrograms.Names.Order(StringComparer.Ordinal));
+    }
+}

@@ -5,8 +5,8 @@ using Sukrara.Testing;
 
 namespace Sukrara.Core.Tests;
 
-/// <summary><see cref="FlowMap"/> against every case of contracts/sources/flow.json and <see cref="FlowLayout"/> against
-/// flow-layout.json (every app runs the same; Android's FlowContractTest also writes them).</summary>
+/// <summary><see cref="FlowMap"/> against every case of contracts/sources/flow.json and <see cref="FlowLayout"/>
+/// against flow-layout.json (every app runs the same; Android's FlowContractTest also writes them).</summary>
 public class FlowContractTests
 {
     static string Name(FlowName n) => n.Word.RawValue + (n.Arg is { } arg ? $"({arg})" : "");
@@ -24,7 +24,8 @@ public class FlowContractTests
                 + (s.Offer.Count > 0 ? " offer=" + string.Join(",", s.Offer.Select(o => o.RawValue)) : ""));
             check.Same(c.Json.Strings("stops"), stops, $"{c.Name}: stops");
             var ways = p.Ways.Select(w =>
-                $"{w.From.RawValue} > {w.To.RawValue} {w.Via.RawValue} {w.Now.RawValue}" + (p.Faint(w) ? " faint" : ""));
+                $"{w.From.RawValue} > {w.To.RawValue} {w.Via.RawValue} {w.Now.RawValue}"
+                + (p.Faint(w) ? " faint" : ""));
             check.Same(c.Json.Strings("ways"), ways, $"{c.Name}: ways");
             var want = c.Json.Array("says").Select(s => string.Join(" ", s.Items.Select(i => i.GetString())));
             check.Same(

@@ -2538,3 +2538,36 @@ The Mac, against the same fake:
       Back to it an hour later with `read=down`: no sound at first, *Dexcom doesn't answer*, never *Nothing new*, and *No data* 20 min
       later (also after quitting and opening Sukrara); `read=ok` → the glucose.
 - [ ] *Is it the same person?*: Return and Escape both cancel, and no button but *Cancel* is the blue one.
+
+## Q39 Sukrara for Windows
+
+A debug build with made-up data ([PORTING.md](../apps/windows/PORTING.md) "Look at it"); pages with `tools/windows/ui.ps1`. In Spanish and
+English, light and dark.
+
+**Doses, typed on a real keyboard** (*Add treatment*, then the same in an entry's *Edit*); after each, what the Treatments page has:
+
+- [ ] Carbs 20, then rapid 4,5 at once → both. "45" and Enter in the same instant → 45. "45", Tab, Enter → 45.
+- [ ] 0,5 by the arrows, then 8 → 0,58, never 80,5; Backspace takes the last digit.
+- [ ] A paste with spaces and a unit (" 7,5 u") → 7,5. A comma in Spanish, a point in English.
+- [ ] A note with an accent by a dead key, and an emoji from Windows' panel.
+- [ ] Enter held for 2 s on 45 → one entry, and nothing else pressed. Enter on *Cancel* → nothing. An edit left with Esc → unchanged.
+- [ ] A dose near one from the pump → it asks; Enter there logs nothing.
+
+**The window and the panel**
+
+- [ ] Icon and glucose: open, close by Esc, a second click (also a slow one) and a click elsewhere, also right after signing in.
+- [ ] Every page once, wide and narrow; a settings page keeps its place and what is typed while a reading comes in (a minute).
+- [ ] The overview: wheel, Ctrl+wheel, drag, double-click, *Now*; touch and touchpad; with *Animation effects* off.
+- [ ] Drag the glucose off the taskbar, to a second screen, back; unplug that screen; a film in full screen; a taskbar that hides.
+- [ ] Explorer ended in Task Manager and started again; another scale: the number is back and goes on changing.
+- [ ] Setup left halfway and opened again; a wrong alert level → *Confirm levels* doesn't go on.
+- [ ] Narrator over the panel, Add treatment and a settings page; a contrast theme; 100, 150 and 200 %.
+
+**Real alerts** (the icon's right-click › *Real alerts*, or the installed app once it has a source)
+
+- [ ] The sound stops with each button, the ×, and *Clear all* in the notification center.
+- [ ] A silent change of the value while an alarm is up. Do not disturb. Headphones pulled out while it rings.
+- [ ] *Sukrara may have stopped*: end Sukrara in Task Manager, wait: shown, with sound? Once more with `Sukrara.exe` renamed, after a
+      restart of Windows, and on Windows 10.
+- [ ] The PC asleep for an hour: on waking no old alert, *No data* only after the source was asked.
+- [ ] Sign out with Sukrara open, sign in: no word of a crash.

@@ -93,6 +93,8 @@ public sealed class SecretKeyHex : IEquatable<SecretKeyHex>
     public bool Equals(SecretKeyHex? other) => other?.Hex == Hex;
     public override bool Equals(object? obj) => Equals(obj as SecretKeyHex);
     public override int GetHashCode() => Hex.GetHashCode(StringComparison.Ordinal);
+    public static bool operator ==(SecretKeyHex? a, SecretKeyHex? b) => Equals(a, b);
+    public static bool operator !=(SecretKeyHex? a, SecretKeyHex? b) => !(a == b);
     public override string ToString() => "SecretKeyHex(***)";
 }
 

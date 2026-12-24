@@ -33,4 +33,12 @@
       <RuntimeTargetsCopyLocalItems Remove="@(OtherSystemsNative)" />
     </ItemGroup>
   </Target>
+  <!-- The symbols of other people's native libraries (131 MB of SkiaSharp's and HarfBuzz's): for debugging those, which
+       nobody does here. -->
+  <Target Name="NoSymbolsOfOthers" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 </Project>

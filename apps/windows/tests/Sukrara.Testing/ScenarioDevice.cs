@@ -117,7 +117,9 @@ public sealed class MachineDevice : ScenarioDevice
         (role, s, report, now) = (setup.Role, setup.Settings, setup.Report, setup.Start);
         engine = new(new AlertContext
         {
-            Settings = s, TimeZone = TimeZoneInfo.Utc, WearersOwn = role == ScenarioRole.Wearer,
+            Settings = s,
+            TimeZone = TimeZoneInfo.Utc,
+            WearersOwn = role == ScenarioRole.Wearer,
         });
     }
 
