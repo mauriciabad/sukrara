@@ -69,16 +69,19 @@ import UserNotifications
         #expect(notifier.values.last == 58)
     }
 
-    /// The Mac's clock is put back while the wearer's low is up: it goes on naming the newest glucose.
-    @Test func theWearersAlertFollowsTheReadingsAfterThisMacsClockWentBack() throws {
-        let c = controller()
+    /// The Mac's clock is put back while a low is up, the wearer's or its own: it goes on naming the newest glucose.
+    @Test(arguments: [true, false])
+    func anAlertUpFollowsTheReadingsAfterThisMacsClockWentBack(mirroring: Bool) throws {
+        let c = controller(mirroring: mirroring)
         c.reading(reading(65))
-        c.wearerAlert(try alert("a", 65))
+        if mirroring { c.wearerAlert(try alert("a", 65)) }
+        #expect(notifier.values == [65])
         clock.advance(by: 60)
         clock.set(forward: -240)
         c.tick()
-        c.reading(reading(61, behind: -240))
-        #expect(notifier.values.last == 61)
+        // the wearer's readings keep the time their phone gave them, this Mac's own have its clock's
+        c.reading(reading(61, behind: mirroring ? -240 : 0))
+        #expect(notifier.values == [65, 61])
     }
 
     /// Sukrara opens again with the wearer's low still up: shown again without sound, with the last glucose, and it turns old when
