@@ -879,6 +879,9 @@ afterwards). Never a hosted site, never the user's phone.
 Emulator (`medium_phone` wearer, `small_phone` follower; debug = synthetic glucose) and a Mac test build with
 throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh` covers the rest.
 
+- [ ] Settings › Import and export › *Import settings*, a file with other alert levels: *Review alert levels* says that they are
+      in use already; after *Confirm levels*, and after *Cancel*, *N settings imported*, once. *Reset all settings*: *Settings
+      reset* the same way.
 - [ ] Settings search (Android, #181), light and dark, English and Spanish: the pill opens the full-screen search with
       the recent searches; *night* lists *Night alerts* once (Alerts), opening it shows Alerts › Night alerts and Back
       walks up through Alerts to Settings; *battery*, *vary*, *garmin* open Alert reliability, Alerts, Share with apps
