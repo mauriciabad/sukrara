@@ -93,6 +93,8 @@ private struct GlucosePage: View {
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(16)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .scrollContentBackground(.hidden)
             .background(.page)
             .animation(reduceMotion ? nil : .default, value: blocks)

@@ -10,6 +10,8 @@ extension ShapeStyle where Self == Color {
     static var rapid: Color { Color("Rapid") }
     static var longActing: Color { Color("LongActing") }
     static var carbs: Color { Color("Carbs") }
+    /// The words on a button tinted with it: 4.5:1 there.
+    static var carbsText: Color { Color("CarbsText") }
     static var noteMark: Color { Color("Note") }
     static var low: Color { Color("Low") }
     static var good: Color { Color("Good") }

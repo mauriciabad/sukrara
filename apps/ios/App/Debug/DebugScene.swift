@@ -10,7 +10,7 @@
     /// Every state of the approved drawings, made up. Debug builds only: a release build has no value that isn't real.
     /// Picked in Settings › Debug, or at the start with `-scene low`.
     enum DebugScene: String, CaseIterable, Identifiable {
-        case ordinary, low, veryLow, afterCarbs, lowsMuted, muted, high
+        case ordinary, saved, low, veryLow, afterCarbs, lowsMuted, muted, high
         case noReadings, bluetoothOff, sensorEnded, notificationsOff, warmUp
         case following, followingLow, followingQuiet, waiting, declined
         case firstStart, invited, starting, notConnected
@@ -20,6 +20,7 @@
         var name: String {
             switch self {
             case .ordinary: "Ordinary"
+            case .saved: "A treatment just saved"
             case .low: "Low"
             case .veryLow: "Very low"
             case .afterCarbs: "Low, after 15g"
@@ -50,7 +51,15 @@
         /// The model showing it.
         func model() -> AppModel {
             if self == .notConnected { return AppModel(logic: UnconnectedLogic(), phone: UnconnectedPhone()) }
-            let model = AppModel(logic: ScriptedLogic(self), phone: ScriptedPhone(self))
+            let model = AppModel(logic: ScriptedLogic(self == .afterCarbs ? .low : self), phone: ScriptedPhone(self))
+            // done as a person does it, so that *Undo* is there
+            if self == .afterCarbs { Task { _ = await model.logCarbs(15) } }
+            if self == .saved {
+                let entries: [(kind: Treatment.Kind, amount: Double, note: String)] = [
+                    (.rapid, 2, ""), (.carbs, 20, ""),
+                ]
+                Task { _ = await model.add(entries, at: Int64(Date.now.timeIntervalSince1970)) }
+            }
             if self == .invited {
                 model.opened = InviteFacts(link: "https://sukrara.mauri.app/join#example", by: "Ana")
             }
@@ -74,7 +83,7 @@
             sensor = SensorInfo(start: t - 5 * 86400, end: t + 9 * 86400, warmupEnd: t - 5 * 86400 + 3600)
             alerts.rules[.veryLow].alarm = true
             switch scene {
-            case .ordinary, .notificationsOff, .starting, .notConnected:
+            case .ordinary, .saved, .notificationsOff, .starting, .notConnected:
                 readings = Self.readings(until: now, last: 108)
                 treatments = Self.day(before: now)
             case .low, .veryLow:
@@ -172,18 +181,20 @@
 
         // MARK: Made up
 
-        /// A week that ends at `last`, reached over its last 40 min.
+        /// A week that ends at `last`: calm for its last hour and a half, a low falling and a high rising.
         static func readings(until end: Date, last: Double) -> [GraphReading] {
             var week = RealisticSynthetic.readings(until: end.timeIntervalSince1970, days: 7)
-            let bend = 40
-            guard week.count > bend + 5 else { return week }
-            let from = week.count - bend
-            let start = week[from - 1].v
-            for step in 1...bend {
-                let share = Double(step) / Double(bend)
-                week[from + step - 1].v = (start + (last - start) * share).rounded()
+            let perMinute = last < 70 ? 1.3 : last > 180 ? -0.8 : 0.05
+            let calm = 90.0
+            let blend = 60.0
+            for i in week.indices.suffix(Int(calm + blend)) {
+                let before = Double(week.count - 1 - i)
+                let path = last + perMinute * min(before, 45) + 4 * sin(before / 14) * min(before / 30, 1)
+                let share = min(1, (calm + blend - before) / blend)
+                let eased = share * share * (3 - 2 * share)
+                week[i].v = (week[i].v * (1 - eased) + path * eased).rounded()
             }
-            for i in from..<week.count { week[i].rate = (week[i].v - week[i - 5].v) / 5 }
+            for i in week.indices.suffix(Int(calm + blend)) { week[i].rate = (week[i].v - week[i - 5].v) / 5 }
             return week
         }
 

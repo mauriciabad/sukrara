@@ -20,15 +20,18 @@ struct ButtonPair<Content: View>: View {
 struct WideLabel: View {
     let title: Text
     var symbol: String?
+    var colour: Color
 
-    init(_ title: LocalizedStringKey, symbol: String? = nil) {
+    init(_ title: LocalizedStringKey, symbol: String? = nil, colour: Color = .primary) {
         self.title = Text(title)
         self.symbol = symbol
+        self.colour = colour
     }
 
-    init(verbatim title: String, symbol: String? = nil) {
+    init(verbatim title: String, symbol: String? = nil, colour: Color = .primary) {
         self.title = Text(verbatim: title)
         self.symbol = symbol
+        self.colour = colour
     }
 
     var body: some View {
@@ -37,14 +40,15 @@ struct WideLabel: View {
             title.lineLimit(1).minimumScaleFactor(0.8)
         }
         .fontWeight(.semibold)
+        .foregroundStyle(colour)
         .frame(maxWidth: .infinity)
     }
 }
 
 extension View {
-    /// A button inside a block on home: bordered, 50 pt high, a capsule.
-    func blockButton(_ tint: Color? = nil) -> some View {
-        buttonStyle(.bordered).controlSize(.large).buttonBorderShape(.capsule).tint(tint ?? .primary)
+    /// A button inside a block on home: bordered, 50 pt high, a capsule; its label says its own colour (`WideLabel`).
+    func blockButton(_ tint: Color = .gray) -> some View {
+        buttonStyle(.bordered).controlSize(.large).buttonBorderShape(.capsule).tint(tint)
     }
 
     /// The one main button under a page.

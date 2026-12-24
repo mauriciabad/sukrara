@@ -27,7 +27,7 @@ struct RecentLog: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Last 24 Hours")
                         .font(.title3.weight(.semibold))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.primary)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button("See All") { path.append(HomeRoute.log) }.font(.body)

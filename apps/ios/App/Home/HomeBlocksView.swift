@@ -126,7 +126,7 @@ private struct AlertBlock: View {
                         Button {
                             log(grams)
                         } label: {
-                            WideLabel(verbatim: Words.carbs(grams), symbol: "circle.fill")
+                            WideLabel(verbatim: Words.carbs(grams), symbol: "circle.fill", colour: .carbsText)
                         }
                         .blockButton(.carbs)
                     }
@@ -215,7 +215,7 @@ private struct TreatedBlock: View {
                     Button {
                         Task { problem = await model.undo(undo) }
                     } label: {
-                        WideLabel("Undo", symbol: "arrow.uturn.backward")
+                        WideLabel("Undo", symbol: "arrow.uturn.backward", colour: .accentColor)
                     }
                     .blockButton(.accentColor)
                 }
@@ -252,7 +252,7 @@ private struct SideMutedBlock: View {
                 Button {
                     Task { problem = await model.unmute(kind.side) }
                 } label: {
-                    WideLabel("Unmute")
+                    WideLabel("Unmute", colour: .accentColor)
                 }
                 .blockButton(.accentColor)
                 MuteSideMenu(side: kind.side, title: "Change Time", symbol: nil, problem: $problem)
@@ -280,7 +280,7 @@ private struct MutedBlock: View {
                 Button {
                     Task { problem = await model.unmuteAll() }
                 } label: {
-                    WideLabel("Unmute")
+                    WideLabel("Unmute", colour: .accentColor)
                 }
                 .blockButton(.accentColor)
                 Menu {
@@ -378,7 +378,7 @@ private struct CantRingBlock: View {
                     ? UIApplication.openNotificationSettingsURLString : UIApplication.openSettingsURLString
                 if let url = URL(string: page) { openURL(url) }
             } label: {
-                WideLabel("Open Settings")
+                WideLabel("Open Settings", colour: .accentColor)
             }
             .blockButton(.accentColor)
         }
