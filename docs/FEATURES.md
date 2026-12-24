@@ -1921,7 +1921,7 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   Installed from a file (the GitHub APK through a browser or a file manager; `InstallSourceInfo.packageSource`), Android
   blocks notification access as a restricted setting (#216, docs/51 "Restricted settings"): three self-ticking steps
   take the access line's place at once, in Android's own words: *Try it once* (*Allow*, then *Allow notification
-  access*: Android says *App was denied access*, *Close*; ticks on the return without access), *Allow restricted
+  access*: Android says *App was denied access*, *Close*, on 13 and 14 *Restricted setting*, *OK*; ticks on the return without access), *Allow restricted
   settings* (*Open App info* once step 1 is done: *App info › ⋮ (top right) › Allow restricted settings*, then the
   screen lock; ticks on return, and after a beat the access page opens by itself), *Notification access* (*Allow*;
   ticks with the access; back still without it: step 2 to do again). Installed by adb or an app that isn't a store: the
