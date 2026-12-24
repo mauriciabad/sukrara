@@ -81,6 +81,19 @@ struct NightscoutWorld: Sendable {
         return world
     }
 
+    /// The same, and until now it was a version that remembered neither the documents of a site nor who deleted what (0.23.0).
+    func updated(at site: String) async throws -> NightscoutWorld {
+        await source.set(nil)
+        let folder = KeptHistory.folder(KeptHistory.id(.nightscout, NightscoutSite.parse(site).root), in: dir)
+        let file = folder.appending(path: "state.json")
+        var state = try JSONDecoder().decode(NightscoutState.self, from: Data(contentsOf: file))
+        state.documents = nil
+        state.deletions = nil
+        state.past = nil
+        try JSONEncoder().encode(state).write(to: file)
+        return try await reopened(at: site)
+    }
+
     // MARK: - time
 
     /// Now, epoch s.

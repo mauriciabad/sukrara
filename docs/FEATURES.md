@@ -1359,11 +1359,13 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   `NightscoutState.arrive`), whether it is the same site, a copy, a new site or by mistake another person's. What the person did
   on this Mac goes there: entries it lacks, a newer version, a deletion. What someone did on a site counts on that site: its
   correction stays and comes here; a dose that another site deleted is back when this one has it, or has nothing of that
-  one. An entry it lacks counts as deleted there only when that is certain: the site says so, or it lies between two entries
-  of this Mac's that are there as the same documents (`_id`) and it reached the site within 2 min of its time. In doubt it
-  stays here and goes up: one too many can be seen and deleted. So the last dose, deleted there before this Mac read it,
-  comes back. Another app's entries that the site lacks stay on this Mac. An entry changed on both sides: this Mac's change
-  goes up, as without a move. Until the new address answers, nothing changes) / *Someone Else* (the earlier
+  one. Only a deletion known to be the person's goes to the new address: one from before Sukrara remembered whose it was (up
+  to 0.23.0) counts as a site's. An entry it lacks counts as deleted there only when that is certain: the site says so, or it
+  lies between two entries of this Mac's that are there as the same documents (`_id`) and it reached the site within 2 min of
+  its time; at an address this Mac read before, only an entry it saw there then. In doubt it stays here and goes up: one too
+  many can be seen and deleted. So the last dose, deleted there before this Mac read it, comes back. Another app's entries that
+  the site lacks stay on this Mac; one that this app sent to both sites counts once. An entry changed on both sides: this Mac's
+  change goes up, as without a move. Until the new address answers, nothing changes) / *Someone Else* (the earlier
   site's readings and log stay in its own folder on this Mac, and are there when it is read again) / *Cancel* (also Return and Escape: the
   fields go back to the site that is read). *Same Person* on
   a disk that refuses the move: the new address starts its own history and the earlier one is listed in *Also saved on this

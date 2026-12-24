@@ -27,14 +27,15 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     public var kept: Set<String>?
     /// The document (`_id`) of each entry of the last day, by the address that showed it (`saw`): how one tells a copy.
     public var documents: [String: [String: String]]?
-    /// The entries that a site deleted, not the person here: that counts on that site only.
+    /// Who deleted each entry of the last day: the person here, which goes to every address, or a site, which counts there only.
     public var deletions: [String: Deletion]?
     /// The versions of this Mac's entries that a newer one replaced, for a day: a copy of the site made earlier has them.
     public var past: [String: [Treatment]]?
 
-    /// The site at `site` had deleted an entry: the tombstone it left here is the one of `u`.
+    /// The deletion that left the tombstone of `u` here.
     public struct Deletion: Codable, Equatable, Sendable {
-        public var site: String
+        /// The site it was deleted on (nil = the person deleted it on this Mac).
+        public var site: String?
         public var u: Int64
     }
 
@@ -76,7 +77,8 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     /// - One of this Mac's that it lacks goes up, also one that another site had deleted: not when it is that site's copy.
     /// - One it has in a version this Mac knows was replaced since: the newer one goes there. In any other version, or deleted
     ///   on another site only: the site's counts (`plan`).
-    /// - One deleted here is deleted there, whether or not the read shows it.
+    /// - One the person deleted here is deleted there, whether or not the read shows it: only when it is known that they did
+    ///   (`deletedHere`).
     public mutating func arrive(_ site: [[String: Any]], window: ClosedRange<Int64>, at ms: Int64) {
         moved = nil
         let others = ledger.pulled.union(kept ?? [])
@@ -90,11 +92,11 @@ public struct NightscoutState: Codable, Equatable, Sendable {
                 ledger.pulled.remove(t.id)
                 kept?.remove(t.id)
                 if missing { kept = (kept ?? []).union([t.id]) } else { ledger.pulled.insert(t.id) }
-            } else if t.del, deletion(of: t) == nil {
+            } else if deletedHere(t) {
                 ledger.pushed[t.id] = ledger.pushed[t.id] ?? 0
             } else {
                 let older = read.own[t.id].map { its in past?[t.id]?.contains(where: its.same(as:)) == true } ?? false
-                let known = deletion(of: t).map { isCopy(having, of: $0.site) } ?? false
+                let known = t.del && isCopy(having, of: deletion(of: t)?.site)
                 guard older || (missing && !known) else { continue }
                 // this Mac's goes there, also one that another site had deleted
                 ledger.pushed[t.id] = nil
@@ -108,20 +110,23 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     /// Whether `t`, which the address now read lacks, was there and someone deleted it: it is a gap. The address has (`having`,
     /// its documents) one of this Mac's entries made before it and one made after it, each still the same document as at an
     /// address read before. A database makes that id once, so both came from there, and what was made between them came too.
-    /// Missing at either end, it can be from before the copy's start or after its end.
+    /// Missing at either end, it can be from before the copy's start or after its end. An address that was read before is no
+    /// copy of a later one: only what it had itself can be deleted there.
     ///
     /// Not one that reached the site minutes after its own time: a copy that goes by date may have passed it by.
     private func deletedThere(_ t: Treatment, having: Set<String>) -> Bool {
-        (documents ?? [:]).values.contains { had in
+        let lists = documents?[site].map { [$0] } ?? Array((documents ?? [:]).values)
+        return lists.contains { had in
             guard let made = had[t.id].flatMap(Self.made), made - t.t <= 120 else { return false }
             let copied = had.filter { isOwn($0.key) && having.contains($0.value) }.values.compactMap(Self.made)
             return copied.contains { $0 < made } && copied.contains { $0 > made }
         }
     }
 
-    /// Whether the address (`having`, its documents) has any that `site` had: it is that one or a copy, not another person's.
-    private func isCopy(_ having: Set<String>, of site: String) -> Bool {
-        documents?[site]?.values.contains(where: having.contains) == true
+    /// Whether the address (`having`, its documents) has any that `site` had (nil = that any address had): it is that one or a
+    /// copy, not another person's.
+    private func isCopy(_ having: Set<String>, of site: String?) -> Bool {
+        (documents ?? [:]).contains { (site ?? $0.key) == $0.key && $0.value.values.contains(where: having.contains) }
     }
 
     /// When the document `id` was made (epoch s): MongoDB starts an ObjectId with it. nil for an id of another kind.
@@ -130,9 +135,15 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     /// Logged on this Mac, not taken from a site.
     private func isOwn(_ id: String) -> Bool { !ledger.pulled.contains(id) && kept?.contains(id) != true }
 
-    /// The site's deletion that `t`, this Mac's, is under (nil = it isn't deleted, or the person deleted it here).
+    /// The deletion that `t` is under (nil = it isn't deleted, or nobody knows who did it).
     private func deletion(of t: Treatment) -> Deletion? {
         t.del ? deletions?[t.id].flatMap { $0.u == t.u ? $0 : nil } : nil
+    }
+
+    /// The person deleted `t`, this Mac's, here: known so, or it still waits to go to the site. Any other deletion counts as a
+    /// site's, also one from a version that didn't remember whose it was (up to 0.23.0): in doubt no site loses a dose for it.
+    private func deletedHere(_ t: Treatment) -> Bool {
+        t.del && deletion(of: t).map { $0.site == nil } ?? (ledger.pushed[t.id] != nil)
     }
 
     /// The site's documents as this round read them: which one each entry has there. What is remembered of an entry goes when it
@@ -156,6 +167,13 @@ public struct NightscoutState: Codable, Equatable, Sendable {
         past = past?.filter { recent.contains($0.key) }
     }
 
+    /// `t`, which the person logged, changed or deleted here, into the log.
+    public mutating func write(_ t: Treatment) {
+        if let old = entries[t.id] { replace(old) }
+        entries[t.id] = t
+        if t.del { deletions = (deletions ?? [:]).merging([t.id: Deletion(site: nil, u: t.u)]) { $1 } }
+    }
+
     /// The site's changes in `plan` into the log, at `ms`.
     public mutating func apply(_ plan: NightscoutTreatments.Plan, at ms: Int64) {
         for e in plan.upsert {
@@ -173,8 +191,10 @@ public struct NightscoutState: Codable, Equatable, Sendable {
                 continue
             }
             // kept from the address before and on this site after all: the site's again, once also when it has another id here
+            // (the one given up stays a site's too, never this Mac's to send)
             for id in kept ?? [] where id == e.id || entries[id].map({ e.same(as: $0) }) == true {
                 kept?.remove(id)
+                ledger.pulled.insert(id)
                 entries[id]?.del = true
                 entries[id]?.u = ms
             }
@@ -190,7 +210,7 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     }
 
     /// `old`, a version of an entry of this Mac's, gives way to a newer one.
-    public mutating func replace(_ old: Treatment) {
+    private mutating func replace(_ old: Treatment) {
         var versions = past?[old.id] ?? []
         guard !versions.contains(where: { ($0.k, $0.a, $0.t, $0.n) == (old.k, old.a, old.t, old.n) }) else { return }
         versions.append(old)
@@ -231,12 +251,12 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     public var holds: Bool { !entries.isEmpty || sensor != nil }
 
     /// What to change here and there after `site`, a read of its documents from `window`'s start (`NightscoutTreatments.plan`).
-    /// One of this Mac's that a site deleted and this one has is back, as it is there.
+    /// One of this Mac's that the person here didn't delete and this site has is back, as it is there.
     public func plan(_ site: [[String: Any]], window: ClosedRange<Int64>) -> NightscoutTreatments.Plan {
         var plan = NightscoutTreatments.plan(
             site: site, local: entries.values.filter { kept?.contains($0.id) != true }, ledger: ledger, device: device,
             window: window)
-        let deleted = Set(entries.values.filter { deletion(of: $0) != nil }.map(\.id))
+        let deleted = Set(entries.values.filter { $0.del && isOwn($0.id) && !deletedHere($0) }.map(\.id))
         plan.upsert += NightscoutTreatments.read(site, own: deleted, device: device).own.values
         return plan
     }

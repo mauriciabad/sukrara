@@ -432,6 +432,119 @@ import Testing
         }
     }
 
+    /// The same, and Sukrara was updated in between: the version before didn't remember who deleted the doses. None is deleted on
+    /// the first site for that, and they are back here.
+    @Test func anAnswerTakenBackAfterTheUpdateLosesNothing() async throws {
+        try await NightscoutWorld.run(new: Site()) { w in
+            let first = try await w.dose(1)
+            let dose = try await w.dose(8)
+            let last = try await w.dose(3)
+            try await w.later()
+            w.measure([w.new])
+            try await w.move()
+            let meanwhile = try await w.dose(7)
+            try await w.later(on: [w.old, w.new])
+            w.new.treatments = []
+            try await w.later(on: [w.old, w.new])
+            #expect(await w.amounts() == [])
+            let updated = try await w.updated(at: NightscoutWorld.next)
+            #expect(await updated.amounts() == [])
+            try await updated.move(to: NightscoutWorld.first, from: NightscoutWorld.next)
+            for _ in 0..<2 {
+                #expect(w.old.units(first.id) == [1] && w.old.units(dose.id) == [8])
+                #expect(w.old.units(last.id) == [3] && w.old.units(meanwhile.id) == [7])
+                #expect(await updated.amounts() == [1, 3, 7, 8])
+                try await updated.later()
+            }
+            await updated.source.set(nil)
+        }
+    }
+
+    /// Deleted here before the update, and the site knew: it stays deleted at the site's new address.
+    @Test func whatWasDeletedBeforeTheUpdateStaysDeleted() async throws {
+        try await NightscoutWorld.run { w in
+            try await w.dose(1)
+            let dose = try await w.dose(8)
+            try await w.dose(3)
+            try await w.later()
+            try await w.change(dose) { $0.del = true }
+            #expect(w.old.units(dose.id) == [])
+            let updated = try await w.updated(at: NightscoutWorld.first)
+            try await updated.move()
+            for _ in 0..<2 {
+                #expect(w.old.treatments.count == 2)
+                #expect(await updated.amounts() == [1, 3])
+                try await updated.later()
+            }
+            await updated.source.set(nil)
+        }
+    }
+
+    /// Deleted here before the update, and the site didn't know yet: only the person's own deletions wait, so it is sent.
+    @Test func aDeletionThatWaitedForTheUpdateIsSent() async throws {
+        try await NightscoutWorld.run { w in
+            try await w.dose(1)
+            let dose = try await w.dose(8)
+            try await w.later()
+            w.silent.insert(NightscoutWorld.first)
+            w.clock.advance(by: 60)
+            try await w.change(dose) { $0.del = true }
+            let updated = try await w.updated(at: NightscoutWorld.first)
+            #expect(w.old.units(dose.id) == [8])
+            try await updated.move()
+            for _ in 0..<2 {
+                #expect(w.old.units(dose.id) == [])
+                #expect(await updated.amounts() == [1])
+                try await updated.later()
+            }
+            await updated.source.set(nil)
+        }
+    }
+
+    /// The phone's app sent its doses to the next address already, and the first one's were brought there. On the way back that
+    /// looks like a gap in the first, which never had them: they stay here.
+    @Test func whatOnlyTheNextAddressHadStaysOnTheWayBack() async throws {
+        try await NightscoutWorld.run(new: Site()) { w in
+            try await w.dose(1)
+            w.clock.advance(by: 60)
+            w.new.add(2, at: w.now)
+            try await w.dose(3)
+            try await w.later()
+            w.new.treatments += w.old.treatments
+            w.measure([w.new])
+            try await w.move()
+            #expect(await w.amounts() == [1, 2, 3])
+            try await w.move(to: NightscoutWorld.first, from: NightscoutWorld.next)
+            for _ in 0..<2 {
+                #expect(await w.amounts() == [1, 2, 3])
+                #expect(w.old.treatments.count == 2)
+                try await w.later()
+            }
+        }
+    }
+
+    /// Another app sends its dose to both sites, each with its own id: it counts once there and here, also on the way back.
+    @Test func anotherAppsDoseOnBothSitesCountsOnce() async throws {
+        try await NightscoutWorld.run(new: Site()) { w in
+            try await w.dose(1)
+            w.clock.advance(by: 60)
+            let at = w.now
+            w.old.add(2, at: at)
+            try await w.later()
+            w.measure([w.new])
+            try await w.move()
+            w.new.add(2, at: at)
+            try await w.later(on: [w.old, w.new])
+            #expect(await w.amounts() == [1, 2])
+            try await w.move(to: NightscoutWorld.first, from: NightscoutWorld.next)
+            for _ in 0..<3 {
+                #expect(w.old.treatments.count == 2)
+                #expect(await w.amounts() == [1, 2])
+                try await w.later()
+            }
+        }
+    }
+
     /// Deleted on the other site, then corrected and deleted by the person here (a window was still open with it): that deletion
     /// is theirs, and goes everywhere.
     @Test func whatThePersonDeletesHereIsDeletedOnBoth() async throws {
@@ -483,12 +596,13 @@ import Testing
         }
     }
 
-    /// The same way back, and meanwhile the first site was put back to an earlier copy: it gets what was changed here since, and
-    /// the dose it had deleted is there, so it is here.
+    /// The same way back, and meanwhile the first site was put back to an earlier copy: it gets what was changed and deleted
+    /// here since, and the dose it had deleted is there, so it is here.
     @Test func backAtTheFirstPutBackToAnEarlierCopy() async throws {
         try await NightscoutWorld.run(new: Site()) { w in
             let changed = try await w.dose(8)
             let deleted = try await w.dose(5)
+            let deletedHere = try await w.dose(7)
             try await w.dose(1)
             try await w.later()
             let backup = Site()
@@ -496,6 +610,7 @@ import Testing
             w.old.delete(deleted.id)
             try await w.later()
             try await w.change(changed) { $0.a = 2.5 }
+            try await w.change(deletedHere) { $0.del = true }
             try await w.later()
             #expect(await w.amounts() == [1, 2.5])
             w.measure([w.new])
@@ -506,9 +621,26 @@ import Testing
             for _ in 0..<2 {
                 #expect(w.old.units(changed.id) == [2.5])
                 #expect(w.old.units(deleted.id) == [5])
+                #expect(w.old.units(deletedHere.id) == [])
                 #expect(await w.amounts() == [1, 2.5, 5])
                 try await w.later()
             }
         }
+    }
+
+    /// What is remembered of a deletion is about that version of the entry: one deleted since by nobody knows whom counts as a
+    /// site's, and is back when the site has it.
+    @Test func aRememberedDeletionIsAboutItsOwnVersion() {
+        var state = NightscoutState(site: NightscoutWorld.first)
+        var dose = Treatment(k: .rapid, a: 8, t: 1_800_000_000, u: 1, o: .mac)
+        let there = [NightscoutTreatments.document(dose, device: state.device)]
+        let window = (dose.t - 60)...(dose.t + 60)
+        state.write(dose)
+        dose.del = true
+        dose.u = 2
+        state.write(dose)
+        #expect(state.plan(there, window: window).upsert.isEmpty)
+        state.entries[dose.id]?.u = 3
+        #expect(state.plan(there, window: window).upsert.map(\.id) == [dose.id])
     }
 }

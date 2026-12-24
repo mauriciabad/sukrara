@@ -352,8 +352,7 @@ public actor NightscoutSource: NightscoutSourcing {
         var t = treatment
         t.o = .mac
         let before = s.entries[t.id]
-        if let before { s.replace(before) }
-        s.entries[t.id] = t
+        s.write(t)
         // in memory first: another write meanwhile goes on from this one
         histories.setLog(s, of: root)
         do { try await history.file.save(s) } catch {
