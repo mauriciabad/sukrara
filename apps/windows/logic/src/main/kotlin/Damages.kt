@@ -16,7 +16,7 @@ class Damages(
 ) {
     private val told = mutableSetOf<Any>()
 
-    suspend fun tell() =
+    suspend fun tell(): Nothing =
         corruption.files.collect { files ->
             for (file in files) {
                 val owed = file.quarantinedTo?.name?.endsWith(CorruptionLog.OWED) == true
