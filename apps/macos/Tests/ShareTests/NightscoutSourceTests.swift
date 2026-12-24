@@ -98,10 +98,12 @@ import Testing
                     let newest = treatments.filter { $0["eventType"] as? String == event }.suffix(1)
                     return (200, json(Array(newest)), [:])
                 }
-                if let id = r.query("find[identifier]") {
-                    return (200, json(treatments.filter { $0["identifier"] as? String == id }), [:])
-                }
-                return (200, treatmentsJSON.withLock { $0 }, [:])
+                // as the real one: from the time asked for, the newest first, no more than `count`
+                let since = r.query("find[created_at][$gte]") ?? ""
+                func at(_ d: [String: Any]) -> String { d["created_at"] as? String ?? "~" }
+                var found = treatments.filter { at($0) >= since }.sorted { at($0) > at($1) }
+                if let id = r.query("find[identifier]") { found.removeAll { $0["identifier"] as? String != id } }
+                return (200, json(Array(found.prefix(r.query("count").flatMap(Int.init) ?? 1000))), [:])
             case ("POST", "/api/v1/treatments"):
                 let status = writes.withLock { $0 }
                 guard status == 200 else { return (status, Data(), [:]) }

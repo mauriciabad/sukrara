@@ -1293,7 +1293,9 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   through tconnectsync) and other events (profile switches, site and sensor changes) are not treatments the person
   gave, so they never quiet an alert: a site with a pump turns them into the pump card instead (*Insulin pump* below:
   the automatic doses, the basal, the modes and the parts, whether or not treatments go both ways). This device's entries go to the site by identifier (as the Nightscout upload writes them), edits and deletes
-  follow; one edited or deleted on the site comes back here. Nothing is copied twice (a site entry's id is derived from
+  follow; one edited or deleted on the site comes back here (Mac: an entry of its own missing from the day's read is asked for
+  by its identifier first, so one given another day's time there stays with that time, a *Set changed* stays, and an answer cut
+  off at 1000 documents deletes nothing it left out). Nothing is copied twice (a site entry's id is derived from
   its own). A token that can only read (careportal missing): glucose and the site's entries keep coming, *This token can
   only read: your treatments stay on this phone*; turning the switch off and on, or a new token, tries again. Off:
   *Only glucose comes from the site*.

@@ -83,6 +83,23 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     /// Whether it holds anything of the person worth keeping (`KeptHistory`).
     public var holds: Bool { !entries.isEmpty || sensor != nil }
 
+    /// What to change here and there after `site`, a read of its documents from `window`'s start (`NightscoutTreatments.plan`).
+    public func plan(_ site: [[String: Any]], window: ClosedRange<Int64>) -> NightscoutTreatments.Plan {
+        NightscoutTreatments.plan(
+            site: site, local: entries.values.filter { kept?.contains($0.id) != true }, ledger: ledger, device: device,
+            window: window)
+    }
+
+    /// This Mac's entries the site should have as they are and `site` doesn't show: deleted there, or given a time outside
+    /// the read. `NightscoutSource` asks for each by its identifier, so that only a deleted one is deleted here.
+    public func unseen(in site: [[String: Any]], window: ClosedRange<Int64>) -> [String] {
+        let there = Set(site.compactMap { $0["identifier"] as? String })
+        return entries.values.filter { t in
+            window.contains(t.t) && !t.del && !there.contains(t.id) && !ledger.pulled.contains(t.id)
+                && kept?.contains(t.id) != true && (ledger.pushed[t.id] ?? .min) >= t.u
+        }.map(\.id).sorted()
+    }
+
     /// The live entries, oldest first.
     public var live: [Treatment] { entries.values.filter { !$0.del }.sorted { ($0.t, $0.id) < ($1.t, $1.id) } }
 

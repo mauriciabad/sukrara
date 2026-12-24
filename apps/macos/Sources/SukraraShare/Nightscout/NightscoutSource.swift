@@ -681,7 +681,9 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     /// The site's treatments of the last 24 hours against this Mac's log (`NightscoutTreatments.plan`). A failure
-    /// here never stops the glucose: the next round tries again.
+    /// here never stops the glucose: the next round tries again. What the read can't show isn't a deletion: an entry of this
+    /// Mac's it lacks is asked for by its identifier (its time may be another day's now), and nothing is concluded about
+    /// another app's from before the oldest document of an answer that is cut off.
     /// Returns the documents read (nil when the read failed), for the sensor's life.
     @discardableResult
     private func syncTreatments(_ root: URL, config: NightscoutConfig, gen: Int) async -> [[String: Any]]? {
@@ -690,16 +692,22 @@ public actor NightscoutSource: NightscoutSourcing {
         guard let body = try? await call(NightscoutApi.treatments(root, since: from), config: config),
             let docs = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]], gen == generation
         else { return nil }
-        let planned = log(for: config)
-        let before = planned.kept ?? []
-        var plan = NightscoutTreatments.plan(
-            site: docs, local: planned.entries.values.filter { !before.contains($0.id) }, ledger: planned.ledger,
-            device: planned.device,
-            window: Int64(from)...Int64(now + 600))
+        let window = Int64(from)...Int64(now + 600)
+        var site = docs
+        for id in log(for: config).unseen(in: docs, window: window) {
+            guard let found = try? await copies(root, identifier: id, config: config) else { return nil }
+            site += found
+        }
+        guard gen == generation else { return nil }
         let ms = Int64(now * 1000)
-        // the site's changes go into the log as it is now (read again right before saving, no wait in between): an
-        // entry written here while this round asked the site is never overwritten by the copy the plan was made from
+        // the log as it is now, with no wait from here to its save: an entry written here while this round asked the site is
+        // never overwritten by an older copy
         var s = log(for: config)
+        let before = s.kept ?? []
+        var plan = s.plan(site, window: window)
+        if docs.count >= NightscoutApi.treatmentsCount, let oldest = docs.compactMap(NightscoutPump.time).min() {
+            plan.delete.removeAll { s.ledger.pulled.contains($0) && (s.entries[$0]?.t ?? .min) <= oldest }
+        }
         if s.moved == true {
             // a site that moved without its earlier entries: they aren't deleted there, it never had them
             s.moved = nil
@@ -809,7 +817,11 @@ public actor NightscoutSource: NightscoutSourcing {
 
     private func copies(_ root: URL, identifier: String, config: NightscoutConfig) async throws -> [[String: Any]] {
         let body = try await call(NightscoutApi.treatments(root, identifier: identifier), config: config)
-        return ((try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]] ?? []).filter { $0["_id"] != nil }
+        // an answer that isn't a list says nothing: never that there are none
+        guard let list = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]] else {
+            throw Failure(outcome: .server)
+        }
+        return list.filter { $0["_id"] != nil }
     }
 
     // MARK: - calls
