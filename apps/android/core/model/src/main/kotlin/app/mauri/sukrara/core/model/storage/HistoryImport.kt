@@ -13,6 +13,7 @@ import app.mauri.sukrara.core.platform.Duration
 import app.mauri.sukrara.core.platform.INSTANT_MIN
 import app.mauri.sukrara.core.platform.Instant
 import app.mauri.sukrara.core.platform.TreeMap
+import app.mauri.sukrara.core.platform.between
 import app.mauri.sukrara.core.platform.durationOfSeconds
 import app.mauri.sukrara.core.platform.epochSecond
 import app.mauri.sukrara.core.platform.identityMap
@@ -194,7 +195,7 @@ object HistoryImport {
         val out = ArrayList<Reading>()
         for (r in batch) {
             val t = r.t.toEpochMilli()
-            val around = taken.subMap(t - ReadingRank.SLOT.toMillis(), true, t + ReadingRank.SLOT.toMillis(), true).values
+            val around = taken.between(t - ReadingRank.SLOT.toMillis(), t + ReadingRank.SLOT.toMillis()).values
             if (around.any { at -> at.any { abs(it.t.toEpochMilli() - t) <= SAME_READING.toMillis() || ReadingRank.same(it, r) } }) continue
             val before = times.floorKey(t)
             val after = times.ceilingKey(t)
@@ -226,7 +227,7 @@ object HistoryImport {
         val confirmed =
             inside.filter { r ->
                 val t = r.t.toEpochMilli()
-                val near = said.subMap(t - ReadingRank.SLOT.toMillis(), true, t + ReadingRank.SLOT.toMillis(), true).values
+                val near = said.between(t - ReadingRank.SLOT.toMillis(), t + ReadingRank.SLOT.toMillis()).values
                 near.any { abs(it.mgdl - r.mgdl) <= 1 }
             }
         val kept = ReadingRank.plan(others + outside, confirmed).upsert.toSet()

@@ -6,6 +6,7 @@ package app.mauri.sukrara.core.model
 import app.mauri.sukrara.core.platform.Duration
 import app.mauri.sukrara.core.platform.Instant
 import app.mauri.sukrara.core.platform.TreeMap
+import app.mauri.sukrara.core.platform.between
 import app.mauri.sukrara.core.platform.durationOfSeconds
 import app.mauri.sukrara.core.platform.identitySet
 import kotlin.math.abs
@@ -108,7 +109,7 @@ object ReadingRank {
         fun around(
             t: Long,
             reach: Duration,
-        ) = pool.subMap(t - reach.toMillis(), true, t + reach.toMillis(), true).values.flatten()
+        ) = pool.between(t - reach.toMillis(), t + reach.toMillis()).values.flatten()
 
         fun drop(r: Reading) {
             pool[r.t.toEpochMilli()]?.let { at ->

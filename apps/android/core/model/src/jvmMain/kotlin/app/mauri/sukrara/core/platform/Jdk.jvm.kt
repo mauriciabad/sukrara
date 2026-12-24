@@ -42,6 +42,11 @@ actual inline fun <T> locked(
 
 actual typealias TreeMap<K, V> = java.util.TreeMap<K, V>
 
+actual fun <K, V> TreeMap<K, V>.between(
+    from: K,
+    to: K,
+): Map<K, V> = subMap(from, true, to, true)
+
 actual fun <K : Any, V> identityMap(): MutableMap<K, V> = IdentityHashMap()
 
 actual fun <T : Any> identitySet(): MutableSet<T> = Collections.newSetFromMap(IdentityHashMap())

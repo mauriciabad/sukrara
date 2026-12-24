@@ -149,12 +149,8 @@ actual class TreeMap<K, V> actual constructor() : AbstractMutableMap<K, V>(), Mu
 
     override fun clear() = list.clear()
 
-    actual fun subMap(
-        from: K,
-        fromInclusive: Boolean,
-        to: K,
-        toInclusive: Boolean,
-    ): MutableMap<K, V> = LinkedHashMap<K, V>().also { m -> for (i in from(from, fromInclusive) until from(to, !toInclusive)) m[list[i].key] = list[i].value }
+    internal fun range(from: K, to: K): Map<K, V> =
+        LinkedHashMap<K, V>().also { m -> for (i in from(from, true) until from(to, false)) m[list[i].key] = list[i].value }
 
     actual fun floorKey(key: K): K? = list.getOrNull(from(key, false) - 1)?.key
 
@@ -170,6 +166,11 @@ actual class TreeMap<K, V> actual constructor() : AbstractMutableMap<K, V>(), Mu
             override fun iterator(): MutableIterator<MutableMap.MutableEntry<K, V>> = list.iterator() as MutableIterator<MutableMap.MutableEntry<K, V>>
         }
 }
+
+actual fun <K, V> TreeMap<K, V>.between(
+    from: K,
+    to: K,
+): Map<K, V> = range(from, to)
 
 private class Same(val of: Any) {
     override fun equals(other: Any?): Boolean = other is Same && other.of === of

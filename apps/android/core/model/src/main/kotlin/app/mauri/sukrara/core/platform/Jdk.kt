@@ -36,17 +36,16 @@ expect inline fun <T> locked(
 ): T
 
 expect class TreeMap<K, V>() : MutableMap<K, V> {
-    fun subMap(
-        from: K,
-        fromInclusive: Boolean,
-        to: K,
-        toInclusive: Boolean,
-    ): MutableMap<K, V>
-
     fun floorKey(key: K): K?
 
     fun ceilingKey(key: K): K?
 }
+
+/** The entries from [from] to [to], both included. */
+expect fun <K, V> TreeMap<K, V>.between(
+    from: K,
+    to: K,
+): Map<K, V>
 
 /** By identity, not equality. */
 expect fun <K : Any, V> identityMap(): MutableMap<K, V>
