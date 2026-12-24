@@ -607,6 +607,68 @@ class FollowerEngineTest {
             assertEquals(1, relay.published.count { it.kind == Wire.KIND_WRAP })
         }
 
+    /**
+     * #392: allowed in time while this phone was off past the invite's end. The key waits on the relays: they are read before the
+     * request is called unanswered, and it is heard later too (the wearer's phone may have been offline when it allowed).
+     */
+    @Test fun allowedInTimeWhileThisPhoneWasOffIsAllowed() =
+        runTest {
+            val request = askedBeside(engine())
+            val (_, published) = approve(request)
+            clock.instant = Instant.ofEpochSecond(created.expiry + 3600)
+            val again = engine()
+            attach(again)
+            assertTrue("not called unanswered before the relays were read: $notices", notices.isEmpty())
+            deliverAll(published)
+            runCurrent()
+            assertEquals(FollowStatus.Active, following(again).status)
+            assertTrue(notices.isEmpty())
+        }
+
+    /** #392: the same dose is on both phones under two ids (a pen read on both, typed on both): it counts once. */
+    @Test fun aDoseThatBothPhonesHaveCountsOnce() =
+        runTest {
+            fun dose(id: String, at: Long, units: Double) =
+                TreatmentRecord(
+                    Treatment(
+                        id,
+                        TreatmentKind.RapidInsulin,
+                        units,
+                        Instant.ofEpochSecond(at),
+                        modifiedAt = Instant.ofEpochSecond(at),
+                        origin = TreatmentOrigin.Phone,
+                    ),
+                )
+            val e = engine()
+            val request = askedBeside(e)
+            // two equal doses a minute apart and another one, all from this phone's own log
+            treatments.replace(dose("aaaaaaaa-0d3e-4c5f-8a7b-000000000001", NOW - 600, 4.0))
+            treatments.replace(dose("aaaaaaaa-0d3e-4c5f-8a7b-000000000002", NOW - 540, 4.0))
+            treatments.replace(dose("aaaaaaaa-0d3e-4c5f-8a7b-000000000003", NOW - 3600, 2.0))
+            val (wearer, published) = approve(request)
+            deliverAll(published)
+            runCurrent()
+            backgroundScope.launch { e.taken(tell = false) }
+            runCurrent()
+            deliverAll(published)
+            runCurrent()
+
+            suspend fun counts() =
+                treatments.records(Instant.EPOCH, Instant.ofEpochSecond(NOW + 60)).map { it.treatment.amount }.sorted()
+            val theirs = SyncTreatments(ctx, InMemoryTreatmentsRepository())
+            val one = dose("bbbbbbbb-0d3e-4c5f-8a7b-000000000001", NOW - 590, 4.0)
+            val two = dose("bbbbbbbb-0d3e-4c5f-8a7b-000000000002", NOW - 530, 4.0)
+            relay.deliver(FollowerEngine.TREATMENTS, theirs.publish(wearer, one, NOW)!!)
+            relay.deliver(FollowerEngine.TREATMENTS, theirs.publish(wearer, two, NOW)!!)
+            runCurrent()
+            assertEquals(listOf(2.0, 4.0, 4.0), counts())
+            // corrected on the wearer's phone later: still one dose, the corrected one
+            val fixed = one.copy(treatment = one.treatment.copy(amount = 3.0, modifiedAt = Instant.ofEpochSecond(NOW + 5)))
+            relay.deliver(FollowerEngine.TREATMENTS, theirs.publish(wearer, fixed, NOW + 5)!!)
+            runCurrent()
+            assertEquals(listOf(2.0, 3.0, 4.0), counts())
+        }
+
     @Test fun removedFollowerShowsRevokedAndStopsReading() =
         runTest {
             val e = engine()

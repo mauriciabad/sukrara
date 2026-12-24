@@ -137,6 +137,18 @@ class AppLinkTest {
             assertFalse(mine.fromLink)
         }
 
+    /** #392: the history from before a link to your own other phone stays, and so it is still yours after the link. */
+    @Test
+    fun `Keep it leaves what this phone logged before the link its own, still sent on`() =
+        runTest {
+            received()
+            val before = record("before", via = null, delivery = TreatmentDelivery.Local, creator = "").copy(creator = null, author = null)
+            treatments.replace(before)
+            assertTrue(link.leave(LeaveAnswers(keepSettings = true, keepHistory = true), SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)))
+            assertEquals(before, treatments.get("before"))
+            assertTrue(treatments.get("ana")!!.fromLink)
+        }
+
     @Test
     fun `Delete it and Sukrara's defaults`() =
         runTest {

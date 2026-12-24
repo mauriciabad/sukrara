@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara
 
+import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
@@ -11,10 +12,12 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.feature.sharing.asked
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.share.follower.AskedBeside
 import app.mauri.sukrara.share.follower.FollowState
+import app.mauri.sukrara.share.follower.PairingCheck
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -24,6 +27,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -38,6 +42,9 @@ class AskedFollowTest {
         AppSources(store, store.data.map { it.spec }, readings, InMemoryTreatmentsRepository(), setFence = { readings.fence = it })
     private val follow = MutableStateFlow<FollowState>(FollowState.NotFollowing)
     private var listening = 0
+
+    /** What happens at the start of the change. */
+    private var atReset = {}
 
     private fun asked() =
         AskedFollow(
@@ -55,7 +62,10 @@ class AskedFollowTest {
                 events += "taken:$tell"
                 follow.value = (follow.value as FollowState.Following).copy(beside = null)
             },
-            resetAlerts = { events += "alerts" },
+            resetAlerts = {
+                events += "alerts"
+                atReset()
+            },
             resetMonitoring = { events += "monitoring" },
             startMonitoring = { events += "start" },
             joined = { events += "joined" },
@@ -169,4 +179,62 @@ class AskedFollowTest {
             assertEquals(listOf("taken:false"), events)
             assertEquals(listOf(111), kept())
         }
+
+    @Test fun `the same person, until the source reads another one - that history never stays as theirs`() =
+        runTest {
+            val changes: List<Pair<String, suspend () -> Unit>> =
+                listOf(
+                    // LibreLinkUp or a site reads another someone now: AppGraph.anotherPersonRead, AppSources.leavePerson
+                    "another person of the account" to { sources.leavePerson(SourceKind.LibreLinkUp) },
+                    "yours meanwhile" to {
+                        sources.set(SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
+                        sources.set(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp))
+                    },
+                )
+            reading(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp))
+            for ((name, change) in changes) {
+                sources.set(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp))
+                follow.value = state(FollowStatus.Requested, another = false)
+                runCurrent()
+                change()
+                readings.upsert(listOf(Reading(t0.plusSeconds(300), 222, null, SourceId.LibreLinkUp)))
+                follow.value = state(FollowStatus.Active, another = false)
+                runCurrent()
+                assertEquals(SourceSpec.TheirSukrara, sources.stored.first())
+                assertTrue("$name: ${kept()}", kept().isEmpty())
+            }
+        }
+
+    @Test fun `expired - it goes on listening, allowed in time and heard late is allowed`() =
+        runTest {
+            reading(SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
+            follow.value = state(FollowStatus.Requested)
+            runCurrent()
+            follow.value = state(FollowStatus.Expired)
+            runCurrent()
+            assertEquals(1, listening)
+            assertTrue(events.isEmpty())
+            follow.value = state(FollowStatus.Active)
+            runCurrent()
+            assertEquals(change, events)
+        }
+
+    @Test fun `gone while the change was about to be made - the source stays`() =
+        runTest {
+            val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            atReset = { follow.value = FollowState.NotFollowing }
+            reading(llu)
+            follow.value = state(FollowStatus.Active)
+            runCurrent()
+            assertEquals(llu, sources.stored.first())
+            assertEquals(listOf(111), kept())
+        }
+
+    @Test fun `their code came nearby - it is this person who is waited for`() {
+        val compare = state(FollowStatus.Requested).copy(pairing = PairingCheck("123456", confirmed = false))
+        assertNotEquals(Link.Answer.None, compare.asked!!.answer)
+        // no code yet, or compared already: the other person's turn
+        assertEquals(Link.Answer.None, compare.copy(pairing = PairingCheck(null, false)).asked!!.answer)
+        assertEquals(Link.Answer.None, compare.copy(pairing = PairingCheck("123456", true)).asked!!.answer)
+    }
 }

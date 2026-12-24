@@ -256,7 +256,11 @@ class SetupViewModelTest {
 
             override suspend fun lookUp(link: String): InviteLookup {
                 lookups += link
-                return if (link == LINK) InviteLookup.Found(INVITE) else InviteLookup.Failed(JoinResult.InvalidLink)
+                return when (link) {
+                    LINK -> InviteLookup.Found(INVITE)
+                    BEN -> InviteLookup.Found(BENS)
+                    else -> InviteLookup.Failed(JoinResult.InvalidLink)
+                }
             }
 
             override suspend fun join(
@@ -612,6 +616,63 @@ class SetupViewModelTest {
             assertEquals(listOf("cancel"), events)
             assertEquals(site, roles.role.value)
         }
+
+    /** #392: *Same person* was said of whoever sent the first link. */
+    @Test
+    fun `a new link after a request that ended - the answer holds for the same person's link only`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)
+            roles.held = HistoryLoss(4 * 1440, 12, Instant.parse("2026-10-03T08:00:00Z"), Instant.parse("2026-11-10T07:00:00Z"))
+            follower.state.value = expired()
+            val vm = vm(startAt = SetupStep.Join)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Join }
+
+            suspend fun follow(link: String) {
+                vm.lookUp(link)
+                vm.ui.first { it?.join is JoinUi.Confirm }
+                vm.join("Bea")
+            }
+            // Ben's: nothing goes out before it is said whose the history is
+            follow(BEN)
+            testScheduler.advanceUntilIdle()
+            assertNull("asked again first", joinedAs)
+            vm.cancelInvite()
+            // Ana's own new link: said already
+            follow(LINK)
+            vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }
+            assertEquals(false, (follower.state.value as FollowState.Following).beside!!.another)
+        }
+
+    /** #392: looking at a waiting request from the picker, then asking again there, forgot *Same person*: the history went. */
+    @Test
+    fun `a request seen from the picker keeps what was said of it`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)
+            follower.state.value = expired().copy(status = FollowStatus.Requested)
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.reviewSource(SourceSpec.TheirSukrara)
+            vm.ui.first { it?.step == SetupStep.Join }
+            follower.state.value = expired()
+            vm.lookUp(LINK)
+            vm.ui.first { it?.join is JoinUi.Confirm }
+            vm.join("Bea")
+            vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }
+            assertEquals(false, (follower.state.value as FollowState.Following).beside!!.another)
+        }
+
+    private fun expired() =
+        FollowState.Following(
+            FollowStatus.Expired,
+            Profile("Ana", null),
+            "0420",
+            false,
+            null,
+            emptyMap(),
+            beside = AskedBeside("theirs", another = false),
+        )
 
     @Test
     fun `with nothing that reads, another Sukrara is the source at once as before`() =
@@ -1504,3 +1565,7 @@ class SetupViewModelTest {
 
 private const val LINK = "https://sukrara.mauri.app/join#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 private val INVITE = Invite(PublicKeyHex("ab".repeat(32)), "t".repeat(22), Long.MAX_VALUE, emptyList(), Profile("Ana", null))
+
+/** Another person's invite. */
+private const val BEN = "https://sukrara.mauri.app/join#BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+private val BENS = Invite(PublicKeyHex("cd".repeat(32)), "u".repeat(22), Long.MAX_VALUE, emptyList(), Profile("Ben", null))
