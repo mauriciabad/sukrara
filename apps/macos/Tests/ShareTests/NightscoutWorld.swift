@@ -117,6 +117,15 @@ struct NightscoutWorld: Sendable {
         try await round { await source.retry() }
     }
 
+    /// This Mac's clock jumps by `seconds` (back with a negative number); the sites' own stay right.
+    func jump(_ seconds: TimeInterval) {
+        clock.set(forward: seconds)
+        for site in old === new ? [old] : [old, new] {
+            let right = site.clock.withLock { $0 }
+            site.clock.withLock { $0 = { right() - seconds } }
+        }
+    }
+
     /// Each of `sites` gets a reading of now, a document of its own.
     func measure(_ sites: [Site]) {
         for site in sites {

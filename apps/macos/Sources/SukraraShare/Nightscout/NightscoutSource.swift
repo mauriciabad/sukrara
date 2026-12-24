@@ -704,7 +704,7 @@ public actor NightscoutSource: NightscoutSourcing {
         // the log as it is now, with no wait from here to its save: an entry written here while this round asked the site is
         // never overwritten by an older copy
         var s = log(for: config)
-        if s.moved == true { s.arrive(site, window: window, at: ms) }
+        s.arrive(site, window: window, at: ms)
         var plan = s.plan(site, window: window)
         if docs.count >= NightscoutApi.treatmentsCount, let oldest = docs.compactMap(NightscoutPump.time).min() {
             plan.delete.removeAll { s.ledger.pulled.contains($0) && (s.entries[$0]?.t ?? .min) <= oldest }

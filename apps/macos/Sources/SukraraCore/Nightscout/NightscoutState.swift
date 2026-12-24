@@ -25,6 +25,9 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     public var moved: Bool?
     /// Entries of the address before that the site doesn't have: they stay here, neither sent nor deleted.
     public var kept: Set<String>?
+    /// Entries from before the day that the new address's first answer spoke for (this Mac's clock can have been ahead): a later
+    /// answer says what that address has of them (`arrive`).
+    public var unsettled: Set<String>?
     /// The document (`_id`) of each entry of the last day, by the address that showed it (`saw`): how one tells a copy.
     public var documents: [String: [String: String]]?
     /// Who deleted each entry of the last day: the person here, which goes to every address, or a site, which counts there only.
@@ -70,6 +73,9 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     /// The first read (`site`, its documents) of the address the person's site moved to, at `ms`. It may be the same database,
     /// a copy of it (whole or in part, older, still being made), a new site, or by mistake another person's.
     ///
+    /// A read speaks for every entry from its `window`'s start on, later ones too (it has no end), and for any other that it
+    /// shows. Each entry is settled once, by the first read that speaks for it (`unsettled`).
+    ///
     /// What the person did on this Mac goes there. What someone did on a site counts on that site. A dose is taken for deleted
     /// there only when that is certain (`deletedThere`): in doubt it stays, since one too many can be seen and deleted, and one
     /// missing can't.
@@ -80,13 +86,21 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     /// - One the person deleted here is deleted there, whether or not the read shows it: only when it is known that they did
     ///   (`deletedHere`).
     public mutating func arrive(_ site: [[String: Any]], window: ClosedRange<Int64>, at ms: Int64) {
+        let waiting = moved == true ? Set(entries.keys) : unsettled ?? []
         moved = nil
+        unsettled = nil
+        guard !waiting.isEmpty else { return }
         let others = ledger.pulled.union(kept ?? [])
         let having = Set(site.compactMap { $0["_id"] as? String })
         // what it has a document of, also one that says it's deleted or that no longer stands for it
         let named = Set(site.flatMap(NightscoutTreatments.names))
         let read = NightscoutTreatments.read(site, own: Set(entries.keys).subtracting(others), device: device)
-        for t in entries.values where window.contains(t.t) || read.own[t.id] != nil {
+        var later = Set<String>()
+        for t in entries.values where waiting.contains(t.id) {
+            guard t.t >= window.lowerBound || named.contains(t.id) else {
+                if t.t >= window.lowerBound - Self.clockAhead { later.insert(t.id) }
+                continue
+            }
             let missing = !named.contains(t.id) && !deletedThere(t, having: having)
             if others.contains(t.id) {
                 ledger.pulled.remove(t.id)
@@ -105,7 +119,12 @@ public struct NightscoutState: Codable, Equatable, Sendable {
                 entries[t.id]?.u = ms
             }
         }
+        if !later.isEmpty { unsettled = later }
     }
+
+    /// How far ahead this Mac's clock may be at the first answer (s): an older entry isn't waited for, no right clock has it in
+    /// its day again.
+    static let clockAhead: Int64 = 31 * 86_400
 
     /// Whether `t`, which the address now read lacks, was there and someone deleted it: it is a gap. The address has (`having`,
     /// its documents) one of this Mac's entries made before it and one made after it, each still the same document as at an
@@ -148,7 +167,7 @@ public struct NightscoutState: Codable, Equatable, Sendable {
 
     /// The site's documents as this round read them: which one each entry has there. One that the site had and lacks now counts
     /// as had only while it is deleted here: kept or sent again, it isn't deleted there, and must not look so at a later return.
-    /// What is remembered of an entry goes when it is a day old and hasn't changed for a day.
+    /// What is remembered of an entry goes when it is a day old and hasn't changed for a day, and is settled (`unsettled`).
     public mutating func saw(_ site: [[String: Any]], window: ClosedRange<Int64>) {
         var has = (documents?[self.site] ?? [:]).filter { entries[$0.key]?.del == true }
         for doc in site {
@@ -160,6 +179,7 @@ public struct NightscoutState: Codable, Equatable, Sendable {
             }
         }
         let recent = Set(entries.values.filter { max($0.t, $0.u / 1000) >= window.lowerBound }.map(\.id))
+            .union(unsettled ?? [])
         documents = (documents ?? [:]).merging([self.site: has]) { $1 }.mapValues {
             $0.filter { recent.contains($0.key) }
         }
@@ -228,6 +248,7 @@ public struct NightscoutState: Codable, Equatable, Sendable {
         past = (past ?? [:]).merging(there.past ?? [:]) { $0 + $1 }
         ledger.pulled.formUnion(there.ledger.pulled)
         if let more = there.kept { kept = (kept ?? []).union(more) }
+        if let more = there.unsettled { unsettled = (unsettled ?? []).union(more) }
         // two logs of one site: what one log sent, the other took back as the site's. One entry, this Mac's own.
         for own in entries.keys where !ledger.pulled.contains(own) && kept?.contains(own) != true {
             for field in NightscoutTreatments.fields {
@@ -263,12 +284,14 @@ public struct NightscoutState: Codable, Equatable, Sendable {
     }
 
     /// This Mac's entries the site should have as they are and `site` doesn't show: deleted there, or given a time outside
-    /// the read. `NightscoutSource` asks for each by its identifier, so that only a deleted one is deleted here.
+    /// the read. `NightscoutSource` asks for each by its identifier, so that only a deleted one is deleted here. One dated ahead
+    /// of the day is asked for too while it is still to be settled (`arrive`).
     public func unseen(in site: [[String: Any]], window: ClosedRange<Int64>) -> [String] {
         let there = Set(site.compactMap { $0["identifier"] as? String })
         return entries.values.filter { t in
-            window.contains(t.t) && !t.del && !there.contains(t.id) && !ledger.pulled.contains(t.id)
-                && kept?.contains(t.id) != true && (ledger.pushed[t.id] ?? .min) >= t.u
+            let settles = moved == true || unsettled?.contains(t.id) == true
+            let asked = window.contains(t.t) || (settles && t.t > window.upperBound)
+            return asked && !t.del && isOwn(t.id) && !there.contains(t.id) && (ledger.pushed[t.id] ?? .min) >= t.u
         }.map(\.id).sorted()
     }
 
