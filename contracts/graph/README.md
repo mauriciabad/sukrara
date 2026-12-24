@@ -263,8 +263,7 @@ the shape's face and the slots at each age; `FreshnessFixtureTest.pump` and the 
 
 The mini graph's rules, in shares of its box whatever its size (Android `MiniGraph`, on the song's cover; the Mac's
 `Spark`, in the menu bar; Sukrara Aura's own check is `../watchface/aura`, SPEC.md §6.5). Run by `MiniGraphTest`
-(Android); the Mac's `SparklineTests` still checks its own numbers and has to read this file. x 0 = the oldest age shown,
-1 = now; y 0 = the box's top, 1 = its bottom.
+(Android) and `SparklineTests` (Mac). x 0 = the oldest age shown, 1 = now; y 0 = the box's top, 1 = its bottom.
 
 `box`: the glucose its height holds (`span`, mg/dL: a slope always means the same speed), the oldest age (`maxAge`, min),
 the series' `step` and how far a reading may be from it (`tolerance`, min), and the `band` past each edge that what runs
