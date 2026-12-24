@@ -1926,10 +1926,12 @@
     <string name="st_car_get">Open Google Play</string>
     <string name="st_car_on">Glucose in the car</string>
     <string name="st_car_on_what">On the cover of what plays, while Android Auto is connected</string>
+    <!-- the switch is on, the access below isn't given (yet, or any more) -->
+    <string name="st_car_on_waits">On. Shows once you allow Notification access</string>
     <string name="st_car_access">Notification access</string>
     <string name="st_car_access_what">To see what plays and pass its buttons on. No notification is read</string>
     <string name="st_car_access_on">Allowed</string>
-    <string name="st_car_access_off">Off: no glucose on your music\'s cover</string>
+    <string name="st_car_access_off">Off</string>
     <string name="st_car_access_refused">Off: Android refuses it the first time for apps installed from a file. Tap Close there and come back</string>
     <string name="st_car_access_blocked">Android blocks it for apps installed from a file: in App info, ⋮ › Allow restricted settings first</string>
     <!-- the question before Android's page; the second one only for an app installed from a file -->
@@ -1977,6 +1979,7 @@
     <string name="st_car_no_music">Without music</string>
     <string name="st_car_own">Sukrara\'s card</string>
     <string name="st_car_own_what">The same picture on a card of its own when no music app is open</string>
+    <string name="st_car_own_cost">After an alert in the car, play on your headphones may do nothing until you open your music app</string>
     <string name="st_car_wheel">Behind the wheel</string>
     <string name="st_car_wheel_what">Your glucose also on the screen by the speed, if your car shows the cover there</string>
     <string name="st_car_wheel_needs">Needs a test in your parked car, not ready yet</string>

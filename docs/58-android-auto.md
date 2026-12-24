@@ -179,7 +179,7 @@ Android Auto*, and still opens.
 | · whole | *Whole cover* · Larger, for a car that shows the cover square and whole | *Portada entera* · Más grande, si tu coche muestra la portada cuadrada y entera | | |
 | Labels | **Axis labels** · Your range and how long ago | **Etiquetas de los ejes** · Tu rango y hace cuánto | off | Other looks: *Only on Mini graph* · *Solo en Minigráfica*. Then *Needs Whole cover*. *Graph*, whole: *Graph always has them* · *Gráfica siempre las tiene* |
 | Metrics | **Metrics shown** (`st_shown`): Same as the app, None, Only 1, Up to 2 | Its existing words | same as the app, two at most | Corner: *No room in the corner* · *No cabe en la esquina* |
-| Without music | **Sukrara's card** · The same picture on a card of its own when no music app is open | **Tarjeta de Sukrara** · La misma imagen en una tarjeta propia cuando no hay ninguna app de música abierta | on | |
+| Without music | **Sukrara's card** · The same picture on a card of its own when no music app is open | **Tarjeta de Sukrara** · La misma imagen en una tarjeta propia cuando no hay ninguna app de música abierta. Then its cost, in both: "After an alert in the car, play on your headphones may do nothing until you open your music app" | off | |
 | Behind the wheel | **Behind the wheel** · Your glucose also on the screen by the speed, if your car shows the cover there | **Detrás del volante** · Tu glucosa también en la pantalla junto a la velocidad, si tu coche muestra ahí la portada | | *Needs a test in your parked car, not ready yet* · *Necesita una prueba con el coche aparcado, aún no está lista* |
 | See also | *Metrics*, *Graph*; and *Metrics shown* leads here | | | |
 | Footer | To browse or search, open your music app from the car's app list. | Para explorar o buscar, abre tu app de música desde la lista de apps del coche. | | |
@@ -189,8 +189,10 @@ Android Auto*, and still opens.
   connected. Sukrara doesn't store what plays or send it over the internet.", then what Android calls it: "Android calls it
   “MiniMed Mobile, Omnipod 5 and music in the car”." · *Continue* / *Not now*. In Spanish: "Android solo deja que Sukrara vea
   qué suena con este acceso. Lo usa para el título, la portada y los botones, con el coche conectado. Sukrara no guarda lo
-  que suena ni lo envía por internet." · *Continuar* / *Ahora no*. With *Not now* the switch stays on, *Sukrara's card*
-  works, and the row says what is missing.
+  que suena ni lo envía por internet." · *Continuar* / *Ahora no*. With *Not now* the switch
+  stays off: without the access nothing shows in the car, and a switch that says *on* would lie. *Continue* turns it on. Back
+  without the access, or with it taken away later, the switch says "On. Shows once you allow Notification access" and the row
+  *Off* in the error colour; the choices below still work.
 - **From a file**, Android refuses the access once and only then App info offers *Allow restricted settings*
   ([docs/51](51-minimed-source.md), measured), so App info can't come first. The dialog and the row say that it will be
   refused; back from there the row leads to App info, and back from App info the access page opens by itself.
@@ -220,7 +222,7 @@ car):
 | `car.size` | enum | `any`, `whole` | `any` |
 | `car.axisLabels` | bool | | false |
 | `car.metrics` | enum | `same`, `0`, `1`, `2` | `same` |
-| `car.ownCard` | bool | | true |
+| `car.ownCard` | bool | | false: after Sukrara's own alarm Android may send the headphones' play button to it instead of the music app |
 
 `only`: "Android Auto is Android's; on a Mac there is no car". Not settings (state file `car`): that a car was connected
 once, and the parked checks by car.
@@ -232,7 +234,7 @@ For docs/FEATURES.md, with the engine and the page:
 | State | Where it is seen | How it changes or ends |
 |---|---|---|
 | Off | The page, its switch | The switch |
-| On, no access | The access row, marked; in the car only *Sukrara's card* | The row; the switch |
+| On, no access | The switch's line and the access row, marked; nothing in the car | The row; the switch |
 | On, blocked by Android (file install) | The same row says each step | The row, App info, the row |
 | A look that waits for *Whole cover* | A notice under the size; the preview | *Use Whole cover*; another look |
 | On, no car | The page and its preview | Connect; the switch |
