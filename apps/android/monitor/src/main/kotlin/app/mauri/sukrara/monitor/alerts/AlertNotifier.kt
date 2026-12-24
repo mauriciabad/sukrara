@@ -28,7 +28,6 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.NavTargets
-import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.designsystem.alerts.AlertWords
@@ -218,35 +217,10 @@ class AlertNotifier(
                 when (runCatching(followUpdate).getOrNull()) {
                     LinkUpdate.ThisApp -> NoDataWhy.UpdateThisApp
                     LinkUpdate.Wearer -> NoDataWhy.UpdateWearer
-                    null -> runCatching(followLink).getOrNull()?.let { wearerWhy(it, Instant.ofEpochSecond(now)) }
+                    null -> runCatching(followLink).getOrNull()?.let { NoDataWhy.of(it, Instant.ofEpochSecond(now)) }
                 }
             }
         }
-
-    /**
-     * A follower's no data, by which side is quiet (#265, contracts/sources/status.json): their phone isn't heard, or it
-     * is and its source brings nothing (LibreView's maintenance as such); null while following hasn't started or the
-     * source says it is fine (the readings aren't reaching this phone: no side to name).
-     */
-    private fun wearerWhy(
-        link: LinkState,
-        now: Instant,
-    ): NoDataWhy? {
-        if (!link.active) return null
-        if (!link.connected(now)) return NoDataWhy.WearerPhone
-        val source = link.source?.takeUnless { it.fine } ?: return null
-        if (source.st == "maintenance") return NoDataWhy.Maintenance
-        return when (source.kind) {
-            SourceKind.Sensor -> NoDataWhy.WearerSensor
-            SourceKind.PhoneApp -> NoDataWhy.WearerPhoneApp
-            SourceKind.Nightscout -> NoDataWhy.WearerNightscout
-            SourceKind.LibreLinkUp -> NoDataWhy.WearerLibreLinkUp
-            SourceKind.DexcomApp -> NoDataWhy.WearerDexcomApp
-            SourceKind.DexcomShare -> NoDataWhy.WearerDexcomShare
-            SourceKind.MiniMed -> NoDataWhy.WearerMiniMed
-            else -> NoDataWhy.WearerPhone
-        }
-    }
 
     /** LibreView's maintenance on the followed person's phone, its end when known (#265). */
     private fun wearerMaintenance(now: Long): Instant? =

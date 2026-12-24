@@ -3,15 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.LinkedBlockingQueue
@@ -19,10 +13,14 @@ import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /**
- * One JSON object a line, both ways: `{"m":"state",…}`. Written by a thread of its own, so a window that stops reading never
- * holds up the rules; one that doesn't read [MOST] messages is as good as dead: this process ends, and is started again.
+ * One message a line, both ways. Written by a thread of its own, so a window that stops reading never holds up the rules; one that
+ * doesn't read [MOST] messages is as good as dead: this process ends, and is started again.
  */
-class Pipe(input: InputStream, private val output: OutputStream, private val stuck: () -> Unit = { exitProcess(STUCK) }) {
+class Pipe(
+    input: InputStream,
+    private val output: OutputStream,
+    private val stuck: () -> Unit = { exitProcess(STUCK) },
+) {
     private val lines = input.bufferedReader()
     private val waiting = LinkedBlockingQueue<ByteArray>(MOST)
 
@@ -38,36 +36,36 @@ class Pipe(input: InputStream, private val output: OutputStream, private val stu
         }
     }
 
-    fun send(message: String, vararg fields: Pair<String, Any?>) = send(message, fields.toMap())
-
-    fun send(message: String, fields: Map<String, Any?>) {
-        val line = buildJsonObject {
-            put("m", JsonPrimitive(message))
-            fields.forEach { (k, v) -> put(k, v.json()) }
-        }.toString().toByteArray()
-        if (!waiting.offer(line + '\n'.code.toByte())) stuck()
+    fun send(message: ToWindow) {
+        val line = Wire.encodeToString(ToWindow.serializer(), message).encodeToByteArray() + '\n'.code.toByte()
+        if (!waiting.offer(line)) stuck()
     }
 
-    /** The next message, null = the other side is gone. */
-    fun next(): JsonObject? = lines.readLine()?.let { Json.parseToJsonElement(it).jsonObject }
+    /** Waits, [ms] at most, until everything sent is out: before this process ends. */
+    fun flush(ms: Long) {
+        val end = System.nanoTime() + ms * 1_000_000
+        while (waiting.isNotEmpty() && System.nanoTime() < end) Thread.sleep(5)
+        Thread.sleep(20)
+    }
 
-    private fun Any?.json(): JsonElement =
-        when (this) {
-            null -> JsonNull
-            is JsonElement -> this
-            is Number -> JsonPrimitive(this)
-            is Boolean -> JsonPrimitive(this)
-            is Map<*, *> -> JsonObject(entries.associate { it.key.toString() to it.value.json() })
-            is Iterable<*> -> kotlinx.serialization.json.JsonArray(map { it.json() })
-            else -> JsonPrimitive(toString())
+    /** The next message, null = the other side is gone. One that isn't understood (half a line, another version) is refused. */
+    fun next(): ToLogic? {
+        while (true) {
+            val line = lines.readLine() ?: return null
+            runCatching { Wire.decodeFromString(ToLogic.serializer(), line) }.onSuccess { return it }
+            refuse(line)
         }
+    }
+
+    /** Never the line in the log: it may hold a password. */
+    private fun refuse(line: String) {
+        val o = runCatching { Wire.parseToJsonElement(line) as? JsonObject }.getOrNull()
+        System.err.println("a message not understood: ${(o?.get("m") as? JsonPrimitive)?.content?.take(20)}")
+        (o?.get("q") as? JsonPrimitive)?.intOrNull?.let { send(Failed(it, "unknown")) }
+    }
 
     private companion object {
         const val MOST = 1_000
         const val STUCK = 76
     }
 }
-
-fun JsonObject.text(k: String) = get(k)?.jsonPrimitive?.contentOrNull
-
-fun JsonObject.need(k: String) = requireNotNull(text(k)) { "$k is missing" }
