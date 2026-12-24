@@ -56,6 +56,7 @@ class AlertWakeTimelinesTest {
                 }
             }
         private var runtime = rig.runtime(presenter = shade)
+        private var offset = 0L
 
         init {
             runBlocking {
@@ -64,14 +65,28 @@ class AlertWakeTimelinesTest {
             }
         }
 
-        private fun at(t: Long, elapsed: Long) {
+        /** The time goes on, with the alarm on its time: before [elapsed], or at it too. */
+        private suspend fun at(t: Long, elapsed: Long, too: Boolean = false) {
+            val offset = clock.now().epochSecond - (rig.elapsed ?: t0)
+            while (true) {
+                val due = rig.alarm.at?.minus(offset)?.takeIf { if (too) it <= elapsed else it < elapsed } ?: break
+                rig.elapsed = maxOf(due, rig.elapsed ?: t0)
+                clock.instant = Instant.ofEpochSecond(rig.elapsed!! + offset)
+                rig.alarm.at = null
+                runtime.tick()
+            }
             clock.instant = Instant.ofEpochSecond(t)
             rig.elapsed = elapsed
         }
 
+        fun ends(s: Long) = runBlocking { (t0 + s).let { at(it + clock.now().epochSecond - (rig.elapsed ?: t0), it, too = true) } }
+
         override fun handle(input: AlertInput, t: Long, elapsed: Long): List<AlertEffect> =
             runBlocking {
                 at(t, elapsed)
+                // its own timer is the alarm
+                if (input is AlertInput.Tick && t - elapsed == offset) return@runBlocking emptyList()
+                offset = t - elapsed
                 if (input is AlertInput.Settings) rig.store.setSettings(input.settings)
                 if (input is AlertInput.Treatments) rig.treatments.value = treatmentsOf(input.doses)
                 runtime.process(input)
@@ -118,6 +133,7 @@ class AlertWakeTimelinesTest {
             private set
         var crashes = 0
             private set
+        val two get() = chaos?.two == true
         private val phone =
             WakePhone(
                 t0,
@@ -214,6 +230,7 @@ class AlertWakeTimelinesTest {
                     lateinit var asleep: Asleep
                     AlertScenarios.run(sc) { s, t0 -> Awake(s, t0).also { awake = it } }
                     AlertScenarios.run(sc) { s, t0 -> Asleep(s, t0).also { asleep = it } }
+                    awake.ends((sc.end + 1) * 60L - 1)
                     asleep.ends((sc.end + 1) * 60L)
                     val a = awake.rang.sortedBy { "${it.s} ${it.what}" }
                     val b = asleep.rang().sortedBy { "${it.s} ${it.what}" }

@@ -129,6 +129,8 @@ internal class FollowerPhone(
     /** What went wrong inside the phone (its own work never ends by it, so a test has to ask). */
     val faults = mutableListOf<String>()
 
+    var trace: MutableList<String>? = null
+
     /** [Life.LOOKS]: the system, and what outlives the looks. */
     val iPhone = WakePhone(t0, { scheduler.currentTime })
     private val looks = AlertWakes(iPhone, iPhone)
@@ -163,7 +165,10 @@ internal class FollowerPhone(
                 store,
                 treatments,
                 shade,
-                { alarmAt = it },
+                {
+                    alarmAt = it
+                    trace?.add("${now - t0} alarm ${it?.minus(t0)}")
+                },
                 { error("a follower never publishes") },
                 {
                     hub.setAlerts(it)
@@ -292,10 +297,18 @@ internal class FollowerPhone(
             }
             check(again++ < 5) { "the alarm asks for a time that is over, again and again" }
             alarmAt = null
-            if (life == Life.ALARM_ONLY) process = Process()
+            trace?.add("${now - t0} tick")
+            if (life == Life.ALARM_ONLY) again()
             process.does { process.runtime.tick() }
             die()
         }
+    }
+
+    /** A new process, the last one gone for good. */
+    private fun again(): Process {
+        process.scope.cancel()
+        scheduler.runCurrent()
+        return Process().also { process = it }
     }
 
     /** The process's end after what just happened. */
@@ -309,8 +322,8 @@ internal class FollowerPhone(
 
     private fun input(t: Long, block: () -> Unit) {
         until(t)
-        if (life == Life.ALARM_ONLY || life == Life.LOOKS) process = Process().also { it.serve() }
-        if (life == Life.PUSHES) process = Process()
+        if (life == Life.ALARM_ONLY || life == Life.LOOKS) again().serve()
+        if (life == Life.PUSHES) again()
         block()
         scheduler.runCurrent()
         die()
@@ -449,6 +462,7 @@ internal class FollowerPhone(
     }
 
     private fun note(what: String) {
+        trace?.add("${now - t0} $what")
         said += now to what
     }
 

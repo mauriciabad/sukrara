@@ -89,7 +89,8 @@ internal class WakePhone(
     override suspend fun ring(ring: Ring): Boolean {
         between("ring")
         settle(before = true)
-        if (refuses) return false
+        // the system is asked for this very time: one that is over never rings
+        if (refuses || now().t - ring.at > LATE_S) return false
         hear(ring, nowMs() / 1000, planned = false)
         return true
     }
@@ -111,8 +112,15 @@ internal class WakePhone(
         check(rings == rings.sortedBy { it.at }) { "a plan in order" }
         val kept = plan.associateBy { it.ring.id }
         val taken = rings.take(takes)
-        plan = taken.map { r -> kept[r.id]?.let { Pending(r, it.atMs) } ?: Pending(r, nowMs() / 1000 * 1000 + (r.at - now.t) * 1000) }
+        plan =
+            taken
+                .map { r -> kept[r.id]?.let { Pending(r, it.atMs) } ?: Pending(r, nowMs() / 1000 * 1000 + (r.at - now.t) * 1000) }
+                .filter { nowMs() - it.atMs <= LATE_S * 1000 }
         return taken.size
+    }
+
+    private companion object {
+        const val LATE_S = 5L
     }
 
     override suspend fun all(): List<Pair<Long, String>> {

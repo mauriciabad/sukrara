@@ -481,6 +481,9 @@ private class Look(
     /** From the saved clock to the device's as it is: a jump is measured, as in an app that never ended. */
     private fun arrive() {
         elapsed = now.elapsed.takeIf { sameStart() }
+        // set back meanwhile: the last reading keeps its age, as in the runtime
+        val back = (if (sameStart()) clockNow() else from.t) - now.t
+        if (back > Rules.CLOCK_BACK_TOLERANCE_S) feed = feed?.let { f -> f.copy(latest = f.latest?.shiftedBack(back)) }
         wall = now.t
         zone = ZoneId.of(now.zone)
     }

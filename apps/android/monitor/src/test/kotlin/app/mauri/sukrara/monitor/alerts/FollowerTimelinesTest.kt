@@ -66,6 +66,22 @@ class FollowerTimelinesTest {
         assertEquals("$name: faults", emptyList<String>(), all.filter { (_, t) -> t.phone.faults.isNotEmpty() }.map { it.first })
     }
 
+    @Test fun trace() {
+        val all = AlertScenarios.load()
+        for ((title, life) in listOf(
+            "No data after 20 min without a reading, every 60" to Life.STAYS,
+            "The alert goes when the reading gets old, then no data" to Life.STAYS,
+            "A mute covers very low too" to Life.RESTARTS,
+        )) {
+            val sc = all.first { it.title.startsWith(title) }
+            val lines = mutableListOf<String>()
+            AlertScenarios.run(sc.copy(mirror = true, own = true, ended = true, shows = true), { s, t0 ->
+                Told(FollowerPhone(false, s, t0, life).also { it.trace = lines }, t0)
+            })
+            println("FOLLOWER TRACE $title $life: " + lines.take(60).joinToString(" | "))
+        }
+    }
+
     @Test fun theirSettings() = compare(mirror = true, Life.STAYS)
 
     @Test fun ownRules() = compare(mirror = false, Life.STAYS)

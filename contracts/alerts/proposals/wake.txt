@@ -215,13 +215,13 @@ mirror own
 6 push 64
 end 15
 
-scenario It ended before No data's new time was with the system: No data still rings
+scenario It ended before No data's new time was with the system: No data still rings, once by the old plan and at its time
 mirror
 0 push 120
 10 crash plan, push 118
 20 => No glucose data
 25 open
-27 => No glucose data
+30 => No glucose data
 end 40
 
 scenario Suspended for hours in the middle of a look: what it was about to ring is old by then, and the newest plan stays

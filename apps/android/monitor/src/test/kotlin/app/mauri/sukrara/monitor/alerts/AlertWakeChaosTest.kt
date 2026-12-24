@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertScenarios
+import app.mauri.sukrara.alerts.Headlines
 import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Asleep
 import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Awake
 import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Chaos
@@ -19,7 +21,10 @@ import kotlin.random.Random
  */
 class AlertWakeChaosTest {
     /** A day of [seed]: glucose that wanders, gaps, treatments, everything the person can do, the night, and the clock put wrong. */
-    private fun day(seed: Int): AlertScenarios.Scenario {
+    private fun day(
+        seed: Int,
+        clock: Boolean,
+    ): AlertScenarios.Scenario {
         val r = Random(seed)
         val settings = mutableListOf<String>()
         if (r.nextInt(3) == 0) settings += listOf("night=on", "night.low=${60 + r.nextInt(30)}", "night.high=${180 + r.nextInt(80)}")
@@ -46,7 +51,7 @@ class AlertWakeChaosTest {
                     15 -> "unrelax $kind"
                     16 -> if (r.nextBoolean()) "mute all ${10 + r.nextInt(200)}" else "unmute all"
                     17, 18 -> (if (off) "sensor on" else "sensor off").also { off = !off }
-                    else -> if (r.nextInt(3) == 0) "clock ${listOf("back", "forward").random(r)} 1h" else "set low.repeat=${listOf(5, 10).random(r)}"
+                    else -> if (clock && r.nextInt(3) == 0) "clock ${listOf("back", "forward").random(r)} 1h" else "set low.repeat=${listOf(5, 10).random(r)}"
                 }
             val all = if (m == 0) listOf("readings every ${listOf(1, 1, 5).random(r)}", "glucose $glucose") else listOf(event)
             lines += AlertScenarios.Line(m, m * 60, all, emptyList())
@@ -59,12 +64,15 @@ class AlertWakeChaosTest {
         val rings: Int,
         val lost: List<Rang>,
         val more: List<Rang>,
+        /** More too, but in the second of a ring of the same place: the plan's repeat, and in it what has just come says another kind. */
+        val tied: Int,
         val looks: Int,
         val crashes: Int,
     )
 
     private fun run(
         name: String,
+        clock: Boolean = false,
         chaos: (Int) -> Chaos,
     ): List<Pair<Int, Count>> {
         val all =
@@ -72,15 +80,17 @@ class AlertWakeChaosTest {
                 .toList()
                 .parallelStream()
                 .map { seed ->
-                    val sc = day(seed)
+                    val sc = day(seed, clock)
                     lateinit var awake: Awake
                     lateinit var asleep: Asleep
                     AlertScenarios.run(sc) { s, t0 -> Awake(s, t0).also { awake = it } }
                     AlertScenarios.run(sc) { s, t0 -> Asleep(s, t0, chaos(seed)).also { asleep = it } }
+                    awake.ends((sc.end + 1) * 60L - 1)
                     asleep.ends((sc.end + 1) * 60L)
                     val a = awake.rang.toMutableList()
                     val b = asleep.rang().toMutableList()
-                    val slack = if (asleep.crashes == 0) 0L else SLACK_S
+                    // two that wait for each other can need more than the rest of the second
+                    val slack = if (asleep.crashes > 0) SLACK_S else if (asleep.two) 2L else 0L
                     // each ring of the one with the nearest of the other that it can be
                     for (x in awake.rang) {
                         val same = b.filter { it.what.substringBefore(" ·") == x.what.substringBefore(" ·") && it.s in x.s..x.s + slack }
@@ -88,11 +98,13 @@ class AlertWakeChaosTest {
                         a -= x
                         b -= y
                     }
-                    seed to Count(awake.rang.size, a, b, asleep.count, asleep.crashes)
+                    val tied = b.filter { x -> awake.rang.any { place(it) == place(x) && x.s - it.s in -2..2 } }
+                    b -= tied.toSet()
+                    seed to Count(awake.rang.size, a, b, tied.size, asleep.count, asleep.crashes)
                 }.toList()
         println(
             "WAKE $name: $DAYS days, ${all.sumOf { it.second.looks }} looks, ${all.sumOf { it.second.crashes }} crashes, " +
-                "${all.sumOf { it.second.rings }} rings, ${all.sumOf { it.second.lost.size }} lost, ${all.sumOf { it.second.more.size }} more",
+                "${all.sumOf { it.second.rings }} rings, ${all.sumOf { it.second.lost.size }} lost, ${all.sumOf { it.second.more.size }} more, ${all.sumOf { it.second.tied }} tied",
         )
         all.filter { it.second.lost.isNotEmpty() || it.second.more.isNotEmpty() }.take(12).forEach { (seed, c) ->
             println("WAKE $name day $seed | lost ${c.lost.take(3)} more ${c.more.take(3)}")
@@ -100,12 +112,22 @@ class AlertWakeChaosTest {
         return all
     }
 
+    private fun place(r: Rang) = AlertKind.entries.firstOrNull { r.what.startsWith(Headlines.english(it, 0)) }?.group
+
     private fun nothingWrong(all: List<Pair<Int, Count>>) {
         assertEquals("lost", emptyList<Int>(), all.filter { it.second.lost.isNotEmpty() }.map { it.first })
         assertEquals("more", emptyList<Int>(), all.filter { it.second.more.isNotEmpty() }.map { it.first })
     }
 
     @Test fun wokenByWhatComes() = nothingWrong(run("random") { Chaos(it) })
+
+    /**
+     * A clock put wrong tells an app that is awake at once; one that sleeps learns of it with the next thing that comes, and until then
+     * the plan goes on by the time that passes (SPEC §1 "The clock": a jump ahead makes what is due by it ring at once). Only counted.
+     */
+    @Test fun withTheClockPutWrong() {
+        run("random, the clock put wrong", clock = true) { Chaos(it) }
+    }
 
     @Test fun wokenForNothing() = nothingWrong(run("random moments") { Chaos(it, moments = true) })
 

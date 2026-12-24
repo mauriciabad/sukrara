@@ -29,7 +29,10 @@ interface WakeDevice {
 
     suspend fun pause(ms: Long)
 
-    /** One whose [Ring.id] has rung already, by the plan of a second ago, isn't rung again. false: the system refused it, so nobody hears it. */
+    /**
+     * Rings [ring] at its [Ring.at], which is now. One whose [Ring.id] has rung already, by the plan of a second ago, isn't rung again.
+     * false: nobody hears it, because the system refused it or its time is over (this process was suspended on the way).
+     */
     suspend fun ring(ring: Ring): Boolean
 
     /** Ends the sound of these, if it still goes on. */
@@ -39,7 +42,7 @@ interface WakeDevice {
 
     /**
      * [rings] is all that is planned from now on: what is there already stays untouched, the new ones are added, and only then the
-     * others go, so the system is never without a plan. One whose time has come since the look rings at once. How many, from the first on, the system took.
+     * others go, so the system is never without a plan. One whose time has come since the look rings at once, one from before a suspension never. How many, from the first on, the system took.
      */
     suspend fun plan(rings: List<Ring>): Int
 }
@@ -75,6 +78,11 @@ class AlertWakes(
             }
             val silent = HashSet<String>()
             for (r in looked.rings) if (device.ring(r)) rang = rang + r.id else silent += r.slot
+            // or here: what it was to say is over, and so is its plan
+            if (put == WakeShelf.Put.DONE && since(now) >= CRASHED_AFTER_S) {
+                news = emptyList()
+                continue
+            }
             if (silent.isNotEmpty()) looked = wake(saved, news, now, rang, silent, ahead)
             if (looked.stop.isNotEmpty()) device.stop(looked.stop)
             device.show(looked.standing)
