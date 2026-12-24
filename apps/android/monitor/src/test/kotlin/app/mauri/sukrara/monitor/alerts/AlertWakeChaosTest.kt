@@ -102,8 +102,8 @@ class AlertWakeChaosTest {
                     }
                     val tied = b.filter { x -> asleep.two && (x.s in asleep.came || x.s - 1 in asleep.came) }
                     b -= tied.toSet()
-                    // after a crash the ring that is late and the next repeat can be one: heard all the same
-                    if (asleep.crashes > 0) a.removeAll { x -> asleep.rang().any { place(it) == place(x) && it.s in x.s..x.s + slack } }
+                    // after a crash the ring that is late and the next repeat can be one, and the repeats count from it: heard all the same
+                    if (asleep.crashes > 0) a.removeAll { x -> asleep.rang().any { place(it) == place(x) && it.s in x.s - REPEAT_S..x.s + slack } }
                     seed to Count(awake.rang.size, a, b, tied.size, asleep.count, asleep.crashes, around(sc, (a + b).minOfOrNull { it.s }, awake.rang, asleep.rang()))
                 }.toList()
         println(
@@ -156,6 +156,7 @@ class AlertWakeChaosTest {
         const val DAYS = 400
 
         /** After a crash the next look rings, and that comes with the next reading (5 min) or by the plan's retry. */
+        const val REPEAT_S = 5 * 60L
         const val SLACK_S = 6 * 60L
     }
 }

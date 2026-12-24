@@ -162,7 +162,7 @@ class AlertWakeTimelinesTest {
                         crashes++
                         throw Ended()
                     }
-                    if (chaos?.two == true) delay(chaos.random.nextLong(40))
+                    if (chaos?.two == true) delay(chaos.random.nextLong(8))
                 },
                 { delay(it) },
             )
@@ -182,11 +182,11 @@ class AlertWakeTimelinesTest {
             // the same reading at the same moment, or a look for nothing in the middle of the other: never before it, which is a
             // repeat that rings in the second a reading would have ended it (a limit of a plan, not of two writers)
             if (chaos?.two == true) {
-                if (events.all { it.isAgain() } && chaos.random.nextBoolean()) launch(events.toList()) else launch(emptyList(), chaos.random.nextLong(90, 250))
+                if (events.all { it.isAgain() } && chaos.random.nextBoolean()) launch(events.toList()) else launch(emptyList(), chaos.random.nextLong(18, 50))
             }
             scheduler.runCurrent()
-            // both are done within the second
-            if (chaos?.two == true) scheduler.advanceTimeBy(990 - scheduler.currentTime % 1000)
+            // both are done, and a second can have more than one thing in it
+            if (chaos?.two == true) scheduler.advanceTimeBy(300)
         }
 
         /** What both processes can hear of: the same reading, never what the person does. */

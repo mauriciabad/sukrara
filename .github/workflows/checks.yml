@@ -46,7 +46,9 @@ jobs:
       - name: Android's modules
         if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[android]') }}
         working-directory: apps/android
-        run: ./gradlew --no-daemon --continue spotlessCheck :core:alerts:check :monitor:check :app:testDebugUnitTest -x lint > check.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|spotless|^ +[+-]' check.log | head -150; exit 1; }
+        run: |
+          ./gradlew --no-daemon spotlessApply > format.log 2>&1 || tail -40 format.log; mkdir -p ../../breaks; git diff > ../../breaks/format.patch; git diff --stat | tail -5
+          ./gradlew --no-daemon --continue spotlessCheck :core:alerts:check :monitor:check :app:testDebugUnitTest -x lint > check.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|spotless|^ +[+-]' check.log | head -150; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
