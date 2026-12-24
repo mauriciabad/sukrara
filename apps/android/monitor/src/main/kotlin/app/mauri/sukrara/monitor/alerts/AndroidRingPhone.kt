@@ -26,6 +26,7 @@ import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.MonitoringService
 import app.mauri.sukrara.monitor.notify.SoundGap
 import app.mauri.sukrara.monitor.readiness.NotificationCooldown
+import java.util.concurrent.Executor
 import kotlin.math.pow
 
 /**
@@ -41,6 +42,8 @@ class AndroidRingPhone(
     private val onlyVibratesUnlocked: () -> Boolean = { false },
     /** *No sound* is chosen in Sukrara for this alert: its channel plays a silent file, which no music should stop for. */
     private val noSound: (AlertKind) -> Boolean = { false },
+    /** Where a player is let go, which may hang with Android. */
+    private val background: Executor = TimedCalls.shared,
 ) : RingPhone {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
     private val audio get() = ctx.getSystemService(AudioManager::class.java)
@@ -56,13 +59,28 @@ class AndroidRingPhone(
                 .apply { setReferenceCounted(false) }
         }.getOrNull()
 
+    /** The sound of one ring, and whether enough of it [cameOut]. */
+    private class Sound(
+        val player: MediaPlayer,
+    ) {
+        @Volatile var cameOut = false
+
+        /** It ended, or failed, maybe before anybody could wait for it. */
+        @Volatile var over = false
+    }
+
     private class Playing(
-        val player: MediaPlayer?,
+        val sound: Sound?,
         val focus: AudioFocusRequest?,
         val vibrates: Boolean,
+        val ended: () -> Unit,
     )
 
+    // the lock is held only to exchange these: a call into Android may never return, and System UI's thread comes here too
     private var playing: Playing? = null
+
+    /** The last ring's sound, also once it is over. */
+    @Volatile private var last: Sound? = null
 
     override fun facts(
         channelId: String,
@@ -129,26 +147,27 @@ class AndroidRingPhone(
     /** Without a foreground service Android 17 plays an app's sound without sounding, and says nothing. */
     override fun audible(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || MonitoringService.isRunning
 
-    @Synchronized
     override fun play(
         ring: RingFacts,
         sound: Boolean,
         vibrate: Boolean,
         inCall: Boolean,
-        heard: () -> Unit,
+        ended: () -> Unit,
     ): Boolean {
-        stop()
-        val player =
-            if (sound) {
+        take()?.let { finish(it, vibration = true) }
+        last = null
+        val out =
+            if (sound && alarmsComeOut()) {
                 val volume = if (inCall) IN_CALL_VOLUME else scale(ring)
-                start(ring.sound ?: AlertChannels.soundUri(ctx, ring.kind), volume, heard)
-                    ?: start(Settings.System.DEFAULT_NOTIFICATION_URI, volume, heard)
+                start(ring.sound ?: AlertChannels.soundUri(ctx, ring.kind), volume)
+                    ?: start(Settings.System.DEFAULT_NOTIFICATION_URI, volume)
             } else {
                 null
             }
+        last = out
         // the music would go on in the car while the phone rings beside it: an alarm asks it to stop for its few seconds, any other
-        // alert to go down, as Android's own sounds do. Given back as the ring ends ([end]). In a call the call keeps it
-        val focus = if (player != null && !inCall) focus(ring.alarm) else null
+        // alert to go down, as Android's own sounds do. Given back as the ring ends ([finish]). In a call the call keeps it
+        val focus = if (out != null && !inCall) focus(ring.alarm) else null
         val vibrated =
             vibrate &&
                 runCatching {
@@ -157,38 +176,61 @@ class AndroidRingPhone(
                         VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
                     )
                 }.isSuccess
-        val now = Playing(player, focus, vibrated)
-        playing = now
+        val now = Playing(out, focus, vibrated, ended)
+        take(now)?.let { finish(it, vibration = false) }
+        if (out?.over == true) over(now)
         SoundGap.shared.alertRang()
         main.postDelayed({ over(now) }, if (inCall) IN_CALL_MS else LiveNotification.RING_WINDOW_MS)
-        return if (sound) player != null else vibrated
+        return if (sound) out != null else vibrated
     }
 
+    /**
+     * Sukrara's own ring is an alarm for Android, also the one of an alert at notification volume: at alarm volume 0, or with Do Not
+     * Disturb that lets no alarms through, its player runs and nothing is heard.
+     */
+    private fun alarmsComeOut(): Boolean =
+        runCatching { audio.getStreamVolume(AudioManager.STREAM_ALARM) > 0 }.getOrDefault(true) &&
+            dndLetsThrough(AlertCategory.Dnd.of(nm), alarm = true, channelBypassesDnd = false)
+
     private fun start(
-        sound: Uri,
+        uri: Uri,
         volume: Float,
-        heard: () -> Unit,
-    ): MediaPlayer? {
+    ): Sound? {
         val p = MediaPlayer()
+        val sound = Sound(p)
         return runCatching {
             p.setAudioAttributes(AlertChannels.audioAttributes(alarm = true))
-            p.setDataSource(ctx, sound)
+            p.setDataSource(ctx, uri)
             p.setVolume(volume, volume)
             p.setOnCompletionListener {
-                heard()
-                over(it)
+                sound.cameOut = true
+                over(sound)
             }
-            p.setOnErrorListener { mp, _, _ ->
-                over(mp)
+            p.setOnErrorListener { _, _, _ ->
+                over(sound)
                 true
             }
             p.prepare()
             p.start()
-            p
+            sound
         }.onFailure {
             Log.w(TAG, "own ring: ${it.javaClass.simpleName}")
             runCatching { p.release() }
         }.getOrNull()
+    }
+
+    /** By how far the player has come, which stands still when Android takes no more of its sound. */
+    override fun cameOut(): Boolean {
+        val sound = last ?: return false
+        if (!sound.cameOut && !sound.over) {
+            val far =
+                runCatching {
+                    val all = sound.player.duration.takeIf { it > 0 } ?: Int.MAX_VALUE
+                    sound.player.currentPosition >= minOf(RingProof.ENOUGH_MS, all.toLong())
+                }
+            if (far.getOrDefault(false)) sound.cameOut = true
+        }
+        return sound.cameOut
     }
 
     private fun focus(alarm: Boolean): AudioFocusRequest? =
@@ -214,27 +256,34 @@ class AndroidRingPhone(
         }.getOrDefault(1f)
     }
 
-    @Synchronized
-    private fun over(player: MediaPlayer) {
-        playing?.takeIf { it.player === player }?.let { end(it, vibration = false) }
+    private fun over(sound: Sound) {
+        sound.over = true
+        synchronized(this) { playing?.takeIf { it.sound === sound } }?.let { over(it) }
     }
 
-    @Synchronized
+    /** [which] is over by itself; one that failed before it was heard is left to [RingProof], which looks for it. */
     private fun over(which: Playing) {
-        if (playing === which) end(which, vibration = false)
+        synchronized(this) {
+            if (playing !== which) return
+            playing = null
+        }
+        background.execute { finish(which, vibration = false) }
+        if (which.sound == null || which.sound.cameOut || !which.sound.over) which.ended()
     }
 
-    @Synchronized
     override fun stop() {
-        playing?.let { end(it, vibration = true) }
+        take()?.let { background.execute { finish(it, vibration = true) } }
     }
 
-    private fun end(
+    /** What plays, no longer this phone's to stop; [next] is. */
+    @Synchronized
+    private fun take(next: Playing? = null): Playing? = playing.also { playing = next }
+
+    private fun finish(
         p: Playing,
         vibration: Boolean,
     ) {
-        playing = null
-        runCatching { p.player?.release() }
+        runCatching { p.sound?.player?.release() }
         runCatching { p.focus?.let(audio::abandonAudioFocusRequest) }
         if (vibration && p.vibrates) runCatching { vibrator.cancel() }
     }

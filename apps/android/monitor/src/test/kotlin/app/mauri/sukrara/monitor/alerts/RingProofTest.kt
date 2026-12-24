@@ -58,17 +58,22 @@ class FakeRingPhone : RingPhone {
         sound: Boolean,
         vibrate: Boolean,
         inCall: Boolean,
-        heard: () -> Unit,
+        ended: () -> Unit,
     ): Boolean {
         starting()
         if (!works) return false
         played += Own(ring.kind, sound, vibrate, inCall)
         this.heard = {
             this.heard = null
-            heard()
+            ended()
         }
         return true
     }
+
+    /** Whether the sound of the n-th [play] comes out. */
+    var comesOut: (Int) -> Boolean = { true }
+
+    override fun cameOut() = comesOut(played.size)
 
     override fun audible() = audible
 
@@ -463,6 +468,45 @@ class RingProofTest {
             proof.stop(ended.slot)
             assertTrue(proof.asked(AlertKind.NO_DATA))
             assertEquals(By.ANDROID, proof.prove(listOf(noData)).single().by)
+        }
+
+    /** On the bench 1 of 6 players started, wasn't muted, and wrote 23 ms of its sound. */
+    @Test fun `a player that starts and plays nothing starts once more, and then nobody has rung`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { it == 2 }
+            assertEquals(By.SUKRARA, proof().ring().by)
+            assertEquals("the vibration only once", listOf(own(), own(vibrate = false)), phone.played)
+            phone.played.clear()
+            phone.comesOut = { false }
+            val from = currentTime
+            assertEquals(By.NOBODY, proof().ring().by)
+            assertEquals(2, phone.played.size)
+            assertFalse("it doesn't come out later either", phone.sounding)
+            assertEquals(RingProof.EXPECTED_MS + 2 * RingProof.COMES_OUT_MS, currentTime - from)
+            // what only vibrates has nothing to come out
+            phone.played.clear()
+            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, sounds = false) }
+            assertEquals(By.SUKRARA, proof().ring().by)
+            assertEquals(1, phone.played.size)
+        }
+
+    @Test fun `an answer or Android's own sound during the first try, and there is no second`() =
+        runTest {
+            phone.comesOut = { false }
+            for (how in listOf(By.QUIET, By.ANDROID)) {
+                phone.played.clear()
+                val proof = proof()
+                proof.expect(low)
+                launch {
+                    delay(RingProof.ASKS_MS + 500)
+                    if (how == By.QUIET) proof.stop(low.slot) else assertTrue(proof.asked(AlertKind.LOW))
+                }
+                assertEquals(how, proof.prove(listOf(low)).single().by)
+                assertEquals(1, phone.played.size)
+                assertFalse(phone.sounding)
+                delay(60_000)
+            }
         }
 
     @Test fun `a ring that nobody can sound says so`() =

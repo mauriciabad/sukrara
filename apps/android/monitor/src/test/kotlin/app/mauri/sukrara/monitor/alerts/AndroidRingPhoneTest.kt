@@ -7,6 +7,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioManager
+import android.media.MediaPlayer
+import android.os.Looper
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertKind
@@ -21,6 +23,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowMediaPlayer
+import java.time.Duration
 
 /** What Sukrara's own ring goes by (#372): each choice of the person that keeps an alert quiet keeps it quiet here too. */
 @RunWith(RobolectricTestRunner::class)
@@ -29,7 +33,7 @@ class AndroidRingPhoneTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
     private val audio = ctx.getSystemService(AudioManager::class.java)
-    private val phone = AndroidRingPhone(ctx)
+    private val phone = AndroidRingPhone(ctx, background = { it.run() })
 
     @Before fun setUp() {
         shadowOf(nm).setNotificationPolicyAccessGranted(true)
@@ -144,6 +148,79 @@ class AndroidRingPhoneTest {
         assertTrue("the person let it through", through(priority, alarm = true, bypass = true))
         assertTrue("Android can't say: an alarm rings", AndroidRingPhone.dndLetsThrough(null, alarm = true, channelBypassesDnd = false))
         assertFalse(AndroidRingPhone.dndLetsThrough(null, alarm = false, channelBypassesDnd = false))
+    }
+
+    // Sukrara's own player: whether its sound came out
+
+    private val players = mutableListOf<ShadowMediaPlayer>()
+    private var over = 0
+
+    /** Plays an alert whose sound is [length] ms long. */
+    private fun play(
+        length: Int,
+        alarm: Boolean = true,
+    ): Boolean {
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(length, 0) }
+        ShadowMediaPlayer.setCreateListener { _, shadow -> players += shadow }
+        players.clear()
+        over = 0
+        return phone.play(facts(alarm), sound = true, vibrate = false, inCall = false) { over++ }
+    }
+
+    private fun after(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    @Test fun `its own ring came out after a second and a half of it, or all of a shorter one`() {
+        assertTrue(play(length = 4_000))
+        after(1_000)
+        assertFalse(phone.cameOut())
+        after(600)
+        assertTrue(phone.cameOut())
+        assertEquals(0, over)
+        after(3_000)
+        assertEquals("ended", 1, over)
+        play(length = 300)
+        after(100)
+        assertFalse(phone.cameOut())
+        after(300)
+        assertTrue(phone.cameOut())
+        assertEquals(1, over)
+    }
+
+    @Test fun `a player that starts and stands still, or fails, hasn't sounded`() {
+        assertTrue(play(length = 4_000))
+        after(20)
+        players.last().doStop()
+        after(5_000)
+        assertFalse(phone.cameOut())
+        assertTrue(play(length = 4_000))
+        after(20)
+        players.last().invokeErrorListener(MediaPlayer.MEDIA_ERROR_SERVER_DIED, 0)
+        after(5_000)
+        assertFalse(phone.cameOut())
+        assertEquals("nobody heard it to its end", 0, over)
+    }
+
+    @Test fun `a stopped ring is silent at once, and says nothing more`() {
+        play(length = 4_000)
+        after(1_000)
+        phone.stop()
+        assertFalse(players.last().isReallyPlaying)
+        after(20_000)
+        assertEquals(0, over)
+        assertFalse(phone.cameOut())
+    }
+
+    /** It rings as an alarm, whatever the alert is set to. */
+    @Test fun `where Android lets no alarm be heard, an alert at notification volume isn't said to have rung`() {
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
+        assertTrue("Android would sound it", sounds(alarm = false))
+        assertFalse(play(length = 4_000, alarm = false))
+        assertEquals("no player that nobody hears", 0, players.size)
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 5, 0)
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
+        assertFalse(play(length = 4_000, alarm = false))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS)
+        assertTrue(play(length = 4_000, alarm = false))
     }
 
     @Test fun `an alert at notification volume is that loud on the alarm volume, never louder than it`() {

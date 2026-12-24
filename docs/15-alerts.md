@@ -368,6 +368,10 @@ normal notification and says a Focus can hold it back.
     [background audio](https://developer.android.com/about/versions/17/changes/bg-audio)), as quiet as the notification
     volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:
     an eighth of the volume, as Android's Clock, 2.5 s at most, with the vibration.
+  - **Started isn't heard:** on the bench, on a busy machine, 1 of 6 players started, wasn't muted and wrote 23 ms of its sound.
+    So Sukrara's own ring counts once 1.5 s of it came out (`MediaPlayer.currentPosition`; all of a shorter sound) within 3 s;
+    otherwise it starts once more, and then nobody has rung. The same where Android lets no alarm be heard (alarm volume 0, Do Not
+    Disturb without alarms) while the alert itself is set to notification volume.
   - **A ring is saved as rung only after that.** The followers are told first; the alarm stays a minute away until then. A ring
     nobody could sound is saved as still due (`AlertRecord.unheard`) and rings again a minute later, also in a new process, until it is
     heard, the person answers it (opens the app, swipes it away, mutes it) or it is over.

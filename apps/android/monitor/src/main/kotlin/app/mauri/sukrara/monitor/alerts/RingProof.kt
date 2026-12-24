@@ -94,18 +94,22 @@ interface RingPhone {
     /** Why else Android may play nothing: a car, or [Silencer.UNLOCKED]. */
     fun silencer(): Silencer?
 
-    /** Sounds and vibrates like [ring], with [sound] and [vibrate]; false when it couldn't. [heard]: it played to its end. */
+    /** Sounds and vibrates like [ring], with [sound] and [vibrate]; false when it couldn't start. [ended]: it is over by itself. */
     fun play(
         ring: RingFacts,
         sound: Boolean,
         vibrate: Boolean,
         inCall: Boolean,
-        heard: () -> Unit,
+        ended: () -> Unit,
     ): Boolean
+
+    /** Whether the sound of the last [play] really came out, long enough to be heard: a player may start and then play nothing. */
+    fun cameOut(): Boolean
 
     /** Android lets this app be heard now. Asks nobody, so it never hangs. */
     fun audible(): Boolean
 
+    /** The sound and the vibration of [play] stop. Never waits for Android: System UI and the person's answer call it. */
     fun stop()
 }
 
@@ -115,7 +119,7 @@ interface RingPhone {
  * one, or because it hangs. So a ring counts as rung only once
  * - System UI has asked for its sound ([asked]: every alert's sound is served by Sukrara, `AlertSoundProvider`), or, for a sound
  *   the person chose in Android's settings, a sound of its usage started; or else
- * - Sukrara has played it itself.
+ * - Sukrara has played it itself, and it came out ([RingPhone.cameOut]).
  *
  * [expect] runs right before the post and reads what the person chose: what they silenced stays silent. [prove] waits for the
  * sign, which on a normal ring comes at once, and plays the alert when there is none. One sound for all the alerts of one moment,
@@ -302,19 +306,32 @@ class RingProof(
         if (!facts.sounds && ring.due.posted && why != Silencer.CALL && why != Silencer.CAR) {
             return Rang(Rang.By.ANDROID, "vibrated, without sound, as the phone is set (${facts.phone})")
         }
-        val mine = Own(ring.due.slot, facts.kind)
-        synchronized(this) { own = mine }
-        val played =
-            calls.runOr(false) {
-                // in use, a notification that is up has vibrated
-                val vibrate = facts.vibrates && !(why == Silencer.UNLOCKED && ring.due.posted)
-                val started = phone.play(facts, facts.sounds, vibrate, why == Silencer.CALL) { ended(mine) }
-                if (gone(mine)) phone.stop()
-                started
+        // in use, a notification that is up has vibrated
+        val vibrate = facts.vibrates && !(why == Silencer.UNLOCKED && ring.due.posted)
+        var played = false
+        for (first in listOf(true, false)) {
+            if (!first && watched && signOf(seen)) return byAndroid(facts)
+            val mine = Own(ring.due.slot, facts.kind)
+            synchronized(this) {
+                if (answer()) return ANSWERED
+                own = mine
             }
-        // while it started: Android's own came after all, or the person answered
-        if (gone(mine)) {
-            return if (watched && signOf(seen)) Rang(Rang.By.ANDROID, "rang late (${facts.phone})") else ANSWERED
+            val started =
+                calls.runOr(false) {
+                    val started = phone.play(facts, facts.sounds, vibrate && first, why == Silencer.CALL) { ended(mine) }
+                    if (gone(mine)) phone.stop()
+                    started
+                }
+            played = started && (!facts.sounds || cameOut(mine))
+            // meanwhile Android's own came after all, or the person answered
+            if (gone(mine)) {
+                return if (watched && signOf(seen)) Rang(Rang.By.ANDROID, "rang late (${facts.phone})") else ANSWERED
+            }
+            if (played) break
+            synchronized(this) { if (own === mine) own = null }
+            // it doesn't start any better a second time; one that started and played nothing may
+            if (!started) break
+            phone.stop()
         }
         val cause = if (ring.due.posted) "Android played nothing" else "Android didn't show it"
         val said = cause + why?.let { ", the phone is ${it.words}" }.orEmpty() + " (${facts.phone})"
@@ -322,8 +339,19 @@ class RingProof(
             heard(facts)
             return Rang(Rang.By.SUKRARA, "rang with Sukrara's own player: $said")
         }
-        synchronized(this) { if (own === mine) own = null }
+        synchronized(this) { own = null }
         return Rang(Rang.By.NOBODY, "couldn't sound, tries again: $said")
+    }
+
+    /** Waits until [mine] has come out; false when it hasn't in its time, or was stopped. */
+    private suspend fun cameOut(mine: Own): Boolean {
+        val until = clock() + COMES_OUT_MS
+        while (!gone(mine)) {
+            if (calls.runOr(false) { phone.cameOut() }) return true
+            if (clock() >= until) return false
+            delay(LOOK_MS)
+        }
+        return false
     }
 
     /** [mine] was stopped while it started, or took too long to start: it must not go on. */
@@ -410,6 +438,13 @@ class RingProof(
 
         /** After Sukrara's own ring was heard, Android's of the same alert is late, not a new one (ms). */
         const val LATE_MS = 10_000L
+
+        /** How much of Sukrara's own ring has to come out (ms), or all of one that is shorter: half of its sounds are. */
+        const val ENOUGH_MS = 1_500L
+
+        /** How long that may take (ms). On the bench a busy machine let 1 of 6 start and play 23 ms of it. */
+        const val COMES_OUT_MS = 3_000L
+        private const val LOOK_MS = 100L
         private const val STEP_MS = 50L
         private val SHARED = Rang(Rang.By.QUIET, "shown, one sound with the other alert")
         private val ANSWERED = Rang(Rang.By.QUIET, "answered before it sounded")

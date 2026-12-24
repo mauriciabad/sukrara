@@ -83,7 +83,7 @@ class TimedCalls(
         return (got ?: throw AndroidHangs()).getOrThrow()
     }
 
-    private companion object {
+    internal companion object {
         /** Threads that end with the process and are used again: one more only while another is stuck. */
         val shared: Executor = Executors.newCachedThreadPool { Thread(it, "android call").apply { isDaemon = true } }
     }

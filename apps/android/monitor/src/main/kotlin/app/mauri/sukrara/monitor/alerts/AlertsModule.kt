@@ -434,7 +434,8 @@ class AlertsModule(
 
         /**
          * How long Android may take to show an alert, to set the alarm and to start Sukrara's own player (ms). A post draws the
-         * graph and takes some 0.1 s, a second on a busy phone. All of them together end within a check's broadcast (9 s).
+         * graph and takes some 0.1 s, a second on a busy phone. With the questions and the sound itself ([RingProof.ENOUGH_MS]) all of
+         * them end within a check's broadcast (9 s). Only a second try of a sound that didn't come out goes on after it.
          */
         private const val POST_MS = 3_000L
         private const val ALARM_MS = 1_000L
