@@ -102,7 +102,7 @@ final class AppModel {
     var isFollowing: Bool { glucose.whose == .theirs }
 
     /// Whether this phone may write in the log it shows.
-    var canLog: Bool { !isFollowing || link.canWrite }
+    var canLog: Bool { why.state != .noLogic && (!isFollowing || link.canWrite) }
 
     /// Carbs in one tap: only the wearer's phone. On a follower's they would log for someone else.
     var logsInOneTap: Bool { !isFollowing }

@@ -129,7 +129,7 @@ struct PermissionsPage: View {
             await model.askToAlert(bluetooth: whose == .yours)
             isAsking = false
             if model.phone.canAlert(bluetooth: whose == .yours) {
-                await path.goOn(from: whose, model)
+                if let next = await model.goOn(from: whose) { path.append(next) }
             } else {
                 path.append(.permissionsOff(whose))
             }
@@ -144,10 +144,12 @@ extension PhoneFacts {
     }
 }
 
-extension [StartStep] {
-    /// After the permissions: the sensor, or home for a follower.
-    fileprivate mutating func goOn(from whose: Whose, _ model: AppModel) async {
-        if let next = StartStep.afterPermissions(whose) { append(next) } else { await model.finishSetUp() }
+extension AppModel {
+    /// After the permissions: the sensor; nil = home, for a follower is done.
+    fileprivate func goOn(from whose: Whose) async -> StartStep? {
+        let next = StartStep.afterPermissions(whose)
+        if next == nil { await finishSetUp() }
+        return next
     }
 }
 
@@ -193,6 +195,6 @@ struct PermissionsOffPage: View {
     }
 
     private func next() {
-        Task { await path.goOn(from: whose, model) }
+        Task { if let next = await model.goOn(from: whose) { path.append(next) } }
     }
 }

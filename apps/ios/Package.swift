@@ -1,0 +1,33 @@
+// swift-tools-version: 6.2
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import PackageDescription
+
+// Tests without a simulator (`swift test` here, on the Mac): what the screens show in which state and how it is worded.
+// The app itself is built by Sukrara.xcodeproj, which compiles the same files; no product comes from this package.
+let mainActorByDefault: [SwiftSetting] = [
+    .defaultIsolation(MainActor.self),
+    .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+    .enableUpcomingFeature("InferIsolatedConformances"),
+]
+
+let package = Package(
+    name: "SukraraPhone",
+    platforms: [.macOS(.v15), .iOS(.v26)],
+    dependencies: [.package(path: "../macos")],
+    targets: [
+        .target(
+            name: "PhoneModel",
+            dependencies: [
+                .product(name: "SukraraAlerts", package: "macos"), .product(name: "SukraraCore", package: "macos"),
+                .product(name: "SukraraGraph", package: "macos"),
+            ],
+            path: "App", sources: ["Model", "Debug/DebugScene.swift", "Debug/ScriptedLogic.swift"],
+            swiftSettings: mainActorByDefault),
+        .testTarget(
+            name: "PhoneModelTests", dependencies: ["PhoneModel"], path: "Tests/PhoneModelTests",
+            swiftSettings: mainActorByDefault),
+    ],
+    swiftLanguageModes: [.v6]
+)

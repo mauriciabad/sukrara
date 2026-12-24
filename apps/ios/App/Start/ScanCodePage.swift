@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import AVFoundation
 import SwiftUI
 import UIKit
 import VisionKit
@@ -72,8 +73,9 @@ private struct CodeScanner: UIViewControllerRepresentable {
         if isPaused {
             scanner.stopScanning()
         } else if !scanner.isScanning {
-            // the first start is what makes iOS ask for the camera
             Task {
+                // iOS asks the first time
+                guard await AVCaptureDevice.requestAccess(for: .video) else { return failed() }
                 do { try scanner.startScanning() } catch { failed() }
             }
         }

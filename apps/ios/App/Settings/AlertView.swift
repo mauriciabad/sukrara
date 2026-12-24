@@ -17,7 +17,7 @@ struct AlertView: View {
         // the switch and the level are the wearer's while their settings apply; how it sounds is this iPhone's
         let theirs = Greyed.unless(!model.alerts.mirroring, "Comes from their phone")
         let allOff = Greyed.unless(draft.rules.on, "Needs Alerts on")
-        let off = allOff ?? .bySwitch(draft.rules[kind].on)
+        let off = allOff ?? Greyed.bySwitch(draft.rules[kind].on)
         let alarms = Greyed.unless(
             model.phone.alarms != .denied, "Needs alarms allowed for Sukrara",
             fix: .init(label: "Open Settings") {

@@ -2,6 +2,8 @@
 PRODUCT_BUNDLE_IDENTIFIER = app.mauri.sukrara
 CODE_SIGN_ENTITLEMENTS = Config/Sukrara.entitlements
 INFOPLIST_KEY_CFBundleDisplayName = Sukrara
+INFOPLIST_KEY_NSCameraUsageDescription = Sukrara uses the camera to scan the QR code of an invite.
 INFOPLIST_KEY_NSSupportsLiveActivities = YES
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait

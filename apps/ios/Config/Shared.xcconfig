@@ -1,6 +1,6 @@
 // The build settings every target shares. The project file holds none, so parallel changes never meet there.
 SDKROOT = iphoneos
-IPHONEOS_DEPLOYMENT_TARGET = 26.0
+IPHONEOS_DEPLOYMENT_TARGET = 26.1
 TARGETED_DEVICE_FAMILY = 1
 DEVELOPMENT_TEAM = QWUV9H4A3G
 CODE_SIGN_STYLE = Automatic
