@@ -403,9 +403,45 @@ class AlertProvenRingTest {
             later(180)
             runtime.tick()
             assertEquals("hours old", 2, rig.loud("very_low"))
-            // a new reading, and the wearer hasn't said that it is over
+            // back online: the wearer's word that it is over may have been missed, and their repeat rings by itself
+            runtime.onState(rig.followerState(rig.reading(120)))
+            assertEquals("over long ago", 2, rig.loud("very_low"))
             runtime.onState(rig.followerState(rig.reading(46)))
-            assertEquals("known again", 3, rig.loud("very_low"))
+            assertEquals("whatever the reading", 2, rig.loud("very_low"))
+            val now = rig.clock.now().epochSecond
+            runtime.process(AlertInput.Remote(fire.copy(id = "b", at = now, t = now, sgv = 46)))
+            assertEquals("the wearer's repeat", 3, rig.loud("very_low"))
+        }
+
+    /** Here this phone's own rules end it, so a new reading says that it goes on. */
+    @Test fun `your own alert is tried for as long as new readings have it`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val settings = AlertSettings()
+            rig.store.setSettings(settings.withRule(AlertKind.LOW, settings.rule(AlertKind.LOW).copy(repeatMin = 0)))
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(low.copy(monitoringStartedAt = t0))
+            repeat(20) {
+                later(1)
+                runtime.onState(low.copy(monitoringStartedAt = t0))
+            }
+            assertEquals("its ring, and a try a minute", 21, rig.loud("low"))
+        }
+
+    /** It goes on being tried with its own readings only: the follower's phone gets those of the wearer. */
+    @Test fun `the wearer's alert is tried for 15 min from its own reading, whatever readings come`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(rig.followerState(rig.reading(45)))
+            val at = t0.epochSecond
+            val fire = AlertEvent(id = "a", k = AlertKind.VERY_LOW, state = AlertEvent.State.FIRE, at = at, t = at, sgv = 45, th = 55.0)
+            runtime.process(AlertInput.Remote(fire))
+            repeat(20) {
+                later(1)
+                runtime.onState(rig.followerState(rig.reading(45)))
+            }
+            assertEquals("its ring, and a try a minute for 15 min", 16, rig.loud("very_low"))
         }
 
     @Test fun `the wearer's answer, or their alert's end, never makes a follower's phone ring`() =

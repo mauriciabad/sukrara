@@ -380,7 +380,8 @@ normal notification and says a Focus can hold it back.
     heard, the person answers it (opens the app, swipes it away, *Mute*, *Remind less*) or it is over. What the person does never
     makes one ring, not even another alert's: that one waits for its minute.
   - **How long it stays due.** A glucose alert: until the newest reading is 15 min old. The rules end it then, but the wearer's alerts on a
-    follower's phone end only by the wearer's word, which never comes while that phone is offline: there it only stops ringing. *No data*
+    follower's phone end only by the wearer's word, which never comes while that phone is offline: there it only stops ringing, 15 min
+    after the reading it rang for, and newer readings don't bring it back (the wearer's repeat does, and rings by itself). *No data*
     goes on, being still true. A follower's pump alarm: as long as fresh pump data has it (`PumpAlarmsNow.fresh`), at once as
     that data arrives, and for 15 min from its first ring also when the data turns old: a wearer who goes out of reach with a blocked
     pump is when a follower needs it. A phone that comes back hours later waits until it hears that the alarm is still open. *Sensor
