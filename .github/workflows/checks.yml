@@ -22,9 +22,19 @@ jobs:
       - uses: ./.github/actions/gradle
         with:
           cache: test
+      # the rules before (round-13, Android 0.27.0) and the rules now, over the same random timelines of a phone
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: contains(github.event.head_commit.message, '[same]')
+        with:
+          ref: 4af549ff55e6bb8cbf676f31c9f3480b96637f8b
+          path: old
+      - name: A phone's rules are the same as before
+        if: contains(github.event.head_commit.message, '[same]')
+        run: .github/probe/same.sh
       - name: Roboto for the card's tests
         run: sudo apt-get update -q && sudo apt-get install -qy fonts-roboto-unhinted fonts-roboto > /dev/null; echo CARD_SANS=Roboto >> "$GITHUB_ENV"
       - name: The logic compiles, with its tests
+        if: ${{ !cancelled() }}
         id: compiles
         working-directory: apps/windows/logic
         run: ./gradlew --no-daemon --continue testClasses kit runtimeImage > compile.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' compile.log | head -100; tail -30 compile.log; exit 1; }
@@ -55,6 +65,8 @@ jobs:
           name: linux
           if-no-files-found: ignore
           path: |
+            same/*.txt
+            same/*.log
             apps/windows/logic/*.log
             apps/windows/logic/build/test-results
             apps/android/*.log
