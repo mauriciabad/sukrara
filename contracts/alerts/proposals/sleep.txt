@@ -51,7 +51,7 @@ asks
 121 => No glucose data
 end 140
 
-scenario Wakes by itself for 7 s every 15 min: the seconds awake never add up to a ring, and the real waking has its 2 min
+scenario Wakes by itself for 7 s every 15 min, 30 times: the seconds awake never add up to a ring, and the real waking (480) has its 2 min
 asks
 0 glucose 120
 5 answers off, sleep 15
@@ -84,7 +84,7 @@ asks
 410:07 sleep 14 min 53 s
 425:07 sleep 14 min 53 s
 440:07 sleep 14 min 53 s
-455:07 sleep 14 min 53 s
+455:07 sleep 24 min 53 s
 482 => No glucose data
 end 500
 
