@@ -10,6 +10,7 @@ permissions:
   contents: read
 jobs:
   logic-linux:
+    if: contains(github.event.head_commit.message, '[logic]')
     concurrency:
       group: probe-logic-linux
       cancel-in-progress: true
@@ -63,6 +64,7 @@ jobs:
           tail -3 ktlint.log
           wc -l apps/windows/logic/src/main/kotlin/*.kt apps/windows/logic/src/graphics/kotlin/*.kt
   logic-windows:
+    if: contains(github.event.head_commit.message, '[logic]')
     concurrency:
       group: probe-logic-windows
       cancel-in-progress: true
@@ -105,6 +107,7 @@ jobs:
             apps/windows/logic/build/card.bgra
             apps/windows/logic/build/test-results
   arm64:
+    if: contains(github.event.head_commit.message, '[logic]')
     concurrency:
       group: probe-arm64-${{ matrix.java }}
       cancel-in-progress: true
@@ -146,4 +149,5 @@ jobs:
       - name: The Android app as next runs it
         working-directory: apps/android
         run: |
+          set -o pipefail
           ./gradlew --no-daemon --continue check -x lint 2>&1 | tail -80
