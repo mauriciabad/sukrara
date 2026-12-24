@@ -50,8 +50,7 @@ class AndroidRingPhone(
     private val vibrator get() = ctx.getSystemService(VibratorManager::class.java).defaultVibrator
     private val main = Handler(Looper.getMainLooper())
 
-    // the phone may fall asleep between the post and the proof; let go by itself
-    private val awake =
+    private val wakeLock =
         runCatching {
             ctx
                 .getSystemService(PowerManager::class.java)
@@ -82,12 +81,15 @@ class AndroidRingPhone(
     /** The last ring's sound, also once it is over. */
     @Volatile private var last: Sound? = null
 
+    override fun awake() {
+        runCatching { wakeLock?.acquire(AWAKE_MS) }
+    }
+
     override fun facts(
         channelId: String,
         kind: AlertKind,
         alarm: Boolean,
     ): RingFacts {
-        runCatching { awake?.acquire(AWAKE_MS) }
         val channel = nm.getNotificationChannel(channelId) ?: return RingFacts(kind, alarm, phone = PhoneSound.now(ctx))
         val mode = audio.ringerMode
         val usage = channel.audioAttributes?.usage
@@ -154,6 +156,8 @@ class AndroidRingPhone(
         inCall: Boolean,
         ended: () -> Unit,
     ): Boolean {
+        // again, for the ring itself
+        awake()
         take()?.let { finish(it, vibration = true) }
         last = null
         val out =
@@ -291,7 +295,7 @@ class AndroidRingPhone(
     companion object {
         private const val TAG = "Sukrara.alerts"
 
-        /** Longer than a post and its proof take. */
+        /** Longer than what hangs may take before the ring, and then longer than a ring. */
         private const val AWAKE_MS = 15_000L
 
         /** In a call the sound may come out at the ear: as quiet as Android's own Clock then (`AsyncRingtonePlayer`), and short. */

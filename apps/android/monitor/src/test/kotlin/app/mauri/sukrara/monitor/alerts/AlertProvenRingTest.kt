@@ -62,6 +62,14 @@ class AlertProvenRingTest {
             inner.show(firing, settings, silent, who, relaxedMin, now)
         }
 
+        override suspend fun awake() {
+            order += "awake"
+        }
+
+        override suspend fun beforeRing() {
+            order += "its turn"
+        }
+
         override suspend fun prove(due: List<DueRing>): List<Rang> {
             order += "prove"
             this.due += due
@@ -94,7 +102,21 @@ class AlertProvenRingTest {
     @Test fun `followers are told before this phone shows anything`() =
         runTest {
             rig.runtime(presenter = phone, events = { order += "told" }).onState(low)
-            assertEquals(listOf("told", "post", "prove"), order.take(3))
+            assertEquals(listOf("told", "post", "prove"), order.filter { it != "awake" && it != "its turn" }.take(3))
+        }
+
+    /** A reading over Bluetooth finds the phone asleep, and it goes back to sleep in a moment. */
+    @Test fun `the phone is kept awake before anything that could hang`() =
+        runTest {
+            val alarm = AlertAlarm { order += "alarm" }
+            rig.locked = true
+            rig.runtime(presenter = phone, alarm = alarm).onState(low)
+            // the first alarm is the rules' own check, the second the minute until the ring is saved
+            assertEquals(listOf("awake", "alarm", "its turn", "post", "prove"), order.dropWhile { it != "awake" }.take(5))
+            assertEquals(1, order.count { it == "awake" })
+            order.clear()
+            rig.runtime(presenter = phone, alarm = alarm).tick()
+            assertEquals("shown without sound", 0, order.count { it == "awake" })
         }
 
     @Test fun `a ring is saved once it has sounded, and what is up is told before`() =

@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.ShadowPowerManager
 import java.time.Duration
 
 /** What Sukrara's own ring goes by (#372): each choice of the person that keeps an alert quiet keeps it quiet here too. */
@@ -148,6 +149,16 @@ class AndroidRingPhoneTest {
         assertTrue("the person let it through", through(priority, alarm = true, bypass = true))
         assertTrue("Android can't say: an alarm rings", AndroidRingPhone.dndLetsThrough(null, alarm = true, channelBypassesDnd = false))
         assertFalse(AndroidRingPhone.dndLetsThrough(null, alarm = false, channelBypassesDnd = false))
+    }
+
+    @Test fun `the phone is kept awake for the ring, and let go by itself`() {
+        phone.awake()
+        val lock = ShadowPowerManager.getLatestWakeLock()
+        assertTrue(lock.isHeld)
+        after(20_000)
+        assertFalse(lock.isHeld)
+        play(length = 4_000)
+        assertTrue("for its own player too", lock.isHeld)
     }
 
     // Sukrara's own player: whether its sound came out

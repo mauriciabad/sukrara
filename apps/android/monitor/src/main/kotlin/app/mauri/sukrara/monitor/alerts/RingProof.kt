@@ -78,7 +78,10 @@ enum class Silencer(
 
 /** What [RingProof] needs of the phone ([AndroidRingPhone]). */
 interface RingPhone {
-    /** The person's choices for a ring on [channelId] now; keeps the phone awake until the ring is over. */
+    /** Keeps the phone awake for as long as a ring and its proof take, let go by itself. */
+    fun awake()
+
+    /** The person's choices for a ring on [channelId] now. */
     fun facts(
         channelId: String,
         kind: AlertKind,
@@ -203,6 +206,9 @@ class RingProof(
             if (own?.heardAt != null) own = null
         }
     }
+
+    /** A ring is on its way: the phone doesn't fall asleep before it is proven, whatever hangs meanwhile. */
+    suspend fun awake() = questions.runOr(Unit) { phone.awake() }
 
     /** Android has returned from every post: what is posted from now on is a new ring. */
     @Synchronized

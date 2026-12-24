@@ -1474,9 +1474,13 @@ class AlertRuntime(
             .firstOrNull { it.kind.group == group }
             ?.relaxMin ?: 0
 
-    /** Right before a ring: its turn to sound, with the alarm a minute away until it is [saved]. */
+    /**
+     * Right before a ring: its turn to sound, with the alarm a minute away until it is [saved]. The phone is kept awake first: a
+     * reading over Bluetooth holds nothing, and asleep even the time limits of what hangs stand still.
+     */
     private suspend fun turn() {
         ringing = now() + RING_AGAIN_S
+        presenter.awake()
         attempt(Step.Alarm) { setAlarm(alarmAt) }
         if (!calls.stuck) presenter.landed()
         presenter.beforeRing()

@@ -378,6 +378,10 @@ class AlertNotifier(
         nm.notify(idOf(group), n)
     }
 
+    override suspend fun awake() {
+        rings?.awake()
+    }
+
     /** An info notification sounded less than a second ago: its sound would mute this alert's, so it waits the rest. */
     override suspend fun beforeRing() = delay(SoundGap.shared.alertWaitMs())
 

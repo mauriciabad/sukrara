@@ -41,6 +41,12 @@ class FakeRingPhone : RingPhone {
     var heard: (() -> Unit)? = null
     val sounding get() = heard != null
 
+    var woken = 0
+
+    override fun awake() {
+        woken++
+    }
+
     override fun facts(
         channelId: String,
         kind: AlertKind,

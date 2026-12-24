@@ -63,6 +63,9 @@ interface AlertPresenter {
      */
     fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean)
 
+    /** A ring is on its way, before anything else is asked of Android: the phone stays awake until it has sounded. */
+    suspend fun awake() = Unit
+
     /** Right before an alert rings: waits (a second at most) until nothing of the app's can mute its sound. */
     suspend fun beforeRing() = Unit
 

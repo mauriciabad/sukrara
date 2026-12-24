@@ -181,6 +181,8 @@ class GlucoseAlertPresenter(
         if (group in parts) glucose.alert(current(), GlucoseAlertSink.Post.QUIET)
     }
 
+    override suspend fun awake() = separate.awake()
+
     override suspend fun beforeRing() = separate.beforeRing()
 
     @Synchronized
