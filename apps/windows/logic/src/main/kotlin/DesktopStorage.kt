@@ -1,0 +1,191 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.desktop
+
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.immediateTransaction
+import androidx.room.useReaderConnection
+import androidx.room.useWriterConnection
+import androidx.sqlite.SQLITE_DATA_BLOB
+import androidx.sqlite.SQLITE_DATA_FLOAT
+import androidx.sqlite.SQLITE_DATA_INTEGER
+import androidx.sqlite.SQLITE_DATA_NULL
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.SQLiteException
+import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.mauri.sukrara.core.data.StoragePlace
+import app.mauri.sukrara.core.data.db.DamagedDatabase
+import app.mauri.sukrara.core.data.db.PumpDatabase
+import app.mauri.sukrara.core.data.db.SukraraDatabase
+import java.io.File
+import kotlin.reflect.KClass
+
+/**
+ * A desktop's storage for [app.mauri.sukrara.core.data.DataModule]: everything under [dir], with the SQLite that comes with
+ * Room. A database found damaged at its opening is set aside there and then; damage found later ends the process
+ * ([restart]), because Windows doesn't move a file that is open: the next start finds it first.
+ */
+class DesktopStorage(
+    private val dir: File,
+    private val restart: (why: String) -> Unit,
+) : StoragePlace {
+    private val sqlite = BundledSQLiteDriver()
+
+    override val files get() = File(dir, "files")
+    override val deviceFiles get() = files
+
+    override fun database(name: String) = File(dir, "databases/$name")
+
+    override fun <T : RoomDatabase> builder(
+        type: KClass<T>,
+        name: String,
+        damaged: DamagedDatabase<T>,
+        replaced: () -> Unit,
+    ): RoomDatabase.Builder<T> {
+        val file = database(name)
+        file.parentFile.mkdirs()
+        if (file.exists() && !whole(file)) damaged.opener()(file)
+        val builder =
+            when (type) {
+                SukraraDatabase::class -> Room.databaseBuilder<SukraraDatabase>(file.path)
+                PumpDatabase::class -> Room.databaseBuilder<PumpDatabase>(file.path)
+                else -> error("no database $type")
+            }
+        @Suppress("UNCHECKED_CAST")
+        return (builder as RoomDatabase.Builder<T>)
+            .setDriver(Noticing(sqlite) { restart("$name is damaged") })
+            .addCallback(
+                object : RoomDatabase.Callback() {
+                    override fun onDestructiveMigration(connection: SQLiteConnection) = replaced()
+                },
+            )
+    }
+
+    private fun whole(file: File): Boolean =
+        try {
+            sqlite.open(file.path).use { c -> c.prepare("PRAGMA quick_check(1)").use { it.step() && it.getText(0) == "ok" } }
+        } catch (e: SQLiteException) {
+            !e.damage
+        }
+
+    override suspend fun open(db: RoomDatabase) = db.useReaderConnection { }
+
+    override suspend fun salvage(
+        damaged: File,
+        into: RoomDatabase,
+        tables: List<String>,
+        without: () -> Set<String>?,
+    ): Int {
+        val old = runCatching { sqlite.open(damaged.path) }.getOrNull() ?: return 0
+        return old.use { tables.sumOf { table -> copy(it, into, table, without) } }
+    }
+
+    /** Every row of [table] that can still be read, in rowid order; past a damaged page it goes on a page's rows later. */
+    private suspend fun copy(
+        old: SQLiteConnection,
+        into: RoomDatabase,
+        table: String,
+        without: () -> Set<String>?,
+    ): Int {
+        val last = readable { old.prepare("SELECT max(rowid) FROM `$table`").use { if (it.step()) it.getLong(0) else 0L } } ?: Long.MAX_VALUE
+        var at = Long.MIN_VALUE
+        var size = BATCH
+        var step = STEP
+        var added = 0
+        while (at < last) {
+            val rows = readable { rows(old, table, at, size) }
+            when {
+                rows == null && size > 1 -> size = 1
+                rows == null && last == Long.MAX_VALUE && step > MOST_STEP -> return added
+                rows == null -> {
+                    at = maxOf(at, 0L) + step
+                    step *= 2
+                }
+                rows.isEmpty() -> return added
+                else -> {
+                    added += store(into, table, rows, without() ?: return added)
+                    at = rows.last().getValue(ROWID) as Long
+                    step = STEP
+                    size = minOf(size * 2, BATCH)
+                }
+            }
+        }
+        return added
+    }
+
+    private fun rows(old: SQLiteConnection, table: String, at: Long, size: Int): List<Map<String, Any?>> =
+        old.prepare("SELECT rowid AS $ROWID, * FROM `$table` NOT INDEXED WHERE rowid > ? ORDER BY rowid LIMIT ?").use { s ->
+            s.bindLong(1, at)
+            s.bindLong(2, size.toLong())
+            buildList { while (s.step()) add((0 until s.getColumnCount()).associate { s.getColumnName(it) to s.value(it) }) }
+        }
+
+    private suspend fun store(into: RoomDatabase, table: String, rows: List<Map<String, Any?>>, left: Set<String>): Int {
+        val names = rows.first().keys - ROWID
+        val sql = "INSERT OR IGNORE INTO `$table` (${names.joinToString { "`$it`" }}) VALUES (${names.joinToString { "?" }}) RETURNING 1"
+        return into.useWriterConnection { t ->
+            t.immediateTransaction {
+                rows.filter { it["source"] !in left }.count { row ->
+                    usePrepared(sql) { s ->
+                        names.forEachIndexed { i, n -> s.bind(i + 1, row[n]) }
+                        s.step()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun SQLiteStatement.value(i: Int): Any? =
+        when (getColumnType(i)) {
+            SQLITE_DATA_NULL -> null
+            SQLITE_DATA_INTEGER -> getLong(i)
+            SQLITE_DATA_FLOAT -> getDouble(i)
+            SQLITE_DATA_BLOB -> getBlob(i)
+            else -> getText(i)
+        }
+
+    private fun SQLiteStatement.bind(i: Int, v: Any?) =
+        when (v) {
+            null -> bindNull(i)
+            is Long -> bindLong(i, v)
+            is Double -> bindDouble(i, v)
+            is ByteArray -> bindBlob(i, v)
+            else -> bindText(i, v.toString())
+        }
+
+    private fun <T> readable(block: () -> T): T? = try { block() } catch (_: SQLiteException) { null }
+
+    /** Windows' performance counter goes on through sleep. */
+    override fun elapsedMs() = System.nanoTime() / 1_000_000
+
+    private companion object {
+        const val ROWID = "salvage_rowid"
+        const val BATCH = 200
+        const val STEP = 32L
+        const val MOST_STEP = 1L shl 24
+    }
+}
+
+/** SQLITE_CORRUPT or SQLITE_NOTADB, by the bundled SQLite's message. */
+private val SQLiteException.damage get() = message.orEmpty().let { m -> m.startsWith("Error code: 11,") || m.startsWith("Error code: 26,") }
+
+/** [driver], telling [damaged] when any statement runs into a damaged page. */
+private class Noticing(private val driver: SQLiteDriver, private val damaged: () -> Unit) : SQLiteDriver {
+    private fun <T> noticing(block: () -> T): T = try { block() } catch (e: SQLiteException) { if (e.damage) damaged(); throw e }
+
+    override fun open(fileName: String): SQLiteConnection {
+        val c = noticing { driver.open(fileName) }
+        return object : SQLiteConnection by c {
+            override fun prepare(sql: String): SQLiteStatement {
+                val s = noticing { c.prepare(sql) }
+                return object : SQLiteStatement by s {
+                    override fun step() = noticing { s.step() }
+                }
+            }
+        }
+    }
+}

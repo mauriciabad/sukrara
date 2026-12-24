@@ -28,7 +28,7 @@ val left =
         "**/ble/Android*.kt", "**/transport/AndroidNetworkWatch.kt", "**/LeaveWorker.kt", "**/FollowerNotifications.kt",
         "**/owner/requests/*", "**/ShareOwnerModule.kt",
         // :core:graph: Android's notification and lock-screen pictures, Compose
-        "**/ChipRoom.kt", "**/ChipFace.kt", "**/PumpParts.kt", "**/TreatmentKindMark.kt", "**/SetLook.kt",
+        "**/NotificationCard.kt", "**/ChipRoom.kt", "**/ChipFace.kt", "**/PumpParts.kt", "**/TreatmentKindMark.kt", "**/SetLook.kt",
         "**/LockWidgetArt.kt", "**/SetText.kt",
         // :integrations: the source's rows in Settings
         "**/*SourceRows.kt",
