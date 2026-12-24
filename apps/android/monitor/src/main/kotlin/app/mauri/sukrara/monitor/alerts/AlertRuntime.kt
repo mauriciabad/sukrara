@@ -1233,12 +1233,14 @@ class AlertRuntime(
             when (e) {
                 is AlertEffect.Fire -> {
                     val group = e.firing.kind.group
+                    // its last ring only vibrated, as often as it is tried: nobody heard that one either
+                    val again = unposted[group] != false && firing[group]?.let { it.id in vibrated } == true
                     firing[group] = e.firing
                     mutedCards.remove(group)
                     if (e.silent && e.firing.id == swipedNow) dismissed += group
                     val relax = relaxedMin(m, group, now)
                     shownRelax[group] = relax
-                    post(m, group, e.firing, e.silent, relax, quiet = e.quiet)
+                    post(m, group, e.firing, e.silent, relax, quiet = e.quiet, again = again)
                 }
 
                 // the episode's alert on screen again without sound (a reading back out of range, a milder kind), unless
@@ -1330,6 +1332,7 @@ class AlertRuntime(
         silent: Boolean,
         relax: Int,
         quiet: Boolean = false,
+        again: Boolean = false,
     ) {
         // her Alert sources quiet it (SPEC §2): a new alert, shown without sound and never on the wrist
         if (quiet) {
@@ -1346,7 +1349,7 @@ class AlertRuntime(
         if (!silent) {
             dismissed.remove(group)
             // nobody has heard its last ring
-            if (unposted[group] == false) rungAgain.merge(group, 1, Int::plus)
+            if (again || unposted[group] == false) rungAgain.merge(group, 1, Int::plus)
             rangAt[group] = now
             rung[group] = f
             // a new notification, judged by the lock at this moment (#248): on the wrist only with the phone locked
@@ -1861,6 +1864,7 @@ class AlertRuntime(
                 }
             }
             val group = r.group?.takeIf { it in firing } ?: return@forEachIndexed
+            if (!rang.again) firing[group]?.let { vibrated.remove(it.id) }
             // not heard: again, with its sound; heard but not shown: it still has to show, without a second one
             if (rang.again && !(rang.vibrated && vibratedEnough(group))) {
                 unposted[group] = false

@@ -5507,7 +5507,7 @@ its own payload from THE glucose state, with only what it draws (`contracts/watc
   scenarios `wrist.txt`): the app and the data field get an alert (`ring`) when it **rings with the phone locked**
   (screen off or the lock screen up; `PhoneLock`, read at the ring), while its notification is up on this phone (not
   swiped or tapped away). One that the phone couldn't sound stays on the wrist, and buzzes there again at each of the phone's tries, a minute
-  apart (#377; the phone sends the apps the same message without that alert and then with it, since they announce what comes: `AlertUiState.wristAgain`,
+  apart, and at its repeat (#377; the phone sends the apps the same message without that alert and then with it, since they announce what comes: `AlertUiState.wristAgain`,
   `GarminLink.messages`; a watch that takes both at once shows it without another buzz). A ring with the phone in hand stays on the phone, also once the phone is locked again;
   unlocking takes it off the wrist (seen), and locking again brings back nothing: only the alert's next ring (a repeat,
   a reminder) does, if the phone is locked then. The watch keeps showing the value, its colour and the pill. An unlock,
