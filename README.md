@@ -251,6 +251,11 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   shows; alerts and anything that needs you stay.
 - Root is never needed: Settings › Advanced › Root says what it is, whether your phone has it, and what it adds.
 - Persistent notification with the widget.
+- In the car, with Android Auto: your glucose, its arrow and a mini graph on the cover of what plays, or on a card of Sukrara's own when no
+  music app is open. The music's title and buttons stay; browsing, searching and voice stay in your music app. Five looks. Off until you
+  turn it on in Settings › Android Auto. It needs notification access, to see what plays, and reads no notification for it. The screen
+  behind the wheel shows your glucose only after a check you do parked, for each car. It doesn't replace your alerts. Not yet tried in a real
+  car.
 - macOS companion app with glucose in the menu bar (as text, or a pill when very low or very high, its corners square,
   rounded or round; the arrow and a sparkline of the last hours on the side you pick, or either alone), alarms and widgets.
 - Watch faces for Garmin: Sukrara Aura, for watches with a round 390 × 390 AMOLED screen (Venu 3S, vívoactive 6,
@@ -282,7 +287,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   you add (cover what you don't want to share). You see all of it before it goes, and it never holds a glucose value,
   an amount of insulin, a name or a serial number. If Sukrara ever can't open, a page says so, says not to rely on it,
   and keeps trying in the background.
-- [Planned]: Android Auto, Home Assistant, Pebble...
+- [Planned]: Home Assistant, Pebble...
 
 ### Data analysis and reports
 
@@ -388,7 +393,7 @@ preparation, TestFlight first), sandboxed and updated by the Mac App Store, so w
 and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](docs/FEATURES.md#mac-app-store-version-mac)).
 
 - **Android** (Android 16+, arm64): from [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara), or download `Sukrara-<version>.apk` on the phone and open it; allow installs from
-  your browser when asked. Installed this way, Android blocks the notification access MiniMed Mobile needs until you
+  your browser when asked. Installed this way, Android blocks the notification access MiniMed Mobile and Android Auto need until you
   allow restricted settings: setup walks you through it. Updates install over the old version and keep your data. With
   [Obtainium](https://obtainium.imranr.dev/), add `https://github.com/mauriciabad/sukrara`.
 - **Mac** (Apple Silicon, macOS 15+): download `Sukrara-<version>.dmg` and drag **Sukrara** onto **Applications**.
