@@ -4969,8 +4969,8 @@ wearer and follower, with or without a pump; no root. Off by default: a passenge
 
 - **A release build shows nothing in any car yet.** A car that draws screens of its own might keep an old picture there, and nobody has
   seen yet whether Android Auto gives those screens the card's picture or the other one. Until then a car gets no glucose at all, with the
-  switch on too: *In the car now* says *Connected, without your glucose* (`CarFacts.way` = `PictureWay.Together`, `CarDecisionsTest`; a debug
-  build's `CAR` command tries the rest). What follows is what a car shows once that is `Apart`.
+  switch on and music playing (`CarFacts.way` = `PictureWay.Together`, `CarDecisionsTest`; a debug build's `CAR` command tries the
+  rest). What follows is what a car shows once that is `Apart`.
 - **In the car**: while Android Auto is connected and something plays, the glucose stands on the song's cover, on a card that says what
   the music's says: its title, its artist, its buttons. A *music app* is whatever plays from the phone: music, a podcast, a radio app.
   On the phone nothing is added: no notification, no second player.
@@ -4984,28 +4984,32 @@ wearer and follower, with or without a pump; no root. Off by default: a passenge
 - **Settings › Android Auto** (start page, after *Lock screen*; greyed with *Needs Android Auto* on a phone without it, and it still opens;
   the choices are this phone's own, never mirrored):
   - *Glucose in the car*: the main switch, off. Everything below is greyed until it is on.
-  - *Notification access* (below) and *In the car now*: *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, or *Connected,
-    without your glucose*.
-  - The cover as a car shows it, with the choices made: *Example* or *Yours*.
+  - *Notification access* (below) and *In the car now*: *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected. Play
+    music to see your glucose*, or only *Connected* while the switch or the access is missing.
+  - The cover as Android Auto's older or its new design shows it (a line says which), with the choices made: *Example* or *Yours*.
+  - *Size on the cover*: *Fits any car* (the default: smaller, in the middle, where Android Auto's older design neither cuts it nor writes over
+    it; that design greys the cover, so the colours of very low, low, very high and extremely high are lighter there, as easy to read as in
+    range) or *Whole cover* (larger, for a car that shows covers whole and bright). The number, the arrow and the play button have the range's
+    colour in both. Sukrara can't find out which one a car needs, and **on the older design, today's usual one, *Whole cover* loses the first
+    digit: 163 reads 63**. So it asks first, with that example in the person's unit (*Use Whole cover* / *Cancel*, which keeps *Fits any
+    car*), and its row says the same before and after. Nothing else turns it on, a settings file neither (`CarSettings.FROM_FILE`): the phone
+    keeps its size, and the import counts one setting that couldn't be used.
   - *Look*: *Mini graph* (recommended: the number, its arrow and the last 3 hours), *Big number*, *Graph* (the app's, with its own
     *Time shown*), *Lower half* (the cover's upper half stays), *Corner* (the number, its arrow and the time). The last two need
     *Whole cover* and are greyed with *Fits any car*; one chosen before stays ticked, the car shows *Mini graph*, and a line under the size
-    says so, with *Use Whole cover*.
-  - *Size on the cover*: *Fits any car* (the default: in the middle, where Android Auto's older card neither cuts it nor writes over it;
-    that card greys the cover, so the colours of very low, low, very high and extremely high are lighter there, as easy to read as in range)
-    or *Whole cover* (larger, for a car that shows the cover square and whole). The number, the arrow and the play button have the range's
-    colour in both. Sukrara can't find out which one a car needs.
+    says so, with *Use Whole cover*, which asks as above.
   - *Axis labels*, off: the range and how long ago. Only with *Whole cover*: this switch for *Mini graph*; *Graph* always has them there.
   - *Metrics shown*: *Same as the app*, *None*, *Only 1*, *Up to 2*. *Lower half* has room for one, *Corner* for none.
   - *Sukrara's card*, off: the same picture on a card of its own when no music app is open.
 - **Notification access**: Android lets only an app that has it see what plays, so without it nothing shows in the car, *Sukrara's card*
-  neither. Turning the switch on asks once, with the reason and what Android calls it: *Continue* turns it on and opens Android's page, *Not
-  now* leaves it off. For the music no notification is read. On without the access, the switch says *On. Shows once you allow Notification access* and
+  neither. Turning the switch on asks, with the reason, what Android's own warning will say and what Android calls it: *Continue* turns it on
+  and opens Android's page, *Not now* leaves it off. For the music, Sukrara reads no notification; with MiniMed Mobile or Omnipod 5 as a
+  source the same access reads theirs. On without the access, the switch says *On. Shows once you allow Notification access* and
   the row says *Off* in the error colour. In an install from a file Android refuses it the first time: the question and the row say so, and
   the row then leads to App info, where *Allow restricted settings* is.
 - **Sukrara's card** never says that it plays, so it can't take the wheel's keys from the music and doesn't come to the front by itself: it
-  is one swipe away. It takes the music's place 3 s after the music app ends. **What it costs**, as its row says: after an alert in the car,
-  *play* on the headphones may do nothing until the music app is opened, because Android gives that button to the app that sounded last and has
+  is one swipe away. It takes the music's place 3 s after the music app ends. **What it costs**, as its row says: after an alert,
+  headphones may not start music until its app is opened, because Android gives that button to the app that sounded last and has
   a card. So it is off by default, and it stands only while Sukrara knows which app to give the button back to: until any music has played
   once, the row says that it waits.
 - **Buttons and keys**: play, pause, next, previous, forward, back and the position go to the music app, from the card, the wheel and the
@@ -5040,7 +5044,8 @@ wearer and follower, with or without a pump; no root. Off by default: a passenge
 switch's line and the access row, marked; nothing in the car) → the row, or the switch. *On, blocked by Android* (an install from a file; the same
 row says the steps) → App info, then the row. *On, no car* (the page and its preview) → connect, or the switch. *On the music's cover* → swipe to
 another card, or the switch: the song's own cover is back at once and the music's own card 2 s later. *A look that waits for Whole cover* (the
-line under the size) → *Use Whole cover*, or another look. *Sukrara's card* → its switch, or music that starts; *waiting* (its row) → play any
+line under the size) → *Use Whole cover*, or another look. *The question before Whole cover* → *Cancel*, or *Use Whole cover*; back with *Fits any
+car*. *Sukrara's card* → its switch, or music that starts; *waiting* (its row) → play any
 music once, or its switch. *Swiped away* → swipe back, or the next start of the music. *Late, old, no readings, warming up, ended* (on the cover,
 with the time) → the next reading; what needs doing is on the phone. *Access taken away* → the card closes at the next reading, song or minute
 and the music's is back; the row says it. *Disconnected, or monitoring stopped* → the card ends. *Tip open* → *Set up* or close; *closed* →

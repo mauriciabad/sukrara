@@ -266,7 +266,7 @@ For docs/FEATURES.md, with the engine and the page:
 | On, no car | The page and its preview | Connect; the switch |
 | On the music's cover | The car's card | Swipe to another card; the music app; the switch |
 | *Sukrara's card* | The car, one swipe away | Its switch; music that starts |
-| *Sukrara's card* on, and it waits: nobody knows whom the headphones' *play* would be taken from | Its row, in the place of the cost: "Waiting: play any music once and it shows…"; *Connected, without your glucose* | Any music, once; its switch |
+| *Sukrara's card* on, and it waits: nobody knows whom the headphones' *play* would be taken from | Its row, in the place of the cost: "Waiting: play any music once and it shows" | Any music, once; its switch |
 | Value late, old, gone; sensor warming up, ended | On the cover, with the time | A new reading; the phone |
 | A music app that never shows the glucose (it casts, or has no title) | Its own card | None of ours; nothing is lost |
 | The card swiped away | The car's other cards | Swipe back; the next start of the music |
