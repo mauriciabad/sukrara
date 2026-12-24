@@ -2513,7 +2513,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   top (*Example*, a made-up day with every status, or *Your data*), then **Glucose graph**: *Ranges* (set in Readings) and
   *Time shown*; **Under the graph**: *Active insulin graph*, *Pump status line* (without a pump these two are greyed, each
   with its reason) and *Treatments*, which everyone has; **Time left**: *Sensor*, *Infusion set*,
-  *Reservoir*, *Pump battery*; *Beside the graph* (the time in range column and its crown); *Lines across the graph*. Each
+  *Reservoir*, *Pump battery*; *Beside the graph* (the time in range column and its crown); *Lines across the graph*
+  (*Vertical lines* are the chosen hours apart at least: *Further apart when they don't fit*). Each
   thing under or beside the graph is a switch there and has a page with the same switch, what it shows and its places
   (*Same as the app*, on, off). The notification's graph has no room for what goes under it: its row is greyed and says so.
   - *Pump status line*: each status in a row with its picture (`PumpPreview.tile`: its own colour and marks, its icon, its

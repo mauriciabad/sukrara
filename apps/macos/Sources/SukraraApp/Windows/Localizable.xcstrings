@@ -24949,18 +24949,18 @@
         }
       }
     },
-    "To find an hour at a glance" : {
+    "Further apart when they don't fit" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To find an hour at a glance"
+            "value" : "Further apart when they don't fit"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para encontrar una hora de un vistazo"
+            "value" : "Más separadas si no caben"
           }
         }
       }

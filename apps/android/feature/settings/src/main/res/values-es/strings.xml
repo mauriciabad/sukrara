@@ -1550,7 +1550,7 @@
     <string name="st_graph_left">Tiempo restante</string>
     <string name="st_graph_crown_summary">En la columna, si todo está en rango</string>
     <string name="st_graph_line_new">Línea nueva</string>
-    <string name="st_graph_grid_summary">Para encontrar una hora de un vistazo</string>
+    <string name="st_graph_grid_summary">Más separadas si no caben</string>
     <string name="st_graph_grid_none">Ninguna</string>
     <string name="st_iobgraph">Gráfica de insulina activa</string>
     <string name="st_iobgraph_row">Un área azul: cómo ha ido en estas horas</string>

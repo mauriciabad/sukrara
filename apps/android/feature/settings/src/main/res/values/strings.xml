@@ -1566,7 +1566,7 @@
     <string name="st_graph_left">Time left</string>
     <string name="st_graph_crown_summary">On the column, when all of it is in range</string>
     <string name="st_graph_line_new">New line</string>
-    <string name="st_graph_grid_summary">To find an hour at a glance</string>
+    <string name="st_graph_grid_summary">Further apart when they don\'t fit</string>
     <string name="st_graph_grid_none">None</string>
     <!-- The parts of the graph, each with its row on Graph and its page -->
     <string name="st_iobgraph">Active insulin graph</string>
