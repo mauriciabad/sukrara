@@ -106,8 +106,9 @@ class SourcesContractTest {
         // MiniMed: your glucose through its notification and CareLink; someone else's through CareLink (docs/51)
         assertEquals(true, SourceKind.MiniMed.offered(Person.Yours))
         assertEquals(true, SourceKind.MiniMed.offered(Person.Theirs))
-        // the Dexcom app's notification: the model only, no reader yet; Dexcom Share: yours and theirs (docs/56)
-        assertEquals(false, SourceKind.DexcomApp.offered(Person.Yours))
+        // the Dexcom app's notification: this phone's own person's; Dexcom Share: yours and theirs (docs/56)
+        assertEquals(true, SourceKind.DexcomApp.offered(Person.Yours))
+        assertEquals(false, SourceKind.DexcomApp.offered(Person.Theirs))
         assertEquals(true, SourceKind.DexcomShare.offered(Person.Yours))
         assertEquals(true, SourceKind.DexcomShare.offered(Person.Theirs))
     }

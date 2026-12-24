@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.alerts
 
+import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.TrendRate
 import java.security.SecureRandom
 import java.time.ZoneId
@@ -75,6 +76,130 @@ class AlertEngine(
     /** The current sensor: no `no_data` while it has ended or warms up (a running one clears). */
     var sensor: SensorWindow? = null
 
+    /** What the source last said of a number it still shows; null = nothing. */
+    private var same: SameNumberMemory? = null
+
+    /**
+     * The number the source still shows, as it said last (SPEC §1 "The same number", "A low that lasts"); null = none, also
+     * once a newer reading came (the last one again, after a restart, ends nothing).
+     */
+    val sameNumber: SameNumberMemory?
+        get() =
+            same?.takeIf {
+                if (it.shown == ShownNumber.HELD) (last?.t ?: 0) <= it.t else it.t == last?.t && it.mgdl == last?.mgdl
+            }
+
+    /** Until when that number can be a steady glucose, so that no data waits; 0 = it can't. */
+    val sameNumberUntil: Long
+        get() = sameNumber?.takeIf { it.shown == ShownNumber.STEADY }?.until ?: 0
+
+    /**
+     * The numbers of the last 15 min whose age the source can't tell (SPEC §1 "A number of unknown age"): judged for a low
+     * alone, never readings, until a reading newer than the number itself comes ([heldLow]).
+     */
+    var held: List<AlertReading> = emptyList()
+        private set
+
+    fun sameNumber(until: Long, shown: ShownNumber, s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
+        same = repeated(until, shown)
+        return evaluate(s, d, now)
+    }
+
+    /** [shown] = which number it is: the last reading's, or the newest one of unknown age. */
+    private fun repeated(until: Long, shown: ShownNumber = ShownNumber.STEADY): SameNumberMemory? =
+        (if (shown == ShownNumber.HELD) held.maxByOrNull { it.t } else last)
+            ?.takeIf { until > 0 }
+            ?.let { SameNumberMemory(until, it.t, it.mgdl, shown) }
+
+    /** [r]: at the time of the post (the source's, never this phone's idea of when it saw it). */
+    fun heldNumber(r: AlertReading, s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
+        val h = r.notAfter(now).copy(rate = null, held = null, band = null)
+        if (h !in held) held = held.filter { Rules.fresh(it, now) } + h
+        // it shows this one now, no longer the one before
+        if (same.let { it != null && it.t < h.t }) same = null
+        return evaluate(s, d, now)
+    }
+
+    /** The held number [r] was given before. */
+    fun knows(r: AlertReading, now: Long): Boolean = r.notAfter(now).let { n -> held.any { it.t == n.t && it.mgdl == n.mgdl } }
+
+    /** Another source, one that dates its glucose: no number repeats and none is held any more. */
+    fun dated(s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
+        same = null
+        held = emptyList()
+        return evaluate(s, d, now)
+    }
+
+    /**
+     * The held low the level rules judge instead of the last reading: the lowest one still fresh; null = none, or the last
+     * reading is fresh and as low (a held number never makes its alert milder).
+     */
+    private fun heldLow(s: AlertSettings, now: Long): AlertReading? =
+        held
+            .filter { (last?.t ?: 0) <= it.t && Rules.levelOf(it, s, now)?.isLowSide == true }
+            .minByOrNull { it.mgdl }
+            ?.takeUnless { h -> last.let { it != null && Rules.fresh(it, now) && it.mgdl <= h.mgdl } }
+
+    /**
+     * The low the source still shows though it is as old as a reading may be (SPEC §1 "A low that lasts"): its alert goes on;
+     * null = none. Nothing newer is known then: a newer reading or held number ends what the source said of it.
+     */
+    private fun lastingLow(s: AlertSettings, now: Long): AlertReading? {
+        val m = sameNumber?.takeIf { now < it.until && now - it.t >= Rules.FRESH_S } ?: return null
+        val r = last?.takeIf { m.shown != ShownNumber.HELD } ?: AlertReading(m.t, m.mgdl)
+        return r.takeIf { Rules.kindOf(it, s)?.isLowSide == true }
+    }
+
+    /**
+     * The low the rules judge now that isn't a reading of now, whether its alert is up or quiet (muted, carbs), and whether it is
+     * [lastingLow]'s; null = none.
+     */
+    fun doubtedLow(settings: AlertSettings, now: Long): Pair<AlertReading, Boolean>? {
+        val s = inForce(settings, now)
+        return lastingLow(s, now)?.let { it to true } ?: heldLow(s, now)?.let { it to false }
+    }
+
+    /** The last reading's time once its sensor's end was said, 0 = it wasn't: [shownUntil] counts no more for it. */
+    private var endSaid = 0L
+
+    /**
+     * What the sensor is doing, as this device says it: once it has *ended* with the last reading as its newest, only a newer one takes
+     * that back, never the word that its number shows (again). Told before each word, so an end is never missed between two.
+     */
+    fun sensorIs(phase: SensorPhase?) {
+        when (phase) {
+            SensorPhase.ENDED -> endSaid = last?.t ?: 0
+            SensorPhase.ACTIVE, SensorPhase.WARMING -> endSaid = 0
+            SensorPhase.PAST_END, null -> Unit
+        }
+    }
+
+    /**
+     * Until when (epoch s) *Sensor ended* waits because the source still shows the last reading's number (SPEC §10 "While the app still
+     * shows the number"), as no data waits before the end: for as long as the source is believed, and no longer after the reading than
+     * no data; null = nothing waits, also once the end was said ([sensorIs]). A low that lasts waits as long: its own alert rings. Never a
+     * reading, and nothing here judges by it.
+     */
+    fun shownUntil(settings: AlertSettings, now: Long): Long? {
+        val m = sameNumber?.takeIf { it.shown != ShownNumber.HELD } ?: return null
+        val r = last?.takeIf { it.t != endSaid } ?: return null
+        val s = inForce(settings, now)
+        val low = Rules.kindOf(r, s)?.isLowSide == true
+        val steady = m.shown == ShownNumber.STEADY
+        val wait =
+            when {
+                s.waitForSameNumber && (low || (steady && Rules.canStaySame(r, s))) -> Rules.sameNumberRings(0.0)
+                steady -> Rules.FRESH_S + Rules.SAME_NUMBER_GRACE_S
+                else -> return null
+            }
+        return minOf(m.until, r.t + wait)
+    }
+
+    /** No data only says so without sound for now: the same number may be a steady glucose. [wait] (s) = since the last reading. */
+    private fun waits(wait: Long, min: Double, s: AlertSettings): Boolean =
+        s.waitForSameNumber && wait < Rules.sameNumberRings(min) && episodes[AlertGroup.NO_DATA]?.firedAt == null &&
+            last?.let { Rules.canStaySame(it, s) } == true
+
     /** Since when no data counts: the newer of the last reading and the source's start; null = nothing to count from. */
     fun noDataSince(): Long? = (if (sourceDelivered) last?.t ?: 0 else maxOf(last?.t ?: 0, sourceStart)).takeIf { it > 0 }
 
@@ -97,6 +222,9 @@ class AlertEngine(
             recent = recent,
             sourceStart = sourceStart,
             sourceDelivered = sourceDelivered,
+            sameNumber = same,
+            held = held,
+            endSaid = endSaid,
         )
 
     /**
@@ -111,6 +239,9 @@ class AlertEngine(
         muteAllUntil = m.muteAllUntil.takeIf { it > now } ?: 0
         sourceStart = m.sourceStart
         sourceDelivered = m.sourceDelivered
+        same = m.sameNumber
+        held = m.held
+        endSaid = m.endSaid
         recent = m.recent.sortedBy { it.t }
         seed(m.last)
         for ((g, e) in m.episodes) if (e.kind.group == g && now - e.lastIn < hold(e, s)) episodes[g] = e.copy()
@@ -197,7 +328,7 @@ class AlertEngine(
      * A new reading (an older one than [last] only re-evaluates), then [evaluate]. [last] sent again with another value
      * (a corrected one: MiniMed's value from before, then the new one, at one time) is judged at once unless it would
      * alert less ([milder]: the next reading clears it); the episodes, their repeats and the Mutes go on. A reading dated after [now] (a sensor or phone clock ahead) counts as
-     * taken now: otherwise it would hide every reading until the clock caught up. [delivered]: [AlertInput.Reading.delivered].
+     * taken now: otherwise it would hide every reading until the clock caught up. [delivered], [sameUntil]: [AlertInput.Reading].
      */
     fun reading(
         r: AlertReading,
@@ -205,6 +336,7 @@ class AlertEngine(
         d: Doses,
         now: Long,
         delivered: Boolean = true,
+        sameUntil: Long = 0,
     ): List<RuleAction> {
         val at = r.notAfter(now)
         // an older one (a late or backfilled reading) still fills the trend's window
@@ -212,6 +344,7 @@ class AlertEngine(
         val was = last
         if (was != null && was.t == at.t && was.mgdl != at.mgdl && !milder(at, was, inForce(s, now), now)) last = at else seed(at)
         if (delivered) sourceDelivered = true
+        if (sameUntil > 0 && last?.t == at.t) same = repeated(sameUntil)
         return evaluate(s, d, now)
     }
 
@@ -223,10 +356,18 @@ class AlertEngine(
     }
 
     /** The reading source started at [at] (null = none any more; the start already known changes nothing), then [evaluate]. */
-    fun sourceStarted(at: Long?, s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
+    fun sourceStarted(
+        at: Long?,
+        s: AlertSettings,
+        d: Doses,
+        now: Long,
+        sameUntil: Long = 0,
+    ): List<RuleAction> {
         if ((at ?: 0) != sourceStart) {
             sourceStart = at ?: 0
             sourceDelivered = false
+            same = repeated(sameUntil)
+            held = emptyList()
         }
         return evaluate(s, d, now)
     }
@@ -243,6 +384,9 @@ class AlertEngine(
         last = last?.let { it.copy(t = it.t - delta) }
         recent = recent.map { it.copy(t = it.t - delta) }
         sourceStart = sourceStart.shiftedBack(delta)
+        same = same?.let { it.copy(until = it.until.shiftedBack(delta), t = it.t - delta) }
+        held = held.map { it.copy(t = it.t - delta) }
+        endSaid = endSaid.shiftedBack(delta)
     }
 
     /** The clock was put forward by [delta] s, and the doses with it: what is compared with their times goes too. */
@@ -269,10 +413,29 @@ class AlertEngine(
         val fresh = Rules.fresh(r, now)
         val noDataRule = s.rule(AlertKind.NO_DATA)
         val since = noDataSince()
-        val noData = since != null && noDataRule.on && now - since >= noDataRule.threshold * 60 && !sensorSilent(now)
+        // the same number (SPEC §1): a minute for the next reading to arrive, and no sound yet. Without it: as ever
+        val repeats = now < sameNumberUntil
+        val grace = if (repeats && episodes[AlertGroup.NO_DATA]?.on != true) Rules.SAME_NUMBER_GRACE_S else 0
+        val due =
+            since != null && noDataRule.on && !sensorSilent(now) &&
+                now - since >= noDataRule.threshold * 60 + grace
+        val waiting = due && repeats && waits(now - since, noDataRule.threshold, s)
+        val noData = due && !waiting
+        // a low the source still shows, however old; else a number of unknown age that is one
+        val lasting = lastingLow(s, now)
+        val unsure = lasting ?: heldLow(s, now)
+        val doubt =
+            Doubt(unsure = if (lasting != null) sameNumber?.shown == ShownNumber.HELD else unsure != null, still = lasting != null)
         // once no data holds, the last reading is no longer now: the level and rate alerts go (no data's own alert
         // says the last value and its time; SPEC §1 "Showing an alert")
-        val level = if (noData) null else Rules.levelOf(r, s, now)
+        val level =
+            if (unsure != null) {
+                Rules.kindOf(unsure, s)
+            } else if (noData) {
+                null
+            } else {
+                Rules.levelOf(r, s, now)
+            }
         val rateKind = if (noData) null else Rules.rateOf(r, s, now)
         for (side in snoozes.keys.toList()) {
             val sn = snoozes.getValue(side)
@@ -286,8 +449,8 @@ class AlertEngine(
             if (!fresh && side != Side.NO_DATA) continue // nothing new to judge the margin by
             val back =
                 when (side) {
-                    Side.LOW, Side.HIGH -> r != null && Rules.backBy(side, r, s) == true
-                    Side.NO_DATA -> !noData
+                    Side.LOW, Side.HIGH -> !(side == Side.LOW && unsure != null) && r != null && Rules.backBy(side, r, s) == true
+                    Side.NO_DATA -> !due
                     else -> if (r?.held == null) continue else rateKind?.side != side // not held: can't tell
                 }
             if (!back) {
@@ -304,7 +467,7 @@ class AlertEngine(
         }
         // back over the threshold but not yet by the margin: the level episode holds (SPEC §1 #37)
         val holding = level == null && !noData && episodes[AlertGroup.LEVEL]?.let { Rules.outOfRange(it.side, r, s, now) } == true
-        step(AlertGroup.LEVEL, level, s, d, now, out, holding)
+        step(AlertGroup.LEVEL, level, s, d, now, out, holding, number = unsure, doubt = doubt)
         // a fresh reading without a held trend is no sign the fast change stopped: the rate episode stays (its repeat
         // due, its hold not running down, a Mute holds). One without any trend (a LO / HI) also takes its notification
         // away: at a LO the very low is the message, a "falling 3 mg/dL/min" left up beside it misleads (#127, SPEC §1)
@@ -313,7 +476,7 @@ class AlertEngine(
             r?.rate == null -> episodes[AlertGroup.RATE]?.let { hide(it, now, out) }
             else -> Unit // a trend not held for 5 min yet (after a gap or a LO / HI): nothing changes
         }
-        step(AlertGroup.NO_DATA, if (noData) AlertKind.NO_DATA else null, s, d, now, out)
+        step(AlertGroup.NO_DATA, if (due) AlertKind.NO_DATA else null, s, d, now, out, waiting = waiting)
         return out
     }
 
@@ -327,6 +490,17 @@ class AlertEngine(
         val nd = s.rule(AlertKind.NO_DATA)
         val since = noDataSince()
         if (since != null && nd.on && episodes[AlertGroup.NO_DATA]?.on != true) c += since + (nd.threshold * 60).toLong()
+        if (since != null && nd.on && sameNumberUntil > now) {
+            c += since + (nd.threshold * 60).toLong() + Rules.SAME_NUMBER_GRACE_S
+            c += since + Rules.sameNumberRings(nd.threshold)
+            c += sameNumberUntil
+        }
+        for (h in held) c += h.t + Rules.FRESH_S + 1
+        sameNumber?.takeIf { it.until > now }?.let {
+            // a low it still shows is said as an old number from then on, and goes when the source isn't believed any more
+            c += it.t + Rules.FRESH_S
+            c += it.until
+        }
         if (r != null) c += r.t + Rules.FRESH_S + 1 // level/rate alerts end when the reading goes stale
         sensor?.let { if (it.warming(r?.t, now)) c += it.warmupEndEpoch + SensorWindow.WARMUP_GRACE_S }
         for (e in episodes.values) if (e.on && e.next != Long.MAX_VALUE) c += e.next
@@ -363,6 +537,10 @@ class AlertEngine(
         now: Long,
         out: MutableList<RuleAction>,
         holding: Boolean = false,
+        /** The number judged instead of the last reading (SPEC §1), and what isn't known of it. */
+        number: AlertReading? = null,
+        doubt: Doubt = Doubt(),
+        waiting: Boolean = false,
     ) {
         var e = episodes[group]
         if (want == null) {
@@ -394,8 +572,14 @@ class AlertEngine(
         val treatmentQuiet =
             when {
                 cover != null -> EpisodeQuiet.TREATMENT
+
+                // its trend isn't known
+                number != null -> null
+
                 ep.lifted == 0L && Rules.fallingBackIntoRange(want, recent, s, now) -> EpisodeQuiet.FALLING
+
                 ep.lifted == 0L && risingHolds(ep, want, s, now) -> EpisodeQuiet.RISING
+
                 else -> null
             }
         if (treatmentQuiet != null) {
@@ -417,17 +601,29 @@ class AlertEngine(
         ep.quiet = null
         ep.quietUntil = 0
         // the episode's first alert waits until the side has been out of range long enough (never very low, #37)
-        val waitUntil = ep.outSince + s.persistence.waitMin(want, last) * 60L
+        val waitUntil = ep.outSince + s.persistence.waitMin(want, number ?: last) * 60L
         if (ep.firedAt == null && now < waitUntil) {
             ep.next = waitUntil
+            return
+        }
+        if (waiting) {
+            // said once without sound; it rings when the wait ends (its first alert)
+            ep.next = Long.MAX_VALUE
+            if (ep.shown == null) {
+                val f = Firing(want, newId(), 0, last, s.rule(want).threshold, now, waiting = true)
+                ep.shown = f
+                out += RuleAction.Show(f)
+            }
             return
         }
         ep.next = due(ep, want, s, d, now)
         if (now < ep.next) {
             // between its alerts the episode's alert stays on screen: after a reading back in range for a moment or a
-            // change to a milder kind it is shown again at once, without sound (its sound waits for the repeat)
-            if (ep.shown == null && ep.firedAt != null) {
-                val f = Firing(want, newId(), ep.n, last, s.rule(want).threshold, now, treated(ep, want, s, d, now))
+            // change to a milder kind it is shown again at once, without sound (its sound waits for the repeat), and
+            // so it is when its number turns too old to be said as now's, or a new one comes after such a one
+            val otherWords = ep.shown.let { it != null && it.still != doubt.still }
+            if ((ep.shown == null && ep.firedAt != null) || otherWords) {
+                val f = firing(ep, want, number, doubt, s, d, now)
                 ep.shown = f
                 out += RuleAction.Show(f)
             }
@@ -437,11 +633,36 @@ class AlertEngine(
         ep.firedAt = now
         ep.firedKind = want
         ep.liftPending = false
-        val firing = Firing(want, newId(), ep.n, last, s.rule(want).threshold, now, treated(ep, want, s, d, now))
+        val firing = firing(ep, want, number, doubt, s, d, now)
         ep.shown = firing
         ep.next = due(ep, want, s, d, now)
         out += RuleAction.Fire(firing)
     }
+
+    /** What the words of an alert can't be sure of: its number is of unknown age ([unsure]), or old and still shown ([still]). */
+    private data class Doubt(val unsure: Boolean = false, val still: Boolean = false)
+
+    /** [e]'s alert as [want] now: from the last reading, or from [number], one judged instead of it. */
+    private fun firing(
+        e: Episode,
+        want: AlertKind,
+        number: AlertReading?,
+        doubt: Doubt,
+        s: AlertSettings,
+        d: Doses,
+        now: Long,
+    ): Firing =
+        Firing(
+            want,
+            newId(),
+            e.n,
+            number ?: last,
+            s.rule(want).threshold,
+            now,
+            treated(e, want, s, d, now),
+            unsure = doubt.unsure,
+            still = doubt.still,
+        )
 
     /**
      * The rise back into range holds [want] in [e] (SPEC §2 `muteRisingLow`, #193): any low alert; a very low only once a

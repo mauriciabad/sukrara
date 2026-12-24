@@ -4,6 +4,7 @@
 package app.mauri.sukrara.core.model
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -19,9 +20,16 @@ interface ReadingSource {
 
     val status: StateFlow<SourceStatus>
 
+    /** What it knows of a glucose it can't date ([Undated]); null = it dates its glucose, or it can't tell yet. */
+    val undated: StateFlow<Undated?> get() = DATED
+
     /** Bluetooth came back on (`BluetoothAdapter.ACTION_STATE_CHANGED`): reopen links with new connections. */
     fun onBluetoothOn()
 
     /** Bluetooth went off: close links now (no retries until [onBluetoothOn]). */
     fun onBluetoothOff()
+
+    private companion object {
+        val DATED: StateFlow<Undated?> = MutableStateFlow(null)
+    }
 }

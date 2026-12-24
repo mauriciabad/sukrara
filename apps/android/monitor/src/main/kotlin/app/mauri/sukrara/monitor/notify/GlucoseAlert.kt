@@ -37,6 +37,10 @@ data class GlucoseAlert(
     val also: String? = null,
     /** A level alert's headline names the value's range: the card draws no range word beside it (contracts/graph). */
     val rangeSaid: Boolean = false,
+    /** It is about a number that isn't the newest reading (a low nobody can date, or one the source still shows). */
+    val aside: Boolean = false,
+    /** Since when that number shows (epoch s), null = not known: the notification's time then, never the reading's. */
+    val asideSince: Long? = null,
 )
 
 /** A button of [GlucoseAlert] (the Android action is built where it is posted: a Live Update can't take a direct reply). */

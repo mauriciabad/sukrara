@@ -300,6 +300,59 @@ class AlertMachineTest {
         assertEquals(AlertStatus.Taken(AlertKind.VERY_LOW, TreatmentKind.CARBS, t0 + 240, t0 + 240 + 15 * 60), m.status(t0 + 300))
     }
 
+    /** SPEC §4: a held number the wearer's rules make no alert of goes to the followers once; nobody's low is never sent. */
+    @Test fun aHeldNumberReachesTheFollowersWhateverTheWearersRules() {
+        val m = machine(s = AlertSettings(on = false))
+        m.start(null, null, null, t0)
+
+        fun sent(mgdl: Int, at: Long = t0) =
+            m.handle(AlertInput.Held(AlertReading(at, mgdl)), t0).filterIsInstance<AlertEffect.Mirror>().map { it.event }
+        val event = sent(75).single()
+        assertEquals(AlertEvent.State.HELD, event.state)
+        assertEquals(75 to t0, event.sgv to event.t)
+        assertEquals(event, AlertEvent.decode(AlertEvent.encode(event)))
+        assertEquals("said before", emptyList<AlertEvent>(), sent(75))
+        assertEquals("above every low threshold", emptyList<AlertEvent>(), sent(120))
+        assertEquals("hours old", emptyList<AlertEvent>(), sent(52, t0 - 3600))
+        // to a mirroring follower it is no alert of the wearer's, to one with its own rules it is a held number
+        val mirror = machine(AlertRole.FOLLOWER_MIRROR).also { it.start(null, null, null, t0) }
+        assertEquals(emptyList<AlertKind>(), mirror.handle(AlertInput.Remote(event.copy(sgv = 52)), t0).fires())
+        val own = machine(AlertRole.FOLLOWER_OWN).also { it.start(null, null, null, t0) }
+        assertEquals(listOf(AlertKind.VERY_LOW), own.handle(AlertInput.Remote(event.copy(sgv = 52)), t0).fires())
+        // one the wearer's rules alert on goes as that alert, once
+        val on = machine().also { it.start(null, null, null, t0) }
+        val alert =
+            on
+                .handle(AlertInput.Held(AlertReading(t0, 52)), t0)
+                .filterIsInstance<AlertEffect.Mirror>()
+                .single()
+                .event
+        assertEquals(AlertEvent.State.FIRE, alert.state)
+        assertEquals(true, alert.held)
+    }
+
+    /** SPEC §1 "A low that lasts": the wire says so, and a restart in the middle keeps which number it is. */
+    @Test fun aLastingLowIsSaidAsAnOldNumberOnTheWireToo() {
+        val m = machine()
+        m.start(null, null, null, t0)
+        m.handle(AlertInput.Reading(AlertReading(t0, 39)), t0)
+        m.handle(AlertInput.SameNumber(t0 + 3600, ShownNumber.OLD), t0 + 400)
+        assertTrue(m.handle(AlertInput.Tick, t0 + 600).filterIsInstance<AlertEffect.Mirror>().all { it.event.still == null })
+        val old =
+            m
+                .handle(AlertInput.Tick, t0 + 900)
+                .filterIsInstance<AlertEffect.Mirror>()
+                .single()
+                .event
+        assertEquals(true to null, old.still to old.held)
+        assertTrue(AlertEvent.decode(AlertEvent.encode(old))!!.toFiring().still)
+        val again = machine()
+        again.start(AlertStateCodec.decode(AlertStateCodec.encode(m.snapshot())), null, null, t0 + 1000)
+        assertEquals(ShownNumber.OLD, again.engine.sameNumber?.shown)
+        assertEquals(0L, again.engine.sameNumberUntil)
+        assertEquals(listOf(AlertKind.VERY_LOW, AlertKind.NO_DATA), again.handle(AlertInput.Tick, t0 + 1200).fires())
+    }
+
     /** A restart after the no-data deadline alerts at once (nothing else would wake it: no readings come). */
     @Test fun restartAfterADeadlineAlertsAtOnce() {
         val m = machine()

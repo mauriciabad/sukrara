@@ -376,12 +376,27 @@ class LiveNotification(
         val secret = !content.lockScreen && (content.look != null || alert != null)
         val hidden = secret && lockedNow()
         withheld = hidden
-        return if (hidden) {
-            build(content.kept(), now, null, mode, alert, secret = true, hidden = true)
-        } else {
-            build(content, now, frame, mode, alert, secret, hidden = false)
+        return when {
+            hidden -> build(content.kept(), now, null, mode, alert, secret = true, hidden = true)
+            alert?.aside == true -> build(content.under(alert), now, null, mode, alert, secret, hidden = false)
+            else -> build(content, now, frame, mode, alert, secret, hidden = false)
         }
     }
+
+    /**
+     * [alert] is about another number than the one this shows, an older one, maybe of another source: the alert's own line is
+     * all it says, with the time of that number. A big 144 under *Very low* would be read first.
+     */
+    private fun LiveNotificationContent.under(alert: GlucoseAlert) =
+        copy(
+            text = null,
+            strike = false,
+            chip = null,
+            icon = LiveNotificationContent.Icon.APP,
+            look = null,
+            layout = Layout.TEXT,
+            readingAt = alert.asideSince?.let(Instant::ofEpochSecond),
+        )
 
     /** [secret]: it holds what the person keeps off the lock screen; [hidden]: [content] is without it, the phone is locked. */
     private fun build(

@@ -352,6 +352,10 @@ class SettingsSearchTest {
             listOf(SettingsRoute.Alerts, SettingsRoute.AlertKindPage(AlertKind.LOW)),
             SettingsIndex.path(SettingsRoute.AlertKindPage(AlertKind.LOW)),
         )
+        // a row in a group without a title: its page is where it is
+        val repeats = SettingsSearch.match("number repeats", index()).first()
+        assertEquals("Wait while the number repeats", repeats.title)
+        assertEquals("Alerts › No data", repeats.where)
         // the list's own rows still lead to the list
         assertEquals(alerts, SettingsSearch.match("sound pack", index()).first().target)
     }

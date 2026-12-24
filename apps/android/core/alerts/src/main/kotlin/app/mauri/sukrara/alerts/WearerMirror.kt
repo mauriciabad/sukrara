@@ -131,12 +131,16 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
     /** A reading this device got at [now] (null = none recent): sides whose Mute / Remind less end by the margin. */
     fun reading(r: AlertReading?, s: AlertSettings, now: Long): List<Side> {
         val out = mutableListOf<Side>()
+        // the wearer's low of unknown age is newer than this reading, which says nothing of being back then (SPEC §1)
+        val low = newest[AlertGroup.LEVEL]?.takeIf { it.unsure && AlertGroup.LEVEL !in newestCleared }?.reading
+        val heldLow = low != null && r != null && low.t >= r.t
         for (side in snoozes.keys.toList()) {
             val sn = snoozes.getValue(side)
             if (sn.until in 1..now) putSnooze(side, sn.copy(until = 0))
             val cur = snoozes[side] ?: continue
             if (r == null || !Rules.fresh(r, now)) continue
-            val back = Rules.backBy(side, r, s) ?: continue // can't tell (no rate): the count stays as it is
+            // null: can't tell (no rate): the count stays as it is
+            val back = if (side == Side.LOW && heldLow) false else Rules.backBy(side, r, s) ?: continue
             if (!back) {
                 snoozes[side] = cur.copy(backSince = 0)
                 continue

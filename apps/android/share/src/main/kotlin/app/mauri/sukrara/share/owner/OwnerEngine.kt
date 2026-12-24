@@ -18,6 +18,7 @@ import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.event.AlertPayload
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.event.SensorLife
+import app.mauri.sukrara.protocol.event.StatusPayload
 import app.mauri.sukrara.share.ble.NearbyServerCore
 import app.mauri.sukrara.share.ble.NearbyStatus
 import app.mauri.sukrara.share.owner.usecase.ApproveRequest
@@ -383,7 +384,14 @@ class OwnerEngine(
                     ) { g, app, p -> WearerStatus.payload(g, app, PublishStatus.every(p.chunkEvery)) }
                         .distinctUntilChanged()
                         .debounce(SETTINGS_DEBOUNCE_MS)
-                        .collect { st -> locked { owner?.let { publish(sourceStatus.onStatus(it, st, now())) } } }
+                        .collect { st -> locked { owner?.let { onStatus(it, st) } } }
+                },
+                // the Dexcom app still shows the same number: its status again, on the app's own posts (docs/56)
+                scope.keep("sharing", serial, vital = true) {
+                    hub.state
+                        .map { it.undated?.stillUntil }
+                        .distinctUntilChanged()
+                        .collect { until -> if (until != null) locked { owner?.let { publish(sourceStatus.stillSame(it, now())) } } }
                 },
                 // the pump (docs/54 P1): its event and the hours' rows, debounced like the status
                 scope.keep("sharing", serial, vital = true) {
@@ -564,6 +572,15 @@ class OwnerEngine(
         val mirrored = settingsMirror.republish(log.state, now())
         val status = sourceStatus.republish(mirrored.state, now()) + pumpEvents.republish(mirrored.state, now())
         apply(Step(mirrored.state, log.publish + mirrored.publish + status), overBluetooth)
+    }
+
+    private fun onStatus(
+        s: OwnerState,
+        new: StatusPayload?,
+    ) {
+        val now = now()
+        if (sourceStatus.readingsFirst(new)) publishReadings(readings.sendNow(s, now))
+        publish(sourceStatus.onStatus(s, new, now))
     }
 
     private fun onPump(

@@ -10,10 +10,12 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.KindFacts
 import app.mauri.sukrara.core.model.PenReadAt
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.ReadingTrend
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
@@ -21,6 +23,7 @@ import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.core.model.TrendFrom
 import app.mauri.sukrara.core.model.TrendRate
+import app.mauri.sukrara.core.model.Undated
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.MarkShow
@@ -80,6 +83,31 @@ class WatchPayloadFixtureTest {
                 assertSame("$name (encoded)", expected, MonkeyCDecode.decode(MonkeyC.encode(payload)))
             }
         }
+    }
+
+    /** `same` (the Dexcom app's number that repeats): only while it is believed, and never as false. */
+    @Test
+    fun theSameNumberIsSaidOnlyWhileItHolds() {
+        val now = Instant.parse("2026-12-23T12:00:00Z")
+        val at = now.minusSeconds(1500)
+        val reading = Reading(at, 120, 0.0, SourceId.DexcomApp)
+        val state =
+            GlucoseState.Initial.copy(
+                spec = SourceSpec(Person.Yours, SourceKind.DexcomApp),
+                latest = reading,
+                recent = listOf(reading),
+                monitoringStartedAt = at,
+                undated = Undated(readingAt = at, sameUntil = now.plusSeconds(600)),
+            )
+
+        fun payload(at: Instant) =
+            WatchPayload.of(
+                WatchProfile.Face,
+                PayloadInputs(state, emptyList(), at, GlucoseUnit.MGDL, Bands(), countdownHours = 24, tir = null, dayEnd = at),
+            )
+        assertEquals(true, payload(now)["same"])
+        PayloadSchema.assertValid("same", GarminLink.json(payload(now)))
+        assertTrue("same" !in payload(now.plusSeconds(601)))
     }
 
     @Test
@@ -415,6 +443,19 @@ class WatchPayloadFixtureTest {
             )
         assertEquals(mapOf("s" to "active"), WatchPayload.sensor(state, 8))
         assertEquals(mapOf("s" to "ended"), WatchPayload.sensor(state.copy(sensor = SensorState.PastEnd(end)), 8))
+    }
+
+    /** Past the end the Dexcom app still shows the number (alerts SPEC §10): the watch doesn't say *ended* before anything else does. */
+    @Test fun aNumberStillShownIsNotEnded() {
+        val shows = SensorState.PastEnd(Instant.ofEpochSecond(now - 3600), shownUntil = Instant.ofEpochSecond(now + 600))
+        val state =
+            GlucoseState.Initial.copy(
+                spec = SourceSpec.YourSensor,
+                sensor = shows,
+                monitoringStartedAt =
+                    Instant.ofEpochSecond(now - 60),
+            )
+        assertEquals(mapOf("s" to "active"), WatchPayload.sensor(state, 8))
     }
 
     /** The sensor screen's dates (`start` and its life's `end`, or `lifeEnd` for a warm-up), when the case gives them. */

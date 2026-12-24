@@ -731,6 +731,7 @@ private fun serviceName(kind: SourceKind): String =
     when (kind) {
         SourceKind.Nightscout -> "Nightscout"
         SourceKind.LibreLinkUp -> "LibreLinkUp"
+        SourceKind.DexcomApp -> "Dexcom"
         SourceKind.DexcomShare -> "Dexcom Share"
         SourceKind.PhoneApp -> "Juggluco"
         SourceKind.MiniMed -> "MiniMed Mobile"

@@ -144,6 +144,7 @@ class SchemaSearchTest {
             put("alerts.separate", R.string.st_alerts_separate to page(SettingsRoute.Alerts))
             put("alerts.rings", DsR.string.ds_rings_pump to page(SettingsRoute.AlertSources))
             put("alerts.highCheck", R.string.st_high_check to page(SettingsRoute.Alerts))
+            put("alerts.waitForSameNumber", R.string.st_same_number to page(SettingsRoute.AlertKindPage(AlertKind.NO_DATA)))
             put("alerts.sensorEnded", R.string.st_sensor_ended_title to page(SettingsRoute.Alerts))
             put("alerts.unlockedSound", AlertRequirement.SoundWhenUnlocked.nameRes() to page(SettingsRoute.Reliability))
             put("alerts.quietHidden", AlertRequirement.AlertChannel.nameRes() to page(SettingsRoute.Reliability))

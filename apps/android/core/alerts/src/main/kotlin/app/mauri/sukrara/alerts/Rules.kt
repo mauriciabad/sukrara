@@ -125,14 +125,37 @@ object Rules {
     /** A backward clock jump smaller than this (NTP corrections) is ignored. */
     const val CLOCK_BACK_TOLERANCE_S = 60L
 
+    /** The longest the same number keeps No data from ringing, in minutes since the last reading. */
+    const val SAME_NUMBER_MAX_MIN = 45
+
+    /** The next number may come a few seconds after its minute: while the same number is shown, No data allows for it. */
+    const val SAME_NUMBER_GRACE_S = 60L
+
+    /** When the same number rings at the latest, in s since the last reading; [min] = No data's own time. */
+    fun sameNumberRings(min: Double): Long = (maxOf(min, SAME_NUMBER_MAX_MIN.toDouble()) * 60).toLong() + SAME_NUMBER_GRACE_S
+
+    /** A repeated number waits only from here up to the very high (mg/dL), whatever is switched on (SPEC §1 "The same number"). */
+    private const val SAME_FROM = 80.0
+    private const val SAME_BELOW = 250.0
+
+    fun canStaySame(r: AlertReading, s: AlertSettings): Boolean =
+        !r.isLo && !r.isHi && r.mgdl >= maxOf(SAME_FROM, s.rule(AlertKind.LOW).threshold + 10) &&
+            r.mgdl < minOf(SAME_BELOW, s.rule(AlertKind.VERY_HIGH).threshold)
+
+    /** Somebody's rules can make a low of [r], a number of unknown age: below the highest low threshold there is, and news. */
+    fun possibleLow(r: AlertReading, now: Long): Boolean = r.mgdl < AlertLimits.THRESHOLD_LOW.max && fresh(r, now)
+
     fun fresh(r: AlertReading?, now: Long): Boolean = r != null && now - r.t <= FRESH_S
 
     /**
      * The level kind [r] is in at [now] (the most severe that matches), or null: stale, in range, alerts off. A LO
      * matches every low kind and a HI every high kind, whatever the thresholds: its real value is beyond them all.
      */
-    fun levelOf(r: AlertReading?, s: AlertSettings, now: Long): AlertKind? {
-        if (r == null || !s.on || !fresh(r, now)) return null
+    fun levelOf(r: AlertReading?, s: AlertSettings, now: Long): AlertKind? = if (fresh(r, now)) kindOf(r, s) else null
+
+    /** [levelOf] whatever [r]'s age (SPEC §1 "A low that lasts"). */
+    fun kindOf(r: AlertReading?, s: AlertSettings): AlertKind? {
+        if (r == null || !s.on) return null
         return AlertKind.LEVELS_BY_SEVERITY.firstOrNull { k ->
             val rule = s.rule(k)
             rule.on && ((if (k.isLowSide) r.isLo else r.isHi) || k.reaches(r.mgdl.toDouble(), rule.threshold))

@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.notifications
 
 import android.content.Context
 import android.service.notification.StatusBarNotification
+import app.mauri.sukrara.integrations.dexcomapp.DexcomFeed
 import app.mauri.sukrara.integrations.minimed.MiniMedFeed
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Feed
 import kotlinx.coroutines.flow.Flow
@@ -79,7 +80,7 @@ abstract class AppFeed<R : Any>(
  * be bound before any of them exists, and an empty list would tell it that nobody wants it.
  */
 object AppFeeds {
-    val all: List<AppFeed<*>> = listOf(MiniMedFeed, Omnipod5Feed)
+    val all: List<AppFeed<*>> = listOf(MiniMedFeed, Omnipod5Feed, DexcomFeed)
 
     /** The feed [sbn] is for, null = another app's: never looked at. */
     fun of(sbn: StatusBarNotification): AppFeed<*>? = all.firstOrNull { it.app.reads(sbn) }

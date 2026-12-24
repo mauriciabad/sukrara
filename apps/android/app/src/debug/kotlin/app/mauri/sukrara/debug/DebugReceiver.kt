@@ -16,6 +16,8 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.data.userUnlocked
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.dexcomapp.DexcomApps
+import app.mauri.sukrara.core.model.dexcomapp.DexcomLayout
 import app.mauri.sukrara.graph
 import app.mauri.sukrara.integrations.aaps.AapsReceiver
 import app.mauri.sukrara.monitor.MonitoringService
@@ -71,6 +73,7 @@ object DebugFakes {
             PREFIX + "CARELINK" to ::careLink,
             PREFIX + "TANDEM" to ::tandem,
             PREFIX + "DEXCOMSHARE" to ::dexcomShare,
+            PREFIX + "DEXCOMAPP" to ::dexcomApp,
             PREFIX + "MEDTRUM" to ::medtrum,
             PREFIX + "CARELINK_REPORT" to ::careLinkReport,
             PREFIX + "LIBREVIEW_WEB" to ::libreViewPage,
@@ -458,6 +461,46 @@ object DebugFakes {
     }
 
     private const val MINIMED_PREFS = "debug_minimed"
+
+    /**
+     * `DEXCOMAPP --es package <pkg>|off [--es layout g7|g6]`: the Dexcom app source also reads the notification of [pkg]
+     * (tools/dexcom-fake: `app.mauri.sukrara.fake.dexcom`, its `<queries>` in this build's manifest only), without Dexcom's
+     * pinned certificates, as the G7 and ONE+ apps' layout or the G6 app's. Saved, then the app process ends: open the app.
+     * `off` = Dexcom's apps only, as in a release build, which has no such choice.
+     */
+    private fun dexcomApp(
+        context: Context,
+        intent: Intent,
+    ) {
+        val pkg = intent.getStringExtra("package")?.trim().orEmpty()
+        val layout = intent.getStringExtra("layout")?.trim() ?: "g7"
+        val prefs = context.getSharedPreferences(DEXCOMAPP_PREFS, Context.MODE_PRIVATE)
+        if (pkg == "off") {
+            prefs.edit(commit = true) { clear() }
+        } else {
+            if (!Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+").matches(pkg) || layout !in setOf("g7", "g6")) {
+                Log.w("SukraraDebug", "DEXCOMAPP: '$pkg' isn't off or a package name, or '$layout' isn't g7 or g6; nothing changed")
+                return
+            }
+            prefs.edit(commit = true) {
+                putString("package", pkg)
+                putString("layout", layout)
+            }
+        }
+        Log.i("SukraraDebug", "DEXCOMAPP: $pkg from the next start; ending the app process now")
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    /** The `DEXCOMAPP` command's package (the fake) and its layout, or null: Dexcom's packages only. */
+    fun dexcomStandIn(context: Context): Pair<String, DexcomLayout>? {
+        // its preferences are credential-encrypted: none before the first unlock
+        if (!context.userUnlocked) return null
+        val prefs = context.getSharedPreferences(DEXCOMAPP_PREFS, Context.MODE_PRIVATE)
+        val pkg = prefs.getString("package", null) ?: return null
+        return pkg to if (prefs.getString("layout", null) == "g6") DexcomApps.Persistent else DexcomApps.QuickGlance
+    }
+
+    private const val DEXCOMAPP_PREFS = "debug_dexcomapp"
 
     /**
      * `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]`: the MiniMed source's CareLink channel (discovery,

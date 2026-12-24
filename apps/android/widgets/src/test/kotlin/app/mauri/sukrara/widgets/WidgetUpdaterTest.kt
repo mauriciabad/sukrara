@@ -6,13 +6,17 @@ package app.mauri.sukrara.widgets
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkState
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.core.model.Undated
 import app.mauri.sukrara.core.model.pump.IobCounts
 import app.mauri.sukrara.core.model.pump.PumpAlgorithm
 import app.mauri.sukrara.core.model.pump.PumpCaps
@@ -212,6 +216,26 @@ class WidgetUpdaterTest {
             )
             u.tick()
             assertEquals("same step: nothing new", 2, redraws)
+        }
+
+    /** The Dexcom app's number that repeats (docs/56): *Same number since* and *No reading since* are two pictures. */
+    @Test
+    fun `the redraw comes when the same number is no longer believed`() =
+        runTest {
+            val until = t0.plus(Duration.ofMinutes(38))
+            glucose.value =
+                state(reading(t0, 112)).copy(
+                    spec = SourceSpec(Person.Yours, SourceKind.DexcomApp),
+                    source = SourceStatus.Interrupted(t0, SourceProblem.DexcomSame),
+                    undated = Undated(readingAt = t0, sameUntil = until),
+                )
+            clock.advance(Duration.ofMinutes(30))
+            val u = updater()
+            assertEquals(until, nextRedraw)
+            val first = redraws
+            clock.instant = until
+            u.tick()
+            assertEquals(first + 1, redraws)
         }
 
     /** #148: no widget keeps `08:59` beside the notification's `8:59 AM` after Settings' 12/24-hour or zone change. */

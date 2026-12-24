@@ -36,6 +36,7 @@ import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.feature.home.DamagedStore
 import app.mauri.sukrara.feature.home.DataProblem
+import app.mauri.sukrara.feature.home.DexcomHome
 import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.HomeAlertAction
 import app.mauri.sukrara.feature.home.HomeDeps
@@ -140,6 +141,8 @@ class HomeModule(
     private val phoneAppInstalled: () -> Boolean = { true },
     /** MiniMed's notification channel while MiniMed is the source (home's reason, docs/51), else null. */
     private val miniMed: () -> Flow<MiniMedHome?> = { flowOf(null) },
+    /** How the Dexcom app's notification reads while it is the source (home's reason, docs/56), else null. */
+    private val dexcom: () -> Flow<DexcomHome?> = { flowOf(null) },
     /** Your MiniMed from CareLink alone while MiniMed Mobile is on this phone (home's *Read MiniMed Mobile here too*). */
     private val miniMedMobileUnread: () -> Flow<Boolean> = { flowOf(false) },
     /** *Set up* on that tip: the notification is read too (THE switch's way on, [AppGraph.readMiniMedNotification]). */
@@ -156,8 +159,11 @@ class HomeModule(
     private val historyPlace: () -> Flow<HistoryPlace?> = { flowOf(null) },
     /** *Bring back* on that tip: CareLink's import or the Nightscout source's read-back starts (LibreView: nothing to start). */
     private val bringBackHistory: suspend (HistoryPlace) -> Unit = {},
-    /** The screen a MiniMed action opens (its access page, MiniMed Mobile, its notification settings), null = none. */
-    private val miniMedIntent: (HomeAction) -> android.content.Intent? = { null },
+    /**
+     * The screen an action about another app's notification opens (MiniMed Mobile's, the Dexcom app's: Sukrara's access page,
+     * that app, its notification settings), null = none.
+     */
+    private val readerIntent: (HomeAction) -> android.content.Intent? = { null },
     /** The source in use, for [sensorApp]. */
     private val source: () -> Flow<SourceSpec?> = { flowOf(null) },
     /** The app on this phone that starts this source's new sensor, checked now (re-read on every resume). */
@@ -267,6 +273,7 @@ class HomeModule(
             }
         }
         scope.keep("home") { miniMed().collect { m -> env.update { it.copy(miniMed = m) } } }
+        scope.keep("home") { dexcom().collect { d -> env.update { it.copy(dexcom = d) } } }
         scope.keep("home") {
             combine(source(), resumes) { s, _ -> sensorApp(s) }.collect { a -> env.update { it.copy(sensorApp = a) } }
         }
@@ -314,8 +321,8 @@ class HomeModule(
         return place
     }
 
-    /** The screen [action] opens for MiniMed (access, MiniMed Mobile, its notifications), null = none. */
-    fun miniMedScreen(action: HomeAction): android.content.Intent? = miniMedIntent(action)
+    /** The screen [action] opens for the app whose notification is read (access, that app, its notifications), null = none. */
+    fun readerScreen(action: HomeAction): android.content.Intent? = readerIntent(action)
 
     /** *Sensor ended*: the app the new one is started in, null = none on this phone. */
     fun sensorAppScreen(): android.content.Intent? = env.value.sensorApp?.let(sensorAppIntent)

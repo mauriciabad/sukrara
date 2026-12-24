@@ -44,6 +44,9 @@ interface SettingsDeps {
     /** What is muted or quiet now (the hub's `GlucoseState.alerts`). */
     val alertState: Flow<AlertUiState>
 
+    /** The glucose comes from the Dexcom app's notification, here or on the phone followed: its number can repeat (SPEC §1). */
+    val dexcomAppRead: Flow<Boolean> get() = flowOf(false)
+
     /** The alert-readiness checklist (notifications, full-screen, exact alarm, battery, channel, Bluetooth). */
     val readiness: AlertReadinessSource
 

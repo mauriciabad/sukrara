@@ -1217,6 +1217,8 @@
     <string name="st_sensor_see_source">Tu sensor y tu bomba, y cómo llegan</string>
     <string name="st_source_whose">De quién es la glucosa</string>
     <string name="st_source_none_yet">Ninguna todavía</string>
+    <string name="st_source_shows_unsure">%1$s · antigüedad desconocida</string>
+    <string name="st_source_shows_since">%1$s · desde las %2$s</string>
     <string name="st_source_not_chosen">Aún sin elegir</string>
     <string name="st_source_ask">Sukrara vuelve a preguntar de quién es esta glucosa y de dónde viene. Sigue leyendo como ahora hasta que respondas.</string>
     <string name="st_source_answer">Responder</string>
@@ -1463,6 +1465,14 @@
     <string name="st_guide_alarm_signal">Alarma de la bomba: sin señal del sensor</string>
     <string name="st_guide_alarm_automation">Alarma de la bomba: el modo automático te necesita</string>
     <string name="st_guide_pump_marks">Marcas de tu bomba</string>
+    <string name="st_same_number">Esperar mientras el número se repite</string>
+    <string name="st_same_number_on">Si la app Dexcom se queda con un número antiguo, el aviso de sin datos puede llegar unos 45 min después de la última lectura, o con el próximo recordatorio si acaba de sonar. A los %1$s hay un aviso sin sonido. El de sensor finalizado espera lo mismo</string>
+    <string name="st_same_number_on_theirs">Si su app Dexcom se queda con un número antiguo, el aviso de sin datos puede llegar unos 45 min después de la última lectura, o con el próximo recordatorio si acaba de sonar. A los %1$s hay un aviso sin sonido. El de sensor finalizado espera lo mismo</string>
+    <string name="st_same_number_off">Suena a los %1$s, también con la glucosa estable. El aviso de sensor finalizado tampoco espera</string>
+    <string name="st_same_number_off_theirs">Suena a los %1$s, también con la glucosa estable. El aviso de sensor finalizado tampoco espera</string>
+    <string name="st_same_number_only">Solo para la notificación de la app Dexcom</string>
+    <string name="st_same_number_ended_on">Solo espera el aviso de sensor finalizado, hasta unos 45 min después de la última lectura</string>
+    <string name="st_same_number_ended_off">El aviso de sensor finalizado no espera</string>
     <string name="st_high_check">Alta que no baja</string>
     <string name="st_high_check_summary">Tras tu bolo, te pide revisar el equipo y las cetonas</string>
     <!-- Settings › Infusion set (#315) -->
@@ -1711,6 +1721,7 @@
     <string name="st_connect_now_until">Como ahora, hasta que emparejes un sensor nuevo con tu bomba</string>
     <string name="st_connect_not_yet">Aún no: tu bomba trae su propia glucosa</string>
     <string name="st_connect_dexcom_means">Sukrara lo lee, junto a la app de Dexcom</string>
+    <string name="st_connect_dexcom_app_means">Su notificación en este móvil, sin internet. Una glucosa que no cambia sale con retraso</string>
     <string name="st_connect_dexcom_share_means">Lo que comparte la app Dexcom, desde cualquier móvil, también un iPhone</string>
     <string name="st_connect_libre_plus_means">Con LibreLinkUp: el sensor lo lee tu bomba</string>
     <string name="st_connect_libre_plus_foot">Antes, vincula tus cuentas de Omnipod y LibreView en omnipod.com, e invítate a LibreLinkUp.</string>

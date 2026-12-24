@@ -115,6 +115,9 @@ class PublishReadings(private val ctx: OwnerContext) {
         return flush(s, now, force = true)
     }
 
+    /** What isn't sent yet goes now, whatever the upload interval (before a status that is about the newest reading). */
+    fun sendNow(s: OwnerState, now: Long): List<SignedEvent> = flush(s, now, force = true)
+
     /**
      * The wearer's pump rows changed ([hours]: by hour, [on]: a pump source is attached): the hours whose rows changed
      * go out with the readings' rules (earlier hours at once, the current one at most every [chunkEvery]).

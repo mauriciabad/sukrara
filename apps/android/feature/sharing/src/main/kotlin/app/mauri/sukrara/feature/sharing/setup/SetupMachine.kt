@@ -395,10 +395,11 @@ object SetupMachine {
 
     /**
      * After the person's OK to change [replaces] for [spec]: whether [spec] waits until it connects before it replaces
-     * the source (#267 "Discard": the old one keeps running meanwhile and Back from Connect changes nothing). Only an
-     * online source of the same person that isn't [connected] yet (a saved LibreLinkUp or Dexcom account, a saved
-     * Nightscout site): a person change deletes the other person's history once confirmed (nothing left to keep
-     * running), and Juggluco or another Sukrara are only proven by being read.
+     * the source (#267 "Discard": the old one keeps running meanwhile and Back from Connect changes nothing). Only a
+     * source of the same person that can say it isn't [connected] yet: an online one (a saved LibreLinkUp or Dexcom
+     * account, a saved Nightscout site) and the Dexcom app's notification (allowed, and its version checked). A person
+     * change deletes the other person's history once confirmed (nothing left to keep running), and Juggluco or another
+     * Sukrara are only proven by being read.
      */
     fun switchesWhenConnected(
         spec: SourceSpec,

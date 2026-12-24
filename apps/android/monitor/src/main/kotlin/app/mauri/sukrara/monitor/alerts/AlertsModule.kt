@@ -30,6 +30,7 @@ import app.mauri.sukrara.core.model.QuietWarning
 import app.mauri.sukrara.core.model.SensorAction
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Struggling
@@ -38,6 +39,7 @@ import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
+import app.mauri.sukrara.core.model.showsSameNumber
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphSettings
@@ -205,6 +207,10 @@ class AlertsModule(
             twoApps = { hub.state.value.sensor == SensorState.ActionNeeded(SensorAction.TakeOver) },
             // a follower: their phone or its source is the quiet side (#265)
             followLink = { hub.state.value.link },
+            // this phone's own Dexcom app still shows the last number (a follower's words name their app already)
+            sameNumber = {
+                hub.state.value.let { it.spec?.kind == SourceKind.DexcomApp && it.showsSameNumber(clock.now()) }
+            },
             // a value's look is the card's: old once the source's next reading is overdue (#216)
             staleS = {
                 hub.state.value.latest
@@ -353,7 +359,7 @@ class AlertsModule(
                 // a process that just started knows no source yet: that says nothing about the sensor
                 if (now.spec != null) noticesOf = now.spec
                 // sensor reminders are your glucose's, read here (docs/44 keying)
-                if (now.sensor != null) sensorEnd.update(now.spec?.owner == true, now.sensor, now.latestS, settings)
+                if (now.sensor != null) sensorEnd.update(now.spec?.owner == true, now.sensor, now.latestS, settings, now.shownUntilS)
             }
         }
     }
@@ -499,12 +505,15 @@ private data class SensorHeard(
     val sensor: SensorState?,
     /** The newest reading only matters as "since the start". */
     val latestS: Long?,
+    /** Until when the source's app still shows the last reading's number ([GlucoseState.alerts]); null = it doesn't. */
+    val shownUntilS: Long?,
 ) {
     constructor(s: GlucoseState) : this(
         s.spec,
         over = s.spec != null && s.source == SourceStatus.NotStarted && s.notMonitoring != null,
         sensor = s.sensor.takeIf { s.spec != null && s.source != SourceStatus.NotStarted && s.sensorOf == s.spec },
         latestS = s.latest?.t?.epochSecond,
+        shownUntilS = s.alerts.shownUntil?.epochSecond,
     )
 }
 

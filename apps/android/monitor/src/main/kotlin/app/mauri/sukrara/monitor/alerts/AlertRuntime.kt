@@ -26,10 +26,12 @@ import app.mauri.sukrara.alerts.PumpAlerts
 import app.mauri.sukrara.alerts.PumpSetNow
 import app.mauri.sukrara.alerts.QuietReason
 import app.mauri.sukrara.alerts.Rules
+import app.mauri.sukrara.alerts.SameNumberMemory
 import app.mauri.sukrara.alerts.SensorEndNow
 import app.mauri.sukrara.alerts.SensorEndedEffect
 import app.mauri.sukrara.alerts.SensorEndedNotice
 import app.mauri.sukrara.alerts.SensorWindow
+import app.mauri.sukrara.alerts.ShownNumber
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.AlertQuietReason
@@ -38,7 +40,9 @@ import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.HeldLow
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SameNumber
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceKind
@@ -48,8 +52,12 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.core.model.UndatedNumber
+import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
+import app.mauri.sukrara.core.model.repeatsHere
+import app.mauri.sukrara.core.model.sameNumber
 import app.mauri.sukrara.core.model.startS
 import app.mauri.sukrara.graph.Freshness
 import app.mauri.sukrara.graph.stats.GlucosePoint
@@ -63,6 +71,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -158,6 +167,15 @@ class AlertRuntime(
     /** The last reading given to the machine: its time and value (the same one again is no news, another value is). */
     private var fedReading: Pair<Long, Int>? = null
 
+    /** What the source last said of a glucose it can't date; null = nothing yet in this process. */
+    private var undated: UndatedFeed? = null
+
+    /** The source's numbers of unknown age the machine has: each goes once ([onUndated]). */
+    private var heldFed: List<AlertReading> = emptyList()
+
+    /** The last end of a number it still shows the source said, and the one the machine got for it. */
+    private var sameFed: Pair<SameNumber, Long>? = null
+
     /** The recent history (Settings › Alerts › Lately), oldest first, saved with the record. */
     private var notes: List<SavedNote> = emptyList()
 
@@ -251,6 +269,9 @@ class AlertRuntime(
 
     /** When this run first heard the hub: before it, no reading could come (a source that says *ended* itself has no start). */
     private var heardSince: Long? = null
+
+    /** Your own source's start after which its app has shown the last number ([AlertUiState.startHeard]). */
+    private var startHeard: Instant? = null
 
     /** Since when the readings get their 15 min to come after a start; saved ([waitFrom]). */
     private var waitsSince: Long? = null
@@ -371,11 +392,21 @@ class AlertRuntime(
     ) {
         hub = state
         scope.keep("alerts", vital = true) { store.settings.collect { safely { onSettings(it) } } }
+        // beside the readings: each waits for the reading it is about ([onUndated])
+        scope.keep("alerts", vital = true) {
+            state.map(UndatedFeed::of).distinctUntilChanged().collect { u -> if (u != null) safely { onUndated(u) } }
+        }
         scope.keep("alerts", vital = true) { wearerSettings.collect { safely { onWearerSettings(it) } } }
         scope.keep("alerts", vital = true) { treatments.collect { safely { onDoses(dosesOf(it)) } } }
         // only what the rules read: the hub's alerts field is this runtime's own output (publishUi → hub.setAlerts), so
         // observing the whole state took the mutex again after every publish (#44)
-        scope.keep("alerts", vital = true) { state.map(AlertFeed::of).distinctUntilChanged().collect { safely { onFeed(it) } } }
+        scope.keep("alerts", vital = true) {
+            state.distinctUntilChangedBy(AlertFeed::of).collect {
+                safely { onFeed(it) }
+                // after the reading: the end of a number that repeats never comes before the reading that ends it
+                safely { undatedAgain() }
+            }
+        }
         scope.keep("alerts", vital = true) { remoteEvents.collect { safely { process(AlertInput.Remote(it)) } } }
         scope.keep("alerts", vital = true) { phoneLocked.filter { !it }.collect { safely { unlocked() } } }
         scope.keep("alerts", vital = true) { pumpAlarms.distinctUntilChanged().collect { safely { onPumpAlarms(it) } } }
@@ -424,6 +455,7 @@ class AlertRuntime(
         sensorRead = null
         lastEnd = null
         waitsSince = null
+        startHeard = null
         firing.clear()
         lastFired.clear()
         mutedCards.clear()
@@ -436,6 +468,8 @@ class AlertRuntime(
         sourceStart = null
         hubStart = null
         fedReading = null
+        heldFed = emptyList()
+        sameFed = null
         failed.clear()
         notes = emptyList()
         muteAllSeen = 0
@@ -463,8 +497,8 @@ class AlertRuntime(
             if (waiting == null) return@withLock
             safely {
                 // read in its turn: read before it, the state from before a change could follow the one of the change
-                val state = hub?.first()?.let(AlertFeed::of)
-                if (state?.role != null) withContext(NonCancellable) { feed(state) }
+                val state = hub?.first()
+                if (state?.spec != null) withContext(NonCancellable) { feed(state) }
             }
             // the alarm runs by the time that passed: early by the phone's clock when that was set back meanwhile
             resumeAt?.takeIf { it > now() }?.let { at -> attempt(Step.Alarm) { setAlarm(at) } }
@@ -606,13 +640,17 @@ class AlertRuntime(
         AlertKind.fromWire(kind)?.let { process(input(it)) }
     }
 
-    internal suspend fun onState(state: GlucoseState) = onFeed(AlertFeed.of(state))
-
-    private suspend fun onFeed(state: AlertFeed) {
-        if (state.role != null) decided { feed(state) }
+    internal suspend fun onState(state: GlucoseState) {
+        onFeed(state)
+        UndatedFeed.of(state)?.let { onUndated(it) }
     }
 
-    private suspend fun feed(state: AlertFeed) {
+    private suspend fun onFeed(state: GlucoseState) {
+        if (state.spec != null) decided { feed(state) }
+    }
+
+    private suspend fun feed(hubState: GlucoseState) {
+        val state = AlertFeed.of(hubState)
         val r = state.role ?: return // setup not done, or the hub hasn't loaded yet: never act on that
         val now = now()
         clockSeen(now)
@@ -650,11 +688,18 @@ class AlertRuntime(
         // what an alert up shows is the newest reading, also for what this input posts before the reading's turn
         state.latest?.let(::readingOf)?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
         state.latest?.let { staleS = it.toPoint().staleS }
-        val reading = state.latest?.let { AlertInput.Reading(readingOf(it), delivered = state.delivered && newest != before) }
+        // a source that still shows this reading's number: rules that start now hear it with the reading, or it would ring at once
+        val sameUntil = (hubState.sameNumber() as? SameNumber.Until)?.let { believed(it, it.at, now) }?.takeIf { it > now } ?: 0
+        val reading =
+            state.latest?.let {
+                AlertInput.Reading(readingOf(it), delivered = state.delivered && newest != before, sameUntil = sameUntil)
+            }
         holding = reading != null && newest != fedReading
         // before no data turns on: it counts from the source's start, never from an older source's last reading
         if (started != sourceStart) {
             sourceStart = started
+            // the rules forget with it what they were told of numbers nobody can date: this start's own are given again
+            heldFed = emptyList()
             run(AlertInput.Source(started), now)
         }
         if (r != role || monitoringNow != monitoring) {
@@ -700,6 +745,93 @@ class AlertRuntime(
     ): SensorWindow {
         val end = sensorEnd?.takeIf { it.endedAt == Rules.NEVER && it.end > 0 }?.end ?: window.endEpoch
         return window.copy(endEpoch = end, disproved = sensorEnded.disproves(sensorEnd, read))
+    }
+
+    /** What the source knows of a glucose it can't date changed ([UndatedFeed]). */
+    internal suspend fun onUndated(u: UndatedFeed) {
+        decided {
+            undated = u
+            if (machine != null) onUndated(u, now())
+        }
+    }
+
+    /** The same again: the reading it waited for is here, or the rules started again. */
+    private suspend fun undatedAgain() {
+        decided { if (machine != null) undated?.let { onUndated(it, now()) } }
+    }
+
+    /**
+     * SPEC §1 "The same number", "A number of unknown age", "A low that lasts": [u] for the machine that has it
+     * otherwise, once it knows the source's start and has the reading [u] is about ([onFeed] brings both, and [undatedAgain]
+     * asks again): what one source said never goes into another one's alerts, also of a start in the same second. A source
+     * that dates its glucose never has anything to say, so no input runs for it. *Unknown* changes nothing: the machine
+     * keeps what it saved until its own time is over.
+     */
+    private suspend fun onUndated(
+        u: UndatedFeed,
+        now: Long,
+    ) {
+        if (u.started != hubStart || (u.latest != null && u.latest != fedReading)) return
+        val engine = machine?.engine ?: return
+        // someone else's held numbers come with the wearer's `alert` events, never from here
+        if (!u.stream) {
+            if (!u.canBeUndated) {
+                if (engine.sameNumber != null || engine.held.isNotEmpty()) run(AlertInput.Dated, now)
+                heldFed = emptyList()
+                return
+            }
+            val held = u.held.map { AlertReading(it.at.epochSecond, it.mgdl) }
+            for (number in held) if (number !in heldFed) run(AlertInput.Held(number), now)
+            heldFed = held
+        }
+        val knows = engine.sameNumber
+        val (until, shown) =
+            when (val same = u.same) {
+                SameNumber.Unknown -> return
+
+                SameNumber.No -> 0L to ShownNumber.STEADY
+
+                // from when it was heard, and never longer than it was believed
+                SameNumber.ReadingDue -> minOf(knows?.until ?: 0L, now + SameNumber.DUE_S) to (knows?.shown ?: ShownNumber.STEADY)
+
+                is SameNumber.Until -> believed(same, same.at, now) to ShownNumber.STEADY
+
+                is SameNumber.Old -> believed(same, same.at, now) to ShownNumber.OLD
+
+                is SameNumber.Held -> believed(same, same.at, now) to ShownNumber.HELD
+            }
+        // of unknown age, and this phone was never given one: a mirroring follower hears of it as the wearer's alert
+        if (shown == ShownNumber.HELD && engine.held.isEmpty()) return
+        if (tells(knows, until, shown, now)) run(AlertInput.SameNumber(until, shown), now)
+        // once the rules have that word: before it nothing would put *Sensor ended* off
+        if (u.startHeard != null && u.startHeard != startHeard) {
+            startHeard = u.startHeard
+            attempt(Step.Publish) { publishUi(now) }
+        }
+    }
+
+    /** The machine that [knows] this has something to hear: another end, or another number. One over already is no news. */
+    private fun tells(
+        knows: SameNumberMemory?,
+        until: Long,
+        shown: ShownNumber,
+        now: Long,
+    ): Boolean {
+        val had = knows?.until ?: 0L
+        return (until > now || had > now) && (until != had || shown != knows?.shown)
+    }
+
+    /**
+     * Until when [same] ([at], its own end) is believed: a wearer's clock ahead of this phone's never stretches it, the end
+     * counts from when it was first heard.
+     */
+    private fun believed(
+        same: SameNumber,
+        at: Instant,
+        now: Long,
+    ): Long {
+        val first = sameFed?.takeIf { it.first == same }?.second ?: at.epochSecond
+        return minOf(first, now + WearerSource.SAME_FOR_S).also { sameFed = same to it }
     }
 
     internal suspend fun onSettings(settings: AlertSettings) {
@@ -815,12 +947,13 @@ class AlertRuntime(
      */
     private suspend fun sensorEndedStep(now: Long) {
         val m = machine ?: return
+        sensorIs(m, now)
         val muteAll = m.uiState(now).muteAllUntil
         val follower = m.role != AlertRole.WEARER
         applySensorEnded(
             if (follower) {
                 val read = sensorEnd?.let { sensorRead?.isOf(it, newestRead) } == true
-                sensorEnded.evaluate(sensorEnd, newestRead, own.on && own.sensorEnded, muteAll, now, read, noDataOffUntil(now))
+                sensorEnded.evaluate(endShown(m, now), newestRead, own.on && own.sensorEnded, muteAll, now, read, noDataOffUntil(now))
             } else {
                 sensorEnded.clear()
             },
@@ -829,6 +962,18 @@ class AlertRuntime(
         planSensorEnded(m, now)
     }
 
+    /** [sensorEnd], and until when its source's app still shows the last number ([AlertEngine.shownUntil]): that puts the notice off. */
+    private fun endShown(
+        m: AlertMachine,
+        now: Long,
+    ): SensorEndNow? = sensorEnd?.copy(shownUntil = m.engine.shownUntil(m.settings, now))
+
+    /** The rules hear what the sensor is doing by all that is known now, before anything changes it ([AlertEngine.sensorIs]). */
+    private fun sensorIs(
+        m: AlertMachine,
+        now: Long,
+    ) = m.engine.sensorIs(endShown(m, now)?.phase(newestRead, now))
+
     /** When *Sensor ended* is looked at next without an input: none once the person has seen one that was held without sound. */
     private suspend fun planSensorEnded(
         m: AlertMachine,
@@ -836,7 +981,7 @@ class AlertRuntime(
     ) {
         val on = m.role != AlertRole.WEARER && own.on && own.sensorEnded
         val muteAll = m.uiState(now).muteAllUntil
-        val next = if (on) sensorEnded.nextCheckAt(sensorEnd, newestRead, muteAll, now, noDataOffUntil(now)) else null
+        val next = if (on) sensorEnded.nextCheckAt(endShown(m, now), newestRead, muteAll, now, noDataOffUntil(now)) else null
         if (next == sensorEndedAt) return
         sensorEndedAt = next
         attempt(Step.Alarm) { setAlarm(alarmAt) }
@@ -941,7 +1086,11 @@ class AlertRuntime(
                 is AlertInput.Reading -> if (latest.let { it == null || input.reading.t >= it.t }) latest = input.reading
                 else -> Unit
             }
-            run(input, now())
+            val now = now()
+            val done = run(input, now)
+            // the rules may have started again with this alarm
+            if (input == AlertInput.Tick) undated?.let { onUndated(it, now) }
+            done
         }
 
     /** What the person does about an alert (SPEC §4 "an answer"). What an *Unmute* itself brings back is a new ring, and sounds. */
@@ -1065,7 +1214,7 @@ class AlertRuntime(
         val reading = first?.let { m.handle(it, now, elapsed()) }.orEmpty()
         // a machine that starts without a saved state of its role (a new role) learns when monitoring started
         val fresh = saved?.role != alertRole && sourceStart != null
-        val source = if (fresh) m.handle(AlertInput.Source(sourceStart), now, elapsed()) else emptyList()
+        val source = if (fresh) m.handle(AlertInput.Source(sourceStart, first?.sameUntil ?: 0), now, elapsed()) else emptyList()
         return applyAndSave(m, effects + reading + source, now)
     }
 
@@ -1096,6 +1245,7 @@ class AlertRuntime(
     private suspend fun run(input: AlertInput, now: Long): List<AlertEffect> {
         val m = machine ?: return emptyList()
         clockSeen(now)
+        sensorIs(m, now)
         if (input is AlertInput.Settings) {
             return applyAndSave(m, m.handle(AlertInput.Settings(effectiveSettings()), now, elapsed()), now, input)
         }
@@ -1121,9 +1271,10 @@ class AlertRuntime(
     ): List<AlertEffect> {
         val muteAll = m.uiState(now).muteAllUntil
         val told = effects.none { it is AlertEffect.Escalated || it is AlertEffect.Mirror } || events.listening()
-        notes = AlertNotes.append(notes, AlertNotes.of(input, effects, now, muteAllSeen, muteAll, lastFired, told))
+        val notice = firing[AlertGroup.NO_DATA]?.takeIf { it.waiting }?.id
+        notes = AlertNotes.append(notes, AlertNotes.of(input, effects, now, muteAllSeen, muteAll, lastFired, told, notice))
         muteAllSeen = muteAll
-        effects.filterIsInstance<AlertEffect.Fire>().forEach { lastFired[it.firing.kind.group] = it.firing.kind }
+        effects.filterIsInstance<AlertEffect.Fire>().forEach { if (!it.firing.waiting) lastFired[it.firing.kind.group] = it.firing.kind }
         // the followers first: whatever happens on this phone, they know
         effects.filterIsInstance<AlertEffect.Mirror>().forEach { e -> attempt(Step.Mirror) { events.publish(e.event) } }
         val scheduled = effects.filterIsInstance<AlertEffect.Schedule>()
@@ -1156,6 +1307,13 @@ class AlertRuntime(
                     val group = e.firing.kind.group
                     firing[group] = e.firing
                     mutedCards.remove(group)
+                    // no data's silent notice is news, not an alert back on screen: a swipe hid the one before it
+                    if (e.firing.waiting) {
+                        dismissed.remove(group)
+                        // a no data that nobody heard is over: what is said now has no sound
+                        answered(group)
+                        logEvent("${e.firing.kind.wire}: the same number, shown without sound")
+                    }
                     if (group !in dismissed) {
                         val relax = relaxedMin(m, group, now)
                         shownRelax[group] = relax
@@ -1344,14 +1502,15 @@ class AlertRuntime(
      * Whether what [group]'s alert says is still known: the newer of its own reading and the last one is at most 15 min old, the age at
      * which the rules end an alert. The wearer's alerts on a follower's phone end only by the wearer's word, which may never come (#372):
      * there a new reading says nothing of the alert, so its own counts alone, and the wearer's repeat brings a newer one. No data stays
-     * true without a reading.
+     * true without a reading. A low that its source still shows (SPEC §1 "A low that lasts") has an old reading by its nature: it counts
+     * from its ring, which comes again every few minutes for as long as the source shows it.
      */
     private fun isNews(
         group: AlertGroup,
         now: Long,
     ): Boolean {
         if (group == AlertGroup.NO_DATA) return true
-        val own = firing[group]?.let { it.reading?.t ?: it.at }
+        val own = firing[group]?.let { f -> f.reading?.t.takeIf { !f.still } ?: f.at }
         val last = latest?.t.takeIf { machine?.role != AlertRole.FOLLOWER_MIRROR }
         val newest = listOfNotNull(own, last).maxOrNull() ?: return true
         return now - newest <= SensorTiming.STOPPED_AFTER_S
@@ -1523,10 +1682,13 @@ class AlertRuntime(
         for ((group, f) in firing.toMap()) {
             if (f.kind == AlertKind.NO_DATA || group in dismissed || group in unposted) continue
             val shown = shownLook[group] ?: continue
-            if (f.reading.let { it != null && it.t > r.t }) continue
+            // its own number isn't dated or is old: only a newer reading has something to say
+            if (f.reading.let { it != null && (it.t > r.t || (it.t == r.t && (f.unsure || f.still))) }) continue
             val next = AlertLiveValue.look(r, now, staleS)
-            if (!AlertLiveValue.changed(shown, next)) continue
-            if (!AlertLiveValue.due(shown, next, rangAt[group], now)) {
+            // a reading after such a number: the words change also when the value doesn't
+            val dated = f.unsure || f.still
+            if (!dated && !AlertLiveValue.changed(shown, next)) continue
+            if (AlertLiveValue.justRang(rangAt[group], now)) {
                 // it just rang: the update waits for the end of the guard (a wake then, not the next step)
                 rangAt[group]?.let { deferredAt = earliest(deferredAt, it + AlertLiveValue.AFTER_RING_S) }
                 continue
@@ -1535,10 +1697,11 @@ class AlertRuntime(
                 dismissed += group
                 continue
             }
+            val shows = f.copy(reading = r, unsure = false, still = false)
             val posted =
                 android(Step.Notify, group) {
                     presenter.show(
-                        f.copy(reading = r),
+                        shows,
                         m.settingsAt(now),
                         silent = true,
                         who = whoFor(m),
@@ -1546,7 +1709,9 @@ class AlertRuntime(
                         now = now,
                     )
                 }
+            // not shown: it still says the number nobody can date, so the next input tries again
             if (!posted) continue
+            if (dated) firing[group] = shows
             postedAt[group] = now
             shownLook[group] = next
         }
@@ -1556,7 +1721,7 @@ class AlertRuntime(
     private fun withLatest(f: Firing): Firing {
         val r = latest ?: return f
         if (f.kind == AlertKind.NO_DATA || f.reading.let { it != null && it.t >= r.t }) return f
-        return f.copy(reading = r)
+        return f.copy(reading = r, unsure = false, still = false)
     }
 
     /**
@@ -1768,7 +1933,12 @@ class AlertRuntime(
      */
     private fun untoldPastEnd(now: Long): Boolean {
         val m = machine ?: return false
-        val stops = maxOf(sensor?.knownEnd ?: 0, (m.engine.last?.t ?: 0) + SensorTiming.STOPPED_AFTER_S)
+        val stops =
+            maxOf(
+                sensor?.knownEnd ?: 0,
+                (m.engine.last?.t ?: 0) + SensorTiming.STOPPED_AFTER_S,
+                m.engine.shownUntil(m.settings, now) ?: 0,
+            )
         // your own glucose: SensorEndNotifier tells it by itself
         if (m.role == AlertRole.WEARER) return now < stops
         if (!own.sensorEnded) return false
@@ -1784,7 +1954,14 @@ class AlertRuntime(
         val state =
             AlertUiState(
                 sensorEndSure = saidSure,
-                firingKinds = firing.values.map { it.kind.wire }.toSet(),
+                shownUntil = m?.engine?.shownUntil(m.settings, now)?.let(Instant::ofEpochSecond),
+                startHeard = startHeard,
+                // no data's silent notice while the number repeats is no alert going off (SPEC §1)
+                firingKinds =
+                    firing.values
+                        .filter { !it.waiting }
+                        .map { it.kind.wire }
+                        .toSet(),
                 // what the wrist says (#248): an alert whose notification is up, its own or a stand-in that rang, and
                 // whose ring found the phone locked, with no unlock since
                 wristKinds =
@@ -1818,15 +1995,20 @@ class AlertRuntime(
                     },
                 failedSteps = if (m == null) emptySet() else failed.map { (step, error) -> "$step $error" }.toSet(),
                 lately = notes.asReversed().mapNotNull { it.note() },
+                heldLow = heldLow(m, now),
             )
-        runCatching { nowUp.value = upAt(now, state.quiet) }
+        runCatching { nowUp.value = upAt(now, state.quiet, calm = state.heldLow == null) }
         publish(state)
     }
 
-    /** What is up at [now], the newest ring first (two of one reading: the more severe); not what the person swiped away. */
+    /**
+     * What is up at [now], the newest ring first (two of one reading: the more severe); not what the person swiped away, nor no data's
+     * silent notice while the number repeats. [calm]: no low that nobody can date is known beside the last reading.
+     */
     private fun upAt(
         now: Long,
         quiet: List<AlertQuietSide>,
+        calm: Boolean,
     ): AlertsUp {
         val m = machine ?: return AlertsUp()
         val settings = m.settingsAt(now)
@@ -1835,14 +2017,38 @@ class AlertRuntime(
         val ended = sensorEnded.state?.takeIf { it.visible && it.rang && !it.seen }
         return AlertsUp(
             firing
-                .filterKeys { it !in dismissed }
+                .filter { (group, f) -> group !in dismissed && !f.waiting }
                 .entries
                 .sortedWith(compareBy({ -(rangAt[it.key] ?: 0) }, { -it.value.kind.severity }, { it.key.ordinal }))
                 .map { (group, f) -> AlertsUp.Alert(withLatest(f), settings, whoFor(m), relaxedMin(m, group, now)) },
             ended?.let { AlertsUp.Ended(whoFor(m), it.sure, alarm = noDataAlarm() == true) },
             quiet,
-            calm = value != null && value.toDouble() in range,
+            calm = calm && value != null && value.toDouble() in range,
         )
+    }
+
+    /**
+     * The low that is about a number of unknown age, until it is too old to be one, or about one that lasts: its alert's, or with
+     * the alert quiet the rules' own, so home goes on saying it.
+     */
+    private fun heldLow(
+        m: AlertMachine?,
+        now: Long,
+    ): HeldLow? {
+        fun low(
+            kind: AlertKind,
+            r: AlertReading,
+            still: Boolean,
+            quiet: Boolean,
+        ) = HeldLow(kind.wire, UndatedNumber(Instant.ofEpochSecond(r.t), r.mgdl), (m?.settings ?: own).actions.muteMin, still, quiet)
+        val f = firing[AlertGroup.LEVEL]
+        if (f != null) {
+            val r = f.reading?.takeIf { f.still || (f.unsure && Rules.fresh(it, now)) } ?: return null
+            return low(f.kind, r, f.still, quiet = false)
+        }
+        if (m == null || m.role == AlertRole.FOLLOWER_MIRROR) return null
+        val (r, still) = m.engine.doubtedLow(m.settings, now) ?: return null
+        return low(Rules.kindOf(r, m.settingsAt(now)) ?: return null, r, still, quiet = true)
     }
 
     private fun alertRoleOf(r: AlertSide): AlertRole =
@@ -2070,7 +2276,7 @@ internal data class AlertFeed(
 ) {
     companion object {
         fun of(s: GlucoseState): AlertFeed {
-            val own = s.latest?.takeUnless { it.imported } ?: s.recent.lastOrNull { !it.imported }
+            val own = s.lastHeard
             return AlertFeed(
                 s.spec?.let(AlertSide::of),
                 s.name,
@@ -2110,5 +2316,38 @@ internal enum class AlertSide {
                 spec.stream -> Stream
                 else -> Other
             }
+    }
+}
+
+/**
+ * What the alert rules read of a glucose the source can't date (docs/56, SPEC §1), beside [AlertFeed] and never without the
+ * reading it is about: [latest] = the source's newest reading then (its time and value), [started] = when that source started
+ * ([AlertRuntime] compares it as the hub said it). [canBeUndated]: the source is such a one (the Dexcom app's notification);
+ * [stream]: another Sukrara's, whose status says it.
+ */
+internal data class UndatedFeed(
+    val started: Instant?,
+    val latest: Pair<Long, Int>?,
+    val stream: Boolean,
+    val canBeUndated: Boolean,
+    val same: SameNumber,
+    val held: List<UndatedNumber>,
+    /** Your own source's start, while the sensor's state waits by it and its app shows the last number since ([repeatsHere]). */
+    val startHeard: Instant? = null,
+) {
+    companion object {
+        fun of(s: GlucoseState): UndatedFeed? {
+            val spec = s.spec ?: return null
+            val undated = spec.kind == SourceKind.DexcomApp
+            return UndatedFeed(
+                started = s.monitoringStartedAt,
+                latest = s.lastHeard?.let { it.t.epochSecond to it.mgdl },
+                stream = spec.stream,
+                canBeUndated = undated,
+                same = s.sameNumber(),
+                held = if (undated) s.undated?.held.orEmpty() else emptyList(),
+                startHeard = (s.sensor as? SensorState.PastEnd)?.sourceStart?.takeIf { s.repeatsHere() },
+            )
+        }
     }
 }

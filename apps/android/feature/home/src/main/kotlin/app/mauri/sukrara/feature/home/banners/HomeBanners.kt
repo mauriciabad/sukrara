@@ -16,6 +16,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorConflict
 import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.pump.PumpSystem
+import app.mauri.sukrara.feature.home.DexcomHome
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.feature.home.SensorApp
@@ -184,6 +185,8 @@ data class HomeEnvironment(
     val phoneApp: PhoneAppProblem? = null,
     /** MiniMed's notification channel while MiniMed is the source (home's no-data reason, docs/51), null = not it. */
     val miniMed: MiniMedHome? = null,
+    /** How the Dexcom app's notification reads while it is the source (home's no-data reason, docs/56), null = not it. */
+    val dexcom: DexcomHome? = null,
     /** The app on this phone that starts the source's new sensor, null = none (*Sensor ended*). */
     val sensorApp: SensorApp? = null,
     /** Your MiniMed is read from CareLink alone while MiniMed Mobile is on this phone (its notification isn't read). */

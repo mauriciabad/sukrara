@@ -159,10 +159,15 @@ class GlucoseHubImpl(
                 // your glucose read here: its sensor needs Bluetooth (a stream has its own Bluetooth state; an online source
                 // needs none)
                 val wearer = state.map(::readsSensor).distinctUntilChanged()
-                val latest = state.map { it.latest?.t?.epochSecond }.distinctUntilChanged()
-                combine(sourceSensor, bluetoothOn, wearer, latest, sourceStart) { sensor, on, isWearer, latestS, start ->
-                    Triple(if (isWearer && !on) SensorState.BluetoothOff else sensor, latestS, start?.epochSecond)
-                }.collectLatest { (sensor, latestS, startS) -> showSensor(sensor, latestS, startS) }
+                val latest =
+                    state
+                        .map { s ->
+                            Triple(s.latest?.t?.epochSecond, s.alerts.shownUntil?.epochSecond, s.alerts.startHeard?.epochSecond)
+                        }.distinctUntilChanged()
+                combine(sourceSensor, bluetoothOn, wearer, latest, sourceStart) { sensor, on, isWearer, (latestS, shownS, heard), start ->
+                    val waits = start?.epochSecond?.takeIf { it != heard }
+                    SensorNow(if (isWearer && !on) SensorState.BluetoothOff else sensor, latestS, waits, shownS)
+                }.collectLatest(::showSensor)
             }
         }
 
@@ -182,7 +187,10 @@ class GlucoseHubImpl(
             mutableState.update {
                 val sensor = if (readsSensor(it) && !bluetoothOn.value) SensorState.BluetoothOff else sourceSensor.value
                 val now = clock.now().epochSecond
-                it.copy(sensor = sensor.at(it.latest?.t?.epochSecond, now, sourceStart.value?.epochSecond), sensorOf = it.spec)
+                it.copy(
+                    sensor = sensor.at(it.latest?.t?.epochSecond, now, sourceStart.value?.epochSecond, shownUntilS = null),
+                    sensorOf = it.spec,
+                )
             }
             // a source attached while Bluetooth is off hears it now, not only at the next change
             if (!bluetoothOn.value) source.onBluetoothOff()
@@ -191,12 +199,13 @@ class GlucoseHubImpl(
                     launch { source.sensor.collect(::onSourceSensor) }
                     launch { source.status.collect { s -> mutableState.update { it.copy(source = s) } } }
                     launch { source.readings.collect(::accept) }
+                    launch { source.undated.collect { u -> mutableState.update { it.copy(undated = u) } } }
                 }
             } finally {
                 if (attachedJob === self) {
                     attachedJob = null
                     attachedSource = null
-                    mutableState.update { it.copy(source = SourceStatus.NotStarted) }
+                    mutableState.update { it.copy(source = SourceStatus.NotStarted, undated = null) }
                 }
             }
         }
@@ -422,21 +431,29 @@ class GlucoseHubImpl(
 
     /**
      * [sensor] in the state, and again by itself at its end and when its readings have stopped after it (#343: a source that
-     * polls, or a wearer's phone, says nothing at those moments). The source started at [startS].
+     * polls, or a wearer's phone, says nothing at those moments).
      */
-    private suspend fun showSensor(
-        sensor: SensorState,
-        latestS: Long?,
-        startS: Long?,
-    ) {
+    private suspend fun showSensor(s: SensorNow) {
+        val (sensor, latestS, startS, shownS) = s
         // running → past its end → ended: two moments at most
         repeat(3) {
             val now = clock.now().epochSecond
-            mutableState.update { it.copy(sensor = sensor.at(latestS, now, startS)) }
-            val next = sensor.nextPhaseAt(latestS, now, startS) ?: return
+            mutableState.update { it.copy(sensor = sensor.at(latestS, now, startS, shownS)) }
+            val next = sensor.nextPhaseAt(latestS, now, startS, shownS) ?: return
             delay((next - now) * 1000)
         }
     }
+
+    /**
+     * What the sensor's state is decided from (epoch s): what its source says, the newest reading, when the source started, and until
+     * when its app's word that the last number still shows puts off *ended* ([AlertUiState.shownUntil]).
+     */
+    private data class SensorNow(
+        val sensor: SensorState,
+        val latestS: Long?,
+        val startS: Long?,
+        val shownS: Long?,
+    )
 
     private fun onSourceSensor(sensor: SensorState) {
         sourceSensor.value = sensor

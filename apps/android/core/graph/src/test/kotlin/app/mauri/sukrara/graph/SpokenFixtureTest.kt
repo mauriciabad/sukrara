@@ -99,6 +99,7 @@ class SpokenFixtureTest {
                         status = status(c["status"].str()),
                         sensor = sensor,
                         pump = pump,
+                        sameNumber = c["sameNumber"].bool() ?: false,
                     )
                 val time = latest?.let { Freshness.timeText(it.t, now) }.orEmpty()
                 val want = c["expect"]!!.jsonObject[lang].str()!!.replace("{time}", time)

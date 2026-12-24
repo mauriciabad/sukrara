@@ -5,6 +5,7 @@ package app.mauri.sukrara
 
 import android.content.Context
 import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.core.model.dexcomapp.DexcomLayout
 import app.mauri.sukrara.debug.DebugFakes
 import app.mauri.sukrara.debug.DebugFault
 import app.mauri.sukrara.debug.DebugRelays
@@ -59,6 +60,9 @@ internal object BuildVariant {
 
     /** The `MINIMED` command's stand-in for MiniMed Mobile (tools/minimed-fake), or null: MiniMed's packages only. */
     fun miniMedPackage(context: Context): String? = DebugFakes.miniMedPackage(context)
+
+    /** The `DEXCOMAPP` command's stand-in for a Dexcom app (tools/dexcom-fake) and whose layout it has, or null: Dexcom's only. */
+    fun dexcomStandIn(context: Context): Pair<String, DexcomLayout>? = DebugFakes.dexcomStandIn(context)
 
     /** The `OMNIPOD` command's stand-in for Omnipod 5: this build's own posts on its fake channel. */
     fun omnipod5Fake(context: Context): String? = context.packageName

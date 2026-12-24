@@ -83,6 +83,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.at
+import app.mauri.sukrara.core.model.showsSameNumber
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
@@ -190,6 +191,7 @@ internal fun panelModel(
         metricsOf = MetricsCache(points, now.epochSecond, older),
         pause = glucose.cardPause(),
         pump = pump,
+        sameNumber = glucose.showsSameNumber(now),
     )
 
 /**

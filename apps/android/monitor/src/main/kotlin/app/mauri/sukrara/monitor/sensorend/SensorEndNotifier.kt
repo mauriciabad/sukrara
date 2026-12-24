@@ -98,13 +98,15 @@ class SensorEndNotifier(
      * everything: only the phone that wears the sensor reminds. No sensor ([SensorState.None]: forgotten, or not read
      * yet after a restart or before the first unlock), or a new one whose dates its source doesn't say, takes every
      * notice down but keeps what was announced for the sensor, so the same sensor coming back never announces it again
-     * (#102).
+     * (#102). [shownUntilS]: until when the source's app still shows the last reading's number ([AlertUiState.shownUntil]; null = it
+     * doesn't). It only puts off *Sensor ended*, and is saved for [check].
      */
     suspend fun update(
         wearer: Boolean,
         sensor: SensorState,
         latestS: Long?,
         s: SensorEndSettings,
+        shownUntilS: Long? = null,
     ) = mutex.withLock {
         val now = clock.now().epochSecond
         val saved = store.data.first().at(now)
@@ -148,8 +150,15 @@ class SensorEndNotifier(
         val newest = latest?.takeIf { it >= mem.start }
         // its source has just started: the readings get as long as the hub gives them, never *Sensor ended* before
         val wait = (sensor as? SensorState.PastEnd)?.sourceStart?.let { it.epochSecond + SensorEndPlan.BACK_WAIT } ?: 0
+        // its source has said since the start that the last number still shows: no reading is on its way back
+        val heard = wait == 0L && shownUntilS != null
         // also for a sensor just met (a source chosen now): one already past its end may still send
-        val met = mem.copy(lastReading = maxOf(mem.lastReading, newest ?: 0), waitUntil = SensorEndPlan.waitUntil(mem.waitUntil, wait, now))
+        val met =
+            mem.copy(
+                lastReading = maxOf(mem.lastReading, newest ?: 0),
+                waitUntil = if (heard) 0 else SensorEndPlan.waitUntil(mem.waitUntil, wait, now),
+                shownUntil = shownUntilS ?: 0,
+            )
         apply(met, newest, s, now)
     }
 
@@ -248,7 +257,7 @@ class SensorEndNotifier(
         now: Long,
     ) {
         // the readings stopped while the app wasn't running (the phone was off at the end): time for them to come back
-        val stop = maxOf(m0.end, m0.lastReading + SensorTiming.STOPPED_AFTER_S)
+        val stop = maxOf(m0.end, m0.lastReading + SensorTiming.STOPPED_AFTER_S, m0.shownUntil)
         val missed = m0.over(now) && !m0.stopped && !m0.endedShown && m0.waitUntil == 0L && since > stop + SensorEndPlan.BACK_SLACK
         val m = if (missed) m0.copy(waitUntil = now + SensorEndPlan.BACK_WAIT) else m0
         val p = SensorEndPlan.plan(s.config, s.countdownHours, now, clock.zone, m, first)

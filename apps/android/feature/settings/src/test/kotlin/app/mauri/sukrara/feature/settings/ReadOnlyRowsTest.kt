@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.settings
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -60,6 +62,38 @@ class ReadOnlyRowsTest {
         kindPage(AlertKind.NO_DATA, mirrored = true)
         compose.onNodeWithText("Like an alarm").assertIsEnabled()
         assertTrue(!AlertsUi(AlertSettings(), AlertUiState(), mirrored = true).mirrors(AlertKind.NO_DATA))
+    }
+
+    /** *Wait while the number repeats* is only for the Dexcom app's notification. */
+    @Test fun waitingForTheSameNumberIsForTheDexcomApp() {
+        val ui = AlertsUi(AlertSettings(), AlertUiState(), dexcomApp = true)
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) { AlertKindContent(AlertKind.NO_DATA, ui, clock, AlertKindActions()) {} }
+        }
+        compose.onNodeWithText("Wait while the number repeats").assertIsEnabled()
+    }
+
+    @Test fun waitingForTheSameNumberIsGreyedWithAnyOtherSource() {
+        kindPage(AlertKind.NO_DATA, mirrored = false)
+        compose.onNodeWithText("Wait while the number repeats").assertIsNotEnabled()
+    }
+
+    /** *No data* off, all alerts off, or from 45 min on: it doesn't wait, and *Sensor ended* still does (SPEC §10). */
+    @Test fun waitingForTheSameNumberIsForSensorEndedToo() {
+        val s = AlertSettings()
+        val rule = s.rule(AlertKind.NO_DATA)
+        var ui by mutableStateOf(AlertsUi(s, AlertUiState(), dexcomApp = true))
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) { AlertKindContent(AlertKind.NO_DATA, ui, clock, AlertKindActions()) {} }
+        }
+        val off = s.withRule(AlertKind.NO_DATA, rule.copy(on = false))
+        for (now in listOf(off, s.copy(on = false), s.withRule(AlertKind.NO_DATA, rule.copy(threshold = 45.0)))) {
+            ui = AlertsUi(now, AlertUiState(), dexcomApp = true)
+            compose.onNodeWithText("Wait while the number repeats").assertIsEnabled()
+            compose.onNodeWithText("Only Sensor ended waits, up to about 45 min after the last reading").assertExists()
+        }
+        ui = AlertsUi(off.copy(waitForSameNumber = false), AlertUiState(), dexcomApp = true)
+        compose.onNodeWithText("Sensor ended doesn't wait").assertExists()
     }
 
     @Test fun customEditsEverything() {

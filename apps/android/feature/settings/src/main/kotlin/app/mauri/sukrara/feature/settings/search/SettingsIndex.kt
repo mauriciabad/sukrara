@@ -696,6 +696,15 @@ object SettingsIndex {
             // LibreLinkUp's rows (`:integrations`' LibreLinkUpSourceRows): the account (its password with it), whose glucose
             add(SearchEntry(R.string.st_source_llu_account, service, listOf(R.string.st_source_title), group = R.string.st_source_llu))
             add(SearchEntry(R.string.st_source_llu_whose, service, listOf(R.string.st_source_title), group = R.string.st_source_llu))
+            // the Dexcom app's notification (`:integrations`' DexcomAppSourceRows): the access, which app
+            add(
+                SearchEntry(
+                    DsR.string.ds_access,
+                    service,
+                    listOf(R.string.st_source_title),
+                    group = DsR.string.ds_source_dexcom_app,
+                ),
+            )
             // Dexcom Share's (`:integrations`' DexcomShareSourceRows): the account (its country, name and password)
             add(
                 SearchEntry(
@@ -928,6 +937,8 @@ object SettingsIndex {
                     R.string.st_channel_settings to R.string.st_channel_settings_summary,
                 )
             }
+            // No data and *Sensor ended* wait while the Dexcom app's number repeats (SPEC §1, §10): a group of its own, without a title
+            rows(SettingsRoute.AlertKindPage(AlertKind.NO_DATA), null, R.string.st_same_number to null)
             // the fast alerts use the trend arrow: its choice is on their pages too (docs/35 §7: the same setting), as
             // *How the trend is calculated* in a *Trend arrow* group of its own (under *Alert when* it read as a condition)
             for (kind in listOf(AlertKind.FALLING_FAST, AlertKind.RISING_FAST)) {

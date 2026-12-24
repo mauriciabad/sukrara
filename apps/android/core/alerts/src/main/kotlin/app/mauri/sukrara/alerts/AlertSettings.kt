@@ -182,6 +182,8 @@ data class AlertSettings(
     val ringsPump: String = "",
     /** The unexplained-high checklist (SPEC §9): each device's own, never mirrored. */
     val highCheck: Boolean = true,
+    /** No data waits while the source shows the same number (SPEC §1 "The same number"); off = it rings at its own time. */
+    val waitForSameNumber: Boolean = true,
     /**
      * A fact of the device running the rules, never stored: this is the wearer's own phone's run. Only there may carbs
      * (#2) and a rise back into range (#193) quiet very low (SPEC §2); its run for the followers, every follower and the

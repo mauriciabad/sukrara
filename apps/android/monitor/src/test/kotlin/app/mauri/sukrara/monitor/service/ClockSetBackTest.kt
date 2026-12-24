@@ -20,6 +20,8 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.TrendSetting
 import app.mauri.sukrara.core.model.TrendUse
+import app.mauri.sukrara.core.model.Undated
+import app.mauri.sukrara.core.model.UndatedNumber
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
@@ -56,6 +58,7 @@ class ClockSetBackTest {
         override val readings = MutableSharedFlow<List<Reading>>()
         override val sensor = MutableStateFlow<SensorState>(SensorState.Active(null))
         override val status = MutableStateFlow<SourceStatus>(SourceStatus.Connecting)
+        override val undated = MutableStateFlow<Undated?>(null)
 
         override fun onBluetoothOn() = Unit
 
@@ -137,6 +140,11 @@ class ClockSetBackTest {
                 }
                 runtime.tick()
             }
+
+        /** What the source says of a number it can't date. */
+        fun says(u: Undated?) {
+            source.undated.value = u
+        }
 
         /** Carbs and rapid insulin are logged now. */
         suspend fun logs(
@@ -429,5 +437,36 @@ class ClockSetBackTest {
             phone.minute(62)
             assertEquals(listOf(61), phone.lows)
             assertEquals(61, phone.hub.state.value.recent.size)
+        }
+
+    /**
+     * The Dexcom app says LOW from 9:10 on (docs/56). Its reader starts over at the first post of the clock before: the number is one
+     * of unknown age then. The old readings are left out, so it is the newest thing known and goes on ringing.
+     */
+    @Test
+    fun `a LOW the Dexcom app goes on showing rings on over the change`() =
+        runTest {
+            for (told in listOf(true, false)) {
+                val phone = Phone(this, SourceSpec(Person.Yours, SourceKind.DexcomApp), SourceId.DexcomApp)
+                phone.minutes(5, null)
+                phone.minute(110) // 6
+                phone.minutes(4, null)
+                phone.minute(39) // 11
+                val low = phone.clock.now()
+
+                fun alive() = phone.clock.now().plusSeconds(720)
+                repeat(9) {
+                    phone.says(Undated(readingAt = low, sameUntil = null, stillUntil = alive()))
+                    phone.minute(null)
+                } // 20
+                phone.setClock(Duration.ofMinutes(-30), told)
+                val held = UndatedNumber(phone.clock.now().plusSeconds(30), 39)
+                repeat(30) {
+                    phone.says(Undated(sameUntil = null, stillUntil = alive(), held = listOf(held), shows = held))
+                    phone.minute(null)
+                } // 50
+                assertEquals("told=$told", listOf(11, 16, 21, 26, 31, 36, 41, 46), phone.lows)
+                assertEquals("told=$told: 20 min after the last reading", listOf(31), phone.noData)
+            }
         }
 }

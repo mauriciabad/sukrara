@@ -73,6 +73,7 @@ object AlertSettingsCodec {
             put("rings", AlertRinger.wire(s.rings))
             put("ringsPump", s.ringsPump)
             put("highCheck", s.highCheck)
+            put("waitForSameNumber", s.waitForSameNumber)
         }
 
     fun fromJson(j: JsonObject): AlertSettings {
@@ -147,6 +148,7 @@ object AlertSettingsCodec {
             rings = j.str("rings")?.let(AlertRinger::parse) ?: d.rings,
             ringsPump = j.str("ringsPump") ?: d.ringsPump,
             highCheck = j.bool("highCheck") ?: d.highCheck,
+            waitForSameNumber = j.bool("waitForSameNumber") ?: d.waitForSameNumber,
         )
     }
 

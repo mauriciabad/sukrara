@@ -51,6 +51,8 @@
     <string name="slot_tir_very_good">very good</string>
     <string name="card_no_readings_yet">No readings yet</string>
     <string name="card_no_reading_since">No reading since</string>
+    <!-- the Dexcom app's notification shows the last reading's number still (docs/56): in its place, over the same time -->
+    <string name="card_same_number_since">Same number since</string>
     <!-- the source waits for LibreView's maintenance (docs/45): in the value's place instead of "No reading since" -->
     <string name="card_maintenance">LibreView maintenance</string>
     <!-- %1$s = its end as a clock time (23:00) -->
@@ -124,6 +126,7 @@
     <string name="a11y_just_now">just now</string>
     <string name="a11y_no_readings">Glucose: no readings yet</string>
     <string name="a11y_no_reading_since">Glucose: no reading since %1$s</string>
+    <string name="a11y_same_number_since">Glucose: the same number since %1$s. It can be old</string>
     <string name="a11y_no_reading_maintenance_until">Glucose: no reading since %1$s, LibreView maintenance until %2$s</string>
     <string name="a11y_no_reading_maintenance">Glucose: no reading since %1$s, LibreView maintenance</string>
     <string name="a11y_last_reading">Glucose: last reading %1$s</string>

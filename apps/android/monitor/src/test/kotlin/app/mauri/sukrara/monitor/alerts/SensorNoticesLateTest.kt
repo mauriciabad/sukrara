@@ -108,8 +108,13 @@ class SensorNoticesLateTest {
     ) = hub.state.update { it.copy(spec = spec, source = status, sensor = sensor, sensorOf = spec, monitoringStartedAt = begun) }
 
     private fun TestScope.service(hub: GlucoseHub = this@SensorNoticesLateTest.hub) {
+        module(hub).attach(backgroundScope)
+        runCurrent()
+    }
+
+    private fun TestScope.module(hub: GlucoseHub): AlertsModule {
         Channels.create(ctx)
-        AlertsModule(
+        return AlertsModule(
             context = ctx,
             hub = hub,
             alertSettings = InMemorySettingsRepository(),
@@ -121,8 +126,7 @@ class SensorNoticesLateTest {
             scope = backgroundScope,
             dispatchers = TestDispatchers(StandardTestDispatcher(testScheduler)),
             needsBluetooth = flowOf(false),
-        ).attach(backgroundScope)
-        runCurrent()
+        )
     }
 
     private fun countdowns(id: Int = NotificationIds.SENSOR_WARMUP) =
@@ -188,6 +192,25 @@ class SensorNoticesLateTest {
             reads(SourceSpec.YourSensor, SourceStatus.Connecting)
             runCurrent()
             assertEquals(1, countdowns())
+        }
+
+    /** What puts *Sensor ended* off (SPEC §10 "While the app still shows the number") comes with the sensor, and goes when the word does. */
+    @Test
+    fun `until when the Dexcom app still shows the last number is planned with`() =
+        runTest {
+            plan.answers.value = true
+            val now = clock.now()
+            val until = now.plusSeconds(600)
+            val dexcom = SourceSpec(Person.Yours, SourceKind.DexcomApp)
+            reads(dexcom, SourceStatus.Connecting, SensorState.PastEnd(now.minusSeconds(7200)))
+            hub.setAlerts(AlertUiState(shownUntil = until))
+            // the rules don't run here: they would say their own
+            module(hub)
+            runCurrent()
+            assertEquals(until.epochSecond, plan.data.first().shownUntil)
+            hub.setAlerts(AlertUiState())
+            runCurrent()
+            assertEquals(0L, plan.data.first().shownUntil)
         }
 
     /** The real hub: the source before runs on for a moment after the change, and the next one gives no dates. */

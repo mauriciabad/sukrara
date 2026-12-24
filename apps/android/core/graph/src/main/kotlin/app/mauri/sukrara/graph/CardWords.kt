@@ -39,6 +39,7 @@ class CardWords private constructor(
     val tirVeryGood: String = r.getString(R.string.slot_tir_very_good)
     val noReadingsYet: String = r.getString(R.string.card_no_readings_yet)
     val noReadingSince: String = r.getString(R.string.card_no_reading_since)
+    val sameNumberSince: String = r.getString(R.string.card_same_number_since)
     val sensorEnded: String = r.getString(R.string.card_sensor_ended)
     val warmingUp: String = r.getString(R.string.card_warming_up)
     val almostReady: String = r.getString(R.string.card_almost_ready)

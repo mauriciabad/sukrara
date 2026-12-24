@@ -294,6 +294,7 @@ private fun YourSources(
                     stringResource(R.string.sh_source_dexcom_beside),
                     untested,
                 )
+                DexcomAppRow(u, actions, untested)
                 SourceRow(
                     u,
                     actions,
@@ -365,6 +366,7 @@ private fun YourSources(
     if (u.direct.worth) CompareDirectButton(actions.compareDirect)
     SettingsGroup(title = stringResource(R.string.sh_source_group_app)) {
         MapCell(FlowList.App, state)
+        if (!omnipod) DexcomAppRow(u, actions, untested)
         SourceRow(
             u,
             actions,
@@ -429,6 +431,22 @@ private fun YourSources(
         )
     }
 }
+
+/** The Dexcom app's notification on this phone (docs/56): what it costs is in its line, before it is picked. */
+@Composable
+private fun DexcomAppRow(
+    u: SetupUi,
+    actions: SetupActions,
+    tag: String,
+) = SourceRow(
+    u,
+    actions,
+    SourceKind.DexcomApp,
+    Service.Dexcom,
+    stringResource(DsR.string.ds_source_dexcom_app),
+    stringResource(DsR.string.ds_source_dexcom_app_means),
+    tag,
+)
 
 /** Someone else's: each row says whether their pump comes too. Their Juggluco has no map: how their glucose reaches it isn't known. */
 @Composable
@@ -639,8 +657,11 @@ internal fun sourceChangeText(
             }
         }
 
-        // the notification isn't offered yet: both ways leave the sensor and its alarms to the Dexcom app
-        SourceKind.DexcomApp, SourceKind.DexcomShare -> {
+        SourceKind.DexcomApp -> {
+            R.string.sh_setup_source_change_dexcom_app
+        }
+
+        SourceKind.DexcomShare -> {
             if (theirs) R.string.sh_setup_source_change_dexcom_theirs else R.string.sh_setup_source_change_dexcom
         }
 

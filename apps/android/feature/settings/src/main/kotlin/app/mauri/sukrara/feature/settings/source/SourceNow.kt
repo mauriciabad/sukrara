@@ -8,8 +8,10 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.UndatedNumber
 import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.model.flow.FlowClinic
 import app.mauri.sukrara.core.model.flow.FlowLink
@@ -64,6 +66,8 @@ data class SourceNow(
     val clinic: FlowClinic = FlowClinic(),
     /** What the followed phone last said of its own source; null = nothing, or no Sukrara is followed. */
     val other: WearerSource? = null,
+    /** A number the source shows now and can't date (the Dexcom app's notification), null = none. */
+    val shows: UndatedNumber? = null,
     /** An online source with nobody signed in, or no site connected: nothing is read, whatever the history keeps of it. */
     val signedOut: Boolean = false,
 ) {
@@ -103,8 +107,19 @@ data class SourceNow(
         get() =
             when {
                 signedOut -> FlowNow.Broken
-                latest == null -> FlowNow.Waiting
+
+                // (a first number nobody can date came all the same)
+                latest == null && shows == null -> FlowNow.Waiting
+
+                // a number that repeats, or only late: the app shows it and nothing is known to be broken
+                kind == SourceKind.DexcomApp &&
+                    (status as? SourceStatus.Interrupted)?.problem.let {
+                        it == null || it == SourceProblem.DexcomSame || it == SourceProblem.DexcomOld || it == SourceProblem.DexcomUnsure
+                    }
+                -> FlowNow.Works
+
                 status is SourceStatus.Interrupted -> FlowNow.Broken
+
                 else -> FlowNow.Works
             }
 
@@ -157,7 +172,8 @@ data class SourceNow(
 
             SourceKind.Sukrara -> {
                 link(FlowLink.Other, glucoseNow)
-                if (other?.fine == false) link(FlowLink.OtherSource, FlowNow.Broken)
+                // a number their Dexcom app repeats or can't date isn't a fault: the words say what is known
+                if (other?.fine == false && other.st !in WearerSource.STILL_SHOWN) link(FlowLink.OtherSource, FlowNow.Broken)
             }
 
             SourceKind.MiniMed -> {

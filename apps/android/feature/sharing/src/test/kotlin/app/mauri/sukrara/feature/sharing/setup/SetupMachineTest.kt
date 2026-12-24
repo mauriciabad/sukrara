@@ -408,6 +408,8 @@ class SetupMachineTest {
         val sensor = SourceSpec.YourSensor
         assertTrue(m.switchesWhenConnected(llu, sensor, connected = false))
         assertTrue(m.switchesWhenConnected(site, llu, connected = false))
+        // the Dexcom app's notification: the old source reads on until it is allowed and checked
+        assertTrue(m.switchesWhenConnected(SourceSpec(Person.Yours, SourceKind.DexcomApp), sensor, connected = false))
         // its account or site already answers: picking it is connecting it
         assertFalse(m.switchesWhenConnected(llu, sensor, connected = true))
         // nothing stored, the same source, another person (history deleted once confirmed), a source proven only by

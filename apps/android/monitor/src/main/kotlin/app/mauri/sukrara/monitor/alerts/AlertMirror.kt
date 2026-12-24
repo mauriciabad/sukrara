@@ -45,6 +45,8 @@ object AlertMirror {
             rings = own.rings,
             ringsPump = own.ringsPump,
             highCheck = own.highCheck,
+            // whether no data waits while the number repeats is about this phone's own no data (SPEC §1)
+            waitForSameNumber = own.waitForSameNumber,
         )
     }
 

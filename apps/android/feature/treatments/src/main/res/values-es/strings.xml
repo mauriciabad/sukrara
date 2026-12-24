@@ -8,6 +8,7 @@
     <string name="tile_warming_up">Calentando · %1$s</string>
     <string name="tile_warming_up_only">Sensor calentando</string>
     <string name="tile_no_reading_since">Sin lecturas desde las %1$s</string>
+    <string name="tile_same_number_since">Mismo número desde las %1$s</string>
     <string name="tile_unavailable">Abre Sukrara para configurarlo</string>
     <string name="treatment_title">Añadir tratamiento</string>
     <string name="treatment_edit_rapid">Editar insulina rápida</string>

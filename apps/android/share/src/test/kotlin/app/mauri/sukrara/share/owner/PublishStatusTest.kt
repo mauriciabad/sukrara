@@ -35,6 +35,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -181,6 +182,41 @@ class PublishStatusTest {
         p.onStatus(s, StatusPayload("nightscout", "unreachable", every = 900), now)
         assertTrue(p.tick(s, 0, now + 600).isEmpty())
         assertEquals(1, p.tick(s, 0, now + 900).size)
+    }
+
+    /** docs/56: a follower's No data waits 12 min after each: it never follows the interval, nor the tick of a sleeping phone. */
+    @Test fun theSameNumberIsSaidAgainWhateverTheUploadInterval() {
+        val state =
+            GlucoseState.Initial.copy(
+                spec = SourceSpec(Person.Yours, SourceKind.DexcomApp),
+                sensor = SensorState.Active(null),
+                source = SourceStatus.Interrupted(Instant.ofEpochSecond(now - 400), SourceProblem.DexcomSame),
+            )
+        val same = WearerStatus.payload(state, null, every = 900)!!
+        assertEquals("dexcomSame", same.st)
+        assertEquals(300L, same.every)
+        val p = PublishStatus(ctx)
+        val live = StatusPayload("dexcomApp", "live", every = 900)
+        assertFalse(p.readingsFirst(live))
+        p.onStatus(s, live, now)
+        assertTrue("nothing of it for another status", p.stillSame(s, now + 900).isEmpty())
+        assertTrue("the readings go first", p.readingsFirst(same))
+        p.onStatus(s, same, now)
+        assertFalse(p.readingsFirst(same))
+        assertTrue(p.stillSame(s, now + 60).isEmpty())
+        assertEquals(same, decode(p.stillSame(s, now + 240).single()))
+        assertTrue("and before it says the number changed", p.readingsFirst(live))
+        // LOW, and a possible low nobody can date: a follower's own low goes on by them
+        var t = now + 300
+        for ((problem, st) in listOf(SourceProblem.DexcomOld to "dexcomOld", SourceProblem.DexcomUnsure to "dexcomUnsure")) {
+            val source = SourceStatus.Interrupted(Instant.ofEpochSecond(now - 400), problem)
+            val old = WearerStatus.payload(state.copy(source = source), null, every = 900)!!
+            assertEquals(st to 300L, old.st to old.every)
+            assertTrue(p.readingsFirst(old))
+            p.onStatus(s, old, t)
+            assertEquals(old, decode(p.stillSame(s, t + 240).single()))
+            t += 300
+        }
     }
 
     @Test fun republishSendsTheLastOneUnderTheCurrentKey() {

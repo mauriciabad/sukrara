@@ -431,6 +431,7 @@ class HomeViewModel(
                         env.moveBack,
                         env.miniMed,
                         env.sensorApp,
+                        env.dexcom,
                     ),
                 sensorApp = env.sensorApp,
                 hiddenCountdowns = env.hiddenCountdowns.takeIf { glucose.spec?.owner == true } ?: HiddenCountdowns(),

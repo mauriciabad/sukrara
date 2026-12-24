@@ -49,7 +49,9 @@ object SensorTiming {
      * reading's time (one from before [startS] is the sensor's before); [endedAtS] = when the source said it ended (null =
      * it doesn't say), true until a newer reading comes. Without that, from [endS] on it is past its end while the newest
      * reading is at most [STOPPED_AFTER_S] old. [sourceStartS] = when the source started: no reading since is no news of
-     * the sensor, so its readings get the same time from there to come (null = it has long been running).
+     * the sensor, so its readings get the same time from there to come (null = it has long been running). [shownUntilS] = until
+     * when the source's word that its app still shows the last reading's number is believed (null = none): it only delays the
+     * end, never a reading (contracts/alerts/SPEC.md §10).
      */
     fun phase(
         startS: Long,
@@ -59,6 +61,7 @@ object SensorTiming {
         now: Long,
         endedAtS: Long? = null,
         sourceStartS: Long? = null,
+        shownUntilS: Long? = null,
     ): SensorPhase {
         val newest = latestT?.takeIf { it >= startS }
         val heard = listOfNotNull(newest, sourceStartS).maxOrNull()
@@ -66,6 +69,7 @@ object SensorTiming {
             endedAtS != null && (newest == null || newest <= endedAtS) -> SensorPhase.ENDED
             now < endS -> if (warming(startS, warmupEndS, latestT, now)) SensorPhase.WARMING else SensorPhase.ACTIVE
             heard != null && now - heard <= STOPPED_AFTER_S -> SensorPhase.PAST_END
+            shownUntilS != null && now < shownUntilS -> SensorPhase.PAST_END
             else -> SensorPhase.ENDED
         }
     }
@@ -74,20 +78,23 @@ object SensorTiming {
 /**
  * This state of a source at [nowS] with the newest reading at [latestS]: THE end rule ([SensorTiming.phase]) for a sensor
  * whose end is known, whatever source says it and however rarely that source speaks. What the source itself says
- * (ended, warming up, a step for the person) stays. [sourceStartS] = when the source started ([SensorTiming.phase]).
+ * (ended, warming up, a step for the person) stays. [sourceStartS] = when the source started, [shownUntilS] = until when its app's
+ * word that the last number still shows delays the end ([SensorTiming.phase]).
  */
 fun SensorState.at(
     latestS: Long?,
     nowS: Long,
     sourceStartS: Long? = null,
+    shownUntilS: Long? = shownUntil?.epochSecond,
 ): SensorState {
     val end = endsAt?.epochSecond ?: return this
     val id = (this as? SensorState.Active)?.id ?: (this as? SensorState.PastEnd)?.id
     val start = end - SensorTiming.DEFAULT_WEAR_MIN * 60L
     val unheard = unheardSince(latestS, nowS, sourceStartS)
-    return when (SensorTiming.phase(start, start, end, latestS, nowS, sourceStartS = unheard)) {
-        SensorPhase.WARMING, SensorPhase.ACTIVE -> SensorState.Active(Instant.ofEpochSecond(end), id)
-        SensorPhase.PAST_END -> SensorState.PastEnd(Instant.ofEpochSecond(end), id, unheard?.let(Instant::ofEpochSecond))
+    val shown = shownUntilS?.takeIf { it > nowS }?.let(Instant::ofEpochSecond)
+    return when (SensorTiming.phase(start, start, end, latestS, nowS, sourceStartS = unheard, shownUntilS = shownUntilS)) {
+        SensorPhase.WARMING, SensorPhase.ACTIVE -> SensorState.Active(Instant.ofEpochSecond(end), id, shown)
+        SensorPhase.PAST_END -> SensorState.PastEnd(Instant.ofEpochSecond(end), id, unheard?.let(Instant::ofEpochSecond), shown)
         SensorPhase.ENDED -> SensorState.Ended
     }
 }
@@ -97,11 +104,12 @@ fun SensorState.nextPhaseAt(
     latestS: Long?,
     nowS: Long,
     sourceStartS: Long? = null,
+    shownUntilS: Long? = shownUntil?.epochSecond,
 ): Long? {
     val end = endsAt?.epochSecond ?: return null
     if (nowS < end) return end
     val heard = listOfNotNull(latestS, unheardSince(latestS, nowS, sourceStartS)).maxOrNull()
-    return heard?.let { it + SensorTiming.STOPPED_AFTER_S + 1 }?.takeIf { it > nowS }
+    return listOfNotNull(heard?.let { it + SensorTiming.STOPPED_AFTER_S + 1 }, shownUntilS).maxOrNull()?.takeIf { it > nowS }
 }
 
 /** [sourceStartS] while no reading has come since and one still may, else null (also one ahead of a clock set back). */

@@ -754,8 +754,11 @@ private class Drawing(
             }
 
             FlowList.App -> {
-                way(FlowPlace.Sensor, FlowPlace.Juggluco, FlowVia.Bluetooth)
-                way(FlowPlace.Juggluco, FlowPlace.Sukrara, if (mac) FlowVia.Network else FlowVia.Phone)
+                // on a phone two apps can be here (Juggluco, the Dexcom app); a Mac reads Juggluco alone
+                val app = if (mac) FlowPlace.Juggluco else FlowPlace.App
+                if (!mac) stop(app, word(FlowWord.AppHere))
+                way(FlowPlace.Sensor, app, FlowVia.Bluetooth)
+                way(app, FlowPlace.Sukrara, if (mac) FlowVia.Network else FlowVia.Phone)
                 say(if (mac) FlowSay.ListNetwork else FlowSay.ListPhone)
                 listClinic(FlowWord.Libre2Optional, FlowWord.Libre2Only, "Libre\u00A02")
             }

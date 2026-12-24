@@ -86,6 +86,8 @@ class AlertNotifier(
      * (copy.json `why: wearer_phone` / `wearer_<src>`, LibreView's maintenance with its end); its timing is unchanged.
      */
     private val followLink: () -> LinkState? = { null },
+    /** The source still shows the last reading's number now (SPEC §1 "The same number"): no data's words say it. */
+    private val sameNumber: () -> Boolean = { false },
     /** The age (s) the newest reading turns old at ([GlucosePoint.staleS]): the value's look is the card's. */
     private val staleS: () -> Long? = { null },
     /** *Glucose on the lock screen* (`statusbar.lockScreen`, #94): off, a locked phone gets the alert's name without a value. */
@@ -129,10 +131,10 @@ class AlertNotifier(
         val kind = firing.kind
         val words = words()
         val part = glucoseAlert(firing, settings, who, relaxedMin, now, words)
-        val body = AlertCopy.bodyOf(firing, words, unit(), now = now, maintenanceEnds = maintenanceEnds(now), staleS = staleS())
+        val body = body(firing, now, words)
         val text = if (body.strikeTo > 0) struck(body) else body.text
         // the header's age ("now", "3m", kept current by the system) is the reading's: the value's age, not the ring's
-        val reading = firing.reading?.takeIf { kind != AlertKind.NO_DATA }
+        val reading = firing.reading?.takeIf { kind != AlertKind.NO_DATA && !firing.unsure }
         val hidden = !own && !shownLocked() && runCatching(locked).getOrDefault(true)
         val b =
             base(kind, part.alarm, silent, firing.id)
@@ -177,12 +179,18 @@ class AlertNotifier(
                 .takeIf { it > 0 }
                 ?.let { ctx.getString(R.string.alert_relaxed_subtext, Durations.text(it.toLong(), words.durations)) }
         val why = why(now)
+        val theirs = theirs()
         val buttons =
             listOfNotNull(
                 treatment(kind) ?: AlertButton.Update.takeIf { kind == AlertKind.NO_DATA && why == NoDataWhy.UpdateThisApp },
                 when {
+                    // the silent notice doesn't repeat
+                    firing.waiting -> null
+
                     relaxedMin > 0 -> AlertButton.RemindAsUsual
+
                     settings.canRelax(kind) -> AlertButton.RemindLess
+
                     else -> null
                 },
                 AlertButton.Mute(settings.muteChoices()),
@@ -191,18 +199,46 @@ class AlertNotifier(
             group = kind.group,
             kind = kind,
             firingId = firing.id,
-            title = AlertCopy.headline(kind, firing.treated, words, firing.escalated, why),
-            body = AlertCopy.bodyOf(firing, words, unit(), now = now, maintenanceEnds = maintenanceEnds(now), staleS = staleS()).text,
+            title =
+                if (firing.waiting) {
+                    AlertCopy.sameNumber(words)
+                } else {
+                    AlertCopy.headline(kind, firing.treated, words, firing.escalated, why)
+                },
+            body = body(firing, now, words).text,
             channel = AlertChannels.id(ctx, kind, alarm),
             alarm = alarm,
             category = AlertCategory.of(alarm, AlertCategory.Dnd.of(nm)),
             buttons = buttons,
             sub = listOfNotNull(who, relaxed).takeIf { it.isNotEmpty() }?.joinToString(" · "),
             rangeSaid = kind.isLevel,
+            aside = firing.unsure || firing.still,
+            asideSince = firing.reading?.t?.takeIf { firing.still },
         )
     }
 
-    /** Why no data comes now, when known: LibreView's maintenance, two apps on the sensor, else a follower's version mismatch. */
+    private fun body(
+        firing: Firing,
+        now: Long,
+        words: AlertWords,
+    ): AlertBody =
+        AlertCopy.bodyOf(
+            firing,
+            words,
+            unit(),
+            now = now,
+            maintenanceEnds = maintenanceEnds(now),
+            staleS = staleS(),
+            theirs = theirs(),
+        )
+
+    /** The glucose comes from another Sukrara: the app that shows it is on their phone. */
+    private fun theirs(): Boolean = runCatching(followLink).getOrNull() != null
+
+    /**
+     * Why no data comes now, when known: LibreView's maintenance, two apps on the sensor, a number that repeats, else a
+     * follower's version mismatch.
+     */
     private fun why(now: Long): NoDataWhy? =
         when {
             maintenance() != null -> {
@@ -211,6 +247,10 @@ class AlertNotifier(
 
             twoApps() -> {
                 NoDataWhy.TwoApps
+            }
+
+            sameNumber() -> {
+                NoDataWhy.SameNumber
             }
 
             else -> {
@@ -342,7 +382,7 @@ class AlertNotifier(
         val alarm = settings.rule(kind).alarm || firing.escalated
         val channel = AlertChannels.id(ctx, kind, alarm)
         val open = openApp()
-        val title = ctx.getString(headlineRes(kind))
+        val title = ctx.getString(if (firing.waiting) R.string.alert_headline_same_number else headlineRes(kind))
         val b =
             base(kind, alarm, silent, firing.id)
                 .setContentTitle(title)
@@ -692,12 +732,14 @@ class AlertNotifier(
         return AlarmUp(
             kind = kind.wire,
             title = part?.title ?: ctx.getString(headlineRes(kind)),
-            // the card shows the value, its trend and since when none came; only LibreView's maintenance has more to say
-            body = part?.body?.takeIf { kind == AlertKind.NO_DATA && maintenanceEnds(now) != null },
+            // the card shows the value, its trend and since when none came; only LibreView's maintenance has more to say, and an
+            // alert about a number that isn't the card's
+            body = part?.body?.takeIf { part.aside || (kind == AlertKind.NO_DATA && maintenanceEnds(now) != null) },
             who = up.who,
             alarm = up.settings.rule(kind).alarm || up.firing.escalated,
             treatment = part?.buttons?.contains(AlertButton.Treatment) == true,
             rangeSaid = kind.isLevel,
+            aside = part?.aside == true,
         )
     }
 

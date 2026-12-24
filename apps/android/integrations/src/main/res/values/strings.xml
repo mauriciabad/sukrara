@@ -549,6 +549,16 @@
     <string name="in_llu_sign_out_summary">The readings already here stay</string>
     <string name="in_llu_sign_out_title">Sign out of LibreLinkUp?</string>
     <string name="in_llu_sign_out_text">Sukrara gets no glucose until you sign in again or choose another source. The readings already here stay.</string>
+    <!-- The Dexcom app's notification (docs/56): Settings › Source › Dexcom app -->
+    <string name="in_dxa_which">The app with your sensor</string>
+    <string name="in_dxa_bluetooth">Read the sensor by Bluetooth</string>
+    <string name="in_dxa_bluetooth_summary">Every reading, also when your glucose doesn\'t change. The Dexcom app goes on beside Sukrara</string>
+    <string name="in_dxa_share">Use Dexcom Share</string>
+    <string name="in_dxa_share_summary">Every reading with its time, and the last 24 hours. Needs your Dexcom account and internet</string>
+    <string name="in_dxa_signal_loss">Dexcom\'s Signal Loss alert</string>
+    <string name="in_dxa_checking">Checking %1$s %2$s</string>
+    <string name="in_dxa_checked">%1$s %2$s · %3$d checks</string>
+    <string name="in_dxa_report_summary">The Dexcom app\'s and Sukrara\'s versions and the checks that failed. Never a reading.</string>
     <string name="in_dxs_title">Dexcom Share</string>
     <string name="in_dxs_status_page">Dexcom’s status page</string>
     <!-- %1$s = when it started (a time, or a date and time), %2$s = how many days it lasts -->
@@ -593,7 +603,7 @@
     <string name="in_lv_send_again_title">Send to LibreView again?</string>
     <string name="in_lv_send_again_text">First, in the Libre app, sign out and sign in again with the same account. Once LibreLinkUp gets your glucose again, Sukrara sends your treatments again, and stops again if the Libre app does.</string>
     <string name="in_lv_send_again">Send again</string>
-    <string name="in_minimed_listener">MiniMed Mobile and Omnipod 5</string>
+    <string name="in_minimed_listener">MiniMed Mobile, Omnipod 5 and Dexcom</string>
     <string name="in_app_report_subject">Sukrara can\'t read %1$s %2$s</string>
     <string name="in_minimed_read_notification">Read MiniMed Mobile\'s notification</string>
     <string name="in_minimed_read_on">Offline, about 1 min late. Off: CareLink alone</string>

@@ -8,8 +8,10 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.UndatedNumber
 import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.pump.PumpAlgorithm
@@ -54,6 +56,15 @@ internal object SourceScenes {
 
     val LIBRE3 = sensor(SourceId.Libre3, "FreeStyle Libre 3 / 3 Plus", SensorLook.Libre3, 1)
     val DEXCOM = sensor(SourceId.DexcomG7, "Dexcom G7 / ONE+", SensorLook.DexcomG7, 3)
+
+    /** The Dexcom app's notification: a glucose that comes, its number repeating, and its access taken away. */
+    val DEXCOM_APP =
+        SourceNow(SourceSpec(Person.Yours, SourceKind.DexcomApp), latest = ago(3), status = SourceStatus.Live(ago(3)))
+    val DEXCOM_APP_SAME =
+        DEXCOM_APP.copy(latest = ago(24), status = SourceStatus.Interrupted(ago(24), SourceProblem.DexcomSame))
+    val DEXCOM_APP_FIRST = DEXCOM_APP.copy(latest = null, status = SourceStatus.Connecting, shows = UndatedNumber(NOW, 39))
+    val DEXCOM_APP_BLOCKED =
+        DEXCOM_APP.copy(latest = ago(24), status = SourceStatus.Interrupted(ago(24), SourceProblem.DexcomAccess))
     val NONE = SourceNow(null)
     val M780G =
         SourceNow(

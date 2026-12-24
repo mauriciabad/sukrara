@@ -177,9 +177,11 @@ enum class OnlineHealth {
  * ([SourceStatus.Interrupted.until]), never in an error's colour. Then come MiniMed's notification channel
  * (docs/51 "States and exits", contracts/sources/minimed/health.json): Sukrara can't read notifications
  * ([NotificationAccess]); MiniMed Mobile reconnects to the pump ([PumpOutOfRange]); no status notification from it
- * ([PumpAppQuiet]); it updated and Sukrara's check of it failed ([PumpAppChanged]). The last four are the Dexcom app's
+ * ([PumpAppQuiet]); it updated and Sukrara's check of it failed ([PumpAppChanged]). The last seven are the Dexcom app's
  * notification (docs/56): Sukrara can't read notifications ([DexcomAccess]); the app isn't installed ([DexcomMissing]);
- * it shows no notification with the glucose ([DexcomQuiet]); an update changed it ([DexcomChanged]).
+ * it shows no notification with the glucose ([DexcomQuiet]); an update changed it ([DexcomChanged]); it still shows the last
+ * reading's number and that can be a steady glucose or an old one ([DexcomSame]), or only an old one ([DexcomOld]: LOW, HIGH, a
+ * slanted arrow); it still shows a possible low of unknown age ([DexcomUnsure]).
  */
 enum class SourceProblem {
     NoNewReadings,
@@ -199,4 +201,7 @@ enum class SourceProblem {
     DexcomMissing,
     DexcomQuiet,
     DexcomChanged,
+    DexcomSame,
+    DexcomOld,
+    DexcomUnsure,
 }

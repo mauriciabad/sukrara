@@ -5,6 +5,7 @@ package app.mauri.sukrara.monitor.sensorend
 
 import app.mauri.sukrara.core.model.SensorEndConfig
 import app.mauri.sukrara.core.model.SensorTiming
+import app.mauri.sukrara.core.model.WearerSource
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDate
@@ -26,7 +27,8 @@ import java.time.temporal.ChronoUnit
  * not read yet): nothing is shown or planned, and the same sensor coming back keeps what was announced (#102).
  * [lastReading] = its newest reading: past its end it ends when they stop; [stopped] = it was heard to have ended (the hub
  * said so), true until a newer reading; [waitUntil] = the app, or the sensor's source, has just started: the readings get
- * until then to come back before *Sensor ended* (0 = no wait).
+ * until then to come back before *Sensor ended* (0 = no wait). [shownUntil] = until then the source's app still shows the last reading's
+ * number (0 = it doesn't), which only puts off *Sensor ended* (contracts/alerts/SPEC.md §10): never a reading.
  */
 @Serializable
 data class SensorEndMemory(
@@ -48,6 +50,7 @@ data class SensorEndMemory(
     val lastReading: Long = 0,
     val stopped: Boolean = false,
     val waitUntil: Long = 0,
+    val shownUntil: Long = 0,
 ) {
     val known: Boolean get() = end > 0
 
@@ -61,13 +64,23 @@ data class SensorEndMemory(
             lastReading = minOf(lastReading, now),
             lastEnded = minOf(lastEnded, now),
             waitUntil = minOf(waitUntil, now + SensorEndPlan.BACK_WAIT),
+            shownUntil = minOf(shownUntil, now + WearerSource.SAME_FOR_S),
         )
 
     /** Past its end at [now] and still sending (contracts/sensor/life.json `phases`; #343). */
     fun sending(now: Long): Boolean = now >= end && !stopped && lastReading > 0 && now - lastReading <= SensorTiming.STOPPED_AFTER_S
 
+    /**
+     * Past its end at [now], and its source's app still shows the last number: nobody knows yet that the readings stopped. Once *Sensor
+     * ended* is up only a reading takes it down.
+     */
+    fun shows(now: Long): Boolean = now >= end && !stopped && !endedShown && now < shownUntil
+
     /** Its end is behind it at [now] and its readings have stopped. */
-    fun over(now: Long): Boolean = now >= end && !sending(now)
+    fun over(now: Long): Boolean = now >= end && !sending(now) && !shows(now)
+
+    /** When it is [over] by itself, while it isn't yet. */
+    val overAt: Long get() = maxOf(lastReading + SensorTiming.STOPPED_AFTER_S + 1, if (stopped || endedShown) 0 else shownUntil)
 
     /** When it stopped, once it is [over]: its last reading, or its end when the readings stopped before it. */
     val stoppedAt: Long get() = maxOf(end, lastReading)
@@ -351,7 +364,8 @@ object SensorEndPlan {
         val last = maxOf(mem.lastReminder, remind ?: 0)
         val win = if (cfg.countdown && hours > 0) windowStart(end, hours) else null
         val countdown = win != null && now in win until end && !mem.countdownDismissed
-        val sending = mem.sending(now)
+        // still sending, or not known to have stopped
+        val sending = mem.sending(now) || mem.shows(now)
         val waiting = mem.waiting(now)
         val over = mem.over(now) && !waiting
         val stoppedAt = mem.stoppedAt
@@ -376,7 +390,7 @@ object SensorEndPlan {
                 (end - UNTIMED).takeIf { countdown && it > now },
                 end.takeIf { it > now },
                 // the last reading's time to count as still sending, then *Sensor ended*
-                (mem.lastReading + SensorTiming.STOPPED_AFTER_S + 1).takeIf { sending },
+                mem.overAt.takeIf { sending },
                 mem.waitUntil.takeIf { waiting },
                 (warmupEnd - UNTIMED).takeIf { warmup && it > now },
                 warmupEnd.takeIf { warmingUp && it > now },

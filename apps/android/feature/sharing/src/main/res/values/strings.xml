@@ -736,6 +736,7 @@
     <string name="sh_setup_source_change_sensor_from_llu">Sukrara connects to the sensor itself and takes it from the Libre app: its alarms and LibreLinkUp sharing stop. The history on this phone stays.</string>
     <string name="sh_setup_source_change_sukrara_again">Sukrara shows what the other Sukrara shares again. The history on this phone stays.</string>
     <string name="sh_setup_source_change_llu_from_sensor">Sukrara stops reading the sensor and reads LibreLinkUp. To give the sensor back to the Libre app, scan it there: any day of its life. The pairing and the history on this phone stay.</string>
+    <string name="sh_setup_source_change_dexcom_app">Sukrara reads your glucose from the Dexcom app\'s notification on this phone: the Dexcom app keeps the sensor and its alarms. The history here stays.</string>
     <string name="sh_setup_source_change_dexcom">Sukrara reads your glucose from Dexcom Share: the Dexcom app keeps the sensor and its alarms. The history here stays.</string>
     <string name="sh_setup_source_change_dexcom_theirs">Sukrara reads their glucose from Dexcom Share: their Dexcom app keeps the sensor and its alarms. The history here stays.</string>
     <string name="sh_setup_llu_title">Sign in to LibreLinkUp</string>
@@ -767,6 +768,24 @@
     <string name="sh_setup_llu_waiting">Waiting for the first reading from LibreLinkUp…</string>
     <string name="sh_setup_llu_change">Change account</string>
     <string name="sh_setup_llu_try_again">Try again</string>
+    <!-- the Dexcom app's notification as the source (docs/56): its step -->
+    <string name="sh_setup_dexcom_app_title">Read the Dexcom app</string>
+    <string name="sh_setup_dexcom_app_body">Sukrara reads the glucose in the Dexcom app\'s notification, here on this phone and without internet. The Dexcom app keeps the sensor and its alarms: leave them on. Readings missed while Sukrara can\'t see it don\'t come back, and a glucose that doesn\'t change shows as late.</string>
+    <!-- %1$s = Dexcom G7 -->
+    <string name="sh_setup_dexcom_app_better">Sukrara can read a %1$s sensor itself, by Bluetooth and beside the Dexcom app: every reading, also when your glucose doesn\'t change, and the ones you missed.</string>
+    <string name="sh_setup_dexcom_app_bluetooth">Read the sensor</string>
+    <string name="sh_setup_dexcom_app_use_share">Use Dexcom Share</string>
+    <!-- %1$s = Dexcom G6: its sensor takes one phone -->
+    <string name="sh_setup_dexcom_app_better_share">Dexcom Share gives Sukrara every reading of a %1$s with its time, the last 24 hours, and No data on time. It needs your Dexcom account and internet.</string>
+    <string name="sh_setup_dexcom_app_which">The app with your sensor</string>
+    <string name="sh_setup_dexcom_app_access_why">Sukrara reads only the Dexcom app\'s notification.</string>
+    <string name="sh_setup_dexcom_app_checks">%1$d checks · glucose, arrow, words</string>
+    <string name="sh_setup_dexcom_app_waiting">The next reading · every 5 min</string>
+    <string name="sh_needs_dexcom_app">Install a Dexcom app first</string>
+    <!-- the check of the app whose notification is read: %1$s = Dexcom G7, %2$s = its version -->
+    <string name="sh_setup_app_check">Check %1$s %2$s</string>
+    <string name="sh_setup_app_checking">Checking %1$s %2$s…</string>
+    <string name="sh_setup_app_checked">Checked with %1$s %2$s</string>
     <string name="sh_setup_dexcom_title">Sign in to Dexcom Share</string>
     <string name="sh_setup_dexcom_body">Use the account of your Dexcom app. In that app, Connections › Share must be on with at least one follower: you can invite yourself.</string>
     <string name="sh_setup_dexcom_body_theirs">Use the account of the Dexcom app on the phone with the sensor. A Dexcom Follow account doesn’t work here, and a parent’s own has no glucose.</string>

@@ -41,6 +41,7 @@ object FlowTexts {
             FlowWord.LibreApp -> R.string.ds_flow_libre_app
             FlowWord.Omnipod5 -> R.string.ds_flow_omnipod5
             FlowWord.ItsApp -> R.string.ds_flow_its_app
+            FlowWord.AppHere -> R.string.ds_flow_app_here
             FlowWord.ItsAccount -> R.string.ds_flow_its_account
             FlowWord.ThisPhone -> R.string.ds_flow_this_phone
             FlowWord.ThisMac -> R.string.ds_flow_this_mac

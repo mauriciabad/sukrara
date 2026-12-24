@@ -70,6 +70,7 @@ import app.mauri.sukrara.core.model.storage.UploadHold
 import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
+import app.mauri.sukrara.feature.home.DexcomHome
 import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.MiniMedHome
 import app.mauri.sukrara.feature.home.PenRead
@@ -120,6 +121,8 @@ import app.mauri.sukrara.integrations.IntegrationsModule
 import app.mauri.sukrara.integrations.aaps.AapsFeed
 import app.mauri.sukrara.integrations.broadcasts.BcState
 import app.mauri.sukrara.integrations.broadcasts.LiveReading
+import app.mauri.sukrara.integrations.dexcomapp.DexcomApp
+import app.mauri.sukrara.integrations.dexcomapp.DexcomAppState
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.garmin.ConnectIq
@@ -749,10 +752,23 @@ class AppGraph(
 
     private fun sensorApp(a: SensorApp): String? =
         when (a) {
-            SensorApp.MiniMedMobile -> integrations.miniMedPhone.installed()
-            SensorApp.Libre -> ReaderApps.OFFICIAL.firstOrNull(::appInstalled)
-            SensorApp.Dexcom -> Service.Dexcom.packages.firstOrNull(::appInstalled)
-            SensorApp.Juggluco -> JUGGLUCO_PACKAGE
+            SensorApp.MiniMedMobile -> {
+                integrations.miniMedPhone.installed()
+            }
+
+            SensorApp.Libre -> {
+                ReaderApps.OFFICIAL.firstOrNull(::appInstalled)
+            }
+
+            // the one Sukrara reads, when it reads one
+            SensorApp.Dexcom -> {
+                integrations.dexcomAppSource.page.value.app
+                    ?.pkg ?: Service.Dexcom.packages.firstOrNull(::appInstalled)
+            }
+
+            SensorApp.Juggluco -> {
+                JUGGLUCO_PACKAGE
+            }
         }?.takeIf { launch(it) != null }
 
     private fun launch(pkg: String): Intent? =
@@ -1059,6 +1075,10 @@ class AppGraph(
                 },
             alertControls = alerts.controls,
             alertState = monitor.hub.state.map { it.alerts },
+            dexcomAppRead =
+                monitor.hub.state
+                    .map { s -> (if (s.spec?.stream == true) s.link?.source?.kind else s.spec?.kind) == SourceKind.DexcomApp }
+                    .distinctUntilChanged(),
             readiness = alerts.readiness,
             appVersion = appVersion,
             appBuild = AppBuildInfo.build(app),
@@ -1223,6 +1243,10 @@ class AppGraph(
                 data.typedStore("dexcomshare-source", DexcomShareState.serializer(), DexcomShareState(), whenCorrupt = DexcomShareState()),
             dexcomShareConfig = dexcomShareConfig,
             dexcomShareServer = { BuildVariant.dexcomShareServer(app) },
+            // a lost state checks the Dexcom app again and holds its first number: nothing is read wrong meanwhile
+            dexcomAppState =
+                data.typedStore("dexcom-app", DexcomAppState.serializer(), DexcomAppState(), whenCorrupt = DexcomAppState()),
+            dexcomStandIn = BuildVariant.dexcomStandIn(app),
             // a lost state checks MiniMed Mobile again and learns the pump's grid again: nothing is read wrong meanwhile
             miniMedState =
                 data.typedStore(
@@ -1495,6 +1519,8 @@ class AppGraph(
             llu = AppLluSource(integrations.libreLinkUpSource, data.libreViewLogin),
             // Dexcom Share's Connect step
             dexcom = AppDexcomSource(integrations.dexcomShareSource),
+            // the Dexcom app's notification, its checklist
+            dexcomApp = AppDexcomAppSetup(app, integrations.dexcomAppSource, integrations.dexcomPhone, appVersion),
             miniMed =
                 AppMiniMedSetup(
                     app,
@@ -1751,6 +1777,7 @@ class AppGraph(
                     when (kind) {
                         SourceKind.Nightscout -> integrations.nightscoutSource.sensorLife
                         SourceKind.LibreLinkUp -> integrations.libreLinkUpSource.sensorLife
+                        SourceKind.DexcomApp -> integrations.dexcomAppSource.sensorLife
                         SourceKind.DexcomShare -> integrations.dexcomShareSource.sensorLife
                         SourceKind.MiniMed -> integrations.miniMedSource.sensorLife
                         else -> null
@@ -1837,6 +1864,7 @@ class AppGraph(
                 when (kind) {
                     SourceKind.Nightscout -> integrations.nightscoutSource.sensorLife
                     SourceKind.LibreLinkUp -> integrations.libreLinkUpSource.sensorLife
+                    SourceKind.DexcomApp -> integrations.dexcomAppSource.sensorLife
                     SourceKind.DexcomShare -> integrations.dexcomShareSource.sensorLife
                     SourceKind.MiniMed -> integrations.miniMedSource.sensorLife
                     else -> null
@@ -2068,11 +2096,29 @@ class AppGraph(
                     }
                 }.distinctUntilChanged()
             },
-            miniMedIntent = { action ->
+            dexcom = {
+                combine(spec, integrations.dexcomAppSource.page) { s, p ->
+                    p.takeIf { s?.kind == SourceKind.DexcomApp }?.let {
+                        DexcomHome(
+                            it.health,
+                            it.app?.name,
+                            it.settingName,
+                            it.lastReading,
+                            it.shows,
+                            it.repeats,
+                            here = if (it.choose) it.apps.map { a -> a.name } else emptyList(),
+                        )
+                    }
+                }.distinctUntilChanged()
+            },
+            readerIntent = { action ->
                 val pkg = integrations.miniMedPhone.installed()
+                val dexcom =
+                    integrations.dexcomAppSource.page.value.app
+                        ?.pkg
                 when (action) {
                     // restricted settings may block it: the checklist instead (null), where the steps past them are
-                    HomeAction.MiniMedAccess -> {
+                    HomeAction.MiniMedAccess, HomeAction.DexcomAccess -> {
                         integrations.miniMedPhone.access
                             .takeIf { it.restriction() == AccessRestriction.None }
                             ?.page()
@@ -2084,6 +2130,14 @@ class AppGraph(
 
                     HomeAction.MiniMedNotifications -> {
                         pkg?.let(MiniMedApp::notifications)
+                    }
+
+                    HomeAction.OpenDexcom -> {
+                        dexcom?.let { DexcomApp.open(app, it) }
+                    }
+
+                    HomeAction.DexcomNotifications -> {
+                        dexcom?.let(DexcomApp::notifications)
                     }
 
                     else -> {
@@ -2586,6 +2640,15 @@ class AppGraph(
                         }
                 }
             }
+            // the listener stays bound while the Dexcom app's notification is the source
+            step("dexcom app") {
+                scope.keep("dexcom app") {
+                    spec
+                        .map { it?.kind == SourceKind.DexcomApp }
+                        .distinctUntilChanged()
+                        .collect { integrations.dexcomAppSource.setSource(it) }
+                }
+            }
             // the name LibreLinkUp gives the person it reads: the hub shows it only while LibreLinkUp is the source
             step("source name") {
                 scope.keep("source name") {
@@ -2642,8 +2705,8 @@ class AppGraph(
             // its account is credential-encrypted: nothing to ask Dexcom before the unlock
             SourceKind.DexcomShare -> if (unlocked.value) integrations.dexcomShareSource else null
 
-            // not built: never offered, so never stored
-            SourceKind.DexcomApp -> null
+            // its state is credential-encrypted, and the Dexcom app doesn't run before the unlock either
+            SourceKind.DexcomApp -> if (unlocked.value) integrations.dexcomAppSource else null
 
             // the follower engine's identity and state are credential-encrypted: nothing to follow before the unlock
             SourceKind.Sukrara -> if (unlocked.value) follower.engine.takeIf { it.isFollowing() } else null
@@ -2705,8 +2768,10 @@ class AppGraph(
                 }
             }
 
+            // it runs from the first unlock whether or not the access is on and the app is there: its state says it, and no
+            // data counts as for any source (taken away later, that is what rings)
             SourceKind.DexcomApp -> {
-                Readiness.Nothing
+                if (unlocked.value) Readiness.Ready else Readiness.AfterUnlock
             }
 
             SourceKind.Sukrara -> {

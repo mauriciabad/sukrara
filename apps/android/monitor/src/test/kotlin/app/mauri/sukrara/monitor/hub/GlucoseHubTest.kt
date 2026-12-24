@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.Undated
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
@@ -51,6 +52,7 @@ class GlucoseHubTest {
         override val readings = emitted
         override val sensor = MutableStateFlow<SensorState>(SensorState.Active(null))
         override val status = MutableStateFlow<SourceStatus>(SourceStatus.Connecting)
+        override val undated = MutableStateFlow<Undated?>(null)
         var bluetoothOn = 0
         var bluetoothOff = 0
 
@@ -103,6 +105,22 @@ class GlucoseHubTest {
                     ?.mgdl,
             )
             assertEquals(clock.now().toEpochMilli(), record.data.first().startedAtEpochMs)
+        }
+
+    @Test
+    fun `what a source can't date is the state's while it is attached`() =
+        runTest {
+            val hub = hub()
+            val source = FakeSource()
+            val attached = backgroundScope.launch { hub.attach(source) }
+            runCurrent()
+            assertNull(hub.state.value.undated)
+            source.undated.value = Undated(readingAt = clock.now())
+            runCurrent()
+            assertEquals(Undated(readingAt = clock.now()), hub.state.value.undated)
+            attached.cancel()
+            runCurrent()
+            assertNull(hub.state.value.undated)
         }
 
     /** #315: the high alert goes on; only the pill that asks for insulin goes, and comes back by itself. */

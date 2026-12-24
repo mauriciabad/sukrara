@@ -30,6 +30,7 @@ import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.dexcomapp.DexcomLayout
 import app.mauri.sukrara.core.model.flow.FlowSend
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
@@ -52,6 +53,10 @@ import app.mauri.sukrara.integrations.broadcasts.Broadcaster
 import app.mauri.sukrara.integrations.broadcasts.BroadcastsViewModel
 import app.mauri.sukrara.integrations.broadcasts.LiveReading
 import app.mauri.sukrara.integrations.broadcasts.PlatformApps
+import app.mauri.sukrara.integrations.dexcomapp.AndroidDexcomPhone
+import app.mauri.sukrara.integrations.dexcomapp.DexcomApp
+import app.mauri.sukrara.integrations.dexcomapp.DexcomAppSource
+import app.mauri.sukrara.integrations.dexcomapp.DexcomAppState
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
@@ -200,6 +205,8 @@ class IntegrationsModule(
     dexcomShareState: StateStore<DexcomShareState>,
     /** The Dexcom Share account read (kept with whose glucose and where from). */
     dexcomShareConfig: DexcomShareConfig,
+    /** The Dexcom app source's checks of the apps' versions, the app it reads and its newest post. */
+    dexcomAppState: StateStore<DexcomAppState>,
     /** The MiniMed source's checks of MiniMed's versions, its newest post and the pump's grid. */
     miniMedState: StateStore<MiniMedSourceState>,
     /** What the MiniMed source's CareLink channel keeps: whose glucose, the sensor, the pump's entries. */
@@ -255,6 +262,8 @@ class IntegrationsModule(
     libreLinkUpServer: Pair<String, String>? = null,
     /** A debug build's fake Dexcom Share (`tools/dexcom-share-fake`; each region at `/<region>` of it), null = Dexcom's hosts (release: always). */
     dexcomShareServer: () -> String? = { null },
+    /** A debug build's Dexcom stand-in (tools/dexcom-fake), read without Dexcom's pin, and whose layout it has; null = none. */
+    dexcomStandIn: Pair<String, DexcomLayout>? = null,
     /** A debug build's MiniMed Mobile stand-in (tools/minimed-fake), read without Medtronic's pin; null = MiniMed's only. */
     miniMedPackage: String? = null,
     /** A debug build's fake CareLink (scheme to host:port, tools/carelink-probe/fake.py), null = Medtronic's hosts (release: always). */
@@ -503,6 +512,23 @@ class IntegrationsModule(
             MiniMedApp.standIn = miniMedPackage
         }
 
+    /** The Dexcom apps on this phone and Sukrara's notification access (docs/56). */
+    val dexcomPhone = AndroidDexcomPhone(context, miniMedPhone.access)
+
+    /** Glucose from the Dexcom app's notification on this phone, when it is the source (docs/56). */
+    val dexcomAppSource: DexcomAppSource =
+        DexcomAppSource(
+            dexcomPhone,
+            dexcomAppState,
+            clock,
+            sensorLife(SourceKind.DexcomApp),
+            log,
+            wakes,
+        ).also {
+            DexcomApp.standIn = dexcomStandIn?.first
+            dexcomStandIn?.second?.let { layout -> DexcomApp.standInLayout = layout }
+        }
+
     /** The pump's manual boluses and meals from CareLink, read-only in the log (D4; *Boluses and meals from the pump*). */
     private val careLinkTreatments =
         CareLinkTreatments(
@@ -718,6 +744,7 @@ class IntegrationsModule(
         careLinkTreatments.settle()
         if (except != SourceKind.LibreLinkUp) libreLinkUpSource.forgetPick()
         dexcomShareSource.leavePerson(stays = except == SourceKind.DexcomShare)
+        dexcomAppSource.leavePerson()
         if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
     }
 
@@ -811,6 +838,7 @@ class IntegrationsModule(
             awaitCancellation()
         }
         run("minimed source", vital = true) { miniMedSource.start(it) }
+        run("dexcom app source", vital = true) { dexcomAppSource.start(it) }
         run("carelink", vital = true) { careLinkChannel.start(it) }
         run("carelink entries") { careLinkTreatments.start(it) }
         run("omnipod 5") { omnipod5.start(it) }

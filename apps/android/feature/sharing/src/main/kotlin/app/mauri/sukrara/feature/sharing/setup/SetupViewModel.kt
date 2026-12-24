@@ -171,6 +171,8 @@ data class SetupUi(
     val llu: LluUi = LluUi(),
     /** Dexcom Share's Connect step (docs/56). */
     val dexcom: DexcomUi = DexcomUi(),
+    /** The Dexcom app's *Read the Dexcom app* step (docs/56). */
+    val dexcomApp: DexcomAppSetup = DexcomAppSetup(),
     /** MiniMed's *Read MiniMed Mobile* step (docs/51). */
     val miniMed: MiniMedSetup = MiniMedSetup(),
     /** A follow this phone left whose wearer hasn't been told yet (their name, "" = unknown); null = none. */
@@ -807,6 +809,13 @@ class SetupViewModel(
                     .let { it.signedIn && it.health != OnlineHealth.SignedOut }
             }
 
+            // allowed and checked: nothing left to connect
+            SourceKind.DexcomApp -> {
+                m.dexcomApp.state
+                    .first()
+                    .ready
+            }
+
             SourceKind.Nightscout -> {
                 m.site.connection
                     .first()
@@ -1201,6 +1210,27 @@ class SetupViewModel(
             }
         }
     }
+
+    /** *Read the Dexcom app*: its notification as the step shows it. */
+    val dexcomApp: StateFlow<DexcomAppSetup> =
+        m.dexcomApp.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DexcomAppSetup())
+
+    fun dexcomAppHold(): AutoCloseable = m.dexcomApp.hold()
+
+    fun dexcomAppRefresh() = m.dexcomApp.refresh()
+
+    fun dexcomAppCheckAgain() = m.dexcomApp.checkAgain()
+
+    fun dexcomAppChoose(pkg: String) = m.dexcomApp.choose(pkg)
+
+    fun dexcomAppOpen(screen: DexcomAppScreen) = m.dexcomApp.open(screen)
+
+    /** *Continue* on that step: it replaces the source that was waiting for it, and the step is answered. */
+    fun useDexcomApp() =
+        act {
+            switchWhenConnected()
+            write(SetupMachine::completeConnect)
+        }
 
     /** *Read MiniMed Mobile*: MiniMed's notification channel as the step shows it. */
     val miniMed: StateFlow<MiniMedSetup> =

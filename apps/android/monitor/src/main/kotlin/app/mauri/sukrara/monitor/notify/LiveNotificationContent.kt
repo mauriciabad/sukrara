@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.showsSameNumber
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.BarText
 import app.mauri.sukrara.graph.ChipFace
@@ -251,8 +252,8 @@ data class LiveNotificationContent(
         ): LiveNotificationContent {
             val look = face(state, now, prefs.unit)
             val detail = detail(state)
-            // no value on the card: MiniMed's notification channel says why (home's reason in fewer words)
-            val why = miniMed(state) ?: detail
+            // no value on the card: the source that reads another app's notification says why (home's reason in fewer words)
+            val why = miniMed(state) ?: dexcom(state) ?: detail
             val shown = shown(state, look, detail, why, prefs, now)
             // a value always shows, and a sensor that ended: the countdown takes only the place of the states that wait
             val waits = !look.shown && look.state != GlucoseLook.State.ENDED
@@ -296,9 +297,9 @@ data class LiveNotificationContent(
             prefs: NotificationPrefs,
             now: Instant,
         ): LiveNotificationContent {
-            val last = state.latest
             // the notice beside it doesn't say that the sensor ended either (SPEC §10)
-            if (look.state == GlucoseLook.State.ENDED && !state.alerts.sensorEndSure && last != null) return noReadings(last.t, why)
+            val unsure = look.state == GlucoseLook.State.ENDED && !state.alerts.sensorEndSure
+            if (unsure && state.latest != null) return noReadings(state, why, now)
             return when (look.state) {
                 GlucoseLook.State.ENDED -> {
                     plain(
@@ -336,7 +337,7 @@ data class LiveNotificationContent(
                 }
 
                 GlucoseLook.State.NO_READINGS -> {
-                    noReadings(state.latest!!.t, why)
+                    noReadings(state, why, now)
                 }
 
                 GlucoseLook.State.VALUE -> {
@@ -347,20 +348,27 @@ data class LiveNotificationContent(
             }
         }
 
+        /** *No readings since 14:05*, or *Same number since 14:05* while the Dexcom app still shows that reading's number. */
         private fun noReadings(
-            at: Instant,
+            state: GlucoseState,
             why: UiText?,
-        ) = LiveNotificationContent(
-            title = UiText(R.string.monitor_notif_no_readings_since, listOf(at)),
-            text = why,
-            strike = false,
-            chip = null,
-            icon = Icon.NO_READINGS,
-            readingAt = at,
-            tap = Target.QuickTreatment(),
-            actions = emptyList(),
-            hideUnderWidget = true,
-        )
+            now: Instant,
+        ): LiveNotificationContent {
+            val at = state.latest!!.t
+            val since =
+                if (state.showsSameNumber(now)) R.string.monitor_notif_same_number_since else R.string.monitor_notif_no_readings_since
+            return LiveNotificationContent(
+                title = UiText(since, listOf(at)),
+                text = why,
+                strike = false,
+                chip = null,
+                icon = Icon.NO_READINGS,
+                readingAt = at,
+                tap = Target.QuickTreatment(),
+                actions = emptyList(),
+                hideUnderWidget = true,
+            )
+        }
 
         /**
          * A value: a Live Update when the chip is wanted and allowed and the root value isn't in the bar, else the card
@@ -469,6 +477,18 @@ data class LiveNotificationContent(
                 SourceProblem.PumpOutOfRange -> UiText(R.string.monitor_notif_minimed_out_of_range)
                 SourceProblem.PumpAppQuiet -> UiText(R.string.monitor_notif_minimed_quiet)
                 SourceProblem.PumpAppChanged -> UiText(R.string.monitor_notif_minimed_changed)
+                else -> null
+            }
+        }
+
+        /** Why the Dexcom app's notification brings nothing (docs/56), as [miniMed]; null for any other source or state. */
+        private fun dexcom(state: GlucoseState): UiText? {
+            if (state.spec?.kind != SourceKind.DexcomApp) return null
+            return when ((state.source as? SourceStatus.Interrupted)?.problem) {
+                SourceProblem.DexcomAccess -> UiText(R.string.monitor_notif_minimed_access)
+                SourceProblem.DexcomMissing -> UiText(R.string.monitor_notif_dexcom_missing)
+                SourceProblem.DexcomQuiet -> UiText(R.string.monitor_notif_dexcom_quiet)
+                SourceProblem.DexcomChanged -> UiText(R.string.monitor_notif_dexcom_changed)
                 else -> null
             }
         }

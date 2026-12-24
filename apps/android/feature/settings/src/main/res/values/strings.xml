@@ -1221,6 +1221,9 @@
     <string name="st_sensor_see_source">Your sensor and your pump, and how they arrive</string>
     <string name="st_source_whose">Whose glucose</string>
     <string name="st_source_none_yet">None yet</string>
+    <!-- a number the Dexcom app shows that nobody can date: %1$s = the value (< 40 mg/dL); after 15 min since when (%2$s, a time) -->
+    <string name="st_source_shows_unsure">%1$s · age unknown</string>
+    <string name="st_source_shows_since">%1$s · since %2$s</string>
     <string name="st_source_not_chosen">Not chosen yet</string>
     <string name="st_source_ask">Sukrara asks once more whose glucose this is and where it comes from. It keeps reading as now until you answer.</string>
     <string name="st_source_answer">Answer</string>
@@ -1473,6 +1476,15 @@
     <string name="st_guide_alarm_signal">Pump alarm: no sensor signal</string>
     <string name="st_guide_alarm_automation">Pump alarm: auto mode needs you</string>
     <string name="st_guide_pump_marks">Marks from your pump</string>
+    <!-- No data's page (contracts/alerts SPEC §1 "The same number"): %1$s = the No data time (20 min) -->
+    <string name="st_same_number">Wait while the number repeats</string>
+    <string name="st_same_number_on">If the Dexcom app keeps an old number, No data can come about 45 min after the last reading, or with its next reminder if it rang just before. After %1$s there is a silent notice. Sensor ended waits as long</string>
+    <string name="st_same_number_on_theirs">If their Dexcom app keeps an old number, No data can come about 45 min after the last reading, or with its next reminder if it rang just before. After %1$s there is a silent notice. Sensor ended waits as long</string>
+    <string name="st_same_number_off">Rings after %1$s, also when your glucose is steady. Sensor ended doesn\'t wait either</string>
+    <string name="st_same_number_off_theirs">Rings after %1$s, also when their glucose is steady. Sensor ended doesn\'t wait either</string>
+    <string name="st_same_number_only">Only for the Dexcom app\'s notification</string>
+    <string name="st_same_number_ended_on">Only Sensor ended waits, up to about 45 min after the last reading</string>
+    <string name="st_same_number_ended_off">Sensor ended doesn\'t wait</string>
     <string name="st_high_check">High that won\'t come down</string>
     <string name="st_high_check_summary">After your bolus, asks you to check the set and ketones</string>
     <!-- Settings › Infusion set (#315) -->
@@ -1735,6 +1747,7 @@
     <string name="st_connect_not_yet">Not yet: your pump brings its own glucose</string>
     <string name="st_connect_dexcom" translatable="false">Dexcom G7, G6</string>
     <string name="st_connect_dexcom_means">Sukrara reads it, beside the Dexcom app</string>
+    <string name="st_connect_dexcom_app_means">Its notification on this phone, offline. A glucose that doesn\'t change shows as late</string>
     <string name="st_connect_dexcom_share_means">What the Dexcom app shares, from any phone, iPhone too</string>
     <string name="st_connect_libre_plus" translatable="false">FreeStyle Libre 2 Plus, 3 Plus</string>
     <string name="st_connect_libre_plus_means">Through LibreLinkUp: your pump reads the sensor</string>

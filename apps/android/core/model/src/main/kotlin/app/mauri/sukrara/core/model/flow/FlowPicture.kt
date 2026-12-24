@@ -104,6 +104,9 @@ enum class FlowWord(
     Aaps("aaps", "AAPS"),
     EasyPatch("easyPatch", "EasyPatch"),
     ItsApp("itsApp"),
+
+    /** An app on this phone that reads the sensor: which one, the rows under the map say. */
+    AppHere("appHere"),
     ItsAccount("itsAccount"),
     CareLink("careLink", "CareLink"),
     LibreLinkUp("libreLinkUp", "LibreLinkUp"),

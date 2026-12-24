@@ -38,6 +38,8 @@ data class GlucoseState(
      * the source gives none. Never a name another source gave (docs/44 Appendix G finding 3).
      */
     val name: String? = null,
+    /** What the source knows of a glucose it can't date ([Undated]); null = it dates its glucose, or it hasn't said yet. */
+    val undated: Undated? = null,
     /** The source [sensor] is of: as the source changes, the last one's sensor stays until the next one starts. null = none read yet. */
     val sensorOf: SourceSpec? = null,
 ) {
@@ -49,6 +51,13 @@ data class GlucoseState(
                 monitoringStartedAt == null -> NotMonitoringReason.NoSensorYet
                 else -> null
             }
+
+    /**
+     * The newest reading a source said by itself, never one Import history brought back: an import is no news of now, so
+     * nothing that asks whether the source is silent goes by it (contracts/alerts SPEC §1 "Imported readings").
+     */
+    val lastHeard: Reading?
+        get() = latest?.takeUnless { it.imported } ?: recent.lastOrNull { !it.imported }
 
     /**
      * The newest reading [spec]'s own source brought, null = none: what the words about a source may call its last. A
@@ -107,16 +116,26 @@ sealed interface SensorState {
         val from: Instant? = null,
     ) : SensorState
 
-    /** [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). */
-    data class Active(val endsAt: Instant?, val id: String? = null) : SensorState
+    /**
+     * [id]: the source's identity of the sensor (its serial; null = the source doesn't know one). [shownUntil]: as in [PastEnd], for a
+     * card that is drawn at the end itself.
+     */
+    data class Active(val endsAt: Instant?, val id: String? = null, val shownUntil: Instant? = null) : SensorState
 
     /**
      * Past its end at [endedAt] and still sending readings, which can stop at any moment (#343,
      * [SensorTiming.phase]); [id] as in [Active]. A source without a reading yet says this too, never [Ended]: whether its
      * readings have stopped is the hub's to decide, from the stored ones. [sourceStart]: the source started then and no
-     * reading has come since, so nobody knows yet whether the sensor still sends (the hub's only; null = known).
+     * reading has come since, so nobody knows yet whether the sensor still sends (the hub's only; null = known). [shownUntil]: the
+     * source's app still shows the last reading's number, and until then that puts off [Ended]; never a reading (the hub's only,
+     * from [AlertUiState.shownUntil]; null = it doesn't).
      */
-    data class PastEnd(val endedAt: Instant, val id: String? = null, val sourceStart: Instant? = null) : SensorState
+    data class PastEnd(
+        val endedAt: Instant,
+        val id: String? = null,
+        val sourceStart: Instant? = null,
+        val shownUntil: Instant? = null,
+    ) : SensorState
 
     /** Past its end and its readings have stopped (the hub says so), or the sensor itself said it ended (its source does). */
     data object Ended : SensorState
@@ -136,6 +155,15 @@ val SensorState.endsAt: Instant?
         when (this) {
             is SensorState.Active -> endsAt
             is SensorState.PastEnd -> endedAt
+            else -> null
+        }
+
+/** Until when the source's word that its app still shows the last number puts off [SensorState.Ended]; null = nothing does. */
+val SensorState.shownUntil: Instant?
+    get() =
+        when (this) {
+            is SensorState.Active -> shownUntil
+            is SensorState.PastEnd -> shownUntil
             else -> null
         }
 
@@ -242,6 +270,17 @@ data class AlertUiState(
      */
     val sensorEndSure: Boolean = true,
     /**
+     * Until when the Dexcom app's word that the last reading's number still shows puts off *Sensor ended* (contracts/alerts/SPEC.md §10,
+     * `AlertEngine.shownUntil`): the hub gives it to the sensor's state, so every surface waits as the notice does. null = nothing waits.
+     */
+    val shownUntil: Instant? = null,
+    /**
+     * The start of your own source ([SensorState.PastEnd.sourceStart]) after which its app has shown the last number ([repeatsHere]): it
+     * gives the readings no more time to come. Told with [shownUntil], never before it, or a screen would say *ended* in between.
+     * null = none.
+     */
+    val startHeard: Instant? = null,
+    /**
      * The runtime's steps that failed on their last attempt, each with the exception's class (`Show:level
      * NotFoundException`, `Alarm SecurityException`, `Save IOException`…; never a value), each until it works again.
      * The alert checklist ([AlertReadiness]) reads it: a `Show` step is [AlertRequirement.AlertShown], the others
@@ -250,6 +289,11 @@ data class AlertUiState(
     val failedSteps: Set<String> = emptySet(),
     /** What alerted and what the person did lately on this phone, newest first (Settings › Alerts › Lately). */
     val lately: List<AlertNote> = emptyList(),
+    /**
+     * A low nobody can date, or an old one the Dexcom app still shows, is up (SPEC §1 "A number of unknown age", "A low that
+     * lasts"): said beside the card, whose advice follows the readings and which has no value by then.
+     */
+    val heldLow: HeldLow? = null,
 ) {
     val mutedUntilTurnedOff: Boolean get() = mutedUntil == UNTIL_TURNED_OFF
 
@@ -258,6 +302,19 @@ data class AlertUiState(
         val UNTIL_TURNED_OFF: Instant = Instant.ofEpochSecond(Long.MAX_VALUE / 1000)
     }
 }
+
+/**
+ * The low alert [kind] (contract kind id) about [number], which the Dexcom app shows; its *Mute* is for [muteMin] minutes.
+ * [still]: over 15 min old and shown still, so since when is what to say; else its age isn't known. [quiet]: its alert is
+ * quiet now (muted, or carbs answered it), the low is there all the same.
+ */
+data class HeldLow(
+    val kind: String,
+    val number: UndatedNumber,
+    val muteMin: Int,
+    val still: Boolean = false,
+    val quiet: Boolean = false,
+)
 
 /**
  * How long a treatment quiets the alerts it answers, as the alert engine runs it now (on a follower mirroring the

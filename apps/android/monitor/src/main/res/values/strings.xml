@@ -55,6 +55,18 @@
     <string name="alert_context_update_wearer">their Sukrara needs an update</string>
     <!-- No data while another app on this phone has the sensor too (copy.json why: two_apps) -->
     <string name="alert_context_two_apps">your sensor is in two apps</string>
+    <!-- the Dexcom app still shows the last reading's number (SPEC §1 "The same number"): No data's alarm, its silent notice before it -->
+    <string name="alert_context_same_number">the Dexcom app\'s number hasn\'t changed</string>
+    <string name="alert_headline_same_number">Same number, it can be old</string>
+    <!-- %1$s = the last reading's time, %2$s = its value (120 mg/dL) -->
+    <string name="alert_text_same_number">Since %1$s · %2$s in the Dexcom app. Look at it there</string>
+    <string name="alert_text_same_number_theirs">Since %1$s · %2$s in their Dexcom app</string>
+    <!-- a low the Dexcom app shows and nobody knows since when (SPEC §1 "A number of unknown age"): %1$s = the value -->
+    <string name="alert_text_unsure">%1$s · check with a meter · Dexcom app, age unknown</string>
+    <string name="alert_text_unsure_theirs">%1$s · check with a meter · their Dexcom app, age unknown</string>
+    <!-- a low that app still shows after 15 min (SPEC §1 "A low that lasts"): %1$s = the value, %2$s = since when -->
+    <string name="alert_text_still">%1$s · check with a meter · Dexcom app, since %2$s</string>
+    <string name="alert_text_still_theirs">%1$s · check with a meter · their Dexcom app, since %2$s</string>
     <!-- A follower's no-data alert: which side is quiet (#265, contracts/alerts/copy.json `why: wearer_*`) -->
     <string name="alert_context_wearer_phone">nothing from their phone</string>
     <string name="alert_context_wearer_sensor">nothing from their sensor</string>
@@ -146,6 +158,10 @@
     <string name="monitor_notif_minimed_out_of_range">Pump out of range of the phone</string>
     <string name="monitor_notif_minimed_quiet">No notification from MiniMed Mobile</string>
     <string name="monitor_notif_minimed_changed">Sukrara can\'t read MiniMed Mobile since its update</string>
+    <!-- the Dexcom app's notification as the source (docs/56) -->
+    <string name="monitor_notif_dexcom_missing">The Dexcom app isn\'t on this phone</string>
+    <string name="monitor_notif_dexcom_quiet">The Dexcom app shows no glucose in its notification</string>
+    <string name="monitor_notif_dexcom_changed">Sukrara can\'t read the Dexcom app since its update</string>
     <string name="monitor_channel_alert_very_low">Very low</string>
     <string name="monitor_channel_alert_low">Low</string>
     <string name="monitor_channel_alert_high">High</string>
@@ -170,6 +186,7 @@
     <!-- %1$s = the reading's time ("14:05", "Tue 14:05") -->
     <string name="monitor_notif_reading_at">Reading at %1$s</string>
     <string name="monitor_notif_no_readings_since">No readings since %1$s</string>
+    <string name="monitor_notif_same_number_since">Same number since %1$s</string>
     <string name="monitor_notif_waiting">Waiting for glucose…</string>
     <!-- the glucose notification's sub text on a wearer that shares: active followers; %d = how many [CHAR LIMIT=20] -->
     <plurals name="monitor_sub_followers">

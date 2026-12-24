@@ -226,6 +226,7 @@ object SettingsSpec {
         SettingInfo("alerts.rings", "set", null, false, null, "alerts:alerts", "defaults:alerts", "rings", null, null, listOf()),
         SettingInfo("alerts.ringsPump", "state", null, false, null, "alerts:alerts", "defaults:alerts", "ringsPump", null, null, listOf()),
         SettingInfo("alerts.highCheck", "bool", null, false, null, "alerts:alerts", "defaults:alerts", "highCheck", null, null, listOf()),
+        SettingInfo("alerts.waitForSameNumber", "bool", null, false, null, "alerts:alerts", "defaults:alerts", "waitForSameNumber", null, null, listOf()),
         SettingInfo("alerts.ringsTipClosed", "bool", null, false, null, "", "defaults:alertRingsTipClosed", null, "mac", "Android remembers every closed home tip in its home-banners state file (BannerMemory, Settings › Show closed tips); the Mac panel has no tip store, so this one tip keeps its own key", listOf()),
         SettingInfo("alerts.v", "format", null, false, null, "alerts:alerts", "defaults:alerts", "v", null, null, listOf()),
         SettingInfo("alerts.thresholdsConfirmedAt", "state", null, false, null, "alerts:thresholdsConfirmedAt", "", null, "android", "The wearer confirms the alert thresholds during the phone's first-run setup; the Mac follower takes the wearer's alerts", listOf()),

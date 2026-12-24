@@ -36,7 +36,24 @@ data class WearerSource(
         /** The sources a wearer shares from (status.json `sources`). */
         val SHARED = SourceKind.entries.filter { it.firstHand }.toSet()
 
-        val FINE = setOf("live", "late", "connecting", "warmingUp")
+        /** The Dexcom app there shows the same number and it can be a steady glucose (status.json `dexcomSame`, docs/56). */
+        const val SAME_NUMBER = "dexcomSame"
+
+        /** It shows the same number and that can't be a steady one: LOW, HIGH, a slanted arrow (status.json `dexcomOld`). */
+        const val OLD_NUMBER = "dexcomOld"
+
+        /** It shows a possible low of unknown age, which came as an alert event (status.json `dexcomUnsure`). */
+        const val UNSURE_NUMBER = "dexcomUnsure"
+
+        /** It still shows a number that brings no reading: a low's alert goes on (alerts SPEC §1 "A low that lasts"). */
+        val STILL_SHOWN = setOf(SAME_NUMBER, OLD_NUMBER, UNSURE_NUMBER)
+
+        /** How long a status of [STILL_SHOWN] is believed after its `created_at` (PROTOCOL-v2 "Source status"), in s. */
+        const val SAME_FOR_S = 720L
+
+        const val LIVE = "live"
+
+        val FINE = setOf(LIVE, "late", "connecting", "warmingUp")
 
         /** Every `st` of status.json `states` (`StatusContractTest`). */
         val STATES =
@@ -72,7 +89,7 @@ data class WearerSource(
                     "dexcomMissing",
                     "dexcomQuiet",
                     "dexcomChanged",
-                )
+                ) + STILL_SHOWN
 
         /** The sensor families a follower names (status.json `sensors`: brand names, the same in every language). */
         val SENSORS =

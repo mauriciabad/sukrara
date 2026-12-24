@@ -5,6 +5,7 @@ package app.mauri.sukrara
 
 import android.content.Context
 import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.core.model.dexcomapp.DexcomLayout
 import app.mauri.sukrara.integrations.garmin.ConnectIqPort
 
 /**
@@ -62,6 +63,10 @@ internal object BuildVariant {
     /** The MiniMed source reads MiniMed Mobile's packages only, signed by Medtronic. */
     @Suppress("UNUSED_PARAMETER")
     fun miniMedPackage(context: Context): String? = null
+
+    /** The Dexcom app source reads Dexcom's own packages only, signed by Dexcom. */
+    @Suppress("UNUSED_PARAMETER")
+    fun dexcomStandIn(context: Context): Pair<String, DexcomLayout>? = null
 
     /** The Omnipod 5 reader reads Omnipod 5's package only. */
     @Suppress("UNUSED_PARAMETER")

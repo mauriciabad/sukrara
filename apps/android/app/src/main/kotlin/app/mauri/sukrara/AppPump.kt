@@ -143,6 +143,7 @@ class AppPump(
                 careLink = ways.careLink,
                 clinic = places,
                 other = followed,
+                shows = g.undated?.shows?.takeIf { s?.kind == SourceKind.DexcomApp },
                 signedOut = s?.online == true && g.notMonitoring == NotMonitoringReason.NoSensorYet,
             )
         }.distinctUntilChanged()

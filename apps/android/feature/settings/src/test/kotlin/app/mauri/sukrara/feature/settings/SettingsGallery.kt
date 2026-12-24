@@ -341,6 +341,25 @@ class SettingsGallery {
                     header = { SettingsFromNote(fromWearer, {}) },
                 ) {}
             },
+            // *Wait while the number repeats*: with the Dexcom app's notification, a follower's words, greyed with any other source
+            "alert-kind-no-data-dexcom" to {
+                AlertKindContent(
+                    AlertKind.NO_DATA,
+                    AlertsUi(AlertSettings(), AlertUiState(), dexcomApp = true),
+                    clock,
+                    AlertKindActions(),
+                ) {}
+            },
+            "alert-kind-no-data-dexcom-theirs" to {
+                AlertKindContent(
+                    AlertKind.NO_DATA,
+                    AlertsUi(AlertSettings(), AlertUiState(), mirrored = true, follower = true, owner = false, dexcomApp = true),
+                    clock,
+                    AlertKindActions(),
+                ) {}
+            },
+            "alert-kind-no-data" to
+                { AlertKindContent(AlertKind.NO_DATA, AlertsUi(AlertSettings(), AlertUiState()), clock, AlertKindActions()) {} },
             "alert-kind-very-low" to
                 { AlertKindContent(AlertKind.VERY_LOW, AlertsUi(AlertSettings(), AlertUiState()), clock, AlertKindActions()) {} },
             "threshold-review" to { AlertThresholdReviewContent(AlertSettings(), { _, _ -> }, {}, {}) },

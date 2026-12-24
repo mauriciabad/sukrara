@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.showsSameNumber
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.LastShown
 import app.mauri.sukrara.graph.LastTreatment
@@ -145,6 +146,8 @@ object WatchPayload {
                 "hist" to WatchHistory.pack(latest?.let { history(it, state.recent, history(profile)) } ?: emptyList()),
                 "st" to status(state.alerts.status).takeIf { monitoring },
             )
+        // only true: a watch app that doesn't know it says *No reading since*, true as well
+        if (latest != null && state.showsSameNumber(i.now)) p["same"] = true
         if (profile !=
             WatchProfile.Face
         ) {
@@ -503,7 +506,8 @@ object WatchPayload {
         val dates = life?.takeIf { id == null || it.serial == id }
         return when {
             // its source has just started: nobody knows yet whether it still sends, and *ended* would say that it doesn't
-            s is SensorState.PastEnd && s.sourceStart != null -> {
+            // (nor while the Dexcom app still shows its number: the watch says the last reading's time then)
+            s is SensorState.PastEnd && (s.sourceStart != null || s.shownUntil != null) -> {
                 linkedMapOf("s" to "active")
             }
 

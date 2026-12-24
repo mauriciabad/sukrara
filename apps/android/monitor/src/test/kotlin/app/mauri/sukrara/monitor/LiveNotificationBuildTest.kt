@@ -11,6 +11,8 @@ import android.graphics.drawable.Icon
 import android.text.Spanned
 import android.text.style.StrikethroughSpan
 import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.alerts.AlertGroup
+import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.Reading
@@ -21,8 +23,11 @@ import app.mauri.sukrara.core.model.pump.OverrideKind
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.NotificationCard
 import app.mauri.sukrara.graph.PumpGlance
+import app.mauri.sukrara.monitor.alerts.AlertChannels
+import app.mauri.sukrara.monitor.alerts.GlucoseAlertSink
 import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
+import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
 import app.mauri.sukrara.monitor.notify.WarmupCountdown
@@ -339,5 +344,53 @@ class LiveNotificationBuildTest {
         )
         // the card (no chip) draws the pump itself: no words added
         assertFalse(title(build(state(), card.copy(pump = glance()))).toString().contains("2.4u"))
+    }
+
+    /** A low of the Dexcom app that isn't the last reading; [since]: since when the app shows it, null = nobody knows. */
+    private fun aside(since: Long?) =
+        GlucoseAlert(
+            AlertGroup.LEVEL,
+            AlertKind.VERY_LOW,
+            "e",
+            "Very low",
+            "LO · below 40 mg/dL · check with a meter",
+            AlertChannels.id(ctx, AlertKind.VERY_LOW, true),
+            alarm = true,
+            category = Notification.CATEGORY_ALARM,
+            buttons = emptyList(),
+            aside = true,
+            asideSince = since,
+        )
+
+    /** The walk of 23 December: a big green 144 of another source stood under *Very low*, which said nothing of its own number. */
+    @Test fun `a low nobody can date is said alone, never beside another value`() {
+        AlertChannels.ensure(ctx)
+        for (prefs in listOf(card, NotificationPrefs(chip = true, promotionAllowed = true))) {
+            for (since in listOf(null, now.epochSecond - 20 * 60)) {
+                live.alert(aside(since), GlucoseAlertSink.Post.QUIET)
+                val n = build(state(mgdl = 144, ageS = 28 * 60), prefs)
+                assertEquals("Very low", title(n).toString())
+                assertEquals("LO · below 40 mg/dL · check with a meter", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+                assertNull(n.contentView)
+                assertEquals("the time is that number's", since != null, n.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))
+                if (since != null) assertEquals(since * 1000, n.`when`)
+            }
+        }
+    }
+
+    /** #370 for such a low: its words are its number, and the time is that number's. */
+    @Test fun `kept off the lock screen, a low nobody can date says its name alone on a locked phone`() {
+        AlertChannels.ensure(ctx)
+        val phone = LiveNotification(ctx, locked = { true })
+        val older = state(mgdl = 144, ageS = 28 * 60)
+        val content = LiveNotificationContent.from(older, now, LiveNotification::face, card.copy(lockScreen = false))
+        for (since in listOf(null, now.epochSecond - 20 * 60)) {
+            phone.alert(aside(since), GlucoseAlertSink.Post.QUIET)
+            val n = phone.build(content, now)
+            assertEquals("Very low", title(n).toString())
+            assertNull(n.extras.getCharSequence(Notification.EXTRA_TEXT))
+            assertFalse(n.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))
+            assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+        }
     }
 }

@@ -121,8 +121,6 @@ enum class SourceKind(
     val channels: List<SourceChannel> = emptyList(),
     /** How often its readings come, declared (sources.json `start_every_s`), as [SourceChannel.startEverySeconds]. */
     val startEverySeconds: Int? = null,
-    /** This app reads it already: a source that isn't is known (a followed phone may use it) but never [offered]. */
-    val built: Boolean = true,
     /**
      * Its account, site or person is connected before it replaces another source of the same person (setup keeps the old one
      * until then), so what it reads is already the new person's when the one before's history goes.
@@ -215,8 +213,8 @@ enum class SourceKind(
     ),
 
     /**
-     * The Dexcom app's always-on notification on this phone (docs/56): your glucose only, offline. Known here for the
-     * phones followed and the shared rules; this app doesn't read it yet ([built]).
+     * The Dexcom app's always-on notification on this phone (docs/56): your glucose only, offline. It says neither when a
+     * glucose was measured ([Undated]) nor anything of the sensor's life, and nothing from before it was chosen.
      */
     DexcomApp(
         "dexcomApp",
@@ -230,7 +228,7 @@ enum class SourceKind(
         life = SourceLife.None,
         wear = SettingsSpec.Keys.DEXCOM_WEAR,
         startEverySeconds = 300,
-        built = false,
+        connectsFirst = true,
     ),
 
     /**
@@ -269,10 +267,10 @@ enum class SourceKind(
     ;
 
     /**
-     * The picker and setup offer it for [person]: a source of one way when it is [built]; a source with channels when one that brings
-     * [person]'s glucose is [SourceChannel.built] (a stored answer still reads).
+     * The picker and setup offer it for [person]: a source with channels when one that brings [person]'s glucose is
+     * [SourceChannel.built] (a stored answer still reads).
      */
-    fun offered(person: Person): Boolean = built && person in persons && (channels.isEmpty() || channelsFor(person).any { it.built })
+    fun offered(person: Person): Boolean = person in persons && (channels.isEmpty() || channelsFor(person).any { it.built })
 
     /** The channels that bring [person]'s glucose (all of them for a source of one way: none listed). */
     fun channelsFor(person: Person): List<SourceChannel> = channels.filter { person in it.persons }

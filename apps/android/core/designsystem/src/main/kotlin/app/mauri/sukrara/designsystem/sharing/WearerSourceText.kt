@@ -126,6 +126,9 @@ object WearerSourceText {
             "dexcomMissing" to R.string.ds_wearer_st_dexcom_missing,
             "dexcomQuiet" to R.string.ds_wearer_st_dexcom_quiet,
             "dexcomChanged" to R.string.ds_wearer_st_dexcom_changed,
+            "dexcomSame" to R.string.ds_wearer_st_dexcom_same,
+            "dexcomOld" to R.string.ds_wearer_st_dexcom_old,
+            "dexcomUnsure" to R.string.ds_wearer_st_dexcom_unsure,
         )
 }
 

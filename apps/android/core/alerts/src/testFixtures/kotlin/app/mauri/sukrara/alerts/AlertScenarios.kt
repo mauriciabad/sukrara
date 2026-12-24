@@ -4,6 +4,7 @@
 package app.mauri.sukrara.alerts
 
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendRate
 import app.mauri.sukrara.core.model.TrendSame
@@ -49,6 +50,12 @@ interface ScenarioDevice {
 
     /** The person swiped the alert of [kind] away on the phone (#195): it stays away until the next ring. */
     fun swiped(kind: AlertKind) {}
+
+    /** Until when its rules put off *Sensor ended* at [t] because the source still shows the last number (SPEC §10); null = nothing does. */
+    fun shownUntil(t: Long): Long? = null
+
+    /** What the sensor is doing at the device's own time ([AlertEngine.sensorIs]); the app's runtime finds it out by itself. */
+    fun sensorIs(phase: SensorPhase?) {}
 }
 
 /** The machine alone; a restart goes through the saved state's JSON like the runtime's store. */
@@ -56,6 +63,10 @@ class MachineDevice(settings: AlertSettings, t0: Long) : ScenarioDevice {
     private var machine = AlertMachine(AlertRole.WEARER, settings, zone = { ZoneOffset.UTC }).also { it.start(null, null, null, t0, t0) }
 
     override fun handle(input: AlertInput, t: Long, elapsed: Long) = machine.handle(input, t, elapsed)
+
+    override fun shownUntil(t: Long): Long? = machine.engine.shownUntil(machine.settings, t)
+
+    override fun sensorIs(phase: SensorPhase?) = machine.engine.sensorIs(phase)
 
     override fun restart(settings: AlertSettings, doses: Doses, sensor: SensorWindow?, t: Long, elapsed: Long): List<AlertEffect> {
         val saved = AlertStateCodec.decode(AlertStateCodec.encode(machine.snapshot()))
@@ -172,13 +183,9 @@ object AlertScenarios {
                     end = l.removePrefix("end ").trim().toInt()
                 }
 
-                l == "mirror" -> {
+                l == "mirror" || l == "mirror own" -> {
                     mirror = true
-                }
-
-                l == "mirror own" -> {
-                    mirror = true
-                    own = true
+                    own = l == "mirror own"
                 }
 
                 l == "ended" -> {
@@ -303,6 +310,11 @@ object AlertScenarios {
                 s.copy(highCheck = v == "on")
             }
 
+            // SPEC §1 "The same number"
+            "same.wait" -> {
+                s.copy(waitForSameNumber = v == "on")
+            }
+
             // SPEC §10: *Sensor ended* on a follower's phone and on every Mac
             "sensor.ended" -> {
                 s.copy(sensorEnded = v == "on")
@@ -383,9 +395,13 @@ object AlertScenarios {
             }
 
         fun annotates(kv: String) = kv.startsWith("trend=") || kv.startsWith("source=")
+
+        // `follower.<key>=<value>`: the follower's own setting where it differs from the wearer's
+        fun followers(kv: String) = kv.startsWith("follower.") && !kv.startsWith("follower.escalate=")
+        val followerOwn = sc.settings.filter(::followers).map { it.removePrefix("follower.") }
         var trend = sc.settings.lastOrNull { it.startsWith("trend=") }?.let(::trendOf)
         var pump = sc.settings.lastOrNull { it.startsWith("source=") }?.let(::pumpOf) ?: false
-        var s = sc.settings.filterNot(::annotates).fold(AlertSettings()) { acc, kv -> set(acc, kv) }
+        var s = sc.settings.filterNot { annotates(it) || followers(it) }.fold(AlertSettings()) { acc, kv -> set(acc, kv) }
         val got = HashMap<Int, MutableList<String>>()
         val t0 = sc.at?.let { DAY0 + it * 60L } ?: T0
         // the scenario's time (the monotonic clock); the wearer's own clock is `wall()`, moved by `clock back|forward`
@@ -403,7 +419,7 @@ object AlertScenarios {
 
         fun shown(f: Firing, prefix: String) {
             silent += prefix + f.id
-            if (sc.shows) note(prefix + "show " + Headlines.english(f.kind, f.treated, f.escalated))
+            if (sc.shows) note(prefix + "show " + Headlines.of(f))
         }
 
         fun cleared(kind: AlertKind, id: String, prefix: String) {
@@ -526,7 +542,10 @@ object AlertScenarios {
         }
 
         // a mirroring follower's own no_data isn't run (SPEC §7)
-        fun followerSettings() = if (sc.own) s else s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))
+        fun followerSettings() =
+            followerOwn.fold(s) { acc, kv -> set(acc, kv) }.let {
+                if (sc.own) it else it.withRule(AlertKind.NO_DATA, it.rule(AlertKind.NO_DATA).copy(on = false))
+            }
         val follower =
             AlertMachine(
                 if (sc.own) AlertRole.FOLLOWER_OWN else AlertRole.FOLLOWER_MIRROR,
@@ -546,7 +565,7 @@ object AlertScenarios {
                 when (e) {
                     is AlertEffect.Fire -> {
                         wristOf.getValue("follower ").rang(e.firing)
-                        note("follower ${Headlines.english(e.firing.kind, e.firing.treated, e.firing.escalated)}")
+                        note("follower ${Headlines.of(e.firing)}")
                     }
 
                     is AlertEffect.Show -> {
@@ -590,11 +609,31 @@ object AlertScenarios {
         // SPEC §1 "A disproved end": the follower's own rules hear of it from its *Sensor ended*, as the apps' do
         var disproved = false
 
+        /** What the source says of the end, and until when the device's own rules know that its app still shows the number (SPEC §10). */
+        fun endNow(): SensorEndNow? {
+            val shown =
+                if (sc.own) {
+                    follower.engine.shownUntil(follower.settings, t)
+                } else {
+                    wearer.shownUntil(wall())?.minus(offset)
+                }
+            return sensorNow?.copy(shownUntil = shown)
+        }
+
+        /** As the apps: after every input, and before a word of the source changes what is known. */
+        fun sensorIs() {
+            if (!sc.ended) return
+            val phase = endNow()?.phase(newestRead, t)
+            wearer.sensorIs(phase)
+            follower.engine.sensorIs(phase)
+        }
+
         fun endedEvaluate() {
             if (!sc.ended) return
+            sensorIs()
             endedSaw(
                 sensorEnded.evaluate(
-                    sensorNow,
+                    endNow(),
                     newestRead,
                     s.on && s.sensorEnded,
                     pumpMuteAll,
@@ -624,7 +663,7 @@ object AlertScenarios {
                     is AlertEffect.Fire -> {
                         if (e.silent || e.quiet) wristOf.getValue("").shown(e.firing) else wristOf.getValue("").rang(e.firing)
                         when {
-                            !e.silent -> note(Headlines.english(e.firing.kind, e.firing.treated) + ringWord(e))
+                            !e.silent -> note(Headlines.of(e.firing) + ringWord(e))
                             sc.shows || e.firing.id !in silent -> note("resume ${e.firing.kind.wire}")
                         }
                     }
@@ -661,6 +700,16 @@ object AlertScenarios {
                     }
                 }
             }
+
+        // the source still shows a number (SPEC §1): the wearer's word, and to a follower with its own rules the status that says it
+        fun stillShows(text: String, number: ShownNumber) {
+            sensorIs()
+            val length = if (text == "off") 0L else minutes(text) * 60L
+
+            fun until(now: Long) = if (length == 0L) 0L else now + length
+            wearerDid(wearer(AlertInput.SameNumber(until(wall()), number)))
+            if (sc.own) follow(AlertInput.SameNumber(until(t), number))
+        }
 
         /** What the wearer's phone shares as it is (the sensor, the treatments): a follower's own rules get it too. */
         fun shared(input: AlertInput) {
@@ -787,6 +836,30 @@ object AlertScenarios {
                     "source" -> {
                         require(w.getOrNull(1) == "started") { "unknown event: $ev" }
                         wearerDid(wearer(AlertInput.Source(wall())))
+                    }
+
+                    // `same number <min>|off`: the source still shows the last number, believed for that long (SPEC §1)
+                    "same" -> {
+                        require(w.getOrNull(1) == "number") { "unknown event: $ev" }
+                        stillShows(w[2], ShownNumber.STEADY)
+                    }
+
+                    // `still shown <min>|off`: the same, and it can't be a steady glucose
+                    "still" -> {
+                        require(w.getOrNull(1) == "shown") { "unknown event: $ev" }
+                        stillShows(w[2], ShownNumber.OLD)
+                    }
+
+                    // `held <mg/dL> [age <min>]`: the source shows another number, posted then, of unknown age (SPEC §1);
+                    // `held still <min>|off`: it still shows the newest one of them
+                    "held" -> {
+                        if (w[1] == "still") {
+                            stillShows(w[2], ShownNumber.HELD)
+                            return@forEach
+                        }
+                        val posted = wall() - (w.getOrNull(3)?.toInt() ?: 0) * 60L
+                        require(w.size == 2 || w[2] == "age") { "unknown event: $ev" }
+                        wearerDid(wearer(AlertInput.Held(AlertReading(posted, w[1].toInt()))))
                     }
 
                     "import" -> {
@@ -1078,7 +1151,7 @@ object AlertScenarios {
                     imports.minOfOrNull { it.t + IMPORTED_HOLD_S },
                     nextPumpEvent,
                     pumpAlerts.nextCheckAt(pumpMuteAll, t),
-                    sensorEnded.nextCheckAt(sensorNow, newestRead, pumpMuteAll, t, s.noDataOffUntil(t, ZoneOffset.UTC)).takeIf { sc.ended },
+                    sensorEnded.nextCheckAt(endNow(), newestRead, pumpMuteAll, t, s.noDataOffUntil(t, ZoneOffset.UTC)).takeIf { sc.ended },
                 ).filter { it > t }.minOrNull()
                     ?: break
         }
@@ -1102,6 +1175,14 @@ object AlertScenarios {
 
 /** SPEC §1's English headlines (the apps word them from their own strings; the scenarios use these). */
 object Headlines {
+    fun of(f: Firing): String =
+        when {
+            f.waiting -> "Same number"
+            f.still -> "${english(f.kind, f.treated, f.escalated)} · old number"
+            f.unsure -> "${english(f.kind, f.treated, f.escalated)} · age unknown"
+            else -> english(f.kind, f.treated, f.escalated)
+        }
+
     private fun label(k: AlertKind) =
         when (k) {
             AlertKind.VERY_LOW -> "Very low"

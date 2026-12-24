@@ -55,6 +55,8 @@ object AlertNotes {
         muteAllAfter: Long = 0,
         lastFired: Map<AlertGroup, AlertKind> = emptyMap(),
         told: Boolean = true,
+        /** The firing of no data's silent notice up before this input (it never rang: its end is no line), null = none. */
+        notice: String? = null,
     ): List<AlertNote> {
         val at = Instant.ofEpochSecond(now)
         val remote = input is AlertInput.Remote
@@ -104,6 +106,8 @@ object AlertNotes {
         for (e in effects) {
             when (e) {
                 is AlertEffect.Fire -> {
+                    // the silent notice shown again after a restart: it never was an alert
+                    if (e.firing.waiting) continue
                     val k = e.firing.kind
                     val before = rang.put(k.group, k)
                     if (e.silent) {
@@ -119,7 +123,9 @@ object AlertNotes {
                 // a repeat or a change of kind replaces the notification, and a mute hides it (its own line says
                 // so): only a Clear the rules decided alone ends the alert
                 is AlertEffect.Clear -> {
-                    if (e.kind.group !in refired && !byPerson) out += AlertNote(at, AlertNoteType.Cleared, e.kind.wire, remote = remote)
+                    if (e.kind.group !in refired && !byPerson && e.id != notice) {
+                        out += AlertNote(at, AlertNoteType.Cleared, e.kind.wire, remote = remote)
+                    }
                 }
 
                 is AlertEffect.Back -> {

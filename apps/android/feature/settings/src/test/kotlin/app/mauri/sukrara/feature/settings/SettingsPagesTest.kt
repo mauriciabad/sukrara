@@ -131,6 +131,8 @@ class SettingsPagesTest {
             "alerts.separate",
             "alerts.rings",
             "alerts.highCheck",
+            // Settings › Alerts › No data: *Wait while the number repeats* (SPEC §1)
+            "alerts.waitForSameNumber",
             // Settings › Alerts, under No data, where another device reads the sensor (SPEC §10)
             "alerts.sensorEnded",
             "alerts.thresholdsConfirmedAt",

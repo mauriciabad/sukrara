@@ -89,6 +89,10 @@ class SourceGallery {
             mapOf(
                 "none" to NONE,
                 "pen" to LIBRE3,
+                "dexcom-app" to DEXCOM_APP,
+                "dexcom-app-same" to DEXCOM_APP_SAME,
+                "dexcom-app-first-low" to DEXCOM_APP_FIRST,
+                "dexcom-app-blocked" to DEXCOM_APP_BLOCKED,
                 "780g" to M780G,
                 "780g-lost" to M780G_LOST,
                 "780g-libre3" to M780G_LIBRE3,

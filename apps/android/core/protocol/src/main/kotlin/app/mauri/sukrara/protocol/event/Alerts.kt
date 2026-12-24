@@ -11,6 +11,7 @@ import app.mauri.sukrara.protocol.event.Payload.requireV
 import app.mauri.sukrara.protocol.event.Payload.string
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -19,7 +20,9 @@ import kotlinx.serialization.json.put
  * clear repeats it; [n] counts the episode's alerts; [tr] = treatments the headline acknowledges (0, 1, 2 = more).
  * #39: [esc] on a very low's fire = minutes nobody answered it on the wearer's phone (null = not escalated);
  * [answered] = state `answered` (the escalated very low [id] was answered there). #195: [show] = state `show` (the
- * episode's alert on screen again without sound; the fields of a fire, a new [id] a later clear repeats).
+ * episode's alert on screen again without sound; the fields of a fire, a new [id] a later clear repeats). [held]: [sgv] is a
+ * number of unknown age, [t] its post's time (contracts/alerts SPEC §1): never a reading; [alone] = state `held`, such a number
+ * the wearer's rules made no alert of. [still]: the low is over 15 min old and the source still shows it.
  */
 data class AlertPayload(
     val id: String,
@@ -35,6 +38,9 @@ data class AlertPayload(
     val esc: Int? = null,
     val answered: Boolean = false,
     val show: Boolean = false,
+    val held: Boolean = false,
+    val still: Boolean = false,
+    val alone: Boolean = false,
 ) {
     val state: String get() =
         if (fire) {
@@ -43,6 +49,8 @@ data class AlertPayload(
             "answered"
         } else if (show) {
             "show"
+        } else if (alone) {
+            "held"
         } else {
             "clear"
         }
@@ -68,6 +76,8 @@ object AlertCodec {
             put("th", a.threshold?.let(::threshold) ?: JsonNull)
             put("n", a.n)
             put("tr", a.tr)
+            if (a.held) put("held", true)
+            if (a.still) put("still", true)
             a.esc?.let { put("esc", it) }
         }.toString()
 
@@ -79,7 +89,7 @@ object AlertCodec {
         o.requireV(Wire.V)
         if (o.string("type") != "alert") throw InvalidPayload("type must be alert")
         val kind = o.string("k")?.takeIf { it in KINDS } ?: throw InvalidPayload("unknown alert kind")
-        val state = o.string("state")?.takeIf { it in STATES } ?: throw InvalidPayload("state must be fire|show|clear|answered")
+        val state = o.string("state")?.takeIf { it in STATES } ?: throw InvalidPayload("state must be fire|show|clear|answered|held")
         val id = o.string("id")?.takeIf { it.isNotEmpty() } ?: throw InvalidPayload("missing id")
         return AlertPayload(
             id = id,
@@ -95,8 +105,11 @@ object AlertCodec {
             esc = if (state == "fire") o.longOrNull("esc")?.toInt() else null,
             answered = state == "answered",
             show = state == "show",
+            held = (o["held"] as? JsonPrimitive)?.booleanOrNull == true,
+            still = (o["still"] as? JsonPrimitive)?.booleanOrNull == true,
+            alone = state == "held",
         )
     }
 
-    private val STATES = setOf("fire", "show", "clear", "answered")
+    private val STATES = setOf("fire", "show", "clear", "answered", "held")
 }

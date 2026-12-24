@@ -32,6 +32,21 @@ class AlertCodecTest {
         }
     }
 
+    /** docs/56: a low nobody can date crosses the wire as one (a follower must not take it for a reading). */
+    @Test fun aNumberOfUnknownAgeSaysSo() {
+        val held = fire.copy(held = true)
+        assertEquals(held, AlertCodec.decode(AlertCodec.encode(held)))
+        assertTrue("\"held\":true" in AlertCodec.encode(held))
+        assertFalse("held" in AlertCodec.encode(fire))
+        // one the wearer's rules made no alert of, and a low the Dexcom app still shows after its 15 min
+        val alone = held.copy(fire = false, alone = true)
+        assertTrue("\"state\":\"held\"" in AlertCodec.encode(alone))
+        assertEquals(alone, AlertCodec.decode(AlertCodec.encode(alone)))
+        val still = fire.copy(still = true)
+        assertEquals(still, AlertCodec.decode(AlertCodec.encode(still)))
+        assertFalse("still" in AlertCodec.encode(fire))
+    }
+
     /**
      * #195: the wearer's silent show crosses the wire as `show` (the app maps its alert events through this codec both
      * ways: an unknown state was dropped on the wearer and refused on the follower).

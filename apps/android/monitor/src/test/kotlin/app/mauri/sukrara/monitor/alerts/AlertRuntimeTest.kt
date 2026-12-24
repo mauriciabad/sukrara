@@ -11,7 +11,10 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.ScenarioDevice
 import app.mauri.sukrara.alerts.SensorWindow
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.SentLog
 import kotlinx.coroutines.runBlocking
@@ -34,8 +37,11 @@ class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.
     @get:Rule
     val sentLog = SentLog()
 
-    /** The wearer phone: monitoring has started (the scenarios begin with readings). */
-    private class RuntimeDevice(settings: AlertSettings, t0: Long) : ScenarioDevice {
+    /**
+     * The wearer phone: monitoring of [source] has started (the scenarios begin with readings). The source matters where the
+     * runtime itself knows more than the timeline says: from one that dates its glucose it takes no number that repeats.
+     */
+    private class RuntimeDevice(settings: AlertSettings, t0: Long, source: SourceSpec) : ScenarioDevice {
         private val clock = FakeClock(Instant.ofEpochSecond(t0))
         private val rig = AlertRig(clock)
         private var runtime = rig.runtime()
@@ -44,7 +50,7 @@ class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.
         init {
             runBlocking {
                 rig.store.setSettings(settings)
-                runtime.onState(rig.wearerState(latest = null))
+                runtime.onState(rig.wearerState(latest = null).copy(spec = source))
             }
         }
 
@@ -68,6 +74,8 @@ class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.
                 runtime = rig.runtime()
                 runtime.start()
             }
+
+        override fun shownUntil(t: Long): Long? = rig.published.shownUntil?.epochSecond
 
         override fun imported(mgdl: Int, at: Long, t: Long, elapsed: Long) =
             runBlocking {
@@ -100,7 +108,8 @@ class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.
     }
 
     @Test fun timeline() {
-        val errors = AlertScenarios.run(sc, ::RuntimeDevice)
+        val source = if (sc.file == "dexcomapp.txt") SourceSpec(Person.Yours, SourceKind.DexcomApp) else SourceSpec.YourSensor
+        val errors = AlertScenarios.run(sc) { settings, t0 -> RuntimeDevice(settings, t0, source) }
         if (errors.isNotEmpty()) fail("$name\n" + errors.joinToString("\n"))
     }
 

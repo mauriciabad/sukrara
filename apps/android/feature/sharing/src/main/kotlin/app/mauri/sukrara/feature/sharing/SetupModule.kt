@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.StoredSpan
 import app.mauri.sukrara.feature.sharing.setup.AlertSettingsAccess
 import app.mauri.sukrara.feature.sharing.setup.AlertThresholds
+import app.mauri.sukrara.feature.sharing.setup.DexcomAppSetupPort
 import app.mauri.sukrara.feature.sharing.setup.DexcomSourcePort
 import app.mauri.sukrara.feature.sharing.setup.LluSourcePort
 import app.mauri.sukrara.feature.sharing.setup.MiniMedSetupPort
@@ -230,6 +231,8 @@ class SetupModule(
     val llu: LluSourcePort = LluSourcePort.None,
     /** The Dexcom Share source (sign in, whose account); none in a build or test without one. */
     val dexcom: DexcomSourcePort = DexcomSourcePort.None,
+    /** The Dexcom app's notification as the source (*Read the Dexcom app*); none in a build or test without one. */
+    val dexcomApp: DexcomAppSetupPort = DexcomAppSetupPort.None,
     /** The MiniMed source's notification channel (*Read MiniMed Mobile*); none in a build or test without one. */
     val miniMed: MiniMedSetupPort = MiniMedSetupPort.None,
     /** A sensor is paired on this phone (what a source change says stays). */

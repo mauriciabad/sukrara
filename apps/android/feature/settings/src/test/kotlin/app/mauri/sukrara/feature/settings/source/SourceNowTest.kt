@@ -9,6 +9,8 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.UndatedNumber
+import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.model.flow.FlowMap
 import app.mauri.sukrara.core.model.flow.FlowNow
 import app.mauri.sukrara.core.model.flow.FlowPlace
@@ -98,6 +100,31 @@ class SourceNowTest {
         assertEquals(setOf(FlowPlace.Sensor), another.arrive())
     }
 
+    /** A first number nobody can date came all the same; on a follower's phone their app's repeated number is no fault either. */
+    @Test
+    fun `a number nobody can date draws nothing broken, here and on a follower's phone`() {
+        val first = s.DEXCOM_APP_SAME.copy(latest = null, shows = UndatedNumber(s.NOW, 39))
+        assertEquals(setOf(FlowPlace.DexcomApp), first.arrive())
+        val dead = first.copy(status = SourceStatus.Interrupted(s.NOW, SourceProblem.DexcomQuiet))
+        assertEquals("its app is gone", emptySet<FlowPlace>(), dead.arrive())
+        for (st in WearerSource.STILL_SHOWN) {
+            val ana = s.ANA.copy(other = s.ANA.other!!.copy(src = "dexcomApp", st = st))
+            assertTrue(st, ana.ways().none { it.now == FlowNow.Broken })
+        }
+    }
+
+    /** The Dexcom app's number can repeat for a steady glucose: nothing is known to be broken, unlike its access taken away. */
+    @Test
+    fun `a number that repeats in the Dexcom app isn't a broken way`() {
+        assertEquals(FlowNow.Works, s.DEXCOM_APP.glucoseNow)
+        assertEquals(FlowNow.Works, s.DEXCOM_APP_SAME.glucoseNow)
+        assertEquals(setOf(FlowPlace.DexcomApp), s.DEXCOM_APP_SAME.arrive())
+        assertEquals(FlowNow.Broken, s.DEXCOM_APP_BLOCKED.glucoseNow)
+        assertTrue(s.DEXCOM_APP_BLOCKED.arrive().isEmpty())
+        // any other source that stopped is broken
+        assertEquals(FlowNow.Broken, s.LIBRE3.copy(status = s.DEXCOM_APP_SAME.status).glucoseNow)
+    }
+
     /** What the followed phone says of its own source: how its sensor reaches it, and whether it does. */
     @Test
     fun `the followed phone's own source is on the map`() {
@@ -154,16 +181,17 @@ class SourceNowTest {
                 .associateBy { it.id }
         val omnipod = p.getValue("omnipod5")
         assertEquals(
-            listOf(GlucoseWith.Now, GlucoseWith.Dexcom, GlucoseWith.DexcomShare, GlucoseWith.LibrePlus),
+            listOf(GlucoseWith.Now, GlucoseWith.Dexcom, GlucoseWith.DexcomApp, GlucoseWith.DexcomShare, GlucoseWith.LibrePlus),
             choices(omnipod, s.LIBRE3),
         )
-        assertEquals(listOf(GlucoseWith.Now, GlucoseWith.DexcomShare, GlucoseWith.LibrePlus), choices(omnipod, s.DEXCOM))
+        val beside = listOf(GlucoseWith.DexcomApp, GlucoseWith.DexcomShare)
+        assertEquals(listOf(GlucoseWith.Now) + beside + GlucoseWith.LibrePlus, choices(omnipod, s.DEXCOM))
         // from a 780G, whose glucose goes with it: nothing to keep
-        assertEquals(listOf(GlucoseWith.Dexcom, GlucoseWith.DexcomShare, GlucoseWith.LibrePlus), choices(omnipod, s.M780G))
+        assertEquals(listOf(GlucoseWith.Dexcom) + beside + GlucoseWith.LibrePlus, choices(omnipod, s.M780G))
         assertTrue(ConnectPumpState(omnipod, s.M780G).leaves)
         assertFalse(ConnectPumpState(omnipod, s.LIBRE3).leaves)
         assertEquals(listOf(GlucoseWith.PumpSensor), choices(p.getValue("miniMed"), s.LIBRE3))
-        assertEquals(listOf(GlucoseWith.Now, GlucoseWith.Dexcom, GlucoseWith.DexcomShare), choices(p.getValue("tandem"), s.LIBRE3))
+        assertEquals(listOf(GlucoseWith.Now, GlucoseWith.Dexcom) + beside, choices(p.getValue("tandem"), s.LIBRE3))
     }
 
     /** The third walk: Dexcom Share had stopped answering, and its row said only that the last glucose was a minute old. */

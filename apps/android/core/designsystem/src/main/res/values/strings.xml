@@ -288,6 +288,34 @@
     <string name="ds_source_dexcom_app">Dexcom app</string>
     <string name="ds_source_dexcom_app_means">Its notification on this phone, offline. A glucose that doesn’t change shows as late</string>
     <string name="ds_source_dexcom_share">Dexcom Share</string>
+    <!-- the Dexcom app's notification as the source (docs/56): %1$s = its name (Dexcom G7) -->
+    <string name="ds_dexcom_access">Sukrara can\'t read %1$s\'s notification. Allow notification access.</string>
+    <string name="ds_dexcom_missing">No Dexcom app Sukrara can read on this phone. It reads Dexcom G7, ONE+ and G6.</string>
+    <string name="ds_dexcom_choose">Several Dexcom apps are here. Choose the one with your sensor.</string>
+    <!-- the one that was read is gone: %1$s = the name of the one that is left, maybe somebody else's -->
+    <string name="ds_dexcom_choose_left">The Dexcom app you chose isn\'t here any more. Choose %1$s if it has your sensor.</string>
+    <string name="ds_dexcom_changed">%1$s changed and Sukrara can\'t read it yet. Use %1$s for now.</string>
+    <!-- %2$s = the notification's name in the Dexcom app (Quick Glance) -->
+    <string name="ds_dexcom_quick_glance_off">%1$s doesn\'t show your glucose in its notification. Turn on %2$s in its settings. If it is on, turn it off and on again.</string>
+    <string name="ds_dexcom_quick_glance">Quick Glance</string>
+    <string name="ds_dexcom_not_posting">%1$s has no notification. Open it, and check that its notifications are on.</string>
+    <string name="ds_dexcom_warming">The sensor is warming up.</string>
+    <string name="ds_dexcom_ended">The sensor has ended. Start the new one in %1$s.</string>
+    <string name="ds_dexcom_no_reading">%1$s has no glucose right now.</string>
+    <string name="ds_dexcom_waiting">Waiting for the next reading, about 5 minutes.</string>
+    <!-- a number whose age isn't known: %2$s = the value (120 mg/dL) -->
+    <string name="ds_dexcom_unsure">%1$s shows %2$s, age unknown. Sukrara takes the next one.</string>
+    <string name="ds_dexcom_unsure_low">%1$s shows %2$s, age unknown. Check with a meter.</string>
+    <!-- %2$s = the last reading's time -->
+    <string name="ds_dexcom_same">%1$s shows the same number since %2$s: steady, or the sensor is out of range. Look at it there.</string>
+    <string name="ds_dexcom_old">%1$s shows the same number since %2$s, so it can be old. Look at it there.</string>
+    <!-- LOW, HIGH, or a low it still shows after 15 min: %2$s = the value (< 40 mg/dL), %3$s = since when -->
+    <string name="ds_dexcom_still">%1$s shows %2$s since %3$s. Check with a meter.</string>
+    <string name="ds_dexcom_open">Open %1$s</string>
+    <string name="ds_dexcom_notifications">Its notifications</string>
+    <!-- setup and the Source page: Dexcom's own alert is the net Sukrara can't be here -->
+    <string name="ds_dexcom_signal_loss">Turn on the Signal Loss alert in the Dexcom app. It can be off, and a silenced phone can mute it. If the app keeps an old number, Sukrara\'s No data can come about 45 min after the last reading, or later if it rang just before.</string>
+    <string name="ds_dexcom_open_app">Open the Dexcom app</string>
     <string name="ds_source_dexcom_share_means">The Dexcom app sends your glucose there · nothing arrives while Dexcom’s servers don’t work · it can stop working any day</string>
     <string name="ds_source_dexcom_share_means_theirs">Their Dexcom app sends the glucose there · nothing arrives while Dexcom’s servers don’t work · it can stop working any day</string>
     <string name="ds_source_minimed">MiniMed Mobile + CareLink</string>
@@ -448,6 +476,9 @@
     <string name="ds_wearer_st_dexcom_missing">The Dexcom app isn\'t installed on their phone.</string>
     <string name="ds_wearer_st_dexcom_quiet">The Dexcom app on their phone shows no notification with the glucose.</string>
     <string name="ds_wearer_st_dexcom_changed">Sukrara can\'t read the Dexcom app since its update.</string>
+    <string name="ds_wearer_st_dexcom_same">The Dexcom app on their phone keeps showing the same number: steady, or the sensor is out of range.</string>
+    <string name="ds_wearer_st_dexcom_old">The Dexcom app on their phone keeps showing the same number: it can be old.</string>
+    <string name="ds_wearer_st_dexcom_unsure">The Dexcom app on their phone shows a number of unknown age.</string>
     <!-- MiniMed's notification channel, the wearer's own source (docs/51 "States and exits"); the words of M2's screens may refine them -->
     <string name="ds_minimed_lane">From MiniMed Mobile\'s notification</string>
     <string name="ds_minimed_late">About 1 min late</string>
@@ -501,6 +532,7 @@
     <string name="ds_flow_libre_app">Libre app</string>
     <string name="ds_flow_omnipod5">Omnipod 5 app</string>
     <string name="ds_flow_its_app">Its app</string>
+    <string name="ds_flow_app_here">App</string>
     <string name="ds_flow_its_account">Its account</string>
     <string name="ds_flow_this_phone">This phone</string>
     <string name="ds_flow_this_mac">This Mac</string>
@@ -572,7 +604,7 @@
     <string name="ds_flow_say_clinic_waiting">Nothing has reached %1$s yet.</string>
     <string name="ds_flow_say_clinic_offer">Sukrara could also send the glucose to %1$s, for your clinic.</string>
     <string name="ds_flow_say_list_sensor">The sensor sends your glucose to Sukrara by Bluetooth.</string>
-    <string name="ds_flow_say_list_phone">The sensor sends your glucose to Juggluco by Bluetooth, and Juggluco gives it to Sukrara on this phone.</string>
+    <string name="ds_flow_say_list_phone">The sensor sends your glucose to an app on this phone by Bluetooth, and that app gives it to Sukrara.</string>
     <string name="ds_flow_say_list_network">The sensor sends your glucose to Juggluco by Bluetooth, and Sukrara reads it on your network.</string>
     <string name="ds_flow_say_list_online">The sensor sends the glucose to its app, the app to an online account, and Sukrara reads that account through the internet.</string>
     <string name="ds_flow_say_list_other">Sukrara on the other phone gets the glucose and sends it here, by Bluetooth or through the internet.</string>

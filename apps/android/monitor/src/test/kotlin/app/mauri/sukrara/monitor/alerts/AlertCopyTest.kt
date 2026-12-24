@@ -50,7 +50,7 @@ class AlertCopyTest {
                 .item(i)
                 .attributes
                 .getNamedItem("name")
-                .nodeValue to nodes.item(i).textContent
+                .nodeValue to nodes.item(i).textContent.replace("\\'", "'")
         }
     }
 
@@ -117,6 +117,7 @@ class AlertCopyTest {
                 "update" to NoDataWhy.UpdateThisApp,
                 "update_wearer" to NoDataWhy.UpdateWearer,
                 "two_apps" to NoDataWhy.TwoApps,
+                "same_number" to NoDataWhy.SameNumber,
                 "wearer_phone" to NoDataWhy.WearerPhone,
                 "wearer_sensor" to NoDataWhy.WearerSensor,
                 "wearer_phoneApp" to NoDataWhy.WearerPhoneApp,
@@ -244,9 +245,14 @@ class AlertCopyTest {
         val clock = { _: Long -> c["until"]?.jsonPrimitive?.content ?: "" }
 
         fun kind() = AlertKind.fromWire(c.str("kind"))!!
+        val why = c["why"]?.jsonPrimitive?.content
         return when (c.str("state")) {
             "headline" -> {
-                AlertCopy.headline(kind(), c.long("treated").toInt(), w, why = c["why"]?.jsonPrimitive?.content?.let(WHYS::getValue))
+                if (why?.endsWith("same_number_waits") == true) {
+                    AlertCopy.sameNumber(w)
+                } else {
+                    AlertCopy.headline(kind(), c.long("treated").toInt(), w, why = why?.let(WHYS::getValue))
+                }
             }
 
             // a follower's pump alarm (SPEC §8)
@@ -283,9 +289,28 @@ class AlertCopyTest {
                     c["mgdl"]?.let {
                         AlertReading(readingAt(c), it.jsonPrimitive.int, c.rate())
                     }
-                val f = Firing(kind(), "e1", 1, reading, if (kind() == AlertKind.NO_DATA) 20.0 else 70.0, AT)
+                val f =
+                    Firing(
+                        kind(),
+                        "e1",
+                        1,
+                        reading,
+                        if (kind() == AlertKind.NO_DATA) 20.0 else 70.0,
+                        AT,
+                        waiting = why?.endsWith("same_number_waits") == true,
+                        unsure = why == "held" || why == "wearer_held",
+                        still = why == "still" || why == "wearer_still",
+                    )
                 val unit = if (c.str("unit") == "mmol") GlucoseUnit.MMOL else GlucoseUnit.MGDL
-                AlertCopy.body(f, w, unit, locale, now = AT, maintenanceEnds = c["ends"]?.jsonPrimitive?.content)
+                AlertCopy.body(
+                    f,
+                    w,
+                    unit,
+                    locale,
+                    now = AT,
+                    maintenanceEnds = c["ends"]?.jsonPrimitive?.content,
+                    theirs = why?.startsWith("wearer_") == true,
+                )
             }
 
             "action" -> {

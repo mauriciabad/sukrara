@@ -5,11 +5,14 @@ package app.mauri.sukrara.graph
 
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.SameNumber
 import app.mauri.sukrara.core.model.SensorPhase
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentQuiet
+import app.mauri.sukrara.core.model.sameNumber
+import app.mauri.sukrara.core.model.showsSameNumber
 import app.mauri.sukrara.core.model.startS
 import app.mauri.sukrara.graph.stats.MetricsCache
 import app.mauri.sukrara.graph.stats.toPoint
@@ -42,6 +45,7 @@ fun cardModelOf(
         metricsOf = slots,
         pause = state.cardPause(),
         pump = pump,
+        sameNumber = state.showsSameNumber(now),
     )
 
 /** LibreView's maintenance as the card draws it (the source's [SourceStatus.maintenance]), null = no pause. */
@@ -72,7 +76,9 @@ private data class QuietRule(
 fun SensorState.cardInfo(renew: SensorRenew = SensorRenew.HERE): SensorInfo? =
     when (this) {
         is SensorState.Active -> {
-            endsAt?.let { SensorInfo(startS = it.epochSecond - WEAR_S, endS = it.epochSecond, renew = renew) }
+            endsAt?.let {
+                SensorInfo(it.epochSecond - WEAR_S, it.epochSecond, renew = renew, shownUntilS = shownUntil?.epochSecond)
+            }
         }
 
         is SensorState.PastEnd -> {
@@ -81,6 +87,7 @@ fun SensorState.cardInfo(renew: SensorRenew = SensorRenew.HERE): SensorInfo? =
                 endS = endedAt.epochSecond,
                 renew = renew,
                 sourceStartS = sourceStart?.epochSecond,
+                shownUntilS = shownUntil?.epochSecond,
             )
         }
 
@@ -99,12 +106,14 @@ fun SensorState.cardInfo(renew: SensorRenew = SensorRenew.HERE): SensorInfo? =
 /**
  * The next moment a card of this state changes by itself after [nowS] without a new input: the newest reading's
  * freshness step or the sensor's ([sensorNextChangeAt]: the warm-up's minutes, *Almost ready*, the badge, the
- * end). The surfaces that draw the card once and keep the picture (the widgets, the notification) redraw then; null =
- * nothing will change.
+ * end), or once there is no value, the time until which a number that repeats is believed. The surfaces that draw the card
+ * once and keep the picture (the widgets, the notification) redraw then; null = nothing will change.
  */
 fun GlucoseState.nextCardChangeAt(nowS: Long): Long? {
     val l = latest?.toPoint()
-    return listOfNotNull(Freshness.nextChangeAt(l, nowS), sensorNextChangeAt(sensor.cardInfo(), l?.t, nowS)).minOrNull()
+    val words = l != null && nowS - l.t >= Freshness.OLD_S
+    val same = (sameNumber() as? SameNumber.Until)?.at?.epochSecond?.takeIf { words && it > nowS }
+    return listOfNotNull(Freshness.nextChangeAt(l, nowS), sensorNextChangeAt(sensor.cardInfo(), l?.t, nowS), same).minOrNull()
 }
 
 /**
@@ -170,7 +179,8 @@ fun sensorNextChangeAt(
                 else -> 60L
             }
         times += info.endS + (since / unit + 1) * unit
-        listOfNotNull(latestT, info.sourceStartS).maxOrNull()?.let { times += it + SensorTiming.STOPPED_AFTER_S + 1 }
+        val silent = listOfNotNull(latestT, info.sourceStartS).maxOrNull()?.let { it + SensorTiming.STOPPED_AFTER_S + 1 }
+        listOfNotNull(silent, info.shownUntilS).maxOrNull()?.let { times += it }
     }
     val ready = info.warmupEndS
     if (ready != null && SensorLife.warming(info, latestT, now)) {

@@ -117,6 +117,61 @@ class SensorEndNotifierTest {
             }
         }
 
+    /** The Dexcom app's word that the last number still shows (alerts SPEC §10): only a time that puts the notice off, saved with the rest. */
+    private suspend fun shows(
+        minutes: Long,
+        sensor: SensorState = SensorState.PastEnd(end),
+        latest: Instant = end,
+    ) = notifier.update(true, sensor, latest.epochSecond, settings, (clock.now() + Duration.ofMinutes(minutes)).epochSecond)
+
+    @Test fun aNumberStillShownPutsEndedOffAndItsEndIsTheAlarm() =
+        runTest {
+            clock.instant = end + Duration.ofMinutes(20)
+            shows(12)
+            assertEquals((end + Duration.ofMinutes(32)).epochSecond, alarm?.first)
+            assertFalse("ended" in shown)
+            wake()
+            assertEquals(1, shown.count { it == "ended" })
+        }
+
+    @Test fun theWordNeverTakesEndedDownNorRingsItAnew() =
+        runTest {
+            hub(SensorState.PastEnd(end), latest = end)
+            clock.instant = end + Duration.ofMinutes(16)
+            notifier.check()
+            assertEquals(1, shown.count { it == "ended" })
+            cancelled.clear()
+            shown.clear()
+            for (m in 17..60L step 5) {
+                clock.instant = end + Duration.ofMinutes(m)
+                shows(12)
+                notifier.check()
+            }
+            assertEquals(emptyList<String>(), shown.filter { it == "ended" || it.startsWith("past-end") })
+            assertFalse(SensorNotice.ENDED in cancelled)
+        }
+
+    /** The clock goes back 3 h: the word lasts for its 12 min from there, never until the clock has caught up. */
+    @Test fun aClockSetBackLeavesTheWordItsTwelveMinutes() =
+        runTest {
+            clock.instant = end + Duration.ofHours(4)
+            hub(SensorState.PastEnd(end), latest = clock.now())
+            clock.instant = end + Duration.ofHours(4) + Duration.ofMinutes(20)
+            shows(12, latest = end + Duration.ofHours(4))
+            clock.instant = end + Duration.ofMinutes(80)
+            notifier.check()
+            assertTrue(alarm!!.first!! <= (clock.now() + Duration.ofMinutes(16)).epochSecond)
+            assertFalse("ended" in shown)
+        }
+
+    @Test fun anotherSensorForgetsTheWord() =
+        runTest {
+            clock.instant = end + Duration.ofMinutes(20)
+            shows(12, SensorState.PastEnd(end, id = "a"))
+            hub(SensorState.Active(end + Duration.ofDays(10), id = "b"))
+            assertEquals(0L, store.data.first().shownUntil)
+        }
+
     /** An online source's readings and end keep the service's times: a clock put back for a while must not ring the told stop again. */
     @Test fun aClockSetBackForAWhileRingsAToldStopOnce() =
         runTest {

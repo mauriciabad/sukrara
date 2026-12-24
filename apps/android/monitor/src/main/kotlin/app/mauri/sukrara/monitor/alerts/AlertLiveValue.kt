@@ -88,7 +88,13 @@ object AlertLiveValue {
         next: Look,
         rangAt: Long?,
         now: Long,
-    ): Boolean = (rangAt == null || now - rangAt !in 0 until AFTER_RING_S) && changed(shown, next)
+    ): Boolean = !justRang(rangAt, now) && changed(shown, next)
+
+    /** The alert rang in the last [AFTER_RING_S]: no update yet. */
+    fun justRang(
+        rangAt: Long?,
+        now: Long,
+    ): Boolean = rangAt != null && now - rangAt in 0 until AFTER_RING_S
 
     /** When [r]'s look (old from [staleS]) changes by itself next (the card's next freshness step after [now]), or null. */
     fun nextStepAt(

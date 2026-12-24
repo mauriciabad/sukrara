@@ -36,6 +36,11 @@ data class CardModel(
     val pause: CardPause? = null,
     /** A pump card's active insulin and state ([PumpCard.of]): the shape takes the main slot; null = no pump. */
     val pump: PumpCard? = null,
+    /**
+     * The source still shows the latest reading's number and can't tell its age (contracts/alerts SPEC §1 "The same number"):
+     * *Same number since* instead of *No reading since*.
+     */
+    val sameNumber: Boolean = false,
 ) {
     val latest: GlucosePoint? by lazy { readings.maxByOrNull { it.t } }
 
@@ -76,6 +81,8 @@ data class SensorInfo(
     val endedAtS: Long? = null,
     /** When the source started, while no reading has come since: too soon to say that the readings stopped; null = known. */
     val sourceStartS: Long? = null,
+    /** Until when the source's app is believed to show the last reading's number, which puts off *Sensor ended*; null = it doesn't. */
+    val shownUntilS: Long? = null,
 ) {
     val lengthS: Long get() = (endS - startS).coerceAtLeast(1)
 }

@@ -22,6 +22,12 @@ data class Firing(
     val treated: Int = 0,
     /** A follower shows the wearer's very low escalated: nobody answered it on the wearer's phone (#39). */
     val escalated: Boolean = false,
+    /** No data waits, the source shows the same number still: a silent notice, not the alarm (SPEC §1 "The same number"). */
+    val waiting: Boolean = false,
+    /** [reading] is a number of unknown age (SPEC §1): the alert says so. */
+    val unsure: Boolean = false,
+    /** [reading] is over 15 min old and the source still shows it (SPEC §1 "A low that lasts"): said as an old number. */
+    val still: Boolean = false,
 ) {
     /** The clock was set back by [delta] s: its reading and when it rang move with it, so a newer reading is newer (#355). */
     fun shiftedBack(delta: Long): Firing = copy(reading = reading?.shiftedBack(delta), at = at.shiftedBack(delta))
@@ -117,6 +123,35 @@ data class AlertMemory(
     val recent: List<AlertReading> = emptyList(),
     val sourceStart: Long = 0,
     val sourceDelivered: Boolean = false,
+    val sameNumber: SameNumberMemory? = null,
+    val held: List<AlertReading> = emptyList(),
+    /** The reading's time whose sensor's end was said ([AlertEngine.sensorIs]), 0 = none. */
+    val endSaid: Long = 0,
+)
+
+/** Which number a source that can't date its glucose still shows (contracts/sources/dexcom-app/health.json `shown`). */
+@Serializable
+enum class ShownNumber {
+    /** The last reading's, and it can be a steady glucose: no data waits (SPEC §1 "The same number"). */
+    STEADY,
+
+    /** The last reading's, and it can't be steady: LOW, HIGH, a slanted arrow. */
+    OLD,
+
+    /** The newest one of unknown age. */
+    HELD,
+}
+
+/**
+ * The source still showed the number [mgdl] of [t] ([shown]: the last reading's, or a held one), believed [until] (SPEC §1
+ * "The same number", "A low that lasts").
+ */
+@Serializable
+data class SameNumberMemory(
+    val until: Long,
+    val t: Long,
+    val mgdl: Int,
+    val shown: ShownNumber = ShownNumber.STEADY,
 )
 
 /** Which rules a device runs (SPEC §2/§3): the wearer, or a follower with its own rules or mirroring the wearer. */

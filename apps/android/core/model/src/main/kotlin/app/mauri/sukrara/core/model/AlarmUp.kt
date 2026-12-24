@@ -33,6 +33,11 @@ data class AlarmUp(
     val treatment: Boolean = false,
     /** Its title names the value's range (a level alert), so the card doesn't say it again. */
     val rangeSaid: Boolean = false,
+    /**
+     * It is about another number than the card's, one nobody can date or an old one (docs/56): the page says it in [body] and draws no
+     * card, whose own number would be read first.
+     */
+    val aside: Boolean = false,
 ) {
     /** *Sensor ended* has nothing to mute: it rings once for each stop. */
     val mutes: Boolean get() = kind != SENSOR_ENDED

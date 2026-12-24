@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.home
 
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.HeldLow
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.MoveProgress
 import app.mauri.sukrara.core.model.NotMonitoringReason
@@ -14,7 +15,10 @@ import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.UndatedNumber
 import app.mauri.sukrara.core.model.WearerSource
+import app.mauri.sukrara.core.model.dexcomapp.DexcomHealth
+import app.mauri.sukrara.core.model.dexcomapp.DexcomRepeats
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
@@ -246,6 +250,48 @@ sealed interface NoDataReason {
             }
     }
 
+    /**
+     * The Dexcom app's notification on this phone is the source (docs/56 "States and exits") and it can't bring a reading
+     * now, or shows a number Sukrara can't date ([dexcom]): each with its way out. A number that repeats and one of unknown
+     * age are said under the last value too: the next one may take minutes, and the Dexcom app is where to look.
+     */
+    data class DexcomQuiet(
+        val dexcom: DexcomHome,
+        /** The card still shows the last value. */
+        val valueShown: Boolean = false,
+    ) : NoDataReason {
+        override val action: HomeAction? =
+            when (dexcom.health) {
+                DexcomHealth.AccessNeeded -> HomeAction.DexcomAccess
+
+                DexcomHealth.AppMissing, DexcomHealth.AppChanged, DexcomHealth.NotRecognised -> HomeAction.OpenSource
+
+                DexcomHealth.QuickGlanceOff, DexcomHealth.NotPosting, DexcomHealth.SensorEnded, DexcomHealth.NoReading,
+                DexcomHealth.Unchanged,
+                -> HomeAction.OpenDexcom
+
+                DexcomHealth.Waiting -> HomeAction.OpenDexcom.takeIf { dexcom.shows != null }
+
+                DexcomHealth.WarmingUp, DexcomHealth.Live -> null
+            }
+    }
+
+    /**
+     * A low nobody can date, or an old one that app still shows, is up ([low], alerts SPEC §1): what to do, and its *Mute*. The
+     * card shows the last reading, or none any more, and its advice is that one's, so this says it, on the wearer's phone and on
+     * a follower's ([theirs]).
+     */
+    data class PossibleLow(
+        val low: HeldLow,
+        val theirs: Boolean,
+        /** The Dexcom app's name, on its own phone. */
+        val app: String? = null,
+    ) : NoDataReason {
+        /** With its alert quiet already, only where to look: the Dexcom app on this phone. */
+        override val action: HomeAction? =
+            if (low.quiet) HomeAction.OpenDexcom.takeIf { !theirs } else HomeAction.MuteLow(low.kind, low.muteMin)
+    }
+
     /** Wearer: monitoring runs but the sensor sent nothing for 20 min (the card's "no readings" step). */
     data class NoReadings(val since: Instant?) : NoDataReason {
         override val action = HomeAction.OpenSensor
@@ -281,6 +327,8 @@ sealed interface NoDataReason {
             miniMed: MiniMedHome? = null,
             /** The app this source's new sensor is started in, when it is on this phone. */
             sensorApp: SensorApp? = null,
+            /** How reading the Dexcom app's notification is going, when it is the source (docs/56). */
+            dexcom: DexcomHome? = null,
         ): NoDataReason? {
             val follower = state.spec?.stream == true
             val latest = state.latest
@@ -289,6 +337,8 @@ sealed interface NoDataReason {
             val ready = (sensor as? SensorState.WarmingUp)?.readyAt
             val needed = (sensor as? SensorState.ActionNeeded)?.action?.reason()
             val clock = state.clockBehind
+            val heldLow = state.alerts.heldLow
+            val quiet = dexcom?.takeIf { state.spec?.kind == SourceKind.DexcomApp && state.service !is ServiceState.Stopped }
             val problem = (state.source as? SourceStatus.Interrupted)?.problem
             val signedOut = state.spec?.kind == SourceKind.DexcomShare && problem == SourceProblem.SignedOut
 
@@ -337,6 +387,11 @@ sealed interface NoDataReason {
                     CoreMissing
                 }
 
+                // a low that is news whatever the card shows, and whatever is known of the sensor (its start can be typed in)
+                heldLow != null -> {
+                    PossibleLow(heldLow, theirs = state.spec?.kind != SourceKind.DexcomApp, app = dexcom?.app)
+                }
+
                 // as the card above it says it, also before the hub does (#362)
                 state.sensorAt(now) == SensorState.Ended -> {
                     val renew = SensorRenew.of(state.spec)
@@ -363,6 +418,11 @@ sealed interface NoDataReason {
                     trouble(SourceProblem.SignedOut)
                 }
 
+                // the same number, or one of unknown age: said under the last value too
+                quiet != null && quiet.undated -> {
+                    DexcomQuiet(quiet, valueShown)
+                }
+
                 // signed out by hand: said at once too, the last value staying on the card
                 valueShown -> {
                     notConnected
@@ -377,6 +437,11 @@ sealed interface NoDataReason {
                 state.spec?.kind == SourceKind.MiniMed && state.service !is ServiceState.Stopped &&
                     miniMed != null && miniMed.channel != MiniMedChannelState.Live -> {
                     MiniMedSilent(miniMed)
+                }
+
+                // the Dexcom app on this phone: its notification's reason and way out, never the sensor's
+                quiet != null && quiet.health != DexcomHealth.Live -> {
+                    DexcomQuiet(quiet)
                 }
 
                 notConnected != null -> {
@@ -456,6 +521,26 @@ data class MiniMedHome(
     val version: String? = null,
     val messageLang: String? = null,
 )
+
+/**
+ * How reading the Dexcom app's notification is going, as home words it (`:integrations` DexcomAppSource's page): its
+ * [health], the app's name (*Dexcom G7*), its own name for the notification ([setting], *Quick Glance*), the last reading's
+ * time ([since]), a number of unknown age it shows now ([shows]), what a number that repeats is ([repeats]), and the names of
+ * the Dexcom apps here when the person has to say which one ([here]).
+ */
+data class DexcomHome(
+    val health: DexcomHealth,
+    val app: String? = null,
+    val setting: String? = null,
+    val since: Instant? = null,
+    val shows: UndatedNumber? = null,
+    val repeats: DexcomRepeats = DexcomRepeats(),
+    val here: List<String> = emptyList(),
+) {
+    /** It shows a number, and nobody knows since when it is so. */
+    val undated: Boolean
+        get() = (health == DexcomHealth.Unchanged && since != null) || (health == DexcomHealth.Waiting && shows != null)
+}
 
 /** The app on this phone that starts the source's new sensor: *Sensor ended*'s button opens it. */
 enum class SensorApp { MiniMedMobile, Libre, Dexcom, Juggluco }
@@ -538,6 +623,21 @@ sealed interface HomeAction {
 
     /** *Open MiniMed Mobile* (its status notification hasn't come). */
     data object OpenMiniMed : HomeAction
+
+    /** Sukrara's notification access page (the Dexcom app's notification can't be read), or the steps to it. */
+    data object DexcomAccess : HomeAction
+
+    /** *Open Dexcom G7*: the Dexcom app Sukrara reads. */
+    data object OpenDexcom : HomeAction
+
+    /** *Its notifications*: that app's notification settings. */
+    data object DexcomNotifications : HomeAction
+
+    /** *Mute 30 min* on a low nobody can date: the side's Mute, as on its notification. Home does it itself. */
+    data class MuteLow(
+        val kind: String,
+        val minutes: Int,
+    ) : HomeAction
 
     /** *Sensor ended*: the app the new one is started in ([SensorApp]). */
     data object OpenSensorApp : HomeAction

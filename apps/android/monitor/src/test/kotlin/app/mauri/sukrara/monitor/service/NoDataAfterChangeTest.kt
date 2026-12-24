@@ -12,6 +12,8 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.Undated
+import app.mauri.sukrara.core.model.UndatedNumber
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.TestDispatchers
@@ -53,9 +55,11 @@ class NoDataAfterChangeTest {
     private class Source(kind: SourceKind) : ReadingSource {
         val out = MutableSharedFlow<List<Reading>>()
 
-        /** MiniMed's is *Connecting* even before it is read. */
-        private val idle = if (kind == SourceKind.MiniMed) SourceStatus.Connecting else SourceStatus.NotStarted
-        override val status = MutableStateFlow(idle)
+        /** The ones that read another app's notification are *Connecting* even before they are read. */
+        private val idle =
+            if (kind == SourceKind.MiniMed || kind == SourceKind.DexcomApp) SourceStatus.Connecting else SourceStatus.NotStarted
+        override val status = MutableStateFlow<SourceStatus>(idle)
+        override val undated = MutableStateFlow<Undated?>(null)
         override val sensor = MutableStateFlow<SensorState>(SensorState.Active(null))
         override val readings =
             flow {
@@ -160,6 +164,22 @@ class NoDataAfterChangeTest {
                 if (++minute % 15 == 0) starter.start(StartReason.HealthCheck)
                 test.runCurrent()
             }
+
+        /** [n] minutes in which the Dexcom app keeps the number of the reading at [read] and posts it on. */
+        suspend fun repeats(
+            read: Instant,
+            n: Int,
+        ) = repeat(n) {
+            source.undated.value = Undated(readingAt = read, sameUntil = clock.now() + Duration.ofMinutes(12))
+            test.runCurrent()
+            minutes(1)
+        }
+
+        /** How often a very low rang (with sound). */
+        val veryLows: Int get() = rig.presenter.posts.count { it.kind == AlertKind.VERY_LOW && !it.silent }
+
+        /** The very low's alert is up. */
+        val veryLowUp: Boolean get() = AlertKind.VERY_LOW.wire in rig.published.firingKinds
 
         /** A minute really goes by and the exact alarm set for its end comes, while the phone's clock is set back by [back]. */
         suspend fun minuteWithClockSetBack(back: Duration) {
@@ -280,6 +300,8 @@ class NoDataAfterChangeTest {
                     yours(SourceKind.Sensor) to theirs(SourceKind.LibreLinkUp),
                     yours(SourceKind.Sensor) to theirs(SourceKind.Nightscout),
                     yours(SourceKind.MiniMed) to theirs(SourceKind.MiniMed),
+                    yours(SourceKind.DexcomApp) to theirs(SourceKind.DexcomShare),
+                    theirs(SourceKind.LibreLinkUp) to yours(SourceKind.DexcomApp), // nothing seen changing yet
                     yours(SourceKind.Sensor) to theirs(SourceKind.PhoneApp),
                     theirs(SourceKind.LibreLinkUp) to yours(SourceKind.Sensor), // paired, out of range
                 )
@@ -505,12 +527,53 @@ class NoDataAfterChangeTest {
     @Test
     fun `another source of the same person counts from its own start`() =
         runTest {
-            val phone = reading(yours(SourceKind.Sensor))
-            phone.minutes(17)
-            phone.spec.value = yours(SourceKind.LibreLinkUp) // the history stays, nothing is reset
-            runCurrent()
-            phone.start()
-            phone.ringsFromNow("the new source")
+            for (kind in listOf(SourceKind.LibreLinkUp, SourceKind.DexcomApp)) {
+                val phone = reading(yours(SourceKind.Sensor))
+                phone.minutes(17)
+                phone.spec.value = yours(kind) // the history stays, nothing is reset
+                runCurrent()
+                phone.start()
+                phone.ringsFromNow("the new source, $kind")
+            }
+        }
+
+    /**
+     * SPEC §1 "The same number": the alerts start again a minute after a change that failed, with a reading as old as the
+     * number has repeated. They hear that it repeats with it, so what comes is the silent notice, and the alarm at its time.
+     */
+    @Test
+    fun `a change that fails while a number repeats goes on waiting, without a ring`() =
+        runTest {
+            val phone = reading(yours(SourceKind.DexcomApp))
+            phone.readsOn("before")
+            val read = phone.clock.now()
+            phone.quietly("the same number for half an hour") { repeats(read, 30) }
+            phone.quietly("the reset") { runtime.reset() }
+            phone.quietly("after a failed change") { repeats(read, 15) }
+            phone.ringsBy(read + Duration.ofMinutes(47), "the same number for 46 min")
+        }
+
+    /**
+     * A low of unknown age the Dexcom app shows already when it is chosen: the rules may hear of it before the new source's
+     * start, which forgets what the source before said. It rings once and stays up.
+     */
+    @Test
+    fun `a low the new source shows from its start isn't lost with that start`() =
+        runTest {
+            for (startFirst in listOf(false, true)) {
+                val phone = reading(yours(SourceKind.PhoneApp))
+                val low = UndatedNumber(phone.clock.now(), 52)
+                phone.sources
+                    .getValue(SourceKind.DexcomApp)
+                    .undated.value = Undated(held = listOf(low), shows = low)
+                phone.spec.value = yours(SourceKind.DexcomApp)
+                if (!startFirst) runCurrent()
+                phone.start()
+                assertEquals("start first=$startFirst", 1, phone.veryLows)
+                assertTrue("start first=$startFirst: gone", phone.veryLowUp)
+                phone.minutes(6)
+                assertEquals("start first=$startFirst: its repeat", 2, phone.veryLows)
+            }
         }
 
     /** The same when the alerts were reset with the change and what the older source left is stored still. */

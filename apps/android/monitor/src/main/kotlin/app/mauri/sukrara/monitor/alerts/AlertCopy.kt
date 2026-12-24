@@ -37,6 +37,9 @@ enum class NoDataWhy(
     /** The followed person's Sukrara is the older one: they update (nothing to tap here). */
     UpdateWearer("alert_context_update_wearer"),
 
+    /** The Dexcom app still shows the last reading's number (SPEC §1 "The same number"): steady, or out of range. */
+    SameNumber("alert_context_same_number"),
+
     /** Another app on this phone has the sensor too (docs/44 "The way back"): the person chooses the app that keeps it. */
     TwoApps("alert_context_two_apps"),
 
@@ -95,6 +98,14 @@ object AlertCopy {
             "alert_context_update" to R.string.alert_context_update,
             "alert_context_update_wearer" to R.string.alert_context_update_wearer,
             "alert_context_two_apps" to R.string.alert_context_two_apps,
+            "alert_context_same_number" to R.string.alert_context_same_number,
+            "alert_headline_same_number" to R.string.alert_headline_same_number,
+            "alert_text_same_number" to R.string.alert_text_same_number,
+            "alert_text_same_number_theirs" to R.string.alert_text_same_number_theirs,
+            "alert_text_unsure" to R.string.alert_text_unsure,
+            "alert_text_unsure_theirs" to R.string.alert_text_unsure_theirs,
+            "alert_text_still" to R.string.alert_text_still,
+            "alert_text_still_theirs" to R.string.alert_text_still_theirs,
             "alert_context_wearer_phone" to R.string.alert_context_wearer_phone,
             "alert_context_wearer_sensor" to R.string.alert_context_wearer_sensor,
             "alert_context_wearer_phone_app" to R.string.alert_context_wearer_phone_app,
@@ -197,6 +208,12 @@ object AlertCopy {
     }
 
     /**
+     * The title of no data's silent notice while the source shows the same number (SPEC §1). It says that the number can be old:
+     * the glucose notification shows the title over its values, and no body.
+     */
+    fun sameNumber(w: AlertWords): String = w.get("alert_headline_same_number")
+
+    /**
      * An alert notification's body (registered glyph surface `alert-notification`, contracts/graph/surfaces): the value
      * and arrow (`69 mg/dL ↘`), with the rate for falling / rising fast, or for no data when the last reading came and
      * its value. The value's look is the card's ([GlucoseCard.face]) for the reading at [now]: once it is late the
@@ -214,7 +231,8 @@ object AlertCopy {
         now: Long = f.reading?.t ?: f.at,
         maintenanceEnds: String? = null,
         staleS: Long? = null,
-    ): String = bodyOf(f, w, unit, locale, now, maintenanceEnds, staleS).text
+        theirs: Boolean = false,
+    ): String = bodyOf(f, w, unit, locale, now, maintenanceEnds, staleS, theirs).text
 
     /** [body], with where its strike-through ends. */
     fun bodyOf(
@@ -227,8 +245,25 @@ object AlertCopy {
         maintenanceEnds: String? = null,
         /** The age the value turns old at (the newest reading's [GlucosePoint.staleS], null = 5 min). */
         staleS: Long? = null,
+        /** The followed person's: the Dexcom app is on their phone. */
+        theirs: Boolean = false,
     ): AlertBody {
         val r = f.reading
+        if (f.waiting && r != null) {
+            // no data's silent notice: since when, the number and where
+            val text = w.get(if (theirs) "alert_text_same_number_theirs" else "alert_text_same_number")
+            return AlertBody(text.format(Freshness.timeText(r.t, now, locale), value(r, null, w, unit, locale)))
+        }
+        if (f.still && r != null) {
+            // a low the source still shows after its 15 min: an old number, so what to do (first: a long text is cut), since when
+            val text = w.get(if (theirs) "alert_text_still_theirs" else "alert_text_still")
+            return AlertBody(text.format(value(r, null, w, unit, locale), Freshness.timeText(r.t, now, locale)))
+        }
+        if (f.unsure && r != null) {
+            // a number of unknown age: no arrow, no time that would pass for its own, and what to do
+            val text = w.get(if (theirs) "alert_text_unsure_theirs" else "alert_text_unsure")
+            return AlertBody(text.format(value(r, null, w, unit, locale)))
+        }
         if (f.kind == AlertKind.NO_DATA) {
             // a source that never delivered a reading: nothing to count from but its start, nothing to show
             if (r == null) return AlertBody(w.get("alert_text_no_data"))

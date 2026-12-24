@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.KindRule
+import app.mauri.sukrara.alerts.Rules
 import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.Clock
@@ -168,6 +170,8 @@ fun AlertKindContent(
                 readOnly = ui.mirrors(kind),
             )
         }
+        // *Sensor ended* goes by it too, so *No data* never greys it
+        if (kind == AlertKind.NO_DATA) SettingsGroup { SameNumberRow(ui, rule, actions) }
         trend?.let { row ->
             SettingsGroup(title = stringResource(R.string.st_trend_title)) { row() }
             FooterText(stringResource(R.string.st_trend_shared_footer))
@@ -271,6 +275,42 @@ fun AlertKindContent(
             }
         }
     }
+}
+
+/**
+ * No data › *Wait while the number repeats* (contracts/alerts/SPEC.md §1 "The same number", docs/56 D12): this phone's own,
+ * greyed with its reason for any source but the Dexcom app's notification. Off, or from 45 min on, *No data* has nothing to wait
+ * for, and *Sensor ended* (SPEC §10) still has. What it costs is written, not only what it spares: an old number can hold the alert back.
+ */
+@Composable
+private fun SameNumberRow(
+    ui: AlertsUi,
+    rule: KindRule,
+    actions: AlertKindActions,
+) {
+    val on = ui.settings.waitForSameNumber
+    val label = numberLabeler()
+    val after = label(SchemaPrefs.thresholdSpec(AlertKind.NO_DATA), rule.threshold)
+    val rings = rule.on && ui.settings.on
+    SwitchRow(
+        stringResource(R.string.st_same_number),
+        on,
+        { w -> actions.edit { it.copy(waitForSameNumber = w) } },
+        summary =
+            stringResource(
+                when {
+                    on && (!rings || rule.threshold >= Rules.SAME_NUMBER_MAX_MIN) -> R.string.st_same_number_ended_on
+                    !on && !rings -> R.string.st_same_number_ended_off
+                    on && ui.follower -> R.string.st_same_number_on_theirs
+                    on -> R.string.st_same_number_on
+                    ui.follower -> R.string.st_same_number_off_theirs
+                    else -> R.string.st_same_number_off
+                },
+                after,
+            ),
+        icon = DsR.drawable.ds_ic_hourglass_top,
+        greyed = greyedUnless(ui.dexcomApp, stringResource(R.string.st_same_number_only)),
+    )
 }
 
 /**

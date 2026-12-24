@@ -1381,6 +1381,9 @@ fun SukraraNavigation(
                             openStep = { backStack.push(SetupStepRoute(it)) },
                             openSensor = { backStack.push(SensorSettingsKey) },
                             openNewSensor = { backStack.push(NewSensorKey) },
+                            openDexcomShare = {
+                                backStack.push(SetupStepRoute(SetupStep.Source, review = SourceKind.DexcomShare.id))
+                            },
                             openImport = { backStack.push(ImportRoute) },
                             openSettingsFrom = { backStack.push(SettingsKey.of(SettingsRoute.SettingsFrom)) },
                             // the source is cleared: setup again, on top of home
@@ -1617,11 +1620,20 @@ private fun route(
             }
         }
 
-        // MiniMed's way out: Sukrara's access page, MiniMed Mobile, its notification settings (Settings › Source when
-        // MiniMed isn't there; the checklist when Android may block the access as a restricted setting: its steps)
-        HomeAction.MiniMedAccess, HomeAction.OpenMiniMed, HomeAction.MiniMedNotifications -> {
-            home.miniMedScreen(action)?.let { open(context, it) }
-                ?: backStack.push(if (action == HomeAction.MiniMedAccess) SetupStepRoute(SetupStep.Sensor) else SourceKey)
+        // the way out of a source that reads another app's notification: Sukrara's access page, that app, its notification
+        // settings (Settings › Source when it isn't there; the checklist when Android may block the access as a restricted
+        // setting: its steps)
+        HomeAction.MiniMedAccess, HomeAction.OpenMiniMed, HomeAction.MiniMedNotifications,
+        HomeAction.DexcomAccess, HomeAction.OpenDexcom, HomeAction.DexcomNotifications,
+        -> {
+            val access = action == HomeAction.MiniMedAccess || action == HomeAction.DexcomAccess
+            home.readerScreen(action)?.let { open(context, it) }
+                ?: backStack.push(if (access) SetupStepRoute(SetupStep.Sensor) else SourceKey)
+        }
+
+        // home mutes it itself, as its *Mute* sheet does
+        is HomeAction.MuteLow -> {
+            Unit
         }
 
         // the official app's own front page; gone meanwhile: Settings › Source

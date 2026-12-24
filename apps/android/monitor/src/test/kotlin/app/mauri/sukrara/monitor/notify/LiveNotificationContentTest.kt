@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor.notify
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
@@ -15,6 +16,8 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.Undated
+import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.trended
 import app.mauri.sukrara.graph.BarParts
@@ -262,6 +265,17 @@ class LiveNotificationContentTest {
         assertNull("nor under its last value", content(unsure(30, SensorState.Ended)).text)
     }
 
+    /** Their Dexcom app gives no sensor dates, a start typed in by hand does: past that end it may still show its number. */
+    @Test
+    fun `past an unsure end a number that their app still shows takes the title`() {
+        val ended = state(ageS = 16 * 60, sensor = SensorState.Ended, role = SourceSpec.TheirSukrara)
+        val unsure = ended.copy(alerts = ended.alerts.copy(sensorEndSure = false))
+        val said = WearerSource("dexcomApp", WearerSource.SAME_NUMBER, at = now.minusSeconds(60))
+        val same = unsure.copy(link = LinkState("Ana", now.minusSeconds(60), active = true, source = said))
+        assertEquals(UiText(R.string.monitor_notif_same_number_since, listOf(unsure.latest!!.t)), content(same).title)
+        assertEquals(R.string.monitor_notif_no_readings_since, content(unsure).title.res)
+    }
+
     @Test
     fun `sensor ended asks the wearer to replace it`() {
         val c = content(state(ageS = 6 * 60, sensor = SensorState.Ended))
@@ -293,6 +307,28 @@ class LiveNotificationContentTest {
         }
         val other = SourceStatus.Interrupted(now - Duration.ofMinutes(25), SourceProblem.PumpOutOfRange)
         assertNull("another source", content(state(ageS = 25 * 60).copy(source = other)).text)
+    }
+
+    @Test
+    fun `the Dexcom app's notification says why, and a number that repeats takes the title`() {
+        val dexcom = SourceSpec(Person.Yours, SourceKind.DexcomApp)
+        val lines =
+            mapOf(
+                SourceProblem.DexcomAccess to R.string.monitor_notif_minimed_access,
+                SourceProblem.DexcomMissing to R.string.monitor_notif_dexcom_missing,
+                SourceProblem.DexcomQuiet to R.string.monitor_notif_dexcom_quiet,
+                SourceProblem.DexcomChanged to R.string.monitor_notif_dexcom_changed,
+            )
+        for ((problem, line) in lines) {
+            val source = SourceStatus.Interrupted(now - Duration.ofMinutes(25), problem)
+            assertEquals(problem.name, UiText(line), content(state(ageS = 25 * 60, role = dexcom).copy(source = source)).text)
+        }
+        val old = state(ageS = 25 * 60, role = dexcom)
+        val same = old.copy(undated = Undated(readingAt = old.latest!!.t, sameUntil = now.plusSeconds(300)))
+        assertEquals(UiText(R.string.monitor_notif_same_number_since, listOf(old.latest!!.t)), content(same).title)
+        assertNull(content(same).text)
+        val over = old.copy(undated = Undated(readingAt = old.latest!!.t, sameUntil = now))
+        assertEquals("the app stopped posting", R.string.monitor_notif_no_readings_since, content(over).title.res)
     }
 
     @Test

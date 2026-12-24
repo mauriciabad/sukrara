@@ -304,7 +304,12 @@ internal class ValueFace(
         // LibreView's maintenance: what is happening and until when, instead of "No reading since" (the chart keeps the
         // last reading's time)
         val pause = model.pause?.takeIf { r != null && face.state == GlucoseLook.State.NO_READINGS }?.let(w::pauseLines)
-        val line1 = pause?.first() ?: if (r == null) w.noReadingsYet else w.noReadingSince
+        val line1 =
+            pause?.first() ?: when {
+                r == null -> w.noReadingsYet
+                model.sameNumber -> w.sameNumberSince
+                else -> w.noReadingSince
+            }
         val line2 = if (pause != null) pause.getOrNull(1) else r?.let { Freshness.timeText(it.t, nowS) }
 
         fun iconW() = if (r != null) big.textSize * (2.1f + 0.35f) else 0f

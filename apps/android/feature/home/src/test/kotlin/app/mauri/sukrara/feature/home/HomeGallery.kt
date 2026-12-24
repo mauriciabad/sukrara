@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.ClockBehind
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.HeldLow
 import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
@@ -42,6 +43,9 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.StopReason
 import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.Undated
+import app.mauri.sukrara.core.model.UndatedNumber
+import app.mauri.sukrara.core.model.dexcomapp.DexcomHealth
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
@@ -64,6 +68,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
+import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
@@ -89,6 +94,7 @@ class HomeGallery {
         problems: Int = 0,
         phoneApp: PhoneAppProblem? = null,
         moveOffered: Boolean = false,
+        dexcom: DexcomHome? = null,
     ): HomeUiState {
         val look = homeLook(glucose, NOW, GlucoseUnit.MGDL)
         val treatments =
@@ -101,7 +107,7 @@ class HomeGallery {
             glucose = glucose,
             now = NOW,
             look = look,
-            reason = NoDataReason.of(glucose, look, NOW, phoneApp, moveOffered),
+            reason = NoDataReason.of(glucose, look, NOW, phoneApp, moveOffered, dexcom = dexcom),
             banner = banner,
             firstProblem = AlertReadiness(setOf(AlertRequirement.ExactAlarm)).firstProblem,
             nextSetupStep = "Alert thresholds",
@@ -113,6 +119,30 @@ class HomeGallery {
             undo = null,
         )
     }
+
+    private val since40 = UndatedNumber(NOW.minusSeconds(2400), 39)
+
+    private fun dexcomG7(
+        health: DexcomHealth,
+        since: Instant? = null,
+    ) = DexcomHome(health, "Dexcom G7", "Quick Glance", since, shows = null)
+
+    private fun pastEndSameNumber(s: GlucoseState): GlucoseState {
+        val word = NOW.plusSeconds(600)
+        return s.copy(
+            spec = SourceSpec(Person.Yours, SourceKind.DexcomApp),
+            sensor = SensorState.PastEnd(NOW.minusSeconds(3_600), shownUntil = word),
+            undated = Undated(readingAt = s.latest!!.t, sameUntil = word),
+            alerts = AlertUiState(shownUntil = word),
+        )
+    }
+
+    private fun possibleLow(
+        low: HeldLow,
+        ageMin: Long = 5,
+    ) = Samples
+        .wearer(ageMin = ageMin)
+        .copy(spec = SourceSpec(Person.Yours, SourceKind.DexcomApp), alerts = AlertUiState(heldLow = low))
 
     private val quietAlerts =
         AlertUiState(
@@ -194,6 +224,25 @@ class HomeGallery {
             "follower-nearby" to ui(follower).copy(followPath = LinkPath.Nearby),
             "follower-internet" to ui(follower).copy(followPath = LinkPath.Internet),
             "follower-offline" to ui(follower).copy(followPath = LinkPath.Offline),
+            // docs/56: a low nobody can date, before any other warning; an old one the app still shows; its alert muted
+            "possible-low" to
+                ui(
+                    possibleLow(HeldLow("very_low", UndatedNumber(NOW, 39), 30)),
+                    banner = BannerKind.AlertsUnreliable,
+                    dexcom = dexcomG7(DexcomHealth.Waiting),
+                ),
+            "possible-low-lasts" to
+                ui(possibleLow(HeldLow("very_low", since40, 30, still = true), ageMin = 40), dexcom = dexcomG7(DexcomHealth.Unchanged)),
+            "possible-low-muted" to
+                ui(
+                    possibleLow(HeldLow("very_low", since40, 30, still = true, quiet = true), ageMin = 40),
+                    dexcom = dexcomG7(DexcomHealth.Unchanged),
+                ),
+            // past an end typed in by hand, the Dexcom app still shows the number (SPEC §10): no word of *Sensor ended* yet
+            "past-end-same-number" to
+                Samples.wearer(ageMin = 25).let {
+                    ui(pastEndSameNumber(it), dexcom = dexcomG7(DexcomHealth.Unchanged, it.latest!!.t))
+                },
             "clinic-banner" to ui(Samples.wearer(), banner = BannerKind.ShareWithClinic),
             // it crashed and works again (#312)
             "crash-banner" to
@@ -302,6 +351,17 @@ class HomeGallery {
     @Test
     @Config(qualifiers = "es")
     fun spanishInRange() = gallery(dark = true, fontScale = 1f, only = listOf("in-range", "no-sensor-yet"), prefix = "es-")
+
+    /** docs/56: what the Dexcom app's source says beside the card, in Spanish at both sizes. */
+    @Test
+    @Config(qualifiers = "es")
+    fun spanishDexcomApp() =
+        gallery(
+            dark = false,
+            fontScale = 1f,
+            only = listOf("possible-low", "possible-low-lasts", "possible-low-muted", "past-end-same-number"),
+            prefix = "es-",
+        )
 
     @Test
     @Config(qualifiers = "es")

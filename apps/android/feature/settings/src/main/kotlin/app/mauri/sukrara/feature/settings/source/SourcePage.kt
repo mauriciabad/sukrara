@@ -47,6 +47,7 @@ import app.mauri.sukrara.designsystem.source.onlineHealthText
 import app.mauri.sukrara.designsystem.source.service
 import app.mauri.sukrara.designsystem.source.sourceSummary
 import app.mauri.sukrara.designsystem.source.titleRes
+import app.mauri.sukrara.designsystem.source.undatedText
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.StateStrip
 import app.mauri.sukrara.feature.settings.pump.PumpBrands
@@ -238,6 +239,14 @@ private fun GlucoseRow(
                     spec.kind,
                     until = (n.status as? SourceStatus.Interrupted)?.until?.let { ClockText.time(it.epochSecond) },
                 )
+            }
+
+            n.shows != null && !stopped -> {
+                if (n.shows.lasts(now)) {
+                    stringResource(R.string.st_source_shows_since, undatedText(n.shows), ClockText.time(n.shows.at.epochSecond))
+                } else {
+                    stringResource(R.string.st_source_shows_unsure, undatedText(n.shows))
+                }
             }
 
             latest == null -> {

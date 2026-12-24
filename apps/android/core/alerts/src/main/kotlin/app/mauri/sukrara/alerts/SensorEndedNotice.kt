@@ -14,7 +14,8 @@ import kotlin.math.abs
  * doesn't say; [Rules.NEVER] = it has ended, whatever came before) and [sourceStart] = when the source started, while no
  * reading has come since (null = long ago). [id]: the source's identity of the sensor (null = none).
  * [saidAt]: when the source last answered without knowing another sensor (null = it can't be reached, [Rules.NEVER] = it
- * says so now). [dated]: its dates are the sensor's own; false = someone typed the start in (a Nightscout site's).
+ * says so now). [dated]: its dates are the sensor's own; false = someone typed the start in (a Nightscout site's). [shownUntil]: until
+ * when the source's app still shows the last reading's number ([AlertEngine.shownUntil]; null = it doesn't): that only puts the notice off.
  */
 data class SensorEndNow(
     val end: Long,
@@ -24,6 +25,7 @@ data class SensorEndNow(
     val id: String? = null,
     val saidAt: Long? = Rules.NEVER,
     val dated: Boolean = true,
+    val shownUntil: Long? = null,
 ) {
     /**
      * The source itself stands behind the end, its [latest] reading being the last: it answered after the readings had stopped.
@@ -44,7 +46,7 @@ data class SensorEndNow(
     fun phase(
         latest: Long?,
         now: Long,
-    ): SensorPhase = SensorTiming.phase(start, start, end, latest, now, endedAt, sourceStart?.takeIf { it <= now })
+    ): SensorPhase = SensorTiming.phase(start, start, end, latest, now, endedAt, sourceStart?.takeIf { it <= now }, shownUntil)
 }
 
 /** What the notice does: ring, show without sound (a restart, readings that were back only for a moment, surer words), or go. */
@@ -241,7 +243,9 @@ class SensorEndedNotice(
         now: Long,
         quietUntil: Long = 0,
     ): Long? {
-        val stopped = sensor?.let { heard(it, latest, now) }?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0L
+        val silent = sensor?.let { heard(it, latest, now) }?.let { it + SensorTiming.STOPPED_AFTER_S + 1 } ?: 0L
+        // a word of the source that it ended goes before the number it still shows
+        val stopped = maxOf(silent, sensor?.shownUntil?.takeIf { sensor.endedAt == null } ?: 0L)
         up?.let {
             // told, and nothing has come back since
             if (it.rang && !it.stoppedAgain(latest)) return null

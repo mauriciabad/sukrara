@@ -389,6 +389,17 @@
     <string name="home_pen_hint_carbs">Injected? Hold your pen to the phone.</string>
     <string name="banner_libre_app_stopped_title">The Libre app stopped uploading</string>
     <string name="banner_libre_app_stopped_text">LibreLinkUp got no glucose after Sukrara signed in to LibreView. In the Libre app, sign out and sign in again.</string>
+    <!-- the Dexcom app's notification as the source (docs/56): the title over ds_dexcom_*; the second while the last value still shows -->
+    <string name="reason_dexcom_app_title">No readings from the Dexcom app</string>
+    <string name="reason_dexcom_app_waits">No new reading</string>
+    <!-- a low the Dexcom app shows and nobody knows since when: %1$s = the value (52 mg/dL) -->
+    <string name="reason_possible_very_low">It can be very low</string>
+    <string name="reason_possible_low">It can be low</string>
+    <string name="reason_possible_low_theirs">Their Dexcom app shows %1$s, age unknown. Check with a meter.</string>
+    <!-- %2$s = since when it shows it, over 15 min ago -->
+    <string name="reason_possible_low_theirs_still">Their Dexcom app shows %1$s since %2$s. Check with a meter.</string>
+    <!-- %1$s = 30 min -->
+    <string name="reason_possible_low_mute">Mute %1$s</string>
     <string name="reason_minimed_title">No readings from MiniMed Mobile</string>
     <string name="reason_minimed_allow">Allow</string>
     <string name="reason_minimed_open">Open MiniMed Mobile</string>

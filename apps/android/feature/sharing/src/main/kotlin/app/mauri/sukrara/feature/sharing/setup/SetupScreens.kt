@@ -162,6 +162,7 @@ fun SetupScreen(
     val site by viewModel.site.collectAsStateWithLifecycle()
     val llu by viewModel.llu.collectAsStateWithLifecycle()
     val dexcom by viewModel.dexcom.collectAsStateWithLifecycle()
+    val dexcomApp by viewModel.dexcomApp.collectAsStateWithLifecycle()
     val miniMed by viewModel.miniMed.collectAsStateWithLifecycle()
     val garminApps by viewModel.garminApps.collectAsStateWithLifecycle()
     val garminUpdate by viewModel.garminUpdate.collectAsStateWithLifecycle()
@@ -174,6 +175,7 @@ fun SetupScreen(
                 site = site,
                 llu = llu,
                 dexcom = dexcom,
+                dexcomApp = dexcomApp,
                 miniMed = miniMed,
                 garminApps = garminApps,
                 garminUpdate = garminUpdate,
@@ -307,6 +309,16 @@ data class SetupActions(
     val answerDexcom: (same: Boolean) -> Unit = {},
     val cancelDexcomAnswer: () -> Unit = {},
     val clearDexcomResult: () -> Unit = {},
+    /**
+     * *Read the Dexcom app*: keep the listener bound while shown, look again, *Check again*, which app, its screens, and
+     * *Continue* (it is read from now on).
+     */
+    val dexcomAppHold: () -> AutoCloseable = { AutoCloseable {} },
+    val dexcomAppRefresh: () -> Unit = {},
+    val dexcomAppCheckAgain: () -> Unit = {},
+    val dexcomAppChoose: (pkg: String) -> Unit = {},
+    val dexcomAppOpen: (DexcomAppScreen) -> Unit = {},
+    val useDexcomApp: () -> Unit = {},
     /** *Read MiniMed Mobile*: keep the listener bound while shown, look again, *Check again*, its screens, the unit. */
     val miniMedHold: () -> AutoCloseable = { AutoCloseable {} },
     val miniMedRefresh: () -> Unit = {},
@@ -424,6 +436,12 @@ private fun SetupViewModel.actions(
             answerDexcom = ::answerDexcom,
             cancelDexcomAnswer = ::cancelDexcomAnswer,
             clearDexcomResult = ::clearDexcomResult,
+            dexcomAppHold = ::dexcomAppHold,
+            dexcomAppRefresh = ::dexcomAppRefresh,
+            dexcomAppCheckAgain = ::dexcomAppCheckAgain,
+            dexcomAppChoose = ::dexcomAppChoose,
+            dexcomAppOpen = ::dexcomAppOpen,
+            useDexcomApp = ::useDexcomApp,
             miniMedHold = ::miniMedHold,
             miniMedRefresh = ::miniMedRefresh,
             miniMedCheckAgain = ::miniMedCheckAgain,
@@ -582,6 +600,7 @@ private fun SetupSteps(
                                 SourceKind.PhoneApp -> JugglucoStep(u, actions)
                                 SourceKind.Nightscout -> SiteStep(u, actions)
                                 SourceKind.LibreLinkUp -> LluStep(u, actions)
+                                SourceKind.DexcomApp -> DexcomAppStep(u, actions)
                                 SourceKind.DexcomShare -> DexcomStep(u, actions)
                                 SourceKind.MiniMed -> MiniMedStep(u, actions)
                                 else -> SensorStep(u, actions)

@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.showsSameNumber
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.PumpCard
@@ -192,6 +193,8 @@ class WidgetUpdater(
         val dark: Boolean,
         val clock: String,
         val locale: Locale,
+        /** *Same number since* in the place of *No reading since* (docs/56). */
+        val sameNumber: Boolean = false,
     ) {
         companion object {
             fun of(
@@ -205,7 +208,14 @@ class WidgetUpdater(
                 // reading's freshness and the sensor's (#226: the warm-up's minutes left, Almost ready, the end), and the
                 // pump data's (old, lost, a state's end)
                 val step = nextStep(inputs, now)
-                return DrawKey(inputs.copy(glucose = inputs.glucose.drawn()), step, dark, clock, locale)
+                return DrawKey(
+                    inputs.copy(glucose = inputs.glucose.drawn()),
+                    step,
+                    dark,
+                    clock,
+                    locale,
+                    sameNumber = inputs.glucose.showsSameNumber(now),
+                )
             }
 
             /** The picture's next change by itself: the glucose card's ([nextCardChangeAt]) or the pump's ([PumpCard.nextChangeAt]). */

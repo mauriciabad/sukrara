@@ -68,6 +68,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -102,6 +103,7 @@ import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.dexcomapp.DexcomHealth
 import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.core.model.pump.PumpState
@@ -140,11 +142,13 @@ import app.mauri.sukrara.designsystem.sharing.LinePart
 import app.mauri.sukrara.designsystem.sharing.MarkedLine
 import app.mauri.sukrara.designsystem.sharing.PathMark
 import app.mauri.sukrara.designsystem.sharing.wearerSourceReason
+import app.mauri.sukrara.designsystem.source.dexcomStateText
 import app.mauri.sukrara.designsystem.source.maintenanceAheadText
 import app.mauri.sukrara.designsystem.source.maintenanceTitle
 import app.mauri.sukrara.designsystem.source.miniMedStateText
 import app.mauri.sukrara.designsystem.source.nameRes
 import app.mauri.sukrara.designsystem.source.onlineHealthText
+import app.mauri.sukrara.designsystem.source.undatedText
 import app.mauri.sukrara.designsystem.state.StateKind
 import app.mauri.sukrara.designsystem.state.StateScreen
 import app.mauri.sukrara.feature.home.banners.BannerKind
@@ -365,8 +369,8 @@ fun HomeContent(
         },
         floatingActionButton = {
             if (state.glucose.spec != null) {
-                // icon-only while a safety banner shows or the page is scrolled, so it never covers what matters
-                val expanded = safetyBanner == null && atTop
+                // icon-only while a warning shows or the page is scrolled, so it never covers what matters
+                val expanded = safetyBanner == null && pressingLow(state) == null && atTop
                 // the + says the verb (docs/SETTINGS.md §7); TalkBack the whole action
                 val spoken = stringResource(R.string.home_add_treatment)
                 ExtendedFloatingActionButton(
@@ -688,8 +692,11 @@ private fun GlucoseSection(
     val canMute = state.glucose.spec != null
     // what sits between the card and the safety banner's bottom edge (the quiet chips and the banner), px
     var under by remember { mutableIntStateOf(0) }
+    // (one without anything to tap is a plain reason below, as any)
+    val possibleLow = pressingLow(state)
+    val pressing = safetyBanner != null || possibleLow != null
     val fit =
-        if (safetyBanner == null) {
+        if (!pressing) {
             CARD_HEIGHT
         } else {
             // the banner ends above the floating button (bottom-end), so its actions at the end are never under it
@@ -699,7 +706,7 @@ private fun GlucoseSection(
     // a small screen at a large font: even the smallest card leaves the banner's end over the floating button, so its
     // buttons stop short of it (and wrap rather than slide under it)
     val bannerEnd = fit + with(density) { under.toDp() }
-    val overFab = safetyBanner != null && state.glucose.spec != null && bannerEnd > viewport - FAB_SPACE + 1.dp
+    val overFab = pressing && state.glucose.spec != null && bannerEnd > viewport - FAB_SPACE + 1.dp
     val actionsEnd = if (overFab) FAB_CLEARANCE else 0.dp
     val cardHeight by animateDpAsState(fit, Motion.defaultSpatial(reduced), label = "card height")
     Swap(state.reason?.takeIf { it.fullPage }) { fullPage ->
@@ -771,6 +778,8 @@ private fun GlucoseSection(
                 )
                 Column(Modifier.onSizeChanged { under = it.height }) {
                     QuietChips(QuietTarget.chips(state.glucose.alerts, pill), state.now) { sheet = it }
+                    // before any other warning: the value above is an older one, and this is what may be happening now
+                    BannerSlot(possibleLow?.let { lowBanner(it, state.now, callbacks) }, actionsEndInset = actionsEnd)
                     BannerSlot(safetyBanner, actionsEndInset = actionsEnd)
                 }
                 sheet?.let { shown ->
@@ -791,8 +800,8 @@ private fun GlucoseSection(
                 // Monitoring stopped already has its safety banner (banner 0): never say it twice
                 val compact =
                     state.reason?.takeUnless {
-                        it == NoDataReason.MonitoringStopped &&
-                            state.banner == BannerKind.MonitoringStopped
+                        it == possibleLow ||
+                            (it == NoDataReason.MonitoringStopped && state.banner == BannerKind.MonitoringStopped)
                     }
                 ReasonRow(compact, state.now) { callbacks.onAction(it) }
                 UntestedSensorCard(state.untestedSensor)
@@ -918,6 +927,9 @@ private fun ShowCountdownButton(
         Text(stringResource(R.string.home_show_countdown))
     }
 }
+
+/** The low nobody can date that home says as a warning, right under the card; null = none. */
+private fun pressingLow(state: HomeUiState) = (state.reason as? NoDataReason.PossibleLow)?.takeIf { it.action != null }
 
 /** The wearer's sensor ends within a day: home offers *Pair new sensor*. */
 internal fun lastDay(state: HomeUiState): Boolean {
@@ -1304,9 +1316,51 @@ private fun reasonText(
                         stringResource(DsR.string.ds_minimed_not_recognised_now)
                     }
 
-                    // the Dexcom app's notification: not read yet, so never shown
-                    SourceProblem.DexcomAccess, SourceProblem.DexcomMissing, SourceProblem.DexcomQuiet, SourceProblem.DexcomChanged -> {
+                    // the Dexcom app's notification: worded by DexcomQuiet; these only before its page
+                    SourceProblem.DexcomAccess, SourceProblem.DexcomMissing, SourceProblem.DexcomQuiet,
+                    SourceProblem.DexcomChanged, SourceProblem.DexcomSame, SourceProblem.DexcomOld, SourceProblem.DexcomUnsure,
+                    -> {
                         stringResource(R.string.reason_no_readings_never)
+                    }
+                }
+        }
+
+        is NoDataReason.DexcomQuiet -> {
+            val d = reason.dexcom
+            stringResource(if (reason.valueShown) R.string.reason_dexcom_app_waits else R.string.reason_dexcom_app_title) to
+                dexcomStateText(
+                    d.health,
+                    d.app,
+                    d.setting,
+                    since = d.since?.let(::clockTime),
+                    shows = d.shows,
+                    showsSince = d.shows?.takeIf { it.lasts(now) }?.let { clockTime(it.at) },
+                    repeats = d.repeats,
+                    here = d.here,
+                ).orEmpty()
+        }
+
+        is NoDataReason.PossibleLow -> {
+            val shows = undatedText(reason.low.number)
+            val title = if (reason.low.kind == "very_low") R.string.reason_possible_very_low else R.string.reason_possible_low
+            val since = clockTime(reason.low.number.at)
+            stringResource(title) to
+                when {
+                    reason.low.still && reason.theirs -> {
+                        stringResource(R.string.reason_possible_low_theirs_still, shows, since)
+                    }
+
+                    reason.low.still -> {
+                        val app = reason.app ?: stringResource(DsR.string.ds_flow_dexcom_app)
+                        stringResource(DsR.string.ds_dexcom_still, app, shows, since)
+                    }
+
+                    reason.theirs -> {
+                        stringResource(R.string.reason_possible_low_theirs, shows)
+                    }
+
+                    else -> {
+                        dexcomStateText(DexcomHealth.Waiting, reason.app, shows = reason.low.number, low = true).orEmpty()
                     }
                 }
         }
@@ -1383,14 +1437,31 @@ internal fun secondAction(reason: NoDataReason): Pair<Int, HomeAction>? =
             }
         }
 
+        // Quick Glance is off, or nothing shows: that app's own notification settings
+        is NoDataReason.DexcomQuiet -> {
+            (DsR.string.ds_dexcom_notifications to HomeAction.DexcomNotifications).takeIf {
+                reason.dexcom.health == DexcomHealth.QuickGlanceOff || reason.dexcom.health == DexcomHealth.NotPosting
+            }
+        }
+
+        // the low is in the Dexcom app on this phone
+        is NoDataReason.PossibleLow -> {
+            (DsR.string.ds_dexcom_open_app to HomeAction.OpenDexcom).takeIf { !reason.theirs && !reason.low.quiet }
+        }
+
         else -> {
             null
         }
     }
 
 @Composable
-private fun actionLabel(reason: NoDataReason): String =
-    stringResource(
+private fun actionLabel(reason: NoDataReason): String {
+    if (reason is NoDataReason.PossibleLow && reason.low.quiet) return stringResource(DsR.string.ds_dexcom_open_app)
+    if (reason is NoDataReason.PossibleLow) {
+        val words = CardWords.of(LocalResources.current).durations
+        return stringResource(R.string.reason_possible_low_mute, Durations.text(reason.low.muteMin.toLong(), words))
+    }
+    return stringResource(
         when (reason) {
             NoDataReason.SetupIncomplete -> {
                 R.string.reason_setup_action
@@ -1470,6 +1541,14 @@ private fun actionLabel(reason: NoDataReason): String =
                 }
             }
 
+            is NoDataReason.DexcomQuiet -> {
+                when (reason.action) {
+                    HomeAction.DexcomAccess -> R.string.reason_minimed_allow
+                    HomeAction.OpenDexcom -> DsR.string.ds_dexcom_open_app
+                    else -> R.string.reason_site_action
+                }
+            }
+
             is NoDataReason.UpdateToFollow -> {
                 DsR.string.ds_update
             }
@@ -1487,6 +1566,34 @@ private fun actionLabel(reason: NoDataReason): String =
             }
         },
     )
+}
+
+/** A low nobody can date, or an old one the Dexcom app still shows: said as a warning, with its *Mute* and where to look. */
+@Composable
+private fun lowBanner(
+    low: NoDataReason.PossibleLow,
+    now: Instant,
+    callbacks: HomeCallbacks,
+): Banner {
+    val (title, text) = reasonText(low, now)
+    return Banner(
+        "possible-low",
+        DsR.drawable.ds_ic_warning,
+        title,
+        text.toString(),
+        actionLabel(low),
+        {
+            when (val action = low.action) {
+                is HomeAction.MuteLow -> callbacks.onAlert(HomeAlertAction.MuteSide(action.kind, action.minutes))
+                null -> Unit
+                else -> callbacks.onAction(action)
+            }
+        },
+        null,
+        NoticeTone.Error,
+        secondary = secondAction(low)?.let { (label, action) -> stringResource(label) to { callbacks.onAction(action) } },
+    )
+}
 
 /** The one banner for [state] (or null), with its texts and exits. */
 @Composable

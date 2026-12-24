@@ -152,16 +152,20 @@ private fun Said(
                     fontWeight = FontWeight.SemiBold,
                 )
                 for (line in lines(shown, hidden)) {
+                    // without a card these words are the number: as large as somebody who just woke up needs
+                    val alone = shown is AlarmPage.Up && shown.alarm.aside && line == shown.alarm.body
                     Text(
                         line,
                         Modifier.padding(top = 8.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = if (alone) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+                        color = if (alone) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
         if (hidden && data != null) return@Column
+        // the card's number isn't the alert's: a big 144 under *Very low* would be read first, also once it is muted
+        if (page !is AlarmPage.Over && page.alarm?.aside == true) return@Column
         Spacer(Modifier.height(24.dp))
         Box(
             Modifier

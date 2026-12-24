@@ -179,7 +179,7 @@ case_ "Mac debugsend inside #if DEBUG passes" pass "" apps/macos/Sources/Sukrara
     let x = 1
 #endif"
 ALL_DEBUG='`SYNTHETIC --ez on true --ei cycle 135`, `ALERTS --es kinds high`, `PEN_READ …`, `PEN_TAGS --ez blocked
-true`, `PEN_JUGGLUCO --ez installed true`, `RELAYS --es urls off`, `FAULT --es at none`, `UPDATES --es server off`, `GARMIN_SIM --ez on false`, `GARMIN_FAKE --es apps off`, `LIBRELINKUP --es server off`, `MINIMED --es package off`, `CARELINK --es server off`, `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12`, `LIBREVIEW_WEB --es page off`, `HISTORY_BENCH`, `PUMP --es state pause --es kind loop`, `TANDEM --es server off`, `DEXCOMSHARE --es server off`, `MEDTRUM --es server off`, `OMNIPOD --ez reader true`, `AAPS …`; Mac `sukrara-snap card|windows-es <dir>`,
+true`, `PEN_JUGGLUCO --ez installed true`, `RELAYS --es urls off`, `FAULT --es at none`, `UPDATES --es server off`, `GARMIN_SIM --ez on false`, `GARMIN_FAKE --es apps off`, `LIBRELINKUP --es server off`, `MINIMED --es package off`, `CARELINK --es server off`, `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12`, `LIBREVIEW_WEB --es page off`, `HISTORY_BENCH`, `PUMP --es state pause --es kind loop`, `TANDEM --es server off`, `DEXCOMSHARE --es server off`, `DEXCOMAPP --es package off --es layout g6`, `MEDTRUM --es server off`, `OMNIPOD --ez reader true`, `AAPS …`; Mac `sukrara-snap card|windows-es <dir>`,
 `SUKRARA_DEV=1 SUKRARA_FIXTURE=1`.'
 case_ "the debug commands the code has pass" pass "" docs/DEVELOPMENT.md "Debug commands: $ALL_DEBUG"
 case_ "a debug command the code doesn't have fails" fail debug-docs docs/DEVELOPMENT.md "Debug commands: $ALL_DEBUG

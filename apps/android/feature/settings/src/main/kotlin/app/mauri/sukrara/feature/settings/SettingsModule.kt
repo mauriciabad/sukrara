@@ -77,6 +77,8 @@ class SettingsModule(
     /** What the phone runs on and the name a stream follows ([SettingsDeps.source], [SettingsDeps.sourceName]). */
     source: Flow<app.mauri.sukrara.core.model.SourceSpec?> = flowOf(null),
     sourceName: Flow<String?> = flowOf(null),
+    /** The Dexcom app's notification brings the glucose, here or on the phone followed ([SettingsDeps.dexcomAppRead]). */
+    dexcomAppRead: Flow<Boolean> = flowOf(false),
     /** The readings come from a pump that sends its own arrow ([SettingsDeps.pumpArrows], #289). */
     pumpArrows: Flow<Boolean> = flowOf(false),
     /** The stored readings from a time on, updated live (Settings › Metrics' coverage, [SettingsDeps.coverage]). */
@@ -106,6 +108,7 @@ class SettingsModule(
             override val alertSettings = alertSettings
             override val alertControls = alertControls
             override val alertState = alertState
+            override val dexcomAppRead = dexcomAppRead
             override val readiness = readiness
             override val appVersion = appVersion
             override val appBuild = appBuild

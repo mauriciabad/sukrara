@@ -62,8 +62,11 @@ import app.mauri.sukrara.feature.sharing.FollowBehindDialogs
 import app.mauri.sukrara.feature.sharing.LeaveFacts
 import app.mauri.sukrara.feature.sharing.follower.FollowingPage
 import app.mauri.sukrara.feature.sharing.follower.FollowingViewModel
+import app.mauri.sukrara.feature.sharing.setup.DexcomAppScreen
 import app.mauri.sukrara.feature.sharing.setup.MiniMedScreen
 import app.mauri.sukrara.feature.sharing.setup.SetupStep
+import app.mauri.sukrara.integrations.dexcomapp.DexcomAppSourceActions
+import app.mauri.sukrara.integrations.dexcomapp.DexcomAppSourceRows
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSourceActions
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSourceRows
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSourceActions
@@ -175,7 +178,7 @@ internal fun SourceScreen(
                         ?.ifEmpty { stringResource(SettingsR.string.st_source_saved_ns) },
                 // on while nothing reads an app's notification (another source, CareLink alone, another pump than Omnipod 5)
                 notificationAccess =
-                    miniMedPage.access && n.pump != PumpSystem.Omnipod5 &&
+                    miniMedPage.access && n.pump != PumpSystem.Omnipod5 && spec?.kind != SourceKind.DexcomApp &&
                         (spec?.kind != SourceKind.MiniMed || spec.person == Person.Theirs || careLinkOnly),
                 careLink = careLink?.username?.takeIf { it.isNotEmpty() && spec?.kind != SourceKind.MiniMed },
             )
@@ -247,9 +250,9 @@ private suspend fun AppGraph.signOut(forget: suspend () -> Unit) {
 }
 
 /**
- * Settings › Source › the service that brings the glucose: Juggluco, a Nightscout site, LibreLinkUp, Dexcom Share, MiniMed (MiniMed Mobile's
- * section, then CareLink's) or another Sukrara's follow: its access, its account, *Sign out*. The sensor Sukrara reads
- * itself has Settings › Sensor.
+ * Settings › Source › the service that brings the glucose: Juggluco, a Nightscout site, LibreLinkUp, the Dexcom app, Dexcom
+ * Share, MiniMed (MiniMed Mobile's section, then CareLink's) or another Sukrara's follow: its access, its account, *Sign
+ * out*. The sensor Sukrara reads itself has Settings › Sensor.
  */
 @Composable
 internal fun SourceServiceScreen(
@@ -258,6 +261,8 @@ internal fun SourceServiceScreen(
     openSensor: () -> Unit,
     /** The new-sensor flow (LibreLinkUp's *Read the sensor in Sukrara*: the takeover). */
     openNewSensor: () -> Unit,
+    /** Dexcom Share instead of the Dexcom app's notification: what changes, then its sign-in. */
+    openDexcomShare: () -> Unit,
     openImport: () -> Unit,
     openSettingsFrom: () -> Unit,
     onLeftStream: () -> Unit,
@@ -306,7 +311,11 @@ internal fun SourceServiceScreen(
                 FollowService(graph, openStep, openSettingsFrom, onLeftStream)
             }
 
-            SourceKind.Sensor, SourceKind.DexcomApp, null -> {
+            SourceKind.DexcomApp -> {
+                DexcomAppService(graph, now, openStep, openSensor, openNewSensor, openDexcomShare)
+            }
+
+            SourceKind.Sensor, null -> {
                 Unit
             }
         }
@@ -324,6 +333,48 @@ private fun JugglucoService(graph: AppGraph) {
             JugglucoHistoryRow(v.pulling, v.fill, pull = { scope.launch { h.pull() } }, stop = h::stop)
         }
     }
+}
+
+/** The Dexcom app's notification: its page reads it while it's open (the listener stays bound, the access re-read on resume). */
+@Composable
+private fun DexcomAppService(
+    graph: AppGraph,
+    now: Instant,
+    openStep: (SetupStep) -> Unit,
+    openSensor: () -> Unit,
+    openNewSensor: () -> Unit,
+    openDexcomShare: () -> Unit,
+) {
+    val source = graph.integrations.dexcomAppSource
+    val setup = graph.setup.dexcomApp
+    DisposableEffect(Unit) {
+        val hold = source.hold()
+        onDispose { hold.close() }
+    }
+    LifecycleResumeEffect(Unit) {
+        setup.refresh()
+        onPauseOrDispose { }
+    }
+    val page by source.page.collectAsStateWithLifecycle()
+    val sensor by source.sensorLife.collectAsStateWithLifecycle(null)
+    DexcomAppSourceRows(
+        page,
+        sensor,
+        now,
+        DexcomAppSourceActions(
+            openChecklist = { openStep(SetupStep.Sensor) },
+            openAccess = { setup.open(DexcomAppScreen.Access) },
+            openDexcom = { setup.open(DexcomAppScreen.Dexcom) },
+            openNotifications = { setup.open(DexcomAppScreen.Notifications) },
+            choose = setup::choose,
+            checkAgain = setup::checkAgain,
+            sendReport = { setup.open(DexcomAppScreen.Report) },
+            checkUpdates = { setup.open(DexcomAppScreen.Update) },
+            openSensor = openSensor,
+            readSensor = openNewSensor,
+            useShare = openDexcomShare,
+        ),
+    )
 }
 
 @Composable
@@ -544,6 +595,10 @@ internal fun ConnectPumpScreen(
 
                         GlucoseWith.LibrePlus -> {
                             openSource(SourceSpec(Person.Yours, SourceKind.LibreLinkUp), system)
+                        }
+
+                        GlucoseWith.DexcomApp -> {
+                            openSource(SourceSpec(Person.Yours, SourceKind.DexcomApp), system)
                         }
 
                         GlucoseWith.DexcomShare -> {

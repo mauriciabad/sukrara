@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.showsSameNumber
 import app.mauri.sukrara.graph.A11y
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
@@ -76,6 +77,8 @@ class TreatmentTileService : TileService() {
             } else {
                 null
             }
+        val same = state.showsSameNumber(Instant.ofEpochSecond(nowS))
+        val since = if (same) R.string.tile_same_number_since else R.string.tile_no_reading_since
         tile.subtitle =
             if (!canAdd) {
                 getString(R.string.tile_unavailable)
@@ -84,7 +87,7 @@ class TreatmentTileService : TileService() {
                     when (words) {
                         TileWords.SensorEnded -> getString(R.string.tile_sensor_ended)
                         is TileWords.WarmingUp -> warmingUp(words)
-                        is TileWords.NoReadingSince -> getString(R.string.tile_no_reading_since, words.time)
+                        is TileWords.NoReadingSince -> getString(since, words.time)
                     }
                 }
             }

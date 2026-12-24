@@ -48,6 +48,8 @@ data class AlertsUi(
     val sources: Boolean = false,
     /** The unexplained-high checklist's switch can be used (SPEC §9): this phone's own alerts, while she uses a pump. */
     val highCheck: Boolean = false,
+    /** *Wait while the number repeats* does something: the glucose comes from the Dexcom app's notification (SPEC §1). */
+    val dexcomApp: Boolean = false,
 ) {
     /**
      * The escalation rows only where they act (docs/44 Appendix G finding 9): the wearer's *tell followers* where this
@@ -211,7 +213,8 @@ class AlertsViewModel(
                     sources = deps.pumpOffered && !ui.follower && ui.owner && (pump || ui.settings.rings.isNotEmpty()),
                     highCheck = deps.pumpOffered && !ui.follower && ui.owner && pump,
                 )
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+            }.combine(deps.dexcomAppRead) { ui, dexcom -> ui.copy(dexcomApp = dexcom) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
     fun setSeparate(on: Boolean) {
         viewModelScope.launch { deps.settings.set(SurfaceSettings.SeparateAlerts, on) }

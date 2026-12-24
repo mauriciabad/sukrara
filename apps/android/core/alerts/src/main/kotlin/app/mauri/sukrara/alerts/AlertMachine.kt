@@ -10,8 +10,10 @@ sealed interface AlertInput {
     /**
      * A new reading (any source; an older one than the newest only re-evaluates). [delivered]: the source in use brought it;
      * false = one the source before it left, which is no first reading of this one (SPEC §1 "The source's start").
+     * [sameUntil]: the source said already that it still shows this reading's number, believed until then (epoch s, 0 = no):
+     * told with the reading, since an old one alone would ring no data at once.
      */
-    data class Reading(val reading: AlertReading, val delivered: Boolean = true) : AlertInput
+    data class Reading(val reading: AlertReading, val delivered: Boolean = true, val sameUntil: Long = 0) : AlertInput
 
     /** The timer ([AlertEffect.Schedule]) or any re-check. */
     data object Tick : AlertInput
@@ -26,9 +28,22 @@ sealed interface AlertInput {
 
     /**
      * The reading source started at [startedAt] (epoch s; null = none): no data counts from it until a newer reading,
-     * so a source that never delivers a first reading alerts too.
+     * so a source that never delivers a first reading alerts too. [sameUntil]: what a new start would forget, for a machine
+     * that got this source's reading first ([Reading.sameUntil]).
      */
-    data class Source(val startedAt: Long?) : AlertInput
+    data class Source(val startedAt: Long?, val sameUntil: Long = 0) : AlertInput
+
+    /**
+     * The source still shows a number that brings no reading, believed [until] (epoch s, 0 = no more), and [shown] = which one
+     * (SPEC §1 "The same number", "A low that lasts").
+     */
+    data class SameNumber(val until: Long, val shown: ShownNumber = ShownNumber.STEADY) : AlertInput
+
+    /** The source shows another number and can't tell how old it is (SPEC §1 "A number of unknown age"). */
+    data class Held(val reading: AlertReading) : AlertInput
+
+    /** The source in use now says when its glucose was measured: what another one said of a number it couldn't date is over. */
+    data object Dated : AlertInput
 
     /** This device's actions (SPEC §2): never shared with the followers. */
     data class Mute(val kind: AlertKind, val minutes: Int) : AlertInput
@@ -93,7 +108,7 @@ class AlertMachine(
     val role: AlertRole,
     settings: AlertSettings,
     doses: Doses = Doses(),
-    newId: () -> String = AlertEngine::randomId,
+    private val newId: () -> String = AlertEngine::randomId,
     /** The local time zone of this device: the night window is read in it (SPEC §1 "Night alerts"). */
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
 ) {
@@ -302,9 +317,9 @@ class AlertMachine(
         val out = mutableListOf<AlertEffect>()
         when (input) {
             is AlertInput.Reading -> {
-                out += published(shared?.reading(input.reading, settings, doses, now, input.delivered))
+                out += published(shared?.reading(input.reading, settings, doses, now, input.delivered, input.sameUntil))
                 out += mirrorReading(input.reading, now)
-                out += own(local.reading(input.reading, localSettings(now), doses, now, input.delivered))
+                out += own(local.reading(input.reading, localSettings(now), doses, now, input.delivered, input.sameUntil))
             }
 
             AlertInput.Tick -> {
@@ -331,8 +346,29 @@ class AlertMachine(
             }
 
             is AlertInput.Source -> {
-                out += published(shared?.sourceStarted(input.startedAt, settings, doses, now))
-                out += own(local.sourceStarted(input.startedAt, localSettings(now), doses, now))
+                out += published(shared?.sourceStarted(input.startedAt, settings, doses, now, input.sameUntil))
+                out += own(local.sourceStarted(input.startedAt, localSettings(now), doses, now, input.sameUntil))
+            }
+
+            is AlertInput.SameNumber -> {
+                out += published(shared?.sameNumber(input.until, input.shown, settings, doses, now))
+                out += own(local.sameNumber(input.until, input.shown, localSettings(now), doses, now))
+            }
+
+            is AlertInput.Held -> {
+                val news = shared != null && Rules.possibleLow(input.reading, now) && !shared.knows(input.reading, now)
+                val told = published(shared?.heldNumber(input.reading, settings, doses, now))
+                out += told
+                // followers with their own rules hear of it whatever the wearer's rules make of it (SPEC §1, §4)
+                if (news && told.none { (it as AlertEffect.Mirror).event.held == true }) {
+                    out += AlertEffect.Mirror(AlertEvent.held(newId(), input.reading.notAfter(now), now))
+                }
+                out += own(local.heldNumber(input.reading, localSettings(now), doses, now))
+            }
+
+            AlertInput.Dated -> {
+                out += published(shared?.dated(settings, doses, now))
+                out += own(local.dated(localSettings(now), doses, now))
             }
 
             is AlertInput.Remote -> {
@@ -413,8 +449,15 @@ class AlertMachine(
     }
 
     private fun remote(e: AlertEvent, now: Long): List<AlertEffect> {
-        val m = mirror ?: return emptyList()
         if (!settings.on || now - e.at > AlertEvent.MAX_AGE_S || e.k == AlertKind.NO_DATA) return emptyList()
+        if (mirror != null && e.state == AlertEvent.State.HELD) return emptyList() // no alert of the wearer's
+        val m = mirror
+        if (m == null) {
+            // own rules: the wearer's alerts aren't this device's, but a held number reaches it in no other way
+            if (role != AlertRole.FOLLOWER_OWN || e.held != true || e.state == AlertEvent.State.CLEAR) return emptyList()
+            val number = AlertReading(e.t ?: return emptyList(), e.sgv ?: return emptyList())
+            return own(local.heldNumber(number, settings, doses, now))
+        }
         return when (e.state) {
             AlertEvent.State.FIRE -> {
                 e.toFiring(escalated = settings.escalation.follow).let { f -> if (m.fire(f)) listOf(AlertEffect.Fire(f)) else emptyList() }
@@ -430,6 +473,10 @@ class AlertMachine(
 
             AlertEvent.State.ANSWERED -> {
                 listOfNotNull(m.answered(e.k)?.let { AlertEffect.Answered(it) })
+            }
+
+            AlertEvent.State.HELD -> {
+                emptyList()
             }
         }
     }

@@ -47,6 +47,7 @@
     <string name="slot_tir_very_good">muy bien</string>
     <string name="card_no_readings_yet">Aún no hay lecturas</string>
     <string name="card_no_reading_since">Sin lecturas desde</string>
+    <string name="card_same_number_since">Mismo número desde</string>
     <string name="card_maintenance">Mantenimiento de LibreView</string>
     <string name="card_maintenance_until">hasta las %1$s</string>
     <!-- The active-insulin shape (PumpShape): alone and stopped; no pump data; a bolus going in, "of 6.5u"; old pump data, "22m ago" -->
@@ -113,6 +114,7 @@
     <string name="a11y_just_now">ahora mismo</string>
     <string name="a11y_no_readings">Glucosa: aún no hay lecturas</string>
     <string name="a11y_no_reading_since">Glucosa: sin lecturas desde %1$s</string>
+    <string name="a11y_same_number_since">Glucosa: el mismo número desde %1$s. Puede ser antiguo</string>
     <string name="a11y_no_reading_maintenance_until">Glucosa: sin lecturas desde %1$s, mantenimiento de LibreView hasta las %2$s</string>
     <string name="a11y_no_reading_maintenance">Glucosa: sin lecturas desde %1$s, mantenimiento de LibreView</string>
     <string name="a11y_last_reading">Glucosa: última lectura %1$s</string>

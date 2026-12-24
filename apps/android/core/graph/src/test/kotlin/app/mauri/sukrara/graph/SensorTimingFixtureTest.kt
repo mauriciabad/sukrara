@@ -59,7 +59,15 @@ class SensorTimingFixtureTest {
             val c = e.jsonObject
 
             fun at(k: String) = (c[k] as? JsonPrimitive)?.longOrNull?.let { now + it }
-            val info = SensorInfo(at("start")!!, at("end")!!, at("warmupEnd")!!, endedAtS = at("said"), sourceStartS = at("sourceStart"))
+            val info =
+                SensorInfo(
+                    at("start")!!,
+                    at("end")!!,
+                    at("warmupEnd")!!,
+                    endedAtS = at("said"),
+                    sourceStartS = at("sourceStart"),
+                    shownUntilS = at("shown"),
+                )
             val look = SensorBadge.look(info, now, at("latest"), words)!!
             val want = c["expect"]!!.jsonPrimitive.content
             val name = c["name"]!!.jsonPrimitive.content
@@ -82,6 +90,22 @@ class SensorTimingFixtureTest {
         assertEquals(null, sensorNextChangeAt(info, end - 30, end + 871))
         val started = info.copy(sourceStartS = end + 7000)
         assertEquals("the source just started: its wait", end + 7901, sensorNextChangeAt(started, end - 30, end + 7200))
+    }
+
+    /** The Dexcom app still shows the number (docs/56): no card says *ended* before that word is over, and each redraws then. */
+    @Test
+    fun aNumberStillShownPutsOffEnded() {
+        val now = 1_800_000_000L
+        val end = Instant.ofEpochSecond(now - 7_200)
+        val latest = now - 1_200
+        val shows = SensorState.PastEnd(end).at(latest, now, shownUntilS = now + 600)
+        assertEquals(SensorState.PastEnd(end, shownUntil = Instant.ofEpochSecond(now + 600)), shows)
+        assertEquals(false, shows.faceSensor(latest, now)!!.ended)
+        assertEquals(now + 600, shows.nextPhaseAt(latest, now))
+        assertEquals(SensorState.Ended, shows.at(latest, now + 600))
+        assertEquals("a card drawn before knows the moment too", true, shows.faceSensor(latest, now + 600)!!.ended)
+        assertEquals("the source said it ended", SensorState.Ended, SensorState.Ended.at(latest, now, shownUntilS = now + 600))
+        assertEquals("without the word, as any source", SensorState.Ended, SensorState.PastEnd(end).at(latest, now))
     }
 
     /** The hub's states get the defaults: a warm-up starts the default warm-up before its end; an active sensor never warms. */

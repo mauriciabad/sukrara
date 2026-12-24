@@ -145,4 +145,15 @@ class AlarmPageIntentTest {
         assertEquals("Sensor ended" to "No readings until a new sensor starts.", ended.title to ended.body)
         assertEquals(false, ended.mutes)
     }
+
+    /** docs/56: the card on the page shows another number, or none, so the low that the Dexcom app shows is said in words. */
+    @Test fun `a low that isn't the card's number is said in the page's own words`() {
+        val unsure = low().copy(unsure = true)
+        val still = low().copy(unsure = false, still = true)
+        for (firing in listOf(unsure, still)) {
+            val page = notifier.alarmUp(AlertsUp.Alert(firing, settings, who = null, relaxedMin = 0), now = 2_000)
+            assertTrue(page.aside)
+            assertTrue(page.body, "check with a meter" in page.body!!)
+        }
+    }
 }

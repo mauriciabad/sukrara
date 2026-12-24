@@ -203,13 +203,17 @@ object A11y {
         }
     }
 
-    /** *Glucose: no reading since 22:04*, and LibreView's maintenance with its end when the source waits for it. */
+    /**
+     * *Glucose: no reading since 22:04* (or *the same number since 22:04* while the source shows it still), and LibreView's
+     * maintenance with its end when the source waits for it.
+     */
     private fun noReadingSince(
         model: CardModel,
         time: String,
     ): String {
         val w = model.words
-        val pause = model.pause ?: return w.string(R.string.a11y_no_reading_since, time)
+        val none = if (model.sameNumber) R.string.a11y_same_number_since else R.string.a11y_no_reading_since
+        val pause = model.pause ?: return w.string(none, time)
         return pause.untilS?.let { w.string(R.string.a11y_no_reading_maintenance_until, time, ClockText.time(it)) }
             ?: w.string(R.string.a11y_no_reading_maintenance, time)
     }

@@ -65,6 +65,13 @@ class SourceChangeTextTest {
         assertEquals(R.string.sh_setup_source_change_sensor, text(SourceSpec.YourSensor, spec(Person.Yours, SourceKind.PhoneApp)))
     }
 
+    /** Both ways leave the sensor to the Dexcom app; one reads it on this phone, the other online. */
+    @Test
+    fun `the Dexcom app's notification and Dexcom Share each say how the glucose comes`() {
+        assertEquals(R.string.sh_setup_source_change_dexcom_app, text(spec(Person.Yours, SourceKind.DexcomApp), SourceSpec.YourSensor))
+        assertEquals(R.string.sh_setup_source_change_dexcom, text(spec(Person.Yours, SourceKind.DexcomShare), SourceSpec.YourSensor))
+    }
+
     @Test
     fun `your MiniMed says where it reads from, MiniMed Mobile here, else CareLink`() {
         val yours = spec(Person.Yours, SourceKind.MiniMed)

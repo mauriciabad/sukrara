@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.home
 
+import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.ClockBehind
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.HeldLow
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.MoveProgress
@@ -22,7 +24,9 @@ import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.StopReason
+import app.mauri.sukrara.core.model.UndatedNumber
 import app.mauri.sukrara.core.model.WearerSource
+import app.mauri.sukrara.core.model.dexcomapp.DexcomHealth
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.feature.home.Samples.from
@@ -343,6 +347,60 @@ class NoDataReasonTest {
         // Sukrara's own sensor is paired here, whatever is installed
         val own = Samples.wearer(sensor = SensorState.Ended)
         assertEquals(HomeAction.PairSensor, NoDataReason.of(own, homeLook(own, NOW, GlucoseUnit.MGDL), NOW)?.action)
+    }
+
+    private val dexcomApp = SourceSpec(Person.Yours, SourceKind.DexcomApp)
+
+    private fun dexcom(
+        state: GlucoseState,
+        health: DexcomHealth,
+        shows: UndatedNumber? = null,
+    ) = NoDataReason.of(
+        state,
+        homeLook(state, NOW, GlucoseUnit.MGDL),
+        now = NOW,
+        dexcom = DexcomHome(health, "Dexcom G7", "Quick Glance", state.latest?.t, shows),
+    )
+
+    /** The next one may take minutes, and the Dexcom app is where to look: said under the value too (docs/56). */
+    @Test fun `a number that repeats in the Dexcom app is said under the last value, with the app one tap away`() {
+        val shown = Samples.wearer(ageMin = 8).copy(spec = dexcomApp)
+        assertNull(dexcom(Samples.wearer().copy(spec = dexcomApp), DexcomHealth.Live))
+        val same = dexcom(shown, DexcomHealth.Unchanged) as NoDataReason.DexcomQuiet
+        assertTrue(same.valueShown)
+        assertEquals(HomeAction.OpenDexcom, same.action)
+        // a number of unknown age; waiting for the first one has nothing to open
+        assertEquals(HomeAction.OpenDexcom, dexcom(shown, DexcomHealth.Waiting, UndatedNumber(NOW, 142))?.action)
+        assertNull(dexcom(shown, DexcomHealth.Waiting))
+        // what stopped it is no news while the value shows, and the reason once it doesn't
+        assertNull(dexcom(shown, DexcomHealth.QuickGlanceOff))
+        val gone = Samples.wearer(ageMin = 25).copy(spec = dexcomApp)
+        assertEquals(HomeAction.OpenDexcom, dexcom(gone, DexcomHealth.QuickGlanceOff)?.action)
+        assertEquals(HomeAction.DexcomAccess, dexcom(gone, DexcomHealth.AccessNeeded)?.action)
+        assertEquals(HomeAction.OpenSource, dexcom(gone, DexcomHealth.AppChanged)?.action)
+        // another source: the Dexcom app on this phone has nothing to say
+        assertNull(dexcom(Samples.wearer(), DexcomHealth.Unchanged))
+    }
+
+    /** The card shows the last reading and its advice, so the low nobody can date is said beside it, with its own Mute. */
+    @Test fun `a possible low is said over a fine value, on both phones`() {
+        val low = HeldLow("very_low", UndatedNumber(NOW, 52), muteMin = 30)
+        val mine = Samples.wearer().copy(spec = dexcomApp, alerts = AlertUiState(heldLow = low))
+        val said = dexcom(mine, DexcomHealth.Waiting, low.number)
+        assertEquals(NoDataReason.PossibleLow(low, theirs = false, app = "Dexcom G7"), said)
+        assertEquals(HomeAction.MuteLow("very_low", 30), said?.action)
+        val theirs = Samples.wearer().copy(spec = SourceSpec.TheirSukrara, alerts = AlertUiState(heldLow = low))
+        assertEquals(NoDataReason.PossibleLow(low, theirs = true), reason(theirs))
+        // one it still shows after 40 min: the card has no value by then, and the low goes before *no reading*
+        val still = low.copy(still = true)
+        val lasting = Samples.wearer(ageMin = 40).copy(spec = dexcomApp, alerts = AlertUiState(heldLow = still))
+        assertEquals(NoDataReason.PossibleLow(still, theirs = false, app = "Dexcom G7"), dexcom(lasting, DexcomHealth.Unchanged))
+        // muted it is still said, with where to look
+        val muted = mine.copy(alerts = AlertUiState(heldLow = low.copy(quiet = true)))
+        assertEquals(HomeAction.OpenDexcom, dexcom(muted, DexcomHealth.Waiting, low.number)?.action)
+        // nor behind a sensor's end somebody typed in
+        val ended = lasting.copy(sensor = SensorState.Ended)
+        assertEquals(NoDataReason.PossibleLow(still, theirs = false, app = "Dexcom G7"), dexcom(ended, DexcomHealth.Unchanged))
     }
 
     @Test fun `ended and warming up replace any number`() {

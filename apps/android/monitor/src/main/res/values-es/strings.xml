@@ -60,6 +60,14 @@
     <string name="alert_context_update">actualiza Sukrara</string>
     <string name="alert_context_update_wearer">su Sukrara necesita actualizarse</string>
     <string name="alert_context_two_apps">tu sensor está en dos apps</string>
+    <string name="alert_context_same_number">el número de la app Dexcom no ha cambiado</string>
+    <string name="alert_headline_same_number">Mismo número, puede ser antiguo</string>
+    <string name="alert_text_same_number">Desde las %1$s · %2$s en la app Dexcom. Míralo allí</string>
+    <string name="alert_text_same_number_theirs">Desde las %1$s · %2$s en su app Dexcom</string>
+    <string name="alert_text_unsure">%1$s · usa un glucómetro · Dexcom, antigüedad desconocida</string>
+    <string name="alert_text_unsure_theirs">%1$s · que use un glucómetro · su Dexcom, antigüedad desconocida</string>
+    <string name="alert_text_still">%1$s · usa un glucómetro · Dexcom, desde las %2$s</string>
+    <string name="alert_text_still_theirs">%1$s · que use un glucómetro · su Dexcom, desde las %2$s</string>
     <string name="alert_context_wearer_phone">nada de su móvil</string>
     <string name="alert_context_wearer_sensor">nada de su sensor</string>
     <string name="alert_context_wearer_phone_app">nada de Juggluco</string>
@@ -121,6 +129,9 @@
     <string name="monitor_notif_minimed_out_of_range">Bomba fuera del alcance del teléfono</string>
     <string name="monitor_notif_minimed_quiet">Sin notificación de MiniMed Mobile</string>
     <string name="monitor_notif_minimed_changed">Sukrara no puede leer MiniMed Mobile desde su actualización</string>
+    <string name="monitor_notif_dexcom_missing">La app Dexcom no está en este móvil</string>
+    <string name="monitor_notif_dexcom_quiet">La app Dexcom no muestra la glucosa en su notificación</string>
+    <string name="monitor_notif_dexcom_changed">Sukrara no puede leer la app Dexcom desde su actualización</string>
     <string name="monitor_channel_alert_very_low">Muy baja</string>
     <string name="monitor_channel_alert_low">Baja</string>
     <string name="monitor_channel_alert_high">Alta</string>
@@ -143,6 +154,7 @@
     <string name="monitor_notif_value_range">%1$s %2$s · %3$s</string>
     <string name="monitor_notif_reading_at">Lectura de las %1$s</string>
     <string name="monitor_notif_no_readings_since">Sin lecturas desde las %1$s</string>
+    <string name="monitor_notif_same_number_since">Mismo número desde las %1$s</string>
     <string name="monitor_notif_waiting">Esperando la glucosa…</string>
     <plurals name="monitor_sub_followers">
         <item quantity="one">%d seguidor</item>

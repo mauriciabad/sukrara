@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.event.StatusPayload
 import app.mauri.sukrara.share.owner.OwnerState
@@ -27,8 +28,8 @@ object WearerStatus {
     /**
      * The status for [state], or null when this phone doesn't own the glucose it shows (nothing to share). [phoneApp] =
      * Juggluco's problem on this phone as status.json writes it (`appMissing`, `appUnreachable`, `appRefused`), null =
-     * none known. The first rule that matches wins: service stopped, clock behind, sensor ended, LibreView maintenance,
-     * warming up, then by source.
+     * none known. The first rule that matches wins: service stopped, clock behind, the Dexcom app still shows a number,
+     * sensor ended, LibreView maintenance, warming up, then by source.
      */
     fun of(
         state: GlucoseState,
@@ -36,16 +37,28 @@ object WearerStatus {
     ): Pair<String, String>? {
         val spec = state.spec?.takeIf { it.owner } ?: return null
         val source = state.source
-        val maintenance = (source as? SourceStatus.Interrupted)?.problem == SourceProblem.Maintenance
+        val problem = (source as? SourceStatus.Interrupted)?.problem
+        val maintenance = problem == SourceProblem.Maintenance
+        val shows = problem?.let(::problem)?.takeIf { it in WearerSource.STILL_SHOWN }
         val st =
             when {
                 state.service is ServiceState.Stopped -> "monitoringStopped"
+
                 state.clockBehind != null -> "clockBehind"
+
+                // before the sensor's dates, which somebody typed in: a follower's low goes on by this word alone
+                shows != null -> shows
+
                 state.sensor == SensorState.Ended -> "ended"
+
                 maintenance && spec.online -> "maintenance"
+
                 state.sensor is SensorState.WarmingUp -> "warmingUp"
+
                 spec.kind == SourceKind.Sensor -> sensor(state)
+
                 spec.kind == SourceKind.PhoneApp -> phoneApp ?: flowing(source, quiet = "noNewReadings")
+
                 else -> online(source)
             }
         return spec.kind.id to st
@@ -64,7 +77,8 @@ object WearerStatus {
                 ?.takeIf { state.spec?.kind == SourceKind.Sensor && it in FAMILIES }
                 ?.id
         val until = (state.source as? SourceStatus.Interrupted)?.until?.takeIf { st == "maintenance" }?.epochSecond
-        return StatusPayload(src, st, sensor, until, every)
+        // a follower's No data waits for this one, or a low goes on by it: it never follows the upload interval
+        return StatusPayload(src, st, sensor, until, if (st in WearerSource.STILL_SHOWN) PublishReadings.CHUNK_EVERY else every)
     }
 
     private fun sensor(state: GlucoseState): String =
@@ -126,13 +140,16 @@ object WearerStatus {
             SourceProblem.DexcomMissing -> "dexcomMissing"
             SourceProblem.DexcomQuiet -> "dexcomQuiet"
             SourceProblem.DexcomChanged -> "dexcomChanged"
+            SourceProblem.DexcomSame -> WearerSource.SAME_NUMBER
+            SourceProblem.DexcomOld -> WearerSource.OLD_NUMBER
+            SourceProblem.DexcomUnsure -> WearerSource.UNSURE_NUMBER
         }
 }
 
 /**
  * The status event (PROTOCOL-v2 "Source status"), signed by D under the current epoch: at once when it changes, again at
  * every start and new epoch, and as a heartbeat at the chunk tick while neither a status nor a reading newer than
- * `every` went out (readings already prove the phone is alive). `created_at` strictly increases per publish
+ * `every` went out (readings already prove the phone is alive), and [stillSame]. `created_at` strictly increases per publish
  * (replaceable event). Not thread-safe: the engine calls it on its serial dispatcher.
  */
 class PublishStatus(private val ctx: OwnerContext) {
@@ -170,6 +187,21 @@ class PublishStatus(private val ctx: OwnerContext) {
         return if (now - maxOf(publishedAt, newestReading) >= st.every - TICK_SLACK) listOf(event(s, now)) else emptyList()
     }
 
+    /**
+     * The source still shows the same number (its belief moved on, at most every 4 min): the heartbeat of that status without
+     * waiting for the tick, which stands still while the phone sleeps between two posts of the Dexcom app.
+     */
+    fun stillSame(
+        s: OwnerState,
+        now: Long,
+    ): List<SignedEvent> =
+        if (stillShown(current) && now - publishedAt >= SAME_AGAIN) listOf(event(s, now)) else emptyList()
+
+    /** [new] says that a number is still shown, or no longer: the readings not sent yet go out before it. */
+    fun readingsFirst(new: StatusPayload?): Boolean = new != null && new != current && (stillShown(new) || stillShown(current))
+
+    private fun stillShown(st: StatusPayload?): Boolean = st?.st in WearerSource.STILL_SHOWN
+
     private fun event(
         s: OwnerState,
         now: Long,
@@ -181,6 +213,9 @@ class PublishStatus(private val ctx: OwnerContext) {
 
     companion object {
         private const val TICK_SLACK = 30L
+
+        /** [stillSame] this long after the last one at the soonest (s). */
+        private const val SAME_AGAIN = 200L
 
         /** The most seconds to the next sign of life: the chunk tick, or the upload interval when longer. */
         fun every(chunkEvery: Long): Long = maxOf(PublishReadings.CHUNK_EVERY, chunkEvery)
