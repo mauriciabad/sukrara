@@ -6,19 +6,25 @@ import SukraraCore
 import SwiftUI
 import UIKit
 
-/// Changes the alerts' settings: shows what was picked at once, and goes back when it couldn't be kept.
+/// Changes the alerts' settings: shows what was picked at once, and goes back when it couldn't be kept. With `isKept` off
+/// (the first start) nothing is saved until the page asks for it.
 @Observable
 final class AlertsDraft {
     private var draft: AlertSettings?
     private let model: AppModel
+    private let isKept: Bool
     var problem: Problem?
 
-    init(_ model: AppModel) { self.model = model }
+    init(_ model: AppModel, isKept: Bool = true) {
+        self.model = model
+        self.isKept = isKept
+    }
 
     var rules: AlertSettings {
         get { draft ?? model.alerts.rules }
         set {
             draft = newValue
+            guard isKept else { return }
             Task {
                 problem = await model.set(alerts: newValue)
                 // a newer pick waits for its own answer

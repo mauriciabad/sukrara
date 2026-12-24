@@ -42,7 +42,20 @@
     struct SceneModifier: PreviewModifier {
         let scene: DebugScene
 
-        func body(content: Content, context: Void) -> some View { content.environment(scene.model()) }
+        func body(content: Content, context: Void) -> some View { SceneHost(scene: scene) { content } }
+    }
+
+    /// Keeps the scene's one model while the preview draws again.
+    private struct SceneHost<Content: View>: View {
+        @State private var model: AppModel
+        private let content: Content
+
+        init(scene: DebugScene, @ViewBuilder content: () -> Content) {
+            self.content = content()
+            model = scene.model()
+        }
+
+        var body: some View { content.environment(model).task { await model.readPhone() } }
     }
 
     extension PreviewTrait where T == Preview.ViewTraits {
