@@ -47,6 +47,7 @@ public sealed partial class AddTreatmentWindow : Window
         AppWindow.SetPresenter(frame);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(Bar);
+        Captions.Follow(this, Root);
         Root.IgnoreHeldEnter();
 
         foreach (var kind in kinds) AddAmount(kind);

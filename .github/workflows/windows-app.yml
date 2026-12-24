@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # ONLY for the branch windows-app, until it is merged: then this file goes, with the line in checks.yml that leaves the
 # branch out. The branch also changes contracts/, for which checks.yml would start the Android and Mac jobs at every push,
-# and the one Mac runner is needed for releases. The job is checks.yml's `windows`, step for step.
+# and the one Mac runner is needed for releases. The jobs are checks.yml's `windows` and `website`, step for step, and the
+# website once more as it will be on the day Windows is out.
 name: Windows (branch)
 on:
   push:
@@ -42,3 +43,28 @@ jobs:
         run: |
           dotnet build src/Sukrara -c Release -p:Platform=x64
           dotnet build src/Sukrara -c Release -p:Platform=ARM64
+
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # as it is until the first release (offline) and from that day on, over made-up releases (website/src/lib/releases.ts)
+        release: [offline, example]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: website/.node-version
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Build and check
+        working-directory: website
+        env:
+          SUKRARA_RELEASE: ${{ matrix.release }}
+        run: |
+          npm ci
+          npm run build
+          npm run check
+          npm test

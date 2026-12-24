@@ -5,11 +5,13 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ScrollViewer>
-    <StackPanel MaxWidth="640" Padding="36,24" Spacing="16">
-      <TextBlock x:Name="Heading" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
-                 AutomationProperties.HeadingLevel="Level1" />
-      <TextBlock x:Name="Intro" Style="{StaticResource KitValue}" TextWrapping="Wrap" />
-      <StackPanel x:Name="Sections" Spacing="28" Margin="0,8,0,0" />
-    </StackPanel>
+    <Grid>
+      <StackPanel MaxWidth="640" Padding="36,24" Spacing="16">
+        <TextBlock x:Name="Heading" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"
+                   AutomationProperties.HeadingLevel="Level1" />
+        <TextBlock x:Name="Intro" Style="{StaticResource KitValue}" TextWrapping="Wrap" />
+        <StackPanel x:Name="Sections" Spacing="28" Margin="0,8,0,0" />
+      </StackPanel>
+    </Grid>
   </ScrollViewer>
 </Page>

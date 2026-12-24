@@ -116,7 +116,9 @@ updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back
 - `tools/release/appcast.py`: `notes()` and `inline()` take the tag and the app's folder as arguments (today's as defaults), and
   join paths with `/` on every computer. Until then the script sets the two constants while it calls them.
 - `contracts/apps/apps.json`: the entry `windows` (`APP` in the script, word for word), and then `release.py`: its steps, `build` and `sign`.
-- The website: a page `/windows/` with a part `#back`, and the feed. The app opens all three.
+- The website: written on the branch `windows-app` (`/windows/` with its part `#back`, and the empty feed: the app opens all three). It says
+  *Coming to Windows* until a release has an installer, and then changes by itself; what the app reads is switched on in
+  `website/src/lib/windows.ts` as each source works.
 
 ## The words for the download page
 
@@ -145,7 +147,7 @@ updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back
 >
 > Ese aviso está por algo. Sáltatelo solo con un archivo descargado de esta página, y solo después de compararlo: abre PowerShell
 > en tu carpeta Descargas, escribe `Get-FileHash .\Sukrara-…-Setup.exe` y compara todo lo que responde con la suma de comprobación
-> de aquí. Si cambia un solo carácter, borra el archivo. Las actualizaciones siguientes las comprueba la propia Sukrara.
+> de aquí. Si cambia un solo carácter, elimina el archivo. Las actualizaciones siguientes las comprueba la propia Sukrara.
 >
 > **Volver a la versión anterior** (`#back`). Si una actualización no se abre, pulsa *Volver a la anterior* en el aviso, o instala
 > desde aquí la versión anterior. Puede que no entienda lo que guardó la nueva: algunos ajustes pueden volver a su valor inicial, la

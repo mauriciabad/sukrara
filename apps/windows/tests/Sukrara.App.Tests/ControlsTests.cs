@@ -31,6 +31,30 @@ public class ControlsTests
     [Fact]
     public void WarningsAreNotices() => Assert.Empty(Views.Uses("new InfoBar|<InfoBar"));
 
+    /// <summary>A page that scrolls and has a widest size stands in a <c>Grid</c>: right in a <c>ScrollViewer</c>, WinUI puts
+    /// one with less in it than that off its middle, and cuts it in a narrow window.</summary>
+    [Fact]
+    public void WhatScrollsStaysInTheMiddle()
+    {
+        var off = Scratch.Sources("Sukrara").Where(v => v.File.EndsWith(".xaml", StringComparison.Ordinal))
+            .SelectMany(v => XDocument.Parse(v.Text).Descendants()
+                .Where(e => e.Parent?.Name.LocalName == "ScrollViewer" && e.Attribute("MaxWidth") != null)
+                .Select(e => $"{v.File}: {e.Name.LocalName}"));
+        Assert.Equal([], off);
+    }
+
+    // MARK: every window's own buttons
+
+    /// <summary>A window whose content reaches its top keeps Windows' buttons in its theme: else they are light ones, nearly
+    /// invisible on a light window or a dark one.</summary>
+    [Fact]
+    public void EveryWindowsButtonsFollowItsTheme()
+    {
+        var own = Scratch.Sources("Sukrara").Where(v => v.Text.Contains("ExtendsContentIntoTitleBar = true")).ToList();
+        Assert.True(own.Count >= 3);
+        Assert.Equal([], own.Where(v => !v.Text.Contains("Captions.Follow(this")).Select(v => v.File));
+    }
+
     // MARK: names and refusals
 
     /// <summary>A button of pictures or of several parts has no words of its own: Narrator says "button".</summary>

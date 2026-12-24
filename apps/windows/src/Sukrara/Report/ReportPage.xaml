@@ -36,24 +36,26 @@
     </Style>
   </Page.Resources>
   <ScrollViewer>
-    <StackPanel MaxWidth="640" Padding="36,24" Spacing="16">
-      <TextBlock Text="{l:T Key='Glucose report'}" Style="{StaticResource TitleTextBlockStyle}"
-                 AutomationProperties.HeadingLevel="Level1" />
-      <SelectorBar x:Name="Periods" SelectionChanged="PeriodChosen" Margin="-12,0"
-                   AutomationProperties.Name="{l:T Key='Period'}" />
-      <!-- the report: as wide as the page needs, and as high as one with every number, so choosing a period moves nothing -->
-      <StackPanel x:Name="Numbers" Spacing="16" MinHeight="420">
-        <StackPanel.OpacityTransition>
-          <ScalarTransition Duration="0:0:0.15" />
-        </StackPanel.OpacityTransition>
+    <Grid>
+      <StackPanel MaxWidth="640" Padding="36,24" Spacing="16">
+        <TextBlock Text="{l:T Key='Glucose report'}" Style="{StaticResource TitleTextBlockStyle}"
+                   AutomationProperties.HeadingLevel="Level1" />
+        <SelectorBar x:Name="Periods" SelectionChanged="PeriodChosen" Margin="-12,0"
+                     AutomationProperties.Name="{l:T Key='Period'}" />
+        <!-- the report: as wide as the page needs, and as high as one with every number, so choosing a period moves nothing -->
+        <StackPanel x:Name="Numbers" Spacing="16" MinHeight="420">
+          <StackPanel.OpacityTransition>
+            <ScalarTransition Duration="0:0:0.15" />
+          </StackPanel.OpacityTransition>
+        </StackPanel>
+        <StackPanel Spacing="8" HorizontalAlignment="Left">
+          <ContentPresenter x:Name="ExportPlace" HorizontalAlignment="Left" />
+          <TextBlock x:Name="Saved" Style="{StaticResource KitDetail}" Visibility="Collapsed"
+                     AutomationProperties.LiveSetting="Polite" />
+          <TextBlock x:Name="NotSaved" Style="{StaticResource KitWrong}" Visibility="Collapsed"
+                     AutomationProperties.LiveSetting="Assertive" />
+        </StackPanel>
       </StackPanel>
-      <StackPanel Spacing="8" HorizontalAlignment="Left">
-        <ContentPresenter x:Name="ExportPlace" HorizontalAlignment="Left" />
-        <TextBlock x:Name="Saved" Style="{StaticResource KitDetail}" Visibility="Collapsed"
-                   AutomationProperties.LiveSetting="Polite" />
-        <TextBlock x:Name="NotSaved" Style="{StaticResource KitWrong}" Visibility="Collapsed"
-                   AutomationProperties.LiveSetting="Assertive" />
-      </StackPanel>
-    </StackPanel>
+    </Grid>
   </ScrollViewer>
 </Page>

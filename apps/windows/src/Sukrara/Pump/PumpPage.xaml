@@ -9,56 +9,58 @@
     <KeyboardAccelerator Key="Z" Modifiers="Control" Invoked="UndoPressed" />
   </Page.KeyboardAccelerators>
   <ScrollViewer x:Name="Scroll" IsTabStop="True" UseSystemFocusVisuals="False">
-    <StackPanel MaxWidth="640" Padding="36,24" Spacing="24" KeyboardAcceleratorPlacementMode="Hidden">
-      <TextBlock Text="{l:T Key='Insulin pump'}" Style="{StaticResource TitleTextBlockStyle}"
-                 AutomationProperties.HeadingLevel="Level1" />
-      <StackPanel x:Name="Status" Spacing="4" />
+    <Grid>
+      <StackPanel MaxWidth="640" Padding="36,24" Spacing="24" KeyboardAcceleratorPlacementMode="Hidden">
+        <TextBlock Text="{l:T Key='Insulin pump'}" Style="{StaticResource TitleTextBlockStyle}"
+                   AutomationProperties.HeadingLevel="Level1" />
+        <StackPanel x:Name="Status" Spacing="4" />
 
-      <StackPanel Spacing="8">
-        <TextBlock Text="{l:T Key='Infusion set'}" Style="{StaticResource KitStrong}"
-                   AutomationProperties.HeadingLevel="Level2" />
-        <ContentPresenter x:Name="Worn" HorizontalContentAlignment="Stretch" />
-        <!-- why this PC can't log a change, in place of the buttons -->
-        <TextBlock x:Name="WhyNot" Style="{StaticResource KitDetail}" TextWrapping="Wrap" Visibility="Collapsed" />
-        <StackPanel x:Name="LogChange" Spacing="8">
-          <Button x:Name="ChangedNow" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch"
-                  Click="ChangedNowPressed" AutomationProperties.Name="{l:T Key='Changed now'}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <FontIcon Glyph="&#xE73E;" FontSize="14" />
-              <TextBlock Text="{l:T Key='Changed now'}" />
-            </StackPanel>
-          </Button>
-          <l:WrapRow>
-            <Button Content="{l:T Key='30 min ago'}" Click="HalfAnHourPressed" />
-            <Button Content="{l:T Key='1 h ago'}" Click="AnHourPressed" />
-            <Button x:Name="PickATime" Content="{l:T Key='Pick a time…'}" Click="PickATimePressed" />
-          </l:WrapRow>
+        <StackPanel Spacing="8">
+          <TextBlock Text="{l:T Key='Infusion set'}" Style="{StaticResource KitStrong}"
+                     AutomationProperties.HeadingLevel="Level2" />
+          <ContentPresenter x:Name="Worn" HorizontalContentAlignment="Stretch" />
+          <!-- why this PC can't log a change, in place of the buttons -->
+          <TextBlock x:Name="WhyNot" Style="{StaticResource KitDetail}" TextWrapping="Wrap" Visibility="Collapsed" />
+          <StackPanel x:Name="LogChange" Spacing="8">
+            <Button x:Name="ChangedNow" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch"
+                    Click="ChangedNowPressed" AutomationProperties.Name="{l:T Key='Changed now'}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon Glyph="&#xE73E;" FontSize="14" />
+                <TextBlock Text="{l:T Key='Changed now'}" />
+              </StackPanel>
+            </Button>
+            <l:WrapRow>
+              <Button Content="{l:T Key='30 min ago'}" Click="HalfAnHourPressed" />
+              <Button Content="{l:T Key='1 h ago'}" Click="AnHourPressed" />
+              <Button x:Name="PickATime" Content="{l:T Key='Pick a time…'}" Click="PickATimePressed" />
+            </l:WrapRow>
+          </StackPanel>
+          <!-- what was just logged, for a moment: take it back, or give it another set -->
+          <Border x:Name="Logged" Style="{StaticResource KitRow}" Visibility="Collapsed">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <FontIcon Glyph="&#xEC61;" Style="{StaticResource KitGlyph}"
+                        Foreground="{ThemeResource SystemFillColorSuccessBrush}" VerticalAlignment="Center"
+                        AutomationProperties.AccessibilityView="Raw" />
+              <TextBlock x:Name="LoggedWords" Grid.Column="1" Style="{StaticResource KitTitle}" TextWrapping="Wrap"
+                         VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+              <l:ActRow x:Name="LoggedActs" Grid.Column="2" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+          <TextBlock x:Name="Refused" Style="{StaticResource KitWrong}" TextWrapping="Wrap" Visibility="Collapsed"
+                     AutomationProperties.LiveSetting="Assertive" />
         </StackPanel>
-        <!-- what was just logged, for a moment: take it back, or give it another set -->
-        <Border x:Name="Logged" Style="{StaticResource KitRow}" Visibility="Collapsed">
-          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-            <FontIcon Glyph="&#xEC61;" Style="{StaticResource KitGlyph}"
-                      Foreground="{ThemeResource SystemFillColorSuccessBrush}" VerticalAlignment="Center"
-                      AutomationProperties.AccessibilityView="Raw" />
-            <TextBlock x:Name="LoggedWords" Grid.Column="1" Style="{StaticResource KitTitle}" TextWrapping="Wrap"
-                       VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
-            <l:ActRow x:Name="LoggedActs" Grid.Column="2" VerticalAlignment="Center" />
-          </Grid>
-        </Border>
-        <TextBlock x:Name="Refused" Style="{StaticResource KitWrong}" TextWrapping="Wrap" Visibility="Collapsed"
-                   AutomationProperties.LiveSetting="Assertive" />
-      </StackPanel>
 
-      <StackPanel x:Name="PartsGroup" Spacing="8">
-        <TextBlock Text="{l:T Key='Parts'}" Style="{StaticResource KitStrong}"
-                   AutomationProperties.HeadingLevel="Level2" />
-        <StackPanel x:Name="Parts" Spacing="4" />
-      </StackPanel>
+        <StackPanel x:Name="PartsGroup" Spacing="8">
+          <TextBlock Text="{l:T Key='Parts'}" Style="{StaticResource KitStrong}"
+                     AutomationProperties.HeadingLevel="Level2" />
+          <StackPanel x:Name="Parts" Spacing="4" />
+        </StackPanel>
 
-      <l:WrapRow>
-        <Button Content="{l:T Key='Infusion set settings…'}" Click="SetSettingsPressed" />
-        <Button Content="{l:T Key='Insulin pump settings…'}" Click="PumpSettingsPressed" />
-      </l:WrapRow>
-    </StackPanel>
+        <l:WrapRow>
+          <Button Content="{l:T Key='Infusion set settings…'}" Click="SetSettingsPressed" />
+          <Button Content="{l:T Key='Insulin pump settings…'}" Click="PumpSettingsPressed" />
+        </l:WrapRow>
+      </StackPanel>
+    </Grid>
   </ScrollViewer>
 </Page>

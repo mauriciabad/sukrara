@@ -19,7 +19,9 @@
                       TextChanged="SearchTyped" QuerySubmitted="SearchSent" />
     </Grid>
     <ScrollViewer x:Name="Scroll" Grid.Row="1" IsTabStop="True" UseSystemFocusVisuals="False">
-      <Border x:Name="Place" MaxWidth="1000" Padding="24,4,24,32" />
+      <Grid>
+        <Border x:Name="Place" MaxWidth="1000" Padding="24,4,24,32" />
+      </Grid>
     </ScrollViewer>
   </Grid>
 </Page>
