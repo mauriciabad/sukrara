@@ -786,7 +786,7 @@ source lives in its own store (`source`), so a damaged setup file never asks for
   for an install that finished setup before the step existed (a later step answered), passed: the banner asks there
   instead. Open, it is on Settings' *Finish setup* row like every optional step (home's updates banner is its other
   way in).
-- **Root** (optional, both builds: `SetupStep.Root`; docs/36
+- **Root** (optional, both builds, from Android 14 on: `SetupStep.Root`; docs/36
   §11): an open lock in a tonal circle, *Root* · *Is this phone rooted? With root, your glucose can show as text in the status
   bar while the notification keeps the graph.*, **Yes, it's rooted** (asks for root at once: the root manager's
   prompt), *It isn't rooted* (final) and *Later*. Signs of root (LSPosed, a `su` file, the module) answer the question:
@@ -4773,7 +4773,7 @@ there is greyed with the Android it needs (`NeedsAndroid`), never hidden:
 
 | Needs | Before it |
 |---|---|
-| 14: Health Connect, all that root does (Settings › Advanced › Root, Lock screen's widget, the status bar's text) | greyed, *Needs Android 14 or newer*, and nothing asks for root. The module takes the glucose only from Sukrara, and before 14 a broadcast can't say who sent it |
+| 14: Health Connect, all that root does (Settings › Advanced › Root, Lock screen's widget, the status bar's text) | greyed, *Needs Android 14 or newer*, and nothing asks for root: setup has no *Root* step there. The module takes the glucose only from Sukrara, and before 14 a broadcast can't say who sent it |
 | 14: swiping an ongoing notification | the glucose notification stays, an alert on it is answered with its buttons or a tap, and its warm-up countdown is turned off in Settings › Sensor end; the sensor countdowns with a notification of their own aren't *ongoing* there, so a swipe takes them as everywhere. *Clear all* takes them too, which it doesn't from 14 on, and counts as the swipe: the countdown stays away for that sensor, and after a warm-up *Sensor ready* doesn't come, until *Show countdown* on home brings it back. *An answer is a tap or a swipe…* (Settings › Alerts) and *Swipe a countdown away…* (Settings › Sensor end) name only what can be swiped (`SwipeTexts`) |
 | 15: a vibration of its own per notification channel | the same rhythm, without its strengths. When Sukrara sounds an alert itself, its full vibration |
 | 15: *Vibrate only when unlocked* | *Sound while the phone is unlocked* isn't on the checklist: there is nothing to test |

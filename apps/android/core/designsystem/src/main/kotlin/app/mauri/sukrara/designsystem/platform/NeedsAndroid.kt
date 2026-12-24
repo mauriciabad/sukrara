@@ -19,9 +19,12 @@ object NeedsAndroid {
     ): Greyed? = if (Build.VERSION.SDK_INT >= sdk) null else Greyed(stringResource(R.string.ds_needs_android, name))
 
     /**
-     * What root does for Sukrara: its part in System UI takes the glucose only from Sukrara, and before Android 14 a broadcast can't
-     * say who sent it (`SystemUiHook`).
+     * Whether root can do anything for Sukrara: its part in System UI takes the glucose only from Sukrara, and before Android 14 a
+     * broadcast can't say who sent it (`SystemUiHook`). Before it nothing asks for root. (The version is 0 in a test without Android.)
      */
+    val rootWorks: Boolean get() = Build.VERSION.SDK_INT !in 1 until Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+
+    /** Why what uses root can't be used here, null = it can ([rootWorks]). */
     @Composable
     fun root(): Greyed? = greyed(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, "14")
 }

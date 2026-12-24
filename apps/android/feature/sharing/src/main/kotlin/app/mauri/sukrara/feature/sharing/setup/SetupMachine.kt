@@ -157,6 +157,8 @@ data class SetupFacts(
     val pens: Boolean? = null,
     /** Sukrara has root (the root step is then done by itself). */
     val root: Boolean = false,
+    /** Root can do something for Sukrara on this Android (from 14 on); false: no root step, there is nothing to ask. */
+    val rootWorks: Boolean = true,
     /** She uses an insulin pump (`source.pump`); null = this build doesn't ask (no step). */
     val pump: Boolean? = null,
     /** Which one; null = none, or not answered. */
@@ -259,6 +261,7 @@ object SetupMachine {
                 }
             }.filter {
                 (it != SetupStep.Updates || facts.updates != null) &&
+                    (it != SetupStep.Root || facts.rootWorks) &&
                     (it != SetupStep.Pens || facts.pens != null) &&
                     (it != SetupStep.Pump || facts.pump != null) &&
                     (it != SetupStep.Sets || facts.pump == true) &&
