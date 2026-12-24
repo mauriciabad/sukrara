@@ -9,7 +9,11 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.view.KeyEvent
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.graph.CoverOptions
 import app.mauri.sukrara.graph.CoverShape
+import app.mauri.sukrara.graph.GraphConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -134,7 +138,13 @@ interface CoverPainter {
 
 /** Equal requests draw the same pictures. */
 data class CoverRequest(
+    /** Only what a card draws of it, as the widgets' `DrawKey` cuts it: a heartbeat isn't a new picture. */
     val glucose: GlucoseState,
+    val treatments: List<Treatment>,
+    val pump: PumpState,
+    val config: GraphConfig,
+    val options: CoverOptions,
+    /** Null = Sukrara's own card. */
     val song: Song?,
     val faces: Faces,
     val shape: CoverShape,

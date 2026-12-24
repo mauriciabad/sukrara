@@ -615,6 +615,22 @@ A way some people unlock their Android phone so apps can change the system. Neve
 is *Use root* · *Usar root*; an option without it says *Needs root* · *Necesita root*.
 _Avoid_: superuser · superusuario
 
+**Android Auto** · Android Auto:
+The phone's own screen in the car. Sukrara's page for it has the same name. What the car draws by itself, as the screen
+*behind the wheel* · *detrás del volante*, isn't Android Auto.
+
+**Cover** · Portada:
+A song's picture, where Android Auto shows the glucose.
+_Avoid_: artwork, album art, thumbnail · carátula, miniatura
+
+**Sukrara's card** · Tarjeta de Sukrara:
+What Sukrara shows in Android Auto when no music app is open.
+_Avoid_: player · reproductor
+
+**Music app** · App de música:
+Whatever plays in the car: music, a podcast, the radio.
+_Avoid_: player, media app · reproductor
+
 **Menu bar** · Barra de menús, **Panel** · Panel:
 The Mac's bar with the glucose in it, and the window that opens from it. A page of settings isn't a panel: it has a name,
 *Settings › Alerts*.
