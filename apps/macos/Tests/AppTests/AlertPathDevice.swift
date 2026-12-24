@@ -60,10 +60,12 @@ final class AlertPathDevice: ScenarioDevice {
     private var sensorEnd: SensorEndNow?
     private var reading: Reading?
     private var pumpSet: PumpSetNow?
+    private var pumpAlarms: PumpAlarmsNow?
     private var started = false
 
     // what the person knows, whatever the app says of it
-    /// The newest glucose this device was given, by when it came (not an old one from the wearer's history), and its time.
+    /// The newest glucose this device was given, in a reading or with an alert of the wearer's, and the time of the newest reading
+    /// (an older one that comes late, or from the wearer's history, is not the newest).
     private var glucose: Int?
     private var glucoseAt = Date.distantPast
     private var alertsHeard: Set<String> = []
@@ -113,10 +115,7 @@ final class AlertPathDevice: ScenarioDevice {
         switch input {
         case .reading(let r):
             if !started { start() }
-            if r.t >= glucoseAt || now.timeIntervalSince(r.t) <= AlertEngine.freshness {
-                (glucose, glucoseAt) = (r.mgdl, r.t)
-            }
-            if r.t >= reading?.t ?? .distantPast || r.t >= now - 900 { reading = r }
+            if r.t >= glucoseAt { (glucose, glucoseAt, reading) = (r.mgdl, r.t, r) }
             alerts.reading(r)
         case .treatments(let list):
             treatments = list
@@ -132,7 +131,7 @@ final class AlertPathDevice: ScenarioDevice {
             if started {
                 alerts.resetMonitoring()
                 alerts.treatments(treatments)
-                reading = nil
+                (glucose, glucoseAt, reading) = (nil, .distantPast, nil)
             }
             start()
         case .settings(let s):
@@ -168,11 +167,11 @@ final class AlertPathDevice: ScenarioDevice {
                 case .clear, .answered: nil
                 }
             // the wearer's newest, which may come before the reading itself (sent again escalated it is an older one)
-            if let decided, alertsHeard.insert(decided.id).inserted, let r = decided.reading {
-                (glucose, glucoseAt) = (Int(r.mgdl), r.at)
-            }
+            if let decided, alertsHeard.insert(decided.id).inserted, let r = decided.reading { glucose = Int(r.mgdl) }
             alerts.wearerAlert(try payload(event, now: now))
-        case .pumpAlarms(let alarms): alerts.pumpAlarms(alarms)
+        case .pumpAlarms(let alarms):
+            pumpAlarms = alarms
+            alerts.pumpAlarms(alarms)
         case .pumpSet(let set):
             pumpSet = set
             alerts.setPumpSet(set)
@@ -203,8 +202,8 @@ final class AlertPathDevice: ScenarioDevice {
     }
 
     /// The app ends and opens again. It gives the alerts what it has in the order it does (`AppModel`): the source that is read,
-    /// the log, the pump, the sensor, the last reading (a follow's is the stored one, a source's own answers with it), and what
-    /// is said of the sensor's end.
+    /// the log, the pump, the sensor, the last reading (a follow's is the stored one, a source's own answers with it), what
+    /// is said of the sensor's end, and the wearer's pump event.
     private func restart() {
         alerts.stop()
         post.opening = true
@@ -221,6 +220,7 @@ final class AlertPathDevice: ScenarioDevice {
         if let sensor { alerts.sensor(sensor) }
         if let reading { alerts.reading(reading, answered: role == .wearer) }
         alerts.sensorEnd(sensorEnd)
+        if let pumpAlarms { alerts.pumpAlarms(pumpAlarms) }
     }
 
     func nextCheck(after now: Date) -> Date? { wake.at }
@@ -328,8 +328,10 @@ final class AlertPathDevice: ScenarioDevice {
             }
             if dismissed { wrong.append("\(f.kind.rawValue) was swiped away and is on screen") }
             // SPEC §1 "Showing an alert": the value now, 10 s after a ring at the latest
-            let late = post.rangAt[group].map { (0..<AlertLiveValue.afterRing).contains(monotonic - $0) } ?? false
-            guard let glucose, !late, group != .noData || role != .mirroring else { continue }
+            let rang = post.rangAt[group].map { monotonic - $0 }
+            let late = rang.map { (0..<AlertLiveValue.afterRing).contains($0) } ?? false
+            // no data keeps the last value from when it rang (a mirroring device's own isn't run)
+            guard let glucose, group == .noData ? rang == 0 && role != .mirroring : !late else { continue }
             let value =
                 GlucoseRange.isLo(glucose) ? "LO" : GlucoseRange.isHi(glucose) ? "HI" : "\(glucose) mg/dL"
             let named = group == .noData ? content.body.contains("· \(value)") : content.body.hasPrefix(value)

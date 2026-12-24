@@ -230,8 +230,11 @@ import UserNotifications
                 } else {
                     c.reading(Reading(t: clock.now, mgdl: 200))
                 }
-                let offered = notifier.posts.compactMap { if case .post(.high, _, true, let c) = $0 { c } else { nil } }
-                #expect(offered.last == category, "\(mirroring), \(offered)")
+                guard case .post(.high, _, true, let given)? = notifier.posts.last else {
+                    Issue.record("no high: \(notifier.calls)")
+                    return
+                }
+                #expect(given == category, "mirroring \(mirroring)")
                 clock.advance(by: 2 * 3600)
             }
         }
