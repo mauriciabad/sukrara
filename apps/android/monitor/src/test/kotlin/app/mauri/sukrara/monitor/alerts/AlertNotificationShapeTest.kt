@@ -15,7 +15,6 @@ import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.Side
-import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.monitor.AlertActionReceiver
@@ -33,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * The alert notification as Android gets it (#82), beside the channel / category rules of

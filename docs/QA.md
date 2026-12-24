@@ -419,6 +419,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] The unlock is heard (a phone or emulator with a PIN; Android 13 and 16): lock, unlock, and `logcat -d | grep 'Exported Denial'` names
       no `app.mauri.sukrara`. A *Low* that rang on the locked phone leaves the Garmin watch a few seconds after the unlock; locked again,
       only its next ring brings it back. *Add treatment* from the lock screen loses its countdown when a fingerprint unlocks the phone.
+      With screen lock *None*, 7 to 9 am on the day before the sensor's end and no unlock since 5 am: a *Very low* that lights the screen sounds to
+      its end, and the sensor's reminder comes at the next unlock without an alert.
 - [ ] The oldest Android (#371; an emulator with Android 13, then a phone): install and start; setup with the MiniMed fake as the
       source; the value in the status bar as the notification's icon (a Xiaomi may show Sukrara's logo there) and the card
       in the shade; each home screen widget; *Very low* (`SYNTHETIC --ei cycle 135`) with the screen off opens the alarm's page and

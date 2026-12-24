@@ -6,7 +6,6 @@ package app.mauri.sukrara.feature.treatments
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
-import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.designsystem.form.Moment
@@ -15,6 +14,7 @@ import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * What the lock-screen countdown closed on (#100): the form as typed and when the entries happen, kept so a slow hand

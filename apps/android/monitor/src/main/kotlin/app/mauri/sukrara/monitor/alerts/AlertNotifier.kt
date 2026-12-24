@@ -20,7 +20,6 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.MuteLine
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
-import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.model.AlarmUp
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseRange
@@ -50,6 +49,7 @@ import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * The alert notifications ([AlertPresenter]): one slot per [AlertGroup] (level, rate, no data), all in the `alerts`

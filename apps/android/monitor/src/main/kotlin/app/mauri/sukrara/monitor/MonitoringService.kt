@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.PumpCard
 import app.mauri.sukrara.graph.stats.toPoint
+import app.mauri.sukrara.monitor.alerts.PhoneLock
 import app.mauri.sukrara.monitor.notify.CardFrame
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.LiveNotificationContent
@@ -329,7 +330,7 @@ class MonitoringService : Service() {
     /** The unlock's broadcast can come while Android still says that the phone is locked: looked at once more. */
     private fun settled(m: MonitorModule) {
         scope.launch {
-            delay(UNLOCK_SETTLE_MS)
+            delay(PhoneLock.UNLOCK_SETTLE_MS)
             m.notification.unlocked()
         }
     }
@@ -356,9 +357,6 @@ class MonitoringService : Service() {
 
         /** After a foreground start, the glucose notification is posted once more. */
         private const val START_SETTLE_MS = 2_000L
-
-        /** An unlock is over by then. */
-        private const val UNLOCK_SETTLE_MS = 1_500L
 
         /** Whether the service runs in this process (false after the process died). */
         @Volatile

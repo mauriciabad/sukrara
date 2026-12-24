@@ -1643,6 +1643,12 @@ class AlertRuntime(
         }
     }
 
+    /**
+     * Whether an alert is up on this phone: its sound may still play, or its repeat be near. A ring on its way has the turn until it
+     * has sounded, and this waits for it: its page can light the screen before anything says that it is up.
+     */
+    suspend fun alertUp(): Boolean = mutex.withLock { firing.isNotEmpty() }
+
     private fun whoFor(m: AlertMachine) = who.takeIf { m.role != AlertRole.WEARER }
 
     private fun relaxedMin(m: AlertMachine, group: AlertGroup, now: Long) =

@@ -10,9 +10,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /**
  * Whether the phone is locked, for the wrist (#248, contracts/alerts/SPEC.md §1 "On the wrist"): the watches say an
@@ -38,6 +40,12 @@ class PhoneLock(
                         intent: Intent,
                     ) {
                         read()
+                        if (intent.action == Intent.ACTION_USER_PRESENT) {
+                            launch {
+                                delay(UNLOCK_SETTLE_MS)
+                                read()
+                            }
+                        }
                     }
                 }
             val filter =
@@ -53,6 +61,9 @@ class PhoneLock(
         }.distinctUntilChanged()
 
     companion object {
+        /** The unlock's message can come while Android still says *locked*; after this long (ms) it is over, and looked at once more. */
+        const val UNLOCK_SETTLE_MS = 1_500L
+
         /** The rule (JVM-tested): locked unless the screen is on and no lock screen is up. */
         fun locked(
             interactive: Boolean,

@@ -322,10 +322,11 @@ class AndroidAlertReadinessTest {
      * phone (Robolectric gives it to any).
      */
     @Test fun anAlertTurnedOffFromItsNotificationIsHeard() {
+        val fromTheManifest = shadowOf(app).registeredReceivers.toSet()
         val screen = scope.launch { readiness().readiness.collect {} }
         scope.testScheduler.advanceUntilIdle()
         val changed = NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED
-        val receiver = shadowOf(app).registeredReceivers.single { it.intentFilter.hasAction(changed) }
+        val receiver = (shadowOf(app).registeredReceivers - fromTheManifest).single { it.intentFilter.hasAction(changed) }
         assertTrue(receiver.flags and Context.RECEIVER_EXPORTED != 0)
         screen.cancel()
     }

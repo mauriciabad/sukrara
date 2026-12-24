@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.treatments
 
 import android.app.Application
+import android.app.Notification
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsFocused
@@ -237,6 +238,15 @@ class QuickTreatmentTest {
         // any other way in answers nothing
         Robolectric.buildActivity(QuickTreatmentActivity::class.java, QuickTreatmentIntents.open(app, QuickSource.Widget)).setup()
         assertEquals(listOf("very_low"), app.answers)
+    }
+
+    @Test fun aKeptTreatmentsNoticeHasSukrarasDrop() {
+        val posted = mutableListOf<Notification>()
+        val ports = DraftNotificationPorts("drafts", "info", post = { posted += it().build() }, cancel = { })
+        AndroidDraftNotice(app, ports).show("4.5u")
+        val n = posted.single()
+        val drop = app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara
+        assertEquals("also on the lock screen", listOf(drop, drop), listOf(n, n.publicVersion).map { it.smallIcon.resId })
     }
 
     @Test fun opensTheAppInsteadWhenThisPhoneCannotAdd() {

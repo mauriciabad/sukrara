@@ -9,13 +9,13 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.model.KindOrder
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.pen.engine.Ledger
 import app.mauri.sukrara.pen.engine.PenEntry
 import app.mauri.sukrara.pen.engine.Question
 import kotlinx.coroutines.launch
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Where the pen notifications go (`AppGraph` wires the `:monitor` channels and Sukrara's info group). */
 class PenNotificationPorts(

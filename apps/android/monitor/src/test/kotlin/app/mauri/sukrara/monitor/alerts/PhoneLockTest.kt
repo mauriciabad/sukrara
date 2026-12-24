@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -48,6 +49,24 @@ class PhoneLockTest {
             app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
             shadowOf(app.mainLooper).idle()
             runCurrent()
+            assertEquals(listOf(true, false), seen)
+        }
+
+    /** The message can come while Android still says that the phone is locked. */
+    @Test
+    fun anUnlockThatAndroidSaysLateIsHeard() =
+        runTest {
+            val app: Application = ApplicationProvider.getApplicationContext()
+            val keyguard = shadowOf(app.getSystemService(KeyguardManager::class.java))
+            keyguard.setKeyguardLocked(true)
+            val seen = mutableListOf<Boolean>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { PhoneLock(app).locked.collect { seen += it } }
+            app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
+            shadowOf(app.mainLooper).idle()
+            runCurrent()
+            assertEquals(listOf(true), seen)
+            keyguard.setKeyguardLocked(false)
+            advanceTimeBy(PhoneLock.UNLOCK_SETTLE_MS + 1)
             assertEquals(listOf(true, false), seen)
         }
 }
