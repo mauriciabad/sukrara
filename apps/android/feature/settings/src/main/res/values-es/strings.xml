@@ -1888,7 +1888,9 @@
     <string name="st_car_access_off">Desactivado</string>
     <string name="st_car_access_refused">Desactivado. Toca para permitirlo: Android lo deniega la primera vez, porque Sukrara se instaló desde un archivo. Toca Cerrar y vuelve</string>
     <string name="st_car_access_refused_13">Desactivado. Toca para permitirlo: Android lo deniega la primera vez, porque Sukrara se instaló desde un archivo. Toca Aceptar y vuelve</string>
-    <string name="st_car_access_blocked">Bloqueado. Toca para abrir Información de la aplicación, luego ⋮ › Permitir ajustes restringidos, y vuelve</string>
+    <string name="st_car_access_maybe_refused">Desactivado. Toca para abrir Información de la aplicación: si Android lo ha denegado, ahí está ⋮ › Permitir ajustes restringidos. Al volver, se abre otra vez la página de Android</string>
+    <string name="st_car_access_minimed">Tu glucosa de MiniMed Mobile también lo necesita</string>
+    <string name="st_car_access_omnipod5">Los datos de tu bomba, de Omnipod 5, también lo necesitan</string>
     <!-- the question before Android's page; the second one only for an app installed from a file -->
     <string name="st_car_ask">Android solo deja que Sukrara vea qué suena con este acceso, y te avisará de que Sukrara puede leer todas tus notificaciones y contestar llamadas. Para la música no hace ninguna de las dos cosas: solo ve la canción, su portada y sus botones, con el coche conectado. Nada de eso se guarda ni se envía por internet.</string>
     <!-- %1$s = the access's own name in Android's list -->

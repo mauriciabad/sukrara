@@ -27,10 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.flow.FlowPlace
+import app.mauri.sukrara.core.model.minimed.AccessReader
 import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.PumpSystem
@@ -132,6 +134,8 @@ internal fun SourceScreen(
     // MiniMed's notification access, on while another source is in use (Also saved: *Turn off*)
     val miniMedPage by graph.integrations.miniMedSource.page
         .collectAsStateWithLifecycle()
+    // *Glucose in the car* uses that access too; on until it is read, so that the row never flashes by
+    val inCar by remember(graph) { graph.data.settings.flow(CarSettings.On) }.collectAsStateWithLifecycle(true)
     val pageScope = rememberCoroutineScope()
     val untold by graph.untoldLeave.collectAsStateWithLifecycle(null)
     // a live follow found behind the source in use at start: asked here, never left unasked (link.json `behind`)
@@ -172,10 +176,8 @@ internal fun SourceScreen(
                     savedSite
                         ?.takeIf { spec?.kind != SourceKind.Nightscout }
                         ?.ifEmpty { stringResource(SettingsR.string.st_source_saved_ns) },
-                // on while nothing reads an app's notification (another source, CareLink alone, another pump than Omnipod 5)
-                notificationAccess =
-                    miniMedPage.access && n.pump != PumpSystem.Omnipod5 &&
-                        (spec?.kind != SourceKind.MiniMed || spec.person == Person.Theirs || careLinkOnly),
+                // it tells the person to turn it off: never while a source, a pump or the car uses it
+                notificationAccess = AccessReader.idle(miniMedPage.access, AccessReader.of(spec, careLinkOnly, n.pump), inCar),
                 careLink = careLink?.username?.takeIf { it.isNotEmpty() && spec?.kind != SourceKind.MiniMed },
             )
         SourcePageContent(

@@ -62,6 +62,8 @@ data class OnCard(
     val own: Boolean = false,
     /** *Sukrara's card* is wanted, and can't stand: nobody knows whom the media keys would be taken from ([MusicWatch.wakes]). */
     val ownWaits: Boolean = false,
+    /** A card of ours has just ended, and the next one comes within seconds ([CardLife.restsMs]). */
+    val soon: Boolean = false,
 )
 
 /**
@@ -72,12 +74,12 @@ data class OnCard(
  * An old value never looks current: a picture is drawn again at its own next step, and a picture that is due and hasn't come after
  * [PictureAge.GRACE_S] closes the card, whatever the reason ([tooLate]). Whose glucose it is changes: the picture goes before the
  * next one is drawn. A card that isn't in front keeps the last picture that the car opened of it: once the number on that one is struck
- * everywhere else, the card is replaced ([stepBack], docs/58 "A card that was swiped away").
+ * everywhere else, or is another person's, the card is replaced ([stepBack], docs/58 "A card that was swiped away").
  */
 @Suppress("TooManyFunctions")
 internal class CarController(
     private val scope: CoroutineScope,
-    private val session: CardSession,
+    private val life: CardLife,
     private val watch: MusicWatch,
     private val remote: MusicRemote,
     private val painter: CoverPainter,
@@ -104,6 +106,9 @@ internal class CarController(
     private var posted: Play? = null
     private var postedOf: Any? = null
 
+    /** What the music said as that was posted: the same, but for a card that begins [behind]. */
+    private var passed: Play? = null
+
     /** The song whose words are on the card. */
     private var words: Song? = null
 
@@ -122,38 +127,26 @@ internal class CarController(
     /** A picture was asked for and isn't up yet. */
     private var deadline: Job? = null
 
-    /** A cover that was posted, until the car opens it or a later one. */
-    private class Posted(
-        /** When its number is struck ([CoverRequest.oldAt]), s; null = it shows none that will be. */
-        val oldAt: Long?,
-        /** Says in the log that it isn't opened. */
-        val timer: Job,
-    )
-
-    /** The covers posted since the last one the car opened, oldest first. */
-    private val unopened = LinkedHashMap<Uri, Posted>()
+    /** The covers posted since the last one the car opened, oldest first, each with the timer that says in the log that it isn't opened. */
+    private val unopened = LinkedHashMap<Uri, Job>()
     private var saidUnopened = false
 
-    /** The number on the picture that the car opened last is old then ([holds]). */
+    /** The glucose that the car holds may stand there until then, s, wherever the card is ([timeHeld]); null = there is none to time. */
+    private var heldUntil: Long? = null
     private var oldDue: Job? = null
 
-    /** On the way from a card with an old number to a new one. */
-    private enum class Fresh {
-        /** The old one, with the song's own cover: should the car open that, ours can be seen, and stays. */
-        Leaving,
+    /** The card is about to go, with the song's own cover on: should the car open that, or any other, it stays. */
+    private var leaving: Job? = null
 
-        /** No card: Android Auto forgets the old one, with its picture. */
-        Gone,
+    /** Waits until a new card may begin. */
+    private var restDue: Job? = null
 
-        /**
-         * The new one says "paused" at first, whatever the music does: then Android Auto goes on counting the music's own card as the
-         * one that plays, and brings nothing to the front, also not when ours says the truth.
-         */
-        Paused,
-    }
-
-    private var fresh: Fresh? = null
-    private var freshDue: Job? = null
+    /**
+     * The next card begins out of sight: it says "paused" at first, whatever the music does. Then Android Auto goes on counting the
+     * music's own card as the one that plays, and brings nothing to the front, also not when ours says the truth.
+     */
+    private var behind = false
+    private var behindDue: Job? = null
 
     /** Without music: what our session must give back ([MusicWatch.wakes]), asked once for as long as *Sukrara's card* stands. */
     private var way: KeyWay? = null
@@ -163,7 +156,7 @@ internal class CarController(
     val onCard: StateFlow<OnCard> = card.asStateFlow()
 
     init {
-        scope.launch { shelf.opened.collect(::opened) }
+        scope.launch { shelf.held.collect(::opened) }
     }
 
     fun scene(now: CarScene) {
@@ -261,7 +254,7 @@ internal class CarController(
         m: Music?,
     ) {
         if (PictureAge.overdue(shown?.step, nowS())) tooLate()
-        if (fresh == Fresh.Leaving || fresh == Fresh.Gone) return
+        if (leaving != null || rests()) return
         if (!late) stand(m)
         val next = request(s, m)
         if (next == shown) {
@@ -270,11 +263,7 @@ internal class CarController(
             return
         }
         if (next == wanted) return
-        if (shown?.let { it.hasGlucose && next.isOfAnother(it) } == true) {
-            plain()
-            // a number that the car still holds behind another card is no longer this person's
-            if (oldDue?.isActive == true) holds(nowS())
-        }
+        if (shown?.let { it.hasGlucose && next.glucose.isOfAnother(it.glucose) } == true) plain()
         wanted = next
         painting?.cancel()
         painting = scope.launch { painted(next, painter.paint(next)) }
@@ -297,23 +286,51 @@ internal class CarController(
         }
     }
 
+    /** The last card ended a moment ago, and Android Auto may have it still: the next one waits, and nothing is drawn for it yet. */
+    private fun rests(): Boolean {
+        val ms = if (up) 0 else life.restsMs()
+        if (ms == 0L) return false
+        card.value = OnCard(soon = true)
+        if (restDue == null) {
+            restDue =
+                scope.launch {
+                    delay(ms)
+                    restDue = null
+                    look()
+                }
+        }
+        return true
+    }
+
     /** The card is up and says what the music says. */
     private fun stand(m: Music?) {
         val of = m?.session ?: OWN
-        if (!up || of != postedOf) session.open(m?.tap ?: own.tap(), if (m == null) way?.keys else m.keys, remote)
+        if (!up || of != postedOf) life.open(m?.tap ?: own.tap(), if (m == null) way?.keys else m.keys, remote)
+        if (!up && behind) {
+            behindDue =
+                scope.launch {
+                    delay(PAUSED_MS)
+                    behind = false
+                    // said again, as it is now
+                    passed = null
+                    look()
+                }
+        }
         up = true
         val play = m?.play ?: Play.OWN
-        if (of != postedOf || play != posted) post(of, play)
+        if (of != postedOf || play != passed) post(of, play)
+        timeHeld()
     }
 
     private fun post(
         of: Any,
         play: Play,
     ) {
-        val said = if (fresh == Fresh.Paused) play.paused(SystemClock.elapsedRealtime()) else play
-        PlayPosts.after(posted, postedOf, of, said).forEach(session::post)
+        val said = if (behind) play.paused(SystemClock.elapsedRealtime()) else play
+        PlayPosts.after(posted, postedOf, of, said).forEach(life::post)
         posted = said
         postedOf = of
+        passed = play
     }
 
     private fun painted(
@@ -327,17 +344,22 @@ internal class CarController(
             if (up) plain()
             return@guarded
         }
+        if (rests()) {
+            // asked again when the card may begin
+            wanted = null
+            return@guarded
+        }
         val m = music.takeIf { r.song != null }
         late = false
         stand(m)
-        val pictures = CarPictures(shelf.put(covers.address), covers.bitmap, covers.accent)
+        val pictures = CarPictures(shelf.put(covers.address, r), covers.bitmap, covers.accent)
         val song = wordsOf(m)
-        session.post(song, pictures)
+        life.post(song, pictures)
         words = song
         shown = r
         card.value = if (r.hasGlucose) OnCard(m?.app, own = m == null) else OnCard()
         settle(r)
-        watchOpened(pictures.address, r.oldAt)
+        watchOpened(pictures.address)
     }
 
     /** [r] is up: nothing is due until its own next step. */
@@ -355,31 +377,35 @@ internal class CarController(
             }
     }
 
-    /** The glucose off, the song's own cover on, now. */
+    /** The glucose off, the song's own cover on, now. One that the car hasn't opened yet is taken from it too. */
     private fun plain() {
         val song = wordsOf(music.takeIf { postedOf != OWN })
+        shelf.takeGlucose()
         val pictures = plainPictures(song, shelf)
-        session.post(song, pictures)
+        life.post(song, pictures)
         words = song
         shown = null
         stepDue?.cancel()
         card.value = OnCard()
-        watchOpened(pictures.address, oldAt = null)
+        watchOpened(pictures.address)
     }
 
     /** A picture that is due didn't come: the music's own card is better than an old value. */
     private fun tooLate() {
         if (!late) log("card closed: no picture in time")
         late = true
+        // the car hasn't opened the last cover, so another card is in front, and stays there
+        val hidden = unopened.isNotEmpty()
         shut()
+        behind = behind || hidden
         // painted again later, it comes back
         if (painting?.isActive != true) wanted = null
     }
 
     /**
-     * The car holds a number of ours that every other surface strikes through by now, and hasn't opened a newer cover: another card is in
-     * front, and nobody can change the picture there. Ours goes, and the picture with it ([replace]). First it gets the song's own cover,
-     * and goes on as it was: if the car opens that, nothing is replaced.
+     * The car holds a number of ours that every other surface strikes through by now, or another person's, and hasn't opened a newer cover:
+     * another card is in front, and nobody can change the picture there. Ours goes, and the picture with it. First it gets the song's own
+     * cover, and goes on as it was: if the car opens that, nothing is replaced ([opened]).
      */
     private fun stepBack() {
         Log.d(CAR_TAG, "card holds an old number")
@@ -388,46 +414,46 @@ internal class CarController(
         songDue = null
         deadline = null
         wanted = null
-        fresh = Fresh.Leaving
         plain()
-        freshDue = scope.launch { replace() }
+        leaving =
+            scope.launch {
+                delay(CardLife.GOODBYE_MS)
+                leaving = null
+                guarded(::replace)
+            }
     }
 
-    /** The old session ends and a new one begins. */
-    private suspend fun replace() {
-        delay(CardSession.GOODBYE_MS)
-        guarded {
-            log("Sukrara's card in the car begins again, out of sight: it held an old picture")
-            fresh = Fresh.Gone
-            shut(session::drop)
-        }
-        delay(FORGET_MS)
-        fresh = Fresh.Paused
-        look()
-        delay(PAUSED_MS)
-        fresh = null
-        look()
+    /** The old card ends now, and the next one begins behind the one in front. */
+    private fun replace() {
+        log("Sukrara's card in the car begins again, out of sight: it held an old picture")
+        shut(life::drop)
+        behind = true
+        scene?.let(::update)
     }
 
     private fun close() {
         late = false
         wanted = null
         painting?.cancel()
-        freshDue?.cancel()
-        fresh = null
+        leaving?.cancel()
+        leaving = null
         shut()
+        behind = false
     }
 
-    private fun shut(goodbye: () -> Unit = session::close) {
-        listOf(songDue, stepDue, deadline, oldDue).forEach { it?.cancel() }
-        unopened.values.forEach { it.timer.cancel() }
+    private fun shut(goodbye: () -> Unit = life::close) {
+        listOf(songDue, stepDue, deadline, oldDue, restDue, behindDue).forEach { it?.cancel() }
+        unopened.values.forEach { it.cancel() }
         unopened.clear()
         songDue = null
         deadline = null
+        restDue = null
+        heldUntil = null
         val was = up
         up = false
         posted = null
         postedOf = null
+        passed = null
         words = null
         shown = null
         card.value = OnCard()
@@ -461,13 +487,10 @@ internal class CarController(
         )
     }
 
-    /** Waits for the car to open [address]: everything else here only knows what was posted. */
-    private fun watchOpened(
-        address: Uri,
-        oldAt: Long?,
-    ) {
+    /** Says in the bench's log whether the car opens [address]. */
+    private fun watchOpened(address: Uri) {
         Log.d(CAR_TAG, "cover ${address.short} posted, reading ${readingAge()} s old")
-        val timer =
+        unopened[address] =
             scope.launch {
                 delay(OPENED_WITHIN_MS)
                 val newest = address == unopened.keys.last()
@@ -479,37 +502,50 @@ internal class CarController(
                 delay(PictureAge.GRACE_S * 1000 - OPENED_WITHIN_MS)
                 Log.d(CAR_TAG, "cover ${address.short} not opened after 30 s, nor any later one")
             }
-        unopened[address] = Posted(oldAt, timer)
         // the shelf has only the newest two: an older one can't be opened any more
         while (unopened.size > MemoryShelf.KEPT) {
-            val (oldest, cover) = unopened.entries.first()
-            if (cover.timer.isActive) break
+            val (oldest, timer) = unopened.entries.first()
+            if (timer.isActive) break
             unopened.remove(oldest)
         }
     }
 
-    /**
-     * The car has [address]'s picture: what was posted before it doesn't matter any more. It doesn't say that our card is in front: Android
-     * Auto opens ours beside the music's own card too. Only that what it holds is new.
-     */
-    private fun opened(address: Uri) =
+    /** The car has [cover]'s picture: what was posted before it doesn't matter any more. */
+    private fun opened(cover: HeldCover?) =
         guarded {
-            val cover = unopened[address] ?: return@guarded
-            val before = unopened.keys.takeWhile { it != address } + address
-            before.forEach { unopened.remove(it)?.timer?.cancel() }
-            holds(cover.oldAt)
-            if (fresh != Fresh.Leaving) return@guarded
+            val address = cover?.address ?: return@guarded
+            if (address in unopened) {
+                val before = unopened.keys.takeWhile { it != address } + address
+                before.forEach { unopened.remove(it)?.cancel() }
+            }
+            timeHeld()
             // the old number is gone from it: nothing needs to be replaced
-            freshDue?.cancel()
-            fresh = null
-            look()
+            leaving?.let {
+                it.cancel()
+                leaving = null
+                look()
+            }
         }
 
-    /** The car holds a number that is old from [oldAt] on, s; null = none. A cover posted in that second has some more to be opened. */
-    private fun holds(oldAt: Long?) {
+    /**
+     * How long what the car holds may stand there, wherever the card is: a number until it is struck everywhere, another person's or
+     * source's glucose no longer than now. Then the car has [OPENED_WITHIN_MS] for a newer cover ([stepBack]).
+     */
+    private fun timeHeld() {
+        val held = shelf.held.value
+        val theirs = held?.glucose?.let { scene?.glucose?.isOfAnother(it) } == true
+        val until =
+            when {
+                !up || held == null -> null
+                theirs -> nowS().let { now -> minOf(heldUntil ?: now, now) }
+                else -> held.oldAt
+            }
+        // the same: its timer runs, or has run
+        if (until == heldUntil) return
+        heldUntil = until
         oldDue?.cancel()
         oldDue =
-            oldAt?.let { at ->
+            until?.let { at ->
                 scope.launch {
                     delay((at - nowS()).coerceAtLeast(0) * 1000 + OPENED_WITHIN_MS)
                     guarded(::stepBack)
@@ -540,13 +576,7 @@ internal class CarController(
         /** A cover that the car would open is open by then, also on a very busy phone (2.7 s at most on the bench), ms. */
         const val OPENED_WITHIN_MS = 10_000L
 
-        /**
-         * How long there is no card of ours after one with an old number ended, ms. Android Auto keeps an ended session's card for 3 s, and
-         * a new session of the same app takes that card over.
-         */
-        const val FORGET_MS = 4_000L
-
-        /** How long the new card says "paused": Android Auto has listed it by then, ms. */
+        /** How long a card that begins out of sight says "paused": Android Auto has listed it by then, ms. */
         const val PAUSED_MS = 3_000L
 
         /** A timer never comes before the second it waits for, ms. */
@@ -578,10 +608,8 @@ internal fun GlucoseState.drawn() =
     )
 
 /** Another person's or source's glucose than [before], or none any more: [before] may not stand a moment longer. */
-private fun CoverRequest.isOfAnother(before: CoverRequest): Boolean =
-    glucose.spec != before.glucose.spec ||
-        glucose.name != before.glucose.name ||
-        (glucose.latest == null && before.glucose.latest != null)
+private fun GlucoseState.isOfAnother(before: GlucoseState): Boolean =
+    spec != before.spec || name != before.name || (latest == null && before.latest != null)
 
 /** A song without glucose: its own cover on both pictures, or a dark one. */
 internal fun plainPictures(

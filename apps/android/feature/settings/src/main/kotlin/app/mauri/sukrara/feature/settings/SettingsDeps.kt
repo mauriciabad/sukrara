@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorLook
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SystemAccessPort
+import app.mauri.sukrara.core.model.minimed.AccessReader
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.feature.settings.advanced.AdvancedPort
 import app.mauri.sukrara.feature.settings.car.NoCar
@@ -117,6 +118,9 @@ interface SettingsDeps {
      * your pump* on the Trend arrow page are about.
      */
     val pumpArrows: Flow<Boolean> get() = flowOf(false)
+
+    /** Whose notifications Sukrara reads through the access that Settings › Android Auto needs too; null = nobody's. */
+    val accessReader: Flow<AccessReader?> get() = flowOf(null)
 
     /** What the phone runs on (Settings › Source's row on the start page; docs/44 Person × Source). */
     val source: Flow<app.mauri.sukrara.core.model.SourceSpec?> get() = flowOf(null)

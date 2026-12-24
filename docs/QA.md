@@ -2003,7 +2003,8 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       for updates*, *Check again*; the debug build back: passed, readings again.
 - [ ] Process death (`run-as app.mauri.sukrara kill -9 <pid>`) and a Sukrara update (`adb install -r`): the listener is
       bound again by itself and the next post is read; Developer options on → the warning and *Turn off*.
-- [ ] Another source picked: *Also saved on this phone › Notification access · Turn off*; the listener unbinds (no
+- [ ] MiniMed Mobile still the source: Settings › Android Auto, *Notification access* says that your glucose from MiniMed Mobile needs it too.
+- [ ] Another source picked: *Also saved on this phone › Notification access · Turn off* (no such row while *Glucose in the car* is on); the listener unbinds (no
       reading from the fake). MiniMed picked again: reading at the next post.
 - [ ] *Pair new sensor* (home's no-sensor reason or a shortcut) while MiniMed is the source → *Is this sensor on your
       pump?*; *No, pair it here* opens the source picker, never the scan.
@@ -2501,7 +2502,8 @@ redesign (the cover whole and bright). No picture goes in the repository. Each a
       another music app. The music obeys every one, and the card says what the music does.
 - [ ] Swipe on to Android Auto's own page (*For you*) and back within 4 minutes: the number you left for a moment at most, with its time, then the
       current one. Again for 7 minutes: once, Android Auto goes to the music's own card by itself; swipe to the glucose: the current value at once,
-      never an old one, and the wheel's keys worked all the time. Write down how long an old number stood. Once more with the car's own screen
+      never an old one, and the wheel's keys worked all the time. Does the screen go to the glucose by itself after that, with a call or another app's
+      player? Write down how long an old number stood. Once more with the car's own screen
       (its radio, the camera) in front of Android Auto for 7 minutes: which card is there afterwards?
 - [ ] A test alert while the glucose is on the card: next, pause and a tap on the card don't stop it. Only the phone does.
 - [ ] A call and a spoken direction: the call has the screen; afterwards the music's card with the glucose, playing or paused as the music is.
@@ -2512,7 +2514,8 @@ redesign (the cover whole and bright). No picture goes in the repository. Each a
 - [ ] Each *Look* in both sizes, by day and at night: what is cut, what the car writes over, what is read at one look from the driver's seat.
 - [ ] Readings stopped (by cable, with the phone's Bluetooth off if it reads the sensor; the no-data alert will ring): from 5 minutes struck
       through and grey, from 20 *no readings since*. Never a value that looks current.
-- [ ] **Taking it away.** The switch off: the song's cover within 2 s. On again, the access removed on Android's page: the music's card within a
+- [ ] **Taking it away.** The switch off: the song's cover, then the music's own card, within a few seconds: write down after how many the glucose was
+      gone. On again at once: the glucose is back, the buttons work. Off for 5 s and on: back within 10 s. Then the access removed on Android's page: the music's card within a
       minute. The cable out, or the phone carried away: no glucose on any screen, and none when the car is started again without it.
 - [ ] Sukrara ended (App info › *Force stop*; open it right after, until then nothing alerts): the music's card is back and its keys work.
 

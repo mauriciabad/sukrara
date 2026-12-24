@@ -1074,8 +1074,9 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   behind *Keep following?*. Android **Also saved on this phone** (Appendix G finding 12): what the phone keeps for a
   source it doesn't read now, each removable without reconnecting it: *Sign out of LibreLinkUp* (the account's email;
   *Sign out of LibreLinkUp?* · the account and whom it follows stay in LibreLinkUp), *Sign out of Dexcom Share* (the account's
-  name; the same) and *Forget Nightscout site* (its
-  address; the address and token go, the site stays); hidden when there is none; the settings search finds each. Mac
+  name; the same), *Forget Nightscout site* (its
+  address; the address and token go, the site stays) and *Notification access* (*Turn off*; only while nothing uses it: MiniMed Mobile, Omnipod 5 and
+  *Glucose in the car* do, `AccessReader.idle`); hidden when there is none; the settings search finds each. Mac
   **Also saved on this Mac** (Settings › Source's last group, `AlsoSavedRows`): the LibreLinkUp account (its email,
   *Sign Out…*: *Sukrara forgets this account's sign-in on this Mac…*, the person it read kept as a kept history), the
   Dexcom Share account (its name, *Sign Out…*, the same), the Nightscout site (its host, *Forget…*: the
@@ -1940,7 +1941,7 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   as home's *Sukrara can't read notifications* · *Allow* does), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
   MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off developer options* while they are on; then
   *Sensor* and the *MiniMed CareLink* section (below). Another source in use, or the notification not read: *Also saved
-  on this phone › Notification access · Turn off*. The listener unbinds itself while MiniMed
+  on this phone › Notification access · Turn off*, unless Omnipod 5 or *Glucose in the car* uses it. The listener unbinds itself while MiniMed
   isn't the source nor Omnipod 5 the pump, and is rebound as soon as one is, after a restart or an update too
   (`ListenerKeeper`: `requestRebind`, again until it is bound, then the component toggle). Its system pages (notification access, App info, Developer options, MiniMed's notifications) open in a task of their
   own: Back returns to Sukrara.
@@ -2054,7 +2055,8 @@ reason and Settings), clears with a post. Pump out of range (*Pump out of range 
 / `---`, MiniMed's own message (quoted), warm-up → clear by themselves. Access off or revoked → *Allow* (home, Settings,
 the checklist). Not recognised (two posts refused) / check failed → *Send report*, *Check again*. Developer options on
 → *Turn off* (the system's page); leaves when off. Before the first unlock: the existing notice. Leaving MiniMed:
-*Where it comes from* → another source; *Also saved on this phone › Notification access* → its page (*Turn off*),
+*Where it comes from* → another source; *Also saved on this phone › Notification access* → its page (*Turn off*; the row isn't there while Omnipod 5
+or *Glucose in the car* uses it),
 *Sign out of CareLink* (confirmed).
 Sensor ended → *Open MiniMed Mobile* (under the card, the card's pill, *Replace sensor* on the notifications and the
 widgets: its front page, since it lets no other app open its pairing page; not on this phone: Settings › Source), clears with the new sensor's warm-up.
@@ -5012,7 +5014,8 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   the choices are this phone's own, never mirrored):
   - *Glucose in the car*: the main switch, off. Everything below is greyed until it is on.
   - *Notification access* (below) and *In the car now*: *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected. Play
-    music to see your glucose*, or only *Connected* while the switch or the access is missing.
+    music to see your glucose*, or only *Connected* while the switch or the access is missing, or for the seconds until the next card may begin
+    (below).
   - The cover as Android Auto's older or its new design shows it (a line says which), with the choices made: *Example* or *Yours*.
   - *Size on the cover*: *Fits any car* (the default: smaller, in the middle, where Android Auto's older design neither cuts it nor writes over
     it; that design greys the cover, so the colours of very low, low, very high and extremely high are lighter there, as easy to read as in
@@ -5024,7 +5027,8 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   - *Look*: *Mini graph* (recommended: the number, its arrow and the last 3 hours), *Big number*, *Graph* (the app's, with its own
     *Time shown*), *Lower half* (the cover's upper half stays), *Corner* (the number, its arrow and the time). The last two need
     *Whole cover* and are greyed with *Fits any car*; one chosen before stays ticked, the car shows *Mini graph*, and a line under the size
-    says so, with *Use Whole cover*, which asks as above.
+    says so, with *Use Whole cover*, which asks as above. Two pictures side by side, three to five with the phone turned or on a tablet, so that
+    each is seen whole; a screen reader is given what each one shows (`PreviewTiles`).
   - *Axis labels*, off: the range and how long ago. Only with *Whole cover*: this switch for *Mini graph*; *Graph* always has them there.
   - *Metrics shown*: *Same as the app*, *None*, *Only 1*, *Up to 2*. *Lower half* has room for one, *Corner* for none.
   - *Sukrara's card*, off: the same picture on a card of its own when no music app is open.
@@ -5033,8 +5037,11 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   and opens Android's page, *Not now* leaves it off. For the music, Sukrara reads no notification; with MiniMed Mobile or Omnipod 5 as a
   source the same access reads theirs. On without the access, the switch says *On. Shows once you allow Notification access* and
   the row says *Off* in the error colour. In an install from a file Android refuses it the first time: the question and the row say so, with
-  the button of this phone's refusal (*Close*; *OK* on Android 13 and 14, `RefusalTexts`), and the row then leads to App info, where *Allow
-  restricted settings* is.
+  the button of this phone's refusal (*Close*; *OK* on Android 13 and 14, `RefusalTexts`). Back without the access, the row leads to App info and says
+  that *Allow restricted settings* is there *if* Android refused it (Android tells no app whether it did), and back from there Android's page opens
+  again. Whoever had the access and turned it off reads *Off*, and the row opens Android's page (`CarAccess`). **With MiniMed Mobile as the source, or
+  Omnipod 5 as the pump,** the row says that your glucose, or your pump's data, needs the access too: turned off, that stops as well
+  (`AccessReader`).
 - **Sukrara's card** never says that it plays, so it can't take the wheel's keys from the music and doesn't come to the front by itself: it
   is one swipe away. It takes the music's place 3 s after the music app ends. **What it costs**, as its row says: after an alert,
   headphones may not start music until its app is opened, because Android gives that button to the app that sounded last and has
@@ -5046,14 +5053,18 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   on Android's media3; the others' are missing on Sukrara's card, Spotify's like button among them (`MusicButtons`). The card changes when the
   music does, not when a button is pressed.
 - **Never an old value that looks current**: struck through and grey, then *no readings since*, by the [freshness
-  steps](#freshness-every-glucose-surface). A picture that is due and can't be drawn within 30 s closes the card. One that is drawn stands
-  there once Android Auto opens it: on the emulator within 2.5 s while the card is in front.
+  steps](#freshness-every-glucose-surface). A picture that is due and can't be drawn within 30 s closes the card. Android Auto opens one
+  that is drawn within 2.5 s while the card is in front (on the emulator), and shows it then; a very busy phone took up to 7 s more.
 - **Swiped to another card**: that one stays in front until music starts, and the glucose is one swipe away. Behind Android Auto's page *For
-  you* no covers are loaded, so a driver who swipes back may see the number they left for a moment, with its time, before the current one. Never
-  one that the rest of Sukrara has struck through: once the reading on that picture is 5 minutes old, or at its source's own
+  you* no covers are loaded, so a driver who swipes back may see the number they left for a moment, with its time, before the current one. A number
+  that the rest of Sukrara has struck through doesn't stay there: once the reading on that picture is 5 minutes old, or at its source's own
   [step](#freshness-every-glucose-surface) (`valueOldAt`), and the car hasn't loaded a newer one, Sukrara's card is replaced by a new one that holds none
-  (docs/58 *A card that was swiped away*). At that moment Android Auto goes from *For you* to the music's own card, once; Sukrara's stays one
-  swipe away. The music's buttons and keys work all the time.
+  (docs/58 *A card that was swiped away*); the old one is gone 15 to 20 s after that. At that moment Android Auto goes from *For you* to the music's
+  own card, and Sukrara's is one swipe away. Another person's or source's glucose never gets the 5 minutes: 10 s after the change.
+- **How a card ends** (`CardLife`, docs/58 *How a card ends*): with the switch, the access, the monitoring, the car or the music gone, the card says
+  "paused" and gets the song's own cover at once, and ends 2 s after the car has opened that, 10 s later at the most. Its buttons work until then. If
+  what ended it comes back meanwhile, the same card goes on. After an end the next card waits 10 s, because Android Auto keeps an ended one for some
+  seconds and would give its picture to the new one; the music's own card is there meanwhile.
 - **Behind the wheel**: a screen that the car draws itself gets the song's own cover (without one, a dark picture), never the glucose, because
   Sukrara can't take a picture back from there. Every song goes out with two pictures: Android Auto's card opens the one with the glucose by its
   address, the car's own screens are sent the other (`CarFacts.way` = `PictureWay.Apart`, `CarDecisionsTest`). The page has nothing for it
@@ -5077,20 +5088,24 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   - Any real car: first of all that the screens it draws itself take the song's own cover, as Android Auto's test head unit did.
   - Real music apps. The emulator had a test player: every press obeyed, and a second one that started took the card. Not seen: going back from
     one app to another, and *play* on *Sukrara's card* starting the last one.
-  - That a card out of sight is replaced after 5 minutes without moving the screen more than once (check 13; seen with a shorter time).
-  - A value that gets old, the colours of a low or a high, the night, small and portrait screens, on the car's screen.
+  - That a card out of sight is replaced after 5 minutes (seen with a shorter time), that the screen moves once by it and no second time, and the
+    music's buttons and keys in the seconds between the two cards (check 13).
+  - That the card the driver chose stays in front when another app's player or a call comes and goes, and that Sukrara's comes to the front when a
+    car connects with the music paused (check 13).
+  - A value older than 11 minutes, the colours of a low or a high, the night, small and portrait screens, on the car's screen.
   - An alert that sounds while the glucose is on the card; the headphones' *play* after it.
   - That the music's own card and keys are back by themselves if Sukrara stops.
 
 **States and exits**: *Off* (the page's switch) → the switch; the question → *Continue* or *Not now*, which leaves it off. *On, no access* (the
-switch's line and the access row, marked; nothing in the car) → the row, or the switch. *On, blocked by Android* (an install from a file; the same
-row says the steps) → App info, then the row. *On, no car* (the page and its preview) → connect, or the switch. *On the music's cover* → swipe to
-another card, or the switch: the song's own cover is back at once and the music's own card 2 s later. *A look that waits for Whole cover* (the
+switch's line and the access row, marked; nothing in the car) → the row, or the switch. *On, back without the access* (an install from a file; the same
+row says what to do if Android refused it) → App info, then Android's page, which opens by itself. *On, no car* (the page and its preview) → connect, or the switch. *On the music's cover* → swipe to
+another card, or the switch: the song's own cover and the music's own card are back within a few seconds. *Off and on again* → the same card goes
+on, or, once it has ended, the next one within 10 s (*Connected* until then). *A look that waits for Whole cover* (the
 line under the size) → *Use Whole cover*, or another look. *The question before Whole cover* → *Cancel*, or *Use Whole cover*; back with *Fits any
 car*. *Sukrara's card* → its switch, or music that starts; *waiting* (its row) → music from an app that headphones can start, or its switch.
-*Swiped away* → swipe back, music that starts (not once the card was replaced), or the switch. *Late, old, no
+*Swiped away* → swipe back, music that starts (once the card was replaced perhaps only the swipe), or the switch. *Late, old, no
 readings, warming up, ended* (on the cover, with the time) → the next reading; what needs doing is on the phone. *Access taken away* → the card
-closes within a minute and the music's is back; the row says it. *Disconnected, or monitoring stopped* → the card ends. *Tip open* → *Set up* or close; *closed* →
+closes within a minute and the music's is back; the row says it, and with MiniMed Mobile that the glucose needs it too. *Disconnected, or monitoring stopped* → the card ends. *Tip open* → *Set up* or close; *closed* →
 *Undo*, *Show closed tips*. TalkBack reads the page like every settings page, and the preview with the card's own sentence; in the car the
 cover is a picture that nothing reads aloud ([Read glucose aloud](#read-glucose-aloud) is the way without looking).
 

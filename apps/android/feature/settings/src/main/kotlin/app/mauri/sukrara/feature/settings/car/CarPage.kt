@@ -42,6 +42,7 @@ import app.mauri.sukrara.core.model.CarPort
 import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.CoverSize
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.minimed.AccessReader
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.dialog.Choice
@@ -93,15 +94,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import app.mauri.sukrara.core.designsystem.R as DsR
 
-/** What Settings › Android Auto shows: the person's [choices], what the phone and the car say ([car]), the graph's settings. */
+/**
+ * What Settings › Android Auto shows: the person's [choices], what the phone and the car say ([car]), the graph's settings, and who else
+ * uses the notification access ([reader]).
+ */
 data class CarUi(
     val choices: CarChoices = CarChoices(),
     val car: CarState = CarState(),
     val config: GraphConfig = GraphConfig(),
+    val reader: AccessReader? = null,
 )
 
 /** What the page does; the setters store a choice, the others open a page. */
@@ -139,10 +146,17 @@ class CarViewModel(
     private val port: CarPort,
     /** The readings come from a pump that sends its own arrow: the car draws that one, so the page does too. */
     pumpArrows: Flow<Boolean>,
+    reader: Flow<AccessReader?> = flowOf(null),
 ) : ViewModel() {
     val ui: StateFlow<CarUi?> =
-        combine(CarSettings.choices(settings), port.state, GraphSettings.config(settings, pumpArrows), ::CarUi)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        // the page never waits for the reader, which asks the source and the pump
+        combine(
+            CarSettings.choices(settings),
+            port.state,
+            GraphSettings.config(settings, pumpArrows),
+            reader.onStart { emit(null) },
+            ::CarUi,
+        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun <T : Any> set(
         setting: Setting<T>,
@@ -244,7 +258,7 @@ fun CarContent(
         )
         GreyedBelow(off) {
             SettingsGroup {
-                AccessRow(access, choices.on, actions.openAccess)
+                AccessRow(access, ui.reader, choices.on, actions.openAccess)
                 InfoRow(
                     stringResource(R.string.st_car_now),
                     summary = nowText(ui.car, choices.on),
@@ -334,16 +348,24 @@ private fun ConfirmsAccess(access: Boolean) {
 
 /**
  * Sukrara's one notification access: allowed (a tap opens Android's page, where it is taken back), or that it isn't and the
- * way there; the switch above says that nothing shows until then. While that is off, the row only says what it is for.
+ * way there; the switch above says that nothing shows until then. While that is off, the row only says what it is for. [reader]: what else
+ * would go with it, the glucose itself with MiniMed Mobile.
  */
 @Composable
 private fun AccessRow(
     access: CarAccess,
+    reader: AccessReader?,
     on: Boolean,
     open: () -> Unit,
 ) {
     val title = stringResource(R.string.st_car_access)
-    val what = stringResource(R.string.st_car_access_what)
+    val alsoFor =
+        when (reader) {
+            AccessReader.MiniMed -> R.string.st_car_access_minimed
+            AccessReader.Omnipod5 -> R.string.st_car_access_omnipod5
+            null -> null
+        }
+    val what = listOfNotNull(R.string.st_car_access_what, alsoFor).map { stringResource(it) }.joinToString("\n")
     if (access == CarAccess.Allowed) {
         ValueRow(title, stringResource(R.string.st_car_access_on), open, icon = DsR.drawable.ds_ic_notifications, description = what)
         return
@@ -351,7 +373,7 @@ private fun AccessRow(
     val missing =
         stringResource(
             when (access) {
-                CarAccess.Blocked -> R.string.st_car_access_blocked
+                CarAccess.MaybeRefused -> R.string.st_car_access_maybe_refused
                 CarAccess.RefusedOnce -> RefusalTexts.row
                 else -> R.string.st_car_access_off
             },
@@ -375,7 +397,10 @@ private fun AccessRow(
     )
 }
 
-/** What the car has of Sukrara's now; nothing yet: that it takes music, unless the switch or the access above is the reason. */
+/**
+ * What the car has of Sukrara's now; nothing yet: that it takes music, unless the switch or the access above is the reason, or the card
+ * comes by itself in some seconds.
+ */
 @Composable
 private fun nowText(
     car: CarState,
@@ -386,7 +411,7 @@ private fun nowText(
         !car.connected -> stringResource(R.string.st_car_now_none)
         music != null -> stringResource(R.string.st_car_now_music, music)
         car.ownCard -> stringResource(R.string.st_car_own)
-        on && car.access -> stringResource(R.string.st_car_now_play)
+        on && car.access && !car.soon -> stringResource(R.string.st_car_now_play)
         else -> stringResource(R.string.st_car_now_nothing)
     }
 }
@@ -466,8 +491,21 @@ private fun Looks(
         LOOKS.indexOf(CoverLook.of(choices.look)),
         { onChoose(LOOKS[it]) },
         pictureHeight = null,
-        perRow = if (LocalDensity.current.fontScale >= LARGE_TEXT) 1 else 2,
+        perRow = looksPerRow(),
     )
+}
+
+/** Two looks side by side; with the phone turned, or on a tablet, as many as leave each whole on the screen. Fewer with a large text. */
+@Composable
+private fun looksPerRow(): Int {
+    val large = LocalDensity.current.fontScale >= LARGE_TEXT
+    val wide = LocalConfiguration.current.screenWidthDp
+    return when {
+        wide >= 1_000 -> if (large) 3 else 5
+        wide >= 720 -> if (large) 3 else 4
+        wide >= 560 -> if (large) 2 else 3
+        else -> if (large) 1 else 2
+    }
 }
 
 /** *Fits any car* or *Whole cover*, with the look chosen drawn in it. *Whole cover* always says what it does where the cover is cut. */

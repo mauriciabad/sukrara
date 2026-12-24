@@ -40,4 +40,6 @@ data class CarState(
      * the headphones' play button starts, and would take it from that app after an alert. Music from an app that they can start ends it.
      */
     val ownCardWaits: Boolean = false,
+    /** Our card has just ended, and the next one comes within seconds (docs/58 "How a card ends"). */
+    val soon: Boolean = false,
 )

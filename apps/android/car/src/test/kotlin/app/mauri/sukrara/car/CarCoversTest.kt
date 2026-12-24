@@ -8,7 +8,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import kotlinx.coroutines.flow.SharedFlow
+import app.mauri.sukrara.core.model.CarChoices
+import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.cover
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -26,6 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.shadows.ShadowPausedAsyncTask
 import java.io.FileNotFoundException
+import java.time.Instant
 
 /** The covers by address: to Android Auto alone, the newest two, and nothing once they are cleared (#366). */
 @RunWith(RobolectricTestRunner::class)
@@ -40,7 +48,28 @@ class CarCoversTest {
             .create(ProviderInfo().also { it.authority = authority })
             .get()
 
-    private fun opened(): List<Uri> = (shelf.opened as SharedFlow<Uri>).replayCache
+    private fun held() = shelf.held.value?.address
+
+    /** A cover with the glucose on it, or with a letter instead. */
+    private fun request(letter: Char? = null): CoverRequest {
+        val r = Reading(Instant.ofEpochSecond(1_000), 124, null, SourceId.Libre3)
+        val config = GraphConfig()
+        return CoverRequest(
+            glucose = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, latest = r, recent = listOf(r)),
+            treatments = emptyList(),
+            pump = PumpState.None,
+            config = config,
+            stored = emptyList(),
+            older = emptyList(),
+            cover = CarChoices().cover(config),
+            song = null,
+            faces = Faces(Face.Glucose, Face.Plain),
+            step = null,
+            oldAt = 1_301,
+            written = "",
+            letter = letter,
+        )
+    }
 
     private fun picture() = Bitmap.createBitmap(6, 6, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF336699.toInt()) }
 
@@ -70,9 +99,9 @@ class CarCoversTest {
         val (old, before, newest) = List(3) { shelf.put(picture()) }
         assertNull(shelf.open(old))
         assertTrue(shelf.open(before) != null && shelf.open(newest) != null)
-        shelf.open(newest)
-        assertEquals("each once, in order", listOf(before, newest), opened())
+        assertEquals(newest, held())
         shelf.clear()
+        assertNull("nothing is held of a card that is gone", held())
         assertThrows(FileNotFoundException::class.java) { provider.openFile(newest, "r") }
         assertNull(provider.getType(newest))
     }
@@ -82,7 +111,7 @@ class CarCoversTest {
         assertEquals("image/png", provider.getType(address))
         val read = ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(address, "r")).use { BitmapFactory.decodeStream(it) }
         assertEquals(6, read.width)
-        assertEquals(listOf(address), opened())
+        assertEquals(address, held())
         val lines = ShadowLog.getLogsForTag(CAR_TAG).map { it.msg }
         assertEquals(listOf("cover ${address.short} opened after 0 s"), lines)
     }
@@ -94,10 +123,42 @@ class CarCoversTest {
             shadowOf(provider).setCallingPackage(caller)
             assertThrows(SecurityException::class.java) { provider.openFile(address, "r") }
         }
-        assertEquals(emptyList<Uri>(), opened())
+        assertNull(held())
         val refused = ShadowLog.getLogsForTag(CAR_TAG).map { it.msg }
         assertEquals(listOf("com.other", "null", "app.mauri.sukrara").map { "cover refused to $it" }, refused)
         assertNull(provider.query(Uri.parse("content://$authority"), null, null, null, null))
+    }
+
+    @Test fun `what the car holds is the newest that it opened, with what stands on it`() {
+        val glucose = request()
+        val first = shelf.put(picture(), glucose)
+        val then = shelf.put(picture())
+        shelf.open(first)
+        assertSame(glucose.glucose, shelf.held.value!!.glucose)
+        assertEquals(1_301L, shelf.held.value!!.oldAt)
+        shelf.open(then)
+        assertEquals(then, held())
+        assertNull("the song's own cover", shelf.held.value!!.glucose)
+        assertNull(shelf.held.value!!.oldAt)
+        val late = shelf.put(picture(), glucose)
+        val newest = shelf.put(picture(), request(letter = 'A'))
+        shelf.open(newest)
+        shelf.open(late)
+        assertEquals("one that is opened after a newer one isn't what the car shows", newest, held())
+        assertNull("a letter is no glucose", shelf.held.value!!.glucose)
+    }
+
+    @Test fun `as a card goes its last cover stays, and no glucose can be opened any more`() {
+        val glucose = shelf.put(picture(), request())
+        val own = shelf.put(picture())
+        shelf.open(glucose)
+        shelf.takeGlucose()
+        assertThrows(FileNotFoundException::class.java) { provider.openFile(glucose, "r") }
+        assertTrue(shelf.has(own))
+        assertEquals("the car has it all the same", glucose, held())
+        shelf.cardGone()
+        assertNull(held())
+        assertTrue(shelf.open(own) != null)
     }
 
     @Test fun `a song without glucose has its own cover twice, without one a dark picture`() {

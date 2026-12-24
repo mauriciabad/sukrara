@@ -978,7 +978,7 @@ private fun SettingsPages(
         }
 
         SettingsRoute.AndroidAuto -> {
-            val vm = viewModel { CarViewModel(deps.settings, deps.car, deps.pumpArrows) }
+            val vm = viewModel { CarViewModel(deps.settings, deps.car, deps.pumpArrows, deps.accessReader) }
             val ui by vm.ui.collectAsStateWithLifecycle()
             // the person may come back from Android's notification access page
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }

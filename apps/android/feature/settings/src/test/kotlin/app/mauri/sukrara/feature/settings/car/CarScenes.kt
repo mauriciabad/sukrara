@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.CoverSize
+import app.mauri.sukrara.core.model.minimed.AccessReader
 import app.mauri.sukrara.feature.settings.OwnPreview
 import app.mauri.sukrara.feature.settings.PreviewChoice
 import app.mauri.sukrara.graph.CardModel
@@ -101,7 +102,8 @@ internal object CarScenes {
             "off" to { Page(OFF) },
             "no-access" to { Page(NO_ACCESS) },
             "refused" to { Page(NO_ACCESS, access = CarAccess.RefusedOnce) },
-            "blocked" to { Page(NO_ACCESS, access = CarAccess.Blocked) },
+            "maybe-refused" to { Page(NO_ACCESS, access = CarAccess.MaybeRefused) },
+            "minimed" to { Page(ON.copy(reader = AccessReader.MiniMed)) },
             "on" to { Page(ON) },
             "on-pump" to { Page(ON, pump = true) },
             "in-car" to { Page(IN_CAR, own = true) },

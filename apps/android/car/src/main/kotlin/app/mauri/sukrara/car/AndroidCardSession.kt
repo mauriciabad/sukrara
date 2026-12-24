@@ -11,30 +11,25 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Bundle
 import android.os.Handler
-import android.os.SystemClock
 import android.view.KeyEvent
 import app.mauri.sukrara.core.model.Survived
 
 /**
  * [CardSession] with the framework's own `MediaSession`: every state goes out exactly as it is posted, and there is no service, no
- * notification and nothing to browse. On [handler]'s thread, the car's. [gone] = the session ended.
+ * notification and nothing to browse. On [handler]'s thread, the car's.
  */
 internal class AndroidCardSession(
     private val context: Context,
     private val handler: Handler,
-    private val shelf: CoverShelf,
-    private val gone: () -> Unit,
 ) : CardSession {
     private var session: MediaSession? = null
-    private var song: Song? = null
-    private var play: Play? = null
 
-    /** The buttons' way now. */
+    /** What it has said so far. */
+    private var hasPlay = false
+    private var hasSong = false
+
+    /** The buttons' way now: a session that is opened again gets the new drive's. */
     private var remote: MusicRemote? = null
-
-    /** It says goodbye: the next [open] makes another. */
-    private var closing = false
-    private val end = Runnable { release() }
 
     @Suppress("DEPRECATION") // the one that replaced it names only Sukrara's own receivers
     override fun open(
@@ -42,7 +37,6 @@ internal class AndroidCardSession(
         keys: PendingIntent?,
         remote: MusicRemote,
     ) {
-        if (closing) release()
         this.remote = remote
         val s = session ?: MediaSession(context, TAG).also { it.setCallback(Buttons(), handler) }
         session = s
@@ -53,8 +47,8 @@ internal class AndroidCardSession(
 
     override fun post(play: Play) {
         val s = session ?: return
-        this.play = play
         s.setPlaybackState(stateOf(play))
+        hasPlay = true
         show(s)
     }
 
@@ -63,34 +57,18 @@ internal class AndroidCardSession(
         pictures: CarPictures,
     ) {
         val s = session ?: return
-        this.song = song
         s.setMetadata(metadataOf(song, pictures))
+        hasSong = true
         show(s)
     }
 
     /** Android Auto puts a card in front as it starts: never one without its song. */
     private fun show(s: MediaSession) {
-        if (!s.isActive && song != null && play != null) s.isActive = true
-    }
-
-    override fun close() {
-        if (session == null) return
-        closing = true
-        // first: it ends whatever fails below
-        handler.removeCallbacks(end)
-        handler.postDelayed(end, CardSession.GOODBYE_MS)
-        play?.let { post(it.paused(SystemClock.elapsedRealtime())) }
-        song?.let { post(it, plainPictures(it, shelf)) }
-    }
-
-    override fun drop() {
-        if (session != null) release()
+        if (!s.isActive && hasSong && hasPlay) s.isActive = true
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private fun release() {
-        handler.removeCallbacks(end)
-        closing = false
+    override fun end() {
         try {
             session?.isActive = false
             session?.release()
@@ -98,10 +76,9 @@ internal class AndroidCardSession(
             Survived.report("car session", e)
         }
         session = null
-        song = null
-        play = null
+        hasPlay = false
+        hasSong = false
         remote = null
-        gone()
     }
 
     /**

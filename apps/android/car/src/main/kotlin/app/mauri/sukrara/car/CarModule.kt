@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
@@ -93,7 +94,7 @@ class CarModule(
     /** The car thread: made for the first car, then kept (it sleeps). */
     private val handler by lazy { Handler(looper()) }
     private val thread: CoroutineDispatcher by lazy { handler.asCoroutineDispatcher("car") }
-    private val session by lazy { AndroidCardSession(context, handler, shelf, gone = shelf::clear) }
+    private val life by lazy { CardLife(scope + thread, AndroidCardSession(context, handler), shelf) }
     private val last = LastMusic()
 
     private val connected = MutableStateFlow(false)
@@ -142,6 +143,7 @@ class CarModule(
                         onMusicOf = app,
                         ownCard = on.own,
                         ownCardWaits = on.ownWaits,
+                        soon = on.soon,
                     )
                 }
             }
@@ -161,7 +163,7 @@ class CarModule(
                 val controller =
                     CarController(
                         scope = this,
-                        session = session,
+                        life = life,
                         watch = music,
                         remote = music,
                         painter = GlucosePainter(context, clock, dispatchers.default.limitedParallelism(1)),
@@ -185,8 +187,8 @@ class CarModule(
                 } finally {
                     controller.end()
                     onCard.value = OnCard()
-                    // Android Auto is gone: nobody may open a picture any more
-                    if (!connected.value) shelf.clear()
+                    // Android Auto is gone: nobody may open a glucose any more
+                    if (!connected.value) shelf.takeGlucose()
                 }
             }
         }

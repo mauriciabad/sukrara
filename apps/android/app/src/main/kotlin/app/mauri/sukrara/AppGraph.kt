@@ -54,6 +54,7 @@ import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.flow.FlowClinic
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
+import app.mauri.sukrara.core.model.minimed.AccessReader
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.orAgain
 import app.mauri.sukrara.core.model.pump.AapsSystem
@@ -1111,6 +1112,10 @@ class AppGraph(
             source = spec,
             sourceName = flow { emitAll(monitor.hub.state) }.map { it.name }.distinctUntilChanged(),
             pumpArrows = pumpArrows,
+            accessReader =
+                combine(source.data.map { it.careLinkOnly }, flow { emitAll(pump.now) }) { careLinkOnly, now ->
+                    AccessReader.of(now.spec, careLinkOnly, now.pump)
+                }.distinctUntilChanged(),
             advanced = {
                 AppAdvanced(
                     spec,

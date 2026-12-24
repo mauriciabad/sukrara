@@ -56,6 +56,9 @@ internal class SessionWatch(
     /** The one that was on it until just now and still has its session: the buttons are its for the seconds the card waits. */
     private var leaving: Heard? = null
 
+    /** The one on it as [stop] came: our card says goodbye for some seconds more, and its buttons are this one's until it ends. */
+    private var parting: Heard? = null
+
     /** The music app that had the media keys last ([MusicChoice.of]). */
     private var keys: MediaSession.Token? = null
 
@@ -73,6 +76,7 @@ internal class SessionWatch(
             sessions.addOnActiveSessionsChangedListener(changed, access.listener, handler)
             sessions.addOnMediaKeyEventSessionChangedListener(onThread, keysChanged)
             this.listener = listener
+            parting = null
             hear(sessions.getActiveSessions(access.listener))
         } catch (e: SecurityException) {
             // taken away since it was asked for
@@ -90,6 +94,7 @@ internal class SessionWatch(
         sessions.removeOnActiveSessionsChangedListener(changed)
         sessions.removeOnMediaKeyEventSessionChangedListener(keysChanged)
         heard.forEach(Heard::leave)
+        parting = music() ?: parting
         heard = emptyList()
         shown = null
         leaving = null
@@ -136,8 +141,10 @@ internal class SessionWatch(
             null
         }
 
+    private fun music() = shown ?: leaving?.takeIf { it in heard }
+
     override fun send(command: CarCommand) {
-        val music = shown ?: leaving?.takeIf { it in heard } ?: return wake(command)
+        val music = music() ?: parting ?: return wake(command)
         val c = music.controller
         val t = c.transportControls
         when (command) {

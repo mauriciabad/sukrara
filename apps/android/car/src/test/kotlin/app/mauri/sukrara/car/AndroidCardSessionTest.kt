@@ -13,7 +13,9 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -33,7 +35,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowMediaSession
 import java.time.Duration
 
-/** Our own media session as Android gets it (#366). */
+/** Our own media session as Android gets it, and when it ends ([CardLife], on Android's own clock) (#366). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33, 36], shadows = [AndroidCardSessionTest.Told::class])
@@ -107,8 +109,10 @@ class AndroidCardSessionTest {
 
     private val app = RuntimeEnvironment.getApplication()
     private val shelf = MemoryShelf("test")
-    private var gone = 0
-    private val session = AndroidCardSession(app, Handler(Looper.getMainLooper()), shelf) { gone++ }
+    private val handler = Handler(Looper.getMainLooper())
+    private val thread = CoroutineScope(handler.asCoroutineDispatcher())
+    private val session = AndroidCardSession(app, handler)
+    private val life = CardLife(thread, session, shelf)
     private val sent = mutableListOf<CarCommand>()
     private val remote =
         object : MusicRemote {
@@ -135,12 +139,14 @@ class AndroidCardSessionTest {
     private fun new() = told.toList().also { told.clear() }
 
     private fun up(accent: Int? = 0xFF3DD47A.toInt()): Uri {
-        session.open(null, null, remote)
-        session.post(playing)
+        life.open(null, null, remote)
+        life.post(playing)
         val address = shelf.put(drawn)
-        session.post(song, CarPictures(address, cover, accent))
+        life.post(song, CarPictures(address, cover, accent))
         return address
     }
+
+    private fun passes(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
     @Test fun `the car sees it only once it has a state and a song`() {
         session.open(null, null, remote)
@@ -185,59 +191,72 @@ class AndroidCardSessionTest {
     @Test fun `closing takes the glucose off first and ends two seconds later`() {
         val address = up()
         new()
-        session.close()
+        life.close()
         assertEquals(listOf("state ${PlaybackState.STATE_PAUSED}", "song"), new())
         val now = Uri.parse(words!!.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI))
         assertTrue("another address", now != address)
         assertSame("with the song's own cover", cover, shelf.open(now))
         assertFalse(words!!.containsKey(AndroidCardSession.ACCENT))
-        assertEquals(0, gone)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS + 100))
+        passes(CardLife.GOODBYE_MS + 100)
         assertEquals(listOf("inactive", "released"), new())
-        assertEquals(1, gone)
         session.post(playing)
         session.post(song, CarPictures(address, cover, null))
         assertEquals("a late picture finds nothing", emptyList<String>(), new())
+        assertTrue("a car that asks late still gets the song's cover", shelf.has(now))
+        passes(CardLife.REST_MS)
+        assertFalse(shelf.has(now))
     }
 
-    @Test fun `opened again during the goodbye it is another one, of which the car holds no picture`() {
+    @Test fun `opened again during the goodbye it is the same one, and stays`() {
         up()
-        val old = buttons!!
-        session.close()
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS / 2))
+        new()
+        life.close()
+        passes(CardLife.GOODBYE_MS / 2)
+        assertEquals(0L, life.restsMs())
         new()
         val address = up()
-        assertEquals(listOf("inactive", "released", "state ${PlaybackState.STATE_PLAYING}", "song", "active"), new())
-        assertTrue(buttons !== old)
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS * 2))
-        assertEquals("the goodbye was the old one's", emptyList<String>(), new())
+        assertEquals(listOf("state ${PlaybackState.STATE_PLAYING}", "song"), new())
+        passes(CardLife.GOODBYE_MOST_MS + CardLife.REST_MS)
+        assertEquals("nothing of the goodbye comes any more", emptyList<String>(), new())
         assertSame(drawn, shelf.open(address))
         buttons!!.onPause()
         assertEquals(listOf<CarCommand>(CarCommand.Pause), sent)
     }
 
-    @Test fun `dropped, it ends at once, and the next one is another`() {
+    @Test fun `dropped, it ends at once, and the next one is another, some seconds later`() {
         up()
         new()
-        session.drop()
+        life.drop()
         assertEquals(listOf("inactive", "released"), new())
-        assertEquals(1, gone)
-        session.drop()
-        session.close()
+        life.drop()
+        life.close()
         session.post(playing)
         assertEquals("there is none", emptyList<String>(), new())
-        up()
+        assertEquals(CardLife.REST_MS, life.restsMs())
+        passes(CardLife.REST_MS)
+        assertEquals(0L, life.restsMs())
+        val address = up()
         assertEquals(listOf("state ${PlaybackState.STATE_PLAYING}", "song", "active"), new())
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS * 2))
+        passes(CardLife.REST_MS)
         assertEquals(emptyList<String>(), new())
+        assertSame("the shelf isn't emptied under it", drawn, shelf.open(address))
+    }
+
+    @Test fun `one that the car never listed ends at once, and the next one needn't wait`() {
+        life.open(null, null, remote)
+        life.post(playing)
+        new()
+        life.close()
+        assertEquals(listOf("inactive", "released"), new())
+        assertEquals(0L, life.restsMs())
     }
 
     @Test fun `opened again with another drive's music, the buttons are that one's`() {
         up()
-        session.close()
+        life.close()
         val before = sent.size
         val next = mutableListOf<CarCommand>()
-        session.open(
+        life.open(
             null,
             null,
             object : MusicRemote {
@@ -260,22 +279,26 @@ class AndroidCardSessionTest {
     }
 
     @Test fun `a goodbye that fails ends the session all the same`() {
-        up()
-        new()
-        val broken = AndroidCardSession(app, Handler(Looper.getMainLooper()), NoShelf) { gone++ }
+        val broken = CardLife(thread, session, NoShelf)
         broken.open(null, null, remote)
         broken.post(playing)
         broken.post(song, CarPictures(Uri.parse("content://a/b"), cover, null))
         assertThrows(IllegalStateException::class.java) { broken.close() }
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS + 100))
+        passes(CardLife.GOODBYE_MS + 100)
         assertEquals("released", new().last())
-        assertEquals(1, gone)
     }
 
     private object NoShelf : CoverShelf {
-        override fun put(picture: Bitmap): Uri = error("full")
+        override fun put(
+            picture: Bitmap,
+            of: CoverRequest?,
+        ): Uri = error("full")
 
-        override val opened = emptyFlow<Uri>()
+        override val held = MutableStateFlow<HeldCover?>(null)
+
+        override fun takeGlucose() = Unit
+
+        override fun cardGone() = Unit
 
         override fun clear() = Unit
     }

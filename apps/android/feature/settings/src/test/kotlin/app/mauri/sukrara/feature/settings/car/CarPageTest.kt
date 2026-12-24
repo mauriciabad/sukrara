@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -34,6 +35,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.model.AlertUiState
@@ -44,6 +46,7 @@ import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.CoverSize
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.minimed.AccessReader
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
@@ -434,6 +437,8 @@ class CarPageTest {
         }
         says("On Spotify's cover", CarScenes.IN_CAR)
         says("Connected. Play music to see your glucose", CarScenes.PARKED)
+        // it plays, and the card comes by itself
+        says("Connected", CarScenes.PARKED.copy(car = CarScenes.PARKED.car.copy(soon = true)))
         // the row or the switch above is what's missing, and says so
         says("Connected", CarScenes.PARKED.copy(car = CarScenes.PARKED.car.copy(access = false)))
         says("Connected", CarScenes.PARKED.copy(choices = CarScenes.OFF.choices))
@@ -515,9 +520,48 @@ class CarPageTest {
     @Test fun `each look is said in words`() {
         page(CarScenes.ON)
         choice(R.string.st_car_look_mini)
-            .assert(hasText(text(R.string.st_car_look_mini_spoken)))
+            .assert(hasContentDescription(text(R.string.st_car_look_mini_spoken)))
             .assert(hasText(text(R.string.st_recommended)))
-        choice(R.string.st_car_look_corner).assert(hasText(text(R.string.st_car_look_corner_spoken)))
+        choice(R.string.st_car_look_corner).assert(hasContentDescription(text(R.string.st_car_look_corner_spoken)))
+        val said = compose.onNode(hasContentDescription(text(R.string.st_car_look_mini_spoken)), useUnmergedTree = true)
+        val size = said.fetchSemanticsNode().size
+        assertTrue("Android gives a screen reader nothing without a size", size.width > 0 && size.height > 0)
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp")
+    fun `with the phone turned each look is whole on the screen`() {
+        page(CarScenes.ON)
+        for (look in CoverLook.entries) {
+            val high =
+                with(compose.density) {
+                    choice(coverLookName(look))
+                        .fetchSemanticsNode()
+                        .size.height
+                        .toDp()
+                }
+            assertTrue("$look: $high", high < 320.dp)
+        }
+    }
+
+    /** With MiniMed Mobile as the source, turning it off there takes the glucose itself. */
+    @Test fun `the access says what else needs it`() {
+        var ui by mutableStateOf(CarScenes.ON)
+        compose.setContent { SukraraTheme { CarScenes.Page(ui) } }
+        val access = compose.onNode(hasText(text(R.string.st_car_access)) and hasClickAction())
+        val lines = listOf(R.string.st_car_access_minimed, R.string.st_car_access_omnipod5).map { text(it) }
+
+        fun says(vararg said: String) {
+            compose.waitForIdle()
+            for (l in lines) access.assert(if (l in said) hasText(l, substring = true) else !hasText(l, substring = true))
+        }
+        says()
+        ui = ui.copy(reader = AccessReader.MiniMed)
+        says(lines[0])
+        ui = ui.copy(car = ui.car.copy(access = false))
+        says(lines[0])
+        ui = ui.copy(reader = AccessReader.Omnipod5)
+        says(lines[1])
     }
 
     @Test

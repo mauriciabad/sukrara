@@ -31,9 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -146,7 +145,11 @@ private fun Tile(
                     Modifier.height(pictureHeight)
                 },
             )
-        Box(box.alphaForEnabled(grey.usable), contentAlignment = Alignment.Center) { tile.picture(tileColor) }
+        // what the picture shows, and the reason where it isn't written: on its own box, because Android gives a screen reader none
+        // without a size
+        val said = listOfNotNull(tile.spoken, grey.why?.reason.takeIf { reason == null }).joinToString(". ")
+        val read = if (said.isEmpty()) Modifier else Modifier.semantics { contentDescription = said }
+        Box(box.then(read).alphaForEnabled(grey.usable), contentAlignment = Alignment.Center) { tile.picture(tileColor) }
         Row(Modifier.alphaForEnabled(grey.usable), verticalAlignment = Alignment.CenterVertically) {
             // the tile is the control: the radio button only shows it
             RadioButton(selected = on, onClick = null, enabled = grey.usable)
@@ -159,9 +162,6 @@ private fun Tile(
             )
         }
         tile.mark?.let { Box(Modifier.padding(top = 4.dp).alphaForEnabled(grey.usable)) { RowTag(it) } }
-        tile.spoken?.let { Box(Modifier.semantics { text = AnnotatedString(it) }) }
         reason?.let { Box(Modifier.padding(top = 4.dp)) { SettingsBody(it) } }
-        // TalkBack reads the reason with each tile, also where it isn't written
-        if (reason == null) grey.why?.let { Box(Modifier.semantics { text = AnnotatedString(it.reason) }) }
     }
 }

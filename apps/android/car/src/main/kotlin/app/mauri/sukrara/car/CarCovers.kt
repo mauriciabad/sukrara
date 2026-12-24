@@ -12,10 +12,9 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import app.mauri.sukrara.core.model.Survived
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.FileNotFoundException
 import java.util.UUID
 
@@ -31,20 +30,25 @@ internal class MemoryShelf(
 ) : CoverShelf {
     private class Shelved(
         val picture: Bitmap,
+        val of: CoverRequest?,
         val atMs: Long,
         var opened: Boolean = false,
     )
 
+    /** Oldest first. */
     private val pictures = LinkedHashMap<Uri, Shelved>()
-    private val opens = MutableSharedFlow<Uri>(replay = KEPT, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val taken = MutableStateFlow<HeldCover?>(null)
 
-    override val opened: Flow<Uri> = opens.asSharedFlow()
+    override val held: StateFlow<HeldCover?> = taken.asStateFlow()
 
     /** An address of its own for every picture: the car keeps what it loaded from an old one, and nobody can guess one. */
-    override fun put(picture: Bitmap): Uri {
+    override fun put(
+        picture: Bitmap,
+        of: CoverRequest?,
+    ): Uri {
         val address = Uri.parse("content://$authority/${UUID.randomUUID()}")
         synchronized(pictures) {
-            pictures[address] = Shelved(picture, SystemClock.elapsedRealtime())
+            pictures[address] = Shelved(picture, of, SystemClock.elapsedRealtime())
             while (pictures.size > KEPT) pictures.remove(pictures.keys.first())
         }
         return address
@@ -53,18 +57,34 @@ internal class MemoryShelf(
     fun has(address: Uri): Boolean = synchronized(pictures) { address in pictures }
 
     /** The picture Android Auto opens now; null = it is gone. */
-    fun open(address: Uri): Bitmap? {
-        val shelved = synchronized(pictures) { pictures[address] } ?: return null
-        val first = synchronized(shelved) { !shelved.opened.also { shelved.opened = true } }
-        if (first) {
-            val after = (SystemClock.elapsedRealtime() - shelved.atMs) / 1000
-            Log.d(CAR_TAG, "cover ${address.short} opened after $after s")
-            opens.tryEmit(address)
+    fun open(address: Uri): Bitmap? =
+        synchronized(pictures) {
+            val shelved = pictures[address] ?: return null
+            if (!shelved.opened) {
+                shelved.opened = true
+                val after = (SystemClock.elapsedRealtime() - shelved.atMs) / 1000
+                Log.d(CAR_TAG, "cover ${address.short} opened after $after s")
+                // one that is opened after a newer one isn't what the car shows
+                if (address == pictures.keys.last { pictures.getValue(it).opened }) taken.value = HeldCover(address, shelved.of)
+            }
+            shelved.picture
         }
-        return shelved.picture
+
+    override fun takeGlucose() {
+        synchronized(pictures) { pictures.values.removeIf { it.of != null } }
     }
 
-    override fun clear() = synchronized(pictures) { pictures.clear() }
+    override fun cardGone() =
+        synchronized(pictures) {
+            takeGlucose()
+            taken.value = null
+        }
+
+    override fun clear() =
+        synchronized(pictures) {
+            pictures.clear()
+            taken.value = null
+        }
 
     companion object {
         /** The one on the card, and the one before, which may be loading still. */
@@ -75,7 +95,7 @@ internal class MemoryShelf(
 /**
  * Serves [MemoryShelf]'s pictures to Android Auto: read only, by a random name, and to no other app (Android vouches for a
  * caller's name). Exported, because the car's card opens the address from Android Auto's own process and a media session can't grant
- * it one by one. Empty while no car is connected.
+ * it one by one. With no car connected it has no glucose, and some seconds later nothing.
  */
 class CarCoverProvider : ContentProvider() {
     override fun onCreate() = true

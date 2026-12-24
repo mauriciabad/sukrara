@@ -184,8 +184,10 @@ phone is connected to Android Auto (`CarState.connected`): should `:car` go, `An
   `:core:graph`'s `CarChoices.cover` (the settings' look, form, metrics: the settings page's preview draws the same).
 - `CarController` is when: it posts every state at once, lets a new title wait at most 300 ms for its picture, draws again at the picture's own next
   step, and closes the card when a picture that is due hasn't come after 30 s. It replaces the card when the car still holds a number
-  that is struck everywhere else; the new one says "paused" for its first 3 s, so that Android Auto leaves it behind (docs/58 "A card that was swiped
-  away").
+  that is struck everywhere else, or another person's; the new one says "paused" for its first 3 s, so that Android Auto leaves it behind (docs/58 "A
+  card that was swiped away").
+- `CardLife` is how a card ends and when the next one may begin, one for all drives: the session ends once the car has opened the song's own cover, a
+  goodbye is taken back by whoever opens the card again, and after an end none begins for 10 s (docs/58 "How a card ends").
 - `SessionWatch` hears the other apps' media sessions and passes the car's buttons and raw keys to the one on the card, never to "whoever gets the
   keys now"; `AndroidCardSession` is Sukrara's own framework `MediaSession` (no sound, no focus, no notification); `GlucosePainter` draws
   with `GlucoseCover`; `MemoryShelf` + `CarCoverProvider` (`${applicationId}.carcover`, exported) serve the newest two pictures by a random address to

@@ -237,8 +237,12 @@ class CarModuleTest {
             assertNull(port.state.value.onMusicOf)
             assertFalse("nobody may open the glucose any more", shelf.has(glucose))
             assertEquals(PlaybackState.STATE_PAUSED, told.last!!.state)
-            passes(CardSession.GOODBYE_MS + 100)
+            told.buttons!!.onSkipToNext()
+            assertEquals("while it says goodbye its buttons are the music's", listOf("next", "next"), pressed)
+            passes(CardLife.GOODBYE_MS + 100)
             assertEquals(listOf("inactive", "released"), told.told.takeLast(2))
+            assertTrue("a car that asks late still gets the song's own cover", shelf.has(address()))
+            passes(CardLife.REST_MS)
             assertFalse(shelf.has(address()))
         }
 
@@ -259,9 +263,35 @@ class CarModuleTest {
             told.buttons!!.onSkipToNext()
             told.buttons!!.onPause()
             assertEquals(listOf("next", "pause"), pressed)
-            passes(CardSession.GOODBYE_MS * 2)
-            assertEquals("a new one, which stays", 1, told.told.count { it == "released" })
-            assertEquals("active", told.told.last { it.endsWith("active") })
+            passes(CardLife.GOODBYE_MOST_MS * 2)
+            assertEquals("the same card, which stays", listOf("active"), told.told.filter { it.endsWith("active") || it == "released" })
+        }
+
+    @Test fun `on again once the card has ended, the next one waits until Android Auto has forgotten that`() =
+        runTest {
+            allowed = true
+            choices.value = CarChoices(on = true)
+            plays("com.music")
+            val port = module().port
+            screen(AndroidCarLink.PROJECTION)
+            choices.value = CarChoices(on = false)
+            settle()
+            passes(CardLife.GOODBYE_MS + 100)
+            assertEquals("released", told.told.last())
+            told.told.clear()
+            choices.value = CarChoices(on = true)
+            settle()
+            assertTrue("and the page can say so", port.state.value.soon)
+            passes(CardLife.REST_MS - 200)
+            assertEquals(emptyList<String>(), told.told)
+            passes(200)
+            assertEquals(listOf("state ${PlaybackState.STATE_PLAYING}", "song", "active"), told.told)
+            assertFalse(port.state.value.soon)
+            assertEquals("com.music", port.state.value.onMusicOf)
+            passes(CardLife.REST_MS)
+            assertTrue("its cover stays on the shelf", CarCoverProvider.shelf!!.has(address()))
+            told.buttons!!.onSkipToNext()
+            assertEquals(listOf("next"), pressed)
         }
 
     @Test fun `a card that holds an old number out of sight is replaced, and the buttons reach the music all the time`() =
@@ -291,9 +321,9 @@ class CarModuleTest {
             assertEquals("the glucose goes first, and it still says what the music says", listOf("song"), new())
             assertFalse(told.words!!.containsKey(AndroidCardSession.ACCENT))
             told.buttons!!.onPause()
-            passes(CardSession.GOODBYE_MS)
+            passes(CardLife.GOODBYE_MS)
             assertEquals(listOf("inactive", "released"), new())
-            passes(CarController.FORGET_MS)
+            passes(CardLife.REST_MS)
             assertEquals("another one, with the glucose", listOf("state ${PlaybackState.STATE_PAUSED}", "song", "active"), new())
             assertTrue(told.words!!.containsKey(AndroidCardSession.ACCENT))
             told.buttons!!.onSkipToNext()
@@ -315,7 +345,7 @@ class CarModuleTest {
             settle()
             assertFalse(port.state.value.connected)
             assertNull(port.state.value.onMusicOf)
-            passes(CardSession.GOODBYE_MS + 100)
+            passes(CardLife.GOODBYE_MS + 100)
             assertFalse("no session is left", "active" in told.told && "released" !in told.told)
         }
 

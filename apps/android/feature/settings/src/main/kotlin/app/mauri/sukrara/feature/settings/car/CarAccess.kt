@@ -35,20 +35,27 @@ enum class CarAccess {
     /** Sukrara came from a file: the access page refuses it once, and only then App info offers the way past it (docs/51). */
     RefusedOnce,
 
-    /** It was refused: App info › ⋮ › *Allow restricted settings* comes first. */
-    Blocked,
+    /**
+     * Back from Android's page without it. Android tells no app whether it refused (docs/51), so the row's words are true either way: App
+     * info › ⋮ has *Allow restricted settings* only after a refusal, and Android's page opens again after it.
+     */
+    MaybeRefused,
     ;
 
     companion object {
-        /** [phase]: how far the person got (Android hides its own state from apps). */
+        /**
+         * [phase]: how far the person got (Android hides its own state from apps). [had]: the access was there before on this page, so
+         * whoever is without it now turned it off, and Android refuses it no more.
+         */
         fun of(
             car: CarState,
             phase: RestrictedPhase,
+            had: Boolean = false,
         ): CarAccess =
             when {
                 car.access -> Allowed
-                car.restriction == AccessRestriction.None -> Off
-                phase == RestrictedPhase.Refused -> Blocked
+                had || car.restriction == AccessRestriction.None -> Off
+                phase == RestrictedPhase.Refused -> MaybeRefused
                 phase == RestrictedPhase.Start && car.restriction == AccessRestriction.Restricted -> RefusedOnce
                 else -> Off
             }
@@ -92,6 +99,8 @@ internal fun rememberAccessWalk(
     openAppInfo: () -> Unit,
 ): AccessWalk {
     var phase by rememberSaveable { mutableStateOf(RestrictedPhase.Start) }
+    var had by rememberSaveable { mutableStateOf(car.access) }
+    LaunchedEffect(car.access) { if (car.access) had = true }
     // where the person went, true = App info; null = nowhere
     var away by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var back by remember { mutableStateOf<Boolean?>(null) }
@@ -114,8 +123,8 @@ internal fun rememberAccessWalk(
         back = null
         if (from && !access) go(appInfo = false)
     }
-    val step = CarAccess.of(car, phase)
-    return AccessWalk(step) { go(appInfo = step == CarAccess.Blocked) }
+    val step = CarAccess.of(car, phase, had)
+    return AccessWalk(step) { go(appInfo = step == CarAccess.MaybeRefused) }
 }
 
 private const val SETTLE_MS = 400L

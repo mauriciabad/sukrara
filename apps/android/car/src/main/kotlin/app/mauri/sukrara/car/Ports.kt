@@ -17,6 +17,7 @@ import app.mauri.sukrara.graph.CarCover
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /** Whether Android Auto shows on a car's screen now (`content://androidx.car.app.connection`, 2 = projection). */
 interface CarLink {
@@ -125,12 +126,11 @@ interface MusicRemote {
     fun send(command: CarCommand)
 }
 
-/** Our media session. No sound, no audio focus, no notification, no browser service, no media button receiver. */
+/** Our media session. No sound, no audio focus, no notification, no browser service, no media button receiver. [CardLife] says when. */
 interface CardSession {
     /**
-     * Makes it if there is none; never one again that said goodbye, because the car may hold an old picture of it. The car sees it once
-     * it has a state and a song. [tap] = what a tap on the card opens on the phone: the music app's own page, else ours. [remote] = where
-     * its buttons go from now on.
+     * Makes it if there is none. The car sees it once it has a state and a song. [tap] = what a tap on the card opens on the phone: the
+     * music app's own page, else ours. [remote] = where its buttons go from now on.
      *
      * [keys] = what Android sends a media key to once nobody has a session any more. After Sukrara's own alarm Android takes our
      * session for the last one that played, forgets the music app and remembers only what this one names. Without it the headphones'
@@ -150,15 +150,8 @@ interface CardSession {
         pictures: CarPictures,
     )
 
-    /** Says "paused" and takes the glucose off ([Face.Plain] twice) at once, and ends the session [GOODBYE_MS] later. */
-    fun close()
-
-    /** Ends it now: its card goes, and the picture that the car holds of it. */
-    fun drop()
-
-    companion object {
-        const val GOODBYE_MS = 2_000L
-    }
+    /** Ends it now, and never fails. */
+    fun end()
 }
 
 /** What the car gets for a song. [accent] = the range's colour for the play button, null once the value is old. */
@@ -209,12 +202,37 @@ data class CoverRequest(
     val hasGlucose: Boolean get() = letter == null && (faces.address == Face.Glucose || faces.bitmap == Face.Glucose)
 }
 
-/** Serves the pictures by address: only the newest two, only while a car is connected, only to Android Auto. */
+/** Serves the pictures by address: only the newest two, only to Android Auto. */
 interface CoverShelf {
-    fun put(picture: Bitmap): Uri
+    /** [of] = what [picture] was drawn from; null = the song's own cover, or a dark one. */
+    fun put(
+        picture: Bitmap,
+        of: CoverRequest? = null,
+    ): Uri
 
-    /** Each address as Android Auto opens it, the first time: the only sign of what the car took. */
-    val opened: Flow<Uri>
+    /**
+     * What the car has of the card that stands: the newest cover it has opened, null = none yet. The only sign of what it took. It
+     * doesn't say that our card is in front: Android Auto opens ours beside the music's own card too.
+     */
+    val held: StateFlow<HeldCover?>
+
+    /** Nothing drawn from a glucose can be opened any more: only a song's own cover. */
+    fun takeGlucose()
+
+    /** The card is gone, and what the car had of it. Its last cover, without glucose, can still be opened. */
+    fun cardGone()
 
     fun clear()
+}
+
+/** A cover that the car opened. */
+class HeldCover(
+    val address: Uri,
+    private val of: CoverRequest?,
+) {
+    /** The glucose on it, a letter's isn't one; null = none. */
+    val glucose: GlucoseState? get() = of?.takeIf { it.hasGlucose }?.glucose
+
+    /** When its number is struck through everywhere, s; null = it is already, or there is none. */
+    val oldAt: Long? get() = of?.takeIf { it.hasGlucose }?.oldAt
 }

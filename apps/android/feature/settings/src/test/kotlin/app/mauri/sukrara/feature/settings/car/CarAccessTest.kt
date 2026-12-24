@@ -24,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.RestrictedPhase
+import app.mauri.sukrara.feature.settings.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,16 +43,29 @@ class CarAccessTest {
         restriction: AccessRestriction,
         phase: RestrictedPhase = RestrictedPhase.Start,
         access: Boolean = false,
-    ) = CarAccess.of(CarState(access = access, restriction = restriction), phase)
+        had: Boolean = false,
+    ) = CarAccess.of(CarState(access = access, restriction = restriction), phase, had)
 
     @Test fun `only a file's install is refused first, another installer's once it was`() {
         for (phase in RestrictedPhase.entries) assertEquals(CarAccess.Off, step(AccessRestriction.None, phase))
         assertEquals(CarAccess.RefusedOnce, step(AccessRestriction.Restricted))
-        assertEquals(CarAccess.Blocked, step(AccessRestriction.Restricted, RestrictedPhase.Refused))
+        assertEquals(CarAccess.MaybeRefused, step(AccessRestriction.Restricted, RestrictedPhase.Refused))
         assertEquals(CarAccess.Off, step(AccessRestriction.Restricted, RestrictedPhase.Allowed))
         assertEquals(CarAccess.Off, step(AccessRestriction.Unsure))
-        assertEquals(CarAccess.Blocked, step(AccessRestriction.Unsure, RestrictedPhase.Refused))
+        assertEquals(CarAccess.MaybeRefused, step(AccessRestriction.Unsure, RestrictedPhase.Refused))
         for (r in AccessRestriction.entries) assertEquals(CarAccess.Allowed, step(r, RestrictedPhase.Refused, access = true))
+        for (r in AccessRestriction.entries) {
+            for (p in RestrictedPhase.entries) assertEquals("Android refuses it no more", CarAccess.Off, step(r, p, had = true))
+        }
+    }
+
+    /** Android tells no app that it refused: the look found "Blocked" after the page was only looked at, or the access turned off. */
+    @Test
+    @Config(qualifiers = "en")
+    fun `back without the access the row says what to do if Android refused it, never that it did`() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val said = context.getString(R.string.st_car_access_maybe_refused)
+        assertTrue(said, said.startsWith("Off. ") && "if Android refused it, ⋮ › Allow restricted settings is there" in said)
     }
 
     @Test
@@ -66,41 +80,67 @@ class CarAccessTest {
         override val lifecycle: LifecycleRegistry = LifecycleRegistry.createUnsafe(this)
     }
 
-    @Test fun `refused, then App info, then the access page opens by itself`() {
-        val owner = Owner().apply { lifecycle.currentState = Lifecycle.State.RESUMED }
+    /** The page with [car], and a tap on its row; [opened] = where that led. */
+    private inner class Walk(
+        car: CarState,
+    ) {
+        private val owner = Owner().apply { lifecycle.currentState = Lifecycle.State.RESUMED }
         val opened = mutableListOf<String>()
-        var car by mutableStateOf(CarState(restriction = AccessRestriction.Restricted))
+        var car by mutableStateOf(car)
         var step: CarAccess? = null
-        compose.setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
-                val walk = rememberAccessWalk(car, { opened += "access" }, { opened += "app info" })
-                step = walk.step
-                TextButton(walk.go, Modifier.testTag("go")) { Text("Go") }
+
+        init {
+            compose.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    val walk = rememberAccessWalk(this.car, { opened += "access" }, { opened += "app info" })
+                    step = walk.step
+                    TextButton(walk.go, Modifier.testTag("go")) { Text("Go") }
+                }
             }
+            compose.waitForIdle()
         }
 
-        fun awayAndBack() {
+        fun tap() = compose.onNodeWithTag("go").performClick()
+
+        /** Away on Android's page, where [there] happens, and back. */
+        fun awayAndBack(there: () -> Unit = {}) {
             compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.STARTED }
             compose.waitForIdle()
-            compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            compose.runOnUiThread {
+                there()
+                owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            }
             compose.waitForIdle()
             compose.mainClock.advanceTimeBy(1_000)
             compose.waitForIdle()
         }
-        compose.waitForIdle()
-        assertEquals(CarAccess.RefusedOnce, step)
-        compose.onNodeWithTag("go").performClick()
-        awayAndBack()
-        assertEquals(CarAccess.Blocked, step)
-        compose.onNodeWithTag("go").performClick()
-        awayAndBack()
-        assertEquals("back from App info", listOf("access", "app info", "access"), opened)
-        assertEquals(CarAccess.Off, step)
-        compose.runOnUiThread { car = car.copy(access = true) }
-        awayAndBack()
-        assertEquals(CarAccess.Allowed, step)
+    }
+
+    @Test fun `refused, then App info, then the access page opens by itself`() {
+        val walk = Walk(CarState(restriction = AccessRestriction.Restricted))
+        assertEquals(CarAccess.RefusedOnce, walk.step)
+        walk.tap()
+        walk.awayAndBack()
+        assertEquals(CarAccess.MaybeRefused, walk.step)
+        walk.tap()
+        walk.awayAndBack()
+        assertEquals("back from App info", listOf("access", "app info", "access"), walk.opened)
+        assertEquals(CarAccess.Off, walk.step)
+        walk.awayAndBack { walk.car = walk.car.copy(access = true) }
+        assertEquals(CarAccess.Allowed, walk.step)
         // another return changes nothing
-        awayAndBack()
-        assertEquals(3, opened.size)
+        walk.awayAndBack()
+        assertEquals(3, walk.opened.size)
+    }
+
+    @Test fun `turned off on Android's page it is off, and one tap brings it back`() {
+        val walk = Walk(CarState(access = true, restriction = AccessRestriction.Restricted))
+        walk.tap()
+        walk.awayAndBack { walk.car = walk.car.copy(access = false) }
+        assertEquals(CarAccess.Off, walk.step)
+        walk.tap()
+        walk.awayAndBack()
+        assertEquals("only looked at", CarAccess.Off, walk.step)
+        assertEquals("never App info", listOf("access", "access"), walk.opened)
     }
 }

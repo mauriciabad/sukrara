@@ -384,6 +384,21 @@ class SessionWatchTest {
         assertEquals("another cover is", listOf("Song"), new())
     }
 
+    /** The switch is off: our card says goodbye for some seconds more, and Android Auto may show it still. */
+    @Test fun `after stop the buttons reach the music that was on the card, until it is listened to again`() {
+        val a = player("com.a")
+        starts(a)
+        watch.start(listener)
+        watch.stop()
+        watch.send(CarCommand.Next)
+        watch.send(CarCommand.Pause)
+        assertEquals(listOf("next", "pause"), pressed)
+        shadowOf(sessions).clearControllers()
+        watch.start(listener)
+        watch.send(CarCommand.Next)
+        assertEquals("nothing is on the card any more", listOf("next", "pause"), pressed)
+    }
+
     @Test fun `after stop nothing is heard`() {
         val a = player("com.a")
         starts(a)
