@@ -263,7 +263,7 @@ object HistoryImport {
         // a pump entry is read-only: its tombstone is a rule's (a copy that went, the switch), never the person's word
         fun blocks(r: TreatmentRecord) = !r.treatment.deleted || !(r.fromPump || r.importedFrom == ImportSource.CareLink)
 
-        for ((_, device) in batch.groupBy { it.device }.toSortedMap()) {
+        for ((_, device) in batch.groupBy { it.device }.toList().sortedBy { it.first }) {
             // each device's entries on their own: two devices may both have a copy of one stored entry, one device never two
             val taken = HashSet<String>()
             val free = ArrayList<ImportEntry>()

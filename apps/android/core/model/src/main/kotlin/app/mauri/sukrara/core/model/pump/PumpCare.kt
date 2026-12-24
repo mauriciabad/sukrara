@@ -6,6 +6,7 @@ package app.mauri.sukrara.core.model.pump
 import app.mauri.sukrara.core.platform.LocalDateTime
 import app.mauri.sukrara.core.platform.ZoneId
 import app.mauri.sukrara.core.platform.instantOfEpochSecond
+import app.mauri.sukrara.core.platform.minuteOfDay
 import app.mauri.sukrara.core.platform.roundHalfUp
 import kotlin.math.abs
 
@@ -19,7 +20,7 @@ object PumpDays {
     ): Long {
         val local = instantOfEpochSecond(t).atZone(zone)
         val day = local.toLocalDate().toEpochDay()
-        return if (local.hour * 60 + local.minute < dayStartMin) day - 1 else day
+        return if (local.toLocalTime().minuteOfDay < dayStartMin) day - 1 else day
     }
 
     /** Days left: the type's days − the days since it went in (day 0); 0 on the due day, below 0 late. */

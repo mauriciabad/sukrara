@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.alerts
 
+import app.mauri.sukrara.core.platform.replaceValues
 import kotlinx.serialization.Serializable
 
 /** [WearerMirror]'s state, persisted with [AlertState] so a follower's mutes survive a restart. */
@@ -218,9 +219,9 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
 
     /** The clock was set back by [delta] seconds: every time kept here moves with it, so mutes keep their length. */
     fun shiftBack(delta: Long) {
-        snoozes.replaceAll { _, sn -> sn.copy(until = sn.until.shiftedBack(delta), backSince = sn.backSince.shiftedBack(delta)) }
+        snoozes.replaceValues { sn -> sn.copy(until = sn.until.shiftedBack(delta), backSince = sn.backSince.shiftedBack(delta)) }
         muteAllUntil = muteAllUntil.shiftedBack(delta)
-        lastShown.replaceAll { _, sa -> sa.copy(at = sa.at - delta) }
+        lastShown.replaceValues { sa -> sa.copy(at = sa.at - delta) }
     }
 
     private fun putSnooze(side: Side, sn: Snooze) {

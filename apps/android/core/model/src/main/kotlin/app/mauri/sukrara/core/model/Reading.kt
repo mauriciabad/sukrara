@@ -4,6 +4,7 @@
 package app.mauri.sukrara.core.model
 
 import app.mauri.sukrara.core.platform.Instant
+import kotlin.jvm.JvmInline
 
 /**
  * One glucose value. [mgdl] is always mg/dL (the unit setting only changes how it is shown). [sensorRate] is the

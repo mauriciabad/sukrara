@@ -6,6 +6,7 @@ package app.mauri.sukrara.alerts
 import app.mauri.sukrara.core.model.TrendRate
 import app.mauri.sukrara.core.platform.ZoneId
 import app.mauri.sukrara.core.platform.enumMap
+import app.mauri.sukrara.core.platform.replaceValues
 import app.mauri.sukrara.core.platform.secureRandom
 import app.mauri.sukrara.core.platform.systemZone
 import app.mauri.sukrara.core.platform.toHex
@@ -240,7 +241,7 @@ class AlertEngine(
      */
     fun shiftBack(delta: Long) {
         episodes.values.forEach { it.shiftBack(delta) }
-        snoozes.replaceAll { _, sn -> sn.copy(until = sn.until.shiftedBack(delta), backSince = sn.backSince.shiftedBack(delta)) }
+        snoozes.replaceValues { sn -> sn.copy(until = sn.until.shiftedBack(delta), backSince = sn.backSince.shiftedBack(delta)) }
         muteAllUntil = muteAllUntil.shiftedBack(delta)
         last = last?.let { it.copy(t = it.t - delta) }
         recent = recent.map { it.copy(t = it.t - delta) }

@@ -30,8 +30,8 @@ actual class Instant(private val s: Long, private val nano: Int) : Comparable<In
 
     actual fun atZone(zone: ZoneId): ZonedDateTime = ZonedDateTime(this, zone)
 
-    internal val kotlin get() = kotlin.time.Instant.fromEpochSeconds(s, nano)
-    internal val nanos get() = nano
+    internal val kt: kotlin.time.Instant get() = kotlin.time.Instant.fromEpochSeconds(s, nano)
+    internal val nanos: Int get() = nano
 
     override fun compareTo(other: Instant): Int = compareValuesBy(this, other, { it.s }, { it.nano })
 
@@ -39,7 +39,7 @@ actual class Instant(private val s: Long, private val nano: Int) : Comparable<In
 
     override fun hashCode(): Int = s.hashCode() * 31 + nano
 
-    override fun toString(): String = kotlin.toString()
+    override fun toString(): String = kt.toString()
 }
 
 private const val NANOS = 1_000_000_000
@@ -138,7 +138,7 @@ actual class LocalDateTime(internal val dt: kotlinx.datetime.LocalDateTime) {
 }
 
 actual class ZonedDateTime(private val at: Instant, private val zone: ZoneId) {
-    private val local by lazy(LazyThreadSafetyMode.NONE) { LocalDateTime(at.kotlin.toLocalDateTime(zone.tz)) }
+    private val local by lazy(LazyThreadSafetyMode.NONE) { LocalDateTime(at.kt.toLocalDateTime(zone.tz)) }
 
     actual fun toLocalDate(): LocalDate = local.toLocalDate()
 

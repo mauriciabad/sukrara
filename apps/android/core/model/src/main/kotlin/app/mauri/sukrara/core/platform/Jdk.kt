@@ -61,3 +61,8 @@ expect fun uuidOf(text: String): Uuid
 
 /** java.lang.Math.round: a half goes up, also below zero. Not a number is 0. */
 fun Double.roundHalfUp(): Long = floor(this).let { if (this - it >= 0.5) it + 1 else it }.toLong()
+
+/** Every value replaced by what [with] makes of it. */
+inline fun <K, V> MutableMap<K, V>.replaceValues(with: (V) -> V) {
+    for (e in entries) e.setValue(with(e.value))
+}

@@ -5,6 +5,7 @@ package app.mauri.sukrara.core.model
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 
 /** Dispatchers are injected so tests replace them with a test dispatcher (`TestDispatchers` in `:core:testing`). */
 interface DispatcherProvider {

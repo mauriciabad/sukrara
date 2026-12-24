@@ -124,7 +124,7 @@ object MoveRules {
         alerting: Boolean,
         maintenance: Boolean,
     ): Boolean {
-        val hour = now.atZone(zone).hour
+        val hour = now.atZone(zone).toLocalTime().getHour()
         return offered && covered && hour >= TIP_FROM_HOUR && hour < TIP_UNTIL_HOUR && !alerting && !maintenance
     }
 }

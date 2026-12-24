@@ -252,7 +252,7 @@ object Omnipod5Read {
                     ) {
                         '.'
                     } else {
-                        Character.forDigit(Character.digit(c, 10), 10)
+                        '0' + c.digitToInt()
                     }
                 }.joinToString("")
         return ascii.toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..MAX_IOB }
