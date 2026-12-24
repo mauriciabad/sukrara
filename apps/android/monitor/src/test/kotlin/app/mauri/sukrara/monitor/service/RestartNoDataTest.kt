@@ -436,7 +436,8 @@ class RestartNoDataTest {
             reads(first)
             ends(Duration.ofMinutes(1))
             alarmAlone()
-            setClock(Duration.ofHours(-1))
+            // still after the warm-up's start: that is the sensor's own date, and doesn't move
+            setClock(Duration.ofMinutes(-10))
             assertEquals("$what: a minute left", emptyList<Instant>(), rang)
             minutes(1)
             assertEquals(what, listOf(now), rang)
