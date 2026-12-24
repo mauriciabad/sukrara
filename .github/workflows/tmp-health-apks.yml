@@ -1,0 +1,39 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Only for the branch `tmp-health-apks`: Health Connect's two debug APKs (#380) for its walk on an emulator. Never lands.
+name: TMP Health APKs
+on:
+  push:
+    branches: [tmp-health-apks]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-health-apks
+  cancel-in-progress: true
+jobs:
+  apks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: The full and the play debug APK
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:assembleFullDebug :app:assemblePlayDebug
+      - name: Which file is which
+        run: |
+          mkdir out
+          cp apps/android/app/build/outputs/apk/full/debug/app-full-debug.apk out/sukrara-health-full-debug.apk
+          cp apps/android/app/build/outputs/apk/play/debug/app-play-debug.apk out/sukrara-health-play-debug.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)"
+          cd out
+          for f in *.apk; do "$tools/aapt2" dump badging "$f" | head -1; "$tools/apksigner" verify --print-certs "$f" | grep DN; done
+          sha256sum ./*.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: health-apks
+          path: out
+          retention-days: 3
