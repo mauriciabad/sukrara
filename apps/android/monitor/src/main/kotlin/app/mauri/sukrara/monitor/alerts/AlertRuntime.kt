@@ -220,6 +220,12 @@ class AlertRuntime(
      */
     private val onWrist = HashSet<AlertGroup>()
 
+    /** The groups whose alert is on this phone's screen, by itself or a stand-in, heard or not: the wrist says no other (#248). */
+    private val onScreen = HashSet<AlertGroup>()
+
+    /** How often each group's alert has rung again because nobody had heard it: each time the watch says it anew (#377). */
+    private val rungAgain = HashMap<AlertGroup, Int>()
+
     /** When each group's alert was last posted (a notification Android hasn't listed yet isn't gone). */
     private val postedAt = HashMap<AlertGroup, Long>()
 
@@ -1173,6 +1179,7 @@ class AlertRuntime(
                         if (unposted[group] != false) unposted.remove(group)
                         shownLook.remove(group)
                         onWrist.remove(group)
+                        onScreen.remove(group)
                         clear(group)
                     }
                 }
@@ -1253,6 +1260,8 @@ class AlertRuntime(
         val now = now()
         if (!silent) {
             dismissed.remove(group)
+            // nobody has heard its last ring
+            if (unposted[group] == false) rungAgain.merge(group, 1, Int::plus)
             rangAt[group] = now
             rung[group] = f
             // a new notification, judged by the lock at this moment (#248): on the wrist only with the phone locked
@@ -1274,6 +1283,7 @@ class AlertRuntime(
         }
         if (android(Step.Show, group, landed) { presenter.show(shown, settings, silent, who, relax, now) }) {
             postedAt[group] = now
+            onScreen += group
             shown.reading?.let { shownLook[group] = AlertLiveValue.look(it, now, staleS) } ?: shownLook.remove(group)
             // shown, not heard: the ring is still due
             if (!silent || unposted[group] != false) unposted.remove(group)
@@ -1293,6 +1303,7 @@ class AlertRuntime(
             } else {
                 android(Step.Problem, group, landed) { presenter.showProblem(group, f.kind, silent) }
             }
+        if (standIn) onScreen += group
         val standInLate = !standIn && (gaveUp(Step.Plain, group) || gaveUp(Step.Problem, group))
         ring(standIn, if (standIn) ", as a plain notification" else "", late || standInLate)
         unposted[group] = standIn || (silent && unposted[group] != false) // nothing rang: a loud post stays loud
@@ -1603,6 +1614,7 @@ class AlertRuntime(
         rung.clear()
         dismissed.clear()
         onWrist.clear()
+        onScreen.clear()
         postedAt.clear()
     }
 
@@ -1819,18 +1831,15 @@ class AlertRuntime(
         val m = machine
         val ui = m?.uiState(now) ?: EngineUiState()
         saidSure = endSure()
+        // what the wrist says (#248): an alert whose notification is up, its own or a stand-in, heard or not, and whose ring found the
+        // phone locked, with no unlock since
+        val wrist = firing.filterKeys { it in onWrist && it !in dismissed && it in onScreen }
         val state =
             AlertUiState(
                 sensorEndSure = saidSure,
                 firingKinds = firing.values.map { it.kind.wire }.toSet(),
-                // what the wrist says (#248): an alert whose notification is up, its own or a stand-in that rang, and
-                // whose ring found the phone locked, with no unlock since
-                wristKinds =
-                    firing
-                        .filter { (g, _) -> g in onWrist && g !in dismissed && unposted[g] != false }
-                        .values
-                        .map { it.kind.wire }
-                        .toSet(),
+                wristKinds = wrist.values.map { it.kind.wire }.toSet(),
+                wristAgain = wrist.entries.mapNotNull { (g, f) -> rungAgain[g]?.let { f.kind.wire to it } }.toMap(),
                 status = m?.status(now)?.let(::cardStatusOf) ?: CardStatus.None,
                 treatmentQuiet = m?.let { treatmentQuietOf(it.settings, ui) } ?: TreatmentQuiet(),
                 mutedUntil = instantOf(ui.muteAllUntil),
