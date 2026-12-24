@@ -26,7 +26,7 @@ internal object CarScenes {
 
     /** *Lower half* chosen, then *Fits any car*. */
     val WAITS = ON.copy(choices = ON.choices.copy(look = CoverLook.HALF.key))
-    val WHOLE = ON.copy(choices = ON.choices.copy(size = CoverSize.WHOLE, axisLabels = true))
+    val WHOLE = ON.copy(choices = ON.choices.copy(size = CoverSize.WHOLE, axisLabels = true, ownCard = true))
     val CORNER = ON.copy(choices = ON.choices.copy(look = CoverLook.CORNER.key, size = CoverSize.WHOLE))
     val GRAPH = ON.copy(choices = ON.choices.copy(look = CoverLook.GRAPH.key, size = CoverSize.WHOLE, metrics = 1))
 

@@ -228,12 +228,10 @@ fun CarContent(
         MainSwitchRow(
             stringResource(R.string.st_car_on),
             choices.on,
-            { on ->
-                actions.setOn(on)
-                asking = on && !ui.car.access
-            },
+            // without the access nothing would show: it is on once the person goes on to it
+            { on -> if (on && !ui.car.access) asking = true else actions.setOn(on) },
             greyed = needsAuto,
-            note = stringResource(R.string.st_car_on_what),
+            note = stringResource(if (choices.on && !ui.car.access) R.string.st_car_on_waits else R.string.st_car_on_what),
         )
         GreyedBelow(off) {
             SettingsGroup {
@@ -273,7 +271,7 @@ fun CarContent(
                     stringResource(R.string.st_car_own),
                     choices.ownCard,
                     actions.setOwnCard,
-                    summary = stringResource(R.string.st_car_own_what),
+                    summary = stringResource(R.string.st_car_own_what) + "\n" + stringResource(R.string.st_car_own_cost),
                     icon = DsR.drawable.ds_ic_status_sukrara,
                 )
             }
@@ -306,7 +304,11 @@ fun CarContent(
         )
         FooterText(stringResource(R.string.st_car_footer))
     }
-    if (asking) AskAccess(ui.car.restriction, actions.openAccess) { asking = false }
+    val goOn = {
+        actions.setOn(true)
+        actions.openAccess()
+    }
+    if (asking) AskAccess(ui.car.restriction, goOn) { asking = false }
     if (choosingMetrics) MetricsDialog(ui, actions.setMetrics) { choosingMetrics = false }
 }
 
@@ -322,8 +324,8 @@ private fun ConfirmsAccess(access: Boolean) {
 }
 
 /**
- * Sukrara's one notification access: allowed (a tap opens Android's page, where it is taken back), or what is missing without
- * it and the way there. While the switch above is off it only says what it is for.
+ * Sukrara's one notification access: allowed (a tap opens Android's page, where it is taken back), or that it isn't and the
+ * way there; the switch above says that nothing shows until then. While that is off, the row only says what it is for.
  */
 @Composable
 private fun AccessRow(
@@ -547,7 +549,7 @@ private fun MetricsDialog(
     )
 }
 
-/** The one question on the way in: why Android's page opens now. *Not now* keeps the switch on; the row says what is missing. */
+/** The one question on the way in: why Android's page opens now. *Not now* leaves the switch off. */
 @Composable
 private fun AskAccess(
     restriction: AccessRestriction,

@@ -1876,10 +1876,12 @@
     <string name="st_car_get">Abrir Google Play</string>
     <string name="st_car_on">Glucosa en el coche</string>
     <string name="st_car_on_what">En la portada de lo que suena, con Android Auto conectado</string>
+    <!-- the switch is on, the access below isn't given (yet, or any more) -->
+    <string name="st_car_on_waits">Activado. Se mostrará cuando permitas el acceso a las notificaciones</string>
     <string name="st_car_access">Acceso a las notificaciones</string>
     <string name="st_car_access_what">Para ver qué suena y pasarle los botones. No se lee ninguna notificación</string>
     <string name="st_car_access_on">Permitido</string>
-    <string name="st_car_access_off">Desactivado: Sukrara no puede ver qué suena</string>
+    <string name="st_car_access_off">Desactivado</string>
     <string name="st_car_access_refused">Desactivado: Android lo deniega la primera vez a las apps instaladas desde un archivo. Toca Cerrar allí y vuelve</string>
     <string name="st_car_access_blocked">Android lo bloquea en apps instaladas desde un archivo: antes, en Información de la aplicación, ⋮ › Permitir ajustes restringidos</string>
     <!-- the question before Android's page; the second one only for an app installed from a file -->
@@ -1927,6 +1929,7 @@
     <string name="st_car_no_music">Sin música</string>
     <string name="st_car_own">Tarjeta de Sukrara</string>
     <string name="st_car_own_what">La misma imagen en una tarjeta propia cuando no hay ninguna app de música abierta</string>
+    <string name="st_car_own_cost">Tras una alerta en el coche, el botón de reproducir de tus auriculares puede no hacer nada hasta que abras tu app de música</string>
     <string name="st_car_wheel">Detrás del volante</string>
     <string name="st_car_wheel_what">Tu glucosa también en la pantalla junto a la velocidad, si tu coche muestra ahí la portada</string>
     <string name="st_car_wheel_needs">Necesita una prueba con el coche aparcado, aún no está lista</string>

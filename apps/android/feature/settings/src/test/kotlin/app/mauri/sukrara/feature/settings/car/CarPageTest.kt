@@ -140,7 +140,7 @@ class CarPageTest {
         for (look in CoverLook.entries) choice(coverLookName(look)).assertIsNotEnabled()
         choice(R.string.st_car_look_mini).assertIsSelected()
         choice(R.string.st_car_size_any).assertIsSelected()
-        row(R.string.st_car_own).assertIsOn()
+        row(R.string.st_car_own).assertIsOff()
         row(R.string.st_car_on).performClick()
         compose.waitForIdle()
         assertEquals(true, stored { settings.flow(CarSettings.On).first() })
@@ -158,7 +158,7 @@ class CarPageTest {
         row(R.string.st_car_labels).performClick()
         assertEquals(true, stored { settings.flow(CarSettings.AxisLabels).first() })
         row(R.string.st_car_own).performClick()
-        assertEquals(false, stored { settings.flow(CarSettings.OwnCard).first() })
+        assertEquals(true, stored { settings.flow(CarSettings.OwnCard).first() })
         // two at most, also of the app's three
         row(R.string.st_shown).performClick()
         compose.onNodeWithText("Same as the app (up to 2)").assertIsSelected()
@@ -167,29 +167,44 @@ class CarPageTest {
         assertEquals("1", stored { settings.flow(CarSettings.Metrics).first() })
     }
 
-    @Test fun `without the access it asks, and Not now leaves it on with what is missing said`() {
+    /** Without the access nothing shows in the car, so the switch never says "on" to someone who said no. */
+    @Test fun `without the access it asks first, and Not now leaves it off`() {
         val car = show(FakeCar(CarState()))
         row(R.string.st_car_on).performClick()
         compose.onNodeWithText(text(R.string.st_car_ask), substring = true).assertExists()
         row(R.string.st_car_ask_later).performClick()
         compose.waitForIdle()
+        row(R.string.st_car_on).assertIsOff()
+        assertEquals(false, stored { settings.flow(CarSettings.On).first() })
         assertEquals(emptyList<String>(), car.opened)
-        row(R.string.st_car_on).assertIsOn()
-        compose.onNodeWithText(text(R.string.st_car_access_off), substring = true).assertExists()
-        // the row is the way there afterwards
-        row(R.string.st_car_access).performClick()
+    }
+
+    @Test fun `Continue turns it on and opens Android's page, and until the access is there it says that nothing shows`() {
+        val car = show(FakeCar(CarState()))
+        row(R.string.st_car_on).performClick()
+        row(R.string.st_car_ask_continue).performClick()
+        compose.waitForIdle()
         assertEquals(listOf("access"), car.opened)
+        row(R.string.st_car_on).assertIsOn()
+        compose.onNodeWithText(text(R.string.st_car_on_waits)).assertExists()
+        // back without it: the row is the way there, and choosing ahead works
+        row(R.string.st_car_access).assertIsEnabled().performClick()
+        assertEquals(listOf("access", "access"), car.opened)
+        choice(R.string.st_car_look_number).assertIsEnabled()
         car.state.value = CarState(access = true)
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.st_car_access_on), substring = true).assertExists()
+        compose.onNodeWithText(text(R.string.st_car_on_what)).assertExists()
+        // taken away on Android's page: it is on, and says so again
+        car.state.value = CarState()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.st_car_on_waits)).assertExists()
     }
 
-    @Test fun `Continue opens Android's page, and a file's install is told that it refuses first`() {
-        val car = show(FakeCar(CarState(restriction = AccessRestriction.Restricted)))
+    @Test fun `an install from a file is told that Android refuses it first`() {
+        show(FakeCar(CarState(restriction = AccessRestriction.Restricted)))
         row(R.string.st_car_on).performClick()
         compose.onNodeWithText(text(R.string.st_car_ask_refused), substring = true).assertExists()
-        row(R.string.st_car_ask_continue).performClick()
-        assertEquals(listOf("access"), car.opened)
     }
 
     @Test fun `with the access given, turning it on asks nothing`() {
