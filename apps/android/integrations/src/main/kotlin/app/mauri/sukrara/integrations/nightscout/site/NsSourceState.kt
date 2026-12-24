@@ -70,6 +70,11 @@ data class NsSourceState(
     val sensorCheckedS: Long = 0,
     /** The person's site moved here ([NightscoutSource.moves]) and hasn't been read yet: [arrive] comes first. */
     val moved: Boolean = false,
+    /**
+     * Entries that this address hasn't answered for since the site moved here: before the day of its first answer, by this phone's
+     * clock. What is remembered of them is of the addresses before, so nothing goes by it until [arrive] settles them too.
+     */
+    val unsettled: Set<String> = emptySet(),
     /** A move not finished yet, null = none. */
     val move: SiteMove? = null,
     /** Entries of the address before that the site doesn't have: they stay here, neither sent nor deleted. */
@@ -136,7 +141,8 @@ data class NsSourceState(
 
     /**
      * This phone's entries the site should have as they are and [site] doesn't show: deleted there, or given a time outside the
-     * read. The source asks for each by its identifier, so that only a deleted one is deleted here.
+     * read. The source asks for each by its identifier, so that only a deleted one is deleted here. One with a later time is asked
+     * for too while [arrive] has to settle it.
      */
     fun unseen(
         site: List<JsonObject>,
@@ -146,7 +152,9 @@ data class NsSourceState(
         val there = site.mapNotNullTo(HashSet()) { it.text("identifier") }
         return log
             .filter { t ->
-                t.at in day && !t.deleted && t.id !in there && isOwn(t.id) &&
+                val settles = moved || t.id in unsettled
+                val asked = if (settles) t.at >= day.start else t.at in day
+                asked && !t.deleted && t.id !in there && isOwn(t.id) &&
                     (ledger.pushed[t.id] ?: Long.MIN_VALUE) >= t.modifiedAt.toEpochMilli()
             }.map { it.id }
             .sorted()
@@ -166,6 +174,10 @@ data class NsSourceState(
      * - One the person deleted here is deleted there, whether or not the read shows it: only when it is known that they did
      *   ([deletedHere]).
      *
+     * It speaks for the entries from the [day]'s start on, later ones too (the read has no end), and for any that it shows. The
+     * others are still what the address before had, and "it lacks them" would delete them here one day: with a clock that is
+     * wrong now, today's. They stay [unsettled], and the same goes for each at the first read that speaks for it.
+     *
      * Returns the state it leaves and the entries that are back here, still deleted in [log].
      */
     fun arrive(
@@ -181,9 +193,15 @@ data class NsSourceState(
         val keeps = kept.toMutableSet()
         val pushed = ledger.pushed.toMutableMap()
         val back = ArrayList<Treatment>()
+        // from the ledger, not from the log: a clock that is a month ahead finds the log empty
+        val noted = ledger.pulled + ledger.pushed.keys + deletions.orEmpty().keys
+        val open = if (moved) noted else unsettled intersect noted
+        val left = open.toMutableSet()
         for (t in log) {
+            if (!moved && t.id !in open) continue
+            if (t.at < day.start && t.id !in named) continue
+            left -= t.id
             val its = shown[t.id]
-            if (t.at !in day && its == null) continue
             val missing = t.id !in named && !deletedThere(t, having)
             if (!isOwn(t.id)) {
                 if (missing) {
@@ -207,7 +225,7 @@ data class NsSourceState(
                 if (t.deleted) back += t
             }
         }
-        return copy(moved = false, ledger = NsSyncLedger(pulled, pushed), kept = keeps) to back
+        return copy(moved = false, unsettled = left, ledger = NsSyncLedger(pulled, pushed), kept = keeps) to back
     }
 
     /**
@@ -314,7 +332,8 @@ data class NsSourceState(
     /**
      * [site]'s documents as this round read them: which one each entry of [log] has there, and what they say of this phone's. One
      * that the address had and lacks now counts as had only while it is deleted here: kept or sent again, it isn't deleted
-     * there, and must not look so later. What is remembered of an entry goes when it is a day old and hasn't changed for a day.
+     * there, and must not look so later. What is remembered of an entry goes when it is a day old and hasn't changed for a day,
+     * unless it is [unsettled]: that a day has passed may only be what a wrong clock says.
      */
     fun saw(
         site: List<JsonObject>,
@@ -328,7 +347,7 @@ data class NsSourceState(
             if (own != null) has[own] = id else NsTreatmentSync.entriesOf(doc).forEach { has[it.id] = id }
         }
         val seen = NsTreatmentSync.own(site, log.keys.filterTo(HashSet(), ::isOwn)).map { (id, e) -> id to e.version() }
-        val recent = log.values.filter { maxOf(it.at, it.modifiedAt) >= day.start }.mapTo(HashSet()) { it.id }
+        val recent = log.values.filter { maxOf(it.at, it.modifiedAt) >= day.start }.mapTo(HashSet()) { it.id } + unsettled
         return copy(
             documents =
                 (documents + (this.site to has))

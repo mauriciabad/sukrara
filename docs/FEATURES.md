@@ -1380,8 +1380,12 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   it stays here and goes up: one too many can be seen and deleted. So the last dose, deleted there before this device read it,
   comes back; one deleted here before it was ever sent doesn't. Another app's entries that the site lacks stay here; one that
   this app sent to both sites counts once. An entry changed on both sides: this device's change goes up, as without a move. Until
-  the new address answers, nothing changes. Android remembers what a read will change before it changes it, so the app ending at
-  any moment loses and doubles nothing.
+  the new address answers, nothing changes. Android: the first answer speaks for every entry from the start of its 24 h on, also
+  one with a later time; the others (today's too, when the phone's clock is ahead) stay as they are, `NsSourceState.unsettled`,
+  and the same rule settles each at the first read that speaks for it, so a clock put right loses no dose. It remembers what a
+  read will change before it changes it, so the app ending at any moment loses and doubles nothing.
+  One exception to *counts on that site*, open in #381: with *Nightscout upload* on, a dose that the source's site deleted is
+  also deleted on the upload's site.
 
 **States and exits**: Source → *Nightscout* → *Continue* → Connect. Connect: typing → *Connect* → connecting (Back
 leaves, nothing saved) → refused / not https / not a Nightscout / no answer / no internet (the reason; fix and

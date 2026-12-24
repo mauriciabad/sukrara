@@ -16,8 +16,9 @@ import kotlin.random.Random
 
 /**
  * Random days with two addresses of the person's and another person's (#356): doses logged, changed and deleted here and there,
- * *Same person* at any time, a site copied to the other, one that doesn't answer, and Android ending the app anywhere. No
- * dose that was given is lost or there twice. (That a deleted one can come back is allowed: FEATURES.md.)
+ * *Same person* at any time, also with the phone's clock wrong at the first answers, a site copied to the other, one that
+ * doesn't answer, and Android ending the app anywhere. No dose that was given is lost or there twice. (That a deleted one can
+ * come back is allowed: FEATURES.md.)
  */
 class SamePersonDaysTest {
     @Test
@@ -138,13 +139,17 @@ class SamePersonDaysTest {
                     val to = (listOf(FIRST, NEXT, THIRD) - at).random(r)
                     val silent = r.nextInt(3) == 0
                     if (silent) w.silent += to
+                    val wrong = if (r.nextInt(3) == 0) listOf(-30L, -12, -3, -1, 1, 3, 12, 20, 30, 960).random(r) else 0
                     try {
+                        w.ahead = Duration.ofHours(wrong)
                         w.move(to, at)
+                        if (wrong != 0L && r.nextBoolean()) w.later(20)
                     } finally {
                         w.silent -= to
+                        w.ahead = Duration.ZERO
                     }
                     moved(to)
-                    return if (silent) "moved, no answer yet" else "moved"
+                    return "moved${if (silent) ", no answer yet" else ""}${if (wrong != 0L) ", the clock $wrong h ahead" else ""}"
                 }
 
                 9 -> {
@@ -163,7 +168,8 @@ class SamePersonDaysTest {
                 }
 
                 else -> {
-                    if (r.nextInt(4) == 0 && !updated) {
+                    // the version before left nothing unsettled, so what this one still has to settle isn't taken from it
+                    if (r.nextInt(4) == 0 && !updated && w.state.unsettled.isEmpty()) {
                         updated = true
                         w.end.left = null
                         w.updated()

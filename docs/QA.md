@@ -1729,6 +1729,9 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       Reports › Treatments, correct the first and delete the second. Mac: open Sukrara with the network off, type the second
       address → *Same Person*, network on. Android: network on, *Connect* with the second address → *It's mine*. The site and
       Sukrara show the corrected dose and the third, and the deleted one nowhere.
+- [ ] Android, two Nightscout test sites (#356), *Treatments both ways* on, doses of the last hours on the first: *Set time
+      automatically* off and the clock 30 h ahead, change to the second site → *It's mine*, wait for a reading, *Set time
+      automatically* on. At the next reading every dose is in Sukrara and on the second site, once.
 - [ ] Android and Mac, two Nightscout test sites (#356), *Treatments both ways* on: log two doses with the first, change to the
       second one's address → *Same Person* (Android: *It's mine*), delete both doses on the second site and wait for Sukrara to
       lose them. Back to the first address, the same answer: both doses are on the first site, once, and in Sukrara. Android: once

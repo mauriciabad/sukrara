@@ -253,6 +253,14 @@ internal class NightscoutWorld(
     val clock = FakeClock(Instant.parse("2026-11-18T12:00:00Z"))
     val now: Instant get() = clock.now()
 
+    /** How far the phone's clock is ahead of the true time, which every site goes by; negative = behind it. */
+    var ahead: Duration = Duration.ZERO
+        set(by) {
+            clock.advance(by - field)
+            field = by
+        }
+    private val real: Instant get() = now - ahead
+
     /** The addresses that don't answer now. */
     val silent = HashSet<String>()
 
@@ -330,7 +338,7 @@ internal class NightscoutWorld(
 
     init {
         for (s in listOf(old, new, third)) {
-            s.clock = { clock.now() }
+            s.clock = { real }
             s.end = end
         }
     }
@@ -395,7 +403,8 @@ internal class NightscoutWorld(
     fun updated() {
         close()
         val was = json.encodeToJsonElement(NsSourceState.serializer(), state).jsonObject
-        file.value = json.decodeFromJsonElement(NsSourceState.serializer(), JsonObject(was - setOf("documents", "deletions", "past")))
+        val newer = setOf("unsettled", "documents", "deletions", "past")
+        file.value = json.decodeFromJsonElement(NsSourceState.serializer(), JsonObject(was - newer))
         open()
         scope.runCurrent()
     }
@@ -418,7 +427,7 @@ internal class NightscoutWorld(
         site.entries =
             listOf(
                 JsonObject(
-                    mapOf("_id" to site.objectId(), "type" to "sgv", "sgv" to 120, "date" to now.toEpochMilli(), "device" to "xDrip")
+                    mapOf("_id" to site.objectId(), "type" to "sgv", "sgv" to 120, "date" to real.toEpochMilli(), "device" to "xDrip")
                         .mapValues { FakeSite.json(it.value) },
                 ),
             ) + site.entries
