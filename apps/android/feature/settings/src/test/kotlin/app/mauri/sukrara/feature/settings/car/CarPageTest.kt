@@ -1,0 +1,306 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.feature.settings.car
+
+import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.core.data.settings.CarSettings
+import app.mauri.sukrara.core.model.CarPort
+import app.mauri.sukrara.core.model.CarState
+import app.mauri.sukrara.core.model.CoverSize
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.testing.InMemorySettingsRepository
+import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
+import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.feature.settings.R
+import app.mauri.sukrara.graph.CoverLook
+import app.mauri.sukrara.graph.RoundedFont
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import app.mauri.sukrara.core.designsystem.R as DsR
+
+/** Settings › Android Auto (#366): what each choice stores, what waits for another one and says so, and the way to the access. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w411dp-h3400dp")
+class CarPageTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val settings = InMemorySettingsRepository()
+
+    private class FakeCar(
+        first: CarState,
+    ) : CarPort {
+        override val state = MutableStateFlow(first)
+        val opened = mutableListOf<String>()
+
+        override fun refresh() = Unit
+
+        override fun openAccess() {
+            opened += "access"
+        }
+
+        override fun openAppInfo() {
+            opened += "app info"
+        }
+
+        override fun showLetter(letter: Char?) = Unit
+    }
+
+    @Before fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        RoundedFont.init(context)
+    }
+
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private fun text(
+        id: Int,
+        vararg args: Any,
+    ) = context.getString(id, *args)
+
+    private fun <T> stored(read: suspend () -> T): T = runBlocking { read() }
+
+    /** The page with its ViewModel, as the app shows it. */
+    private fun show(car: FakeCar = FakeCar(CarState(access = true))): FakeCar {
+        val vm = CarViewModel(settings, car)
+        compose.setContent {
+            SukraraTheme {
+                CompositionLocalProvider(LocalReducedMotion provides true) {
+                    val ui by vm.ui.collectAsState()
+                    ui?.let {
+                        CarContent(
+                            it,
+                            CarActions(vm::setOn, vm::setLook, vm::setSize, vm::setLabels, vm::setMetrics, vm::setOwnCard, vm::openAccess),
+                            {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        return car
+    }
+
+    private fun page(
+        ui: CarUi,
+        actions: CarActions = CarActions(),
+    ) = compose.setContent { SukraraTheme { CarScenes.Page(ui, actions = actions) } }
+
+    private fun row(title: Int) = compose.onNodeWithText(text(title))
+
+    /** A look's tile, or a size's row: its radio button. */
+    private fun choice(name: Int) = compose.onNode(isSelectable() and hasText(text(name)))
+
+    /** [title]'s row says [reason], and can't be used. */
+    private fun greyed(
+        title: Int,
+        reason: Int,
+    ) = compose.onNode(hasText(text(title)) and hasText(text(reason))).assertIsNotEnabled()
+
+    @Test fun `off until turned on, and all below it keeps its value`() {
+        show()
+        row(R.string.st_car_on).assertIsOff()
+        for (title in listOf(R.string.st_car_access, R.string.st_car_labels, R.string.st_shown, R.string.st_car_own)) {
+            row(title).assertIsNotEnabled()
+        }
+        for (look in CoverLook.entries) choice(coverLookName(look)).assertIsNotEnabled()
+        choice(R.string.st_car_look_mini).assertIsSelected()
+        choice(R.string.st_car_size_any).assertIsSelected()
+        row(R.string.st_car_own).assertIsOff()
+        row(R.string.st_car_on).performClick()
+        compose.waitForIdle()
+        assertEquals(true, stored { settings.flow(CarSettings.On).first() })
+        choice(R.string.st_car_look_mini).assertIsEnabled()
+    }
+
+    @Test fun `each choice is stored`() {
+        show()
+        row(R.string.st_car_on).performClick()
+        choice(R.string.st_car_look_number).performClick()
+        assertEquals(CoverLook.NUMBER.key, stored { settings.flow(CarSettings.Look).first() })
+        choice(R.string.st_car_size_whole).performClick()
+        assertEquals(CoverSize.WHOLE.key, stored { settings.flow(CarSettings.Size).first() })
+        choice(R.string.st_car_look_mini).performClick()
+        row(R.string.st_car_labels).performClick()
+        assertEquals(true, stored { settings.flow(CarSettings.AxisLabels).first() })
+        row(R.string.st_car_own).performClick()
+        assertEquals(true, stored { settings.flow(CarSettings.OwnCard).first() })
+        // two at most, also of the app's three
+        row(R.string.st_shown).performClick()
+        compose.onNodeWithText("Same as the app (up to 2)").assertIsSelected()
+        compose.onAllNodesWithText(text(R.string.st_shown_3)).assertCountEquals(0)
+        row(R.string.st_shown_1).performClick()
+        assertEquals("1", stored { settings.flow(CarSettings.Metrics).first() })
+    }
+
+    /** Without the access nothing shows in the car, so the switch never says "on" to someone who said no. */
+    @Test fun `without the access it asks first, and Not now leaves it off`() {
+        val car = show(FakeCar(CarState()))
+        row(R.string.st_car_on).performClick()
+        compose.onNodeWithText(text(R.string.st_car_ask), substring = true).assertExists()
+        row(R.string.st_car_ask_later).performClick()
+        compose.waitForIdle()
+        row(R.string.st_car_on).assertIsOff()
+        assertEquals(false, stored { settings.flow(CarSettings.On).first() })
+        assertEquals(emptyList<String>(), car.opened)
+    }
+
+    @Test fun `Continue turns it on and opens Android's page, and until the access is there it says that nothing shows`() {
+        val car = show(FakeCar(CarState()))
+        row(R.string.st_car_on).performClick()
+        row(R.string.st_car_ask_continue).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("access"), car.opened)
+        row(R.string.st_car_on).assertIsOn()
+        compose.onNodeWithText(text(R.string.st_car_on_waits)).assertExists()
+        // back without it: the row is the way there, and choosing ahead works
+        row(R.string.st_car_access).assertIsEnabled().performClick()
+        assertEquals(listOf("access", "access"), car.opened)
+        choice(R.string.st_car_look_number).assertIsEnabled()
+        car.state.value = CarState(access = true)
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.st_car_access_on), substring = true).assertExists()
+        compose.onNodeWithText(text(R.string.st_car_on_what)).assertExists()
+        // taken away on Android's page: it is on, and says so again
+        car.state.value = CarState()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.st_car_on_waits)).assertExists()
+    }
+
+    @Test fun `an install from a file is told that Android refuses it first`() {
+        show(FakeCar(CarState(restriction = AccessRestriction.Restricted)))
+        row(R.string.st_car_on).performClick()
+        compose.onNodeWithText(text(R.string.st_car_ask_refused), substring = true).assertExists()
+    }
+
+    @Test fun `with the access given, turning it on asks nothing`() {
+        show()
+        row(R.string.st_car_on).performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText(text(R.string.st_car_ask), substring = true).assertCountEquals(0)
+    }
+
+    @Test fun `a look that waits for the whole cover stays chosen, says what the car shows, and is one tap away`() {
+        show()
+        row(R.string.st_car_on).performClick()
+        // on any car's cover they have no place
+        choice(R.string.st_car_look_half).assertIsNotEnabled()
+        greyed(R.string.st_car_look_corner, R.string.st_car_needs_whole)
+        choice(R.string.st_car_size_whole).performClick()
+        choice(R.string.st_car_look_half).performClick()
+        choice(R.string.st_car_size_any).performClick()
+        compose.waitForIdle()
+        val said = text(R.string.st_car_waits, text(R.string.st_car_look_half), text(R.string.st_car_look_mini))
+        assertEquals("Lower half needs Whole cover. Until then your car shows Mini graph.", said)
+        compose.onNodeWithText(said).assertExists()
+        choice(R.string.st_car_look_half).assertIsSelected().assertIsNotEnabled()
+        assertEquals(CoverLook.HALF.key, stored { settings.flow(CarSettings.Look).first() })
+        row(R.string.st_car_waits_use).performClick()
+        compose.waitForIdle()
+        assertEquals(CoverSize.WHOLE.key, stored { settings.flow(CarSettings.Size).first() })
+        choice(R.string.st_car_look_half).assertIsSelected().assertIsEnabled()
+        compose.onAllNodesWithText(said).assertCountEquals(0)
+    }
+
+    @Test fun `on any car's cover the labels wait for the size, the number behind the wheel for its test`() {
+        page(CarScenes.ON)
+        greyed(R.string.st_car_labels, R.string.st_car_needs_whole)
+        greyed(R.string.st_car_wheel, R.string.st_car_wheel_needs)
+        row(R.string.st_shown).assertIsEnabled()
+        compose.onAllNodesWithText(text(DsR.string.ds_needs_switch)).assertCountEquals(0)
+    }
+
+    /** Under the older card's veil the graph has no labels either: there the size is the reason. */
+    @Test fun `the graph has labels only on the whole cover`() {
+        page(CarScenes.GRAPH.copy(choices = CarScenes.GRAPH.choices.copy(size = CoverSize.ANY)))
+        greyed(R.string.st_car_labels, R.string.st_car_needs_whole)
+    }
+
+    @Test fun `on the whole cover the graph always has its labels`() {
+        page(CarScenes.GRAPH)
+        greyed(R.string.st_car_labels, R.string.st_car_labels_graph)
+    }
+
+    @Test fun `the corner has no labels and no metrics`() {
+        page(CarScenes.CORNER)
+        greyed(R.string.st_car_labels, R.string.st_car_labels_mini)
+        greyed(R.string.st_shown, R.string.st_car_metrics_corner)
+    }
+
+    @Test fun `without Android Auto the page is there, and a tap leads to it`() {
+        var got = 0
+        page(CarScenes.NOT_HERE, CarActions(getAndroidAuto = { got++ }))
+        row(R.string.st_car_on).assertIsNotEnabled().performClick()
+        compose.waitForIdle()
+        row(R.string.st_car_get).performClick()
+        compose.waitForIdle()
+        assertEquals(1, got)
+        // See also works all the same
+        row(R.string.st_metrics_title).assertIsEnabled()
+    }
+
+    @Test fun `it says what the car has now`() {
+        page(CarScenes.IN_CAR)
+        compose.onNodeWithText(text(R.string.st_car_now_music, "Spotify"), substring = true).assertExists()
+    }
+
+    @Test fun `the preview says its glucose, the example's or the person's own`() {
+        page(CarScenes.ON)
+        compose.onNode(hasContentDescription("Example: ", substring = true)).assertExists()
+        row(R.string.st_preview_yours).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasContentDescription("163", substring = true)).assertExists()
+    }
+
+    /** TalkBack hears each look by its name and what its picture shows. */
+    @Test fun `each look is said in words`() {
+        page(CarScenes.ON)
+        choice(R.string.st_car_look_mini)
+            .assert(hasText(text(R.string.st_car_look_mini_spoken)))
+            .assert(hasText(text(R.string.st_recommended)))
+        choice(R.string.st_car_look_corner).assert(hasText(text(R.string.st_car_look_corner_spoken)))
+    }
+
+    @Test
+    @Config(qualifiers = "es-rES-w411dp-h3400dp")
+    fun `in Spanish`() {
+        page(CarScenes.WAITS)
+        compose.onNodeWithText("Mitad inferior necesita Portada entera. Mientras tanto, tu coche muestra Minigráfica.").assertExists()
+        compose.onNodeWithText("Glucosa en el coche").assertIsOn()
+        compose.onNodeWithText("Usar Portada entera").assertIsEnabled()
+    }
+}

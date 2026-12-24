@@ -40,6 +40,11 @@ import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.advanced.AdvancedScreen
 import app.mauri.sukrara.feature.settings.advanced.ImportExportScreen
 import app.mauri.sukrara.feature.settings.advanced.LogScreen
+import app.mauri.sukrara.feature.settings.car.CarActions
+import app.mauri.sukrara.feature.settings.car.CarContent
+import app.mauri.sukrara.feature.settings.car.CarViewModel
+import app.mauri.sukrara.feature.settings.car.getAndroidAuto
+import app.mauri.sukrara.feature.settings.car.rememberAccessWalk
 import app.mauri.sukrara.feature.settings.follower.SettingsFromActions
 import app.mauri.sukrara.feature.settings.follower.SettingsFromContent
 import app.mauri.sukrara.feature.settings.follower.SettingsFromNote
@@ -101,6 +106,7 @@ import app.mauri.sukrara.feature.settings.statusbar.androidNotification
 import app.mauri.sukrara.feature.settings.statusbar.openGlucoseChannelSettings
 import app.mauri.sukrara.feature.settings.statusbar.openLiveUpdateSettings
 import app.mauri.sukrara.graph.BarText
+import app.mauri.sukrara.graph.CardModel
 import app.mauri.sukrara.graph.GraphPart
 import app.mauri.sukrara.graph.NotificationPicture
 import app.mauri.sukrara.graph.PartShow
@@ -191,6 +197,9 @@ sealed interface SettingsRoute {
     data object ShapeScale : SettingsRoute
 
     data object LockScreen : SettingsRoute
+
+    /** Settings › Android Auto (#366): the glucose on the cover of what plays in the car. */
+    data object AndroidAuto : SettingsRoute
 
     /** Settings › Insulin pens (the wearer's phone with NFC). */
     data object Pens : SettingsRoute
@@ -296,6 +305,8 @@ fun SettingsScreen(
     ownPreview: @Composable (all: Boolean) -> Unit = {},
     /** The person's glucose notification now (*Your data* on the Status bar page), on its range's colour or not. */
     ownNotification: @Composable (coloured: Boolean) -> NotificationPicture? = { null },
+    /** The person's own card now, for a picture that draws it its own way (*Your data* on Android Auto's cover). */
+    ownCard: @Composable () -> CardModel? = { null },
     /** *Example* or *Your data* on every page, kept by the app while Settings is open. */
     previewChoice: PreviewChoice? = null,
     /** Import and export's data rows (Import history, Export data: `:integrations`' rows, drawn by the app). */
@@ -336,6 +347,7 @@ fun SettingsScreen(
                 cardPreview,
                 cardOwn,
                 ownNotification,
+                ownCard,
                 previewChoice,
                 dataRows,
                 openSource,
@@ -366,6 +378,7 @@ private fun SettingsPages(
     cardPreview: @Composable () -> Unit,
     cardOwn: @Composable (Boolean) -> Unit,
     ownNotification: @Composable (Boolean) -> NotificationPicture?,
+    ownCard: @Composable () -> CardModel?,
     previewChoice: PreviewChoice?,
     dataRows: @Composable () -> Unit,
     openSource: () -> Unit,
@@ -394,9 +407,11 @@ private fun SettingsPages(
             val pumpVm = viewModel { insulinPumpViewModel(deps) }
             val pumpNow by pumpVm.ui.collectAsStateWithLifecycle()
             val setPump by remember(deps) { deps.infusionSet?.hasPump ?: flowOf(false) }.collectAsStateWithLifecycle(false)
+            val car by deps.car.state.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                 deps.readiness.refresh()
                 deps.featureChecks.refresh()
+                deps.car.refresh()
             }
             SettingsOverviewContent(
                 ui?.settings?.on ?: true,
@@ -424,6 +439,7 @@ private fun SettingsPages(
                     infusionSet = deps.infusionSet != null,
                     infusionSetPump = setPump,
                     pumpOffered = deps.pumpOffered,
+                    androidAuto = car.installed,
                     updater = deps.updates != null,
                     openProfile = openProfile,
                     openBackup = openBackup,
@@ -691,6 +707,7 @@ private fun SettingsPages(
                     openMetrics = { navigate(SettingsRoute.Metrics) },
                     openGraph = { navigate(SettingsRoute.Graph) },
                     openShape = { navigate(SettingsRoute.InsulinShape) },
+                    openAndroidAuto = { navigate(SettingsRoute.AndroidAuto) },
                 )
             config?.let {
                 when (route) {
@@ -956,6 +973,39 @@ private fun SettingsPages(
                     example.first,
                     example.second,
                     openRoot = { navigate(SettingsRoute.Root) },
+                )
+            }
+        }
+
+        SettingsRoute.AndroidAuto -> {
+            val vm = viewModel { CarViewModel(deps.settings, deps.car) }
+            val ui by vm.ui.collectAsStateWithLifecycle()
+            // the person may come back from Android's notification access page
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
+            val pump by deps.pump.collectAsStateWithLifecycle(null)
+            val context = LocalContext.current
+            ui?.let {
+                val access = rememberAccessWalk(it.car, vm::openAccess, vm::openAppInfo)
+                CarContent(
+                    it,
+                    CarActions(
+                        setOn = vm::setOn,
+                        setLook = vm::setLook,
+                        setSize = vm::setSize,
+                        setLabels = vm::setLabels,
+                        setMetrics = vm::setMetrics,
+                        setOwnCard = vm::setOwnCard,
+                        openAccess = access.go,
+                        getAndroidAuto = context::getAndroidAuto,
+                        openMetrics = { navigate(SettingsRoute.Metrics) },
+                        openGraph = { navigate(SettingsRoute.Graph) },
+                    ),
+                    onBack,
+                    access = access.step,
+                    pump = pump?.source?.caps?.sendsIob == true,
+                    // each phone has its own car: never a follower's note
+                    preview = OwnPreview(choice = previewChoice),
+                    ownCard = ownCard,
                 )
             }
         }

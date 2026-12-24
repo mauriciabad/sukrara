@@ -13,8 +13,11 @@ interface CarPort {
     /** A page came back to the front: the access may have changed on Android's page. */
     fun refresh()
 
-    /** Android's page of Sukrara's notification access; App info first where Android blocks it. */
+    /** Android's page of Sukrara's notification access, also where Android refuses it there: only then App info offers the way out. */
     fun openAccess()
+
+    /** Sukrara's App info: *⋮ › Allow restricted settings*, offered only after [openAccess] was refused once (docs/51). */
+    fun openAppInfo()
 
     /** The parked check: puts [letter] on the cover behind the wheel, null = the song's own cover again. Never a number. */
     fun showLetter(letter: Char?)
@@ -30,4 +33,11 @@ data class CarState(
     val restriction: AccessRestriction = AccessRestriction.None,
     /** The music app whose card has the glucose now, by its name; null = none. */
     val onMusicOf: String? = null,
+    /** *Sukrara's card* is up now. Neither this nor [onMusicOf]: the car shows nothing of Sukrara's. */
+    val ownCard: Boolean = false,
+    /**
+     * *Sukrara's card* is on, a car is connected and no music app is open, but the card doesn't stand: Sukrara can't tell which app
+     * the headphones' play button starts, and would take it from that app after an alert. Music that has played once ends it.
+     */
+    val ownCardWaits: Boolean = false,
 )

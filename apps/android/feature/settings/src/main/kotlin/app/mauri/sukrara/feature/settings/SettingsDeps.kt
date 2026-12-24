@@ -10,6 +10,7 @@ import app.mauri.sukrara.core.model.AlertReadinessSource
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.AppBuild
 import app.mauri.sukrara.core.model.AppUpdates
+import app.mauri.sukrara.core.model.CarPort
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.FeatureChecksSource
 import app.mauri.sukrara.core.model.PensPort
@@ -19,6 +20,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.feature.settings.advanced.AdvancedPort
+import app.mauri.sukrara.feature.settings.car.NoCar
 import app.mauri.sukrara.feature.settings.follower.SettingsFromPort
 import app.mauri.sukrara.feature.settings.search.SearchEntry
 import app.mauri.sukrara.feature.settings.search.SettingsIndex
@@ -91,6 +93,9 @@ interface SettingsDeps {
 
     /** Root for Sukrara and the System UI module (Settings › Status bar, "With root"; Settings › Lock screen). */
     val systemAccess: SystemAccessPort
+
+    /** Android Auto on this phone and the car connected now (Settings › Android Auto, #366). */
+    val car: CarPort get() = NoCar
 
     /** The wearer's sensor as the hub knows it (Settings › Sensor end shows its end). */
     val sensor: Flow<SensorState>

@@ -12,11 +12,15 @@ import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.alerts.PumpSetNow
+import app.mauri.sukrara.car.CarInflow
+import app.mauri.sukrara.car.CarModule
+import app.mauri.sukrara.car.CarRecord
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.data.history.FillMemory
 import app.mauri.sukrara.core.data.libreview.email
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.data.settings.RootSettings
 import app.mauri.sukrara.core.data.settings.SchemaSettings
@@ -1065,6 +1069,7 @@ class AppGraph(
             // Settings › Metrics' coverage (a metric hidden for want of readings says why)
             stored = { from -> data.readings.window(from) },
             systemAccess = monitor.root.access,
+            car = { car.port },
             distribution = Store.distribution,
             updates = { updates },
             pensAvailable = { pens.available() },
@@ -1957,6 +1962,7 @@ class AppGraph(
                 widgets.presence.placed.value
             },
             widgetPinnable = { widgets.presence.canPin() },
+            car = { car.port.state },
             treatmentLog = { treatments.log },
             sharing = { shareOwner.ownerEngine.state },
             nearbyFollowers = { shareOwner.ownerEngine.nearbyLinks.map { links -> links.mapTo(HashSet()) { it.follower } } },
@@ -2183,6 +2189,33 @@ class AppGraph(
             lockLook = SurfaceSettings.lockLook(data.settings),
             olderHistory = monitor.olderHistory,
             pump = monitor.pumpHub.state,
+        )
+    }
+
+    /** The glucose on the music's cover in Android Auto (docs/58): nothing runs until a car connects and the switch is on. */
+    val car by lazy {
+        CarModule(
+            context = app,
+            scope = scope,
+            dispatchers = dispatchers,
+            clock = clock,
+            from =
+                CarInflow(
+                    // this phone's own: its car, also while a follower mirrors the wearer's settings
+                    choices = CarSettings.choices(data.settings),
+                    glucose = monitor.hub.state,
+                    treatments = recentTreatments,
+                    config = graphConfig,
+                    stored = monitor.storedHistory,
+                    older = monitor.olderHistory,
+                    pump = monitor.pumpHub.state,
+                    ticks = monitor.freshnessTicks,
+                    facts = BuildVariant.carFacts(app),
+                ),
+            record = data.typedStore("car", CarRecord.serializer(), CarRecord(), whenCorrupt = CarRecord()),
+            access = CarMusicAccess(app),
+            ownTap = { carCardTap(app) },
+            log = { data.diagLog.log("car", it) },
         )
     }
 
@@ -2477,6 +2510,7 @@ class AppGraph(
             step("known names") { KnownNames(this@AppGraph).start() }
             step("support") { SupportKeeper(this@AppGraph).start() }
             must("widgets") { widgets.start() }
+            step("car") { car.start() }
             must("sign-ins") { integrations.load(scope) }
             step("integrations") { integrations.start(scope) }
             // the MiniMed source's pump feeds the pump hub while MiniMed is the source (docs/54 I2); leaving it detaches

@@ -110,7 +110,7 @@ Glucose over the last hours. Any other graph says what it is of: *active insulin
 _Avoid_: **chart**, plot · **gráfico**
 
 **Mini graph** · Minigráfica:
-A small line of the last hours, with no scale drawn, in the menu bar or on a watch.
+A small line of the last hours, with no scale drawn, in the menu bar, on a watch or on a song's cover in the car, where it can have axis labels.
 _Avoid_: **sparkline** · **minigráfico**
 
 **Time shown** · Tiempo mostrado:

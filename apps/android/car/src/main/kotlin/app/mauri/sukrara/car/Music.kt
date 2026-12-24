@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.car
 
+import android.app.PendingIntent
 import android.graphics.Bitmap
 import android.media.session.PlaybackState
 
@@ -13,17 +14,25 @@ data class Music(
     val app: String,
     val song: Song,
     val play: Play,
-    /** Its own buttons (like, shuffle…) that have a picture of ours; one we would have to guess is left out. */
-    val buttons: List<MusicButton> = emptyList(),
+    /** Its own page on the phone, which a tap on the card opens; null = it names none. */
+    val tap: PendingIntent? = null,
+    /** The way to it for a media key once nobody has a session ([CardSession.open]); null = it has none that Sukrara could name. */
+    val keys: PendingIntent? = null,
 )
 
-/** What identifies a song for the car, copied word for word: a glucose value never goes in here. */
+/**
+ * What identifies a song for the car, copied word for word: a glucose value never goes in here. Two songs with the same words and
+ * another [Bitmap] object are different here; [SessionWatch] doesn't pass one on that looks the same.
+ */
 data class Song(
     val title: String,
     val artist: String?,
     val album: String?,
     val durationMs: Long,
-    /** The song's own cover; null = it gave none, or only an address on the internet (Sukrara never loads one). */
+    /**
+     * The song's own cover; null = it gave none, or only an address: Sukrara loads nothing from the internet, and Android hides
+     * most other apps' files from it.
+     */
     val cover: Bitmap?,
 )
 
@@ -43,9 +52,22 @@ data class Play(
     val atMs: Long,
     /** Only what we can pass on ([FORWARDED]). */
     val actions: Long,
+    /** The app's own buttons (like, shuffle…) that have a picture of ours; one we would have to guess is left out. */
+    val buttons: List<MusicButton> = emptyList(),
 ) {
     /** It plays, or is about to (between two songs, loading). */
     val active: Boolean get() = state in ACTIVE
+
+    /** Paused where it is at [nowMs] (`elapsedRealtime`): the music app went without a word. */
+    fun paused(nowMs: Long): Play {
+        val since = if (active) ((nowMs - atMs) * speed).toLong() else 0
+        return copy(
+            state = PlaybackState.STATE_PAUSED,
+            positionMs = (positionMs + since).coerceAtLeast(0),
+            speed = 0f,
+            atMs = nowMs,
+        )
+    }
 
     companion object {
         /** What the car's buttons may ask of the other session through ours. Searching and browsing aren't among them. */
@@ -80,21 +102,26 @@ data class Candidate(
     val hasTitle: Boolean,
     /** It plays on this phone, not on a speaker it casts to. */
     val local: Boolean,
-)
+) {
+    /** A car could show it. A call's session has no title. */
+    val usable: Boolean get() = hasTitle && local
+}
 
 /** Which session is the music. Pure. */
 object MusicChoice {
     /**
      * [keys] = the session Android gives the media keys to: the app that last made a sound
      * (`MediaSessionManager.getMediaKeyEventSession`). It decides, because an app can say "playing" in silence: another glucose
-     * app's card, or a lyrics app that mirrors us as we would mirror it. [shown] = the one on the card now.
+     * app's card, or a lyrics app that mirrors us as we would mirror it. While Android gives them to a call or, after Sukrara's own
+     * alarm, to Sukrara, [keys] stays the music app that had them last. [shown] = the one on the card now: while it plays it
+     * stays, also when it says no title for a while (a radio between two songs), or its buttons would go with the title.
      */
     fun of(
         all: List<Candidate>,
         keys: Any?,
         shown: Any?,
     ): Candidate? {
-        val usable = all.filter { it.hasTitle && it.local }
+        val usable = all.filter { it.usable || (it.session == shown && it.active && it.local) }
         val anyActive = usable.any { it.active }
         return usable.firstOrNull { it.session == keys }
             ?: usable.firstOrNull { it.session == shown && (it.active || !anyActive) }

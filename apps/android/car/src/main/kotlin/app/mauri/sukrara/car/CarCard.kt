@@ -11,13 +11,17 @@ data class CarInputs(
     val on: Boolean,
     /** Android Auto shows on a car's screen now. */
     val connected: Boolean,
+    /** The monitoring service runs: without it nothing would bring the next reading. */
+    val monitoring: Boolean,
     /** Notification access: what plays can be seen and its buttons passed on. */
     val access: Boolean,
-    /** *Sukrara's card*, for when there is no music. */
+    /** *Sukrara's card*, for when there is no music, is on, and it costs the headphones' *play* nothing ([MusicWatch.wakes]). */
     val ownCard: Boolean,
     val music: Music?,
     /** Where a glucose value may go in this car ([CarFaces]). */
     val faces: Faces,
+    /** The parked check shows a letter now, which needs no permission of [faces]: it is no value. */
+    val checking: Boolean = false,
 )
 
 /** Sukrara's card in the car. Pure: [of] is the only place that decides it. */
@@ -36,11 +40,15 @@ sealed interface CarCard {
     companion object {
         fun of(i: CarInputs): CarCard =
             when {
-                !i.on || !i.connected -> None
+                !i.on || !i.connected || !i.monitoring -> None
+
                 // a card without glucose is worth nothing, and would only stand between the driver and the music
-                i.faces.address == Face.Plain && i.faces.bitmap == Face.Plain -> None
+                !i.checking && i.faces.address == Face.Plain && i.faces.bitmap == Face.Plain -> None
+
                 i.access && i.music != null -> OnMusic(i.music)
+
                 i.ownCard -> Own
+
                 else -> None
             }
     }

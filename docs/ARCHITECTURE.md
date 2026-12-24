@@ -165,6 +165,30 @@ alert hold, the notification ports of `:monitor`'s `Channels.UPDATES` / `Notific
 - `AlertHolds` (`:monitor`): what an install waits for, from the alert runtime's saved `AlertState` (episodes whose
   notification is up, a very low that is on, a follower's mirrored alerts) and the hub's live `firingKinds`.
 
+### Android Auto: `:car`
+
+The glucose on the cover of whatever music plays, on the car's screen only ([docs/58](58-android-auto.md), #366). A module of its own
+(the module list's one exception besides vendored code), because it must be able to go without touching anything: Android Auto may stop
+showing undeclared media sessions. It depends on `:core:model` and `:core:graph` alone; `AppGraph` hands it flows (`CarInflow`), the
+state file `car` (a car was seen once) and Sukrara's one notification access (`:app` `CarMusicAccess`, the only file of it that names
+`ListenerAccess`). The manifests of both builds say no word about cars (`ManifestTest`).
+- **Life.** `CarModule.start()` (after the unlock) registers one receiver (`AndroidCarLink`: Android Auto's connection broadcast, then its
+  provider with an unstable client). With the switch on and a car connected, everything runs in one coroutine on a thread of its own
+  (`drive()`); the car's end, the switch or a failure ends it and takes the card away. No service, no wake lock, no alarm of its own; with
+  the monitoring service gone the card goes too, because nothing would bring the next reading. Whatever throws is reported (`Survived`) and closes the card:
+  the alerts ring in this process.
+- **Decisions, pure:** `CarCard.of` (which card), `PlayPosts` (what it says after the music, in order), `MusicChoice` (which session is the
+  music: the one Android gives the media keys to), `CarFaces` (where a value may go, with `CarFacts`: what is known of Android Auto and the
+  car, the strictest by default), `PictureAge`; and `:core:graph`'s `CarChoices.cover` (the settings' look, form, metrics: the
+  settings page's preview draws the same).
+- `CarController` is when: it posts every state at once, lets a new title wait at most 300 ms for its picture, draws again at the picture's own next
+  step, and closes the card when a picture that is due hasn't come after 30 s.
+- `SessionWatch` hears the other apps' media sessions and passes the car's buttons and raw keys to the one on the card, never to "whoever gets the
+  keys now"; `AndroidCardSession` is Sukrara's own framework `MediaSession` (no sound, no focus, no notification); `GlucosePainter` draws
+  with `GlucoseCover`; `MemoryShelf` + `CarCoverProvider` (`${applicationId}.carcover`, exported) serve the newest two pictures by a random address to
+  Android Auto alone. Our session names the music app's own media button receiver, so that after Sukrara's alarm Android still knows whom the
+  headphones' *play* wakes (docs/58 "What our session must give back").
+
 ### Sharing
 
 **First-run setup and wearer sharing screens: `:feature:sharing`** (package `app.mauri.sukrara.feature.sharing`).

@@ -8,6 +8,7 @@ import app.mauri.sukrara.core.model.AlertReadinessSource
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.AppBuild
 import app.mauri.sukrara.core.model.AppUpdates
+import app.mauri.sukrara.core.model.CarPort
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.FeatureChecksSource
 import app.mauri.sukrara.core.model.Reading
@@ -16,6 +17,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SystemAccessPort
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.feature.settings.advanced.AdvancedPort
+import app.mauri.sukrara.feature.settings.car.NoCar
 import app.mauri.sukrara.feature.settings.follower.SettingsFromPort
 import app.mauri.sukrara.feature.settings.graph.MetricNeed
 import app.mauri.sukrara.feature.settings.search.SearchEntry
@@ -99,6 +101,8 @@ class SettingsModule(
             app.mauri.sukrara.core.model
                 .HiddenCountdowns(),
         ),
+    /** Android Auto and the car ([SettingsDeps.car]); a function: the module starts once storage is ready. */
+    car: () -> CarPort = { NoCar },
 ) {
     val deps: SettingsDeps =
         object : SettingsDeps {
@@ -165,6 +169,7 @@ class SettingsModule(
             override val sourceNow = sourceNow
             override val hiddenCountdowns = hiddenCountdowns
             override val pumpArrows = pumpArrows
+            override val car by lazy { car() }
         }
 
     /** When the alert thresholds were confirmed (null = never): home's Finish-setup card asks until they are. */

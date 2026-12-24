@@ -229,6 +229,8 @@ class SettingsTransferTest {
             """
             alerts bool: separateAlerts
             alerts text: alerts
+            car bool: carAxisLabels carOn carOwnCard
+            car text: carLook carMetrics carSize
             graph bool: battery columnCrown iob lastTreatment pumpClockPrompt pumpCorrections pumpLine pumpScaleAuto
                 reservoir ringMarks sensorTime setTime side
             graph number: bandExtremelyHigh bandHigh bandLow bandTight bandVeryHigh bandVeryLow colourDays colourExtra

@@ -29,6 +29,9 @@ enum class CardSurface(
     /** An alarm's page over the lock screen (#368): the value, what to do and the chart, without metrics. */
     ALARM("alarm", Kind.CARD),
 
+    /** The song's cover in the car (#366): the value, the mini graph or the graph and the metrics over it ([GlucoseCover]). */
+    MUSIC_COVER("music-cover", Kind.CARD),
+
     /** The card guide (#303): each mark's example as the card draws it, one part per picture ([Guide]). */
     GUIDE("guide", Kind.CARD),
 
