@@ -378,7 +378,12 @@ internal class CarController(
             scope.launch {
                 delay(OPENED_WITHIN_MS)
                 if (opened(address)) return@launch
-                val read = scene?.glucose?.latest?.t?.epochSecond
+                val read =
+                    scene
+                        ?.glucose
+                        ?.latest
+                        ?.t
+                        ?.epochSecond
                 Log.d(CAR_TAG, "cover not opened after 10 s, reading ${read?.let { nowS() - it }} s old")
                 if (!saidUnopened) log("the car hasn't opened the cover's address")
                 saidUnopened = true

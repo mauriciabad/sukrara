@@ -93,7 +93,7 @@ class CarDecisionsTest {
     @Test fun `a player without a title or one that casts to a speaker is no music for the car`() {
         val casts = Candidate("casts", "com.casts", active = true, hasTitle = true, local = false)
         val nameless = Candidate("nameless", "com.nameless", active = true, hasTitle = false, local = true)
-        assertNull(pick(listOf(casts, nameless), "casts", "nameless"))
+        assertNull(pick(listOf(casts, nameless), "casts", null))
         val music = Candidate("music", "com.music", active = false, hasTitle = true, local = true)
         assertEquals(music, pick(listOf(casts, nameless, music), "casts", null))
     }
