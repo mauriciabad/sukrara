@@ -1929,7 +1929,7 @@
     <string name="st_car_access">Notification access</string>
     <string name="st_car_access_what">To see what plays and pass its buttons on. No notification is read</string>
     <string name="st_car_access_on">Allowed</string>
-    <string name="st_car_access_off">Off: Sukrara can\'t see what plays</string>
+    <string name="st_car_access_off">Off: no glucose on your music\'s cover</string>
     <string name="st_car_access_refused">Off: Android refuses it the first time for apps installed from a file. Tap Close there and come back</string>
     <string name="st_car_access_blocked">Android blocks it for apps installed from a file: in App info, ⋮ › Allow restricted settings first</string>
     <!-- the question before Android's page; the second one only for an app installed from a file -->

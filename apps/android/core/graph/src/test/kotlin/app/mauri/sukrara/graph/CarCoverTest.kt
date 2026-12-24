@@ -49,7 +49,11 @@ class CarCoverTest {
         assertEquals(true, CarChoices(axisLabels = true, size = CoverSize.WHOLE).cover(config).options.labels)
         // the page greys the switch on the other looks: a stored "on" draws nothing there
         for (look in CoverLook.entries - CoverLook.MINI) {
-            assertEquals("$look", false, CarChoices(axisLabels = true, look = look.key, size = CoverSize.WHOLE).cover(config).options.labels)
+            assertEquals(
+                "$look",
+                false,
+                CarChoices(axisLabels = true, look = look.key, size = CoverSize.WHOLE).cover(config).options.labels,
+            )
         }
     }
 
