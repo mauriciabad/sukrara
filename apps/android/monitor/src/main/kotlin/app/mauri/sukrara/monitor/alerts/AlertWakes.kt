@@ -74,7 +74,7 @@ class AlertWakes(
                 continue
             }
             val silent = HashSet<String>()
-            for (r in looked.rings) if (device.ring(r)) rang = rang + setOfNotNull(r.id, r.firing?.id) else silent += r.slot
+            for (r in looked.rings) if (device.ring(r)) rang = rang + r.id else silent += r.slot
             if (silent.isNotEmpty()) looked = wake(saved, news, now, rang, silent, ahead)
             if (looked.stop.isNotEmpty()) device.stop(looked.stop)
             device.show(looked.standing)

@@ -1,0 +1,255 @@
+# Sukrara: alert timelines for a phone on which Sukrara is mostly asleep (an iPhone that follows). PROPOSALS: new expectations need the
+# owner's OK, so they aren't in ../scenarios. Format: ../SPEC.md §7 (`mirror` = with Their settings, `mirror own` = with its own
+# rules), with events of their own, for two processes that remember nothing: the app and the extension that a push starts. In between
+# nothing of Sukrara runs, and only the system rings, what it was given before. AlertWakeProposalsTest runs them.
+#   push <mg/dL>        a push with a reading: the extension looks       app <mg/dL>   the app, awake, gets a reading
+#   both <mg/dL>        the same reading in both processes at once       app old       the app is back with the last reading IT had, and asks
+#   open                the app is in front again and asks its source, which hasn't answered yet
+#   alert|clear <kind>  the wearer's alert by a push: Swift rings first, then the extension looks (`alert low again`: the newest one
+#                       once more, in the app; `alert low loud`: Swift couldn't read what is quiet and rang all the same)
+#   mute|relax <kind> [<length>], mute all <length>, swipe <place>       in the app
+#   sensor ends <min>, pump <alarm>, clock back <length>
+#   refuses on|off, takes <n>|all        the system takes no ring now; only the first n of a plan
+#   crash <step>, freeze <step> <length> the next look ends, or its process is suspended, before that step (claim, ring, show, plan, confirm)
+# Expected: every ring that is heard, once each time it is.
+
+scenario Suspended for hours, No data rang on time without Sukrara; back with the data on its way it rings nothing (AndroidAPS #5495)
+mirror
+0 push 120
+20 => No glucose data
+80 => No glucose data
+140 => No glucose data
+200 => No glucose data
+260 => No glucose data
+320 => No glucose data
+380 => No glucose data
+440 => No glucose data
+450 open
+451 app 118
+end 460
+
+scenario Back when the system had no more of the plan: the source is asked first
+mirror
+0 takes 2, push 120
+20 => No glucose data
+80 => No glucose data
+300 takes all, open
+301 app 115
+end 315
+
+scenario Back when the system had no more of the plan, and nothing comes: it rings after 2 minutes, asleep again or not
+mirror
+0 takes 2, push 120
+20 => No glucose data
+80 => No glucose data
+300 takes all, open
+302 => No glucose data
+362 => No glucose data
+end 370
+
+scenario Opened again and again it doesn't put No data off
+mirror
+0 takes 2, push 120
+20 => No glucose data
+80 => No glucose data
+300 takes all, open
+301 open
+302 => No glucose data
+303 open
+304 open
+end 310
+
+scenario Opened a minute before No data is due: the answer gets its 2 minutes
+mirror
+0 push 120
+19 open
+21 => No glucose data
+end 30
+
+scenario The app comes back with a reading from before the ones the extension heard
+mirror own
+0 app 50 => Very low glucose
+4 push 100
+12 app old
+19 push 101
+end 30
+
+scenario Only the app's old reading, and none since: No data counts from the newest one heard anywhere
+mirror
+0 app 120
+10 push 118
+25 app old
+30 => No glucose data
+end 40
+
+scenario A Mute in the app, then the wearer's alert by a push: Swift knows of it before Kotlin runs
+mirror
+0 push 65, alert low => Low glucose
+2 mute low 10
+5 push 64, alert low
+13 push 64, alert low => Low glucose
+end 20
+
+scenario Remind less in the app holds the wearer's repeats, never a more severe alert
+mirror
+0 push 65, alert low => Low glucose
+1 relax low
+5 push 64, alert low
+10 push 63, alert low
+12 push 52, alert very_low => Very low glucose
+end 20
+
+scenario Mute all ends while everything sleeps: the wearer's alert that is still up rings then
+mirror
+0 push 65, alert low => Low glucose
+1 mute all 10
+5 push 64
+11 => Low glucose
+end 20
+
+scenario Mute all ends, but the wearer's alert was over before
+mirror
+0 push 65, alert low => Low glucose
+1 mute all 10
+5 push 95, clear low
+end 20
+
+scenario The same alert by the push and by a relay
+mirror
+0 push 65, alert low => Low glucose
+1 alert low again
+end 10
+
+scenario Swift rang what a Mute holds: its sound is stopped
+mirror
+0 push 65, alert low => Low glucose
+2 mute low 10
+5 push 64, alert low loud => Low glucose; stopped
+end 10
+
+scenario Its own low repeats by the plan while the reading is new, then No data
+mirror own
+0 push 65 => Low glucose
+5 => Low glucose
+10 => Low glucose
+15 => Low glucose
+20 => No glucose data
+end 30
+
+scenario A push in the very second of a repeat: it rings once
+mirror own
+0 push 65 => Low glucose
+5 push 64 => Low glucose
+10 push 90
+end 20
+
+scenario A Mute's end by the plan
+mirror own
+0 push 65 => Low glucose
+1 mute low 10
+11 => Low glucose
+end 13
+
+scenario The night's rules begin while it sleeps
+mirror own
+at 21:50
+settings night=on night.low=80
+0 push 75
+10 => Low glucose
+end 13
+
+scenario The sensor ends and its readings stop
+mirror
+0 push 120, sensor ends 2
+15 => Sensor ended
+end 60
+
+scenario A pump alarm that Mute all holds rings at its end
+mirror
+0 push 110
+1 mute all 10
+2 pump occlusion
+11 => Insulin flow blocked
+end 15
+
+scenario No ring within twelve hours: the plan goes on to the first one
+mirror
+0 push 120, mute all 14h
+840 => No glucose data
+end 850
+
+scenario The system refuses a ring: it is tried again a minute later, by the plan
+mirror own
+0 refuses on, push 65, refuses off
+1 => Low glucose
+end 4
+
+scenario The same reading in both processes at once
+mirror own
+0 both 65 => Low glucose
+end 4
+
+scenario Two at once, and a Mute in one of them holds in both
+mirror own
+0 push 65 => Low glucose
+3 mute low 30, both 64
+end 15
+
+scenario It ended after it had decided, before it rang: the next look rings
+mirror own
+0 crash ring, push 65
+1 push 64 => Low glucose
+end 4
+
+scenario It ended after it rang, before it could say so: it rings twice, rather than never
+mirror own
+0 crash confirm, push 65 => Low glucose
+1 push 64 => Low glucose
+end 4
+
+scenario A Mute whose look ended half way still holds
+mirror own
+0 push 65 => Low glucose
+1 crash ring, mute low 30
+5 push 64
+6 push 64
+end 15
+
+scenario It ended before No data's new time was with the system: No data still rings
+mirror
+0 push 120
+10 crash plan, push 118
+20 => No glucose data
+25 open
+27 => No glucose data
+end 40
+
+scenario Suspended for hours in the middle of a look: what it was about to ring is old by then, and the newest plan stays
+mirror own
+0 freeze ring 180, push 65
+6 push 64 => Low glucose
+11 => Low glucose
+16 => Low glucose
+21 => Low glucose
+26 => No glucose data
+86 => No glucose data
+146 => No glucose data
+206 => No glucose data
+end 210
+
+scenario The clock is set back an hour while it sleeps
+mirror own
+0 push 65 => Low glucose
+2 clock back 1h
+5 => Low glucose
+6 push 64
+10 => Low glucose
+end 12
+
+scenario Swiped away it stays away until its next ring
+mirror own
+0 push 65 => Low glucose
+1 swipe level
+3 push 64
+5 => Low glucose
+end 8

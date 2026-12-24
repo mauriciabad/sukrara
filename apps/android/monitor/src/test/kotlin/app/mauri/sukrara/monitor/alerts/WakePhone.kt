@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.Headlines
 import app.mauri.sukrara.alerts.PumpAlertKind
 import java.util.TreeMap
@@ -64,6 +65,18 @@ internal class WakePhone(
         planned: Boolean,
     ) {
         if (rungIds.add(ring.id)) heard += Heard(s, words(ring), ring, planned)
+    }
+
+    /** Swift rings the wearer's alert [e] before anything of Kotlin runs, if the last look's table lets it; its id, for [AlertWakes.look]. */
+    fun swift(
+        e: AlertEvent,
+        anyway: Boolean = false,
+    ): Set<String> {
+        val hush = files.lastEntry()?.value?.let(AlertWakes::decode)?.hush ?: Hushes()
+        if (!anyway && !hush.rings(e, now().t)) return emptySet()
+        val firing = e.toFiring(escalated = hush.takesEscalations)
+        hear(Ring(e.k.group.wire, now().t, firing = firing, id = Ring.of(e)), nowMs() / 1000, planned = false)
+        return setOf(Ring.of(e))
     }
 
     private fun words(r: Ring) =

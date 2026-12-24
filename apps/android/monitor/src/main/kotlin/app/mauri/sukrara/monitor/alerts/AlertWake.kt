@@ -124,12 +124,17 @@ data class Ring(
     val who: String? = null,
     /** After this one Sukrara can't ring until it runs again, though it would have to: it says so. */
     val last: Boolean = false,
+    /**
+     * The same ring has the same id in every look and both processes: what is planned already stays as it is, and nothing rings twice.
+     * The wearer's alert that has just come goes by its own ([of]), else it is the place and the time.
+     */
+    val id: String = "$slot@$at",
 ) {
-    /** The same ring in every plan: what is planned already stays as it is. */
-    val id: String get() = "$slot@$at"
-
     companion object {
         const val HIGH_CHECK = "high_check"
+
+        /** The [Ring.id] of the wearer's alert [e]; its escalated copy rings once more. */
+        fun of(e: AlertEvent): String = if (e.esc == null) e.id else "${e.id}|esc"
     }
 }
 
@@ -337,7 +342,7 @@ data class Ahead(
 )
 
 /**
- * One look at [now]: [saved], and what is [events] since. [already]: what rang before this ran, by its firing's id or a [Ring.id].
+ * One look at [now]: [saved], and what is [events] since. [already]: what rang before this ran, by its [Ring.id].
  * [silent]: the slots whose ring just failed, so nobody heard them: they are tried again as on a phone that couldn't sound them.
  */
 suspend fun wake(
@@ -384,6 +389,9 @@ private class Look(
     private val rings = mutableListOf<Ring>()
     private val plan = mutableListOf<Ring>()
     private val rangIds = HashSet<String>()
+
+    /** The wearer's alert that is being heard. */
+    private var event: AlertEvent? = null
     private val toldBefore = LinkedHashMap<AlertGroup, AlertEvent>()
     private val told = mutableListOf<AlertEvent>()
 
@@ -442,7 +450,9 @@ private class Look(
         val hush = hush(state.record)
         part = Part.AHEAD
         val until = ahead(ahead)
-        val stop = already - rangIds - standing.mapNotNull { it.firing?.id }.toSet()
+        // the same alert once more, by another way: what rang for it before goes on
+        val up = standing.mapNotNull { it.firing?.id }
+        val stop = already.filterNot { id -> id in rangIds || up.any { id.startsWith(it) } }.toSet()
         return Waked(rings, plan, until, standing, stop, tellNow(), meanwhile, state.copy(hush = hush))
     }
 
@@ -495,7 +505,9 @@ private class Look(
                     is AlertInput.Reading, is AlertInput.Sensor, is AlertInput.Source -> feed = null
                     else -> Unit
                 }
+                event = (e.input as? AlertInput.Remote)?.event
                 runtime.process(e.input)
+                event = null
             }
 
             is WakeEvent.Own -> {
@@ -674,10 +686,10 @@ private class Look(
                 }
 
                 Part.BACK, Part.NOW -> {
-                    val ids = setOfNotNull(r.id, r.firing?.id)
-                    rangIds += ids
-                    if (ids.any { it in already }) return true
-                    rings += r
+                    val ring = event?.takeIf { it.id == r.firing?.id }?.let { r.copy(id = Ring.of(it)) } ?: r
+                    rangIds += ring.id
+                    if (ring.id in already) return true
+                    rings += ring
                     return r.slot !in silent
                 }
             }
