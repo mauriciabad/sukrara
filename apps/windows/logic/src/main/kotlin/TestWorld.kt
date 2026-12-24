@@ -55,8 +55,8 @@ class TestWorld(
         val t: Long = 0,
         val elapsed: Long = 0,
         val device: String = "computer",
-        /** When its source started. */
-        val began: Long = 0,
+        /** When its source started; null = none has: no reading is missed. */
+        val began: Long? = null,
         val doses: List<GivenDose> = emptyList(),
         val reading: GivenReading? = null,
         val sensor: GivenSensor? = null,
@@ -181,9 +181,15 @@ class TestWorld(
     private suspend fun source(m: Given): List<AlertEffect> {
         m.reading?.let { r -> if (world.reading.let { it == null || it.t <= r.t }) world = world.copy(reading = r) }
         m.sensor?.let { world = world.copy(sensor = it) }
+        val first = world.began == null
         m.source?.let { world = world.copy(began = it, reading = null) }
         m.end?.let { world = world.copy(end = it) }
         if (told()) return emptyList()
+        if (m.source != null && first) {
+            // the saved record knows from here on that it is monitoring, also after a restart
+            logic.alerts.onState(GlucoseState.Initial.copy(spec = spec(world.device), monitoringStartedAt = Instant.ofEpochSecond(m.source)))
+            return emptyList()
+        }
         return logic.alerts.process(
             when {
                 m.reading != null -> m.reading.run { AlertInput.Reading(AlertReading(t, mgdl, rate, held, band)) }
@@ -206,10 +212,9 @@ class TestWorld(
         spec(device)
         logic.alerts.reset()
         asleep = false
-        world = World(time.t, time.elapsed, device, began = time.t)
+        world = World(time.t, time.elapsed, device)
         val back = begin()
-        // after a restart the saved record knows that it was monitoring, as in Android's own timelines
-        logic.alerts.onState(GlucoseState.Initial.copy(spec = spec(device), monitoringStartedAt = Instant.ofEpochSecond(world.began)))
+        logic.alerts.onState(GlucoseState.Initial.copy(spec = spec(device)))
         return back
     }
 
@@ -254,7 +259,7 @@ class TestWorld(
                 link =
                     LinkState(null, now, active = true, source = if (says) WearerSource(SourceKind.Sensor.id, "ended", at = now) else null)
                         .takeIf { world.device == "mirror" },
-                monitoringStartedAt = Instant.ofEpochSecond(world.began),
+                monitoringStartedAt = world.began?.let(Instant::ofEpochSecond),
             ),
         )
         return true

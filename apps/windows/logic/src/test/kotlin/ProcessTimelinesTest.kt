@@ -99,6 +99,7 @@ class ProcessTimelinesTest {
             child.ask { Time(it, t0, t0) }
             child.ask { set(it, settings) }
             child.ask { Given(it, device = if (asks) "computer" else "phone") }
+            child.ask { Given(it, source = t0) }
         }
 
         private fun time(
