@@ -161,7 +161,10 @@ class ProcessTest {
                 p.await("a reading") { it is Glucose && it.reading != null }
                 val old = p.history!!
                 assertNull(p.ask { Choose(it, "yours", "libreLinkUp", same = false, history = old) })
-                p.await("another history") { it is Readings && it.history > old }
+                // its first line may come before the answer, which `ask` reads past
+                val end = System.nanoTime() + 30_000_000_000
+                while (p.history == old && System.nanoTime() < end) Thread.sleep(50)
+                assertTrue("still history $old", p.history!! > old)
 
                 fun chosen() = p.got.mapNotNull { it.m as? Sources }.last().chosen
                 assertEquals("changed", p.ask { Choose(it, "theirs", "libreLinkUp", same = false, history = old) })
