@@ -39,6 +39,7 @@ internal fun ExamplePicture(
 ) {
     val resources = LocalResources.current
     val words = remember(resources) { CardWords.of(resources) }
+    val quiet = LocalExampleQuiet.current
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val (w, h) = ExampleCard.size(picture)
     Canvas(modifier.aspectRatio(w / h)) {
@@ -53,6 +54,7 @@ internal fun ExamplePicture(
                 words,
                 dark,
                 CardSurface.SETTINGS_EXAMPLE,
+                quiet,
                 ground?.toArgb(),
             )
         }

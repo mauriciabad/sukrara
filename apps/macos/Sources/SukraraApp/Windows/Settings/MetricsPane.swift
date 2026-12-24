@@ -222,7 +222,8 @@ struct MetricPicture: View {
     let picture: ExampleCard.Picture
 
     var body: some View {
-        ExamplePicture(picture: picture, config: model.graph, unit: model.unit, width: 36)
+        ExamplePicture(
+            picture: picture, config: model.graph, unit: model.unit, quiet: model.exampleQuiet, width: 36)
     }
 }
 

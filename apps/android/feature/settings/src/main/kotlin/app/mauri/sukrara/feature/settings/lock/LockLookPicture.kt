@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withClip
 import app.mauri.sukrara.core.model.LockBackground
 import app.mauri.sukrara.core.model.LockLook
+import app.mauri.sukrara.feature.settings.LocalExampleQuiet
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.ExampleCard
@@ -65,6 +66,7 @@ internal fun LockLookPicture(
 ) {
     val resources = LocalResources.current
     val words = remember(resources) { CardWords.of(resources) }
+    val quiet = LocalExampleQuiet.current
     val night = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val dark = look.appearance.dark(night)
     val fingerprint = painterResource(DsR.drawable.ds_ic_fingerprint)
@@ -85,7 +87,7 @@ internal fun LockLookPicture(
                         dark,
                         surface,
                     )
-                val widget = ExampleCard.lockWidget(d, pump, look, dark, config, words, CardSurface.SETTINGS_EXAMPLE)
+                val widget = ExampleCard.lockWidget(d, pump, look, dark, config, words, CardSurface.SETTINGS_EXAMPLE, quiet)
                 val icon = Offset(size.width / 2, (ABOVE + ICON / 2) * d)
                 onDrawBehind {
                     drawImage(behind.asImageBitmap())

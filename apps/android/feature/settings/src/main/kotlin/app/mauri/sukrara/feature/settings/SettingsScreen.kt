@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import app.mauri.sukrara.core.data.settings.UpdateSettings
 import app.mauri.sukrara.core.data.support.ReportFiles
 import app.mauri.sukrara.core.model.AlertUiState
 import app.mauri.sukrara.core.model.SensorLook
+import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.core.model.UpdateState
 import app.mauri.sukrara.core.model.support.ReportKind
 import app.mauri.sukrara.designsystem.rows.SettingsChrome
@@ -307,33 +309,39 @@ fun SettingsScreen(
     // the pages are drawn in SPA's SettingsTheme; the glucose card keeps the app's theme (the one renderer, its colours)
     val cardPreview: @Composable () -> Unit = { SukraraTheme { preview() } }
     val cardOwn: @Composable (Boolean) -> Unit = { all -> SukraraTheme { ownPreview(all) } }
+    // the example's treatments quiet the alerts as long as the person's do: never when nothing of theirs does
+    val quiet by
+        remember(deps) { deps.alertState.map { it.treatmentQuiet }.distinctUntilChanged() }
+            .collectAsStateWithLifecycle(TreatmentQuiet())
     // every page and its dialogs in SPA's SettingsTheme (the pages' scaffold sets it too, for pages placed by the app)
     SettingsChrome {
-        SettingsPages(
-            deps,
-            route,
-            navigate,
-            onBack,
-            openSensor,
-            openSharing,
-            openApps,
-            openClinicUpload,
-            openClinicTidepool,
-            openProfile,
-            openBackup,
-            openExport,
-            openImport,
-            openFinishSetup,
-            onReviewFinish,
-            cardPreview,
-            cardOwn,
-            ownNotification,
-            previewChoice,
-            dataRows,
-            openSource,
-            openSourceService,
-            openChoosePump,
-        )
+        CompositionLocalProvider(LocalExampleQuiet provides quiet) {
+            SettingsPages(
+                deps,
+                route,
+                navigate,
+                onBack,
+                openSensor,
+                openSharing,
+                openApps,
+                openClinicUpload,
+                openClinicTidepool,
+                openProfile,
+                openBackup,
+                openExport,
+                openImport,
+                openFinishSetup,
+                onReviewFinish,
+                cardPreview,
+                cardOwn,
+                ownNotification,
+                previewChoice,
+                dataRows,
+                openSource,
+                openSourceService,
+                openChoosePump,
+            )
+        }
     }
 }
 

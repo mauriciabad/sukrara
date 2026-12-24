@@ -2896,7 +2896,8 @@ Wearer* shows the wearer's, read-only) but for the places' own and *When they do
     *Colour order* (drag, its own Reset), *See also* Readings.
 - **The preview** (`SettingsPreview`, THE one for every page with the card): *Example*, a made-up day drawn by the renderer with
   the person's settings (`ExampleCard`, surface `settings-example`: every pump status once, a sensor, a set, the reservoir and
-  the battery), or *Your data*, home's card live. White ground in light as a widget's, outlined with Android's high contrast.
+  the battery; its treatments mute as long as the person's rules say, and not at all with a rule off), or *Your data*, home's
+  card live. White ground in light as a widget's, outlined with Android's high contrast.
   It opens on the example, the choice holds from page to page while Settings is open and isn't stored, and the preview keeps
   its height. The Mac's is the same (the same made-up day, a segmented control, the panel's card for *Your Data*; the window's
   dark grey in dark).

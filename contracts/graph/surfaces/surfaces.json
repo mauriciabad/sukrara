@@ -546,7 +546,8 @@
         "rate",
         "peak",
         "Picture",
-        "Moment"
+        "Moment",
+        "Quiet"
       ]
     },
     "value_text_ok": [

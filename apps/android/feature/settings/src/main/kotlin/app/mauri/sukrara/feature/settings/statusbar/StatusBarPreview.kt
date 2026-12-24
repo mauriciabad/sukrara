@@ -76,6 +76,7 @@ import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.designsystem.icons.NotificationAppIcon
+import app.mauri.sukrara.feature.settings.LocalExampleQuiet
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.graph.ArrowStyle
 import app.mauri.sukrara.graph.BarInsulin
@@ -607,8 +608,9 @@ internal fun exampleNotification(
 ): NotificationPicture {
     val context: Context = LocalContext.current
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return remember(context, config, pump, coloured, dark) {
-        ExampleCard.notification(context, pump, config, coloured, dark, CARD_DP)
+    val quiet = LocalExampleQuiet.current
+    return remember(context, config, pump, coloured, dark, quiet) {
+        ExampleCard.notification(context, pump, config, coloured, dark, CARD_DP, quiet)
     }
 }
 

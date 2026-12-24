@@ -21,7 +21,7 @@ struct SettingsPreview: View {
         PreviewFrame(model: model, yoursGreyed: yoursGreyed) {
             ExamplePicture(
                 picture: example, config: model.drawn(config), unit: model.unit, own: yours ? model.cardData() : nil,
-                width: example.previewWidth, spoken: true)
+                quiet: model.exampleQuiet, width: example.previewWidth, spoken: true)
         }
     }
 }
@@ -39,6 +39,15 @@ extension SettingsModel {
         var c = config ?? graph
         c.pumpArrows = pumpArrows()
         return c
+    }
+
+    /// How long the example's treatments quiet the alerts: as the person's card draws theirs, by the rules in use.
+    var exampleQuiet: ExampleCard.Quiet {
+        let rules = shownAlerts
+        func length(_ k: String) -> TimeInterval? {
+            CardAlertsMapping.muteEnd(GraphMark(t: 0, k: k, a: 0), rules)
+        }
+        return ExampleCard.Quiet(rapid: length("rapid"), carbs: length("carbs"))
     }
 }
 
@@ -142,6 +151,7 @@ struct ExamplePicture: View {
     let config: GraphConfig
     let unit: GlucoseUnit
     var own: CardData? = nil
+    let quiet: ExampleCard.Quiet
     let width: CGFloat
     /// On the preview's ground, else on a row's.
     var spoken = false
@@ -156,7 +166,7 @@ struct ExamplePicture: View {
             picture, surface: .settingsExample, config: config, own: own, unit: unit, dark: dark,
             contrast: contrast == .increased,
             ground: spoken ? PreviewGround.cg(dark: dark) : PreviewGround.row(dark: dark),
-            scale: max(scale, 2) * k)
+            scale: max(scale, 2) * k, quiet: quiet)
         Color.clear
             .frame(width: width, height: picture.size.height * k)
             .overlay {
@@ -171,7 +181,8 @@ struct ExamplePicture: View {
 
     private var label: String {
         guard spoken else { return "" }
-        let card = ExampleCard.describe(picture, surface: .settingsExample, config: config, own: own, unit: unit)
+        let card = ExampleCard.describe(
+            picture, surface: .settingsExample, config: config, own: own, unit: unit, quiet: quiet)
         return own == nil ? L10n.t("Example: \(card)") : card
     }
 }

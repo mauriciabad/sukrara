@@ -52,7 +52,10 @@ fun GlucoseState.cardPause(): CardPause? = source.maintenance?.let { CardPause(i
  * quiet windows ([AlertUiState.treatmentQuiet], from the rules its engine runs), so a mute line or ring never says
  * alerts are quiet when they aren't, or the reverse; null when no treatment quiets anything (no engine, both rules off).
  */
-fun muteRuleOf(alerts: AlertUiState): MuteRule? = alerts.treatmentQuiet.takeUnless { it.none }?.let(::QuietRule)
+fun muteRuleOf(alerts: AlertUiState): MuteRule? = muteRuleOf(alerts.treatmentQuiet)
+
+/** [quiet] as the renderer's [MuteRule]; null when no treatment quiets anything. */
+internal fun muteRuleOf(quiet: TreatmentQuiet): MuteRule? = quiet.takeUnless { it.none }?.let(::QuietRule)
 
 /** A [TreatmentQuiet] as the renderer's [MuteRule]; a data class, so equal windows make equal models. */
 private data class QuietRule(

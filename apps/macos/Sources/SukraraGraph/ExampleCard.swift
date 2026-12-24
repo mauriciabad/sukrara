@@ -11,6 +11,25 @@ import Synchronization
 /// their card has now: every pump status once in the last 12 h, a sensor, a set, the reservoir and the battery. The same
 /// day as Android's `ExampleCard`.
 public enum ExampleCard {
+    /// How long a treatment of the example quiets the alerts (nil = it doesn't): the person's own rules, so no picture says
+    /// a length they didn't set.
+    public struct Quiet: Equatable, Sendable {
+        public var rapid, carbs: TimeInterval?
+
+        public init(rapid: TimeInterval? = nil, carbs: TimeInterval? = nil) {
+            self.rapid = rapid
+            self.carbs = carbs
+        }
+
+        func end(_ m: GraphMark) -> TimeInterval? {
+            switch m.k {
+            case "rapid": rapid.map { m.t + $0 }
+            case "carbs": carbs.map { m.t + $0 }
+            default: nil
+            }
+        }
+    }
+
     /// What the day ends with.
     public enum Moment: Sendable {
         /// Nothing temporary.
@@ -67,7 +86,7 @@ public enum ExampleCard {
     /// the Mac's *Increase contrast*.
     public static func image(
         _ p: Picture, surface: CardSurface, config: GraphConfig, own: CardData? = nil, unit: GlucoseUnit, dark: Bool,
-        contrast: Bool = false, ground: CGColor? = nil, scale: CGFloat, words: CardWords = .current
+        contrast: Bool = false, ground: CGColor? = nil, scale: CGFloat, quiet: Quiet, words: CardWords = .current
     ) -> (image: CGImage, overflow: CGFloat)? {
         let size = p.size, room = p.overflow
         let pw = Int(((size.width + 2 * room) * scale).rounded()),
@@ -83,7 +102,7 @@ public enum ExampleCard {
         ctx.translateBy(x: room, y: room)
         _ = draw(
             ctx, p, surface: surface, config: config, own: own, unit: unit, dark: dark, contrast: contrast,
-            ground: ground, words: words)
+            ground: ground, quiet: quiet, words: words)
         return ctx.makeImage().map { ($0, room) }
     }
 
@@ -91,9 +110,9 @@ public enum ExampleCard {
     static func draw(
         _ ctx: CGContext, _ p: Picture, surface: CardSurface, config: GraphConfig, own: CardData? = nil,
         unit: GlucoseUnit = .mgdl, dark: Bool = false, contrast: Bool = false, ground: CGColor? = nil,
-        words: CardWords = .en
+        quiet: Quiet, words: CardWords = .en
     ) -> CardLayout {
-        let data = own ?? data(p, words: words)
+        let data = own ?? data(p, quiet: quiet, words: words)
         var st = style(p, surface: surface, config: config, data: data, unit: unit, words: words)
         st.ground = ground
         let pal = palette(dark: dark, contrast: contrast)
@@ -144,9 +163,9 @@ public enum ExampleCard {
     /// What VoiceOver says of `p`'s card.
     public static func describe(
         _ p: Picture, surface: CardSurface, config: GraphConfig, own: CardData? = nil, unit: GlucoseUnit,
-        words: CardWords = .current
+        quiet: Quiet, words: CardWords = .current
     ) -> String {
-        let data = own ?? data(p, words: words)
+        let data = own ?? data(p, quiet: quiet, words: words)
         return A11y.card(
             data, unit: unit, surface: surface,
             style: style(p, surface: surface, config: config, data: data, unit: unit, words: words), words: words)
@@ -162,7 +181,9 @@ public enum ExampleCard {
                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return Slots.maxCount }
-        return draw(ctx, .header(pump: pump, all: false), surface: surface, config: all).all("slot").count
+        // no treatment shows here
+        return draw(ctx, .header(pump: pump, all: false), surface: surface, config: all, quiet: Quiet())
+            .all("slot").count
     }
 
     private static func style(
@@ -212,7 +233,7 @@ public enum ExampleCard {
     private static let min: Int64 = 60, hour: Int64 = 3600, day: Int64 = 86_400
     private static let midnight = now - 19 * hour
 
-    private static func data(_ p: Picture, words: CardWords) -> CardData {
+    static func data(_ p: Picture, quiet: Quiet, words: CardWords) -> CardData {
         let pump: PumpCard?
         var treated = false, marked = false, withPump = false
         switch p {
@@ -231,17 +252,13 @@ public enum ExampleCard {
         if marked {
             log = marks.map { dose($0.kind, $0.kind, $0.amount, $0.agoS, $0.kind == "note" ? note(words) : "") }
         }
-        // rapid insulin quiets highs for 2 h, carbs lows for 15 min
-        func ends(_ m: GraphMark) -> TimeInterval? {
-            m.k == "rapid" ? m.t + 2 * 3600 : m.k == "carbs" ? m.t + 900 : nil
-        }
         var alerts = CardAlerts(
-            muteEnds: Dictionary(
-                uniqueKeysWithValues: log.filter { $0.k == "rapid" }.compactMap { m in ends(m).map { (m.id, $0) } }))
+            muteEnds: Dictionary(uniqueKeysWithValues: log.compactMap { m in quiet.end(m).map { (m.id, $0) } }))
         if treated, let main = log.first(where: { $0.id == (withPump ? "d" : "c") }) {
             let carbs = withPump ? nil : log.first { $0.id == "d" }
             alerts.last = LastTreatment.Info(
-                tr: main, until: ends(main), carbs: carbs.map { LastTreatment.Companion(tr: $0, until: ends($0)) })
+                tr: main, until: quiet.end(main),
+                carbs: carbs.map { LastTreatment.Companion(tr: $0, until: quiet.end($0)) })
         }
         return CardData(
             readings: readings, marks: log,
