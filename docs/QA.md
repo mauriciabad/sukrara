@@ -443,7 +443,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       Disturb with alarms and reminders on: every alert rings and vibrates; with reminders off, `falling_fast` neither (`QUIET`), unless its
       channel overrides Do Not Disturb. The same connected as not (`dumpsys vibrator_manager` for the vibration).
       Reminders on, alarms off, by the rules with the phone locked: it vibrates three times, a minute apart, then at its repeat, and a
-      Garmin watch keeps the alert. A
+      Garmin watch keeps the alert and buzzes at each of them. A
       swipe, a tap, each button, a watch's *Mute* and opening the app stop the sound at once, and within the first second it never
       starts. So does *Close* on the alarm's page, but one closed before 1.5 s of it sounded rings a minute later; the same with
       *Argon*, which would go on for 10 s, connected or not. A slow post (`ALERTS --es kinds low --el slowMs

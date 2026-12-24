@@ -440,7 +440,8 @@ normal notification and says a Focus can hold it back.
     one of those might sound there: not measured (#377).
   - **Where only the vibration comes out** (that mode, or alarm volume 0; `OwnRing.VIBRATES`) an alert is tried three times in all, a minute
     apart, and then its own repeat is next: a high can last for hours, and each try would vibrate again. When the car disconnects or the
-    alarm volume goes up after that, it rings at that repeat and not within a minute. *Recent activity* says *only vibrated*. A pump
+    alarm volume goes up after that, it rings at that repeat and not within a minute. *Recent activity* says *only vibrated*. A Garmin watch
+    buzzes at each of the three and at the repeat, which nobody could hear before either (`AlertUiState.wristAgain`). A pump
     alarm and *Sensor ended* have no repeat, so they go on as below.
   - **Nobody has rung** either where Android lets no alarm be heard (alarm volume 0, Do Not Disturb without alarms) while the alert itself is
     set to notification volume; or, from Android 17, without a foreground service or a screen of Sukrara in front: that sound is stopped,

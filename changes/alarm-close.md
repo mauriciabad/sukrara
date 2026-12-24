@@ -7,5 +7,5 @@ kind: fix
   told that nobody answered. Closed before anybody could hear it, it rings a minute later (#377).
 - **An alert is as loud as ever while the phone is still ringing with a call**, and goes down as soon as somebody picks up. It was quiet
   from the first ring on (#377).
-- **A Garmin watch buzzes again** each time the phone tries an alert that it couldn't sound, a minute apart, as in the car with Do Not
-  Disturb on and alarms not allowed. It says alerts while your phone is locked, as before (#377).
+- **A Garmin watch buzzes again** each time the phone rings an alert again that it couldn't sound, as in the car with Do Not Disturb on
+  and alarms not allowed. It says alerts while your phone is locked, as before (#377).
