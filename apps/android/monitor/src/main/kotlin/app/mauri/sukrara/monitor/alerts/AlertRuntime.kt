@@ -1680,6 +1680,22 @@ class AlertRuntime(
         }
     }
 
+    /**
+     * [ring], which [settle] took for unheard, was heard after all: a slow phone's player needs longer than anybody waits for it
+     * ([RingProof]). It isn't due again. One that was answered, is over or has rung again meanwhile stays as it is.
+     */
+    suspend fun heardLate(ring: DueRing) {
+        mutex.withLock {
+            val group = AlertGroup.entries.firstOrNull { it.wire == ring.slot }
+            val due = if (group == null) unheard.remove(ring.slot) != null else rung[group]?.kind == ring.kind && answered(group)
+            if (!due) return
+            logEvent("${if (group == null) ring.slot else ring.kind.wire}: rang late, with Sukrara's own player")
+            failed.remove(key(Step.Prove, null))
+            saved()
+            attempt(Step.Publish) { publishUi(now()) }
+        }
+    }
+
     /** A ring that neither Android nor Sukrara sounded. */
     private class NotHeard : Exception()
 

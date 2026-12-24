@@ -18,10 +18,12 @@ import android.net.Uri
 import android.os.DeadObjectException
 import android.os.Looper
 import android.os.VibrationEffect
+import android.os.VibratorManager
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.core.model.UnlockedSound
+import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.readiness.NotificationCooldown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,7 +42,12 @@ import org.robolectric.shadows.ShadowContentResolver
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowPowerManager
+import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.shadows.util.DataSource
+import java.io.IOException
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** What Sukrara's own ring goes by (#372): each choice of the person that keeps an alert quiet keeps it quiet here too. */
 @RunWith(RobolectricTestRunner::class)
@@ -49,7 +56,7 @@ class AndroidRingPhoneTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
     private val audio = ctx.getSystemService(AudioManager::class.java)
-    private val phone = AndroidRingPhone(ctx, background = { it.run() })
+    private val phone = AndroidRingPhone(ctx, background = { it.run() }, thread = { it(Looper.getMainLooper()) })
 
     @Before fun setUp() {
         shadowOf(nm).setNotificationPolicyAccessGranted(true)
@@ -210,77 +217,274 @@ class AndroidRingPhoneTest {
         assertTrue("for its own player too", lock.isHeld)
     }
 
-    // Sukrara's own player: whether its sound came out
+    // Sukrara's own player: how far its sound has come
 
     private val players = mutableListOf<ShadowMediaPlayer>()
-    private var over = 0
 
-    /** Plays an alert whose sound is [length] ms long. */
+    /** What the last [play] said of itself, in order. */
+    private val said = mutableListOf<OwnRing>()
+
+    /** Plays an alert whose sound is [length] ms long, on a player that needs [prepares] ms before it can start. */
     private fun play(
         length: Int,
         alarm: Boolean = true,
-    ): Boolean {
-        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(length, 0) }
+        prepares: Int = 0,
+        vibrate: Boolean = false,
+        inCall: Boolean = false,
+        on: AndroidRingPhone = phone,
+        slow: ShadowMediaPlayer.MediaInfo.() -> Unit = {},
+    ) {
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(length, prepares).apply(slow) }
         ShadowMediaPlayer.setCreateListener { _, shadow -> players += shadow }
         players.clear()
-        over = 0
-        return phone.play(facts(alarm), sound = true, vibrate = false, inCall = false) { over++ }
+        said.clear()
+        on.play(facts(alarm), sound = true, vibrate = vibrate, inCall = inCall) { said += it }
     }
 
     private fun after(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
+    private fun let(player: ShadowMediaPlayer) = player.state == ShadowMediaPlayer.State.END
+
     @Test fun `its own ring came out after a second and a half of it, or all of a shorter one`() {
-        assertTrue(play(length = 4_000))
+        play(length = 4_000)
         after(1_000)
-        assertFalse(phone.cameOut())
-        after(600)
-        assertTrue(phone.cameOut())
-        assertEquals(0, over)
+        assertEquals(emptyList<OwnRing>(), said)
+        after(700)
+        assertEquals(listOf(OwnRing.HEARD), said)
         after(3_000)
-        assertEquals("ended", 1, over)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
         play(length = 300)
         after(100)
-        assertFalse(phone.cameOut())
-        after(300)
-        assertTrue(phone.cameOut())
-        assertEquals(1, over)
+        assertEquals(emptyList<OwnRing>(), said)
+        after(400)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
     }
 
-    @Test fun `a player that starts and stands still, or fails, hasn't sounded`() {
-        assertTrue(play(length = 4_000))
+    /** #372, the bench: 4 s until the player started, and then it was stopped as too late. */
+    @Test fun `a player that is slow to start is waited for, and sounds to its end`() {
+        play(length = 2_000, prepares = 9_000)
+        after(8_900)
+        assertEquals(emptyList<OwnRing>(), said)
+        after(1_700)
+        assertEquals(listOf(OwnRing.HEARD), said)
+        after(600)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
+        assertEquals("the same player", 1, players.size)
+    }
+
+    /** #372, the bench: 1.2 s of sound took 3 s, and it was started anew. */
+    @Test fun `a sound that comes out slowly is one sound`() {
+        play(length = 4_000) { for (at in listOf(300, 700, 1_100)) scheduleBufferUnderrunAtOffset(at, 6_000) }
+        after(19_000)
+        assertEquals(emptyList<OwnRing>(), said)
+        after(1_000)
+        assertEquals(listOf(OwnRing.HEARD), said)
+        assertTrue("and goes on to its end", players.last().isReallyPlaying)
+        after(3_000)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
+        assertEquals(1, players.size)
+    }
+
+    @Test fun `a player that never gets on makes way for the phone's own sound, and then nothing sounds`() {
+        play(length = 4_000)
         after(20)
         players.last().doStop()
-        after(5_000)
-        assertFalse(phone.cameOut())
-        assertTrue(play(length = 4_000))
+        after(AndroidRingPhone.STUCK_MS - 500)
+        assertEquals("maybe only slow", 1, players.size)
+        after(2_500)
+        assertEquals(2, players.size)
+        assertTrue("two never play at once", let(players.first()))
+        assertEquals(listOf(OwnRing.HEARD), said)
+        // one that isn't even ready
+        play(length = 4_000, prepares = 1_000_000)
+        after(2 * AndroidRingPhone.STUCK_MS + 500)
+        assertEquals(listOf(OwnRing.NONE), said)
+        assertTrue(players.size == 2 && players.all(::let))
+    }
+
+    @Test fun `a player that fails makes way at once, and one that was heard is over`() {
+        play(length = 4_000)
         after(20)
         players.last().invokeErrorListener(MediaPlayer.MEDIA_ERROR_SERVER_DIED, 0)
-        after(5_000)
-        assertFalse(phone.cameOut())
-        assertEquals("nobody heard it to its end", 0, over)
+        after(1_700)
+        assertEquals(2, players.size)
+        assertEquals(listOf(OwnRing.HEARD), said)
+        players.last().invokeErrorListener(MediaPlayer.MEDIA_ERROR_SERVER_DIED, 0)
+        after(100)
+        assertEquals("heard, so no second one", 2, players.size)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
+        assertTrue(players.all(::let))
+        // both fail
+        play(length = 4_000)
+        repeat(2) {
+            after(20)
+            players.last().invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        }
+        assertEquals(listOf(OwnRing.NONE), said)
+        assertTrue(players.size == 2 && players.all(::let))
+    }
+
+    @Test fun `a start that throws tries the phone's own sound`() {
+        ShadowMediaPlayer.addException(DataSource.toDataSource(ctx, AlertChannels.soundUri(ctx, AlertKind.LOW)), IOException("gone"))
+        play(length = 4_000)
+        after(1_700)
+        assertEquals(2, players.size)
+        assertEquals(listOf(OwnRing.HEARD), said)
+    }
+
+    /** Android says that a sound is complete by the clock, while a slow mixer still has up to half a second of it. */
+    @Test fun `the player isn't let go before the last of its sound is out`() {
+        play(length = 500)
+        after(600)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
+        assertFalse(let(players.last()))
+        after(AndroidRingPhone.REST_MS)
+        assertTrue(let(players.last()))
+        play(length = 500)
+        after(600)
+        phone.stop("answered")
+        assertTrue("an answer doesn't wait for that", let(players.last()))
+    }
+
+    /** Asleep, or in a call into Android that didn't return, for a minute: by then the runtime has rung again. */
+    @Test fun `a ring that couldn't start in time never starts late`() {
+        play(length = 4_000, prepares = 5_000)
+        after(1_000)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(RingProof.LATEST_MS))
+        after(30_000)
+        assertEquals(listOf(OwnRing.NONE), said)
+        assertTrue(players.none { it.isReallyPlaying })
+        assertTrue(players.all(::let))
     }
 
     @Test fun `a stopped ring is silent at once, and says nothing more`() {
         play(length = 4_000)
         after(1_000)
-        phone.stop()
+        phone.stop("answered")
         assertFalse(players.last().isReallyPlaying)
         after(20_000)
-        assertEquals(0, over)
-        assertFalse(phone.cameOut())
+        assertEquals(emptyList<OwnRing>(), said)
+        // while it is still on its way
+        play(length = 4_000, prepares = 3_000)
+        after(1_000)
+        phone.stop("answered")
+        after(20_000)
+        assertEquals(emptyList<OwnRing>(), said)
+        assertEquals("nor another one in its place", 1, players.size)
+        assertTrue(let(players.last()))
+    }
+
+    @Test fun `in a call it sounds for its short time from its first sound on, however late that is`() {
+        play(length = 9_000, prepares = 6_000, inCall = true)
+        after(6_000 + 1_000)
+        assertTrue(players.last().isReallyPlaying)
+        after(AndroidRingPhone.IN_CALL_MS)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
+        assertFalse(players.last().isReallyPlaying)
+        // and a long sound of the person's own for its ten seconds
+        play(length = 60_000)
+        after(LiveNotification.RING_WINDOW_MS - 500)
+        assertTrue(players.last().isReallyPlaying)
+        after(1_000)
+        assertFalse(players.last().isReallyPlaying)
+    }
+
+    /** #367, #372: on the bench Android took 1.8 s to say yes to the request that the music stops. */
+    @Test fun `the sound waits neither for the music to stop nor for the vibration`() {
+        val waiting = mutableListOf<Runnable>()
+        val slow = AndroidRingPhone(ctx, background = { waiting += it }, thread = { it(Looper.getMainLooper()) })
+        play(length = 4_000, vibrate = true, on = slow)
+        after(1_700)
+        assertEquals(listOf(OwnRing.HEARD), said)
+        assertEquals("nobody was asked yet", null, shadowOf(audio).lastAudioFocusRequest)
+        slow.stop("answered")
+        // Android gets on with it only now, the last thing first: nothing is left behind
+        while (waiting.isNotEmpty()) waiting.removeAt(waiting.lastIndex).run()
+        assertTrue(let(players.last()))
+        val music = shadowOf(audio)
+        assertEquals(music.lastAudioFocusRequest?.audioFocusRequest, music.lastAbandonedAudioFocusRequest)
+        assertTrue(shadowOf(ctx.getSystemService(VibratorManager::class.java).defaultVibrator).isCancelled)
+        // answered as its player gets ready, which Android can't take back in time
+        play(length = 4_000, prepares = 1_000, on = slow)
+        after(500)
+        slow.stop("answered")
+        after(1_000)
+        assertFalse(players.last().isReallyPlaying)
+        assertEquals(emptyList<OwnRing>(), said)
+    }
+
+    @Test fun `the music goes on as the sound ends, is stopped or can't come`() {
+        val music = shadowOf(audio)
+
+        fun given(): Boolean {
+            val back = music.lastAbandonedAudioFocusRequest ?: return false
+            return back === music.lastAudioFocusRequest?.audioFocusRequest
+        }
+        play(length = 2_000)
+        after(500)
+        assertFalse(given())
+        after(1_700)
+        assertTrue("ended", given())
+        play(length = 4_000)
+        after(500)
+        assertFalse(given())
+        phone.stop("answered")
+        assertTrue("stopped", given())
+        play(length = 4_000)
+        after(500)
+        players.last().doStop()
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(4_000, 1_000_000) }
+        after(2 * AndroidRingPhone.STUCK_MS + 500)
+        assertEquals(listOf(OwnRing.NONE), said)
+        assertTrue("stuck", given())
+        // the phone's own sound in place of the alert's: the music is asked once, and given back once
+        play(length = 2_000)
+        after(500)
+        val asked = music.lastAudioFocusRequest?.audioFocusRequest
+        players.last().invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        after(1_000)
+        assertEquals(2, players.size)
+        assertTrue(asked === music.lastAudioFocusRequest?.audioFocusRequest)
+        after(1_500)
+        assertTrue("ended", given())
+    }
+
+    @Test fun `each ring has a thread of its own, which ends with it`() {
+        val made = CountDownLatch(1)
+        var on = ""
+        val phone = AndroidRingPhone(ctx)
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(60_000, 0) }
+        ShadowMediaPlayer.setCreateListener { _, _ ->
+            on = Thread.currentThread().name
+            made.countDown()
+        }
+        phone.play(facts(alarm = true), sound = true, vibrate = false, inCall = false) { }
+        assertTrue(made.await(20, TimeUnit.SECONDS))
+        assertEquals("own ring", on)
+
+        fun alive() = Thread.getAllStackTraces().keys.any { it.name == "own ring" }
+        assertTrue(alive())
+        phone.stop("answered")
+        val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+        while (alive() && System.nanoTime() < until) Thread.sleep(20)
+        assertFalse(alive())
     }
 
     /** It rings as an alarm, whatever the alert is set to. */
     @Test fun `where Android lets no alarm be heard, an alert at notification volume isn't said to have rung`() {
         audio.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
         assertTrue("Android would sound it", sounds(alarm = false))
-        assertFalse(play(length = 4_000, alarm = false))
+        play(length = 4_000, alarm = false)
+        assertEquals(listOf(OwnRing.NONE), said)
         assertEquals("no player that nobody hears", 0, players.size)
         audio.setStreamVolume(AudioManager.STREAM_ALARM, 5, 0)
         nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
-        assertFalse(play(length = 4_000, alarm = false))
+        play(length = 4_000, alarm = false)
+        assertEquals(listOf(OwnRing.NONE), said)
         nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS)
-        assertTrue(play(length = 4_000, alarm = false))
+        play(length = 4_000, alarm = false)
+        after(1_700)
+        assertEquals(listOf(OwnRing.HEARD), said)
     }
 
     @Test fun `an alert at notification volume is that loud on the alarm volume, never louder than it`() {

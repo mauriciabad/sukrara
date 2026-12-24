@@ -370,12 +370,27 @@ normal notification and says a Focus can hold it back.
     [background audio](https://developer.android.com/about/versions/17/changes/bg-audio)), as quiet as the notification
     volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:
     an eighth of the volume, as Android's Clock, 2.5 s at most, with the vibration.
-  - **Started isn't heard:** on the bench, on a busy machine, 1 of 6 players started, wasn't muted and wrote 23 ms of its sound.
-    So Sukrara's own ring counts once 1.5 s of it came out (`MediaPlayer.currentPosition`; all of a shorter sound) within 3 s;
-    otherwise it starts once more, and then nobody has rung. The same where Android lets no alarm be heard (alarm volume 0, Do Not
-    Disturb without alarms) while the alert itself is set to notification volume; or, from Android 17, without a foreground service or a
-    screen of Sukrara in front. A sound that isn't taken for heard is always stopped, so that nothing
-    sounds on that no answer reaches. Where no sound could start the vibration is all there is, and it goes on until it ends or is answered.
+  - **Started isn't heard, and late isn't failed:** Android calls a player *started* seconds before anything sounds. On the bench, an
+    emulator on a Mac at a load of 43 to 61, players needed 0.4 to 4 s to start and then 0.8 s to more than 2.5 s to sound, and the mixer
+    took 3 s for 1.2 s of sound. With a limit of 2 s to start and 3 s to sound, two alerts were stopped while Android made their decoders,
+    so they were silent, and one sounded twice, cut off both times (24 December 2026). So nothing goes by time any more: each ring has a thread of its own, and its
+    player says how far it is (`OwnRing`). It counts as heard once 1.5 s of it came out (`MediaPlayer.currentPosition`, which stands at 0
+    until Android's mixer has taken some; all of a shorter sound). Only an error, or 12 s without any step, makes a player fail; then the
+    phone's own sound is tried.
+  - **Waiting isn't deciding:** the runtime waits 5 s for its own sound, since the next alert waits too. A sound still on its way goes on, the
+    ring counts as unheard until it comes out (`RingProof.later`, `AlertRuntime.heardLate`), and a try in between waits for it instead of
+    starting anew. One that didn't start within 55 s never does: the next try is due by then, and nothing rings late after a phone slept.
+  - **Completed is said by the clock:** Android's player reports its end when the rest of the sound should be over, while up to 0.5 s of it is still
+    in the mixer (AOSP
+    [`NuPlayerRenderer`](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libmediaplayerservice/nuplayer/NuPlayerRenderer.cpp),
+    `postEOSDelayUs`); half of Sukrara's sounds are shorter than 1.5 s. So the player is let go 3 s after its end.
+  - **Nobody has rung** either where Android lets no alarm be heard (alarm volume 0, Do Not Disturb without alarms) while the alert itself is
+    set to notification volume; or, from Android 17, without a foreground service or a screen of Sukrara in front: that sound is stopped,
+    so that nothing sounds on that no answer reaches. Where no sound could start the vibration is all there is, and it goes on until it
+    ends or is answered.
+  - **Compared for the slow phone:** longer limits (the same fault on a slower phone, and every other alert waits as long); a player kept
+    ready beforehand (saves only the first of the two waits: Android makes the decoder after the start); Sukrara's own `AudioTrack`, which would
+    tell every frame (its own decoding of any sound the person may choose, a second path that must be as safe as this one).
   - **A ring is saved as rung only after that.** The followers are told first; the alarm stays a minute away until then. A ring
     nobody could sound is saved as still due (`AlertRecord.unheard`) and rings again a minute later, also in a new process, until it is
     heard, the person answers it (opens the app, swipes it away, *Mute*, *Remind less*) or it is over. What the person does never
@@ -397,8 +412,9 @@ normal notification and says a Focus can hold it back.
     would silence itself. An intent of the person's or the first touch counts (`OpenedByPersonActivity`; TalkBack's swipes
     between items don't, they look like the focus it sets by itself). Highs and lows share a slot, and an answer about one leaves the other's sound. Each notification has its own
     ring: as *Sensor ended* or one pump alarm goes, another that rings in the same moment isn't answered.
-  - **Android that hangs:** a post, the alarm and Sukrara's player have a time limit (`TimedCalls`: 3, 1 and 2 s). When a post's
-    is over Sukrara rings at once; a post that lands late is made silent.
+  - **Android that hangs:** a post and the alarm have a time limit (`TimedCalls`: 3 and 1 s). When a post's is over Sukrara rings at once; a
+    post that lands late is made silent. Sukrara's own sound needs none: nothing waits inside its calls, and it waits neither for the
+    music to stop (1.8 s on the bench) nor for the vibration.
   - **Not known:** whether the phone's speaker is heard in a car. The bench had Android Auto on an emulator, with a lab app; no real car.
   - **Compared:** always Sukrara's own player (needs channels without sound: everybody's choices lost, and no sound at all when
     the app dies after the post); only where a car is known (`CarConnection` says so 7 s late, and it misses calls, watches and

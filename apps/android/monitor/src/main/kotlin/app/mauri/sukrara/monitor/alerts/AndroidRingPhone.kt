@@ -15,8 +15,10 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibratorManager
 import android.provider.Settings
@@ -28,6 +30,8 @@ import app.mauri.sukrara.monitor.MonitoringService
 import app.mauri.sukrara.monitor.notify.SoundGap
 import app.mauri.sukrara.monitor.readiness.NotificationCooldown
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.pow
 
 /**
@@ -43,13 +47,14 @@ class AndroidRingPhone(
     private val onlyVibratesUnlocked: () -> Boolean = { false },
     /** *No sound* is chosen in Sukrara for this alert: its channel plays a silent file, which no music should stop for. */
     private val noSound: (AlertKind) -> Boolean = { false },
-    /** Where a player is let go, which may hang with Android. */
+    /** Where a player is let go, and what its sound doesn't wait for: each may hang with Android. */
     private val background: Executor = TimedCalls.shared,
+    /** Gives each ring a thread with a looper of its own. */
+    private val thread: (run: (Looper) -> Unit) -> Unit = { ownThread(it) },
 ) : RingPhone {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
     private val audio get() = ctx.getSystemService(AudioManager::class.java)
     private val vibrator get() = ctx.getSystemService(VibratorManager::class.java).defaultVibrator
-    private val main = Handler(Looper.getMainLooper())
 
     private val wakeLock =
         runCatching {
@@ -59,28 +64,10 @@ class AndroidRingPhone(
                 .apply { setReferenceCounted(false) }
         }.getOrNull()
 
-    /** The sound of one ring, and whether enough of it [cameOut]. */
-    private class Sound(
-        val player: MediaPlayer,
-    ) {
-        @Volatile var cameOut = false
+    // the lock is held only to exchange it: a call into Android may never return, and System UI's thread comes here too
+    private var playing: Ring? = null
 
-        /** It ended, or failed, maybe before anybody could wait for it. */
-        @Volatile var over = false
-    }
-
-    private class Playing(
-        val sound: Sound?,
-        val focus: AudioFocusRequest?,
-        val vibrates: Boolean,
-        val ended: () -> Unit,
-    )
-
-    // the lock is held only to exchange these: a call into Android may never return, and System UI's thread comes here too
-    private var playing: Playing? = null
-
-    /** The last ring's sound, also once it is over. */
-    @Volatile private var last: Sound? = null
+    private val rings = AtomicInteger()
 
     override fun awake() {
         runCatching { wakeLock?.acquire(AWAKE_MS) }
@@ -175,38 +162,12 @@ class AndroidRingPhone(
         sound: Boolean,
         vibrate: Boolean,
         inCall: Boolean,
-        ended: () -> Unit,
-    ): Boolean {
-        // again, for the ring itself
-        awake()
-        take()?.let { finish(it, vibration = true) }
-        last = null
-        val out =
-            if (sound && alarmsComeOut()) {
-                val volume = if (inCall) IN_CALL_VOLUME else scale(ring)
-                start(ring.sound ?: AlertChannels.soundUri(ctx, ring.kind), volume)
-                    ?: start(Settings.System.DEFAULT_NOTIFICATION_URI, volume)
-            } else {
-                null
-            }
-        last = out
-        // the music would go on in the car while the phone rings beside it: an alarm asks it to stop for its few seconds, any other
-        // alert to go down, as Android's own sounds do. Given back as the ring ends ([finish]). In a call the call keeps it
-        val focus = if (out != null && !inCall) focus(ring.alarm) else null
-        val vibrated =
-            vibrate &&
-                runCatching {
-                    vibrator.vibrate(
-                        ring.vibration ?: AlertHaptics.effect(ctx, ring.kind),
-                        VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
-                    )
-                }.isSuccess
-        val now = Playing(out, focus, vibrated, ended)
-        take(now)?.let { finish(it, vibration = false) }
-        if (out?.over == true) over(now)
+        now: (OwnRing) -> Unit,
+    ) {
+        val next = Ring(ring, sound, vibrate, inCall, now)
+        take(next)?.stop("the next ring", vibration = true)
         SoundGap.shared.alertRang()
-        main.postDelayed({ over(now) }, if (inCall) IN_CALL_MS else LiveNotification.RING_WINDOW_MS)
-        return if (sound) out != null else vibrated
+        thread { next.begin(it) }
     }
 
     /**
@@ -214,49 +175,8 @@ class AndroidRingPhone(
      * Disturb that lets no alarms through, its player runs and nothing is heard.
      */
     private fun alarmsComeOut(): Boolean =
-        runCatching { audio.getStreamVolume(AudioManager.STREAM_ALARM) > 0 }.getOrDefault(true) &&
-            dndLetsThrough(AlertCategory.Dnd.of(nm), alarm = true, channelBypassesDnd = false)
-
-    private fun start(
-        uri: Uri,
-        volume: Float,
-    ): Sound? {
-        val p = MediaPlayer()
-        val sound = Sound(p)
-        return runCatching {
-            p.setAudioAttributes(AlertChannels.audioAttributes(alarm = true))
-            p.setDataSource(ctx, uri)
-            p.setVolume(volume, volume)
-            p.setOnCompletionListener {
-                sound.cameOut = true
-                over(sound)
-            }
-            p.setOnErrorListener { _, _, _ ->
-                over(sound)
-                true
-            }
-            p.prepare()
-            p.start()
-            sound
-        }.onFailure {
-            Log.w(TAG, "own ring: ${it.javaClass.simpleName}")
-            runCatching { p.release() }
-        }.getOrNull()
-    }
-
-    /** By how far the player has come, which stands still when Android takes no more of its sound. */
-    override fun cameOut(): Boolean {
-        val sound = last ?: return false
-        if (!sound.cameOut && !sound.over) {
-            val far =
-                runCatching {
-                    val all = sound.player.duration.takeIf { it > 0 } ?: Int.MAX_VALUE
-                    sound.player.currentPosition >= minOf(RingProof.ENOUGH_MS, all.toLong())
-                }
-            if (far.getOrDefault(false)) sound.cameOut = true
-        }
-        return sound.cameOut
-    }
+        read { audio.getStreamVolume(AudioManager.STREAM_ALARM) } != 0 &&
+            dndLetsThrough(read { AlertCategory.Dnd.of(nm) }, alarm = true, channelBypassesDnd = false)
 
     private fun focus(alarm: Boolean): AudioFocusRequest? =
         runCatching {
@@ -264,7 +184,7 @@ class AndroidRingPhone(
             AudioFocusRequest
                 .Builder(gain)
                 .setAudioAttributes(AlertChannels.audioAttributes(alarm = true))
-                .setOnAudioFocusChangeListener({ }, main)
+                .setOnAudioFocusChangeListener({ }, Handler(Looper.getMainLooper()))
                 .build()
                 .also { audio.requestAudioFocus(it) }
         }.getOrNull()
@@ -281,43 +201,289 @@ class AndroidRingPhone(
         }.getOrDefault(1f)
     }
 
-    private fun over(sound: Sound) {
-        sound.over = true
-        synchronized(this) { playing?.takeIf { it.sound === sound } }?.let { over(it) }
-    }
-
-    /** [which] is over by itself; one that failed before it was heard is left to [RingProof], which looks for it. */
-    private fun over(which: Playing) {
-        synchronized(this) {
-            if (playing !== which) return
-            playing = null
-        }
-        background.execute { finish(which, vibration = false) }
-        if (which.sound == null || which.sound.cameOut || !which.sound.over) which.ended()
-    }
-
-    override fun stop() {
-        take()?.let { background.execute { finish(it, vibration = true) } }
+    override fun stop(by: String) {
+        take()?.stop(by, vibration = true)
     }
 
     /** What plays, no longer this phone's to stop; [next] is. */
     @Synchronized
-    private fun take(next: Playing? = null): Playing? = playing.also { playing = next }
+    private fun take(next: Ring? = null): Ring? = playing.also { playing = next }
 
-    private fun finish(
-        p: Playing,
-        vibration: Boolean,
+    /**
+     * One ring of Sukrara's own, from the moment it is asked for. Its player lives on a thread of its own, so nothing else is late when
+     * Android is, and its events don't wait for the app's main thread. It says how far it has come by what the player did ([told]), and is
+     * given up only when it stands still ([STUCK_MS]), after which the phone's own sound is tried.
+     */
+    private inner class Ring(
+        private val facts: RingFacts,
+        private val sound: Boolean,
+        private val vibrate: Boolean,
+        private val inCall: Boolean,
+        private val told: (OwnRing) -> Unit,
     ) {
-        runCatching { p.sound?.player?.release() }
-        runCatching { p.focus?.let(audio::abandonAudioFocusRequest) }
-        if (vibration && p.vibrates) runCatching { vibrator.cancel() }
+        private val n = rings.incrementAndGet()
+        private val askedAt = SystemClock.elapsedRealtime()
+        private val over = AtomicBoolean()
+
+        // set on its thread, taken back by [stop] from any other: whichever comes second undoes it
+        @Volatile private var player: MediaPlayer? = null
+
+        @Volatile private var focus: AudioFocusRequest? = null
+
+        @Volatile private var vibrates = false
+
+        // from here on only its own thread
+        private lateinit var at: Handler
+        private var stepAt = askedAt
+        private var length = Long.MAX_VALUE
+        private var started = false
+        private var heard = false
+        private var ended = false
+
+        /** The music was asked to stop, once for all of its players: a second request would never be given back. */
+        private var asksForQuiet = false
+
+        /** How far the player has come (ms of sound). */
+        private var far = 0L
+
+        private val sounds =
+            ArrayDeque(listOf(facts.sound ?: AlertChannels.soundUri(ctx, facts.kind), Settings.System.DEFAULT_NOTIFICATION_URI).distinct())
+
+        /** How much of its sound may come out (ms), however long that takes: in a call it may be at the ear. */
+        private val window = if (inCall) IN_CALL_MS else LiveNotification.RING_WINDOW_MS
+
+        fun begin(looper: Looper) {
+            at = Handler(looper)
+            if (over.get()) return quit()
+            step("asked for")
+            when {
+                !sound -> {
+                    vibrated()
+                    if (vibrates) {
+                        step("vibrates")
+                        say(OwnRing.HEARD)
+                        ends(window)
+                    } else {
+                        none("it can't vibrate")
+                    }
+                }
+
+                else -> {
+                    // the sound doesn't wait for it
+                    if (vibrate) background.execute { vibrated() }
+                    if (alarmsComeOut()) next() else none("Android lets no alarm sound")
+                }
+            }
+        }
+
+        /** Starts the first of [sounds] that nothing was tried of yet. */
+        private fun next() {
+            val uri = sounds.removeFirstOrNull() ?: return none("no sound can start")
+            started = false
+            far = 0
+            length = Long.MAX_VALUE
+            val p = runCatching { MediaPlayer() }.getOrElse { return failed(null, it.javaClass.simpleName) }
+            player = p
+            // stopped just now, and [stop] may have found no player yet
+            if (over.get()) return p.release()
+            runCatching {
+                p.setAudioAttributes(AlertChannels.audioAttributes(alarm = true))
+                p.setDataSource(ctx, uri)
+                val volume = if (inCall) IN_CALL_VOLUME else scale(facts)
+                p.setVolume(volume, volume)
+                p.setOnPreparedListener { start(it) }
+                // all of its sound is in Android's mixer, though a slow one may still play the last of it
+                p.setOnCompletionListener { ended(it, "played to its end", rest = REST_MS) }
+                p.setOnErrorListener { _, what, extra ->
+                    failed(p, "error $what, $extra")
+                    true
+                }
+                p.prepareAsync()
+                step("its player prepares")
+                look(p)
+            }.onFailure { failed(p, it.javaClass.simpleName) }
+        }
+
+        private fun start(p: MediaPlayer) {
+            if (over.get() || player !== p) return
+            step("prepared")
+            // hung or asleep meanwhile: by now the runtime rings again
+            if (SystemClock.elapsedRealtime() - askedAt >= RingProof.LATEST_MS) return none("too late to start")
+            runCatching {
+                length = p.duration.takeIf { it > 0 }?.toLong() ?: Long.MAX_VALUE
+                p.start()
+                started = true
+                step("started")
+                // the music would go on in the car while the phone rings beside it: an alarm asks it to stop for its few seconds, any
+                // other alert to go down, as Android's own sounds do. In a call the call keeps it. The sound doesn't wait for it
+                if (!inCall && !asksForQuiet) {
+                    asksForQuiet = true
+                    background.execute { quieten() }
+                }
+            }.onFailure { failed(p, it.javaClass.simpleName) }
+        }
+
+        /**
+         * How far the player [p] is. Its position stands at 0 until Android's mixer has taken some of its sound, also when the player says
+         * that it plays (AOSP `NuPlayerRenderer.onNewAudioMediaTime`), and stands still when the mixer takes no more.
+         */
+        private fun look(p: MediaPlayer) {
+            if (over.get() || ended || player !== p) return
+            val position = if (started) runCatching { p.currentPosition.toLong() }.getOrDefault(0) else 0
+            val now = SystemClock.elapsedRealtime()
+            if (position > far) {
+                if (far == 0L) step("moved forward")
+                far = position
+                stepAt = now
+            }
+            if (far >= minOf(RingProof.ENOUGH_MS, length)) heard()
+            when {
+                heard && far >= window -> ended(p, "its time is over", rest = 0)
+                now - stepAt >= STUCK_MS -> if (heard) ended(p, "stands still", rest = 0) else failed(p, "stands still")
+                else -> at.postDelayed({ look(p) }, LOOK_MS)
+            }
+        }
+
+        private fun heard() {
+            if (heard) return
+            heard = true
+            step("heard")
+            say(OwnRing.HEARD)
+        }
+
+        private fun ended(
+            p: MediaPlayer,
+            how: String,
+            rest: Long,
+        ) {
+            if (over.get() || ended || player !== p) return
+            ended = true
+            heard()
+            step(how)
+            background.execute { letMusicOn() }
+            say(OwnRing.ENDED)
+            ends(rest)
+        }
+
+        /** [p] won't sound any more. One that was heard is over; else the next of [sounds] has its turn. */
+        private fun failed(
+            p: MediaPlayer?,
+            why: String,
+        ) {
+            if (over.get() || ended || player !== p) return
+            if (heard && p != null) return ended(p, why, rest = 0)
+            step("failed: $why")
+            player = null
+            background.execute { runCatching { p?.release() } }
+            next()
+        }
+
+        private fun none(why: String) {
+            step("no sound: $why")
+            background.execute {
+                runCatching { player?.release() }
+                letMusicOn()
+            }
+            say(OwnRing.NONE)
+            ends(LiveNotification.RING_WINDOW_MS)
+        }
+
+        /** Lets everything go in [ms] by itself; a vibration goes on to its end. */
+        private fun ends(ms: Long) {
+            at.postDelayed({ if (letGo(this)) stop("its end", vibration = false) }, ms)
+        }
+
+        private fun say(now: OwnRing) {
+            if (!over.get()) told(now)
+        }
+
+        /** It came a step further: the phone stays awake for the next, and the log says when. */
+        private fun step(what: String) {
+            stepAt = SystemClock.elapsedRealtime()
+            background.execute { awake() }
+            log(what)
+        }
+
+        /** Without the alert's name: the log of a phone is no place for it. */
+        private fun log(what: String) {
+            Log.i(TAG, "own ring $n: $what, +${SystemClock.elapsedRealtime() - askedAt} ms")
+        }
+
+        private fun vibrated() {
+            runCatching {
+                vibrator.vibrate(
+                    facts.vibration ?: AlertHaptics.effect(ctx, facts.kind),
+                    VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM),
+                )
+                vibrates = true
+            }
+            if (over.get()) stopVibrating()
+        }
+
+        private fun stopVibrating() {
+            if (vibrates) runCatching { vibrator.cancel() }
+        }
+
+        private fun quieten() {
+            focus = focus(facts.alarm)
+            if (over.get()) letMusicOn()
+        }
+
+        private fun letMusicOn() {
+            runCatching { focus?.let(audio::abandonAudioFocusRequest) }
+            focus = null
+        }
+
+        /** Silent at once, whatever its thread does: that one may be inside a call that doesn't return. */
+        fun stop(
+            by: String,
+            vibration: Boolean,
+        ) {
+            if (!over.compareAndSet(false, true)) return
+            log("stopped by: $by")
+            background.execute {
+                runCatching { player?.release() }
+                letMusicOn()
+                if (vibration) stopVibrating()
+                quit()
+            }
+        }
+
+        private fun quit() {
+            if (::at.isInitialized && at.looper != Looper.getMainLooper()) at.looper.quitSafely()
+        }
     }
+
+    /** [ring] is no longer what plays; false when it wasn't. */
+    @Synchronized
+    private fun letGo(ring: Ring): Boolean = (playing === ring).also { if (it) playing = null }
 
     companion object {
         private const val TAG = "Sukrara.alerts"
 
-        /** Longer than what hangs may take before the ring, and then longer than a ring. */
+        /** Longer than what hangs may take before the ring, and then longer than one step of it ([STUCK_MS]). */
         private const val AWAKE_MS = 15_000L
+
+        /**
+         * A player that gets nowhere for so long (ms) stands still, and the next sound is tried. Every step starts it anew, so a slow phone
+         * is never cut off: on the bench, on a very busy machine, the longest took 3 s.
+         */
+        const val STUCK_MS = 12_000L
+
+        /**
+         * How long the player stays after its end (ms). Android says *completed* by the clock, not by the speaker: up to 0.5 s of sound is
+         * still in its mixer then (AOSP `NuPlayerRenderer`, `postEOSDelayUs`), and letting the player go cuts that off, which is all of a
+         * short alert. The bench's mixer needed 2.5 times as long as the sound.
+         */
+        const val REST_MS = 3_000L
+        private const val LOOK_MS = 100L
+
+        /** A thread that [run]s with a looper and lives until that quits. */
+        private fun ownThread(run: (Looper) -> Unit) {
+            object : HandlerThread("own ring") {
+                override fun onLooperPrepared() = run(looper)
+            }.start()
+        }
 
         /** In a call the sound may come out at the ear: as quiet as Android's own Clock then (`AsyncRingtonePlayer`), and short. */
         const val IN_CALL_VOLUME = 0.125f

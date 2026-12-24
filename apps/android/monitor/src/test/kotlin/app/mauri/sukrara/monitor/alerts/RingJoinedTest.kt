@@ -187,7 +187,7 @@ class RingJoinedTest {
                 answer(runtime, rung.id)
                 assertEquals(name, others.any { it.first == name }, phone.sounding)
                 assertEquals(name, 1, phone.played.size)
-                phone.stop()
+                phone.stop("the next answer")
             }
         }
 
@@ -259,5 +259,103 @@ class RingJoinedTest {
             }
             advanceUntilIdle()
             assertEquals(1, phone.played.size)
+        }
+
+    /** A runtime whose own sounds need longer than anybody waits, wired as in the app. */
+    private class SlowPlayer(
+        scope: TestScope,
+        val rig: AlertRig,
+        val phone: FakeRingPhone,
+        shade: (RingProof) -> AlertPresenter,
+    ) {
+        private lateinit var runtime: AlertRuntime
+        val proof =
+            RingProof(phone, clock = { scope.currentTime }, later = { ring -> scope.launch { runtime.heardLate(ring) } })
+        private val made = rig.runtime(presenter = shade(proof)).also { runtime = it }
+
+        /** [s] seconds later, on the phone's clock too. */
+        suspend fun wait(s: Long) {
+            delay(s * 1_000)
+            rig.clock.instant = rig.clock.now().plusSeconds(s)
+        }
+
+        fun runtime() = made
+    }
+
+    private fun TestScope.slow() =
+        SlowPlayer(this, rig, phone) { Shade(rig.presenter, it) }.also {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+        }
+
+    /** The bench, 24 December: a sound that came out was counted as failed, and would have rung a minute later again. */
+    @Test fun `a sound that comes out late has rung, and doesn't ring again`() =
+        runTest {
+            val slow = slow()
+            slow.runtime().onState(low)
+            val minute = rig.clock.now().epochSecond + 60
+            assertEquals("still due, should it never come", minute, rig.alarm.at)
+            assertTrue(rig.published.failedSteps.isNotEmpty())
+            slow.wait(4)
+            phone.says(OwnRing.HEARD)
+            advanceUntilIdle()
+            assertEquals("low: rang late, with Sukrara's own player", rig.said.last())
+            assertTrue(rig.published.failedSteps.isEmpty())
+            assertTrue("no minute's alarm any more", rig.alarm.at!! > minute)
+            for (i in 1..3) {
+                slow.wait(60)
+                slow.runtime().tick()
+            }
+            assertEquals(1, phone.played.size)
+            // nor in the next process
+            rig.runtime(presenter = Shade(rig.presenter, slow.proof)).tick()
+            assertEquals(1, phone.played.size)
+        }
+
+    @Test fun `a new reading or the next try never cuts off a sound on its way, and one that never comes rings again`() =
+        runTest {
+            val slow = slow()
+            slow.runtime().onState(low)
+            slow.wait(15)
+            slow.runtime().onState(rig.wearerState(rig.reading(59)))
+            assertEquals(1, phone.played.size)
+            assertEquals(emptyList<String>(), phone.stops)
+            slow.wait(60)
+            phone.comesOut = { true }
+            slow.runtime().tick()
+            assertEquals(2, phone.played.size)
+            slow.wait(60)
+            slow.runtime().tick()
+            assertEquals("heard", 2, phone.played.size)
+        }
+
+    @Test fun `an answer while the sound is on its way ends it for good`() =
+        runTest {
+            val slow = slow()
+            slow.runtime().onState(low)
+            slow.runtime().acknowledge("low")
+            assertEquals(false, phone.sounding)
+            phone.says(OwnRing.HEARD)
+            advanceUntilIdle()
+            slow.wait(60)
+            slow.runtime().tick()
+            assertEquals(1, phone.played.size)
+            assertTrue(rig.said.none { "rang late" in it })
+        }
+
+    /** The word of the low's late sound comes as the very low that nobody heard has taken its place. */
+    @Test fun `a late sound counts for its own alert only`() =
+        runTest {
+            val slow = slow()
+            slow.runtime().onState(low)
+            slow.wait(60)
+            slow.runtime().onState(rig.wearerState(rig.reading(45)))
+            assertEquals(listOf("low", "very_low"), phone.played.map { it.kind.wire })
+            slow.runtime().heardLate(DueRing(AlertGroup.LEVEL.wire, AlertKind.LOW, alarm = true))
+            assertEquals("the very low is still due", rig.clock.now().epochSecond + 60, rig.alarm.at)
+            slow.wait(60)
+            phone.comesOut = { true }
+            slow.runtime().tick()
+            assertEquals(listOf("low", "very_low", "very_low"), phone.played.map { it.kind.wire })
         }
 }

@@ -40,8 +40,11 @@ class FakeRingPhone : RingPhone {
     val played = mutableListOf<Own>()
     var vibrating = false
 
-    /** The last [play] is over by itself, whatever there was of it. */
-    var over: () -> Unit = {}
+    /** What the last [play] says of itself, as Android gets on with it. */
+    var says: (OwnRing) -> Unit = {}
+
+    /** Who stopped a sound that played or was on its way. */
+    val stops = mutableListOf<String>()
 
     /** The ring that plays now ends by itself: it was heard. */
     var heard: (() -> Unit)? = null
@@ -70,28 +73,28 @@ class FakeRingPhone : RingPhone {
         sound: Boolean,
         vibrate: Boolean,
         inCall: Boolean,
-        ended: () -> Unit,
-    ): Boolean {
-        starting()
+        now: (OwnRing) -> Unit,
+    ) {
+        stop("the next ring")
         vibrating = vibrate
-        over = ended
-        if (!works) return false
+        says = now
+        if (!works) return now(OwnRing.NONE)
         played += Own(ring.kind, sound, vibrate, inCall)
-        this.heard = {
-            this.heard = null
-            ended()
+        heard = {
+            heard = null
+            now(OwnRing.ENDED)
         }
-        return true
+        starting()
+        if (comesOut(played.size)) now(OwnRing.HEARD)
     }
 
-    /** Whether the sound of the n-th [play] comes out. */
+    /** Whether the sound of the n-th [play] comes out at once. */
     var comesOut: (Int) -> Boolean = { true }
-
-    override fun cameOut() = comesOut(played.size)
 
     override fun audible() = audible
 
-    override fun stop() {
+    override fun stop(by: String) {
+        if (heard != null) stops += by
         heard = null
         vibrating = false
     }
@@ -342,9 +345,8 @@ class RingProofTest {
             assertTrue("another alert's answer", phone.vibrating)
             proof.stop(low.slot)
             assertFalse(phone.vibrating)
-            // over by itself, nobody has heard it: Android's sound that comes very late is no second one
+            // nobody has heard it: Android's sound that comes very late is no second one
             assertEquals(By.NOBODY, proof.ring().by)
-            phone.over()
             assertTrue(proof.asked(AlertKind.LOW))
         }
 
@@ -392,7 +394,7 @@ class RingProofTest {
                         }
                     }
                 val limit = { TimedCalls(50) }
-                val proof = RingProof(stuck, clock = { currentTime }, calls = TimedCalls(5_000), questions = limit(), others = limit())
+                val proof = RingProof(stuck, clock = { currentTime }, questions = limit(), others = limit())
                 val hung = low.copy(posted = false, late = true)
                 assertEquals(By.SUKRARA, proof.prove(listOf(hung)).single().by)
                 assertEquals(listOf(own()), phone.played)
@@ -503,28 +505,156 @@ class RingProofTest {
             assertEquals(By.ANDROID, proof.prove(listOf(noData)).single().by)
         }
 
-    /** On the bench 1 of 6 players started, wasn't muted, and wrote 23 ms of its sound. */
-    @Test fun `a player that starts and plays nothing starts once more, and then nobody has rung`() =
+    /** The bench, 24 December: the players of a very low and a low were stopped as Android made their decoders. */
+    @Test fun `a sound that needs longer than anybody waits is never stopped, and told when it is heard`() =
         runTest {
             phone.silencer = Silencer.CAR
-            phone.comesOut = { it == 2 }
-            assertEquals(By.SUKRARA, proof().ring().by)
-            assertEquals("the vibration only once", listOf(own(), own(vibrate = false)), phone.played)
-            phone.played.clear()
             phone.comesOut = { false }
-            val from = currentTime
-            assertEquals(By.NOBODY, proof().ring().by)
-            assertEquals(2, phone.played.size)
-            assertFalse("it doesn't come out later either", phone.sounding)
-            assertEquals(RingProof.EXPECTED_MS + 2 * RingProof.COMES_OUT_MS, currentTime - from)
-            // what only vibrates has nothing to come out
-            phone.played.clear()
-            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, sounds = false) }
-            assertEquals(By.SUKRARA, proof().ring().by)
+            val late = mutableListOf<DueRing>()
+            val proof = RingProof(phone, clock = { currentTime }, later = { late += it })
+            val rang = proof.ring()
+            assertEquals("it rings again, should this one never come", By.NOBODY, rang.by)
+            assertTrue(rang.words, "isn't out yet" in rang.words)
+            assertEquals("nobody else waits longer", RingProof.EXPECTED_MS + RingProof.COMES_OUT_MS, currentTime)
+            delay(20_000)
+            assertTrue(phone.sounding)
+            assertEquals(emptyList<DueRing>(), late)
+            phone.says(OwnRing.HEARD)
+            assertEquals(listOf(low), late)
+            phone.heard!!()
+            assertEquals("told once", listOf(low), late)
+            assertEquals("one sound", listOf(own()), phone.played)
+            assertEquals(emptyList<String>(), phone.stops)
+            assertFalse("Android's own of the same alert is late too", proof.asked(AlertKind.LOW))
+        }
+
+    @Test fun `the next try waits for the sound on its way, and only one that is lost gets a new one`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+            val proof = proof()
+            assertEquals(By.NOBODY, proof.ring().by)
+            // a new reading, 12 s later
+            delay(6_000)
+            launch {
+                delay(RingProof.EXPECTED_MS + 2_000)
+                phone.says(OwnRing.HEARD)
+            }
+            assertEquals(By.SUKRARA, proof.ring().by)
+            assertEquals(1, phone.played.size)
+            delay(60_000)
+            // its own player says nothing any more: a call into Android that never returns
+            phone.heard = null
+            assertEquals(By.NOBODY, proof.ring().by)
+            delay(RingProof.LATEST_MS)
+            phone.comesOut = { true }
+            assertEquals(By.SUKRARA, proof.ring().by)
+            assertEquals(3, phone.played.size)
+        }
+
+    @Test fun `a sound on its way that comes out while the next try waits for Android is that try's`() =
+        runTest {
+            phone.comesOut = { false }
+            val proof = proof()
+            assertEquals(By.NOBODY, proof.ring().by)
+            delay(60_000)
+            launch {
+                delay(1_000)
+                phone.says(OwnRing.HEARD)
+                phone.heard!!()
+            }
+            assertEquals(By.SUKRARA, proof.ring().by)
             assertEquals(1, phone.played.size)
         }
 
-    @Test fun `an answer or Android's own sound during the first try, and there is no second`() =
+    /** The runtime was already posting the next try, which takes seconds on a phone that slow. */
+    @Test fun `a sound that comes out right before the next try is posted is that try's, and only that one's`() =
+        runTest {
+            phone.comesOut = { false }
+            val proof = proof()
+            assertEquals(By.NOBODY, proof.ring().by)
+            delay(20_000)
+            phone.says(OwnRing.HEARD)
+            phone.heard!!()
+            delay(3_000)
+            proof.expect(low)
+            assertFalse("nor does Android play it once more", proof.asked(AlertKind.LOW))
+            assertEquals(By.SUKRARA, proof.prove(listOf(low)).single().by)
+            assertEquals(1, phone.played.size)
+            // the alert's next ring sounds again
+            phone.comesOut = { true }
+            delay(1_000)
+            assertEquals(By.SUKRARA, proof.ring().by)
+            assertEquals(2, phone.played.size)
+        }
+
+    @Test fun `one that came out long ago is no answer for a new ring`() =
+        runTest {
+            phone.comesOut = { false }
+            val proof = proof()
+            proof.ring()
+            // its thread is stuck in Android: it never says that it ended
+            phone.says(OwnRing.HEARD)
+            delay(5 * 60_000)
+            phone.comesOut = { true }
+            assertEquals(By.SUKRARA, proof.ring().by)
+            assertEquals(2, phone.played.size)
+        }
+
+    @Test fun `answered or replaced by Android while on its way, it never sounds`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+            val late = mutableListOf<DueRing>()
+            val proof = RingProof(phone, clock = { currentTime }, later = { late += it })
+            proof.ring()
+            proof.stop("rate")
+            assertTrue("another alert's answer", phone.sounding)
+            proof.stop(low.slot)
+            assertFalse(phone.sounding)
+            phone.says(OwnRing.HEARD)
+            assertEquals("nobody heard it", emptyList<DueRing>(), late)
+            // Android's own sound for the same alert is that ring, another alert's isn't
+            delay(60_000)
+            proof.ring()
+            assertTrue(proof.asked(AlertKind.HIGH))
+            assertFalse(phone.sounding)
+            assertEquals(emptyList<DueRing>(), late)
+            delay(60_000)
+            proof.ring()
+            assertTrue(proof.asked(AlertKind.LOW))
+            assertFalse(phone.sounding)
+            assertEquals(listOf(low), late)
+        }
+
+    @Test fun `a sound that comes late where Android lets nobody hear it stops, and still rings again`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+            val late = mutableListOf<DueRing>()
+            val proof = RingProof(phone, clock = { currentTime }, later = { late += it })
+            proof.ring()
+            phone.audible = false
+            phone.says(OwnRing.HEARD)
+            assertFalse(phone.sounding)
+            assertEquals(emptyList<DueRing>(), late)
+        }
+
+    @Test fun `a player that can't sound is said so at once`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+            launch {
+                delay(RingProof.EXPECTED_MS + 500)
+                phone.says(OwnRing.NONE)
+            }
+            val rang = proof().ring()
+            assertEquals(By.NOBODY, rang.by)
+            assertTrue(rang.words, "couldn't sound" in rang.words)
+            assertTrue("$currentTime ms", currentTime < RingProof.EXPECTED_MS + 700)
+        }
+
+    @Test fun `an answer or Android's own sound while Sukrara's is on its way ends the wait`() =
         runTest {
             phone.comesOut = { false }
             for (how in listOf(By.QUIET, By.ANDROID)) {

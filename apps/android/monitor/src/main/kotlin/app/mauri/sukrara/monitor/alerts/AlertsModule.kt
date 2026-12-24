@@ -171,7 +171,7 @@ class AlertsModule(
             .stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Whether each ring sounded; `AlertSoundProvider` tells it when Android plays one. */
-    val rings =
+    val rings: RingProof =
         RingProof(
             AndroidRingPhone(
                 ctx,
@@ -183,9 +183,9 @@ class AlertsModule(
                 noSound = { kind -> sounds.value?.soundOf(kind) == AlertSoundPicker.NONE },
             ),
             clock = android.os.SystemClock::elapsedRealtime,
-            calls = TimedCalls(OWN_RING_MS),
             questions = TimedCalls(QUESTION_MS),
             others = TimedCalls(QUESTION_MS),
+            later = { ring -> scope.launch { runtime.heardLate(ring) } },
         )
 
     val notifier =
@@ -433,13 +433,12 @@ class AlertsModule(
         private const val SET_READ_MS = 3_000L
 
         /**
-         * How long Android may take to show an alert, to set the alarm and to start Sukrara's own player (ms). A post draws the
-         * graph and takes some 0.1 s, a second on a busy phone. With the questions and the sound itself ([RingProof.ENOUGH_MS]) all of
-         * them end within a check's broadcast (9 s). Only a second try of a sound that didn't come out goes on after it.
+         * How long Android may take to show an alert and to set the alarm (ms). A post draws the graph and takes some 0.1 s, a second on
+         * a busy phone. With the questions and the wait for Sukrara's own sound ([RingProof.COMES_OUT_MS]) all of them end within a
+         * check's broadcast (9 s). The sound itself may take longer and goes on by itself.
          */
         private const val POST_MS = 3_000L
         private const val ALARM_MS = 1_000L
-        private const val OWN_RING_MS = 2_000L
 
         /** How long why Android was silent may take to answer (ms): Android waits up to 20 s for an Android Auto that is stuck. */
         private const val QUESTION_MS = 500L

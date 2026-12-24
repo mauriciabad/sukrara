@@ -421,6 +421,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       swipe, a tap, each button, a watch's *Mute* and opening the app stop the sound at once, and within the first second it never
       starts; *Close* on the alarm's page doesn't. A slow post (`ALERTS --es kinds low --el slowMs
       3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.
+      The emulator under heavy load: each alert sounds once, to its end, however late (`logcat -s Sukrara.alerts`: *own ring … heard*).
+      An alert said to be not out yet, and *heard* a little later, is right; two *own ring* numbers *heard* for one alert aren't.
       *Recent activity* says who sounded it.
 - [ ] An alarm never answers itself (#372; screen lock *None*, Sukrara left in front, the screen off): *Very low* rings to its end ten
       times of ten, and *Recent activity* never says *answered before it sounded*. The same with the lock's delay at 30 min, with the
