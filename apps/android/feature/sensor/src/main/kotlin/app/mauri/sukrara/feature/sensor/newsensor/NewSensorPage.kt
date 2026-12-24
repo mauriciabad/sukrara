@@ -40,6 +40,12 @@ enum class NewSensorAction(
 
     /** Skip the device the scan found and look on (#133): an old sensor still bonded, or one never authenticated. */
     LookForAnother(R.string.newsensor_action_look_for_another),
+
+    /** The sensor that still gives readings stays: leaves the flow, as the page's main button (#375). */
+    Wait(R.string.newsensor_action_wait),
+
+    /** Ends it and goes on. */
+    PairNow(R.string.newsensor_action_pair_now),
     Cancel(R.string.newsensor_action_cancel),
     Close(R.string.newsensor_action_close),
     Done(R.string.newsensor_action_done),
@@ -140,6 +146,21 @@ fun NewSensorStep.page(): NewSensorPage =
                 R.string.newsensor_no_nfc_title,
                 R.string.newsensor_no_nfc_text,
                 listOf(NewSensorAction.UseJuggluco, NewSensorAction.Cancel),
+            )
+        }
+
+        // the text's and the note's times are the screen's: the warm-up's length, and when the sensor ends
+        is NewSensorStep.StillWorking -> {
+            NewSensorPage(
+                R.string.newsensor_working_title,
+                if (sensor.juggluco) R.string.newsensor_working_juggluco_text else R.string.newsensor_working_text,
+                listOf(NewSensorAction.Wait, NewSensorAction.PairNow),
+                note =
+                    when {
+                        sensor.pastEnd -> R.string.newsensor_working_past_end
+                        sensor.endsAt != null -> R.string.newsensor_working_ends
+                        else -> null
+                    },
             )
         }
 

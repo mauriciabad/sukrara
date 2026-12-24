@@ -78,6 +78,7 @@ import app.mauri.sukrara.feature.sensor.R
 import app.mauri.sukrara.feature.sensor.StopAppSteps
 import app.mauri.sukrara.feature.sensor.rememberOpenAppInfo
 import app.mauri.sukrara.graph.CardWords
+import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.sensor.SensorProfile
 import com.android.settingslib.spa.framework.theme.SettingsShape
@@ -211,7 +212,11 @@ fun NewSensorRoute(
                 context.openPage(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             }
 
-            NewSensorAction.Continue, NewSensorAction.NotNow, NewSensorAction.TakeOver -> {
+            NewSensorAction.Wait -> {
+                viewModel.onWait()
+            }
+
+            NewSensorAction.Continue, NewSensorAction.NotNow, NewSensorAction.TakeOver, NewSensorAction.PairNow -> {
                 viewModel.onContinue()
             }
 
@@ -323,7 +328,13 @@ private fun StepPage(
     extra: @Composable () -> Unit = {},
 ) {
     val page = step.page()
-    val arg = page.arg.orEmpty()
+    val arg = if (step is NewSensorStep.StillWorking) durationText(step.warmupMin.toLong()) else page.arg.orEmpty()
+    val noteArg =
+        (step as? NewSensorStep.StillWorking)
+            ?.sensor
+            ?.endsAt
+            ?.let { ClockText.dayTime(it.epochSecond) }
+            .orEmpty()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -366,7 +377,7 @@ private fun StepPage(
             }
         }
         if (step == NewSensorStep.WaitingForTap) Tips(tipsOpen)
-        if (page.noteOf == null) page.note?.let { PageNote(it) }
+        if (page.noteOf == null) page.note?.let { PageNote(it, arg = noteArg) }
         val waitLeft = (step as? NewSensorStep.ConfirmUntested)?.let { secondsLeft(it, now) } ?: 0
         Actions(
             page.actions,
@@ -507,11 +518,18 @@ private fun Countdown(readyAt: Instant, now: Instant) {
     )
 }
 
+/** "1 h", by the one duration formatter. */
+@Composable
+private fun durationText(minutes: Long): String {
+    val resources = LocalContext.current.resources
+    return Durations.text(minutes, remember(resources) { CardWords.of(resources).durations })
+}
+
 /** What a page's note says, under its text or over the button it is about. */
 @Composable
-private fun PageNote(text: Int, modifier: Modifier = Modifier) =
+private fun PageNote(text: Int, modifier: Modifier = Modifier, arg: String = "") =
     Text(
-        stringResource(text),
+        stringResource(text, arg),
         modifier,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

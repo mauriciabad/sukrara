@@ -12,7 +12,7 @@ import org.junit.Test
 class NewSensorPageTest {
     @Test
     fun `every step but the tap being read has exactly one exit, shown last`() {
-        Steps.all.filter { it.second != NewSensorStep.ReadingNfc }.forEach { (name, step) ->
+        Steps.all.filter { it.second != NewSensorStep.ReadingNfc && it.second !is NewSensorStep.StillWorking }.forEach { (name, step) ->
             val actions = step.page().actions
             assertEquals(name, 1, actions.count { it.isExit })
             assertTrue(name, actions.last().isExit)
@@ -26,9 +26,21 @@ class NewSensorPageTest {
         assertTrue(page.busy)
     }
 
+    /** #375: the safe choice is the page's main button, and it is the way out. */
+    @Test
+    fun `a sensor that still gives readings - Wait first, beside Pair now`() {
+        for ((name, step) in Steps.all.filter { it.second is NewSensorStep.StillWorking }) {
+            val page = step.page()
+            assertEquals(name, listOf(NewSensorAction.Wait, NewSensorAction.PairNow), page.actions)
+            assertTrue(name, !page.quietMain)
+        }
+        val unknown = NewSensorStep.StillWorking(WorkingSensor(null), 60).page()
+        assertEquals("no end known: none is said", null, unknown.note)
+    }
+
     @Test
     fun `before the tap the exit cancels, after it the exit only closes the screen`() {
-        Steps.all.forEach { (name, step) ->
+        Steps.all.filter { it.second !is NewSensorStep.StillWorking }.forEach { (name, step) ->
             val exit = step.page().actions.lastOrNull() ?: return@forEach
             val expected =
                 when {

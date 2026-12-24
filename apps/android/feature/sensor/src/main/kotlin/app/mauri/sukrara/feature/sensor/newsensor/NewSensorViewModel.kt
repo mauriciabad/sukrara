@@ -147,6 +147,9 @@ class NewSensorViewModel(
 
     fun onContinue() = send(NewSensorEvent.Continue)
 
+    /** *Wait*: the sensor that still gives readings stays. */
+    fun onWait() = send(NewSensorEvent.Wait)
+
     fun onChoose(profile: SensorProfile) = send(NewSensorEvent.Choose(profile))
 
     fun onIdChange(text: String) = send(NewSensorEvent.IdTyped(text))
