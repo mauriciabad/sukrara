@@ -98,13 +98,9 @@ final class WindowCoordinator {
         adapter?.leave = { [weak model] keep in await model?.leaveLink(keepHistory: keep) }
         connectSources()
         adapter?.willJoin = { [weak settings] in
-            guard let settings, let running = settings.source.running?.kind else {
-                settings?.source.choose(.sukrara)
-                return false
-            }
-            guard running != .sukrara else { return false }
-            if settings.connected(running) { return true }
-            settings.source.choose(.sukrara)
+            guard let settings else { return false }
+            if settings.asksBeside { return true }
+            if settings.source.running?.kind != .sukrara { settings.source.choose(.sukrara) }
             return false
         }
         model.onFollowAllowed = { [weak settings] in settings?.followAllowed() }
@@ -281,13 +277,19 @@ final class WindowCoordinator {
 
     /// "Finish setup" (nil = where the walk was left, else the first unfinished step) or one step (Follow… → `.follow`).
     func openSetup(at step: SetupFlow.Step? = nil) {
+        setup.asksToFollow = false
         if let step { setup.flow.open(step) } else { setup.flow.reopen() }
         windows.show(.setup, title: L10n.t("Set Up Sukrara")) {
             SetupView(model: setup) { [weak self] in self?.windows.close(.setup) }
         }
     }
 
-    func openFollow() { openSetup(at: .follow) }
+    /// *Follow someone* (an invite link, *Follow Someone…*), also while another source is read here: that one goes on until the
+    /// other person allows this Mac (#392), so its own page isn't what shows.
+    func openFollow() {
+        openSetup(at: .follow)
+        setup.asksToFollow = true
+    }
 
     /// Settings on its last pane, or on `pane` (a no-data reason's way out).
     func openSettings(pane: SettingsModel.Pane? = nil) {

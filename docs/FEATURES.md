@@ -1045,13 +1045,22 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   goes on, with its alerts, *No data*, history, widgets, watch and followers, until the other person allows this device,
   maybe hours later. Then the link takes its place once, by itself, and whose glucose and what happens to the history,
   asked before, take effect at that moment. Declined, the invite used by another device or expired, cancelled, codes
-  that differ: nothing changed. The request is kept in the follow's own record, so a restart sends it again and reads
-  its answer, and a change that was cut is made again from its start before anything of theirs is read (Android
-  `AskedFollow`, `AskedFollowTest`, `FollowerEngineTest`; Mac `AppModel.takeAllowed`, `AppModelLinkTests`). Only their
+  that differ: nothing changed. The request is kept in the follow's own record, so a
+  restart sends it again and reads its answer. An answer given in time counts whenever it is heard: the relays are read
+  before a request is called unanswered, and it is listened for until the person closes it (either phone may have been
+  off). The change is one write of the source: before it the old source reads, with its alerts, after it the link; a
+  change that Android cut is finished at the next start, before anything is read or shown, and once they allowed it a
+  request can no longer be cancelled (*Stop following* is the way out). Android `AskedFollow`, `AppSources.follow`,
+  `AskedFollowTest` (cut at every step), `AskedFollowAlertsTest` (your low and *No data* ring while it waits, theirs right
+  after by their rules), `FollowerEngineTest`; Mac `AppModel.takeAllowed`, `AppModelLinkTests`. Only their
   answer comes through until then: no reading, alert, setting or pump of theirs. Android asks first: your own glucose to
   someone else's *Delete the earlier history?* · *Nothing changes until they allow this phone. Then what it keeps from
   before is deleted…* (*Delete when allowed*); someone else's to a Sukrara *Is it the same person?*; your other phone
-  *Switch to…?*, the history stays, fenced. When it changes, the notification *You follow Ana now* · *This phone's glucose
+  *Switch to…?*, the history stays, fenced. That answer is of two people: with another person's link, or once someone else
+  shows here, it is asked again before *Follow*, and a history that isn't said to be theirs goes when they allow it
+  (Settings › Source says so while it waits). With the history that stays, a dose or meal that both phones have under two
+  ids (a pen read on both, an import) counts once: theirs takes its place, by the import's rule (`HistoryImport.pairs`),
+  and what this phone logged before the link stays its own when the link is left. When it changes, the notification *You follow Ana now* · *This phone's glucose
   and alerts now come from Ana's Sukrara.* The Mac keeps each source's history apart, so it asks nothing. With no source
   that reads (signed out, no sensor) the link is the source at once, as before: there is nothing to go on.
 - **Settings › Source, the sensor and the pump as one thing** (#315, docs/44 "The model"; Android `SourcePageContent` from
@@ -1198,13 +1207,14 @@ walk as it was, nothing changed. A person change (its history deleted once confi
 switch at *Switch* (it is proven only by being read). **Asked for beside a source** (#392): another Sukrara picked while a
 source reads → *Switch* / *Delete when allowed* / *Same person* → *Follow someone*, *Nothing changes until they allow you:
 your source stays “…”.* (Back → the picker, nothing sent) → *Follow* → *waiting*: the step (*Continue* leaves it waiting,
-*Cancel request*), Settings › Source (*Cancel request*, *See request*) and home (*Waiting for Ana to allow you*, *See
+*Cancel request*), Settings › Source (*See request*, *Cancel request*) and home (*Waiting for Ana to allow you*, *See
 request*, closed for this request) say whose answer it waits for and that the source goes on; picking another Sukrara
-again shows the one that waits → *allowed*: it changes by itself, the notification says so; the way back is *Choose
-source* → *ended* (declined, used, expired): the notification, home and Settings › Source say why, *Join with a new link*
-asks again, *Not now* closes it → *cancelled* or codes that differ: gone, the other person told of a cancelled one. Mac:
-*Sukrara on a phone* opens its page with the follow step (going back leaves everything as it was); while it waits or once
-it ended Settings › Source says the same with *Cancel* / *Not Now*. Mac: Settings › Source's rows act on click (an online source
+again shows the one that waits → *compare* (*Pair nearby*, the code shows): *Compare the code with Ana* in the same places,
+*Compare code* opens it → *allowed*: it changes by itself, the notification says so; the way back is *Choose
+source* → *ended* (declined, used, expired): the notification, home and Settings › Source say why, *Follow with a new link* asks again, *Not now* closes it → *cancelled* or codes that differ: gone, the other person told of a cancelled one. Mac: *Sukrara on a phone* opens its page with the follow step (going back leaves everything as it was); setup's *Yes* and
+an invite link show the same step, the source going on; while it waits or once it ended Settings › Source (*Cancel*, the
+code to compare, *New Link…*, *Not Now*) and the panel under the glucose (*See Request…*, *Cancel Request*, *Not Now*) say
+the same, and when it changes a notification with a sound does: *You follow Ana now*. Mac: Settings › Source's rows act on click (an online source
 not set up waits under the picker with its Connect and *Nothing changes until this connects: the glucose keeps coming
 from …*, *Connecting…* on its row; the one in use again drops it; connected → switched, *Keep following?* first while
 following); setup's *Do you have Sukrara on your phone?* cards and source rows act on click (no *Continue*, Back

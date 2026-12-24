@@ -91,15 +91,19 @@ public enum LinkRules {
         return (questions, result)
     }
 
-    /// How a request to follow stands (link.json `asked.answer`); `cancelled`: the person, or different codes nearby.
+    /// How a request to follow stands (link.json `asked.answer`). `compare`: pairing nearby shows its code and it is this
+    /// person's turn to compare it; `cancelled`: the person, or different codes nearby.
     public enum Answer: String, Sendable, Equatable {
-        case none, allowed, declined, inviteUsed, expired, cancelled
+        case none, compare, allowed, declined, inviteUsed, expired, cancelled
+
+        /// Nothing is decided yet: it can be cancelled.
+        public var open: Bool { self == .none || self == .compare }
     }
 
-    /// What shows of a request (link.json `asked.request`): `waits` with a way to cancel it, `told` why it ended until closed
-    /// or asked again, `gone`.
+    /// What shows of a request (link.json `asked.request`): `waits` with a way to cancel it, `compares` that and that it waits
+    /// for this person, `told` why it ended until closed or asked again, `gone`.
     public enum Request: String, Sendable, Equatable {
-        case waits, told, gone
+        case waits, compares, told, gone
     }
 
     /// A follow asked for while a source is set up to read here (`reads`) leaves it as it is, readings, alerts and history,
@@ -108,6 +112,7 @@ public enum LinkRules {
         let request: Request =
             switch answer {
             case .none: .waits
+            case .compare: .compares
             case .allowed, .cancelled: .gone
             case .declined, .inviteUsed, .expired: .told
             }

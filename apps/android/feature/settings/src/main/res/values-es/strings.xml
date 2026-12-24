@@ -1334,7 +1334,7 @@
     <string name="st_source_untold_unnamed">La persona a la que seguías aún no sabe que lo has dejado. Sukrara se lo dirá en cuanto este móvil tenga internet.</string>
     <string name="st_source_asked">Esperando a que %1$s te dé acceso. Hasta entonces, tu fuente sigue siendo «%2$s», con sus alertas.</string>
     <string name="st_source_asked_compare">Compara el código con %1$s. Hasta entonces, tu fuente sigue siendo «%2$s», con sus alertas.</string>
-    <string name="st_source_asked_deletes">El historial de aquí se borra cuando te dé acceso.</string>
+    <string name="st_source_asked_deletes">El historial de aquí se elimina cuando te dé acceso.</string>
     <string name="st_source_asked_allowed">%1$s te ha dado acceso. La fuente está cambiando.</string>
     <string name="st_source_asked_code">Comparar código</string>
     <string name="st_source_asked_declined">%1$s no te ha dado acceso. Tu fuente sigue siendo «%2$s».</string>

@@ -14,6 +14,9 @@ import Testing
 final class RecordingNotifier: AlertNotifying {
     var tests: [AlertKind] = []
     func postTest(_ kind: AlertKind) { tests.append(kind) }
+    /// Whose Sukrara each change of source by itself named (#392).
+    var changes: [String?] = []
+    func sourceChanged(wearer: String?) { changes.append(wearer) }
     enum Call: Equatable {
         case post(AlertKind, id: String, sound: Bool, category: String)
         case clear(AlertGroup)

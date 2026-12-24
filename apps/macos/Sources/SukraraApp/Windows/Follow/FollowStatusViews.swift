@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+import SukraraCore
 import SukraraShare
 import SwiftUI
 
@@ -31,37 +32,81 @@ struct WaitingForWearer: View {
     }
 }
 
-/// A follow asked for beside the source in use (#392), on Settings › Source: whose answer it waits for or why it ended, that
-/// the source goes on, and the way out (*Cancel*; *Not Now* closes one that ended, a new link asks again).
-struct AskedFollowRows: View {
-    @Bindable var follow: FollowModel
-    /// The source in use, as the picker names it.
-    let source: String
-
-    private var wearer: String { Profile.shownName(follow.wearer?.name) ?? L10n.t("the person who invited you") }
-
-    private var waits: Bool {
-        switch follow.status {
-        case .waiting, .joining, .following: true
-        case .notFollowing, .declined, .inviteUsed, .inviteExpired, .revoked, .broken: false
+/// The words of a request beside the source in use (#392): Settings › Source and the panel say the same.
+enum AskedFollow {
+    static func text(_ answer: LinkRules.Answer, name: String) -> String {
+        switch answer {
+        case .compare: L10n.t("Compare the code with \(name)")
+        case .declined: L10n.t("\(name) didn't allow you.")
+        case .inviteUsed: L10n.t("Another device used the invite from \(name) first.")
+        case .expired: L10n.t("The invite from \(name) expired before they allowed you.")
+        case .none, .allowed, .cancelled: L10n.t("Waiting for \(name) to allow you")
         }
     }
 
+    /// That the source in use goes on, whatever the answer.
+    static func note(_ answer: LinkRules.Answer) -> String {
+        answer.open
+            ? L10n.t("Nothing changes until they allow you: your source goes on, with its alerts.")
+            : L10n.t("Nothing changed: your source goes on, with its alerts.")
+    }
+}
+
+/// A follow asked for beside the source in use (#392), on Settings › Source: whose answer it waits for (the code to compare,
+/// pairing nearby) or why it ended, that the source goes on, and the ways out (*Cancel*; *New Link…* asks again, *Not Now*
+/// closes one that ended).
+struct AskedFollowRows: View {
+    @Bindable var follow: FollowModel
+    /// *Sukrara on a phone*, where a new link goes.
+    let newLink: () -> Void
+
     var body: some View {
-        if waits {
-            WaitingForWearer(follow: follow, wearer: wearer)
-        } else {
-            FollowEnded(status: follow.status, wearer: wearer)
-            Button(L10n.t("Not Now")) { Task { await follow.unfollow() } }
+        if let answer = follow.asked {
+            if case .waiting(_, let pairing?) = follow.status {
+                PairingCodeView(follow: follow, wearer: follow.askedName, check: pairing)
+            } else if answer.open {
+                WaitingForWearer(follow: follow, wearer: follow.askedName)
+            } else {
+                Notice(AskedFollow.text(answer, name: follow.askedName))
+                HStack {
+                    Button(L10n.t("New Link…"), action: newLink)
+                    Button(L10n.t("Not Now")) { Task { await follow.unfollow() } }
+                }
+            }
+            Text(AskedFollow.note(answer))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        Text(
-            waits
-                ? L10n.t(
-                    "Nothing changes until they allow you: the glucose keeps coming from \(source), with its alerts.")
-                : L10n.t("Nothing changed: the glucose keeps coming from \(source), with its alerts.")
-        )
-        .font(.caption).foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The same request in the panel, below the glucose: until it is allowed the number is still the source's, so the panel says
+/// whose answer is awaited. *See Request…* opens Settings › Source; one that waits can be cancelled here too.
+struct AskedFollowNote: View {
+    @Bindable var follow: FollowModel
+    let see: () -> Void
+
+    var body: some View {
+        if let answer = follow.asked {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(
+                    AskedFollow.text(answer, name: follow.askedName), systemImage: answer.open ? "clock" : "info.circle"
+                )
+                .fixedSize(horizontal: false, vertical: true)
+                Text(AskedFollow.note(answer))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button(L10n.t("See Request…"), action: see)
+                    Button(answer.open ? L10n.t("Cancel Request") : L10n.t("Not Now")) {
+                        Task { await follow.unfollow() }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+            .accessibilityElement(children: .contain)
+        }
     }
 }
 

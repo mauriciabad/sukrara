@@ -1718,7 +1718,14 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       Settings › Source name whose answer is awaited. Restart the app and the phone while it waits: the same. Allow it: one
       change, the notification, the other person's readings, no gap in *No data*. Then again with Decline, with *Cancel
       request*, with an invite left to expire, and with codes that differ nearby: the source, its history and its alerts are
-      as they were. Your own other phone: the history stays, no reading twice.
+      as they were. Your own other phone: the history stays, no reading twice, and a dose
+      logged on both counts once. Allow it while this phone is off and turn it on after the invite's end: it changes. Kill
+      the app right after allowing: one of the two sources reads at every start. After an invite expired, paste another
+      person's link: *Is it the same person?* comes before anything is sent. Nearby, before comparing the codes: *Compare the
+      code with…*, not *Waiting for…*. Mac: the panel shows the request with *Cancel Request*, the notification has a sound;
+      setup's *Yes* and an invite link opened leave the source reading.
+- [ ] Only a phone can say (#392): with a sensor read over Bluetooth by the same phone, ask nearby and leave it waiting for
+      an hour: no gap in the readings (the follow looks for their phone over Bluetooth meanwhile).
 - [ ] Mac, *No data* of a source that gives nothing (#353; a dev Mac with a fake LibreLinkUp / CareLink on loopback, or
       `NoDataAlarmTests`): with readings on the card, stop the fake, quit and open Sukrara: the panel says *No answer from
       LibreLinkUp* and *No data* rings within 20 min. The same after going to another source and back, and for another

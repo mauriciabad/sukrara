@@ -73,6 +73,19 @@ public enum FollowStatus: Equatable, Sendable {
         default: false
         }
     }
+
+    /// How a request that stands like this was answered (link.json `asked.answer`).
+    var answer: LinkRules.Answer {
+        switch self {
+        case .notFollowing: .cancelled
+        case .joining: .none
+        case .waiting(_, let pairing): pairing.map { $0.code != nil && !$0.confirmed } == true ? .compare : .none
+        case .following: .allowed
+        case .declined, .revoked, .broken: .declined
+        case .inviteUsed: .inviteUsed
+        case .inviteExpired: .expired
+        }
+    }
 }
 
 extension LinkProblem {
@@ -152,6 +165,13 @@ public final class FollowModel {
     public var untoldLeave: String?
     /// The follow was asked for beside the source in use, which goes on until they allow it (#392).
     public var beside = false
+    /// The request beside the source in use, while it waits or until its end was closed; nil = none to show.
+    var asked: LinkRules.Answer? {
+        let answer = status.answer
+        return beside && LinkRules.asked(reads: true, answer: answer).request != .gone ? answer : nil
+    }
+    /// Whom this Mac asked, as the windows name them.
+    var askedName: String { Profile.shownName(wearer?.name) ?? L10n.t("the person who invited you") }
     @ObservationIgnored private weak var actions: (any FollowActions)?
     /// Look for phones offering nearby pairing (on while a follow step is on screen and not following).
     @ObservationIgnored public var searchNearby: (Bool) -> Void = { _ in }

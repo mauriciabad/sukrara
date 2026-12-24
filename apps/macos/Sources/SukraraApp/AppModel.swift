@@ -1239,6 +1239,7 @@ public final class AppModel {
         if !followsSource {
             guard snapshot.link.isFollowing, let onFollowAllowed else { return }
             onFollowAllowed()
+            alerts?.sourceChanged(wearer: Profile.shownName(FollowerAdapter.wearerName(snapshot.link)))
             AppLog.app.info("the follow asked for was allowed: it is the source now")
         }
         Task { [weak self] in await self?.follower?.taken() }

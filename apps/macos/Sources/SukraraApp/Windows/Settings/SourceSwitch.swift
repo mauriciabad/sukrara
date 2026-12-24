@@ -69,6 +69,19 @@ extension SettingsModel {
         apply(kind)
     }
 
+    /// *New Link…* after a request beside the source in use ended: *Sukrara on a phone* again, the source going on.
+    func askAgain() {
+        pane = .source
+        pages = [.connect(.sukrara)]
+        source.pending = .sukrara
+    }
+
+    /// Whether the source in use is set up to read, so a follow is asked for beside it (link.json `asked`, #392).
+    var asksBeside: Bool {
+        guard let running = source.running?.kind, running != .sukrara else { return false }
+        return connected(running)
+    }
+
     /// The follow asked for beside the source in use was allowed (`AppModel.takeAllowed`): it takes its place, with *Their
     /// settings* as any new link. The history of the source before stays under its own name (`KeptHistory`).
     func followAllowed() {

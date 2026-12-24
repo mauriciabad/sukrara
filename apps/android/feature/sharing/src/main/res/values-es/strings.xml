@@ -68,7 +68,7 @@
     <string name="sh_setup_site_whose_mine">Es mío</string>
     <string name="sh_setup_person_delete_title">¿Borrar el historial anterior?</string>
     <string name="sh_setup_person_delete_text">Has elegido «%1$s». Esto borra lo que este móvil guardaba de antes: %2$s, %3$s. No se puede deshacer.</string>
-    <string name="sh_setup_person_delete_allowed">Has elegido «%1$s». Nada cambia hasta que le den acceso a este móvil. Entonces se borra lo que guardaba de antes: %2$s, %3$s. No se puede deshacer.</string>
+    <string name="sh_setup_person_delete_allowed">Has elegido «%1$s». Nada cambia hasta que le den acceso a este móvil. Entonces se elimina lo que guardaba de antes: %2$s, %3$s. No se puede deshacer.</string>
     <plurals name="sh_setup_person_delete_treatments">
         <item quantity="one">%1$s tratamiento</item>
         <item quantity="many">%1$s tratamientos</item>
@@ -79,7 +79,7 @@
     <string name="sh_setup_person_delete_day">del %1$s</string>
     <string name="sh_setup_person_delete_export">Exportar CSV antes</string>
     <string name="sh_setup_person_delete_confirm">Borrar y continuar</string>
-    <string name="sh_setup_person_delete_later">Borrar al dar acceso</string>
+    <string name="sh_setup_person_delete_later">Eliminar al dar acceso</string>
     <string name="sh_setup_permissions_title">Que las alertas te lleguen</string>
     <string name="sh_setup_permissions_body">Tus alertas necesitan esto. La misma lista se queda en la pantalla de inicio hasta que todo esté permitido.</string>
     <string name="sh_setup_permissions_continue_anyway">Continuar igualmente</string>

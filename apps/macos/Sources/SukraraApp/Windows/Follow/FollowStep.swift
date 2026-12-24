@@ -38,7 +38,12 @@ struct FollowStep: View {
                     )
                     .transition(UpdateNotice.transition(reduceMotion: reduceMotion))
                 } else {
-                    Notice(failure.message, tone: .error)
+                    // one request at a time: the one that waits shows above, with its Cancel
+                    let waits = failure == .alreadyFollowing && follow.asked?.open == true
+                    Notice(
+                        waits
+                            ? L10n.t("You already asked \(follow.askedName). Cancel that request first.")
+                            : failure.message, tone: .error)
                 }
             }
         }
@@ -83,6 +88,11 @@ struct FollowStep: View {
             PairingCodeView(follow: follow, wearer: wearer ?? L10n.t("this person"), check: pairing)
         } else if case .waiting(let wearer, nil) = follow.status {
             WaitingForWearer(follow: follow, wearer: wearer ?? L10n.t("this person"))
+            if let asked = follow.asked {
+                Text(AskedFollow.note(asked))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         } else if let phone = follow.nearby {
             NearbyPairingDialog(follow: follow, phone: phone)
         }

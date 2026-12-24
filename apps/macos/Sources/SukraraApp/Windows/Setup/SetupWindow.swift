@@ -19,6 +19,8 @@ public final class SetupModel {
     var pickedKind: SourceKind = .sukrara
     /// *Do you have Sukrara on your phone?*: yes = follow it, no = read it online (nil = not answered here yet).
     var pickedPhone: Bool?
+    /// The follow step is *Follow someone*, whatever source is read here: asked for beside it (#392).
+    var asksToFollow = false
     @ObservationIgnored let store: any SettingsStoring
     /// Asks for notification permission; true = granted.
     @ObservationIgnored var requestNotifications: () async -> Bool = { false }
@@ -45,13 +47,15 @@ public final class SetupModel {
     var phone: Bool { pickedPhone ?? settings.source.running.map { $0.kind == .sukrara } ?? true }
 
     /// A click on *Do you have Sukrara on your phone?*'s cards (#267: no *Continue*): yes stores another Sukrara as the
-    /// source and goes on to Follow; no to the sources this Mac reads itself.
+    /// source and goes on to Follow, or, while a source reads here, asks beside it: that one goes on until they allow this Mac
+    /// (#392); no to the sources this Mac reads itself.
     func choosePhone() {
         let yes = phone
         pickedPhone = yes
+        asksToFollow = yes && settings.asksBeside
         if yes {
             pickedKind = .sukrara
-            settings.source.choose(.sukrara)
+            if !asksToFollow { settings.source.choose(.sukrara) }
             complete(.phone)
             complete(.source)
             return
@@ -199,7 +203,9 @@ public struct SetupView: View {
                         }
                     }
                 case .follow:
-                    if model.runningKind == .nightscout {
+                    if model.asksToFollow {
+                        page(.follow, L10n.t("Follow someone"), service: .sukrara) { FollowStep(follow: model.follow) }
+                    } else if model.runningKind == .nightscout {
                         page(.follow, L10n.t("Connect Nightscout"), service: .nightscout) {
                             NightscoutConnect(model: model.settings.nightscout)
                         }

@@ -181,7 +181,7 @@ struct SourcePane: View {
             }
         }
         if let running, !running.stream, model.follow.beside {
-            Section { AskedFollowRows(follow: model.follow, source: SourceChoiceModel.title(running.kind)) }
+            Section { AskedFollowRows(follow: model.follow, newLink: model.askAgain) }
         }
         if running == nil {
             Section {

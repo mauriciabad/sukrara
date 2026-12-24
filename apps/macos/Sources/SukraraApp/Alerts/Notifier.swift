@@ -35,9 +35,12 @@ protocol AlertNotifying {
     func log(_ line: String)
     /// The passive "Sukrara stopped monitoring" note with why (`reason`, the panel's line); nil removes it.
     func monitoringStopped(_ reason: String?)
+    /// The glucose and the alerts are another Sukrara's from now on (`wearer`'s, nil = no name): a follow was allowed (#392).
+    func sourceChanged(wearer: String?)
 }
 
 extension AlertNotifying {
+    func sourceChanged(wearer: String?) {}
     func postHighCheck(sound: Bool) {}
     func clearHighCheck() {}
     func postSensorEnded(sure: Bool, sound: Bool) {}
@@ -76,6 +79,7 @@ final class Notifier: AlertNotifying {
     nonisolated static let sensorEndedSide = "sensor_ended"
     /// The one "Sukrara stopped monitoring" note (a new one replaces it).
     nonisolated static let monitoringStoppedID = "app.mauri.sukrara.monitoring-stopped"
+    nonisolated static let sourceChangedID = "app.mauri.sukrara.source-changed"
 
     private let center: any NotificationPosting
     private let sounds: SoundLibrary?
@@ -268,6 +272,18 @@ final class Notifier: AlertNotifying {
         content.sound = nil
         add(UNNotificationRequest(identifier: Self.monitoringStoppedID, content: content, trigger: nil), "stopped note")
         eventLog?.write("monitoring stopped: notice posted")
+    }
+
+    /// The number in the menu bar becomes another person's by itself, maybe hours after the request: said once, with a sound.
+    func sourceChanged(wearer: String?) {
+        let name = wearer ?? L10n.t("the person who invited you")
+        let content = UNMutableNotificationContent()
+        content.title = L10n.t("You follow \(name) now")
+        content.body = L10n.t("This Mac's glucose and alerts now come from \(name)'s Sukrara.")
+        content.interruptionLevel = .active
+        content.sound = .default
+        add(UNNotificationRequest(identifier: Self.sourceChangedID, content: content, trigger: nil), "source note")
+        eventLog?.write("source changed to a follow: notice posted")
     }
 
     func clear(_ group: AlertGroup) {

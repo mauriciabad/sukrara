@@ -43,7 +43,7 @@ import Testing
 
     @Test func aRequestBesideASourceThatReadsChangesNothingUntilItIsAllowed() throws {
         let all = try cases("asked")
-        #expect(all.count == 8)
+        #expect(all.count == 9)
         for c in all {
             let answer = try #require(LinkRules.Answer(rawValue: c["answer"] as? String ?? ""))
             let got = LinkRules.asked(reads: try #require(c["reads"] as? Bool), answer: answer)

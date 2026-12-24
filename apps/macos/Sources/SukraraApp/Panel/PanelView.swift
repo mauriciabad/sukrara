@@ -64,6 +64,7 @@ struct PanelView: View {
                     // a reason about the link offers its own way out (Follow Someone…, Following Settings…)
                     let linkAction = reason?.action == .follow || reason?.action == .following
                     SetupRows(links: links, needsFollow: model.needsFollow && !linkAction)
+                    AskedFollowNote(follow: links.setup.follow) { links.openSettingsPane(.source) }
                 }
                 if model.showsNotificationsWarning { notificationsWarning }
                 if model.showsPumpTip, let links { pumpTip(links) }

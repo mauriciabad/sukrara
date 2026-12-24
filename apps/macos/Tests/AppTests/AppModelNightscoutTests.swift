@@ -387,6 +387,43 @@ import Testing
         }
     }
 
+    /// #392: *Yes* in setup while a source reads here stopped it at once; it goes on until they allow this Mac.
+    @Test func yesWhileASourceReadsAsksBesideIt() {
+        let settings = SettingsModel(
+            store: scratchStore(), follow: FollowModel(status: .notFollowing, actions: nil), version: "t")
+        settings.source.choose(.nightscout)
+        settings.store.set("https://site.example.org", for: MacSettings.nightscoutURL)
+        let setup = SetupModel(settings: settings)
+        setup.complete(.welcome)
+        setup.pickedPhone = true
+        setup.choosePhone()
+        #expect(setup.flow.current == .follow && setup.asksToFollow)
+        #expect(settings.source.stored == .nightscout || settings.source.running?.kind == .nightscout)
+        // no: the sources this Mac reads itself, as before
+        setup.back()
+        setup.pickedPhone = false
+        setup.choosePhone()
+        #expect(!setup.asksToFollow)
+    }
+
+    /// The request as Settings › Source and the panel show it: whose turn it is, and why it ended.
+    @Test func aRequestBesideASourceSaysWhoseTurnItIs() {
+        let follow = FollowModel(status: .waiting(wearer: "Ana", pairing: nil), actions: nil)
+        #expect(follow.asked == nil)  // the link is the source: its own pages say so
+        follow.beside = true
+        #expect(follow.asked == LinkRules.Answer.none)
+        follow.status = .waiting(wearer: "Ana", pairing: .init(code: nil, confirmed: false))
+        #expect(follow.asked == LinkRules.Answer.none)
+        follow.status = .waiting(wearer: "Ana", pairing: .init(code: "123456", confirmed: false))
+        #expect(follow.asked == .compare)
+        follow.status = .waiting(wearer: "Ana", pairing: .init(code: "123456", confirmed: true))
+        #expect(follow.asked == LinkRules.Answer.none)
+        follow.status = .inviteExpired
+        #expect(follow.asked == .expired)
+        follow.status = .following(wearer: "Ana", lastReading: nil, canWrite: false)
+        #expect(follow.asked == nil)
+    }
+
     /// docs/44 "The journey": the Mac asks *Do you have Sukrara on your phone?* first; yes follows it (no source
     /// step), no reads it online (Whose glucose → Source without another Sukrara → Connect). Back never changes
     /// anything and steps over the source step when the phone is followed.

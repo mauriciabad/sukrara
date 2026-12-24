@@ -27749,34 +27749,194 @@
         }
       }
     },
-    "Nothing changes until they allow you: the glucose keeps coming from %@, with its alerts." : {
+    "Compare the code with %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing changes until they allow you: the glucose keeps coming from %@, with its alerts."
+            "value" : "Compare the code with %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada cambia hasta que te den acceso: la glucosa sigue llegando de %@, con sus alertas."
+            "value" : "Compara el código con %@"
           }
         }
       }
     },
-    "Nothing changed: the glucose keeps coming from %@, with its alerts." : {
+    "%@ didn't allow you." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing changed: the glucose keeps coming from %@, with its alerts."
+            "value" : "%@ didn't allow you."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada ha cambiado: la glucosa sigue llegando de %@, con sus alertas."
+            "value" : "%@ no te ha dado acceso."
+          }
+        }
+      }
+    },
+    "Another device used the invite from %@ first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another device used the invite from %@ first."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro dispositivo usó antes la invitación de %@."
+          }
+        }
+      }
+    },
+    "The invite from %@ expired before they allowed you." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The invite from %@ expired before they allowed you."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La invitación de %@ caducó antes de que te diera acceso."
+          }
+        }
+      }
+    },
+    "Nothing changes until they allow you: your source goes on, with its alerts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes until they allow you: your source goes on, with its alerts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada cambia hasta que te den acceso: tu fuente sigue, con sus alertas."
+          }
+        }
+      }
+    },
+    "Nothing changed: your source goes on, with its alerts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changed: your source goes on, with its alerts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada ha cambiado: tu fuente sigue, con sus alertas."
+          }
+        }
+      }
+    },
+    "New Link…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Link…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace nuevo…"
+          }
+        }
+      }
+    },
+    "See Request…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See Request…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver solicitud…"
+          }
+        }
+      }
+    },
+    "Cancel Request" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel Request"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar solicitud"
+          }
+        }
+      }
+    },
+    "You already asked %@. Cancel that request first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You already asked %@. Cancel that request first."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya has enviado una solicitud a %@. Cancélala antes."
+          }
+        }
+      }
+    },
+    "You follow %@ now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You follow %@ now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora sigues a %@"
+          }
+        }
+      }
+    },
+    "This Mac's glucose and alerts now come from %@'s Sukrara." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac's glucose and alerts now come from %@'s Sukrara."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La glucosa y las alertas de este Mac vienen ahora del Sukrara de %@."
           }
         }
       }
