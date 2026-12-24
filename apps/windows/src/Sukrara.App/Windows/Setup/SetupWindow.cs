@@ -388,7 +388,9 @@ static class SetupPages
                         "Your pump, its app and Sukrara can all ring for the same low. Choose where you want to hear it, and Sukrara adapts."),
                 ],
                 Form = new SettingsForm([AlertSourcesSection.Of(model.Settings) with { Id = "rings", Title = null }]),
-                Back = back, Skip = skip, Next = new Act(L10n.T("Continue"), () => model.PumpDone(host)),
+                Back = back,
+                Skip = skip,
+                Next = new Act(L10n.T("Continue"), () => model.PumpDone(host)),
             }
             : new SetupPage(L10n.T("Do you use an insulin pump?"))
             {
@@ -396,7 +398,8 @@ static class SetupPages
                 Form = new SettingsForm(PumpChoices.Sections(
                     host, model.Flow.States.TryGetValue(SetupFlow.Step.Pump, out var state) && state == SetupFlow.StepState.Done,
                     pump => model.AnswerPump(host, pump), asking: true)),
-                Back = back, Skip = skip,
+                Back = back,
+                Skip = skip,
             };
     }
 

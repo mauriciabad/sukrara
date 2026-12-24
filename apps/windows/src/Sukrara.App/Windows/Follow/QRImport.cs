@@ -78,7 +78,8 @@ static class QRImport
             {
                 Options = new DecodingOptions
                 {
-                    PossibleFormats = [BarcodeFormat.QR_CODE], TryHarder = true,
+                    PossibleFormats = [BarcodeFormat.QR_CODE],
+                    TryHarder = true,
                 },
             };
             var light = new RGBLuminanceSource(bgra, width, height, RGBLuminanceSource.BitmapFormat.BGRA32);

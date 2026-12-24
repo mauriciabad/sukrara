@@ -234,7 +234,8 @@ static class LibreLinkUpRows
             if (a.Ahead is { } ahead && ahead.Start > model.Now)
                 yield return new StatusRow(MaintenanceAhead.Text(ahead, model.Now))
                 {
-                    Id = "ahead", Picture = new RowPicture.Glyph(SourceStatuses.Clock),
+                    Id = "ahead",
+                    Picture = new RowPicture.Glyph(SourceStatuses.Clock),
                 };
         }
         else if (mode == LibreLinkUpModel.Shows.Problem)
@@ -344,14 +345,16 @@ static class AccountRows
     /// <summary>The account signed in with, and <i>Change account…</i>.</summary>
     public static TextRow Account(SourceAccount a, SourceSignIn model) => new(L10n.T("Account"))
     {
-        Value = a.Name, Buttons = [new Act(L10n.T("Change account…"), model.Change) { Greyed = Greyed.During(model.Busy) }],
+        Value = a.Name,
+        Buttons = [new Act(L10n.T("Change account…"), model.Change) { Greyed = Greyed.During(model.Busy) }],
         Picture = new RowPicture.Service(model.Service),
     };
 
     /// <summary>The one person there is.</summary>
     public static TextRow Person(string name, string? title = null) => new(title ?? L10n.T("Person"))
     {
-        Value = name, Picture = new RowPicture.Glyph(SourceStatuses.Someone),
+        Value = name,
+        Picture = new RowPicture.Glyph(SourceStatuses.Someone),
     };
 
     /// <summary>Whom of the account, in a list that opens.</summary>
@@ -375,7 +378,9 @@ static class AccountRows
                 picked is null ? -1 : a.People.ToList().IndexOf(picked), i => model.Picked = a.People[i].Id) { Titled = false },
         ])
         {
-            Id = "whose", Title = L10n.T("Whose glucose?"), Intro = why,
+            Id = "whose",
+            Title = L10n.T("Whose glucose?"),
+            Intro = why,
             Buttons =
             [
                 new Act(L10n.T("Choose"), () => all.Read(model.Kind, picked!.Id, picked.Name))
@@ -410,7 +415,7 @@ static class AccountRows
         a.HasReading() ? SourceStatuses.Received(received)
             : a.Trouble is null && a.Waiting() ? new StatusRow(waiting) { Id = "status", Busy = true } : status,
     ])
-    { Id = "account" };
+        { Id = "account" };
 
     /// <summary>A sign-in found another person or account, and nothing of theirs is read until somebody says so.</summary>
     public static NoticeRow Waiting(string name, Action answer) => new(new NoticeContent(

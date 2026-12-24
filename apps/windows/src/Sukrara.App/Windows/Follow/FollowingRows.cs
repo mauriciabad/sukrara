@@ -141,19 +141,22 @@ static class FollowingRows
             yield return new NoticeRow(new NoticeContent(reason.Title, reason.Body, NoticeTone.Update)
             {
                 Buttons = reason.Action is { } title && app.Updates is { } updates ? [new Act(title, updates.CheckNow)] : [],
-            }) { Id = "version" };
+            })
+            { Id = "version" };
         yield return Way(app, follow);
         if (app.BluetoothBlocked)
             yield return new NoticeRow(new NoticeContent(
                 BlockedFeature.BluetoothFollowing.Title, BlockedFeature.BluetoothFollowing.Text)
             {
                 Buttons = [new Act(BlockedFeature.BluetoothFollowing.Allow, () => host.OpenLink(BlockedFeature.BluetoothFollowing.SettingsPage))],
-            }) { Id = "bluetooth" };
+            })
+            { Id = "bluetooth" };
         foreach (var row in TheirSource(app)) yield return row;
         if (app.Me is { } me)
             yield return new TextRow(L10n.T("How you appear"))
             {
-                Value = me.Name, Detail = L10n.F($"The name and picture {who} sees for this PC"),
+                Value = me.Name,
+                Detail = L10n.F($"The name and picture {who} sees for this PC"),
                 Buttons = [new Act(L10n.T("Edit…"), host.EditProfile)],
             };
     }
@@ -197,7 +200,8 @@ static class FollowingRows
         if (words.Name(status.Src) is not { } name) yield break;
         yield return new TextRow(words.RowSource)
         {
-            Value = name, Detail = words.State(status, t => Clock.Time(DateTimeOffset.FromUnixTimeSeconds(t))),
+            Value = name,
+            Detail = words.State(status, t => Clock.Time(DateTimeOffset.FromUnixTimeSeconds(t))),
         };
         if (StatusWords.Sensor(status.Sensor) is { } sensor) yield return new TextRow(words.RowSensor) { Value = sensor };
     }

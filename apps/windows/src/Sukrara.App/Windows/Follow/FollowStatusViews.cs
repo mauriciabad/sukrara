@@ -58,7 +58,9 @@ static class FollowStatusViews
         var code = link.Code;
         return new PersonRow(L10n.F($"Waiting for {who} to allow you"), who, app.LinkAvatar)
         {
-            Id = "waiting", Waits = true, Text = Meanwhile(app, who),
+            Id = "waiting",
+            Waits = true,
+            Text = Meanwhile(app, who),
             Note = code.Length > 0 ? L10n.F($"If {who} asks for a code: {code}") : null,
             NoteSpoken = code.Length > 0 ? L10n.F($"If {who} asks for a code: {PersonRow.Spelled(code)}") : null,
             Buttons = [Cancel(follow)],
@@ -75,7 +77,9 @@ static class FollowStatusViews
         {
             { Code: { } code, Confirmed: false } => new PersonRow(L10n.F($"Does {who}'s phone show this code?"), who, avatar)
             {
-                Id = "pairing", Code = code, Suggests = false,
+                Id = "pairing",
+                Code = code,
+                Suggests = false,
                 Text =
                 [
                     L10n.F(
@@ -95,11 +99,18 @@ static class FollowStatusViews
             },
             { Code: { } code } => new PersonRow(L10n.F($"Same code. Waiting for {who} to allow you."), who, avatar)
             {
-                Id = "pairing", Code = code, Waits = true, Text = Meanwhile(app, who), Buttons = [Cancel(follow)],
+                Id = "pairing",
+                Code = code,
+                Waits = true,
+                Text = Meanwhile(app, who),
+                Buttons = [Cancel(follow)],
             },
             _ => new PersonRow(L10n.F($"Asking {who}'s phone…"), who, avatar)
             {
-                Id = "pairing", Waits = true, Text = Meanwhile(app, who), Buttons = [Cancel(follow)],
+                Id = "pairing",
+                Waits = true,
+                Text = Meanwhile(app, who),
+                Buttons = [Cancel(follow)],
             },
         };
     }
@@ -108,7 +119,9 @@ static class FollowStatusViews
     public static PersonRow FollowingNow(string? wearer, Avatar? avatar) =>
         new(L10n.F($"You follow {Who(wearer)}"), Who(wearer), avatar)
         {
-            Id = "following", Check = true, Text = [L10n.T("Their glucose shows on the taskbar now.")],
+            Id = "following",
+            Check = true,
+            Text = [L10n.T("Their glucose shows on the taskbar now.")],
         };
 
     /// <summary>A follow that ended, said in the follow step with its way on (a new link goes in the field under it); null = no

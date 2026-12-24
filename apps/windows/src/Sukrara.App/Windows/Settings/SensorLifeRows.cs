@@ -137,7 +137,8 @@ static class SensorLifeRows
             new TextRow(L10n.T("End")) { Id = "end", Value = model.EndText(kind) },
         ])
         {
-            Id = "sensor", Title = L10n.T("Sensor"),
+            Id = "sensor",
+            Title = L10n.T("Sensor"),
             Footer = kind == SourceKind.DexcomShare
                 ? L10n.T("Dexcom Share doesn't say when a sensor started or how long it lasts.")
                 : L10n.F($"{Name(kind)} doesn't say how long a sensor lasts."),

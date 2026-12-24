@@ -41,8 +41,10 @@ jobs:
       - name: Release build (x64, arm64)
         if: success() || failure()
         run: |
-          dotnet build src/Sukrara -c Release -p:Platform=x64
-          dotnet build src/Sukrara -c Release -p:Platform=ARM64
+          # a folder each, as in a release: in one, the second would take the first's libraries, of the other processor
+          for platform in x64 ARM64; do
+            dotnet build src/Sukrara -c Release -p:Platform=$platform -p:ArtifactsPath="$PWD/artifacts/$platform"
+          done
 
   website:
     runs-on: ubuntu-latest
@@ -59,12 +61,25 @@ jobs:
           node-version-file: website/.node-version
           cache: npm
           cache-dependency-path: website/package-lock.json
-      - name: Build and check
+      # each step says what went wrong as an annotation too: the session that works on this branch has no GitHub sign-in,
+      # and the log is shown only with one
+      - name: Install, build, check, test
         working-directory: website
         env:
           SUKRARA_RELEASE: ${{ matrix.release }}
         run: |
-          npm ci
-          npm run build
-          npm run check
-          npm test
+          said() {
+            local title="$1"; shift
+            if "$@" > out.txt 2>&1; then echo "$title: done"; tail -5 out.txt; return 0; fi
+            cat out.txt
+            local text; text=$(sed 's/\x1b\[[0-9;]*m//g' out.txt | tail -c 6000)
+            text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
+            echo "::error title=$title (${{ matrix.release }})::$text"
+            return 1
+          }
+          said install npm ci
+          failed=0
+          said build npm run build || exit 1
+          said check npm run check || failed=1
+          said tests npm test || failed=1
+          exit $failed

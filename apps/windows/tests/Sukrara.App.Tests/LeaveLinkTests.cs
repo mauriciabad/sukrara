@@ -157,8 +157,13 @@ public class LeaveLinkTests
     static IEnumerable<Act> Buttons(SettingsForm form) => form.Sections.SelectMany(s => s.Buttons).Concat(form.Rows.SelectMany(
         r => r switch
         {
-            TextRow t => t.Buttons, PersonRow p => p.Buttons, WaitRow w => [w.Cancel], NoticeRow n => n.Content.Buttons,
-            LinkRow l => [l.Continue], ScannerRow s => s.Buttons, _ => ValueList<Act>.Empty,
+            TextRow t => t.Buttons,
+            PersonRow p => p.Buttons,
+            WaitRow w => [w.Cancel],
+            NoticeRow n => n.Content.Buttons,
+            LinkRow l => [l.Continue],
+            ScannerRow s => s.Buttons,
+            _ => ValueList<Act>.Empty,
         }));
 
     /// <summary>Every state of a link has its words, in both places, and a way out that isn't greyed.</summary>
@@ -236,7 +241,8 @@ public class LeaveLinkTests
             var (fake, asked) = (new FakeFollow(), new List<Question>());
             var host = Host(app, Scratch.Settings(store: app.Settings)) with
             {
-                Follow = new FollowModel(fake, "Test PC"), Ask = asked.Add,
+                Follow = new FollowModel(fake, "Test PC"),
+                Ask = asked.Add,
             };
             await host.Follow!.Open(FakeFollow.Link32);
             ((PersonRow)FollowStep.Form(host).Rows.Single()).Buttons[0].Do();
@@ -305,7 +311,9 @@ public class SetupFollowTests
         foreach (var step in done) model.Complete(step);
         return (model, new SettingsHost(settings)
         {
-            App = app, Follow = new FollowModel(app, "Test PC"), Leave = new LeaveLinkModel(app, settings),
+            App = app,
+            Follow = new FollowModel(app, "Test PC"),
+            Leave = new LeaveLinkModel(app, settings),
         }, app);
     }
 

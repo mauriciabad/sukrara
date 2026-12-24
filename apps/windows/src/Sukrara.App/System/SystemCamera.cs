@@ -159,8 +159,10 @@ sealed class SystemCamera : QRCamera
             var mine = capture = new MediaCapture();
             await mine.InitializeAsync(new MediaCaptureInitializationSettings
             {
-                VideoDeviceId = id, StreamingCaptureMode = StreamingCaptureMode.Video,
-                MemoryPreference = MediaCaptureMemoryPreference.Cpu, SharingMode = MediaCaptureSharingMode.SharedReadOnly,
+                VideoDeviceId = id,
+                StreamingCaptureMode = StreamingCaptureMode.Video,
+                MemoryPreference = MediaCaptureMemoryPreference.Cpu,
+                SharingMode = MediaCaptureSharingMode.SharedReadOnly,
             });
             // called off while it opened
             if (closed)

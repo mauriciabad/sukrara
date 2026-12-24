@@ -108,7 +108,8 @@ static class MedtrumPage
                     PickerRow.Of(L10n.T("Server"), EasyViewModel.Servers, EasyViewModel.ServerName, model.Server, s => model.Server = s)
                         with { Greyed = Greyed.During(model.Busy) },
                 ],
-                secretHint: L10n.T("Sent only to Medtrum")) with { Title = "EasyView" };
+                secretHint: L10n.T("Sent only to Medtrum")) with
+            { Title = "EasyView" };
         }
         else yield return new SettingsSection(
         [

@@ -32,7 +32,7 @@ static class ToWindows
                 { Scheme: "https" } => L10n.F($"You can type the address in your browser: {link}"),
                 _ => L10n.T("Open Windows' Settings yourself and look for it there."),
             }, [])
-        { Cancel = L10n.T("OK") }, over, opened);
+            { Cancel = L10n.T("OK") }, over, opened);
 
     /// <summary>Puts a text on the clipboard.</summary>
     /// <param name="over">Any element of the window it was asked for in.</param>

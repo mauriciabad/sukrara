@@ -69,9 +69,13 @@ static class PumpChoices
         PickRow Row(PumpSystem pump, string? detail, Greyed? own = null, Greyed? group = null, string? title = null) =>
             new(title ?? pump.Title, () => pick(pump))
             {
-                Id = pump.RawValue, Detail = detail, Picture = pump.Look,
+                Id = pump.RawValue,
+                Detail = detail,
+                Picture = pump.Look,
                 // one that doesn't show never looks in use
-                InUse = now.Pump == pump && now.Held is null, Greyed = group ?? own, Says = group is null,
+                InUse = now.Pump == pump && now.Held is null,
+                Greyed = group ?? own,
+                Says = group is null,
             };
         return
         [
@@ -140,14 +144,20 @@ static class SourceChoices
         var pump = now.Pump is { } chosen && chosen.Apart(now.Kind) ? now.Pump : null;
         PickRow Row(SourceKind kind, string? tag = null) => new(SourceChoiceModel.Title(kind), () => pick(kind))
         {
-            Id = kind.RawValue, Detail = SourceChoiceModel.Means(kind), Tag = tag, InUse = now.Kind == kind,
-            Picture = new RowPicture.Service(AppService.Of(kind)), Greyed = Missing(app, kind),
+            Id = kind.RawValue,
+            Detail = SourceChoiceModel.Means(kind),
+            Tag = tag,
+            InUse = now.Kind == kind,
+            Picture = new RowPicture.Service(AppService.Of(kind)),
+            Greyed = Missing(app, kind),
         };
         PickRow Sensor(string title, string detail, SensorLook look, string? instead = null) => new(title, () => { })
         {
-            Detail = detail, Picture = look.Image is { } drawing ? new RowPicture.Drawing(drawing, RowPicture.InRow) : null,
+            Detail = detail,
+            Picture = look.Image is { } drawing ? new RowPicture.Drawing(drawing, RowPicture.InRow) : null,
             // with how this PC reads that sensor
-            Greyed = instead is null ? PhoneOnly : new Greyed(instead), Says = instead != null,
+            Greyed = instead is null ? PhoneOnly : new Greyed(instead),
+            Says = instead != null,
         };
         SourceKind[] online = [SourceKind.LibreLinkUp, SourceKind.DexcomShare, SourceKind.MiniMed, SourceKind.Nightscout];
         return

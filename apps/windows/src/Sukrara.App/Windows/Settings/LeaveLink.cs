@@ -71,7 +71,8 @@ sealed class LeaveLinkModel(AppModel app, SettingsModel settings)
             asked = new LeaveAsk.Keep(new Question(KeepTitle, KeepText,
                 [new(L10n.T("Stop following…"), AskLeave, Destructive: true)])
             {
-                Cancel = L10n.T("Keep following"), Cancelled = Cancel,
+                Cancel = L10n.T("Keep following"),
+                Cancelled = Cancel,
             });
             Changed?.Invoke();
         }

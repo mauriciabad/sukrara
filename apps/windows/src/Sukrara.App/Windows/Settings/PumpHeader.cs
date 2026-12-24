@@ -236,7 +236,8 @@ static class PumpHeader
     {
         model.Go(SettingsPane.Source);
         if (list != null) model.Open(list);
-    }) { Greyed = model.Missing(SettingsPane.Source) };
+    })
+    { Greyed = model.Missing(SettingsPane.Source) };
 
     /// <summary>"Temp Target until 21:30".</summary>
     static string Doing(PumpCard.State state, SettingsHost host)

@@ -29,15 +29,23 @@ sealed partial class ScannerRowView : RowView
     readonly ComboBox cameras = new() { MinWidth = 160 };
     readonly Image image = new()
     {
-        Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center,
+        Stretch = Stretch.UniformToFill,
+        HorizontalAlignment = HorizontalAlignment.Center,
         // like a mirror, so the phone moves the way the hand does
-        RenderTransformOrigin = new(0.5, 0.5), RenderTransform = new ScaleTransform { ScaleX = -1 },
+        RenderTransformOrigin = new(0.5, 0.5),
+        RenderTransform = new ScaleTransform { ScaleX = -1 },
     };
     readonly Path frame = new()
     {
-        Data = Corners(), Width = Side, Height = Side, StrokeThickness = 4, StrokeStartLineCap = PenLineCap.Round,
-        StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
-        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        Data = Corners(),
+        Width = Side,
+        Height = Side,
+        StrokeThickness = 4,
+        StrokeStartLineCap = PenLineCap.Round,
+        StrokeEndLineCap = PenLineCap.Round,
+        StrokeLineJoin = PenLineJoin.Round,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
     };
     readonly FontIcon done = Kit.Glyph("\uEC61", 52);
     readonly Grid finder;
@@ -60,7 +68,9 @@ sealed partial class ScannerRowView : RowView
         done.Foreground = read;
         finder = new Grid
         {
-            Height = High, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Microsoft.UI.Colors.Black),
+            Height = High,
+            CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Black),
             Children =
             {
                 image, frame, done,

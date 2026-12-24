@@ -20,9 +20,13 @@ sealed partial class FixtureModel
 
     static readonly Dictionary<string, FollowFailure> failures = new(StringComparer.Ordinal)
     {
-        ["notfound"] = FollowFailure.NotFound, ["expired"] = FollowFailure.Expired, ["offline"] = FollowFailure.Offline,
-        ["mismatch"] = FollowFailure.FingerprintMismatch, ["newer"] = FollowFailure.UpdateToJoin,
-        ["older"] = FollowFailure.InviterUpdates, ["key"] = FollowFailure.Keychain,
+        ["notfound"] = FollowFailure.NotFound,
+        ["expired"] = FollowFailure.Expired,
+        ["offline"] = FollowFailure.Offline,
+        ["mismatch"] = FollowFailure.FingerprintMismatch,
+        ["newer"] = FollowFailure.UpdateToJoin,
+        ["older"] = FollowFailure.InviterUpdates,
+        ["key"] = FollowFailure.Keychain,
     };
 
     /// <summary>Whom <see cref="link"/> is about.</summary>

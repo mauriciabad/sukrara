@@ -22,7 +22,9 @@ sealed partial class PersonRowView : RowView
     readonly AvatarView picture = new(44);
     readonly Border check = new()
     {
-        Style = Kit.Look("KitDone"), Child = Kit.Glyph("\uE73E", 10), Visibility = Visibility.Collapsed,
+        Style = Kit.Look("KitDone"),
+        Child = Kit.Glyph("\uE73E", 10),
+        Visibility = Visibility.Collapsed,
     };
     readonly ProgressRing ring = new() { Width = 16, Height = 16 };
     readonly TextBlock title = Kit.Text("KitStrong"), note = Kit.Text("KitDetail"), code = Kit.Text("TitleLargeTextBlockStyle");
@@ -138,7 +140,8 @@ sealed partial class LinkRowView : RowView
         greyable = new Greyable(Kit.Columns(8, (field, true), (go, false)));
         Content = new Border
         {
-            Style = Kit.Look("KitRow"), Child = new StackPanel { Spacing = 10, Children = { words, greyable } },
+            Style = Kit.Look("KitRow"),
+            Child = new StackPanel { Spacing = 10, Children = { words, greyable } },
         };
         AllowDrop = true;
         DragOver += (_, e) =>

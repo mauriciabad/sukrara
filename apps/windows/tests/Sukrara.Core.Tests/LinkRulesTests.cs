@@ -26,11 +26,15 @@ public class LinkRulesTests
             if (SourceKind.FromRawValue(Text(c, "picked")!) is not { } picked) continue;
             var linked = Text(c, "linked") switch
             {
-                "none" => LinkRules.State.None, "active" => LinkRules.State.Active, _ => LinkRules.State.Ended,
+                "none" => LinkRules.State.None,
+                "active" => LinkRules.State.Active,
+                _ => LinkRules.State.Ended,
             };
             LinkRules.PickQuestion? asks = Text(c, "asks") switch
             {
-                null => null, "keepFollowing" => LinkRules.PickQuestion.KeepFollowing, _ => LinkRules.PickQuestion.Leave,
+                null => null,
+                "keepFollowing" => LinkRules.PickQuestion.KeepFollowing,
+                _ => LinkRules.PickQuestion.Leave,
             };
             Assert.Equal((Text(c, "name"), asks), (Text(c, "name"), LinkRules.PickAsks(linked, picked)));
             cases++;
@@ -50,7 +54,9 @@ public class LinkRulesTests
                 Text(c, "settingsFrom") == "custom" ? SettingsFrom.Custom : SettingsFrom.Wearer,
                 Text(c, "theirs") switch
                 {
-                    "none" => LinkRules.Theirs.None, "defaults" => LinkRules.Theirs.Defaults, _ => LinkRules.Theirs.Differ,
+                    "none" => LinkRules.Theirs.None,
+                    "defaults" => LinkRules.Theirs.Defaults,
+                    _ => LinkRules.Theirs.Differ,
                 }, c.GetProperty("history").GetBoolean());
             Assert.Equal(
                 c.GetProperty("questions").EnumerateArray().Select(q => q.GetString()),

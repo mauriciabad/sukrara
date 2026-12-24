@@ -307,8 +307,10 @@ jobs:
       # what people run: a release build of each architecture, warnings are errors
       - name: Release build (x64, arm64)
         run: |
-          dotnet build src/Sukrara -c Release -p:Platform=x64
-          dotnet build src/Sukrara -c Release -p:Platform=ARM64
+          # a folder each, as in a release: in one, the second would take the first's libraries, of the other processor
+          for platform in x64 ARM64; do
+            dotnet build src/Sukrara -c Release -p:Platform=$platform -p:ArtifactsPath="$PWD/artifacts/$platform"
+          done
 
   # The website (website/, published by website.yml from main): built without the GitHub API (SUKRARA_RELEASE=offline:
   # a pull request never depends on it), then every internal link and anchor, every site URL an app opens, App Links,
