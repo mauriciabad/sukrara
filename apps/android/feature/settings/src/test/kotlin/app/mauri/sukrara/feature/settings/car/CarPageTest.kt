@@ -9,32 +9,42 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.settings.CarSettings
 import app.mauri.sukrara.core.model.CarPort
 import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.CoverSize
+import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.graph.CoverLook
+import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.RoundedFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,12 +56,15 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Settings › Android Auto (#366): what each choice stores, what waits for another one and says so, and the way to the access. */
@@ -88,7 +101,10 @@ class CarPageTest {
         RoundedFont.init(context)
     }
 
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() {
+        Dispatchers.resetMain()
+        RuntimeEnvironment.setFontScale(1f)
+    }
 
     private fun text(
         id: Int,
@@ -128,6 +144,19 @@ class CarPageTest {
     /** A look's tile, or a size's row: its radio button. */
     private fun choice(name: Int) = compose.onNode(isSelectable() and hasText(text(name)))
 
+    /** The question before *Whole cover*: its text, for this value and what a cut leaves of it, and its buttons. */
+    private fun question(
+        value: String = "163",
+        left: String = "63",
+    ) = compose.onNodeWithText(text(R.string.st_car_size_whole_ask, value, left))
+
+    private fun answer(button: Int) {
+        compose.onNode(hasText(text(button)) and hasAnyAncestor(isDialog())).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun storedSize() = stored { settings.flow(CarSettings.Size).first() }
+
     /** [title]'s row says [reason], and can't be used. */
     private fun greyed(
         title: Int,
@@ -156,7 +185,8 @@ class CarPageTest {
         choice(R.string.st_car_look_number).performClick()
         assertEquals(CoverLook.NUMBER.key, stored { settings.flow(CarSettings.Look).first() })
         choice(R.string.st_car_size_whole).performClick()
-        assertEquals(CoverSize.WHOLE.key, stored { settings.flow(CarSettings.Size).first() })
+        answer(R.string.st_car_waits_use)
+        assertEquals(CoverSize.WHOLE.key, storedSize())
         choice(R.string.st_car_look_mini).performClick()
         row(R.string.st_car_labels).performClick()
         assertEquals(true, stored { settings.flow(CarSettings.AxisLabels).first() })
@@ -168,6 +198,49 @@ class CarPageTest {
         compose.onAllNodesWithText(text(R.string.st_shown_3)).assertCountEquals(0)
         row(R.string.st_shown_1).performClick()
         assertEquals("1", stored { settings.flow(CarSettings.Metrics).first() })
+    }
+
+    /** Android Auto's older design cuts the number's first digit off, and what is left looks like a value (docs/58). */
+    @Test fun `Whole cover asks first, Cancel keeps Fits any car, and its row says what a cut does before and after`() {
+        val cut = text(R.string.st_car_size_whole_cut, "163", "63")
+        assertEquals("Where the sides are cut, 163\u00A0reads\u00A063", cut)
+        show()
+        row(R.string.st_car_on).performClick()
+        choice(R.string.st_car_size_whole).assert(hasText(cut, substring = true)).performClick()
+        question().assertExists()
+        choice(R.string.st_car_size_any).assertIsSelected()
+        answer(R.string.st_cancel)
+        question().assertDoesNotExist()
+        assertEquals(CoverSize.ANY.key, storedSize())
+        choice(R.string.st_car_size_any).assertIsSelected()
+        choice(R.string.st_car_size_whole).performClick()
+        answer(R.string.st_car_waits_use)
+        assertEquals(CoverSize.WHOLE.key, storedSize())
+        choice(R.string.st_car_size_whole).assertIsSelected().assert(hasText(cut, substring = true))
+        // chosen already, or back to any car: nothing to ask. Again whole: asked again, it may be another car by then
+        choice(R.string.st_car_size_whole).performClick()
+        choice(R.string.st_car_size_any).performClick()
+        compose.waitForIdle()
+        question().assertDoesNotExist()
+        assertEquals(CoverSize.ANY.key, storedSize())
+        choice(R.string.st_car_size_whole).performClick()
+        question().assertExists()
+    }
+
+    @Test fun `the question's value is in the person's unit`() {
+        page(CarScenes.ON.copy(config = GraphConfig(unit = GlucoseUnit.MMOL)))
+        choice(R.string.st_car_size_whole).assert(hasText("16.3\u00A0reads\u00A06.3", substring = true)).performClick()
+        question("16.3", "6.3").assertExists()
+    }
+
+    @Test fun `a look that needs Whole cover never turns it on`() {
+        show()
+        row(R.string.st_car_on).performClick()
+        for (look in listOf(R.string.st_car_look_half, R.string.st_car_look_corner)) choice(look).performClick()
+        compose.waitForIdle()
+        question().assertDoesNotExist()
+        assertEquals(CoverSize.ANY.key, storedSize())
+        assertEquals(CoverLook.MINI.key, stored { settings.flow(CarSettings.Look).first() })
     }
 
     /** Without the access nothing shows in the car, so the switch never says "on" to someone who said no. */
@@ -210,6 +283,30 @@ class CarPageTest {
         compose.onNodeWithText(text(R.string.st_car_ask_refused), substring = true).assertExists()
     }
 
+    /** On a small phone at the largest text it is longer than the screen, and its end is the one instruction. */
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h640dp-xhdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the longest question scrolls to its end, with its buttons in view`() {
+        RuntimeEnvironment.setFontScale(2f)
+        CarScenes.nameAccess("MiniMed Mobile, Omnipod 5 y música en el coche")
+        page(CarUi(car = CarState(restriction = AccessRestriction.Restricted)))
+        row(R.string.st_car_on).performScrollTo().performClick()
+        compose.waitForIdle()
+        val said = compose.onNode(hasScrollAction() and hasAnyAncestor(isDialog()))
+        said
+            .assert(hasText(text(R.string.st_car_ask), substring = true))
+            .assert(hasText("«MiniMed Mobile, Omnipod 5 y música en el coche»", substring = true))
+            .assert(hasText(text(R.string.st_car_ask_refused), substring = true))
+            .performTouchInput { repeat(6) { swipeUp() } }
+        compose.waitForIdle()
+        val scrolled = said.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertTrue("it doesn't fit, else this proves nothing", scrolled.maxValue() > 0f)
+        assertEquals("its last line", scrolled.maxValue(), scrolled.value(), 1f)
+        row(R.string.st_car_ask_later).assertIsDisplayed()
+        row(R.string.st_car_ask_continue).assertIsDisplayed()
+    }
+
     @Test fun `with the access given, turning it on asks nothing`() {
         show()
         row(R.string.st_car_on).performClick()
@@ -224,6 +321,7 @@ class CarPageTest {
         choice(R.string.st_car_look_half).assertIsNotEnabled()
         greyed(R.string.st_car_look_corner, R.string.st_car_needs_whole)
         choice(R.string.st_car_size_whole).performClick()
+        answer(R.string.st_car_waits_use)
         choice(R.string.st_car_look_half).performClick()
         choice(R.string.st_car_size_any).performClick()
         compose.waitForIdle()
@@ -232,17 +330,19 @@ class CarPageTest {
         compose.onNodeWithText(said).assertExists()
         choice(R.string.st_car_look_half).assertIsSelected().assertIsNotEnabled()
         assertEquals(CoverLook.HALF.key, stored { settings.flow(CarSettings.Look).first() })
+        // the way back asks as its row does
         row(R.string.st_car_waits_use).performClick()
-        compose.waitForIdle()
-        assertEquals(CoverSize.WHOLE.key, stored { settings.flow(CarSettings.Size).first() })
+        question().assertExists()
+        assertEquals(CoverSize.ANY.key, storedSize())
+        answer(R.string.st_car_waits_use)
+        assertEquals(CoverSize.WHOLE.key, storedSize())
         choice(R.string.st_car_look_half).assertIsSelected().assertIsEnabled()
         compose.onAllNodesWithText(said).assertCountEquals(0)
     }
 
-    @Test fun `on any car's cover the labels wait for the size, the number behind the wheel for its test`() {
+    @Test fun `on any car's cover the labels wait for the size`() {
         page(CarScenes.ON)
         greyed(R.string.st_car_labels, R.string.st_car_needs_whole)
-        greyed(R.string.st_car_wheel, R.string.st_car_wheel_needs)
         row(R.string.st_shown).assertIsEnabled()
         compose.onAllNodesWithText(text(DsR.string.ds_needs_switch)).assertCountEquals(0)
     }
@@ -286,7 +386,7 @@ class CarPageTest {
         fun says(line: Int) = compose.onNode(card).assert(hasText(text(line), substring = true))
         compose.onNode(card).assertIsOn()
         says(R.string.st_car_own_waits)
-        compose.onNodeWithText(text(R.string.st_car_now_nothing)).assertExists()
+        compose.onNodeWithText(text(R.string.st_car_now_play)).assertExists()
         // music has played once: the card stands, and the row says its cost again
         ui = ui.copy(car = ui.car.copy(ownCardWaits = false, ownCard = true))
         compose.waitForIdle()
@@ -297,9 +397,24 @@ class CarPageTest {
         says(R.string.st_car_own_cost)
     }
 
-    @Test fun `it says what the car has now`() {
-        page(CarScenes.IN_CAR)
-        compose.onNodeWithText(text(R.string.st_car_now_music, "Spotify"), substring = true).assertExists()
+    @Test fun `it says what the car has now, and what is missing`() {
+        var ui by mutableStateOf(CarScenes.IN_CAR)
+        compose.setContent { SukraraTheme { CarScenes.Page(ui) } }
+
+        fun says(
+            now: String,
+            next: CarUi,
+        ) {
+            ui = next
+            compose.waitForIdle()
+            compose.onNodeWithText(now).assertExists()
+        }
+        says("On Spotify's cover", CarScenes.IN_CAR)
+        says("Connected. Play music to see your glucose", CarScenes.PARKED)
+        // the row or the switch above is what's missing, and says so
+        says("Connected", CarScenes.PARKED.copy(car = CarScenes.PARKED.car.copy(access = false)))
+        says("Connected", CarScenes.PARKED.copy(choices = CarScenes.OFF.choices))
+        says("Android Auto isn't connected", CarScenes.ON)
     }
 
     @Test fun `the preview says its glucose, the example's or the person's own`() {

@@ -170,42 +170,55 @@ Android Auto*, and still opens.
 |---|---|---|---|---|
 | Start page | **Android Auto** · Glucose on your music's cover | **Android Auto** · La glucosa en la portada de tu música | | *Needs Android Auto* · *Necesita Android Auto* |
 | Main switch | **Glucose in the car** · On the cover of what plays, while Android Auto is connected | **Glucosa en el coche** · En la portada de lo que suena, con Android Auto conectado | off | |
-| Access | **Notification access** · To see what plays and pass its buttons on. No notification is read | **Acceso a las notificaciones** · Para ver qué suena y pasarle los botones. No se lee ninguna notificación | | Under the switch. Given: *Allowed* · *Permitido*. From a file: the way past Android's refusal, below |
-| Now | **In the car now** · *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected, without your glucose* | **Ahora en el coche** · *Android Auto no está conectado*, *En la portada de Spotify*, *Tarjeta de Sukrara*, *Conectado, sin tu glucosa* | | |
+| Access | **Notification access** · To show the song and use its buttons. For the music, Sukrara reads no notification | **Acceso a las notificaciones** · Para mostrar la canción y usar sus botones. Para la música, Sukrara no lee ninguna notificación | | Under the switch. Given: *Allowed* · *Permitido*. From a file: the way past Android's refusal, below |
+| Now | **In the car now** · *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected. Play music to see your glucose*; only *Connected* while the switch or the access is what's missing | **Ahora en el coche** · *Android Auto no está conectado*, *En la portada de Spotify*, *Tarjeta de Sukrara*, *Conectado. Pon música para ver tu glucosa*; *Conectado* | | |
 | Preview | The cover with this page's choices, *Example* and *Yours* | | example | |
-| **Look** · **Aspecto** | *Mini graph* (Recommended), *Big number*, *Graph*, *Lower half*, *Corner* | *Minigráfica* (Recomendado), *Número grande*, *Gráfica*, *Mitad inferior*, *Esquina* | mini graph | *Lower half*, *Corner*: *Needs Whole cover* · *Necesita Portada entera* |
 | Size | **Size on the cover** | **Tamaño en la portada** | fits any car | |
-| · any | *Fits any car* · In the middle, where no car cuts it or writes over it | *Vale para cualquier coche* · En el centro, donde ningún coche la corta ni escribe encima | | |
-| · whole | *Whole cover* · Larger, for a car that shows the cover square and whole | *Portada entera* · Más grande, si tu coche muestra la portada cuadrada y entera | | |
+| · any | *Fits any car* · Smaller, so nothing is lost where the cover is cut | *Vale para cualquier coche* · Más pequeña, para no perder nada si la portada se recorta | | |
+| · whole | *Whole cover* · Larger, only if your car shows covers whole and bright. Where the sides are cut, 163 reads 63 | *Portada entera* · Más grande, solo si tu coche muestra las portadas enteras y con su color. Si se cortan los lados, 163 se lee 63 | | Asks first, below |
+| **Look** · **Aspecto** | *Mini graph* (Recommended), *Big number*, *Graph*, *Lower half*, *Corner* | *Minigráfica* (Recomendado), *Número grande*, *Gráfica*, *Mitad inferior*, *Esquina* | mini graph | *Lower half*, *Corner*: *Needs Whole cover* · *Necesita Portada entera* |
 | Labels | **Axis labels** · Your range and how long ago | **Etiquetas de los ejes** · Tu rango y hace cuánto | off | Other looks: *Only on Mini graph* · *Solo en Minigráfica*. Then *Needs Whole cover*. *Graph*, whole: *Graph always has them* · *Gráfica siempre las tiene* |
 | Metrics | **Metrics shown** (`st_shown`): Same as the app, None, Only 1, Up to 2 | Its existing words | same as the app, two at most | Corner: *No room in the corner* · *No cabe en la esquina* |
-| Without music | **Sukrara's card** · The same picture on a card of its own when no music app is open | **Tarjeta de Sukrara** · La misma imagen en una tarjeta propia cuando no hay ninguna app de música abierta. Then its cost, in both: "After an alert in the car, play on your headphones may do nothing until you open your music app" | off | |
-| Behind the wheel | **Behind the wheel** · Your glucose also on the screen by the speed, if your car shows the cover there | **Detrás del volante** · Tu glucosa también en la pantalla junto a la velocidad, si tu coche muestra ahí la portada | | *Needs a test in your parked car, not ready yet* · *Necesita una prueba con el coche aparcado, aún no está lista* |
+| Without music | **Sukrara's card** · Your glucose also when no music app is open. Then its cost, in both: "After an alert, headphones may not start music until you open its app"; while it waits, instead: "Waiting: play any music once and it shows" | **Tarjeta de Sukrara** · Tu glucosa también sin apps de música abiertas. "Tras una alerta, tus auriculares quizá no pongan música hasta que abras su app"; "En espera: pon música una vez y se mostrará" | off | |
 | See also | *Metrics*, *Graph*; and *Metrics shown* leads here | | | |
 | Footer | To browse or search, open your music app from the car's app list. | Para explorar o buscar, abre tu app de música desde la lista de apps del coche. | | |
 
-- **The one question on the way in**, a dialog when the switch goes on without the access: *Notification access* · "Android
-  lets Sukrara see what plays only with this access. It uses it for the title, the cover and the buttons, while the car is
-  connected. Sukrara doesn't store what plays or send it over the internet.", then what Android calls it: "Android calls it
-  “MiniMed Mobile, Omnipod 5 and music in the car”." · *Continue* / *Not now*. In Spanish: "Android solo deja que Sukrara vea
-  qué suena con este acceso. Lo usa para el título, la portada y los botones, con el coche conectado. Sukrara no guarda lo
-  que suena ni lo envía por internet." · *Continuar* / *Ahora no*. With *Not now* the switch
-  stays off: without the access nothing shows in the car, and a switch that says *on* would lie. *Continue* turns it on. Back
-  without the access, or with it taken away later, the switch says "On. Shows once you allow Notification access" and the row
-  *Off* in the error colour; the choices below still work.
+- **The question before the access**, a dialog when the switch goes on without it: *Notification access* · "Android lets
+  Sukrara see what plays only with this access, and will warn you that Sukrara can read all your notifications and answer
+  calls. For the music it does neither: it sees only the song, its cover and its buttons, while the car is connected. None
+  of it is stored or sent over the internet.", then what Android calls it: "Android calls it “MiniMed Mobile, Omnipod 5 and
+  music in the car”." · *Continue* / *Not now*. It says *for the music*, because with MiniMed Mobile or Omnipod 5 as a
+  source Sukrara does read their notifications through the same access. Android's own warning, right after it, is where
+  people turn back, so its two heaviest points are said before ([Android 16's
+  text](https://android.googlesource.com/platform/packages/apps/Settings/+/refs/heads/android16-release/res/values/strings.xml),
+  `notification_listener_security_warning_summary`). With *Not now* the switch stays off: without the access nothing shows
+  in the car, and a switch that says *on* would lie. *Continue* turns it on. Back without the access, or with it taken away
+  later, the switch says "On. Shows once you allow Notification access" and the row *Off* in the error colour; the choices
+  below still work.
+- **The question before *Whole cover*.** The older card shows the middle 59 % of the cover, and there the number starts
+  at 3 % of the width, so its first digit is gone: 124 read 24 on the bench [B]. It looks current and has its colour. Which
+  design a phone has can't be read, so the person says it, knowing that: "Android Auto's older design cuts the sides of the
+  cover, and 163 would read 63. Use Whole cover only if your car shows covers whole and bright, not grey behind the title."
+  (16.3 and 6.3 in mmol/L) · *Use Whole cover* / *Cancel*, which keeps *Fits any car*. Its row says the same before and
+  after. **No other way leads there:** the row and the notice's *Use Whole cover* go through that one question (`CarPage`'s
+  `chooseSize`), a look that needs it is greyed and never turns it on, a result of the search only opens the page, and a
+  settings file can't bring it (`CarSettings.FROM_FILE`): this phone keeps its size and the import counts one setting that
+  couldn't be used. Considered: leaving *Whole cover* and what needs it out until the new design has reached most people;
+  its number in the middle, safe in every car but no larger.
 - **From a file**, Android refuses the access once and only then App info offers *Allow restricted settings*
   ([docs/51](51-minimed-source.md), measured), so App info can't come first. The dialog and the row say that it will be
   refused; back from there the row leads to App info, and back from App info the access page opens by itself.
 - **A look that needs the whole cover** (*Lower half*, *Corner*): on any car's cover the drawing would have to move it to the
   top, against its name. So with *Fits any car* it can't be chosen. Chosen before, it stays ticked and stored, the car shows
   *Mini graph* (`CarChoices.cover`), and a notice under the size says so: "Lower half needs Whole cover. Until then your car
-  shows Mini graph." · *Use Whole cover*.
+  shows Mini graph." · *Use Whole cover*, which asks. The size stands above the looks, since it decides which have room.
 - **Reused, never asked again:** which metrics and their order, ranges, unit, the arrow, *Time shown* (for *Graph*), the
   pump.
 - **Not asked, on purpose:** the car or its screen (it can't be detected, and people don't know it), how dark the cover gets,
   day or night, when to redraw.
 - **Preview:** `ExampleCard.cover(…)` on a drawn example cover, the same call as the car's. *Fits any car* is shown as the
-  older side card shows it: cut, under its measured veil, bars for the title and the buttons over it. *Whole cover* square.
+  older side card shows it: cut, under its measured veil, bars for the title and the buttons over it. *Whole cover* square. One
+  line under it says whose picture it is: Android Auto's older design, or its new one.
 - **Home's tip** (`BannerKind.AndroidAuto`, last): *Glucose in your car* · *La glucosa en tu coche*; "On your music's cover,
   with Android Auto" · "En la portada de tu música, con Android Auto"; *Set up* · *Configurar*. Only with the switch off and
   after a car was connected once, and never for who had it on and turned it off.
@@ -236,7 +249,8 @@ For docs/FEATURES.md, with the engine and the page:
 | Off | The page, its switch | The switch |
 | On, no access | The switch's line and the access row, marked; nothing in the car | The row; the switch |
 | On, blocked by Android (file install) | The same row says each step | The row, App info, the row |
-| A look that waits for *Whole cover* | A notice under the size; the preview | *Use Whole cover*; another look |
+| A look that waits for *Whole cover* | A notice under the size; the preview | *Use Whole cover*, which asks; another look |
+| The question before *Whole cover* | A dialog | *Cancel*: *Fits any car* stays; *Use Whole cover*, and *Fits any car* again |
 | On, no car | The page and its preview | Connect; the switch |
 | On the music's cover | The car's card | Swipe to another card; the music app; the switch |
 | *Sukrara's card* | The car, one swipe away | Its switch; music that starts |
@@ -381,6 +395,7 @@ More than one make of car has to pass before a default changes; one car proves o
 | Browse, search, queue, voice | The music app has them, one tap away |
 | Finding out the car's layout | Not possible; *Size on the cover* instead |
 | The value in the taskbar (root) | After the trial on a phone with root |
+| The row *Behind the wheel* | The page had it greyed, "not ready yet": a promise, not a setting. It comes with the parked check |
 | A row for car widgets | Google hasn't released them; Sukrara's widgets are made ready on their own |
 
 **Discarded after the bench:** the app icon as the value (it stays at the value it had when the car connected, and a tap on

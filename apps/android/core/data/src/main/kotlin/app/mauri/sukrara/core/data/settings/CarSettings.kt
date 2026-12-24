@@ -26,6 +26,13 @@ object CarSettings {
 
     val OwnCard = SchemaSettings.bool("car.ownCard", default = false)
 
+    /**
+     * What a settings file may bring ([SettingsTransfer]): never *Whole cover*, which on Android Auto's older design cuts the
+     * glucose's first digit off (docs/58). The page asks before it turns that on, and a file can't ask: this phone keeps its size.
+     */
+    internal val FROM_FILE: Map<String, (String) -> String?> =
+        mapOf("${Size.store}:${Size.key}" to { size -> size.takeIf { it != CoverSize.WHOLE.key } })
+
     fun choices(settings: SettingsRepository): Flow<CarChoices> =
         combine(
             combine(settings.flow(On), settings.flow(OwnCard), ::Pair),

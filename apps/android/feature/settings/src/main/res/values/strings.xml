@@ -1929,13 +1929,13 @@
     <!-- the switch is on, the access below isn't given (yet, or any more) -->
     <string name="st_car_on_waits">On. Shows once you allow Notification access</string>
     <string name="st_car_access">Notification access</string>
-    <string name="st_car_access_what">To see what plays and pass its buttons on. No notification is read</string>
+    <string name="st_car_access_what">To show the song and use its buttons. For the music, Sukrara reads no notification</string>
     <string name="st_car_access_on">Allowed</string>
     <string name="st_car_access_off">Off</string>
-    <string name="st_car_access_refused">Off: Android refuses it the first time for apps installed from a file. Tap Close there and come back</string>
-    <string name="st_car_access_blocked">Android blocks it for apps installed from a file: in App info, ⋮ › Allow restricted settings first</string>
+    <string name="st_car_access_refused">Off. Tap to allow it: Android refuses the first time, as Sukrara was installed from a file. Tap Close and come back</string>
+    <string name="st_car_access_blocked">Blocked. Tap to open App info, then ⋮ › Allow restricted settings, and come back</string>
     <!-- the question before Android's page; the second one only for an app installed from a file -->
-    <string name="st_car_ask">Android lets Sukrara see what plays only with this access. It uses it for the title, the cover and the buttons, while the car is connected. Sukrara doesn\'t store what plays or send it over the internet.</string>
+    <string name="st_car_ask">Android lets Sukrara see what plays only with this access, and will warn you that Sukrara can read all your notifications and answer calls. For the music it does neither: it sees only the song, its cover and its buttons, while the car is connected. None of it is stored or sent over the internet.</string>
     <!-- %1$s = the access's own name in Android's list -->
     <string name="st_car_ask_name">Android calls it “%1$s”.</string>
     <string name="st_car_ask_refused">Sukrara was installed from a file, so Android refuses it the first time: tap Close there and come back.</string>
@@ -1945,9 +1945,10 @@
     <string name="st_car_now">In the car now</string>
     <string name="st_car_now_none">Android Auto isn\'t connected</string>
     <string name="st_car_now_music">On %1$s\'s cover</string>
-    <string name="st_car_now_nothing">Connected, without your glucose</string>
-    <string name="st_car_preview_cut">Many cars cut and dim it like this</string>
-    <string name="st_car_preview_whole">Some cars show it whole</string>
+    <string name="st_car_now_play">Connected. Play music to see your glucose</string>
+    <string name="st_car_now_nothing">Connected</string>
+    <string name="st_car_preview_cut">How Android Auto\'s older design shows it</string>
+    <string name="st_car_preview_whole">How Android Auto\'s new design shows it</string>
     <string name="st_car_look">Look</string>
     <string name="st_car_look_mini">Mini graph</string>
     <string name="st_car_look_number">Big number</string>
@@ -1962,9 +1963,13 @@
     <string name="st_car_look_corner_spoken">Only your glucose and its arrow, most of the cover stays as it is</string>
     <string name="st_car_size">Size on the cover</string>
     <string name="st_car_size_any">Fits any car</string>
-    <string name="st_car_size_any_what">In the middle, where no car cuts it or writes over it</string>
+    <string name="st_car_size_any_what">Smaller, so nothing is lost where the cover is cut</string>
     <string name="st_car_size_whole">Whole cover</string>
-    <string name="st_car_size_whole_what">Larger, for a car that shows the cover square and whole</string>
+    <string name="st_car_size_whole_what">Larger, only if your car shows covers whole and bright</string>
+    <!-- what Whole cover does on the older design, in the person's unit: "163" and "63", "16.3" and "6.3"; the end stays on one line -->
+    <string name="st_car_size_whole_cut">Where the sides are cut, %1$s\u00A0reads\u00A0%2$s</string>
+    <!-- the question before Whole cover -->
+    <string name="st_car_size_whole_ask">Android Auto\'s older design cuts the sides of the cover, and %1$s would read %2$s. Use Whole cover only if your car shows covers whole and bright, not grey behind the title.</string>
     <string name="st_car_needs_whole">Needs Whole cover</string>
     <!-- a look that waits for the size: "Lower half needs Whole cover. Until then your car shows Mini graph." -->
     <string name="st_car_waits">%1$s needs Whole cover. Until then your car shows %2$s.</string>
@@ -1978,12 +1983,9 @@
     <string name="st_car_metrics_see">How many on your music\'s cover</string>
     <string name="st_car_no_music">Without music</string>
     <string name="st_car_own">Sukrara\'s card</string>
-    <string name="st_car_own_what">The same picture on a card of its own when no music app is open</string>
-    <string name="st_car_own_cost">After an alert in the car, play on your headphones may do nothing until you open your music app</string>
+    <string name="st_car_own_what">Your glucose also when no music app is open</string>
+    <string name="st_car_own_cost">After an alert, headphones may not start music until you open its app</string>
     <!-- it is on, but not shown yet: said in the place of the line above -->
-    <string name="st_car_own_waits">Waiting: play any music once and it shows. Until then Sukrara can\'t tell which app your headphones\' play button starts</string>
-    <string name="st_car_wheel">Behind the wheel</string>
-    <string name="st_car_wheel_what">Your glucose also on the screen by the speed, if your car shows the cover there</string>
-    <string name="st_car_wheel_needs">Needs a test in your parked car, not ready yet</string>
+    <string name="st_car_own_waits">Waiting: play any music once and it shows</string>
     <string name="st_car_footer">To browse or search, open your music app from the car\'s app list.</string>
 </resources>

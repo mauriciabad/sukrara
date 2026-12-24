@@ -41,6 +41,7 @@ import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.CarPort
 import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.CoverSize
+import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.dialog.Choice
@@ -195,9 +196,9 @@ private val LOOKS = listOf(CoverLook.MINI, CoverLook.NUMBER, CoverLook.GRAPH, Co
 /**
  * Settings › Android Auto (#366, docs/58): the glucose on the cover of what plays in the car. Its main switch, the
  * notification access it needs ([access] = what the row says now), what the car shows now, the cover as the car draws it with
- * the example's glucose or the person's own ([ownCard]), and the choices: the look, each by its picture, how large, the axis
- * labels, how many metrics, Sukrara's card. The number behind the wheel is greyed until the parked check exists. [pump]: with a
- * pump that sends its active insulin.
+ * the example's glucose or the person's own ([ownCard]), and the choices: how large, which decides the looks there is room for,
+ * the look, each by its picture, the axis labels, how many metrics, Sukrara's card. [pump]: with a pump that sends its active
+ * insulin.
  */
 @Composable
 fun CarContent(
@@ -214,6 +215,11 @@ fun CarContent(
     val cover = choices.cover(ui.config)
     var asking by rememberSaveable { mutableStateOf(false) }
     var choosingMetrics by rememberSaveable { mutableStateOf(false) }
+    var askingWhole by rememberSaveable { mutableStateOf(false) }
+    // THE page's one way to a size, whatever was tapped: *Whole cover* is stored only by the question's own button
+    val chooseSize = { size: CoverSize ->
+        if (size == CoverSize.WHOLE && choices.size != CoverSize.WHOLE) askingWhole = true else actions.setSize(size)
+    }
     ConfirmsAccess(ui.car.access)
     val needsAuto =
         greyedUnless(
@@ -236,18 +242,22 @@ fun CarContent(
         GreyedBelow(off) {
             SettingsGroup {
                 AccessRow(access, choices.on, actions.openAccess)
-                InfoRow(stringResource(R.string.st_car_now), summary = nowText(ui.car), icon = DsR.drawable.ds_ic_directions_car)
+                InfoRow(
+                    stringResource(R.string.st_car_now),
+                    summary = nowText(ui.car, choices.on),
+                    icon = DsR.drawable.ds_ic_directions_car,
+                )
             }
         }
         PreviewFrame(preview) { CoverPreview(scene, cover) }
         GreyedBelow(off) {
-            SettingsGroup(title = stringResource(R.string.st_car_look)) { Looks(scene, choices, actions.setLook) }
             SettingsGroup(Modifier.selectableGroup(), title = stringResource(R.string.st_car_size)) {
-                for (size in CoverSize.entries) SizeRow(size, scene, choices, actions.setSize)
+                for (size in CoverSize.entries) SizeRow(size, scene, choices, chooseSize)
             }
         }
-        WaitingLook(choices, cover, usable = off == null) { actions.setSize(CoverSize.WHOLE) }
+        WaitingLook(choices, cover, usable = off == null) { chooseSize(CoverSize.WHOLE) }
         GreyedBelow(off) {
+            SettingsGroup(title = stringResource(R.string.st_car_look)) { Looks(scene, choices, actions.setLook) }
             SettingsGroup {
                 SwitchRow(
                     stringResource(R.string.st_car_labels),
@@ -280,16 +290,6 @@ fun CarContent(
                     icon = DsR.drawable.ds_ic_status_sukrara,
                 )
             }
-            SettingsGroup {
-                NavigationRow(
-                    stringResource(R.string.st_car_wheel),
-                    {},
-                    summary = stringResource(R.string.st_car_wheel_what),
-                    icon = DsR.drawable.ds_ic_steering_wheel,
-                    greyed = Greyed(stringResource(R.string.st_car_wheel_needs)),
-                    opensGreyed = false,
-                )
-            }
         }
         SeeAlso(
             listOf(
@@ -314,6 +314,7 @@ fun CarContent(
         actions.openAccess()
     }
     if (asking) AskAccess(ui.car.restriction, goOn) { asking = false }
+    if (askingWhole) AskWhole(ui.config.unit, { actions.setSize(CoverSize.WHOLE) }) { askingWhole = false }
     if (choosingMetrics) MetricsDialog(ui, actions.setMetrics) { choosingMetrics = false }
 }
 
@@ -371,21 +372,25 @@ private fun AccessRow(
     )
 }
 
-/** What the car has of Sukrara's now. */
+/** What the car has of Sukrara's now; nothing yet: that it takes music, unless the switch or the access above is the reason. */
 @Composable
-private fun nowText(car: CarState): String {
+private fun nowText(
+    car: CarState,
+    on: Boolean,
+): String {
     val music = car.onMusicOf
     return when {
         !car.connected -> stringResource(R.string.st_car_now_none)
         music != null -> stringResource(R.string.st_car_now_music, music)
         car.ownCard -> stringResource(R.string.st_car_own)
+        on && car.access -> stringResource(R.string.st_car_now_play)
         else -> stringResource(R.string.st_car_now_nothing)
     }
 }
 
 /**
  * The cover as a car shows it: cut and dimmed on the older side card (*Fits any car*), or whole. As tall in both, so choosing
- * below never moves the page; one line under it says that cars differ.
+ * below never moves the page; one line under it says which of Android Auto's designs that is.
  */
 @Composable
 private fun CoverPreview(
@@ -462,7 +467,7 @@ private fun Looks(
     )
 }
 
-/** *Fits any car* or *Whole cover*, with the look chosen drawn in it. */
+/** *Fits any car* or *Whole cover*, with the look chosen drawn in it. *Whole cover* always says what it does where the cover is cut. */
 @Composable
 private fun SizeRow(
     size: CoverSize,
@@ -471,11 +476,12 @@ private fun SizeRow(
     onChoose: (CoverSize) -> Unit,
 ) {
     val whole = size == CoverSize.WHOLE
+    val what = stringResource(if (whole) R.string.st_car_size_whole_what else R.string.st_car_size_any_what)
     RadioRow(
         stringResource(if (whole) R.string.st_car_size_whole else R.string.st_car_size_any),
         choices.size == size,
         { onChoose(size) },
-        summary = stringResource(if (whole) R.string.st_car_size_whole_what else R.string.st_car_size_any_what),
+        summary = if (whole) what + "\n" + cutExample(R.string.st_car_size_whole_cut, scene.config.unit) else what,
         trailing = {
             Box(Modifier.height(SIZE_PICTURE), contentAlignment = Alignment.Center) {
                 CoverPicture(
@@ -490,7 +496,7 @@ private fun SizeRow(
 }
 
 /**
- * The look chosen needs the whole cover, and the size isn't that: what the car shows until then, and one tap back. Under the
+ * The look chosen needs the whole cover, and the size isn't that: what the car shows until then, and the way back. Under the
  * size, where the tap was that made it wait, so that nothing above the finger moves.
  */
 @Composable
@@ -578,6 +584,37 @@ private fun AskAccess(
         onConfirm = onContinue,
     )
 }
+
+/**
+ * The question before *Whole cover*: on Android Auto's older design, still the usual one, the cover loses its sides and the
+ * glucose its first digit, and what is left looks like a value. *Cancel* leaves *Fits any car*.
+ */
+@Composable
+private fun AskWhole(
+    unit: GlucoseUnit,
+    onUse: () -> Unit,
+    onClose: () -> Unit,
+) = ConfirmDialog(
+    stringResource(R.string.st_car_size_whole),
+    cutExample(R.string.st_car_size_whole_ask, unit),
+    stringResource(R.string.st_car_waits_use),
+    onClose,
+    onConfirm = onUse,
+)
+
+/** [text] with a value and what a cut leaves of it, as the person's [unit] writes them: 163 and 63, 16.3 and 6.3. */
+@Composable
+private fun cutExample(
+    @StringRes text: Int,
+    unit: GlucoseUnit,
+): String {
+    val value = unit.text(if (unit == GlucoseUnit.MMOL) CUT_MMOL else CUT_MGDL, LocalConfiguration.current.locales[0])
+    return stringResource(text, value, value.drop(1))
+}
+
+/** [cutExample]'s value, mg/dL: high enough in either unit that the rest of it is a value too. */
+private const val CUT_MGDL = 163
+private const val CUT_MMOL = 294
 
 /** The preview's height, and a size's picture's. */
 private val PREVIEW = 240.dp

@@ -122,12 +122,14 @@ class PumpGallery {
             "pump-overview" to { Overview(PumpScenes.PUMP.copy(reminders = SetReminderConfig()), SourceScenes.M780G) },
             "pen-overview" to { Overview(PumpScenes.OFF, SourceScenes.LIBRE3) },
             "follower-overview" to { Overview(PumpScenes.HEADS.getValue("theirs"), SourceScenes.ANA) },
+            "no-car-overview" to { Overview(PumpScenes.OFF, SourceScenes.LIBRE3, androidAuto = false) },
         )
 
     @Composable
     private fun Overview(
         ui: InsulinPumpUi,
         from: SourceNow,
+        androidAuto: Boolean = true,
     ) {
         val wearer = from.spec?.kind != SourceKind.Sukrara
         SettingsOverviewContent(
@@ -135,7 +137,13 @@ class PumpGallery {
             AlertUiState(),
             AlertReadiness.Ready,
             SystemClock,
-            OverviewActions(pens = wearer, pumpOffered = true, infusionSet = true, infusionSetPump = ui.usesPump),
+            OverviewActions(
+                pens = wearer,
+                pumpOffered = true,
+                infusionSet = true,
+                infusionSetPump = ui.usesPump,
+                androidAuto = androidAuto,
+            ),
             sharing = OverviewSharing(name = "Alex", backup = BackupState.Saved, wearer = wearer),
             settingsFrom = if (wearer) null else SettingsFromState(SettingsFrom.Wearer, "Ana", ui.now),
             about = OverviewAbout("0.26.0"),

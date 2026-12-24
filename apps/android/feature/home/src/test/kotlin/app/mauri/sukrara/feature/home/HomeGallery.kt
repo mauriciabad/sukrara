@@ -305,6 +305,10 @@ class HomeGallery {
     fun spanishInRange() = gallery(dark = true, fontScale = 1f, only = listOf("in-range", "no-sensor-yet"), prefix = "es-")
 
     @Test
+    @Config(qualifiers = "es-rES-w411dp-h891dp-xxhdpi")
+    fun spanishCarTip() = gallery(dark = true, fontScale = 1f, only = listOf("car-banner"), prefix = "es-")
+
+    @Test
     @Config(qualifiers = "es")
     fun spanishSharing() =
         gallery(
