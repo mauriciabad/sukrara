@@ -70,14 +70,17 @@ object CarFaces {
         check: WheelCheck,
     ): Faces =
         when (way) {
-            PictureWay.Apart -> Faces(Face.Glucose, if (check == WheelCheck.Works) Face.Glucose else Face.Plain)
+            PictureWay.Apart -> {
+                Faces(Face.Glucose, if (check == WheelCheck.Works) Face.Glucose else Face.Plain)
+            }
 
             // one picture for both: no number at all in a car that wasn't checked
-            PictureWay.Together ->
+            PictureWay.Together -> {
                 when (check) {
                     WheelCheck.Works, WheelCheck.NoCover -> Faces(Face.Glucose, Face.Glucose)
                     WheelCheck.Unchecked, WheelCheck.Stays -> Faces(Face.Plain, Face.Plain)
                 }
+            }
         }
 }
 

@@ -296,7 +296,12 @@ class CarControllerTest {
                 runCurrent()
                 assertEquals("at $next", listOf("One +g"), run.card.new())
                 next = scene.glucose.nextCardChangeAt(run.now())
-                assertEquals(next, run.painter.asked.last().step)
+                assertEquals(
+                    next,
+                    run.painter.asked
+                        .last()
+                        .step,
+                )
             }
             assertTrue("struck at 5 minutes and no readings at 20 are steps", run.painter.asked.size >= 3)
         }
@@ -465,7 +470,11 @@ class CarControllerTest {
             runCurrent()
             assertEquals(listOf("open", "playing", "One"), run.card.new())
             assertEquals(OnCard(), run.controller.onCard.value)
-            assertFalse(run.painter.asked.last().hasGlucose)
+            assertFalse(
+                run.painter.asked
+                    .last()
+                    .hasGlucose,
+            )
             run.controller.scene(scene.copy(facts = CarFacts()))
             assertEquals(listOf("close"), run.card.new())
         }
@@ -479,7 +488,10 @@ class CarControllerTest {
             runCurrent()
             run.watch.listener!!.music(null)
             runCurrent()
-            val said = run.card.songs.map { it.copy(cover = null) }.toSet()
+            val said =
+                run.card.songs
+                    .map { it.copy(cover = null) }
+                    .toSet()
             assertEquals(setOf(one.copy(cover = null), two, Song("Sukrara", "Glucose", null, 0, null)), said)
             assertTrue(run.log.none { l -> l.any(Char::isDigit) || "One" in l })
         }

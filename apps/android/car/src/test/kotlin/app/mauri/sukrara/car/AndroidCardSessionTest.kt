@@ -130,7 +130,7 @@ class AndroidCardSessionTest {
         val address = up()
         val m = words!!
         for (k in AndroidCardSession.ADDRESSES) assertEquals(k, address.toString(), m.getString(k))
-        for (k in AndroidCardSession.BITMAPS) assertTrue(k, m.getBitmap(k).sameAs(cover))
+        for (k in AndroidCardSession.BITMAPS) assertTrue(k, m.getBitmap(k)!!.sameAs(cover))
         assertSame(drawn, shelf.open(address))
         assertEquals(0xFF3DD47AL, m.getLong(AndroidCardSession.ACCENT))
         assertEquals("Title", m.getString(MediaMetadata.METADATA_KEY_TITLE))

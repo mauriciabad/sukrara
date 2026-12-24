@@ -57,7 +57,7 @@ never more.**
 | Next song | The new song; still "playing" | Ours [B] | Forwarded |
 | Another music app starts | "paused", then "playing" with the new app's song | Ours [U] | Forwarded to the new one |
 | Call, navigation, assistant | Whatever the music says (it pauses, or goes on quieter) | The call's card, by Android Auto | The call has them |
-| The music app ends | Three seconds later as without music | | |
+| The music app ends | "paused" at once if it played; three seconds later as without music | | |
 | A message we can't pass on (search, browse, queue) | Not offered | | |
 
 - **Never "playing" alone.** With ours "playing" while the music was paused, the second press went to us and the music didn't
@@ -272,7 +272,8 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
 
 | Part | What it does |
 |---|---|
-| `CarCard`, `PlayPosts`, `MusicChoice`, `CarFaces`, `PictureAge` | Every decision, pure, written (branch `car`) |
+| `CarCard`, `PlayPosts`, `MusicChoice`, `CarFaces`, `PictureAge` | Every decision, pure |
+| `CarController` | When: one coroutine on the car thread, from the first car to its end |
 | `CarModule` : `CarPort` | Built by `AppGraph`, started once storage is ready; off means nothing runs but a receiver that hears a car connect |
 | `AndroidCarLink` | `androidx.car.app.connection.action.CAR_CONNECTION_UPDATED`, then the query with an *unstable* client, as `AndroidRingPhone.inCar()` (#372). The two become one after both have landed |
 | `SessionWatch` : `MusicWatch` | `getActiveSessions(listener)` with its listener, the key session with its listener, one callback per session. A `SecurityException` = no access |
@@ -285,7 +286,13 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
   `Survived.report`, and a failure closes the card.
 - **Drawn again** at a reading, a song, a changed setting, unit, language or clock format, and at `nextCardChangeAt` (a timer
   while connected, and `freshnessTicks`). Nothing on a fixed beat. A song waits up to 300 ms for its picture; then it goes
-  with its own cover, and the glucose follows.
+  with its own cover, and the glucose follows. Another person's or source's glucose never waits: the picture goes first.
+- **Due** is a picture from the moment it is asked for, not only at its next step: a new reading that can't be drawn closes the card
+  after the same 30 s, and the first picture that comes brings it back.
+- **As built, beyond the design:** a music app that is stopped or failed reads as "paused" on our card (an error of theirs would
+  stand on it); while Android gives the media keys to a call or to Sukrara's own alarm, the music stays the app that had them last;
+  *play* without music goes nowhere in a call, or when Android won't say who has the keys; the music app's own buttons are passed on only
+  from apps on media3, which say what a button's picture means (Spotify's aren't).
 - **Two pictures:** the address gets `CoverShape.CROPPED` for *Fits any car* and `WHOLE` for *Whole cover*; the bitmap the
   song's cover, or `WHOLE` after a passed check. `TALL`, by address, replaces `CROPPED` once the bench has shown that the
   card takes it. One constant each (`PictureWay`, the shape), no setting.
@@ -342,6 +349,18 @@ On the emulator, in this order. **1 decides the rest.**
 9. A very low rings while the music plays: next, pause, a tap on the card. It rings on, and the followers are told after 5
    minutes.
 10. Two real music apps, a podcast app, and another glucose app's player beside them.
+11. *Play / pause* pressed once, right after Sukrara's own alarm sound: the music reacts, the alarm neither stops nor counts as
+    answered. Android 16 may give the next media key to the app whose player was heard last, which is Sukrara then. Our card
+    passes it to the music it remembers.
+
+**How to run them** (a debug build with synthetic glucose; `debug` = `adb shell am broadcast -n
+app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.`…): `SYNTHETIC --ez on true`, then
+`adb shell cmd notification allow_listener app.mauri.sukrara/app.mauri.sukrara.integrations.minimed.MiniMedListener`, then
+`CAR --ez on true --es way apart`. For 1, `apart` already sends two different pictures: the glucose by address, the song's cover as the
+bitmap. `CAR --es letter A` (B, C, `off`) puts a letter on both. For 5, `adb shell am crash app.mauri.sukrara`, and `cmd notification
+disallow_listener`. For 7, `SYNTHETIC --ez frozen true`. For 8, `CAR --es shape cropped|tall|whole|any`. For 9 and 11, `SYNTHETIC --ez on true
+--ei cycle 135` (its lowest point). What Sukrara says: `adb shell dumpsys media_session` (session `SukraraCar`) and `adb logcat -s
+SukraraDebug`; `CAR` alone logs what counts and what the car shows.
 
 **In a real car, parked, before the number may stand behind the wheel by default** (until then it is each person's choice
 after the check):

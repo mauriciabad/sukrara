@@ -56,8 +56,10 @@ internal class GlucosePainter(
         val bitmap =
             when {
                 r.faces.bitmap == Face.Plain -> own
+
                 // the car's own screens show it whole
                 r.cover.shape == CoverShape.WHOLE && r.faces.address == Face.Glucose -> address
+
                 else -> glucose(CoverShape.WHOLE)
             }
         val accent = if (r.faces.address == Face.Glucose) GlucoseCover.accent(model, r.config) else null

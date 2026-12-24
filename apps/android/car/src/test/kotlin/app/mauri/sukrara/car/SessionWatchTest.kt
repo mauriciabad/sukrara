@@ -248,6 +248,20 @@ class SessionWatchTest {
         assertEquals("it sounds now", listOf("com.lyrics: Song of com.lyrics, playing"), new())
     }
 
+    @Test fun `in a call the card stays the music's, whoever says playing`() {
+        val music = player("com.music")
+        starts(music)
+        starts(player("com.lyrics"))
+        givesKeys(music)
+        watch.start(listener)
+        new()
+        shadowOf(music).executeOnPlaybackStateChanged(state(paused))
+        val call = player("com.android.server.telecom", title = null)
+        starts(call)
+        givesKeys(call)
+        assertEquals(listOf("paused"), new())
+    }
+
     @Test fun `a player that ends while it plays is paused at once and gone three seconds later`() {
         val a = player("com.a")
         starts(a)

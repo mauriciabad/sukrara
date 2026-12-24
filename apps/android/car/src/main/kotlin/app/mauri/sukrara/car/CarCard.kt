@@ -41,10 +41,14 @@ sealed interface CarCard {
         fun of(i: CarInputs): CarCard =
             when {
                 !i.on || !i.connected || !i.monitoring -> None
+
                 // a card without glucose is worth nothing, and would only stand between the driver and the music
                 !i.checking && i.faces.address == Face.Plain && i.faces.bitmap == Face.Plain -> None
+
                 i.access && i.music != null -> OnMusic(i.music)
+
                 i.ownCard -> Own
+
                 else -> None
             }
     }

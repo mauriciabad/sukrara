@@ -90,8 +90,9 @@ internal class SessionWatch(
     private fun choose() {
         val to = listener ?: return
         // while Android gives them to a call or to Sukrara's own alarm, they stay the music's
-        keyed()?.let { k -> if (heard.any { it.session == k }) keys = k }
-        val pick = MusicChoice.of(heard.map(Heard::candidate), keys, shown?.session)
+        val all = heard.map(Heard::candidate)
+        keyed()?.let { k -> if (all.any { it.session == k && it.usable }) keys = k }
+        val pick = MusicChoice.of(all, keys, shown?.session)
         val now = heard.firstOrNull { it.session == pick?.session }
         val was = shown
         if (now === was) return

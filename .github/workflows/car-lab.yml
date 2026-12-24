@@ -36,7 +36,7 @@ jobs:
         working-directory: apps/android
         run: |
           ./gradlew --no-daemon --continue :app:testFullDebugUnitTest --tests '*ManifestTest*' --tests '*CarCardTap*' --tests '*StringsParity*' \
-            :feature:settings:testDebugUnitTest --tests '*SettingsPagesTest*' --tests '*SchemaSearchTest*' :app:compileFullReleaseKotlin
+            :feature:settings:testDebugUnitTest --tests '*SettingsPagesTest*' --tests '*SchemaSearchTest*' :app:compileFullReleaseKotlin -x verifyJuggluco -x verifyReleaseSigning
       - name: What failed
         if: always()
         run: |

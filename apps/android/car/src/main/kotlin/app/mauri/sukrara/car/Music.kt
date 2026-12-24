@@ -100,7 +100,10 @@ data class Candidate(
     val hasTitle: Boolean,
     /** It plays on this phone, not on a speaker it casts to. */
     val local: Boolean,
-)
+) {
+    /** A car could show it. A call's session has no title. */
+    val usable: Boolean get() = hasTitle && local
+}
 
 /** Which session is the music. Pure. */
 object MusicChoice {
@@ -115,7 +118,7 @@ object MusicChoice {
         keys: Any?,
         shown: Any?,
     ): Candidate? {
-        val usable = all.filter { it.hasTitle && it.local }
+        val usable = all.filter(Candidate::usable)
         val anyActive = usable.any { it.active }
         return usable.firstOrNull { it.session == keys }
             ?: usable.firstOrNull { it.session == shown && (it.active || !anyActive) }
