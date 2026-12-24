@@ -26,6 +26,12 @@ data class DueRing(
     /** Must be heard before [other]: its sound counts for both, never the other's. Not a test: no alert waits for that, and it for each. */
     internal fun leads(other: DueRing) = slot != TEST && (other.slot == TEST || rank < other.rank)
 
+    /**
+     * Whether this ring's sound, on its way, does for [other] too. Not when [other] leads, as a *Very low* that nobody answered does before
+     * the plain one; and of two that are as urgent as each other only the same sound does: a *High*'s is none for a *Low*.
+     */
+    internal fun soundsFor(other: DueRing) = leads(other) || (kind == other.kind && !other.leads(this))
+
     /** Whether [other] is a ring of the same alert: this one, or another try of it. */
     internal fun isOf(other: DueRing) = slot == other.slot && kind == other.kind
 
@@ -154,7 +160,8 @@ interface RingPhone {
  * A slow phone needs seconds until a player sounds, and nobody can say how many. So a sound of Sukrara's own is never stopped, nor
  * taken for unheard, for being late: when [prove] can't wait any longer it says [Rang.By.NOBODY] and leaves the sound on its way, and
  * [later] tells when it was heard after all, for every alert it sounds for. Only what the player says ends it, an answer, Android's own
- * sound, or the next ring. A try of the same alert, or a milder one, waits for the sound on its way instead of replacing it.
+ * sound, or the next ring. A try of the same alert, or a milder one, waits for the sound on its way instead of replacing it
+ * ([DueRing.soundsFor]). An answer is its own alert's only: what waited for the same sound and heard nothing of it is still due.
  *
  * What can't be seen: whether Android vibrated. A ring that only vibrates is vibrated by Sukrara too in a call or a car (which
  * Android Auto tells some seconds late), and trusted otherwise: a second vibration with every alert would be worse. Nor, for a
@@ -319,6 +326,8 @@ class RingProof(
         /** null = posted without a sound of its own: another alert of the same moment is louder. */
         val facts: RingFacts?,
         val seen: Expected?,
+        /** Its alert's answer counts for it from then on. */
+        val since: Long,
     )
 
     /**
@@ -336,7 +345,7 @@ class RingProof(
                         }
                         expected.remove(d.slot)
                     }
-                Ring(d, seen?.facts ?: if (d.posted) null else unread(d), seen)
+                Ring(d, seen?.facts ?: if (d.posted) null else unread(d), seen, since = seen?.at ?: clock())
             }
         val inOrder = rings.sortedBy { it.due.rank }
         val first = inOrder.firstOrNull { it.facts?.sounds == true } ?: inOrder.firstOrNull { it.facts?.vibrates == true }
@@ -348,6 +357,7 @@ class RingProof(
             when {
                 r in silenced -> Rang(Rang.By.QUIET, quiet(r.facts))
                 r === first || how.by == Rang.By.NOBODY -> how
+                how == ANSWERED -> if (answered(r.due.slot, r.since)) ANSWERED else NOT_THEIRS
                 else -> SHARED
             }
         }
@@ -368,7 +378,7 @@ class RingProof(
         val from = clock()
 
         // no longer waited for then either: the answer itself waits for this to end (the runtime does one thing at a time)
-        val answer = { answered(ring.due.slot, seen?.at ?: from) }
+        val answer = { answered(ring.due.slot, ring.since) }
         // a normal ring ends here, and nothing else is asked. One that wasn't posted in time is never Android's: its sound is cut off
         val watched = facts.sounds && seen != null && ring.due.posted
         if (watched && sounded(seen, from + SOON_MS, answer)) return byAndroid(facts)
@@ -385,9 +395,9 @@ class RingProof(
         val mine =
             synchronized(this) {
                 if (answer()) return ANSWERED
-                val before = own?.takeIf { it.waits(ring.due) || it.ring.isOf(ring.due) || it.ring.leads(ring.due) }
+                val before = own?.takeIf { it.ring.soundsFor(ring.due) }
                 // left on its way at the last try, it came out meanwhile
-                if (before != null && before.waits(ring.due) && before.cameFor(seen?.at ?: from)) {
+                if (before != null && before.waits(ring.due) && before.cameFor(ring.since)) {
                     before.take(all)
                     return CAME
                 }
@@ -408,7 +418,8 @@ class RingProof(
             null -> {
                 when {
                     watched && signOf(seen) -> Rang(Rang.By.ANDROID, "rang late (${facts.phone})")
-                    mine.answered || answer() -> ANSWERED
+                    answer() || (mine.answered && mine.ring.slot == ring.due.slot) -> ANSWERED
+                    mine.answered -> NOT_THEIRS
                     else -> Rang(Rang.By.NOBODY, "another sound came in between, tries again: $said")
                 }
             }
@@ -598,6 +609,9 @@ class RingProof(
         private const val STEP_MS = 50L
         private val SHARED = Rang(Rang.By.QUIET, "shown, one sound with the other alert")
         private val ANSWERED = Rang(Rang.By.QUIET, "answered before it sounded")
+
+        /** Two alerts waited for one sound, and the answer was the other one's. */
+        private val NOT_THEIRS = Rang(Rang.By.NOBODY, "the other alert was answered before anything sounded, tries again")
         private val CAME = Rang(Rang.By.SUKRARA, "rang late, with Sukrara's own player")
     }
 }

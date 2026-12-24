@@ -110,6 +110,7 @@ class RingProofTest {
     private val low = DueRing("level", AlertKind.LOW, alarm = true)
     private val falling = DueRing("rate", AlertKind.FALLING_FAST, alarm = false)
     private val veryLow = DueRing("level", AlertKind.VERY_LOW, alarm = true)
+    private val pump = DueRing("pump_blocked", AlertKind.NO_DATA, alarm = false)
 
     private fun TestScope.proof() = RingProof(phone, clock = { currentTime })
 
@@ -440,7 +441,6 @@ class RingProofTest {
     /** A falling fast that nobody heard is tried again as the next reading brings a very low. */
     @Test fun `the one that must be heard sounds for all, whatever order they come in`() =
         runTest {
-            val pump = DueRing("blocked", AlertKind.NO_DATA, alarm = false)
             val quietLow = low.copy(alarm = false)
             val moments =
                 listOf(
@@ -723,6 +723,136 @@ class RingProofTest {
             assertEquals(AlertKind.VERY_LOW, phone.played.last().kind)
         }
 
+    /** A follower's phone in the car: the *Low* muted there, or on the watch, which never shows a pump alarm. */
+    @Test fun `an answer to one of two alerts of one moment is that one's only`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+
+            /** How the low and [other] come out, with [slot] answered [ms] after their post. */
+            suspend fun answered(
+                slot: String?,
+                ms: Long,
+                other: DueRing = pump,
+            ): Pair<By, By> {
+                val proof = proof()
+                proof.expect(other)
+                proof.expect(low)
+                launch {
+                    delay(ms)
+                    proof.stop(slot)
+                }
+                val (of, ofLow) = proof.prove(listOf(other, low))
+                delay(60_000)
+                return ofLow.by to of.by
+            }
+            // while Android's sound is still waited for, and with Sukrara's own on its way
+            for (ms in listOf(200L, RingProof.EXPECTED_MS + 500)) {
+                assertEquals("$ms ms", By.QUIET to By.NOBODY, answered(low.slot, ms))
+                assertEquals("$ms ms", By.QUIET to By.NOBODY, answered(low.slot, ms, falling))
+                assertEquals("Mute all, the app opened, $ms ms", By.QUIET to By.QUIET, answered(null, ms))
+            }
+            // the other one's leaves the low's sound on its way
+            phone.stops.clear()
+            launch {
+                delay(RingProof.EXPECTED_MS + 2_000)
+                phone.says(OwnRing.HEARD)
+            }
+            assertEquals(By.SUKRARA to By.QUIET, answered(pump.slot, RingProof.EXPECTED_MS + 500))
+            assertEquals(emptyList<String>(), phone.stops)
+        }
+
+    @Test fun `an answer to the alert whose sound is on its way isn't the one's that waits for it`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+            for ((slot, by) in listOf(low.slot to By.NOBODY, null to By.QUIET, pump.slot to By.QUIET)) {
+                val proof = proof()
+                phone.played.clear()
+                assertEquals(By.NOBODY, proof.ring(low).by)
+                delay(3_000)
+                launch {
+                    delay(RingProof.EXPECTED_MS + 500)
+                    proof.stop(slot)
+                    delay(1_000)
+                    if (phone.sounding) phone.says(OwnRing.HEARD)
+                }
+                val rang = proof.ring(pump)
+                assertEquals("$slot", by, rang.by)
+                assertEquals("$slot", slot == low.slot, "the other alert was answered" in rang.words)
+                assertEquals("$slot", listOf(own()), phone.played)
+                delay(60_000)
+            }
+        }
+
+    /** #39: *Very low* at notification volume here, and nobody answers it on the wearer's phone. */
+    @Test fun `an escalated very low rings as the alarm it is, whatever has become of the plain one's sound`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            val plain = veryLow.copy(alarm = false)
+            for (late in listOf(false, true)) {
+                val proof = proof()
+                phone.played.clear()
+                phone.comesOut = { false }
+                assertEquals(By.NOBODY, proof.ring(plain).by)
+                delay(3_000)
+                if (late) {
+                    phone.says(OwnRing.HEARD)
+                    phone.heard!!()
+                    delay(2_000)
+                }
+                phone.comesOut = { true }
+                assertEquals(By.SUKRARA, proof.ring(veryLow).by)
+                assertEquals("came out late: $late", 2, phone.played.size)
+                delay(60_000)
+            }
+            // the plain one's next try waits for the escalated one's
+            val proof = proof()
+            phone.played.clear()
+            phone.comesOut = { false }
+            assertEquals(By.NOBODY, proof.ring(veryLow).by)
+            assertEquals(By.NOBODY, proof.ring(plain).by)
+            assertEquals(1, phone.played.size)
+        }
+
+    @Test fun `of two equals the later waits for the same sound, never for another`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+            val late = mutableListOf<DueRing>()
+            val proof = RingProof(phone, clock = { currentTime }, later = { ring, _ -> late += ring })
+            val empty = pump.copy(slot = "pump_empty")
+            assertEquals(By.NOBODY, proof.ring(pump).by)
+            assertEquals(By.NOBODY, proof.ring(empty).by)
+            assertEquals("the first one's next try", By.NOBODY, proof.ring(pump).by)
+            assertEquals(listOf(own(AlertKind.NO_DATA)), phone.played)
+            phone.says(OwnRing.HEARD)
+            assertEquals(setOf(pump, empty), late.toSet())
+            // a high's sound says nothing of a low, nor the other way round
+            val high = low.copy(kind = AlertKind.HIGH)
+            for ((first, then) in listOf(high to low, low to high)) {
+                delay(60_000)
+                phone.played.clear()
+                proof.ring(first)
+                proof.ring(then)
+                assertEquals(listOf(first.kind, then.kind), phone.played.map { it.kind })
+            }
+        }
+
+    @Test fun `a sound that came out late is none for an alert that comes after it`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+            val proof = proof()
+            assertEquals(By.NOBODY, proof.ring(low).by)
+            phone.says(OwnRing.HEARD)
+            phone.heard!!()
+            delay(3_000)
+            phone.comesOut = { true }
+            assertEquals(By.SUKRARA, proof.ring(pump).by)
+            assertEquals(listOf(AlertKind.LOW, AlertKind.NO_DATA), phone.played.map { it.kind })
+        }
+
     @Test fun `a sound that another one ends before anybody hears it isn't answered`() =
         runTest {
             phone.silencer = Silencer.CAR
@@ -774,7 +904,7 @@ class RingProofTest {
             val late = mutableListOf<DueRing>()
             val proof = RingProof(phone, clock = { currentTime }, later = { ring, _ -> late += ring })
             assertEquals(By.NOBODY, proof.ring(DueRing("no_data", AlertKind.NO_DATA, alarm = true)).by)
-            proof.expect(DueRing("blocked", AlertKind.NO_DATA, alarm = false))
+            proof.expect(pump)
             assertTrue(proof.asked(AlertKind.NO_DATA))
             assertEquals(emptyList<DueRing>(), late)
         }

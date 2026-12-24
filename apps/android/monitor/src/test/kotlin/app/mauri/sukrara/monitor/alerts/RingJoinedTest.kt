@@ -9,10 +9,14 @@ import app.mauri.sukrara.alerts.AlertInput
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.trended
 import kotlinx.coroutines.CoroutineScope
@@ -56,7 +60,7 @@ class RingJoinedTest {
             now: Long,
         ) {
             if (slow) throw Slow()
-            if (!silent) proof.expect(firing.kind.group.wire, "channel", firing.kind, settings.rule(firing.kind).alarm)
+            if (!silent) proof.expect(firing.kind.group.wire, "channel", firing.kind, settings.rule(firing.kind).alarm || firing.escalated)
             inner.show(firing, settings, silent, who, relaxedMin, now)
         }
 
@@ -75,6 +79,16 @@ class RingJoinedTest {
         override fun clear(group: AlertGroup) {
             proof.stop(group.wire)
             inner.clear(group)
+        }
+
+        override fun showPump(
+            kind: PumpAlertKind,
+            cause: PumpAlarm,
+            who: String?,
+            silent: Boolean,
+        ) {
+            if (!silent) proof.expect(kind.wire, "channel", AlertKind.NO_DATA, alarm = false)
+            inner.showPump(kind, cause, who, silent)
         }
 
         override suspend fun prove(due: List<DueRing>) = proof.prove(due)
@@ -288,7 +302,7 @@ class RingJoinedTest {
         fun runtime() = made
     }
 
-    private fun TestScope.slow() =
+    private fun TestScope.slow(rig: AlertRig = this@RingJoinedTest.rig) =
         SlowPlayer(this, rig, phone) { Shade(rig.presenter, it) }.also {
             phone.silencer = Silencer.CAR
             phone.comesOut = { false }
@@ -350,7 +364,7 @@ class RingJoinedTest {
         }
 
     /** *Falling fast* on, at notification volume; what a source says that has run since the start of the test, falling 3 mg/dL a minute. */
-    private suspend fun fallingFast(): (Int) -> GlucoseState {
+    private suspend fun fallingFast(rig: AlertRig = this.rig): (Int) -> GlucoseState {
         val s = AlertSettings()
         rig.store.setSettings(s.withRule(AlertKind.FALLING_FAST, s.rule(AlertKind.FALLING_FAST).copy(on = true, alarm = false)))
         val start = rig.clock.now()
@@ -394,6 +408,114 @@ class RingJoinedTest {
                 slow.runtime().tick()
             }
             assertEquals(1, phone.played.size)
+        }
+
+    /** The wearer's phone tells the follower's of its alert; [esc]: nobody has answered it there for so many minutes (#39). */
+    private suspend fun AlertRuntime.told(
+        rig: AlertRig,
+        kind: AlertKind,
+        mgdl: Int,
+        esc: Int? = null,
+    ) {
+        val now = rig.clock.now().epochSecond
+        process(AlertInput.Remote(AlertEvent(id = "a", k = kind, state = AlertEvent.State.FIRE, at = now, t = now, sgv = mgdl, esc = esc)))
+    }
+
+    /** What the person does about a kind's alert, by its ring's id. *Mute* is a watch's too. */
+    private val answers =
+        listOf<suspend AlertRuntime.(kind: String, id: String) -> Unit>(
+            { kind, _ -> remindLess(kind) },
+            { kind, _ -> mute(kind, 30) },
+            { kind, id -> swipe(kind, id) },
+        )
+
+    /** [slow] as [ring] comes and [answer] with its sound on its way: the kinds that sounded by three minutes later. */
+    private suspend fun TestScope.soundsAfter(
+        slow: SlowPlayer,
+        ring: suspend AlertRuntime.() -> Unit,
+        answer: suspend AlertRuntime.() -> Unit,
+    ): List<String> {
+        phone.stop("the next one")
+        phone.played.clear()
+        phone.comesOut = { false }
+        val runtime = slow.runtime()
+        launch { runtime.ring() }
+        delay(RingProof.EXPECTED_MS + 500)
+        launch { runtime.answer() }
+        advanceUntilIdle()
+        // a sound that nobody stopped comes out now, and so does every later one
+        phone.comesOut = { true }
+        if (phone.sounding) phone.says(OwnRing.HEARD)
+        for (i in 1..3) {
+            slow.wait(60)
+            runtime.tick()
+        }
+        return phone.played.map { it.kind.wire }
+    }
+
+    @Test fun `on the wearer's phone an answer to one of two alerts leaves the other to ring`() =
+        runTest {
+            for (answer in answers) {
+                for ((kind, heard) in listOf("low" to listOf("low", "falling_fast"), "falling_fast" to listOf("low"))) {
+                    val rig = AlertRig()
+                    val falls = fallingFast(rig)
+                    val slow = slow(rig)
+                    val sounds =
+                        soundsAfter(slow, ring = { onState(falls(62)) }) {
+                            answer(
+                                kind,
+                                rig.presenter.posts
+                                    .last { it.kind.wire == kind }
+                                    .id,
+                            )
+                        }
+                    assertEquals("$kind answered", heard, sounds)
+                }
+            }
+        }
+
+    /** The watch shows the *Low*, never the pump alarm that came right after it. */
+    @Test fun `on a follower's phone an answer to the low leaves the pump alarm to ring, and the other way round`() =
+        runTest {
+            val pump = PumpAlertKind.BLOCKED.wire
+            for (answer in answers + listOf<suspend AlertRuntime.(String, String) -> Unit>({ _, _ -> pumpSeen(pump) })) {
+                val rig = AlertRig()
+                val now = rig.clock.now().epochSecond
+                val slow = slow(rig)
+                slow.runtime().onState(rig.followerState(rig.reading(60)))
+                val sounds =
+                    soundsAfter(
+                        slow,
+                        ring = {
+                            told(rig, AlertKind.LOW, 60)
+                            onPumpAlarms(PumpAlarmsNow(now, 3600, listOf(PumpAlarm(AlarmKind.Occlusion, "occlusion", now))))
+                        },
+                        // the low's ring is left on its way by then, and the pump alarm waits for it
+                        answer = {
+                            delay(RingProof.EXPECTED_MS + RingProof.COMES_OUT_MS)
+                            answer("low", "a")
+                        },
+                    )
+                val lowAnswered = answer in answers
+                assertEquals(if (lowAnswered) listOf("low", "no_data") else listOf("low"), sounds)
+            }
+        }
+
+    /** #39: *Very low* at notification volume on this phone. */
+    @Test fun `a very low that nobody answered rings anew, though the plain one's sound is still on its way`() =
+        runTest {
+            val s = AlertSettings()
+            rig.store.setSettings(s.withRule(AlertKind.VERY_LOW, s.rule(AlertKind.VERY_LOW).copy(alarm = false)))
+            val slow = slow()
+            val runtime = slow.runtime()
+            runtime.onState(rig.followerState(rig.reading(45)))
+            runtime.told(rig, AlertKind.VERY_LOW, 45)
+            assertEquals(1, phone.played.size)
+            slow.wait(15)
+            phone.comesOut = { true }
+            runtime.told(rig, AlertKind.VERY_LOW, 45, esc = 5)
+            assertEquals(2, phone.played.size)
+            assertEquals(listOf("the next ring"), phone.stops)
         }
 
     /** #39: it shows again without sound here, and Sukrara's own sound hangs on no notification. */
