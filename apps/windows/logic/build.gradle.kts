@@ -60,7 +60,7 @@ val picked =
 val picks = picked.map { (m, files) -> module(m) to files.map { Regex(it.replace(".", "\\.").replace("*", "[^/]*")) } }
 
 /** The ids Android's R classes would have, for the strings, plurals and pictures the logic names. */
-val names by tasks.registering {
+val names = tasks.register("names") {
     val modules = mapOf("app.mauri.sukrara.core.graph" to "core/graph", "app.mauri.sukrara.monitor" to "monitor", "app.mauri.sukrara.core.designsystem" to "core/designsystem")
     val dirs = modules.mapValues { android.resolve("${it.value}/src/main/res") }
     inputs.files(dirs.values)
@@ -149,7 +149,7 @@ tasks.test {
 
 application { mainClass = "app.mauri.sukrara.desktop.MainKt" }
 
-val slimNostr by tasks.registering(Jar::class) {
+val slimNostr = tasks.register<Jar>("slimNostr") {
     archiveFileName = "nostr-sdk-slim.jar"
     val natives = mapOf("windows-x64" to "win32-x86-64", "windows-arm64" to "win32-aarch64", "linux-x64" to "linux-x86-64", "macos-arm64" to "darwin-aarch64")
     from(provider { configurations.runtimeClasspath.get().filter { it.name.startsWith("nostr-sdk-jvm-") }.map { zipTree(it) } }) {
@@ -161,7 +161,7 @@ val slimNostr by tasks.registering(Jar::class) {
  * How the logic is started, in one place: `<runtime>/bin/java @java.args`, from the folder that has this file and `lib`. A small heap that
  * gives back what it doesn't use, and no optimizing compiler: it is idle nearly all the time.
  */
-val javaArgs by tasks.registering {
+val javaArgs = tasks.register("javaArgs") {
     val out = layout.buildDirectory.file("args/java.args")
     outputs.file(out)
     val args =
@@ -172,7 +172,7 @@ val javaArgs by tasks.registering {
 }
 
 /** What the installer lays out, with [runtimeImage]: the jars (Nostr's without the other systems' natives). No words: facts cross. */
-val kit by tasks.registering(Sync::class) {
+val kit = tasks.register<Sync>("kit") {
     into(layout.buildDirectory.dir("kit"))
     from(javaArgs)
     from(tasks.jar) { into("lib") }
@@ -182,7 +182,7 @@ val kit by tasks.registering(Sync::class) {
     }
     from(slimNostr) { into("lib") }
 }
-val runtimeImage by tasks.registering(Exec::class) {
+val runtimeImage = tasks.register<Exec>("runtimeImage") {
     val home = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath.asFile }
     val out = layout.buildDirectory.dir("jre").get().asFile
     doFirst { out.deleteRecursively() }
