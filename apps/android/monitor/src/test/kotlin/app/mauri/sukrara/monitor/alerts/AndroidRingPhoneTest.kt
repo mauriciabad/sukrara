@@ -6,9 +6,16 @@ package app.mauri.sukrara.monitor.alerts
 import android.app.NotificationChannel
 import android.app.NotificationChannelGroup
 import android.app.NotificationManager
+import android.content.ContentProvider
+import android.content.ContentResolver
+import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.net.Uri
+import android.os.DeadObjectException
 import android.os.Looper
 import android.os.VibrationEffect
 import androidx.core.net.toUri
@@ -23,11 +30,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowContentResolver
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowPowerManager
@@ -293,6 +302,69 @@ class AndroidRingPhoneTest {
     @Test fun `stored answers read back, anything else is not answered`() {
         UnlockedSound.entries.forEach { assertEquals(it, UnlockedSound.of(it.wire)) }
         assertEquals(UnlockedSound.Unchecked, UnlockedSound.of("app"))
+    }
+
+    /** Android Auto as other apps see it: what it answers with. */
+    class Auto : ContentProvider() {
+        var answers: () -> Cursor? = { null }
+
+        override fun onCreate() = true
+
+        override fun query(
+            uri: Uri,
+            projection: Array<String>?,
+            selection: String?,
+            selectionArgs: Array<String>?,
+            sortOrder: String?,
+        ): Cursor? = answers()
+
+        override fun getType(uri: Uri): String? = null
+
+        override fun insert(
+            uri: Uri,
+            values: ContentValues?,
+        ): Uri? = null
+
+        override fun delete(
+            uri: Uri,
+            selection: String?,
+            selectionArgs: Array<String>?,
+        ) = 0
+
+        override fun update(
+            uri: Uri,
+            values: ContentValues?,
+            selection: String?,
+            selectionArgs: Array<String>?,
+        ) = 0
+    }
+
+    /** The resolver's own query, which ties the asking app to the other one's process: none may reach it. */
+    @Implements(ContentResolver::class)
+    class Tied : ShadowContentResolver() {
+        @Implementation
+        public override fun query(
+            uri: Uri?,
+            projection: Array<String>?,
+            selection: String?,
+            selectionArgs: Array<String>?,
+            sortOrder: String?,
+        ): Cursor? = throw IllegalStateException("Android would end this app with the other one")
+    }
+
+    /** Play may update Android Auto at any moment, a ring's included. */
+    @Test
+    @Config(sdk = [36], shadows = [Tied::class])
+    fun `Android Auto is asked in a way that can't take this app down with it`() {
+        val auto = Robolectric.setupContentProvider(Auto::class.java, "androidx.car.app.connection")
+
+        fun says(state: Int) = MatrixCursor(arrayOf("CarConnectionState")).apply { addRow(arrayOf(state)) }
+        auto.answers = { says(2) }
+        assertEquals(Silencer.CAR, phone.silencer())
+        auto.answers = { says(0) }
+        assertEquals(null, phone.silencer())
+        auto.answers = { throw DeadObjectException() }
+        assertEquals("it died meanwhile", null, phone.silencer())
     }
 
     @Test fun `a call is a call, not an app that left the phone in that mode`() {

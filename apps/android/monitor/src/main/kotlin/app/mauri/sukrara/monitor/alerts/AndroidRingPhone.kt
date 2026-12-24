@@ -148,11 +148,17 @@ class AndroidRingPhone(
     private fun talking() =
         audio.activeRecordingConfigurations.isNotEmpty() || playing(AudioAttributes.USAGE_VOICE_COMMUNICATION) > 0
 
-    /** What Android Auto says of itself to any app (`androidx.car.app.connection.CarConnection`): 2 = on a car's screen. */
+    /**
+     * What Android Auto says of itself to any app (`androidx.car.app.connection.CarConnection`): 2 = on a car's screen. Asked through an
+     * unstable client: `ContentResolver.query` ties this app to the other one while its answer is read, and Android ends both when the
+     * other one's process dies then, as when Play updates it. Here that is only an answer that doesn't come.
+     */
     private fun inCar(): Boolean =
         runCatching {
-            ctx.contentResolver.query(CAR.toUri(), arrayOf(CAR_STATE), null, null, null)?.use {
-                it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(CAR_STATE)) == CAR_PROJECTION
+            ctx.contentResolver.acquireUnstableContentProviderClient(CAR.toUri())?.use { auto ->
+                auto.query(CAR.toUri(), arrayOf(CAR_STATE), null, null, null)?.use {
+                    it.moveToFirst() && it.getInt(it.getColumnIndexOrThrow(CAR_STATE)) == CAR_PROJECTION
+                }
             }
         }.getOrNull() == true
 
