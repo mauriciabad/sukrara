@@ -755,7 +755,8 @@ expiration now + 1 h, content NIP-44 `D → G_n`:
   sent at once) and over **BLE** to subscribed followers (backlog key `alert`, so a follower that connects within
   minutes still gets the newest one).
 - Followers accept it with the **same checks as live** (author ∈ `roster.devices`, known `gk`, decrypts, `v == 3`),
-  dedupe by event id (it can arrive over BLE and several relays), and **ignore `at` older than 10 min**.
+  dedupe by event id (it can arrive over BLE and several relays), and **ignore `at` older than 10 min** by their own clock. (A known
+  limit: a follower whose clock is that far ahead of the wearer's shows none of their alerts, while the readings go on.)
 - In `"wearer"` mode the follower posts the same kind with its **own** sound choice (unless its own notification
   actions quiet it, §2); `show` posts it without sound (unless its own Mute or Mute all quiets the side; Remind less
   doesn't space it: it isn't a ring); `clear` removes it. The value shown follows the follower's own readings (§1
