@@ -236,6 +236,31 @@ T({"name": "times from date when created_at is missing; zero amounts are not tre
    "expect": {"upsert": [{"id": pid("d1", "insulin"), "k": "rapid", "a": 1.5, "t": T0 - 240, "n": ""}],
               "delete": [], "push": [], "remove": []}})
 
+LONG = "a" * 99 + "é"  # 101 bytes: a treatment's note is at most 100 (contracts/treatments/SPEC.md)
+CUT = "a" * 99
+FULL = "b" * 100
+T({"name": "a note of 101 bytes arrives cut to 100, never through a character",
+   "site": [doc("n4", T0 - 400, eventType="Note", notes=LONG + "bc"),
+            doc("n5", T0 - 300, eventType="Correction Bolus", insulin=2, notes=FULL + "b")],
+   "local": [], "ledger": {"pulled": [], "pushed": {}},
+   "expect": {"upsert": [{"id": pid("n4", "note"), "k": "note", "a": 0, "t": T0 - 400, "n": CUT},
+                         {"id": pid("n5", "insulin"), "k": "rapid", "a": 2, "t": T0 - 300, "n": FULL}],
+              "delete": [], "push": [], "remove": []}})
+T({"name": "a note of 101 bytes that comes back, another app's and one of Sukrara's made longer on the site: the same, "
+           "nothing is written here or there",
+   "site": [doc("n4", T0 - 400, eventType="Note", notes=LONG),
+            doc("x1", T0 - 120, identifier=OWN, eventType="Note", notes=FULL + "b", app="Sukrara", device=DEV)],
+   "local": [{"id": pid("n4", "note"), "k": "note", "a": 0, "t": T0 - 400, "n": CUT, "u": ms(T0 - 300), "del": False},
+             {"id": OWN, "k": "note", "a": 0, "t": T0 - 120, "n": FULL, "u": ms(T0 - 100), "del": False}],
+   "ledger": {"pulled": [pid("n4", "note")], "pushed": {OWN: ms(T0 - 100)}},
+   "expect": {"upsert": [], "delete": [], "push": [], "remove": []}})
+T({"name": "a long-acting dose's note of 100 bytes comes back whole: the words before it on the site don't count",
+   "site": [doc("x1", T0 - 120, identifier=OWN, eventType="Note", insulinType="long-acting",
+                notes="Long-acting insulin 12 U · " + FULL, app="Sukrara", device=DEV)],
+   "local": [{"id": OWN, "k": "long", "a": 12, "t": T0 - 120, "n": FULL, "u": ms(T0 - 100), "del": False}],
+   "ledger": {"pulled": [], "pushed": {OWN: ms(T0 - 100)}},
+   "expect": {"upsert": [], "delete": [], "push": [], "remove": []}})
+
 for c in cases:
     c["expect"]["upsert"].sort(key=lambda e: (e["t"], e["id"]))
     for k in ("delete", "push", "remove"):

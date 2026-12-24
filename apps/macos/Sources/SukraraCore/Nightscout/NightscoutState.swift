@@ -184,7 +184,7 @@ public struct NightscoutState: Codable, Equatable, Sendable {
                 own.k = e.k
                 own.a = e.a
                 own.t = e.t
-                own.n = Treatment.truncated(e.n)
+                own.n = e.n
                 own.u = max(ms, own.u)
                 entries[e.id] = own
                 ledger.pushed[e.id] = own.u

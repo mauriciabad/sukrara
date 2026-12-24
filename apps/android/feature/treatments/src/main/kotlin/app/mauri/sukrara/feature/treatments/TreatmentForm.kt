@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.treatments
 import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentNote
 
 /** One entry the treatment dialog saves (amount in units or grams; 0 for a note). */
 data class NewEntry(
@@ -23,7 +24,7 @@ data class NewEntry(
 object TreatmentForm {
     const val MAX_UNITS = 100.0
     const val MAX_GRAMS = 500.0
-    const val NOTE_BYTES = 100
+    const val NOTE_BYTES = TreatmentNote.BYTES
 
     /** An amount field's parsed value. */
     sealed interface Amount {
@@ -118,15 +119,5 @@ object TreatmentForm {
     fun clip(
         text: String,
         maxBytes: Int,
-    ): String {
-        var bytes = 0
-        var end = 0
-        while (end < text.length) {
-            val cp = text.codePointAt(end)
-            bytes += String(Character.toChars(cp)).toByteArray(Charsets.UTF_8).size
-            if (bytes > maxBytes) break
-            end += Character.charCount(cp)
-        }
-        return text.substring(0, end)
-    }
+    ): String = TreatmentNote.cut(text, maxBytes)
 }

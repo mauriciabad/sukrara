@@ -5,6 +5,7 @@ package app.mauri.sukrara.integrations.nightscout.site
 
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentNote
 import app.mauri.sukrara.core.model.pump.AutomaticDose
 import app.mauri.sukrara.integrations.nightscout.NsDocs
 import kotlinx.serialization.Serializable
@@ -67,7 +68,8 @@ object NsTreatmentSync {
      * The entries [doc] stands for: its insulin (long-acting when `insulinType` says long, else rapid), its carbs and,
      * with neither, a note; the loop's own insulin (the automatic-dose guard, [AutomaticDose.nightscout]: SMBs, temp basals,
      * Loop's automatic boluses, Control-IQ's through tconnectsync) and every other event stand for nothing. [ownId]
-     * names a single entry (an own document read back) instead of the pulled ids.
+     * names a single entry (an own document read back) instead of the pulled ids. A note is cut as a treatment keeps it
+     * ([TreatmentNote]): the site's longer one is the same note at the next read, and reaches the followers.
      */
     fun entriesOf(
         doc: JsonObject,
@@ -83,16 +85,18 @@ object NsTreatmentSync {
         val insulinType = doc.text("insulinType").orEmpty()
         if (event == "Note" && insulinType.contains("long", ignoreCase = true)) {
             LONG_NOTE.matchEntire(notes)?.let { m ->
-                return listOf(SyncEntry(id("insulin"), TreatmentKind.LongInsulin, m.groupValues[1].toDouble(), at, m.groupValues[2]))
+                val rest = TreatmentNote.cut(m.groupValues[2])
+                return listOf(SyncEntry(id("insulin"), TreatmentKind.LongInsulin, m.groupValues[1].toDouble(), at, rest))
             }
         }
+        val note = TreatmentNote.cut(notes)
         val out = ArrayList<SyncEntry>(2)
         doc.number("insulin")?.takeIf { it > 0 }?.let { u ->
             val kind = if (insulinType.contains("long", ignoreCase = true)) TreatmentKind.LongInsulin else TreatmentKind.RapidInsulin
-            out += SyncEntry(id("insulin"), kind, u, at, notes)
+            out += SyncEntry(id("insulin"), kind, u, at, note)
         }
-        doc.number("carbs")?.takeIf { it > 0 }?.let { g -> out += SyncEntry(id("carbs"), TreatmentKind.Carbs, g, at, notes) }
-        if (out.isEmpty() && event in NOTE_EVENTS && notes.isNotEmpty()) out += SyncEntry(id("note"), TreatmentKind.Note, 0.0, at, notes)
+        doc.number("carbs")?.takeIf { it > 0 }?.let { g -> out += SyncEntry(id("carbs"), TreatmentKind.Carbs, g, at, note) }
+        if (out.isEmpty() && event in NOTE_EVENTS && note.isNotEmpty()) out += SyncEntry(id("note"), TreatmentKind.Note, 0.0, at, note)
         return if (ownId != null) out.take(1) else out
     }
 
