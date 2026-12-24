@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.nightscout.site
 
+import app.mauri.sukrara.core.model.AnswerNumber
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentNote
@@ -205,7 +206,7 @@ object NsTreatmentSync {
     private fun JsonObject.number(k: String): Double? {
         val p = this[k] as? JsonPrimitive ?: return null
         if (p == JsonNull) return null
-        return (p.doubleOrNull ?: p.contentOrNull?.toDoubleOrNull())?.takeIf { it.isFinite() }
+        return AnswerNumber.sane(p.doubleOrNull ?: p.contentOrNull?.toDoubleOrNull())
     }
 
     /** `created_at` (ISO, a zone-less one as UTC), else `date` / `mills` (ms). */

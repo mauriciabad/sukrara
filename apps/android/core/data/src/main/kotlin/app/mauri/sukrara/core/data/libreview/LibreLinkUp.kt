@@ -3,11 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data.libreview
 
+import app.mauri.sukrara.core.model.AnswerNumber
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -15,7 +17,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.longOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -349,11 +350,18 @@ class LibreLinkUp(
                 }.joinToString(" ")
                 .trim()
 
-        /** The people a connections answer ([body] = its whole object) lists, in its order. */
-        fun people(body: JsonObject): List<LluPerson> =
-            ((body["data"] as? JsonArray) ?: JsonArray(emptyList()))
-                .mapNotNull { it as? JsonObject }
-                .mapNotNull { c -> c.text("patientId")?.takeIf { it.isNotEmpty() }?.let { LluPerson(it, nameOf(c)) } }
+        /**
+         * The people a connections answer ([body] = its whole object) lists, in its order; null = it can't be read (no list,
+         * or nobody in it can be), never that no one shares.
+         */
+        fun people(body: JsonObject): List<LluPerson>? {
+            val list = body["data"] as? JsonArray ?: return null
+            val people =
+                list
+                    .mapNotNull { it as? JsonObject }
+                    .mapNotNull { c -> c.text("patientId")?.takeIf { it.isNotEmpty() }?.let { LluPerson(it, nameOf(c)) } }
+            return people.takeIf { it.isNotEmpty() || list.isEmpty() }
+        }
 
         /**
          * Whose glucose to read among [choices] (connections.json): [saved] while still shared (else gone); for your own
@@ -396,7 +404,7 @@ class LibreLinkUp(
             live: Boolean,
         ): Reading? {
             val t = time(m.text("FactoryTimestamp")) ?: return null
-            val sent = m.double("ValueInMgPerDl")?.takeIf { it.isFinite() } ?: 0.0
+            val sent = m.double("ValueInMgPerDl") ?: 0.0
             // its LO / HI marks count at the sensor's limits (a 40 marked low is below 40) or where the number is missing
             val v =
                 when {
@@ -408,12 +416,25 @@ class LibreLinkUp(
             return Reading(t, floor(v + 0.5).toInt(), rate, source)
         }
 
-        /** One graph answer ([body] = its whole object): graph.json's rules. */
-        fun graph(body: JsonObject): LluGraph {
-            val data = body["data"] as? JsonObject ?: JsonObject(emptyMap())
+        /** Whether one of the graph's rows says when and how much, whether or not that is a glucose. */
+        private fun readable(row: JsonElement): Boolean {
+            val m = row as? JsonObject ?: return false
+            if (time(m.text("FactoryTimestamp")) == null) return false
+            return m.double("ValueInMgPerDl") != null || m.bool("isLow") == true || m.bool("isHigh") == true
+        }
+
+        /**
+         * One graph answer ([body] = its whole object): graph.json's rules; null = it can't be read (its data is no object, or
+         * none of its rows says when and how much), never that there are no readings.
+         */
+        fun graph(body: JsonObject): LluGraph? {
+            val data = body["data"] as? JsonObject ?: return null
             val conn = data["connection"] as? JsonObject ?: JsonObject(emptyMap())
+            val points: List<JsonElement> = data["graphData"]?.let { it as? JsonArray ?: listOf(it) }.orEmpty()
+            val rows = (points + listOfNotNull(conn["glucoseMeasurement"])).filter { it != JsonNull }
+            if (rows.isNotEmpty() && rows.none(::readable)) return null
             val out = ArrayList<Reading>()
-            (data["graphData"] as? JsonArray)?.forEach { e ->
+            points.forEach { e ->
                 (e as? JsonObject)?.let { reading(it, SourceId.LibreLinkUpGraph, live = false) }?.let(out::add)
             }
             (conn["glucoseMeasurement"] as? JsonObject)?.let { reading(it, SourceId.LibreLinkUp, live = true) }?.let(out::add)
@@ -444,9 +465,9 @@ class LibreLinkUp(
 
         private fun JsonObject.int(k: String): Int? = prim(k)?.intOrNull
 
-        private fun JsonObject.long(k: String): Long? = prim(k)?.longOrNull ?: prim(k)?.doubleOrNull?.toLong()
+        private fun JsonObject.long(k: String): Long? = double(k)?.toLong()
 
-        private fun JsonObject.double(k: String): Double? = prim(k)?.doubleOrNull
+        private fun JsonObject.double(k: String): Double? = AnswerNumber.sane(prim(k)?.doubleOrNull)
 
         private fun JsonObject.bool(k: String): Boolean? = prim(k)?.booleanOrNull
     }

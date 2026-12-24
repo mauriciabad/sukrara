@@ -1283,7 +1283,7 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   *Live · last reading 2 min ago*, *Late · last reading 9 min ago* (readings in gaps), *Nothing new from Nightscout: its
   last reading was 40 min ago. Check the app that uploads to it.* (the site answers, nothing reaches it; also *no
   glucose yet*), *No internet. Sukrara catches up when you're back.*, *No answer from ns.example.org. Check the
-  address.*, *Nightscout refused the token. Sign in again.*, *Nightscout asked Sukrara to wait.*, *Sensor warming up ·
+  address.* (also an answer that can't be read, below), *Nightscout refused the token. Sign in again.*, *Nightscout asked Sukrara to wait.*, *Sensor warming up ·
   ready at 19:13* (the site's sensor in its warm-up, its *Sensor Start* + the default 60 min, whatever the newest
   reading's age: that one is the old sensor's; past it *Sensor almost ready · waiting for the first reading*; home shows
   the card's warm-up, `health.json` `warmingUp`). Home shows it as the
@@ -1304,6 +1304,11 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   up, the health line says why and the step goes on), *Change site*. Editing a saved site keeps its token when the field is left empty (*Saved. Leave it empty to keep
   it.*); *Keep this site* goes back. No glucose value shows in setup (a value is a card surface). Mac: the same
   (`NightscoutRows.swift`), Return presses *Connect* until the site answers.
+- **An answer that can't be read** (#384; every online source, both apps; the cases in `contracts/sources`): no list where one should be, or
+  a list and nothing in it that can be read. It counts as no answer, never as *no one shares* or *nothing new*: the source says so in its own
+  words (*No answer from …*, *Dexcom doesn't answer…*; CareLink's list of people: *CareLink stopped answering Sukrara…*), keeps what it had and
+  asks again by itself. One row that can't be read among others is left out. A number that no time, amount or glucose can be (1e15 or more) counts
+  as not sent (`AnswerNumber`).
 - **Treatments both ways** (`source.nightscoutTreatments`, on; `contracts/sources/nightscout/treatments.json`): the
   site's last 24 h are read after each glucose read (entries the phone can't store are read again at a later call, and never
   slow the glucose down); another app's boluses, carbs, notes and long-acting doses arrive

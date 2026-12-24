@@ -855,7 +855,7 @@ class LibreLinkUpSource(
             if (r.outcome == LluCallOutcome.Retired && checked) shared(session, patient, now)?.let { return it }
             return Cycle(outcomeOf(r.outcome), retryAfterS = r.retryAfterS)
         }
-        val g = LibreLinkUp.graph(r.body ?: return Cycle(CallOutcome.Server))
+        val g = r.body?.let { LibreLinkUp.graph(it) } ?: return Cycle(CallOutcome.Server)
         val known = live.value.newest
         // the whole 12 h at the first call and after a gap, else only what's new (the graph's old points don't change)
         val from = if (known == null || Duration.between(known, now) > GAP) Instant.EPOCH else known.minus(OVERLAP)
