@@ -416,6 +416,9 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
       the vibration are the same in each (`logcat -b events -s notification_alert`). Turned, largest text, TalkBack (it says
       the alert, then the card), Spanish, light and dark.
+- [ ] The unlock is heard (a phone or emulator with a PIN; Android 13 and 16): lock, unlock, and `logcat -d | grep 'Exported Denial'` names
+      no `app.mauri.sukrara`. A *Low* that rang on the locked phone leaves the Garmin watch a few seconds after the unlock; locked again,
+      only its next ring brings it back. *Add treatment* from the lock screen loses its countdown when a fingerprint unlocks the phone.
 - [ ] The oldest Android (#371; an emulator with Android 13, then a phone): install and start; setup with the MiniMed fake as the
       source; the value in the status bar as the notification's icon (a Xiaomi may show Sukrara's logo there) and the card
       in the shade; each home screen widget; *Very low* (`SYNTHETIC --ei cycle 135`) with the screen off opens the alarm's page and

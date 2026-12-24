@@ -318,7 +318,8 @@ class MonitoringService : Service() {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
             }
-        registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
+        // exported, or the unlock never comes: System UI sends it (PhoneLock). Android lets no other app send any of the three
+        registerReceiver(receiver, filter, RECEIVER_EXPORTED)
         screenReceiver = receiver
         val blur = java.util.function.Consumer<Boolean> { m.repost() }
         runCatching { getSystemService(WindowManager::class.java)?.addCrossWindowBlurEnabledListener(mainExecutor, blur) }

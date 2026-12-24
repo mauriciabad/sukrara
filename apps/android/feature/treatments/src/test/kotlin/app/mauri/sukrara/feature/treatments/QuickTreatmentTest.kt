@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.treatments
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -198,6 +199,9 @@ class QuickTreatmentTest {
                 ).setup()
                 .get()
         assertFalse(activity.isFinishing)
+        // the unlock comes from System UI: on a phone only an exported receiver hears it (Robolectric gives it to any)
+        val unlock = Shadows.shadowOf(app).registeredReceivers.single { it.intentFilter.hasAction(Intent.ACTION_USER_PRESENT) }
+        assertTrue(unlock.flags and Context.RECEIVER_EXPORTED != 0)
     }
 
     /** #194: an alert's *Treatment* opens the dialog on Carbs and answers that alert on this phone, once (#39). */

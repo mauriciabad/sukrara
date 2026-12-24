@@ -45,7 +45,9 @@ class PhoneLock(
                     addAction(Intent.ACTION_SCREEN_ON)
                     addAction(Intent.ACTION_USER_PRESENT)
                 }
-            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            // System UI tells of the unlock, and Android keeps what isn't the system's own process or this app from a receiver that isn't
+            // exported (`BroadcastSkipPolicy`). All three are protected broadcasts: no other app can send them
+            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
             read()
             awaitClose { runCatching { context.unregisterReceiver(receiver) } }
         }.distinctUntilChanged()

@@ -218,7 +218,8 @@ class QuickTreatmentActivity : ComponentActivity() {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_USER_PRESENT)
             },
-            RECEIVER_NOT_EXPORTED,
+            // the unlock is System UI's to tell, which reaches only an exported receiver; no other app can send either
+            RECEIVER_EXPORTED,
         )
         // adding: the field THE kinds' order puts first (the alert this answers counts as ringing), once known (a moment)
         val answering = QuickTreatmentIntents.alertKind(intent)

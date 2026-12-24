@@ -377,6 +377,13 @@ built app, not in a unit test on 13.
 
 Tests of alerts, notifications, monitoring and MiniMed run on both ends: `@Config(sdk = [33, 36])`. A new one of those does too.
 
+**A receiver registered in code** (`registerReceiver`): with `RECEIVER_NOT_EXPORTED` it hears only the system's own process (uid 1000) and
+Sukrara. What another part of Android sends never comes, on 13 as on 16: the unlock (`ACTION_USER_PRESENT`, System UI), a notification
+channel turned off from its notification (sent in System UI's name), Bluetooth's bonds and links, NFC. Those need `RECEIVER_EXPORTED`, with
+nothing in the filter that another app may send (Android's `core/res/AndroidManifest.xml` lists the `protected-broadcast`s). Bluetooth on and
+off, the screen, Do Not Disturb, the ringer and app updates come from the system's process. Robolectric gives every receiver everything, so a
+test asks for the flag (`PhoneLockTest`).
+
 ## Strings (Android, English + Spain Spanish)
 
 Every user-visible text goes in the owning module's `src/main/res/values/strings.xml` and the same key in

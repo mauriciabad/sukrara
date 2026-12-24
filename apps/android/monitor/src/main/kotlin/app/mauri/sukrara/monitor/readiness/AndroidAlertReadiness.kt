@@ -390,8 +390,9 @@ class AndroidAlertReadiness(
                     // sent to registered receivers only (NotificationManagerService, FLAG_RECEIVER_REGISTERED_ONLY)
                     addAction(NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED)
                 }
-            // system broadcasts reach a not-exported receiver
-            ContextCompat.registerReceiver(ctx, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            // exported: an alert turned off from its notification is told in System UI's name (`NotificationManagerService.
+            // maybeNotifyChannelOwner`), which reaches no other receiver. No other app can send any of these, and nothing is read from them
+            ContextCompat.registerReceiver(ctx, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
             awaitClose { ctx.unregisterReceiver(receiver) }
         }.onStart { emit(Unit) }
 
