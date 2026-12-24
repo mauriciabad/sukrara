@@ -2059,8 +2059,8 @@ public final class AppModel {
         let reason = noDataReason
         let pumpShown = WidgetReloadPolicy.pump(data.pump)
         let state =
-            "\(monitoring ? "monitoring" : "idle") \(look.state.rawValue) \(data.alerts.status) settings \(widgetSettings)"
-            + " reason \(reason.map { String(describing: $0) } ?? "none") \(pumpShown.state)"
+            "\(monitoring ? "monitoring" : "idle") \(look.state.rawValue) \(WidgetReloadPolicy.badge(data.alerts))"
+            + " settings \(widgetSettings) reason \(reason.map { String(describing: $0) } ?? "none") \(pumpShown.state)"
         widget.update(
             WidgetSnapshot(
                 writtenAt: clock.now.timeIntervalSince1970, data: data, config: widgetGraph, unit: unit, reason: reason),

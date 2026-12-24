@@ -85,6 +85,11 @@ public struct CardAlerts: Sendable, Equatable, Codable {
     public var last: LastTreatment.Info?
     /// Each treatment's mute end (epoch s) by `GraphMark.id`; a treatment missing here mutes nothing (no mute line).
     public var muteEnds: [String: TimeInterval]
+    /// `status` is paused by a trend (a high falling back into range): its end moves with every reading, unlike a Mute's.
+    /// Only for the app that decides it; the widgets' file leaves it out.
+    public var byTrend = false
+
+    private enum CodingKeys: String, CodingKey { case status, last, muteEnds }
 
     public init(status: AlertStatus = .none, last: LastTreatment.Info? = nil, muteEnds: [String: TimeInterval] = [:]) {
         self.status = status

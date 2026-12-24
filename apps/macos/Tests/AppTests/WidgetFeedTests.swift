@@ -65,6 +65,37 @@ struct WidgetFeedTests {
                 == .at(start.addingTimeInterval(300)))
     }
 
+    /// #388: a fall's end moves with every reading. It reloads when the badge comes and goes, and with the value every 5 min.
+    @Test func aFallReloadsNoMoreThanItsValues() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        var policy = WidgetReloadPolicy()
+        var reloads = 0
+        func read(_ minute: Int, _ alerts: CardAlerts) {
+            let now = t0.addingTimeInterval(Double(minute * 60))
+            let shown = WidgetReloadPolicy.Shown(value: "\(230 - minute)", state: WidgetReloadPolicy.badge(alerts))
+            guard policy.decide(shown, now: now) == .now else { return }
+            policy.didReload(shown, now: now)
+            reloads += 1
+        }
+        read(0, CardAlerts(status: .needed(.high)))
+        #expect(reloads == 1)
+        for minute in 1...20 {
+            let end = t0.addingTimeInterval(Double(1500 + minute % 3 * 60)).timeIntervalSince1970
+            var fall = CardAlerts(status: .paused(.high, until: end))
+            fall.byTrend = true
+            read(minute, fall)
+        }
+        #expect(reloads == 5)  // the badge at minute 1, then the value at 6, 11 and 16
+        read(21, CardAlerts(status: .needed(.high)))
+        #expect(reloads == 6)
+        // a Mute, and a changed one, at once
+        for minutes in [30.0, 60] {
+            let end = t0.addingTimeInterval(minutes * 60).timeIntervalSince1970
+            read(22, CardAlerts(status: .paused(.high, until: end)))
+        }
+        #expect(reloads == 8)
+    }
+
     @Test func feedWritesTheSnapshotAndCountsReloads() throws {
         let file = FileManager.default.temporaryDirectory.appending(
             path: "sukrara-widget-\(UUID().uuidString)/glucose.json")
