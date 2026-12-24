@@ -60,8 +60,8 @@ class States(
             }
         }
 
-    private companion object {
-        fun String.id() = replaceFirstChar(Char::lowercase)
+    companion object {
+        private fun String.id() = replaceFirstChar(Char::lowercase)
 
         fun glucoseOf(
             s: GlucoseState,

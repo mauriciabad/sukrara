@@ -26,8 +26,9 @@ import kotlin.reflect.KClass
 
 /**
  * A desktop's storage for [app.mauri.sukrara.core.data.DataModule]: everything under [dir], with the SQLite that comes with
- * Room. A database found damaged at its opening is set aside there and then; damage found later ends the process
- * ([restart]), because Windows doesn't move a file that is open: the next start finds it first.
+ * Room. A database found damaged at its opening is set aside there and then, and its rows come back behind the start; damage found
+ * later is noted beside it and ends the process ([restart]), because Windows doesn't move a file that is open: the next start sets
+ * it aside, also when a look over the whole file doesn't show what a query ran into.
  */
 class DesktopStorage(
     private val dir: File,
@@ -35,10 +36,16 @@ class DesktopStorage(
 ) : StoragePlace {
     private val sqlite = BundledSQLiteDriver()
 
+    /** Called as a database is looked over at its opening: a big one on a slow disk is seen to go on. */
+    @Volatile var step: () -> Unit = {}
+
     override val files get() = File(dir, "files")
     override val deviceFiles get() = files
 
     override fun database(name: String) = File(dir, "databases/$name")
+
+    /** A query found [name]'s file damaged ([restart]). */
+    private fun noted(name: String) = File(dir, "databases/damaged-$name")
 
     override fun <T : RoomDatabase> builder(
         type: KClass<T>,
@@ -48,7 +55,9 @@ class DesktopStorage(
     ): RoomDatabase.Builder<T> {
         val file = database(name)
         file.parentFile.mkdirs()
-        if (file.exists() && !whole(file)) damaged.opener()(file)
+        val noted = noted(name)
+        if (file.exists() && (noted.exists() || !whole(file))) damaged.opener()(file)
+        noted.delete()
         val builder =
             when (type) {
                 SukraraDatabase::class -> Room.databaseBuilder<SukraraDatabase>(file.path)
@@ -57,7 +66,12 @@ class DesktopStorage(
             }
         @Suppress("UNCHECKED_CAST")
         return (builder as RoomDatabase.Builder<T>)
-            .setDriver(Noticing(sqlite) { restart("$name is damaged") })
+            .setDriver(
+                Noticing(sqlite) {
+                    runCatching { noted.createNewFile() }
+                    restart("$name is damaged")
+                },
+            )
             .addCallback(
                 object : RoomDatabase.Callback() {
                     override fun onDestructiveMigration(connection: SQLiteConnection) = replaced()
@@ -67,10 +81,24 @@ class DesktopStorage(
 
     private fun whole(file: File): Boolean =
         try {
+            // SQLite looks it over in one go, without a word; read before, it is in memory, and only that part takes long
+            for (part in listOf(file, File(file.path + "-wal"))) read(part)
             sqlite.open(file.path).use { c -> c.prepare("PRAGMA quick_check(1)").use { it.step() && it.getText(0) == "ok" } }
         } catch (e: SQLiteException) {
             !e.damage
         }
+
+    private fun read(file: File) {
+        val buffer = ByteArray(1 shl 20)
+        runCatching {
+            if (file.exists()) {
+                file.inputStream().use { from ->
+                    do step() while (from.read(buffer) >= 0)
+                }
+            }
+        }
+        step()
+    }
 
     override suspend fun open(db: RoomDatabase) = db.useReaderConnection { }
 

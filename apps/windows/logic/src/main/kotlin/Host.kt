@@ -56,29 +56,47 @@ interface Moment {
  * The machine's own time. A sleep is measured by a thread that looks every [LOOK_MS]: whatever is missing between two looks is time in
  * which nobody could hear anything. So it needs no word of the window, which can come after a timer that was due, and Windows' own
  * short wakings of a sleeping PC count as what they are.
+ *
+ * Two clocks are asked, and the longer gap counts. The [counter] goes on through a sleep: Java's nanoTime is Windows'
+ * QueryPerformanceCounter, which "includes the time when the machine was in a sleep state" (Microsoft). Should a machine's stand still
+ * all the same, the [wall] clock tells. A wall clock put forward by hand looks like a sleep then: No data waits up to two minutes for
+ * the source, no more.
  */
-class RealTime : Moment {
+class RealTime(
+    private val counter: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val wall: () -> Long = System::currentTimeMillis,
+    private val log: (String) -> Unit = System.err::println,
+    watch: Boolean = true,
+) : Moment {
     override val clock = SystemClock
-    private var seen = elapsedMs()
+    private var seen = counter()
+    private var seenWall = wall()
     private var missing = 0L
 
     init {
-        thread(isDaemon = true, name = "sleep watch") {
-            while (true) {
-                Thread.sleep(LOOK_MS)
-                look()
+        if (watch) {
+            thread(isDaemon = true, name = "sleep watch") {
+                while (true) {
+                    Thread.sleep(LOOK_MS)
+                    look()
+                }
             }
         }
     }
 
-    // Java's nanoTime on Windows is QueryPerformanceCounter, which counts the time asleep too
-    override fun elapsedMs() = System.nanoTime() / 1_000_000
+    override fun elapsedMs() = counter()
 
     @Synchronized
-    private fun look() {
-        val now = elapsedMs()
-        if (now - seen > ASLEEP_MS) missing += now - seen
+    fun look() {
+        val now = counter()
+        val nowWall = wall()
+        val gap = maxOf(now - seen, nowWall - seenWall)
+        if (gap > ASLEEP_MS) {
+            missing += gap
+            log("nothing ran for ${(now - seen) / 1_000} s by the counter, ${(nowWall - seenWall) / 1_000} s by the clock")
+        }
         seen = now
+        seenWall = nowWall
     }
 
     @Synchronized

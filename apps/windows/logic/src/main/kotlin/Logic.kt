@@ -30,7 +30,7 @@ import app.mauri.sukrara.core.model.TrendUse
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpSourcing
-import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
@@ -148,12 +148,17 @@ class Logic(
         flow { emitAll(combine(spec, follower.engine.state) { s, f -> PumpArrows.of(s?.kind, (f as? FollowState.Following)?.source?.kind) }) }
             .distinctUntilChanged()
 
+    /** THE hub's readings (one a process), without and with their trend: for the hub and for what the window gets. */
+    val rawReadings: ReadingsRepository by lazy { data.hubReadings() }
+    val trends: Flow<TrendUse> by lazy { TrendReadings.use(settings.settings, pumpArrows) }
+    val readings: ReadingsRepository by lazy { TrendReadings(rawReadings, trends) }
+
     val hub: GlucoseHubImpl by lazy {
         GlucoseHubImpl(
             scope,
             dispatchers,
             clock,
-            TrendReadings(data.hubReadings(), TrendReadings.use(settings.settings, pumpArrows)),
+            readings,
             data.typedStore("monitor-record", MonitorRecord.serializer(), MonitorRecord(), MonitorRecord(startedAtEpochMs = clock.now().toEpochMilli())),
             spec,
         )
@@ -353,8 +358,10 @@ class Logic(
      */
     suspend fun start(step: (String) -> Unit) {
         step("files")
+        storage.step = { step("files") }
         data.ready()
         data.unlock()
+        storage.step = {}
         step("files")
         pumpHub.open(data.pumpStore)
         source.heal()
@@ -420,12 +427,6 @@ class Logic(
         alerts.reset()
         hub.resetMonitoring()
     }
-
-    /** How the readings' trend is worked out: the same for the hub and for what the window gets. */
-    val trends: Flow<TrendUse> get() = TrendReadings.use(settings.settings, pumpArrows)
-
-    /** The stored readings with their trend, as the hub has them. */
-    fun stored(): TrendReadings = TrendReadings(data.hubReadings(), trends)
 
     companion object {
         const val BUILD = "0.1.0"

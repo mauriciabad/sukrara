@@ -42,8 +42,9 @@ fun main(args: Array<String>) {
                 lock = if ("windows" in System.getProperty("os.name").lowercase()) KeyLock.Dpapi else KeyLock.None,
                 relays = arg("relay")?.let { RelayAccess.Local(listOf(it)) } ?: RelayAccess.Public,
                 lluServer = arg("llu")?.let { it.substringBefore("://") to it.substringAfter("://") },
-                restart = { what ->
-                    pipe.send(Damaged(what))
+                // the next start sets it aside and tells the window
+                restart = { why ->
+                    System.err.println(why)
                     pipe.flush(500)
                     exitProcess(DAMAGED)
                 },
@@ -118,10 +119,10 @@ private suspend fun begin(
         pipe.send(Beat(starting = what))
     }
     logic.start(::step)
-    logic.data.corruption.files.value.forEach { pipe.send(Damaged(it.store)) }
+    logic.scope.launch { Damages(logic.data.corruption, pipe::send).tell() }
     val states = States(logic, pipe::send)
     states.once()
-    val readings = ReadingsOut(logic.stored(), logic.data.hubReadings(), logic.moment.clock, pipe::send)
+    val readings = ReadingsOut(logic.readings, logic.rawReadings, logic.moment.clock, pipe::send)
     readings.first { step("readings") }
     states.follow(logic.scope)
     logic.follow()
