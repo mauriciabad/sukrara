@@ -20,7 +20,8 @@ Checks
   parity      path groups that must change together (parity.json), skip: 'Parity-skip: <group>: <reason>'
   features    app code changes need docs/FEATURES.md, skip: 'Features-skip: <reason>'
   changes     a change to an app's paths (contracts/apps/apps.json) without a change file (changes/*.md) naming the
-              app: a NOTE, skip: 'Changes-skip: <reason>'; a change file that doesn't parse (its apps, kind, bullet;
+              app, skip: 'Changes-skip: <reason>': a NOTE, a failure once tools/check/features-strict exists (nobody is
+              asked about the other apps without one); a change file that doesn't parse (its apps, kind, bullet;
               changes/README.md) fails
   words       one word per thing (GLOSSARY.md, read by this check): a text the change adds or edits (Android strings en and
               es, the Mac's string catalog, the Garmin apps' strings, the website's pages and interface words, store
@@ -449,10 +450,10 @@ def check_change_files(ch, rep):
                 rep.add("FAIL", "changes", "%s: %s (the format: changes/README.md)" % (p, e))
 
 
-def check_changes(ch, messages, rep):
+def check_changes(ch, messages, strict, rep):
     """A change to an app's paths (contracts/apps/apps.json) comes with a change file naming the app, or says why not
-    with 'Changes-skip: <reason>' (internal work: refactors, tests, tooling). A NOTE, never a failure: whether a person
-    notices it needs judgement."""
+    with 'Changes-skip: <reason>' (internal work: refactors, tests, tooling). A NOTE while tools/check/features-strict is
+    absent; once it exists it fails: without a change file nobody is asked about the other apps (docs/64)."""
     if trailers(messages, "Changes-skip"):
         return
     named = set()
@@ -465,7 +466,8 @@ def check_changes(ch, messages, rep):
     for app in registry_apps(ch):
         touched = sorted(p for p in ch.files if versions.concerns(app, p))
         if touched and app["id"] not in named:
-            rep.add("NOTE", "changes", "%s changed (%s%s) without a change file naming %s: add changes/<slug>.md\n"
+            rep.add("FAIL" if strict and features.STRICT in tree_files(ch) else "NOTE", "changes",
+                    "%s changed (%s%s) without a change file naming %s: add changes/<slug>.md\n"
                     "(changes/README.md) if a person notices it, else the trailer  Changes-skip: <reason>"
                     % (app["name"], ", ".join(touched[:3]), " …" if len(touched) > 3 else "", app["id"]))
 
@@ -2208,7 +2210,7 @@ def main(argv):
     if only in (None, "coupling"):
         check_parity(ch, messages, strict, rep)
         check_features(ch, messages, strict, rep)
-        check_changes(ch, messages, rep)
+        check_changes(ch, messages, strict, rep)
         check_feature_change(ch, messages, strict, rep)
         check_words(ch, messages, mode != "staged", rep)
     if only != "coupling":

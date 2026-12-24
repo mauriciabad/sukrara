@@ -449,6 +449,16 @@ feature() {
   mine || return 0
   judge "$1" "$2" parity-features "$(found --only coupling --range "$said..$(commit "$said" "${5:-change}" "$3" "$4")")"
 }
+if mine; then
+  silent="$(commit "$said" "an app changes" apps/android/app/src/main/kotlin/X.kt "val x = 1")"
+  judge "with the switch on, an app that changes without a change file fails" fail changes "$(found --only coupling --range "$said..$silent")"
+fi
+if mine; then
+  why="$(commit "$said" "an app changes
+
+Changes-skip: a refactor" apps/android/app/src/main/kotlin/X.kt "val x = 1")"
+  judge "... with the reason why nobody notices passes" pass changes "$(found --only coupling --range "$said..$why")"
+fi
 feature "a change file without its features fails" fail changes/x.md "$(change android fix)"
 feature "a feature the registry doesn't have fails" fail changes/x.md "$(change android fix 'features: [log.nothing]')"
 feature "a change that is about no feature passes" pass changes/x.md "$(change android fix 'features: []')"
@@ -493,7 +503,7 @@ if [ -n "$(GIT_INDEX_FILE="$real_index" git -C "$root" ls-files tools/check/feat
 <FeatureTile icon=\"x\" title=\"Telepathy\">Knows.</FeatureTile>"
   case_ "a claim on nothing fails" fail parity-features "$feats" "$(real '"pens.*"' '"pens.*", "pencils.*"')"
   case_ "'not there' about a platform whose setting is there fails" fail parity-features "$feats" "$(real '"settings": ["pens.*"]' '"settings": ["pens.*", "alerts.night.*"]' | sed 's/, "settings": \["alerts.night.\*"\]//')"
-  case_ "a platform being built that says nothing passes" pass parity-features "$feats" "$(real '"iphone": "todo: as CarPlay", ' '')"
+  case_ "a platform being built that says nothing passes" pass parity-features "$feats" "$(real '"iphone": "todo: as Apple Health", ' '')"
 fi
 
 # rewritten: a commit of the old history (listed through SUKRARA_REWRITTEN_OLD) must never be an ancestor again
