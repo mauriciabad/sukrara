@@ -141,7 +141,7 @@ jobs:
           run() { timeout -k 10 "$1" dotnet test --project tests/Sukrara.App.Tests --no-progress --output Detailed --filter-class "$2" > "$GITHUB_WORKSPACE/$3" 2>&1; }
           run 600 '*LogicTimelineKilledTests' joint-killed.log && ok=0 || ok=$?
           echo "killed: exit $ok"; tail -c 12000 "$GITHUB_WORKSPACE/joint-killed.log"
-          run 2100 '*LogicTimeline*Tests*' joint.log || ok=$?
+          run 2400 '*LogicTimeline*' joint.log || ok=$?
           echo "all: exit $ok"
           grep -cE '^ *(passed|✓)' "$GITHUB_WORKSPACE/joint.log" || true
           grep -vE '^ *(passed|✓)' "$GITHUB_WORKSPACE/joint.log" | tail -c 60000
