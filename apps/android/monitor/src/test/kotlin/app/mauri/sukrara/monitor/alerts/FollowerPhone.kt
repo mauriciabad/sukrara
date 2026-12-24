@@ -143,6 +143,17 @@ internal class FollowerPhone(
         }
     }
 
+    /** The follower engine, as the hub has it. */
+    private inner class Follow : ReadingSource {
+        override val readings = MutableSharedFlow<List<Reading>>(extraBufferCapacity = 64)
+        override val sensor = MutableStateFlow(sensorNow())
+        override val status = MutableStateFlow<SourceStatus>(SourceStatus.Connecting)
+
+        override fun onBluetoothOn() = Unit
+
+        override fun onBluetoothOff() = Unit
+    }
+
     private inner class Process {
         val scope = CoroutineScope(SupervisorJob() + dispatchers.dispatcher + CoroutineExceptionHandler { _, e -> faults += "$e" })
         val remote = Channel<AlertEvent>(Channel.UNLIMITED)
@@ -164,16 +175,7 @@ internal class FollowerPhone(
                 zone = { ZoneOffset.UTC },
                 locked = { locked.value },
             )
-        val follow =
-            object : ReadingSource {
-                override val readings = MutableSharedFlow<List<Reading>>(extraBufferCapacity = 64)
-                override val sensor = MutableStateFlow(sensorNow())
-                override val status = MutableStateFlow<SourceStatus>(SourceStatus.Connecting)
-
-                override fun onBluetoothOn() = Unit
-
-                override fun onBluetoothOff() = Unit
-            }
+        val follow = Follow()
 
         /** The monitoring service: the hub, the alerts, then the source. */
         fun serve() {
