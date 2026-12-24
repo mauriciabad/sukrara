@@ -5,8 +5,10 @@ package app.mauri.sukrara.integrations.nightscout.site
 
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.testing.SentLog
+import app.mauri.sukrara.integrations.nightscout.site.FakeSite.Companion.text
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutWorld.Companion.FIRST
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutWorld.Companion.NEXT
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -72,6 +74,41 @@ class SamePersonEndsTest {
         ) { why ->
             repeat(2) {
                 assertBoth(new, 1.0, 3.0, 8.0, why = why)
+                later()
+            }
+        }
+
+    /** The clock was a day ahead at the first answer, which settled nothing; the read after it was put right does. */
+    @Test
+    fun theFirstAnswerWithTheRightClock() =
+        atEachEnd(
+            anotherSite = true,
+            before = {
+                dose(1.0)
+                val deleted = dose(8.0)
+                clock.advance(Duration.ofSeconds(60))
+                old.add(2.0, now)
+                val deletedHere = dose(5.0)
+                dose(3.0)
+                later()
+                // one dose got there another way, as a document of its own
+                new.treatments =
+                    old.treatments
+                        .filter { it.text("identifier") == deletedHere.id }
+                        .map { JsonObject(it + ("_id" to FakeSite.json(new.objectId()))) }
+                old.delete(deleted.id)
+                later()
+                delete(deletedHere)
+                measure(new)
+                ahead = Duration.ofHours(30)
+                move()
+                assertEquals(5, state.unsettled.size)
+                ahead = Duration.ZERO
+            },
+        ) { why ->
+            repeat(2) {
+                assertEquals("on the phone $why", listOf(1.0, 2.0, 3.0, 8.0), amounts())
+                assertEquals("on the site $why", listOf(1.0, 3.0, 8.0), new.units())
                 later()
             }
         }

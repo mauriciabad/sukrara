@@ -157,6 +157,23 @@ class NightscoutUnseenTest {
             assertEquals(1, old.asked)
         }
 
+    /** One with a later time, deleted on the site: it goes when its time comes, and isn't asked for at each read until then. */
+    @Test
+    fun aDoseOfLaterIsNotAskedForEachTime() =
+        world {
+            val dose = dose(8.0)
+            later()
+            old.correct(dose.id, "created_at" to NsDocs.isoUtc(now + Duration.ofHours(4)))
+            later()
+            old.delete(dose.id)
+            val asked = old.asked
+            repeat(3) { later() }
+            assertEquals(asked, old.asked)
+            assertEquals(8.0, here(dose.id)?.amount)
+            later(Duration.ofHours(4).seconds)
+            assertEquals(null, here(dose.id))
+        }
+
     /** The site is taken away while the phone asks it about a dose: nothing it said is stored. */
     @Test
     fun aSiteTakenAwayWhileItAnswersChangesNothing() =

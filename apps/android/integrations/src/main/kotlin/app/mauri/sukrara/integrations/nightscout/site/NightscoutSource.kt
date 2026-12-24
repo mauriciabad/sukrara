@@ -956,7 +956,7 @@ class NightscoutSource(
         val log = records.mapValuesTo(LinkedHashMap()) { it.value.treatment }
         val at = clock.now()
         var state = before.knowing(log.values)
-        if (state.moved) {
+        if (state.moved || state.unsettled.isNotEmpty()) {
             val (arrived, back) = state.arrive(site, log.values, day)
             state = arrived
             for (t in back) {
@@ -973,6 +973,7 @@ class NightscoutSource(
         store.update {
             it.copy(
                 moved = state.moved,
+                unsettled = state.unsettled,
                 kept = state.kept,
                 ledger = state.ledger,
                 documents = state.documents,
