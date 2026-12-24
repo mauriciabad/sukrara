@@ -1,0 +1,155 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Only for the branch `tmp-dexcom-proofs` (#230): the second commit alone, the alert rules old against new on both apps, and the
+# pictures nobody has seen yet. The commit message says which jobs run: [second] [rules] [pictures] [mac]. Never lands.
+name: TMP Dexcom proofs
+on:
+  push:
+    branches: [tmp-dexcom-proofs]
+permissions:
+  contents: read
+env:
+  # random timelines; the Mac's job tries 2,000 first
+  COUNT: 20000
+jobs:
+  second:
+    if: contains(github.event.head_commit.message, '[second]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    concurrency:
+      group: tmp-dexcom-proofs-second
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 3fc09150e4a68f3e5d9fbd19ad797c4e4751f87d # one system for reading other apps' notifications
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: The app and every module's tests compile at this commit
+        working-directory: apps/android
+        run: |
+          git log -1 --format='%H %s'
+          ./gradlew --no-daemon --continue --console=plain :app:compileFullDebugKotlin :app:compilePlayDebugKotlin \
+            :app:compileFullDebugUnitTestKotlin compileDebugUnitTestKotlin compileTestKotlin | tee "$RUNNER_TEMP/second.log"
+          grep -E '^> Task :(app|integrations|core:model|monitor|feature:[a-z]+|core:[a-z]+):compile.*Kotlin' "$RUNNER_TEMP/second.log" | sort
+
+  rules:
+    if: contains(github.event.head_commit.message, '[rules]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [1]
+    concurrency:
+      group: tmp-dexcom-proofs-rules-${{ matrix.first }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: Old and new, laid out
+        run: .github/proofs/lay.sh "$RUNNER_TEMP/sbs"
+      - name: What each engine says
+        run: .github/proofs/android.sh "$RUNNER_TEMP/sbs" "$COUNT" ${{ matrix.first }}
+      - name: Old against new
+        run: python3 .github/proofs/compare.py "$RUNNER_TEMP/sbs/out" android "$COUNT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success() || failure()
+        with:
+          name: rules-android-${{ matrix.first }}
+          path: ${{ runner.temp }}/sbs/out/*.txt
+          retention-days: 5
+
+  pictures:
+    if: contains(github.event.head_commit.message, '[pictures]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: tmp-dexcom-proofs-pictures
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: Settings' and home's galleries
+        working-directory: apps/android
+        run: |
+          # the Spanish gallery draws No data's page too, here alone
+          perl -0pi -e 's/("alert-kind-low-muted",\n)(\s+"threshold-review",)/$1                    "alert-kind-no-data", "alert-kind-no-data-dexcom", "alert-kind-no-data-dexcom-theirs",\n$2/ or die' \
+            feature/settings/src/test/kotlin/app/mauri/sukrara/feature/settings/SettingsGallery.kt
+          # Spanish on the galleries' own phone; settings on a taller one, so that a whole row shows at the largest text too
+          perl -pi -e 's/qualifiers = "es"/qualifiers = "es-w411dp-h891dp-xxhdpi"/; s/h891dp/h1800dp/' \
+            feature/settings/src/test/kotlin/app/mauri/sukrara/feature/settings/SettingsGallery.kt
+          perl -pi -e 's/qualifiers = "es"/qualifiers = "es-w411dp-h891dp-xxhdpi"/' \
+            feature/home/src/test/kotlin/app/mauri/sukrara/feature/home/HomeGallery.kt
+          git diff --stat
+          ./gradlew --no-daemon --continue -I "$GITHUB_WORKSPACE/.github/proofs/record.init.gradle.kts" \
+            :feature:settings:testDebugUnitTest --tests '*SettingsGallery.lightDefault' --tests '*SettingsGallery.darkDefault' \
+            --tests '*SettingsGallery.lightLargest' --tests '*SettingsGallery.darkLargest' --tests '*SettingsGallery.spanish' \
+            :feature:home:testDebugUnitTest --tests '*HomeGallery.spanish*'
+      - name: The ones to look at
+        if: success() || failure()
+        run: |
+          mkdir -p out
+          cp apps/android/feature/settings/build/outputs/roborazzi/settings-*alert-kind-no-data*.png out/
+          cp apps/android/feature/home/build/outputs/roborazzi/home-*.png out/
+          find out -name '*.png' | wc -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success() || failure()
+        with:
+          name: pictures-android
+          path: out
+          retention-days: 3
+
+  # one job for everything that needs a Mac: there is one machine
+  mac:
+    if: contains(github.event.head_commit.message, '[mac]')
+    runs-on: xcode-27
+    timeout-minutes: 75
+    concurrency:
+      group: tmp-dexcom-proofs-mac
+      cancel-in-progress: true
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Old and new, laid out
+        run: .github/proofs/lay.sh "$RUNNER_TEMP/sbs"
+      - name: Old against new, 2,000 random timelines
+        run: |
+          sysctl -n hw.ncpu
+          .github/proofs/mac.sh "$RUNNER_TEMP/sbs" 2000 1
+          python3 .github/proofs/compare.py "$RUNNER_TEMP/sbs/out" mac 2000
+      - name: Old against new, all
+        run: |
+          .github/proofs/mac.sh "$RUNNER_TEMP/sbs" "$COUNT" 1
+          python3 .github/proofs/compare.py "$RUNNER_TEMP/sbs/out" mac "$COUNT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success() || failure()
+        with:
+          name: rules-mac
+          path: ${{ runner.temp }}/sbs/out/*.txt
+          retention-days: 5
+      - name: The pictures
+        if: contains(github.event.head_commit.message, '[mac-pictures]') && (success() || failure())
+        working-directory: apps/macos
+        run: |
+          swift build --product sukrara-snap
+          for x in "" -es; do
+            SUKRARA_SNAP_ONLY=panel-dexcom- .build/debug/sukrara-snap shell$x "$RUNNER_TEMP/pictures/shell$x"
+            SUKRARA_SNAP_ONLY=settings-source-dexcomSame,settings-source-dexcomOld,settings-source-dexcomUnsure,alerts-details-no-data \
+              .build/debug/sukrara-snap windows$x "$RUNNER_TEMP/pictures/windows$x"
+          done
+          find "$RUNNER_TEMP/pictures" -name '*.png' | sort
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: contains(github.event.head_commit.message, '[mac-pictures]') && (success() || failure())
+        with:
+          name: pictures-mac
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 3
