@@ -270,9 +270,18 @@ final class AlertController {
     /// (`SensorEndedNotice.disproves`).
     private func judge() {
         var w = window
-        w?.disproved = sensorEnded.disproves(sensorEnd, latest: newestRead)
+        w?.disproved = disproved
         judged = w
         handle(.sensor(w))
+    }
+
+    /// Until the source has said something of the sensor's end in this run, the end is the one its life has: what the readings had
+    /// shown before Sukrara opened again still holds, so a *No data* that is up doesn't go for a moment (#385).
+    private var disproved: Bool {
+        let life = window.map {
+            SensorEndNow(end: Int64($0.end.timeIntervalSince1970), start: Int64($0.start.timeIntervalSince1970))
+        }
+        return sensorEnded.disproves(sensorEnd ?? life, latest: newestRead)
     }
 
     /// The reading source started (following someone, a source set up on this Mac, whether or not it has answered): no
@@ -416,7 +425,7 @@ final class AlertController {
                 now: Int64(clock.now.timeIntervalSince1970), quietUntil: noDataOffUntil))
         if sensorEnd != nil || was != nil { scheduleWake() }
         if sensorEnded.state != was { save() }
-        if let judged, judged.disproved != sensorEnded.disproves(sensorEnd, latest: newestRead) { judge() }
+        if let judged, judged.disproved != disproved { judge() }
     }
 
     /// Also the last one from before Sukrara opened (`AlertEngine.kept`): this Mac has read that sensor.
