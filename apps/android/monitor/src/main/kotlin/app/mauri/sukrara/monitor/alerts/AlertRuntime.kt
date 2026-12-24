@@ -545,7 +545,7 @@ class AlertRuntime(
             val named = kind?.let(AlertKind::fromWire)
             // seen, so a ring that nobody heard is no longer due, whoever's glucose it is; the app shows them all
             decided(answer = true) {
-                var due = named?.let(::sideAnswered) ?: (firing.keys.toList().count(::answered) > 0)
+                var due = named?.let(::sideAnswered) ?: (AlertGroup.entries.count(::answered) > 0)
                 if (named == null && unheard.isNotEmpty()) {
                     unheard.clear()
                     due = true
@@ -928,6 +928,7 @@ class AlertRuntime(
             when (input) {
                 is AlertInput.Mute -> sideAnswered(input.kind)
                 is AlertInput.RemindLess -> sideAnswered(input.kind)
+                is AlertInput.RemindAsUsual -> sideAnswered(input.kind)
                 is AlertInput.Settings -> own = input.settings
                 is AlertInput.Treatments -> doses = input.doses
                 is AlertInput.Sensor -> sensor = input.sensor
@@ -938,10 +939,11 @@ class AlertRuntime(
             run(input, now())
         }
 
-    /** What the person does about an alert (SPEC §4 "an answer"). */
+    /** What the person does about an alert (SPEC §4 "an answer"). What an *Unmute* itself brings back is a new ring, and sounds. */
     private fun isAnswer(input: AlertInput): Boolean =
         when (input) {
             is AlertInput.Mute, is AlertInput.MuteAll, is AlertInput.RemindLess -> true
+            is AlertInput.Unmute, is AlertInput.UnmuteAll, is AlertInput.RemindAsUsual -> true
             is AlertInput.Acknowledge, is AlertInput.Treatments -> true
             else -> false
         }
@@ -1119,10 +1121,12 @@ class AlertRuntime(
         // the followers first: whatever happens on this phone, they know
         effects.filterIsInstance<AlertEffect.Mirror>().forEach { e -> attempt(Step.Mirror) { events.publish(e.event) } }
         val scheduled = effects.filterIsInstance<AlertEffect.Schedule>()
-        // after a restart the rules only show what is up; one that nobody has heard still rings
+        // after a restart the rules only show what is up; one that nobody has heard still rings, unless they end it in the same breath
+        val over = effects.filterIsInstance<AlertEffect.Clear>().map { it.id }.toSet()
         val shown =
             effects.map { e ->
-                if (e is AlertEffect.Fire && !e.quiet && isDue(e.firing.kind.group, now)) e.copy(silent = false) else e
+                val due = e is AlertEffect.Fire && !e.quiet && e.firing.id !in over && isDue(e.firing.kind.group, now)
+                if (due) e.copy(silent = false) else e
             }
         if (shown.any { it is AlertEffect.Fire && !it.silent && !it.quiet }) ringing = now + RING_AGAIN_S
         scheduled.forEach { e -> attempt(Step.Alarm) { setAlarm(earliest(e.at, valueStepAt(now))) } }

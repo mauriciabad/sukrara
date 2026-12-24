@@ -332,6 +332,57 @@ class AlertProvenRingTest {
             assertEquals("heard", 1, rig.loud("low"))
         }
 
+    /** The new process shows what was up, and the rules end it in the same input. */
+    @Test fun `an alert that is over when the app is back isn't posted loud first`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            rig.runtime(presenter = phone).onState(low)
+            later(1)
+            val settings = AlertSettings()
+            rig.store.setSettings(settings.withRule(AlertKind.LOW, settings.rule(AlertKind.LOW).copy(on = false)))
+            rig.runtime(presenter = phone).tick()
+            assertEquals(1, rig.loud("low"))
+            assertEquals(emptyMap<AlertGroup, String>(), rig.presenter.slots)
+        }
+
+    @Test fun `Remind as usual and Unmute never make a ring that nobody sounded ring`() =
+        runTest {
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(low)
+            runtime.remindLess("low")
+            later(31)
+            phone.by = Rang.By.NOBODY
+            runtime.onState(low)
+            assertEquals(2, rig.loud("low"))
+            rig.after(20)
+            runtime.unmute("high")
+            runtime.unmuteAll()
+            assertEquals("another one's", 2, rig.loud("low"))
+            runtime.remindAsUsual("low")
+            assertEquals(2, rig.loud("low"))
+            later(1)
+            runtime.tick()
+            assertEquals("answered", 2, rig.loud("low"))
+        }
+
+    /** It is a low again right after: the rules show it without sound, and the person was there. */
+    @Test fun `opening the app answers an alert that has just gone too`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val runtime = rig.runtime(presenter = phone)
+
+            // one source all along: its start would be an input in between
+            suspend fun reads(mgdl: Int) = runtime.onState(rig.wearerState(rig.reading(mgdl)).copy(monitoringStartedAt = t0))
+            reads(60)
+            later(1)
+            reads(120)
+            runtime.acknowledge()
+            later(1)
+            reads(60)
+            assertEquals(1, rig.loud("low"))
+            assertEquals("resume low", rig.presenter.log.last())
+        }
+
     /** Only the wearer's word ends it here, and their phone went offline after it. */
     @Test fun `the wearer's alert that nobody heard rings no more once the readings are old`() =
         runTest {
