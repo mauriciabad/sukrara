@@ -39,6 +39,15 @@ object NavTargets {
     const val ACTION_MUTE_ALERT = "app.mauri.sukrara.action.MUTE_ALERT"
 
     /**
+     * An alarm's own page over the lock screen (#368): what the full-screen intent of an alert that rings *Like an alarm*
+     * opens, by the name of the page ([ALARM_ACTIVITY], not exported). [EXTRA_ALARM_TITLE]: that alert's headline, shown
+     * until the alerts say what is up.
+     */
+    const val ACTION_ALARM = "app.mauri.sukrara.action.ALARM"
+    const val ALARM_ACTIVITY = "app.mauri.sukrara.AlarmActivity"
+    const val EXTRA_ALARM_TITLE = "app.mauri.sukrara.extra.ALARM_TITLE"
+
+    /**
      * The new-sensor / sensor setup flow. Intents for it target [SENSOR_SETUP_ACTIVITY] explicitly (not exported:
      * only Sukrara's own PendingIntents reach it); the main activity ignores the action from any other app.
      */
@@ -85,6 +94,9 @@ object NavTargets {
 
     /** Settings › Infusion set (the set's reminder and the reservoir prompt's tap): MainActivity opens it. */
     const val ACTION_INFUSION_SET = "app.mauri.sukrara.action.INFUSION_SET"
+
+    /** The glucose (*Open Sukrara* on an alarm's page, #368), wherever Sukrara was left: MainActivity opens it. */
+    const val ACTION_GLUCOSE = "app.mauri.sukrara.action.GLUCOSE"
 
     /** The Pump page (the new-time-zone prompt's tap): MainActivity opens it. */
     const val ACTION_PUMP_PAGE = "app.mauri.sukrara.action.PUMP_PAGE"

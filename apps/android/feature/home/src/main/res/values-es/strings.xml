@@ -387,4 +387,11 @@
     <!-- The Pump page while the pump's clock is off this phone's (the new-time-zone prompt): %1$s = "6h", "5h 30m" -->
     <string name="pump_page_clock_behind">El reloj de tu bomba va %1$s atrasado respecto al móvil: pon en la bomba la hora del móvil</string>
     <string name="pump_page_clock_ahead">El reloj de tu bomba va %1$s adelantado respecto al móvil: pon en la bomba la hora del móvil</string>
+    <!-- An alarm's page over the lock screen (#368) -->
+    <string name="alarm_over">La alerta ha terminado</string>
+    <!-- the other alerts up, as in the notification: "Also: Falling fast" -->
+    <string name="alarm_also">También: %1$s</string>
+    <string name="alarm_mute">Silenciar</string>
+    <string name="alarm_close">Cerrar</string>
+    <string name="alarm_open_app">Abrir Sukrara</string>
 </resources>

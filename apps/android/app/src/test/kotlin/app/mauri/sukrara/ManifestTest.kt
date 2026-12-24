@@ -83,6 +83,30 @@ class ManifestTest {
     }
 
     /**
+     * What whoever holds the locked phone can reach (#2, #368): an alarm's page, its lengths and the quick treatment dialog,
+     * each a page of its own that no other app opens. Never the app: everything in it would be one tap away.
+     */
+    @Test
+    fun `only the pages made for it show over the lock screen`() {
+        val over = components.filter { it.attr("showWhenLocked") == "true" }
+        assertEquals(
+            setOf(
+                "app.mauri.sukrara.AlarmActivity",
+                "app.mauri.sukrara.MuteAlertActivity",
+                "app.mauri.sukrara.feature.treatments.QuickTreatmentActivity",
+            ),
+            over.map { it.attr("name") }.toSet(),
+        )
+        for (page in over) {
+            assertEquals("${page.attr("name")} is private", "false", page.attr("exported"))
+            assertEquals("${page.attr("name")} has no task of the app's", "", page.attr("taskAffinity"))
+        }
+        // the notifications name it (AlarmIntentsTest): a filter could only keep an intent from finding it
+        val alarm = named(app.mauri.sukrara.core.model.NavTargets.ALARM_ACTIVITY)
+        assertEquals(emptyList<String>(), alarm.childElements("intent-filter").map { it.tagName })
+    }
+
+    /**
      * Opening a CSV with Sukrara (#299): MainActivity is offered only for another app's content: URI of a CSV type, never
      * for every unknown file (octet-stream), text or spreadsheet, and no web page can open it (no BROWSABLE).
      */

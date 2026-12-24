@@ -19,6 +19,9 @@ measures every picture and font by itself, as the bytes the pool still gives bes
 next look's frame. From the pictures each look took, the largest two looks together: what both show counts once, a dial
 twice, as when the face is hidden and shown between them. A watch's bytes are its simulator.json's
 (graphicsResourcePoolSize). Linux (CI): under Xvfb (xvfb-run), like garmin_test.py run.
+
+Each watch is measured in a simulator started for it, since a running one now and then goes on with the watch before. The
+probe says first which watch it is on (its part number and its pool): another one's numbers never count.
 """
 import argparse
 import json
@@ -111,6 +114,7 @@ class AuraPoolView extends AuraView {
         drawing = false;
         if (AuraPoolProbe.whole == 0) {
             AuraPoolProbe.whole = AuraPoolProbe.free();
+            System.println("WATCH|" + System.getDeviceSettings().partNumber + "|" + AuraPoolProbe.whole);
             return;
         }
         if (picture(sheet)) {
@@ -212,6 +216,19 @@ def prepare(work, ids):
     return jungle, key
 
 
+def other_watch(device, text):
+    """What the probe says it ran on when that isn't [device], None when it is or before it says: a watch by its part number, and
+    by its pool, for one whose number the simulator doesn't know."""
+    said = next((l.split("|") for l in text.split("\n")[:-1] if l.startswith("WATCH|")), None)  # whole lines only
+    if said is None:
+        return None
+    c, pool = device_file(device, "compiler.json"), pool_size(device)
+    numbers = [n["number"] for n in c["partNumbers"]] + [c.get("worldWidePartNumber")]
+    if said[1] in numbers and abs(int(said[2]) - pool) <= pool * 0.05:
+        return None
+    return "a watch %s with a pool of %s B, not %s with %d B" % (said[1], said[2].strip(), numbers[0], pool)
+
+
 def looks(device, work, jungle, key, count):
     """What the probe says on [device]: ([(look, its bytes, its and the look's before it, what refused it, its pictures)],
     {picture: bytes}, the pool's bytes)."""
@@ -221,7 +238,9 @@ def looks(device, work, jungle, key, count):
     if b.returncode != 0 or not os.path.exists(prg):
         print(b.stdout[-4000:], b.stderr[-4000:])
         raise SystemExit("face_pool: the build failed (%s)" % device)
-    rows, text = [], ""
+    rows, text, other = [], "", None
+    if gt.simulator_running():
+        gt.stop_simulator()  # it may go on with the watch before this one
     for attempt in range(3):
         if not gt.simulator_running():
             gt.start_simulator()
@@ -235,13 +254,20 @@ def looks(device, work, jungle, key, count):
                 text = open(log, encoding="utf-8", errors="replace").read()
                 if len(text) != size:
                     size, still = len(text), time.time()
-                if "DONE" in text or "app crash" in text:
+                other = other_watch(device, text)
+                if other or "DONE" in text or "app crash" in text:
                     break
             gt.end(proc)
+        if other:
+            print("face_pool: %s: the simulator ran %s; once more in a new one" % (device, other))
+            gt.stop_simulator()
+            continue
         rows = [l.split("|") for l in text.splitlines() if l.startswith("POOL|")]
         if len(rows) == count or "app crash" in text:
             break
         gt.stop_simulator()  # monkeydo lost it, as face_memory.py
+    if other:
+        raise SystemExit("face_pool: %s: nothing measured, the simulator ran %s" % (device, other))
     if len(rows) != count:
         print(text[-2000:])
         raise SystemExit("face_pool: %d of %d looks drawn on %s" % (len(rows), count, device))

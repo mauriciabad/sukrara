@@ -353,6 +353,117 @@ scenario The clock set back an hour: a low minutes after it alerts at once  # #3
  6  glucose 62           => Low glucose
  7
 
+# Insulin and carbs keep their age for the rules whatever the clock does, back or ahead; the log keeps their times  # #359
+scenario The clock set back an hour after insulin: the highs stay quiet for the rest of its hour
+ 0  insulin 4, glucose 200
+ 5  clock back 1h                      # the insulin is dated after everything that follows
+60                       => High glucose · still high after insulin
+61
+
+scenario The clock set back an hour after carbs: a low an hour later isn't quiet for them
+ 0  glucose 75
+ 5  carbs 10
+10  clock back 1h
+66  glucose 65           => Low glucose     # a minute after the carbs' time comes again
+67
+
+scenario Carbs an hour old, then the clock set back an hour: they don't pass for new
+ 0  glucose 75
+ 5  carbs 10
+70  clock back 1h                      # by the clock they were eaten 5 minutes ago
+72  glucose 65           => Low glucose
+73
+
+scenario The clock set back, then a restart: the insulin from before still counts from when it was taken
+ 0  insulin 4, glucose 200
+ 5  clock back 1h
+10  restart
+60                       => High glucose · still high after insulin
+61
+
+scenario The clock set back an hour, then right again: insulin from before counts where it was
+settings no_data=off                   # the last reading looks an hour old for a moment
+ 0  insulin 4, glucose 200
+ 5  clock back 1h
+15  clock forward 1h
+60                       => High glucose · still high after insulin
+61
+
+scenario The clock set back twice: insulin from before still counts from when it was taken
+ 0  insulin 4, glucose 200
+ 5  clock back 1h
+10  clock back 30
+60                       => High glucose · still high after insulin
+61
+
+scenario The clock set back an hour and put forward by a little: carbs from before quiet no low when their time comes again
+ 0  glucose 75
+ 5  carbs 10
+10  clock back 1h
+12  clock forward 2                    # only nearer to right
+64  glucose 65           => Low glucose
+65
+
+scenario The clock an hour ahead for some minutes, then right: insulin just taken quiets the highs for its hour
+settings no_data=off                   # the last reading looks an hour old for a moment
+ 0  insulin 4, glucose 200
+ 5  clock forward 1h                   # by the clock it was taken an hour ago
+10  clock back 1h
+60                       => High glucose · still high after insulin
+61
+
+scenario The clock an hour ahead for some minutes, then right: carbs just eaten quiet a low for their 15 minutes
+settings no_data=off
+ 0  glucose 72
+ 1  carbs 10
+ 2  glucose 65
+ 4  clock forward 1h
+ 8  clock back 1h
+16                       => Low glucose · eat more
+17
+
+scenario Insulin logged while the clock is an hour ahead: right again, it counts from when it was taken
+settings no_data=off
+ 0  glucose 120
+ 1  clock forward 1h
+ 5  insulin 4, glucose 200
+10  clock back 1h
+65                       => High glucose · still high after insulin
+66
+
+scenario Insulin logged on a clock an hour behind, then put right: it doesn't look an hour old
+settings no_data=off
+ 0  glucose 120
+ 1  clock back 1h
+ 5  insulin 4, glucose 200
+10  clock forward 1h
+65                       => High glucose · still high after insulin
+66
+
+scenario The date set back by a day: yesterday's dinner at about this time doesn't pass for just eaten
+   0  glucose 100
+   1  carbs 10
+1445  clock back 24h                   # by the clock it was eaten 4 minutes ago
+1446  glucose 65         => Low glucose
+1447
+
+scenario The date set back by a day: nor does yesterday's insulin pass for just taken
+   0  glucose 100
+   1  insulin 4
+1445  clock back 24h
+1446  glucose 200        => High glucose
+1447
+
+scenario Alert me anyway while the clock is set back: right again, the same carbs don't quiet the low any more
+ 0  glucose 72
+ 3  carbs 10
+ 5  glucose 68                         # quiet after carbs
+ 6  clock back 10
+ 7  unmute low           => Low glucose · eat more
+ 8  clock forward 10     => Low glucose · eat more    # its repeat, due by the clock
+13                       => Low glucose · eat more
+14
+
 scenario Readings lost, one comes, lost again: No data goes on ringing at its repeat
  0  glucose 120, readings every 5
  1  sensor off

@@ -174,6 +174,7 @@ fun NightKindContent(
     kind: AlertKind,
     ui: AlertsUi,
     edit: ((AlertSettings) -> AlertSettings) -> Unit,
+    allowFullScreen: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     val rule = ui.settings.night.rule(kind)
@@ -192,6 +193,7 @@ fun NightKindContent(
             readOnlyWhy = stringResource(R.string.st_night_always).takeIf { kind == AlertKind.VERY_LOW },
             note = stringResource(R.string.st_night_always).takeIf { kind == AlertKind.VERY_LOW },
         )
+        FullScreenBlocked(rule.alarm && rule.on && nightOff == null, allowFullScreen)
         SettingsGroup(title = stringResource(R.string.st_alert_when), greyedAbove = nightOff ?: greyedBySwitch(rule.on)) {
             ValueRow(
                 stringResource(thresholdTitle(kind)),
@@ -214,7 +216,7 @@ fun NightKindContent(
                 stringResource(R.string.st_alarm),
                 rule.alarm,
                 { on -> edit(NightEdits.rule(kind) { it.copy(alarm = on) }) },
-                summary = stringResource(R.string.st_alarm_summary),
+                summary = alarmSummary(allowFullScreen != null),
                 icon = DsR.drawable.ds_ic_notifications_active,
             )
         }

@@ -70,6 +70,20 @@ class SensorEndedNotificationTest {
         assertEquals(Notification.GROUP_ALERT_SUMMARY, posted()!!.groupAlertBehavior)
     }
 
+    /** #370: as the page does, the event without whose it is. */
+    @Test fun `with glucose kept off the lock screen a locked phone reads only that it ended`() {
+        AlertNotifier(app, onLockScreen = { false }).showSensorEnded("Ana", sure = true, alarm = true, silent = false)
+        val n = posted()!!
+        assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+        assertEquals(
+            "Sensor ended",
+            n.publicVersion.extras
+                .getCharSequence(Notification.EXTRA_TITLE)
+                .toString(),
+        )
+        assertNull(n.publicVersion.extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+    }
+
     @Test fun `not sure, it claims nothing`() {
         notifier.showSensorEnded(null, sure = false, alarm = false, silent = false)
         assertEquals("No readings", posted()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())

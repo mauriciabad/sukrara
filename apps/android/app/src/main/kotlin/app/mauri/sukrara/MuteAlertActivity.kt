@@ -48,18 +48,12 @@ class MuteAlertActivity : ComponentActivity() {
         // "Mute lows" / "Silenciar bajas": the side as the mute lines name it, in the title's lower case (read once, in the
         // activity's own locale: it is recreated when that changes)
         val side = MuteText.sideName(kind.side, words).lowercase(resources.configuration.locales[0])
-        lifecycleScope.launch { graph.runningAlerts()?.runtime?.acknowledge(kind.wire) }
+        // not as Android makes it again (the phone turned): what rings by then may be a new one. So this answer outlives the screen
+        if (savedInstanceState == null) graph.scope.launch { graph.runningAlerts()?.runtime?.acknowledge(kind.wire) }
         setContent {
             SukraraTheme {
                 var first by remember { mutableStateOf<Int?>(null) }
-                LaunchedEffect(Unit) {
-                    first =
-                        runCatching {
-                            graph.alerts.store.settings
-                                .first()
-                                .actions.muteMin
-                        }.getOrDefault(SettingsSpec.ACTION_MUTE.default.roundToInt())
-                }
+                LaunchedEffect(Unit) { first = graph.firstMuteLength() }
                 first?.let { min ->
                     MuteSheet(
                         side = side,
@@ -79,7 +73,18 @@ class MuteAlertActivity : ComponentActivity() {
     }
 }
 
-/** The lengths dialog: [first] selected, each row "For 30 min" ([label]), *Custom* typed; TalkBack reads the radio rows. */
+/** The person's own first length of *Mute* (min): the one selected in the lengths dialog. */
+internal suspend fun AppGraph.firstMuteLength(): Int =
+    runCatching {
+        alerts.store.settings
+            .first()
+            .actions.muteMin
+    }.getOrDefault(SettingsSpec.ACTION_MUTE.default.roundToInt())
+
+/**
+ * The lengths dialog: [first] selected, each row "For 30 min" ([label]), *Custom* typed; TalkBack reads the radio rows.
+ * Both places are over the lock screen, for somebody who may have just woken up: large rows.
+ */
 @Composable
 internal fun MuteSheet(
     side: String,
@@ -94,5 +99,6 @@ internal fun MuteSheet(
         first.toDouble(),
         { label(it.roundToInt()) },
         onCancel,
+        large = true,
     ) { onMute(it.roundToInt()) }
 }

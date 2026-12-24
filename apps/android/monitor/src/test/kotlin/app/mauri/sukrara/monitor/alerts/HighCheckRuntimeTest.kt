@@ -63,6 +63,25 @@ class HighCheckRuntimeTest {
             assertEquals("the high is over", listOf(true, false, null), rig.highCheck.calls)
         }
 
+    /** #359: the clock is set back an hour, half an hour after her bolus: it asks 90 min after it all the same. */
+    @Test fun asksOnTimeWithTheClockSetBack() =
+        runBlocking {
+            val runtime = rig.runtime()
+
+            suspend fun highAt(min: Long, clock: Long) {
+                at(min + clock)
+                rig.elapsed = 1_000 + min * 60
+                runtime.high(280)
+            }
+            highAt(0, 0)
+            runtime.herPumpAndBolus()
+            for (m in 5L..30L step 5) highAt(m, 0)
+            for (m in 35L..85L step 5) highAt(m, -60)
+            assertEquals("85 min after her bolus: not yet", emptyList<Boolean?>(), rig.highCheck.calls)
+            highAt(90, -60)
+            assertEquals(listOf<Boolean?>(true), rig.highCheck.calls)
+        }
+
     @Test fun aFollowersPhoneNeverAsks() =
         runBlocking {
             val runtime = rig.runtime()

@@ -6,7 +6,7 @@ package app.mauri.sukrara.feature.settings
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.UnlockedSound

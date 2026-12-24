@@ -4,8 +4,11 @@
 package app.mauri.sukrara.monitor.notify
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 /** Android mutes an app's second sound within 1 s: an info sound never lands within [SoundGap.GAP_MS] of an alert's. */
 class SoundGapTest {
@@ -91,10 +94,40 @@ class SoundGapTest {
         assertEquals(0L, gap.alertWaitMs())
     }
 
+    /** A phone's clock never does this; Robolectric's does between two tests of one process. */
+    @Test fun `a sound that lies ahead of the clock holds nothing back`() {
+        gap.postNow(2, sounds = true) {}
+        gap.alertRang()
+        now -= 40_000 // the clock started over
+        assertEquals(0L, gap.alertWaitMs())
+        info("reminder")
+        advance(SoundGap.GAP_MS)
+        assertEquals(listOf("reminder" to 10_000L + SoundGap.GAP_MS), posts)
+    }
+
     @Test fun `different notifications wait on their own`() {
         info("a", id = 1)
         info("b", id = 2)
         advance(5_000)
         assertEquals(setOf("a", "b"), posts.map { it.first }.toSet())
+    }
+
+    /** #367: while Android hangs, a post of an info notification never returns. */
+    @Test fun `a post that never returns holds no alert back`() {
+        val hang = CountDownLatch(1)
+        val inPost = CountDownLatch(1)
+        val stuck =
+            thread(isDaemon = true) {
+                gap.postNow(1, sounds = true) {
+                    inPost.countDown()
+                    hang.await()
+                }
+            }
+        inPost.await()
+        val alert = thread(isDaemon = true) { gap.alertWaitMs().also { gap.alertRang() } }
+        alert.join(5_000)
+        assertFalse("the alert goes on", alert.isAlive)
+        hang.countDown()
+        stuck.join(5_000)
     }
 }

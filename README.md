@@ -193,6 +193,8 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - One notification on Android: the glucose notification rings as the alert itself, no duplicate. Optionally, alerts
   also as their own notifications for your watch.
 - Optionally, alarms can ring loud, even in Do Not Disturb.
+- On Android an alarm opens over the lock screen, if you allow it: your glucose, *Treatment* and *Mute* in big buttons, no
+  unlocking. The rest of Sukrara stays locked.
 - Configure how alarms repeat while your glucose stays out of range.
 - Falling fast / rising fast alerts on the readings' trend, once the fast move has lasted 5 minutes (with a MiniMed
   pump, on the pump's own arrows as it shows them).

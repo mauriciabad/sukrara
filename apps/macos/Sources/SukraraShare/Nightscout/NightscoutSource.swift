@@ -352,7 +352,7 @@ public actor NightscoutSource: NightscoutSourcing {
         var t = treatment
         t.o = .mac
         let before = s.entries[t.id]
-        s.entries[t.id] = t
+        s.write(t)
         // in memory first: another write meanwhile goes on from this one
         histories.setLog(s, of: root)
         do { try await history.file.save(s) } catch {
@@ -442,10 +442,9 @@ public actor NightscoutSource: NightscoutSourcing {
         histories.readNobody()
     }
 
-    /// The same person's site moved to another address: its folder takes the new one's name and its log says so. What came
-    /// from it stays the site's, what was logged here goes up again (by its identifier: no copies), and everything it has
-    /// is read back once; its first read deletes nothing here. What this Mac already had of the new address joins it
-    /// (`NightscoutState.move`).
+    /// The same person's site moved to another address: its folder takes the new one's name and its log says so. Everything it
+    /// has is read back once, and its first read settles each entry there and here (`NightscoutState.arrive`). What this Mac
+    /// already had of the new address joins it (`NightscoutState.move`).
     ///
     /// A disk that refuses the move (full) leaves both as they are: the new address starts its own history, and the earlier
     /// one is listed with *Also saved on this Mac*.
@@ -681,53 +680,36 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     /// The site's treatments of the last 24 hours against this Mac's log (`NightscoutTreatments.plan`). A failure
-    /// here never stops the glucose: the next round tries again.
+    /// here never stops the glucose: the next round tries again. What the read can't show isn't a deletion: an entry of this
+    /// Mac's it lacks is asked for by its identifier (its time may be another day's now), and nothing is concluded about
+    /// another app's from before the oldest document of an answer that is cut off.
     /// Returns the documents read (nil when the read failed), for the sensor's life.
     @discardableResult
     private func syncTreatments(_ root: URL, config: NightscoutConfig, gen: Int) async -> [[String: Any]]? {
         let now = clock.now.timeIntervalSince1970
-        let from = now - Self.backfill
-        guard let body = try? await call(NightscoutApi.treatments(root, since: from), config: config),
+        let window = Int64(now - Self.backfill)...Int64(now + 600)
+        // from a second earlier: what is as old as the window is in the answer, whatever the fraction of a second
+        let since = TimeInterval(window.lowerBound - 1)
+        guard let body = try? await call(NightscoutApi.treatments(root, since: since), config: config),
             let docs = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]], gen == generation
         else { return nil }
-        let planned = log(for: config)
-        let before = planned.kept ?? []
-        var plan = NightscoutTreatments.plan(
-            site: docs, local: planned.entries.values.filter { !before.contains($0.id) }, ledger: planned.ledger,
-            device: planned.device,
-            window: Int64(from)...Int64(now + 600))
+        var site = docs
+        for id in log(for: config).unseen(in: docs, window: window) {
+            guard let found = try? await copies(root, identifier: id, config: config) else { return nil }
+            site += found
+        }
+        guard gen == generation else { return nil }
         let ms = Int64(now * 1000)
-        // the site's changes go into the log as it is now (read again right before saving, no wait in between): an
-        // entry written here while this round asked the site is never overwritten by the copy the plan was made from
+        // the log as it is now, with no wait from here to its save: an entry written here while this round asked the site is
+        // never overwritten by an older copy
         var s = log(for: config)
-        if s.moved == true {
-            // a site that moved without its earlier entries: they aren't deleted there, it never had them
-            s.moved = nil
-            s.kept = before.union(plan.delete)
-            s.ledger.pulled.subtract(plan.delete)
-            plan.delete = []
+        if s.moved == true { s.arrive(site, window: window, at: ms) }
+        var plan = s.plan(site, window: window)
+        if docs.count >= NightscoutApi.treatmentsCount, let oldest = docs.compactMap(NightscoutPump.time).min() {
+            plan.delete.removeAll { s.ledger.pulled.contains($0) && (s.entries[$0]?.t ?? .min) <= oldest }
         }
-        // the site has it after all (back at the address it came from): the site's again
-        for e in plan.upsert { s.kept?.remove(e.id) }
-        for e in plan.upsert {
-            if let sent = s.ledger.pushed[e.id], var own = s.entries[e.id] {
-                // ours, changed on the site: its version, at the version that went up (nothing to send back)
-                own.k = e.k
-                own.a = e.a
-                own.t = e.t
-                own.n = Treatment.truncated(e.n)
-                own.u = sent
-                s.entries[e.id] = own
-            } else {
-                s.entries[e.id] = Treatment(id: e.id, k: e.k, a: e.a, t: e.t, n: e.n, u: ms, o: .phone)
-                s.ledger.pulled.insert(e.id)
-            }
-        }
-        for id in plan.delete {
-            s.entries[id]?.del = true
-            s.entries[id]?.u = ms
-            s.ledger.pushed[id] = nil
-        }
+        s.apply(plan, at: ms)
+        s.saw(site, window: window)
         await save(s)
         guard reads(s.site) else { return nil }
         await publishLog(s)
@@ -809,7 +791,11 @@ public actor NightscoutSource: NightscoutSourcing {
 
     private func copies(_ root: URL, identifier: String, config: NightscoutConfig) async throws -> [[String: Any]] {
         let body = try await call(NightscoutApi.treatments(root, identifier: identifier), config: config)
-        return ((try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]] ?? []).filter { $0["_id"] != nil }
+        // an answer that isn't a list says nothing: never that there are none
+        guard let list = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]] else {
+            throw Failure(outcome: .server)
+        }
+        return list.filter { $0["_id"] != nil }
     }
 
     // MARK: - calls
