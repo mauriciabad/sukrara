@@ -14,6 +14,7 @@ import android.media.AudioManager
 import android.media.AudioManager.RINGER_MODE_NORMAL
 import android.media.AudioManager.RINGER_MODE_SILENT
 import android.media.AudioManager.RINGER_MODE_VIBRATE
+import android.os.Build
 import android.os.Looper
 import android.os.VibrationAttributes
 import android.os.VibratorManager
@@ -38,7 +39,7 @@ import org.robolectric.annotation.Config
  * the phone is on silent.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class DndRingTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -132,6 +133,8 @@ class DndRingTest {
         // the alarm volume is off while alarms are
         dnd(priority, override = true)
         check("nothing else", both, vibrates)
+        // a mode can say no to overrides from Android 15 on
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
         dnd(priority, lets = ALARMS, override = true, overrides = false)
         check("alarms, no app", nothing, both)
         dnd(priority, override = true, overrides = false)

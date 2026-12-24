@@ -55,7 +55,7 @@ import java.time.Instant
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class SensorNoticesLateTest {
     private class Hub : GlucoseHub {
         override val state = MutableStateFlow(GlucoseState.Initial)

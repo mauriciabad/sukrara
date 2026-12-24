@@ -37,7 +37,7 @@ import java.time.Duration
  * and the unlock can do either.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = WarmupNotificationTest.Host::class)
+@Config(sdk = [33, 36], application = WarmupNotificationTest.Host::class)
 class KeptOffLockScreenTest {
     private val host: WarmupNotificationTest.Host = ApplicationProvider.getApplicationContext()
     private val posts = shadowOf(host.getSystemService(NotificationManager::class.java))
