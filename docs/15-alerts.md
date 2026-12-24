@@ -369,7 +369,10 @@ normal notification and says a Focus can hold it back.
   - **How it sounds then:** always `USAGE_ALARM` (Android 17 also asks for a foreground service and `USE_EXACT_ALARM`:
     [background audio](https://developer.android.com/about/versions/17/changes/bg-audio)), as quiet as the notification
     volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:
-    an eighth of the volume, as Android's Clock, 2.5 s at most, with the vibration.
+    an eighth of the volume, as Android's Clock, 2.5 s at most, with the vibration. While the phone only rings with a call it is as loud and as
+    long as ever, since nobody has it at the ear; each 0.1 s it looks whether somebody has picked up (`AudioManager.mode`), and then goes
+    down at once, or ends when 2.5 s of it are out. It never goes up again as they hang up. Android's own sound of an alert can't follow a
+    call: it goes on for its 4 s at most.
   - **Started isn't heard, and late isn't failed:** Android calls a player *started* seconds before anything sounds. On the bench, an
     emulator on a Mac at a load of 43 to 61, players needed 0.4 to 4 s to start and then 0.8 s to more than 2.5 s to sound, and the mixer
     took 3 s for 1.2 s of sound. With a limit of 2 s to start and 3 s to sound, two alerts were stopped while Android made their decoders,
@@ -389,6 +392,11 @@ normal notification and says a Focus can hold it back.
     one ends before anybody heard it is still due; only the person's own answer, or the alert's end, says otherwise.
   - **An answer is its own alert's only.** *Mute* on a *Low* stops its sound, also when a pump alarm waits for that sound: the pump alarm was
     heard by nobody, so it rings within a minute, by itself. *Mute all* and opening the app answer every alert.
+    *Close* on an alarm's page answers none: it stops the sound, Sukrara's own and Android's, and what nobody had heard yet rings a minute
+    later (`RingProof.close`, `AlertRuntime.closed`).
+  - **Only the runtime stops a sound, and before it asks Android for anything.** Taking a notification away may run seconds late, on a thread
+    that was given up, when the next alert of the same place sounds already: a *Low* that became a *Very low* could silence it (found in
+    the car test's log, never seen). So the presenter's calls change notifications only.
   - **Completed is said by the clock:** Android's player reports its end when the rest of the sound should be over, while up to 0.5 s of it is still
     in the mixer (AOSP
     [`NuPlayerRenderer`](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libmediaplayerservice/nuplayer/NuPlayerRenderer.cpp),

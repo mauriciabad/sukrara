@@ -57,6 +57,8 @@ class AlarmActivityTest {
                 ) = Unit
 
                 override fun unmute(kind: String) = Unit
+
+                override fun close() = Unit
             }
     }
 

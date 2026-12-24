@@ -17,6 +17,8 @@ import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.GlucoseAlert
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -131,29 +133,82 @@ class RingWiringTest {
         val notifier = AlertNotifier(ctx, proof)
         notifier.showPump(kinds[0], PumpAlarm(AlarmKind.DeliveryStopped, "stopped", 1_000), who = null, silent = false)
         now += 5
-        notifier.clearPump(kinds[1])
+        notifier.answered(kinds[1].wire)
         assertEquals(true, proof.asked(AlertKind.NO_DATA))
         // no data rings as Sensor ended goes: a new sensor that nobody said is on
         now += 60_000
         val noData = Firing(AlertKind.NO_DATA, "n", 1, null, 0.0, 1_000)
         notifier.show(noData, settings, silent = false, who = null, relaxedMin = 0)
         now += 5
-        notifier.clearSensorEnded()
+        notifier.answered(DueRing.SENSOR_ENDED)
         assertEquals(true, proof.asked(AlertKind.NO_DATA))
-        notifier.clear(AlertGroup.NO_DATA)
+        notifier.answered(AlertGroup.NO_DATA.wire)
         now += 5
         assertEquals("it went itself", false, proof.asked(AlertKind.NO_DATA))
     }
 
-    @Test fun `clearing or muting an alert stops Sukrara's own sound`() =
+    /** Android may do all of these late, when the next alert of the same place sounds: the runtime stops the sound, before it asks. */
+    @Test fun `what takes a notification away or changes it never stops a sound`() =
         runTest {
-            val due = DueRing(AlertGroup.LEVEL.wire, AlertKind.LOW, alarm = true, posted = false)
-            notifier.prove(listOf(due))
-            assertEquals(true, sounds.sounding)
-            notifier.clear(AlertGroup.LEVEL)
-            assertEquals(false, sounds.sounding)
-            notifier.prove(listOf(due))
-            notifier.showMuted(AlertGroup.LEVEL, AlertKind.LOW.side, AlertKind.LOW, until = 5_000, settings, now = 1_000)
-            assertEquals(false, sounds.sounding)
+            fun due(
+                slot: String,
+                kind: AlertKind,
+            ) = DueRing(slot, kind, alarm = true, posted = false)
+
+            fun muted() = notifier.showMuted(AlertGroup.LEVEL, AlertKind.LOW.side, AlertKind.LOW, until = 5_000, settings, now = 1_000)
+            val low = due(AlertGroup.LEVEL.wire, AlertKind.LOW)
+            val changes =
+                listOf<Pair<DueRing, () -> Unit>>(
+                    low to { notifier.clear(AlertGroup.LEVEL) },
+                    low to { muted() },
+                    due(PumpAlertKind.BLOCKED.wire, AlertKind.NO_DATA) to { notifier.clearPump(PumpAlertKind.BLOCKED) },
+                    due(DueRing.SENSOR_ENDED, AlertKind.NO_DATA) to { notifier.clearSensorEnded() },
+                )
+            for ((ring, change) in changes) {
+                notifier.prove(listOf(ring))
+                assertEquals(true, sounds.sounding)
+                change()
+                assertEquals(ring.slot, true, sounds.sounding)
+                notifier.answered(ring.slot)
+                assertEquals(ring.slot, false, sounds.sounding)
+            }
+        }
+
+    /** Found in the car test's log: the thread that takes the *Low* away had waited over 3 s to begin, and then stopped the *Very low*. */
+    @Test fun `a clear that begins late leaves the sound of the next alert alone`() =
+        runTest {
+            /** What Android does only once it was given up: until then every call after it fails at once. */
+            var waits: (() -> Unit)? = null
+            val calls =
+                object : AndroidCalls {
+                    override val stuck get() = waits != null
+
+                    override suspend fun <T> run(
+                        late: () -> Unit,
+                        block: () -> T,
+                    ): T {
+                        if (stuck) throw AndroidHangs()
+                        val got = block()
+                        return if (stuck) throw AndroidHangs() else got
+                    }
+                }
+            val notifier = AlertNotifier(ctx, RingProof(sounds, clock = { currentTime }))
+            val shade =
+                object : AlertPresenter by notifier {
+                    override fun clear(group: AlertGroup) {
+                        waits = { notifier.clear(group) }
+                    }
+                }
+            val rig = AlertRig()
+            val runtime = rig.runtime(presenter = shade, calls = calls)
+            runtime.onState(rig.wearerState(rig.reading(60)))
+            delay(60_000)
+            rig.clock.instant = rig.clock.now().plusSeconds(60)
+            runtime.onState(rig.wearerState(rig.reading(45)))
+            assertEquals(listOf(AlertKind.LOW, AlertKind.VERY_LOW), sounds.played.map { it.kind })
+            assertEquals(listOf("answered, or over"), sounds.stops)
+            waits!!.invoke()
+            assertEquals("the low's notification goes, no more", true, sounds.sounding)
+            assertEquals(listOf("answered, or over"), sounds.stops)
         }
 }

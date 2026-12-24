@@ -310,20 +310,19 @@ class AlertNotifier(
 
     override suspend fun prove(due: List<DueRing>): List<Rang> = rings?.prove(due) ?: super.prove(due)
 
-    /** Sukrara's own sound of [group] stops (a mute, a clear, a swipe). */
-    fun stopSound(group: AlertGroup) {
-        rings?.stop(group.wire)
-    }
-
     override fun answered(slot: String?) {
         rings?.stop(slot)
+    }
+
+    override fun closed(slot: String) {
+        rings?.close(slot)
     }
 
     override fun landed() {
         rings?.landed()
     }
 
-    /** It rang by Sukrara's own player meanwhile: this one goes, and its alert shows again without sound. */
+    /** This one goes with its sound, and its alert shows again without. */
     override fun late(group: AlertGroup) = clearSlot(group)
 
     /** The words now, for the glucose notification's alert (read once per post). */
@@ -407,7 +406,6 @@ class AlertNotifier(
                 .setOnlyAlertOnce(true)
                 .setTimeoutAfter(((until - now) * 1000).coerceAtLeast(1_000))
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        stopSound(group)
         post(group, b.build(), part.channel)
     }
 
@@ -472,12 +470,8 @@ class AlertNotifier(
         if (!silent) runCatching { rang() }
     }
 
-    override fun pumpSeen(kind: PumpAlertKind) = answered(kind.wire)
-
-    override fun clearPump(kind: PumpAlertKind) {
-        pumpSeen(kind)
+    override fun clearPump(kind: PumpAlertKind) =
         NotificationGroups.cancel(ctx, NotificationIds.pumpAlert(kind.ordinal), NotificationGroups.Group.ALERTS)
-    }
 
     /** The swipe of [kind]'s pump alarm: seen, it stays away until its next ring. */
     private fun pumpSeenIntent(kind: PumpAlertKind): PendingIntent =
@@ -523,12 +517,8 @@ class AlertNotifier(
         if (!quiet) runCatching { rang() }
     }
 
-    override fun clearSensorEnded() {
-        sensorEndedSeen()
+    override fun clearSensorEnded() =
         NotificationGroups.cancel(ctx, NotificationIds.SENSOR_ENDED_THERE, NotificationGroups.Group.ALERTS)
-    }
-
-    override fun sensorEndedSeen() = answered(DueRing.SENSOR_ENDED)
 
     /** Its swipe. */
     private fun sensorEndedSeenIntent(): PendingIntent =
@@ -543,10 +533,7 @@ class AlertNotifier(
 
     override fun isShowing(group: AlertGroup): Boolean = nm.activeNotifications.any { it.id == idOf(group) }
 
-    override fun clear(group: AlertGroup) {
-        stopSound(group)
-        clearSlot(group)
-    }
+    override fun clear(group: AlertGroup) = clearSlot(group)
 
     /** Whether Android lets an alarm-level alert open full screen now (the person can turn it off per app). */
     fun canFullScreen(): Boolean = runCatching { nm.canUseFullScreenIntent() }.getOrDefault(false)
