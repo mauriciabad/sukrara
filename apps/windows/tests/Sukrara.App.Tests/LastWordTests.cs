@@ -159,6 +159,47 @@ public sealed class LastWordTests
         Assert.Null(Waits);
     }
 
+    /// <summary>Windows says that the PC goes to sleep, and a second or two later it does. A reading, an answer or the
+    /// timer in between must not put the notice back: it would come on waking, or while the PC sleeps.</summary>
+    [Fact]
+    public void WhatStillComesBeforeTheSleepDoesntPutItBack()
+    {
+        Works();
+        rig.Alerts.WillSleep();
+        clock.Advance(1);
+        Reads();
+        Assert.Null(Waits);
+        rig.Alerts.Tick();
+        rig.Alerts.Perform(new AlertAction.Mute(AlertSide.Low, 30));
+        Assert.Null(Waits);
+        clock.Sleep(3600);
+        rig.Alerts.Tick();
+        Assert.NotNull(Waits);
+    }
+
+    [Fact]
+    public void ToldThatThePCIsAwakeItIsBackAtOnce()
+    {
+        Works();
+        rig.Alerts.WillSleep();
+        rig.Alerts.DidWake();
+        Assert.NotNull(Waits);
+    }
+
+    /// <summary>The PC doesn't sleep after all, and Windows doesn't say so: by its own timer it is back after 2 minutes, and
+    /// no crash goes unnoticed for longer.</summary>
+    [Fact]
+    public void ASleepThatNeverComesPutsItBack()
+    {
+        Works();
+        rig.Alerts.WillSleep();
+        Assert.Equal(0, Lives(1.75));
+        Assert.Null(Waits);
+        Assert.Equal(0, Lives(0.5));
+        Assert.NotNull(Waits);
+        Assert.Equal(1, Dead(saysAfterMin));
+    }
+
     // MARK: closing, crashing, the session's end
 
     [Fact]
@@ -277,6 +318,35 @@ public sealed class LastWordTests
         clock.Advance(saysAfterMin * 60);
         center.Pass();
         Assert.Single(center.CameByItself);
+    }
+
+    /// <summary>Windows takes the first one and refuses it a moment later, each time: it is tried once a reading, not every
+    /// 2 s for ever.</summary>
+    [Fact]
+    public void AFirstOneRefusedLaterIsTriedOnceAReading()
+    {
+        var center = new FakeCenter(clock) { Later = [] };
+        var waits = new Queue<Action>();
+        var word = new LastWord(center, clock, new(AppLanguage.En), (_, over) => waits.Enqueue(over));
+        var engine = new AlertEngine(new AlertContext());
+        int Firsts() => center.Added.Count(r => r.Id == LastWord.FirstId);
+        void AReading()
+        {
+            engine.Handle(new AlertInput.Reading(new(clock.Now, 120)), clock.Now);
+            word.Follow(engine);
+            for (var i = 0; i < 20; i++)
+            {
+                for (var k = 0; k < center.Added.Count; k++)
+                    if (center.Added[k].Id == LastWord.FirstId) center.Later[k](FakeCenter.Refusal);
+                if (waits.TryDequeue(out var over)) over();
+            }
+        }
+        word.Opened();
+        AReading();
+        Assert.Equal(1, Firsts());
+        clock.Advance(300);
+        AReading();
+        Assert.Equal(2, Firsts());
     }
 
     /// <summary>Quit within those 2 s leaves nothing behind, and the wait's end puts nothing back.</summary>

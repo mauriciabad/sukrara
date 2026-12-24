@@ -13,16 +13,18 @@ namespace Sukrara.App.Tests;
 
 // The treatment suites of the Mac's WindowsModelTests.swift, over the same names.
 
-/// <summary>Keeps what was sent, and answers <see cref="Accept"/>.</summary>
+/// <summary>Keeps what was sent, and answers <see cref="Accept"/>, or what <see cref="Answer"/> does.</summary>
 sealed class RecordingSender : TreatmentActions
 {
     public List<Treatment> Sent { get; } = [];
     public bool Accept { get; set; } = true;
+    /// <summary>The log's answer to an entry when it comes later, or never.</summary>
+    public Func<Treatment, Task<bool>>? Answer { get; set; }
 
     public Task<bool> Send(Treatment treatment)
     {
         Sent.Add(treatment);
-        return Task.FromResult(Accept);
+        return Answer?.Invoke(treatment) ?? Task.FromResult(Accept);
     }
 }
 
@@ -145,20 +147,22 @@ public class TreatmentsUndoTests
         var m = new TreatmentsModel([], canWrite: true, sender, clock);
         var change = new Treatment(Kind.Site, 0, 1000, 1, Origin.Mac, Id: "s", St: "minimed-quick-set", Sd: 3);
         sender.Accept = false;
-        Assert.False(await m.Log(change));
+        Assert.Equal(LogAnswer.Refused, await m.Log(change));
         Assert.Empty(m.Rows);
         sender.Accept = true;
-        Assert.True(await m.Log(change));
-        Assert.Equal([new Row(change, TreatmentDeliveryState.Sending)], m.Rows);
+        Assert.Equal(LogAnswer.Logged, await m.Log(change));
+        // the same entry, as a newer version of the one that was refused
+        Assert.True(sender.Sent[1].U > sender.Sent[0].U);
+        Assert.Equal([new Row(change with { U = sender.Sent[1].U }, TreatmentDeliveryState.Sending)], m.Rows);
         // corrected: the stored one stays as it is until the new version is in the log
         var corrected = change with { St = "minimed-extended", Sd = 7 };
         sender.Accept = false;
-        Assert.False(await m.Log(corrected, correcting: m.Rows[0]));
+        Assert.Equal(LogAnswer.Refused, await m.Log(corrected, correcting: m.Rows[0]));
         Assert.True(m.Rows[0].Treatment.St == "minimed-quick-set" && !m.UndoAvailable);
         Assert.False(await m.Delete(m.Rows[0]));
         Assert.Equal(["s"], m.Rows.Select(r => r.Id));
         sender.Accept = true;
-        Assert.True(await m.Log(corrected, correcting: m.Rows[0]));
+        Assert.Equal(LogAnswer.Logged, await m.Log(corrected, correcting: m.Rows[0]));
         Assert.True(m.Rows[0].Treatment.St == "minimed-extended" && m.UndoAvailable);
         Assert.True(m.Rows[0].Treatment.U > change.U);
     }
@@ -180,7 +184,7 @@ public class TreatmentsUndoTests
     public async Task EditSendsANewerVersionAndUndoTakesItBack()
     {
         var m = Model();
-        Assert.True(await m.Edit(m.Rows[0], 5.5, "", 1100));
+        Assert.Equal(LogAnswer.Logged, await m.Edit(m.Rows[0], 5.5, "", 1100));
         Assert.Equal(
             [new Row(Mine with { A = 5.5, T = 1100, U = sender.Sent[0].U }, TreatmentDeliveryState.Sending)], m.Rows);
         Assert.True(sender.Sent[0].U > Mine.U);
@@ -198,11 +202,11 @@ public class TreatmentsUndoTests
     {
         var m = Model();
         sender.Accept = false;
-        Assert.False(await m.Edit(m.Rows[0], 5.5, "", 1100));
+        Assert.Equal(LogAnswer.Refused, await m.Edit(m.Rows[0], 5.5, "", 1100));
         Assert.Equal([new Row(Mine, TreatmentDeliveryState.Accepted)], m.Rows);
         Assert.Null(m.Undo);
         sender.Accept = true;
-        Assert.True(await m.Edit(m.Rows[0], 5.5, "", 1100));
+        Assert.Equal(LogAnswer.Logged, await m.Edit(m.Rows[0], 5.5, "", 1100));
         sender.Accept = false;
         Assert.False(await m.UndoLast());
         Assert.True(m.Rows[0].Treatment.A == 5.5 && m.UndoAvailable);
@@ -211,11 +215,84 @@ public class TreatmentsUndoTests
         Assert.True(m.Rows[0].Treatment.A == 4 && !m.UndoAvailable);
     }
 
+    /// <summary>The log is another program's: an answer can come late or never. After ten seconds the entry counts as not
+    /// confirmed, and a yes that comes later lists it all the same.</summary>
+    [Fact]
+    public Task AnAnswerThatDoesntComeIsntWaitedForForEver() => MainThread.Run(async () =>
+    {
+        double? waited = null;
+        var late = new TaskCompletionSource<bool>();
+        sender.Answer = _ => late.Task;
+        var m = new TreatmentsModel([], canWrite: true, sender, clock, (seconds, _) =>
+        {
+            waited = seconds;
+            return Task.CompletedTask;
+        });
+        var entry = new Treatment(Kind.Rapid, 4, 1000, 1, Origin.Mac, Id: "a");
+        Assert.Equal(LogAnswer.Unconfirmed, await m.Log(entry));
+        Assert.True(waited == TreatmentsModel.AnswerSeconds && m.Rows.Count == 0 && !m.IsLogged("a"));
+        // sent again: the same entry, a newer version of it
+        Assert.Equal(LogAnswer.Unconfirmed, await m.Log(entry));
+        Assert.Equal(["a", "a"], sender.Sent.Select(t => t.Id));
+        Assert.True(sender.Sent[1].U > sender.Sent[0].U);
+        late.SetResult(true);
+        await MainThread.Until(() => m.IsLogged("a"));
+        Assert.Equal(sender.Sent[1].U, Assert.Single(m.Rows).Treatment.U);
+    });
+
+    /// <summary>A delete nobody confirmed didn't happen for all this PC knows; confirmed late, it did.</summary>
+    [Fact]
+    public Task ADeleteThatIsntConfirmedBringsTheEntryBack() => MainThread.Run(async () =>
+    {
+        var late = new TaskCompletionSource<bool>();
+        sender.Answer = _ => late.Task;
+        var m = new TreatmentsModel(
+            [new Row(Mine, TreatmentDeliveryState.Accepted)], canWrite: true, sender, clock, (_, _) => Task.CompletedTask);
+        Assert.False(await m.Delete(m.Rows[0]));
+        Assert.Equal([Mine], m.Rows.Select(r => r.Treatment));
+        late.SetResult(true);
+        await MainThread.Until(() => m.Rows.Count == 0);
+        Assert.Empty(m.Rows);
+    });
+
+    /// <summary>Two presses of <i>Log set change</i> are one change: while the first is on its way, and for some seconds
+    /// after it is in the log. Taken back, or some time later, it is another one.</summary>
+    [Fact]
+    public Task TwoQuickPressesAreOneSetChange() => MainThread.Run(async () =>
+    {
+        var m = new TreatmentsModel([], canWrite: true, sender, clock, (_, _) => new TaskCompletionSource().Task);
+        Treatment Press() => new(Kind.Site, 0, clock.Now.ToUnixTimeSeconds(), 1, Origin.Mac, St: "minimed-extended", Sd: 7);
+        var answer = new TaskCompletionSource<bool>();
+        sender.Answer = _ => answer.Task;
+        var (first, second) = (m.LogSetChange(Press()), m.LogSetChange(Press()));
+        answer.SetResult(true);
+        Assert.Equal((await first).Change.Id, (await second).Change.Id);
+        sender.Answer = null;
+        clock.Advance(TreatmentsModel.SamePress - 1);
+        Assert.Equal((await first).Change, (await m.LogSetChange(Press())).Change);
+        Assert.Single(sender.Sent);
+        clock.Advance(2);
+        await m.LogSetChange(Press());
+        Assert.Equal(2, m.Rows.Count);
+        Assert.True(await m.Delete(m.Rows[0]));
+        await m.LogSetChange(Press());
+        Assert.Equal(2, m.Rows.Count);
+        // nobody confirmed it: the next press sends the same change again
+        sender.Accept = false;
+        clock.Advance(60);
+        var refused = await m.LogSetChange(Press());
+        clock.Advance(60);
+        sender.Accept = true;
+        var again = await m.LogSetChange(Press());
+        Assert.True(refused.Answer == LogAnswer.Refused && again.Answer == LogAnswer.Logged);
+        Assert.Equal(refused.Change.Id, again.Change.Id);
+    });
+
     [Fact]
     public async Task AnEditWithoutAChangeSendsNothing()
     {
         var m = Model(TreatmentDeliveryState.Sent);
-        Assert.True(await m.Edit(m.Rows[0], 4, "", 1000));
+        Assert.Equal(LogAnswer.Logged, await m.Edit(m.Rows[0], 4, "", 1000));
         Assert.Empty(sender.Sent);
         Assert.Null(m.Undo);
     }
@@ -264,7 +341,7 @@ public class TreatmentsUndoTests
         var m = Model(delivery: null, phones);
         Assert.False(m.CanChange(m.Rows[0]));
         Assert.False(await m.Delete(m.Rows[0]));
-        Assert.False(await m.Edit(m.Rows[0], 5, "", 900));
+        Assert.Equal(LogAnswer.Refused, await m.Edit(m.Rows[0], 5, "", 900));
         Assert.Single(m.Rows);
         Assert.Empty(sender.Sent);
     }

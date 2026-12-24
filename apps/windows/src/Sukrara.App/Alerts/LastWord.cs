@@ -97,6 +97,8 @@ sealed class LastWord(
     void Introduced()
     {
         center.RemoveDelivered(FirstId);
+        // refused meanwhile: the next reading tries again, not this
+        if (!introduced) return;
         // what was scheduled meanwhile once more: shown, gone, scheduled is the order that was tried
         if (held is not (true, { } at, var alarm)) return;
         held = default;

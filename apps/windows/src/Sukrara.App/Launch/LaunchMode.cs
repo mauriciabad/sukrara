@@ -205,6 +205,10 @@ public abstract record LaunchError(int ExitCode, string Message)
     /// write over them, and ring or stay quiet by other rules than the person's.</summary>
     public sealed record SettingsUnreadable() : LaunchError(4, L10n.T(
         "Your settings can't be read: another program may be using the file. Restart the PC and open Sukrara again. Until then nothing alerts you here."));
+
+    /// <summary>The Sukrara that runs doesn't answer, and Windows doesn't let this one end it.</summary>
+    public sealed record CannotEndTheOther() : LaunchError(5, L10n.T(
+        "Sukrara is open but isn't responding, and it couldn't be closed. Restart the PC and open Sukrara again. Until then nothing alerts you here."));
 }
 
 public sealed class LaunchException(LaunchError error) : Exception(error.Message)

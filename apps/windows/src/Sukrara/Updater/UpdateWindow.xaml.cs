@@ -142,8 +142,7 @@ public sealed partial class UpdateWindow : Window
             case UpdateAnswer.Restart: updater.Restart(); break;
             case UpdateAnswer.Check: updater.CheckForUpdates(); break;
             case UpdateAnswer.Download:
-                MainActor.Start(async () => await Launcher.LaunchUriAsync(UpdateView.DownloadPage));
-                Close();
+                ToWindows.Open(UpdateView.DownloadPage.AbsoluteUri, Root, opened: Close);
                 break;
             default: Close(); break;
         }

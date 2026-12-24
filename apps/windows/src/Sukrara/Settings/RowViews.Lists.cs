@@ -20,17 +20,29 @@ namespace Sukrara.Desktop;
 sealed partial class Picker : UserControl
 {
     readonly ComboBox box = new() { MinWidth = 160, MaxWidth = 320 };
-    ValueList<string> choices = [];
-    bool showing;
+    readonly SettingControl<int> setting;
+    /// <summary>What the list holds, and what it is to hold.</summary>
+    ValueList<string> choices = [], next = [];
 
     public Picker()
     {
         IsTabStop = false;
+        setting = new SettingControl<int>(Put, Kit.Later(this));
         box.SelectionChanged += (_, _) =>
         {
-            if (!showing && box.SelectedIndex >= 0) Picked?.Invoke(box.SelectedIndex);
+            if (box.SelectedIndex >= 0) setting.Changed(box.SelectedIndex);
         };
         Content = box;
+    }
+
+    void Put(int selected)
+    {
+        if (next != choices)
+        {
+            choices = next;
+            box.ItemsSource = next.ToList();
+        }
+        box.SelectedIndex = selected;
     }
 
     public event Action<int>? Picked;
@@ -39,14 +51,8 @@ sealed partial class Picker : UserControl
     /// <param name="spoken">What Narrator says of the choice in use, where its name isn't enough.</param>
     public void Show(ValueList<string> now, int selected, string name, string? spoken)
     {
-        showing = true;
-        if (now != choices)
-        {
-            choices = now;
-            box.ItemsSource = now.ToList();
-        }
-        box.SelectedIndex = selected;
-        showing = false;
+        next = now;
+        setting.Show(selected, i => Picked?.Invoke(i));
         AutomationProperties.SetName(box, name);
         AutomationProperties.SetItemStatus(box, spoken ?? "");
     }
@@ -194,41 +200,39 @@ sealed partial class OptionsRowView : RowView
     readonly Greyable greyable;
     /// <summary>What makes one group of its buttons.</summary>
     readonly string group = Guid.NewGuid().ToString();
-    OptionsRow? row;
-    bool showing;
+    readonly SettingControl<int> setting;
 
     public OptionsRowView()
     {
+        setting = new SettingControl<int>(chosen =>
+        {
+            for (var i = 0; i < options.Children.Count; i++) ((ChoiceOption)options.Children[i]).IsChosen = i == chosen;
+        }, Kit.Later(this));
         greyable = new Greyable(new StackPanel { Spacing = 8, Children = { title, detail, reason, options } });
         Content = new Border { Style = Kit.Look("KitRow"), Child = greyable };
     }
 
     public override void Show(SettingsRow now)
     {
-        row = (OptionsRow)now;
+        var row = (OptionsRow)now;
         title.Say(row.Titled ? row.Title : null);
         detail.Say(row.Detail);
         reason.Say(row.Reason);
         greyable.Why = row.Greyed;
         AutomationProperties.SetName(options, row.Title);
         while (options.Children.Count > row.Options.Count) options.Children.RemoveAt(options.Children.Count - 1);
-        showing = true;
         for (var i = 0; i < row.Options.Count; i++)
         {
             if (i == options.Children.Count) options.Children.Add(Option(i));
-            ((ChoiceOption)options.Children[i]).Show(
-                row.Options[i], chosen: i == row.Selected, row.Before, dimmed: row.Greyed != null);
+            ((ChoiceOption)options.Children[i]).Show(row.Options[i], row.Before, dimmed: row.Greyed != null);
         }
-        showing = false;
+        setting.Show(row.Selected, row.Pick);
     }
 
     ChoiceOption Option(int i)
     {
         var option = new ChoiceOption(group);
-        option.Chosen += () =>
-        {
-            if (!showing) row!.Pick(i);
-        };
+        option.Chosen += () => setting.Changed(i);
         return option;
     }
 }
@@ -259,7 +263,9 @@ sealed partial class ChoiceOption : UserControl
 
     public event Action? Chosen;
 
-    public void Show(RowOption option, bool chosen, bool picturesBefore, bool dimmed)
+    public bool IsChosen { set => button.IsChecked = value; }
+
+    public void Show(RowOption option, bool picturesBefore, bool dimmed)
     {
         dimmed |= option.Greyed != null;
         words.Show(option.Title, option.Detail, option.Greyed?.Reason, dimmed, marked: option.Mark);
@@ -267,7 +273,6 @@ sealed partial class ChoiceOption : UserControl
         Fill(under, picturesBefore ? [] : option.Pictures);
         before.Dimmed(dimmed);
         under.Dimmed(dimmed);
-        button.IsChecked = chosen;
         greyable.Why = option.Greyed;
         string?[] said = [option.Title, option.Mark, option.Detail];
         AutomationProperties.SetName(button, string.Join(", ", said.OfType<string>()));
@@ -285,10 +290,8 @@ sealed partial class ChoiceOption : UserControl
 /// <summary>The table of the marks under the graph: a line per kind of treatment, a column per part of its mark.</summary>
 sealed partial class MarksRowView : RowView
 {
-    readonly Dictionary<(string Kind, string Part), CheckBox> boxes = [];
+    readonly Dictionary<(string Kind, string Part), SettingControl<bool>> boxes = [];
     readonly Greyable greyable;
-    MarksRow? row;
-    bool showing;
 
     public MarksRowView()
     {
@@ -326,22 +329,17 @@ sealed partial class MarksRowView : RowView
         var box = new CheckBox { MinWidth = 0 };
         AutomationProperties.SetName(
             box, L10n.F($"{TreatmentsOnGraphPage.KindName(kind)}: {TreatmentsOnGraphPage.PartName(part)}"));
-        void Set(bool on)
-        {
-            if (!showing) row!.Set(kind, part, on);
-        }
-        box.Checked += (_, _) => Set(true);
-        box.Unchecked += (_, _) => Set(false);
-        boxes[(kind, part)] = box;
+        var setting = boxes[(kind, part)] = new SettingControl<bool>(on => box.IsChecked = on, Kit.Later(this));
+        box.Checked += (_, _) => setting.Changed(true);
+        box.Unchecked += (_, _) => setting.Changed(false);
         return box;
     }
 
     public override void Show(SettingsRow now)
     {
-        row = (MarksRow)now;
-        showing = true;
-        foreach (var ((kind, part), box) in boxes) box.IsChecked = row.Marks.Shows(kind, part);
-        showing = false;
+        var row = (MarksRow)now;
+        foreach (var ((kind, part), setting) in boxes)
+            setting.Show(row.Marks.Shows(kind, part), on => row.Set(kind, part, on));
         greyable.Why = row.Greyed;
     }
 }
@@ -352,6 +350,7 @@ sealed partial class OrderRowView : RowView
     readonly ObservableCollection<OrderItem> items = [];
     readonly ListView list;
     readonly Greyable greyable;
+    readonly SettingControl<ValueList<Band>> setting;
     OrderRow? row;
 
     public OrderRowView()
@@ -364,6 +363,7 @@ sealed partial class OrderRowView : RowView
             CanDragItems = true,
             SelectionMode = ListViewSelectionMode.Single,
         };
+        setting = new SettingControl<ValueList<Band>>(Put, Kit.Later(this));
         // once dropped, the list is in its new order
         list.DragItemsCompleted += (_, _) => Take([.. items.Select(i => i.Band)]);
         list.ContextRequested += (_, e) =>
@@ -407,7 +407,7 @@ sealed partial class OrderRowView : RowView
 
     void Take(ValueList<Band> order)
     {
-        if (row is { } now && order != now.Order) now.Set(order);
+        if (row is { } now && order != now.Order) setting.Changed(order);
     }
 
     public override void Show(SettingsRow now)
@@ -415,14 +415,19 @@ sealed partial class OrderRowView : RowView
         row = (OrderRow)now;
         greyable.Why = row.Greyed;
         AutomationProperties.SetName(list, row.Title);
-        for (var i = 0; i < row.Order.Count; i++)
+        setting.Show(row.Order, row.Set);
+    }
+
+    void Put(ValueList<Band> order)
+    {
+        for (var i = 0; i < order.Count; i++)
         {
             var at = i;
-            while (at < items.Count && items[at].Band != row.Order[i]) at++;
-            if (at == items.Count) items.Insert(i, new OrderItem(row.Order[i]));
+            while (at < items.Count && items[at].Band != order[i]) at++;
+            if (at == items.Count) items.Insert(i, new OrderItem(order[i]));
             // moved, not made anew: the row selected stays selected
             else if (at != i) items.Move(at, i);
-            items[i].Place(RingOrderList.Place(row.Order, i));
+            items[i].Place(RingOrderList.Place(order, i));
         }
     }
 }

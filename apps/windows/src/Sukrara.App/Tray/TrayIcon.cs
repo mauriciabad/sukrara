@@ -36,6 +36,10 @@ sealed unsafe class TrayIcon() : NativeWindow("app.mauri.sukrara.tray", 0, 0)
     /// <summary>The person signs out or the PC shuts down: Windows ends the app as soon as this returns, so what must be
     /// kept is on the disk by then, without waiting for anything that needs this thread.</summary>
     public event Action? SessionEnds;
+    /// <summary>After <see cref="SessionEnds"/>, when it is an installer that closes the apps in its way: Windows
+    /// doesn't end this one, which has to end by itself. Not a quit: nobody has asked for one, so the notice that
+    /// nobody is watching stays.</summary>
+    public event Action? InstallerCloses;
 
     /// <summary>How many pixels wide and tall the picture must be: 16 at 100 %, 20 at 125 %, 24 at 150 %, 32 at 200 %.
     /// </summary>
@@ -149,7 +153,9 @@ sealed unsafe class TrayIcon() : NativeWindow("app.mauri.sukrara.tray", 0, 0)
                 return 0;
             // w = 0: it was called off, another app refused
             case Native.WM_ENDSESSION:
-                if (w != 0) SessionEnds?.Invoke();
+                if (w == 0) return 0;
+                SessionEnds?.Invoke();
+                if ((l & Native.ENDSESSION_CLOSEAPP) != 0) InstallerCloses?.Invoke();
                 return 0;
             case Native.WM_TIMECHANGE:
                 SystemChanged?.Invoke();

@@ -34,7 +34,7 @@ public class PumpPageTests
         var (app, _, page) = Open();
         var before = Sets(app).Count;
         var at = clock.Now.ToUnixTimeSeconds();
-        Assert.True(await page.LogChange(at));
+        Assert.Equal(LogAnswer.Logged, await page.LogChange(at));
         var logged = Sets(app);
         Assert.Equal(before + 1, logged.Count);
         var set = logged.Single(t => t.Id == page.Logged!.Treatment.Id);
@@ -52,7 +52,7 @@ public class PumpPageTests
         await page.LogChange(clock.Now.ToUnixTimeSeconds());
         var id = page.Logged!.Treatment.Id;
         clock.Advance(5);
-        Assert.True(await page.ChangeType("minimed-mio-advance"));
+        Assert.Equal(LogAnswer.Logged, await page.ChangeType("minimed-mio-advance"));
         Assert.Equal(("minimed-mio-advance", 3), (page.Logged!.Treatment.St, page.Logged.Treatment.Sd));
         Assert.Equal("minimed-mio-advance", Sets(app).Single(t => t.Id == id).St);
         clock.Advance(5);
@@ -62,13 +62,46 @@ public class PumpPageTests
         Assert.Equal(before, Sets(app));
     });
 
+    /// <summary>Two quick presses are one change, and Undo takes it back whole.</summary>
+    [Fact]
+    public Task TwoQuickPressesLogOneChange() => MainThread.Run(async () =>
+    {
+        var (app, treatments, page) = Open();
+        var before = Sets(app);
+        var now = clock.Now.ToUnixTimeSeconds();
+        await Task.WhenAll(page.LogChange(now - 1800), page.LogChange(now - 1800));
+        clock.Advance(1);
+        Assert.Equal(LogAnswer.Logged, await page.LogChange(now - 3600));
+        Assert.Equal(before.Count + 1, Sets(app).Count);
+        Assert.Equal(now - 1800, page.Logged!.Treatment.T);
+        app.Sync(treatments);
+        Assert.True(await page.Undo());
+        Assert.Equal(before, Sets(app));
+    });
+
+    /// <summary>A change nobody confirmed isn't said to be logged; once the log has it, it is, with its Undo.</summary>
+    [Fact]
+    public Task AChangeNobodyConfirmed() => MainThread.Run(async () =>
+    {
+        var (app, _, _) = Open();
+        var late = new TaskCompletionSource<bool>();
+        var log = new RecordingSender { Answer = _ => late.Task };
+        var treatments = new TreatmentsModel([], canWrite: true, log, clock, (_, _) => Task.CompletedTask);
+        var page = new PumpPageModel(treatments, app, clock);
+        Assert.Equal(LogAnswer.Unconfirmed, await page.LogChange(clock.Now.ToUnixTimeSeconds()));
+        Assert.True(page.Logged == null && !page.Confirmed());
+        late.SetResult(true);
+        await MainThread.Until(() => treatments.Rows.Count > 0);
+        Assert.True(page.Confirmed() && page.Logged?.Treatment.Id == log.Sent[0].Id && !page.Confirmed());
+    });
+
     /// <summary>What couldn't be stored is never said to be logged.</summary>
     [Fact]
     public Task AChangeThatIsntStoredIsntSaid() => MainThread.Run(async () =>
     {
         var (app, treatments, page) = Open();
         treatments.Actions = null;
-        Assert.False(await page.LogChange(clock.Now.ToUnixTimeSeconds()));
+        Assert.Equal(LogAnswer.Refused, await page.LogChange(clock.Now.ToUnixTimeSeconds()));
         Assert.Null(page.Logged);
         Assert.DoesNotContain(Sets(app), t => t.T == clock.Now.ToUnixTimeSeconds());
     });

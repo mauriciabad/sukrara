@@ -181,6 +181,95 @@ public sealed class NotificationAnswerTests
         Assert.False(rig.Center.Up.ContainsKey(level));
     }
 
+    /// <summary>The sensor's end passed and its readings stopped; it rings as no data does here, like an alarm.</summary>
+    AlertSettings SensorEnds(string pack = "quest")
+    {
+        var s = new AlertSettings { Sounds = new() { Pack = pack } };
+        s = s.With(AlertKind.NoData, s[AlertKind.NoData] with { Alarm = true });
+        rig.Open(s);
+        rig.Alerts.SourceStarted("a");
+        Reads(120);
+        var now = clock.Now.ToUnixTimeSeconds();
+        rig.Alerts.SensorEnd(new(End: now - 60, Start: now - 15 * 86_400, Id: "a"));
+        clock.Advance(901);
+        rig.Alerts.Tick();
+        return s;
+    }
+
+    /// <summary><i>Mute all</i>: nothing sounds on this PC until then (SPEC §2). Not the sensor's end, a pump's alarm, the
+    /// checklist or a test either, also when they only wait for their turn.</summary>
+    [Fact]
+    public void MuteAllEndsEverySound()
+    {
+        SensorEnds();
+        rig.Notifier.PostTest(AlertKind.VeryLow);
+        rig.Notifier.PostHighCheck(sound: true);
+        rig.Notifier.PostPump(PumpAlertKind.Blocked, new(AlarmKind.Occlusion, T: 1), sound: true);
+        string[] all =
+        [
+            AlertNotificationIDs.SensorEndedID, "test-very_low", AlertNotificationIDs.HighCheckID,
+            AlertNotificationIDs.PumpNotificationID(PumpAlertKind.Blocked),
+        ];
+        Assert.Equal(all.Order(), rig.Player.Rings.Select(r => r.Id).Order());
+        rig.Player.Stopped.Clear();
+        rig.Alerts.Perform(new AlertAction.MuteAll(clock.Now.AddHours(1)));
+        Assert.Empty(rig.Player.Going);
+        Assert.Superset(all.ToHashSet(), rig.Player.Stopped.ToHashSet());
+        // still there to read, and off the screen
+        Assert.All(all, id => Assert.NotEqual(InterruptionLevel.Alarm, rig.Center.Up[id].Content.Level));
+    }
+
+    [Fact]
+    public void MuteAllEndsWhatWindowsSoundsToo()
+    {
+        SensorEnds(pack: "system");
+        Assert.Equal(AlertSound.System, rig.Center.Up[AlertNotificationIDs.SensorEndedID].Content.Sound);
+        rig.Alerts.Perform(new AlertAction.MuteAll(clock.Now.AddHours(1)));
+        var now = rig.Center.Up[AlertNotificationIDs.SensorEndedID].Content;
+        Assert.Equal((AlertSound.None, InterruptionLevel.Passive), (now.Sound, now.Level));
+    }
+
+    // MARK: a crash
+
+    /// <summary>Sukrara crashes while an alarm rings and nobody has answered: open again, it shows it without sound until its
+    /// repeat (SPEC; the owner's decision, 2026-12-24: more ringing is at most an option, off at first).</summary>
+    [Fact]
+    public void AnAlarmIsSilentAfterACrash()
+    {
+        Reads(50);
+        Assert.True(rig.Player.Going.ContainsKey(level));
+        clock.Advance(5);
+        rig.Open(new());
+        Assert.Empty(rig.Player.Going);
+        Assert.Equal(
+            (AlertSound.None, InterruptionLevel.Passive),
+            (rig.Center.Up[level].Content.Sound, rig.Center.Up[level].Content.Level));
+    }
+
+    [Fact]
+    public void TheSensorsEndIsSilentAfterACrashToo()
+    {
+        var s = SensorEnds();
+        Assert.True(rig.Player.Going.ContainsKey(AlertNotificationIDs.SensorEndedID));
+        rig.Open(s);
+        Assert.Empty(rig.Player.Going);
+        Assert.True(rig.Center.Up.ContainsKey(AlertNotificationIDs.SensorEndedID));
+    }
+
+    /// <summary>A follower's PC: the wearer's very low, shown again once the app has said whose alerts it shows.</summary>
+    [Fact]
+    public void TheWearersAlarmIsSilentAfterACrashToo()
+    {
+        rig.Alerts.SetMirroring(true);
+        var now = (int)clock.Now.ToUnixTimeSeconds();
+        rig.Alerts.WearerAlert(new("w1", "very_low", Fires: true, now, now, Sgv: 50, Threshold: 55));
+        Assert.True(rig.Player.Going.ContainsKey(level));
+        rig.Open(new());
+        rig.Alerts.SetMirroring(true);
+        Assert.Empty(rig.Player.Going);
+        Assert.Equal(InterruptionLevel.Passive, rig.Center.Up[level].Content.Level);
+    }
+
     /// <summary>Whatever goes wrong after, who closed an alarm has silence.</summary>
     [Fact]
     public void TheSoundStopsAlsoWhenTheRulesFail()
@@ -190,12 +279,12 @@ public sealed class NotificationAnswerTests
         Assert.Throws<InvalidOperationException>(() => rig.Answers(level, NotificationResponse.Dismiss));
         Assert.Empty(rig.Player.Going);
         // nobody there at all
-        rig.Open(new());
-        rig.Notifier.PostTest(AlertKind.VeryLow);
-        rig.Responder.Settings = () => null;
-        rig.Responder.Ask = _ => { };
-        Assert.True(rig.Answers("test-very_low", NotificationResponse.Dismiss));
-        Assert.Empty(rig.Player.Going);
+        var alone = new AlertRig(clock);
+        alone.Notifier.PostTest(AlertKind.VeryLow);
+        alone.Responder.Settings = () => null;
+        alone.Responder.Ask = _ => { };
+        Assert.True(alone.Answers("test-very_low", NotificationResponse.Dismiss));
+        Assert.Empty(alone.Player.Going);
     }
 
     /// <summary>The other notifications' answers go where they belong.</summary>

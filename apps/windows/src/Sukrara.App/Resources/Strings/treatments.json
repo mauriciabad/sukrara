@@ -33,5 +33,10 @@
   "My infusion sets": "Mis equipos",
   "Add infusion set…": "Añadir equipo…",
   "%@ removed from My infusion sets": "%@ ya no está en Mis equipos",
-  "On the graph": "En la gráfica"
+  "On the graph": "En la gráfica",
+  "Not confirmed. It may be in the log already: saving it again doesn't log it twice.": "Sin confirmar. Puede que ya esté en el registro: guardarlo otra vez no lo duplica.",
+  "%@ at %@ is in the log now. What you typed since is another one.": "%@ de las %@ ya está en el registro. Lo que has escrito después es otro tratamiento.",
+  "Not confirmed: %@. Look at the log when you open Sukrara again.": "Sin confirmar: %@. Mira el registro cuando vuelvas a abrir Sukrara.",
+  "Saving. The window closes once it is in the log.": "Guardando. La ventana se cierra cuando esté en el registro.",
+  "Open log": "Abrir registro"
 }

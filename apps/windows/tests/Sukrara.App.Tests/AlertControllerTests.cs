@@ -51,7 +51,7 @@ sealed class RecordingNotifier : AlertNotifying
     public void MonitoringStopped(string? reason) => Monitoring.Add(reason);
 
     public List<AlertKind> Tests { get; } = [];
-    public void PostTest(AlertKind kind) => Tests.Add(kind);
+    public void PostTest(AlertKind kind, Action<bool>? shown = null) => Tests.Add(kind);
 
     /// <summary>The pump alarms' posts and clears (SPEC §8), in order: "ring", "show" with the cause, "clear".</summary>
     public List<(string What, PumpAlertKind Kind, AlarmKind? Cause)> PumpCalls { get; } = [];
@@ -78,6 +78,7 @@ sealed class RecordingNotifier : AlertNotifying
     /// <summary>What was answered, in order (Windows only: its sound stops).</summary>
     public List<string> AnsweredIds { get; } = [];
     public void Answered(string id) => AnsweredIds.Add(id);
+    public void SilenceAll() { }
 }
 
 /// <summary>A controller over a clock of the test's, everything it asks recorded.</summary>
@@ -273,6 +274,20 @@ public sealed class AlertControllerTests : AlertControllerWorld
         Clock.Advance(300);
         c.Reading(Reading(110));
         Assert.Equal("Low back in range: alerts as usual", Notifier.Lines[^1]);
+    }
+
+    /// <summary><i>Repeat less</i> is offered where it would repeat less than now: at night by the night's own
+    /// repeat.</summary>
+    [Fact]
+    public void TheButtonsAreTheHoursToo()
+    {
+        var s = new AlertSettings();
+        var seldom = s.Night[AlertKind.Low] with { RepeatMin = s.NotificationActions.RelaxMin };
+        // it is 8:00
+        s = s with { Night = (s.Night with { On = true, From = 7 * 60, To = 9 * 60 }).With(AlertKind.Low, seldom) };
+        var c = new AlertController(s, Clock, Store, Notifier, Wake, zone: () => TimeZoneInfo.Utc);
+        c.Reading(Low);
+        Assert.Equal(AlertNotificationIDs.AlertMuteOnlyCategory, First().Category);
     }
 
     [Fact]

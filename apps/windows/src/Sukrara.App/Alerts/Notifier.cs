@@ -34,8 +34,8 @@ interface AlertNotifying
     void RemoveMuted(AlertSide side);
     /// <summary>Settings › Alerts › Send test alert: <paramref name="kind"/>'s notification with its sound and alarm
     /// level, titled "Test", with only <i>Stop</i> (it mutes nothing) and its own identifier (it never replaces a real
-    /// alert).</summary>
-    void PostTest(AlertKind kind);
+    /// alert). <paramref name="shown"/>: whether Windows took it; a refusal can also come after it did.</summary>
+    void PostTest(AlertKind kind, Action<bool>? shown = null);
     /// <summary>An <see cref="AlertLog"/> line for the event log (a mute, an unmute, Mute all and its end…).</summary>
     void Log(string line);
     /// <summary>The passive "Sukrara stopped monitoring" note with why (<paramref name="reason"/>, the panel's line); null
@@ -45,6 +45,9 @@ interface AlertNotifying
     /// anywhere else: its sound stops and it no longer stays on screen. The Mac needs no such call: there the notification
     /// plays the sound.</summary>
     void Answered(string id);
+    /// <summary><i>Mute all</i>: nothing sounds on this PC any more, whatever it is for (SPEC §2). What stays up (a pump's
+    /// alarm, <i>Sensor ended</i>, the checklist, a test) stays in the list.</summary>
+    void SilenceAll();
 }
 
 /// <summary>How a notification comes (the Mac's <c>UNNotificationInterruptionLevel</c>).</summary>
@@ -181,6 +184,10 @@ sealed class Notifier : AlertNotifying
         /// <summary>It rang like an alarm and nobody has answered: it stays on screen, also when its value is
         /// updated.</summary>
         public bool Standing;
+        /// <summary>How it last rang, to ring so again on speakers that come later.</summary>
+        public (AlertSound Sound, InterruptionLevel Level, Answer Done)? Rang;
+        /// <summary>Sukrara's own sound for it couldn't be played.</summary>
+        public bool Unheard;
     }
 
     readonly Dictionary<string, Shown> shown = [];
@@ -207,6 +214,7 @@ sealed class Notifier : AlertNotifying
         this.bands = bands ?? (() => new Bands());
         this.throughFocus = throughFocus ?? (() => false);
         this.zone = zone ?? (() => TimeZoneInfo.Local);
+        player.OutputFound += RingUnheard;
     }
 
     // MARK: ringing
@@ -222,6 +230,7 @@ sealed class Notifier : AlertNotifying
         var s = Of(id);
         s.Unanswered = true;
         s.Standing = level == InterruptionLevel.Alarm;
+        (s.Rang, s.Unheard) = ((sound, level, done), false);
         var ring = ++s.Ring;
         // the last ring's, if it still sounds
         player.Stop(id);
@@ -234,6 +243,7 @@ sealed class Notifier : AlertNotifying
             player.Play(id, name, untilAnswered: s.Standing, failed: why =>
             {
                 EventLog?.Invoke($"sound not played, Windows rings: {why}");
+                s.Unheard |= s.Ring == ring;
                 if (posted) LetWindowsRing(id, ring, done);
                 else atOnce = why;
             });
@@ -254,6 +264,25 @@ sealed class Notifier : AlertNotifying
         var level = last.Content.Level == InterruptionLevel.Passive ? InterruptionLevel.Active : last.Content.Level;
         Add(last with { Content = last.Content with { Sound = AlertSound.Alarm, Level = level } }, done);
     }
+
+    /// <summary>There are speakers, or other ones: an alarm that nobody has answered and that couldn't be heard rings there,
+    /// for it sounds until it is answered. So does one that Windows sounds: posted while there were none, it may never have
+    /// sounded. An alert that sounds once had its moment and never comes late.</summary>
+    void RingUnheard()
+    {
+        foreach (var s in shown.Values.ToList())
+        {
+            if (s is not { Standing: true, Last: { } up, Rang: var (sound, level, done) }) continue;
+            if (s.Unheard || up.Content.Sound != AlertSound.None)
+                Ring(up with { Content = up.Content with { Level = level } }, sound, done);
+        }
+    }
+
+    /// <summary>A post without a sound of its own. Under an alarm that nobody has answered it stays on screen, and Windows'
+    /// sound, if that is what sounds, stays with it: a silent notification in its place would end it.</summary>
+    NotificationRequest AsItStands(NotificationRequest request) =>
+        Of(request.Id) is { Standing: true, Last.Content: var up }
+            ? request with { Content = request.Content with { Level = up.Level, Sound = up.Sound } } : request;
 
     /// <summary>Windows' answer to a post. <paramref name="current"/>: nothing else was posted or cleared under its id
     /// since.</summary>
@@ -297,6 +326,21 @@ sealed class Notifier : AlertNotifying
         Quiet(id);
     }
 
+    public void SilenceAll()
+    {
+        foreach (var (id, s) in shown.ToList())
+        {
+            if (!s.Unanswered) continue;
+            Quiet(id);
+            // Windows' own sound ends only with another notification in its place, and an alarm leaves the screen
+            if (s.Last is { } up && (up.Content.Level == InterruptionLevel.Alarm || up.Content.Sound != AlertSound.None))
+                Add(up with
+                {
+                    Content = up.Content with { Level = InterruptionLevel.Passive, Sound = AlertSound.None },
+                }, Noted("silenced"));
+        }
+    }
+
     /// <summary>How an alert that rings comes: like an alarm, important when the person lets every alert through
     /// <i>Do not disturb</i>, else as any notification (#184).</summary>
     InterruptionLevel Ringing(bool alarm) =>
@@ -317,12 +361,14 @@ sealed class Notifier : AlertNotifying
 
     public void Post(AlertFiring f, bool sound, string category, bool escalated = false)
     {
-        // like an alarm only where her Alert sources leave it (SPEC §2)
-        var s = settings().Ringing();
+        // the rules in force now, the night's at night, and of those like an alarm only where her Alert sources leave it
+        // (SPEC §1, §2): in this order, for the night's rules know nothing of her sources
+        var s = settings().At(clock.Now, zone()).Ringing();
         var why = Why();
         var group = f.Kind.Group;
         var id = AlertNotificationIDs.NotificationID(group);
-        var content = Plain(f, sound, escalated, why, s) with
+        var alarm = s[f.Kind].Alarm || escalated;
+        var content = Plain(f, sound, alarm, escalated, why) with
         {
             // this PC is the one to update: *Update* comes first (copy.json `why: update`)
             Category = f.Kind == AlertKind.NoData && why is AlertText.Why.Update { ThisApp: true }
@@ -337,14 +383,14 @@ sealed class Notifier : AlertNotifying
         {
             if (error == null)
             {
-                Posted(group);
+                Posted(group.RawValue);
                 return;
             }
-            NotPosted("Show", group, error);
-            if (current) PostPlain(f, sound, escalated, s);
+            NotPosted("Show", group.RawValue, error);
+            if (current) PostPlain(f, sound, alarm, escalated);
         }
         if (sound) Ring(request, SoundOf(f.Kind, s), Done);
-        else Add(request, Done);
+        else Add(AsItStands(request), Done);
         EventLog?.Invoke($"alert {f.Kind.RawValue} n={f.N} {(sound ? "posted" : "resumed silently")}");
     }
 
@@ -352,12 +398,12 @@ sealed class Notifier : AlertNotifying
     /// (its value updated, shown again silently, after an action or a relaunch, #195) never presents a banner again:
     /// passive, it only replaces what the list shows. But one that stands on screen until it is answered stays there with
     /// its new value.</summary>
-    NotificationContent Plain(AlertFiring f, bool sound, bool escalated, AlertText.Why? why, AlertSettings s)
+    NotificationContent Plain(AlertFiring f, bool sound, bool alarm, bool escalated, AlertText.Why? why)
     {
         var words = Words;
         return new(
             words.Title(f, escalated, why), words.Body(f, clock.Now, why),
-            sound ? Ringing(s[f.Kind].Alarm || escalated)
+            sound ? Ringing(alarm)
             : Of(AlertNotificationIDs.NotificationID(f.Kind.Group)).Standing ? InterruptionLevel.Alarm
             : InterruptionLevel.Passive);
     }
@@ -366,32 +412,32 @@ sealed class Notifier : AlertNotifying
     /// again, plain, in the same place and with the same urgency, without what could have been refused (actions, picture).
     /// Refused too: listed, and the next alert of the group tries again. Its sound: Sukrara's own goes on, for it doesn't
     /// need the notification; when Windows was to sound it, it is Windows' again.</summary>
-    void PostPlain(AlertFiring f, bool sound, bool escalated, AlertSettings s)
+    void PostPlain(AlertFiring f, bool sound, bool alarm, bool escalated)
     {
         var id = AlertNotificationIDs.NotificationID(f.Kind.Group);
         var refused = Of(id).Last?.Content;
-        var content = Plain(f, sound, escalated, Why(), s) with { Sound = refused?.Sound ?? AlertSound.None };
+        var content = Plain(f, sound, alarm, escalated, Why()) with { Sound = refused?.Sound ?? AlertSound.None };
         Add(new NotificationRequest(id, content), (error, _) =>
         {
-            if (error != null) NotPosted("Plain", f.Kind.Group, error);
+            if (error != null) NotPosted("Plain", f.Kind.Group.RawValue, error);
             else EventLog?.Invoke($"alert {f.Kind.RawValue} posted plain");
         });
     }
 
-    /// <summary>An alert of <paramref name="group"/> was posted: what failed for the group before goes.</summary>
-    void Posted(AlertGroup group)
+    /// <summary>An alert of the group <paramref name="of"/> (or that notice) was posted: what failed for it before
+    /// goes.</summary>
+    void Posted(string of)
     {
-        var gone = failed.Remove($"Show:{group.RawValue}") | failed.Remove($"Plain:{group.RawValue}");
+        var gone = failed.Remove($"Show:{of}") | failed.Remove($"Plain:{of}");
         if (gone) OnFailedSteps?.Invoke(FailedSteps);
     }
 
-    /// <summary><paramref name="step"/> of <paramref name="group"/> refused: written to the event log and listed (the step
-    /// and Windows' error, never a value).</summary>
-    void NotPosted(string step, AlertGroup group, NotificationError error)
+    /// <summary><paramref name="step"/> of the group or notice <paramref name="of"/> refused: written to the event log and
+    /// listed (the step and Windows' error, never a value).</summary>
+    void NotPosted(string step, string of, NotificationError error)
     {
-        failed[$"{step}:{group.RawValue}"] = error.ToString();
-        EventLog?.Invoke(
-            $"alert {group.RawValue} {(step == "Show" ? "not posted" : "plain not posted")}: {error}");
+        failed[$"{step}:{of}"] = error.ToString();
+        EventLog?.Invoke($"alert {of} {(step == "Show" ? "not posted" : "plain not posted")}: {error}");
         OnFailedSteps?.Invoke(FailedSteps);
     }
 
@@ -406,16 +452,24 @@ sealed class Notifier : AlertNotifying
         Remove(AlertNotificationIDs.NotificationID(group));
     }
 
-    public void PostTest(AlertKind kind)
+    public void PostTest(AlertKind kind, Action<bool>? shown = null)
     {
         var s = settings();
         var f = TestFiring(kind, s[kind].Threshold, clock.Now);
+        var id = $"test-{kind.RawValue}";
+        void Done(NotificationError? error, bool current)
+        {
+            // it is nowhere on screen: nothing may go on sounding for it
+            if (error != null && current) Quiet(id);
+            if (error != null) EventLog?.Invoke($"test alert not posted: {error}");
+            shown?.Invoke(error == null);
+        }
         Ring(
-            new NotificationRequest($"test-{kind.RawValue}", new(
+            new NotificationRequest(id, new(
                 text.TestTitle(f), L10n.T("This is how this alert looks and sounds. Nothing was muted or logged."),
                 Ringing(s[kind].Alarm))
             { Category = TestCategory }),
-            SoundOf(kind, s), Noted("test alert"));
+            SoundOf(kind, s), Done);
         EventLog?.Invoke($"alert {kind.RawValue} test posted");
     }
 
@@ -493,11 +547,28 @@ sealed class Notifier : AlertNotifying
     // MARK: the pump, the sensor's end, the checklist
 
     /// <summary>Posts one of the notices that ring with a pack's sound of <paramref name="kind"/>, or shows it again
-    /// without sound.</summary>
-    void PostNotice(NotificationRequest request, bool sound, AlertKind kind, AlertSettings s, string what)
+    /// without sound. Refused, it is posted again plain, as an alert (<see cref="PostPlain"/>): only what is on screen can
+    /// be answered. <paramref name="name"/>: in the list of what failed.</summary>
+    void PostNotice(NotificationRequest request, bool sound, AlertKind kind, AlertSettings s, string name)
     {
-        if (sound) Ring(request, SoundOf(kind, s), Noted(what));
-        else Add(request, Noted(what));
+        void Done(NotificationError? error, bool current)
+        {
+            if (error == null)
+            {
+                Posted(name);
+                return;
+            }
+            NotPosted("Show", name, error);
+            if (!current || Of(request.Id).Last is not { Content: var c }) return;
+            var plain = new NotificationContent(c.Title, c.Body, c.Level) { Sound = c.Sound };
+            Add(new NotificationRequest(request.Id, plain), (again, _) =>
+            {
+                if (again != null) NotPosted("Plain", name, again);
+                else EventLog?.Invoke($"alert {name} posted plain");
+            });
+        }
+        if (sound) Ring(request, SoundOf(kind, s), Done);
+        else Add(AsItStands(request), Done);
     }
 
     /// <summary>A follower's notification for the wearer's pump alarm (SPEC §8): its own per kind, never through the
@@ -513,7 +584,7 @@ sealed class Notifier : AlertNotifying
                 Category = AlertNotificationIDs.PumpCategory,
                 UserInfo = Info((PumpKey, kind.RawValue)),
             }),
-            sound, AlertKind.NoData, settings(), "pump alarm");
+            sound, AlertKind.NoData, settings(), kind.RawValue);
         EventLog?.Invoke(
             $"pump alarm {kind.RawValue} {cause.Kind.RawValue} {(sound ? "posted" : "shown silently")}");
     }
@@ -530,7 +601,7 @@ sealed class Notifier : AlertNotifying
     public void PostSensorEnded(bool sure, bool sound)
     {
         // the night's own rule for no data holds here too
-        var s = settings().Ringing().At(clock.Now, zone());
+        var s = settings().At(clock.Now, zone()).Ringing();
         var rings = sound && s[AlertKind.NoData].On;
         PostNotice(
             new NotificationRequest(AlertNotificationIDs.SensorEndedID, new(
@@ -540,7 +611,7 @@ sealed class Notifier : AlertNotifying
                 Category = AlertNotificationIDs.SensorEndedCategory,
                 UserInfo = Info((SensorEndedKey, SensorEndedSide)),
             }),
-            rings, AlertKind.NoData, s, "sensor ended");
+            rings, AlertKind.NoData, s, SensorEndedSide);
         EventLog?.Invoke($"sensor ended {(rings ? "posted" : "shown silently")}");
     }
 
@@ -562,7 +633,7 @@ sealed class Notifier : AlertNotifying
                 Category = AlertNotificationIDs.HighCheckCategory,
                 UserInfo = Info((HighCheckKey, HighCheckSide)),
             }),
-            sound, AlertKind.High, settings(), "high check");
+            sound, AlertKind.High, settings(), HighCheckSide);
         EventLog?.Invoke($"high check {(sound ? "posted" : "shown silently")}");
     }
 

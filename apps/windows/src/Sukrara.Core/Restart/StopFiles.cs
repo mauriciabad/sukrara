@@ -8,8 +8,8 @@ namespace Sukrara.Core;
 
 /// <summary>One crash of Sukrara for Windows, kept on this PC (<see cref="StopFiles.Crashes"/>) so that a report can
 /// include it (#335 builds the report). <paramref name="Text"/> is what a person reads before sending it: the error's
-/// kind, functions, versions, times. Never a glucose value, an amount, a name or a serial number: an error's own words may
-/// quote one, so they stay out.</summary>
+/// kind, functions, versions, times. Never a glucose value, an amount, a name or a serial number: an error's own words
+/// may quote one, so they stay out.</summary>
 /// <param name="At">When it was last.</param>
 /// <param name="First">The same crash again adds to <paramref name="Times"/> and moves <paramref name="At"/>, so a loop
 /// never pushes out what came before it.</param>
@@ -55,8 +55,8 @@ sealed record CrashRaw(DateTimeOffset At, string About, string What)
 /// <summary>What the panel says once Sukrara is back: when it stopped and since when it works again.</summary>
 public sealed record StopNews(DateTimeOffset Stopped, DateTimeOffset Back)
 {
-    /// <summary>From this long on (s) a reading may have come and gone unseen. Below it the first reading after the start
-    /// still rings, only later.</summary>
+    /// <summary>From this long on (s) a reading may have come and gone unseen. Below it the first reading after the
+    /// start still rings, only later.</summary>
     const double Gap = 60;
     /// <summary>How long it is news, in seconds.</summary>
     const double Kept = 24 * 3600;
@@ -82,9 +82,9 @@ public sealed record StopNews(DateTimeOffset Stopped, DateTimeOffset Back)
     }
 }
 
-/// <summary>The files about how Sukrara ended, in <see cref="SukraraPaths.Stops"/>. The app's start and the helper write
-/// them, never at the same time. A file that can't be read or written counts as nothing: none of this may keep Sukrara from
-/// starting.</summary>
+/// <summary>The files about how Sukrara ended, in <see cref="SukraraPaths.Stops"/>. The app's start and the helper
+/// write them, never at the same time. A file that can't be read or written counts as nothing: none of this may keep
+/// Sukrara from starting.</summary>
 public sealed class StopFiles(string directory)
 {
     /// <summary>How many different crashes are kept, as on Android.</summary>
@@ -108,13 +108,14 @@ public sealed class StopFiles(string directory)
     /// <summary>The kept crashes, newest first.</summary>
     public ValueList<CrashEntry> Crashes => Read<ValueList<CrashEntry>>(CrashesFile) ?? [];
 
-    /// <summary>Errors in work nobody waited for, which Sukrara went on after, newest first. Apart from the crashes, so one
-    /// that comes back every minute never pushes a crash out.</summary>
+    /// <summary>Errors in work nobody waited for, which Sukrara went on after, newest first. Apart from the crashes, so
+    /// one that comes back every minute never pushes a crash out.</summary>
     public ValueList<CrashEntry> Survived => Read<ValueList<CrashEntry>>(SurvivedFile) ?? [];
 
     public StopNews? News => Read<StopNews>(NewsFile);
 
-    public void Save(AppStop stop) => Write(stop, StopFile);
+    /// <summary>false = the disk took it in no way, so <see cref="Holds"/> can't tell anything of it.</summary>
+    public bool Save(AppStop stop) => Write(stop, StopFile);
 
     public void Save(StopNews? news)
     {
@@ -122,9 +123,15 @@ public sealed class StopFiles(string directory)
         else Remove(NewsFile);
     }
 
-    /// <summary>Whether <paramref name="stop"/> is still waiting for the next start: gone = Sukrara was opened
-    /// since.</summary>
-    public bool Holds(AppStop stop) => Read<AppStop>(StopFile) == stop;
+    /// <summary>Whether <paramref name="stop"/> is still waiting for the next start. Not any more only when the file is
+    /// gone, or holds the stop of a later run: one that can't be read now (a virus scanner holds it) says nothing, and
+    /// taking it for an open Sukrara would leave the person without one.</summary>
+    public bool Holds(AppStop stop)
+    {
+        StoreIssue? issue = null;
+        if (!StoreFiles.TryRead(StopFile, ref issue, out var data)) return true;
+        return data != null && (StoreFiles.Decode<AppStop>(data) is not { } held || held == stop);
+    }
 
     /// <summary>The last stop, read once.</summary>
     public AppStop? TakeStop()
@@ -140,8 +147,8 @@ public sealed class StopFiles(string directory)
     CrashRaw? Recorded() =>
         StoreFiles.ReadIfPossible(Raw) is { } raw ? CrashRaw.Of(Encoding.UTF8.GetString(raw)) : null;
 
-    /// <summary>Keeps the crash that was written, and a fault that couldn't be (one in Windows' own code, or its stack ran
-    /// out).</summary>
+    /// <summary>Keeps the crash that was written, and a fault that couldn't be (one in Windows' own code, or its stack
+    /// ran out).</summary>
     public void Collect(AppStop? stop, string about)
     {
         var raw = Recorded();
@@ -173,12 +180,12 @@ public sealed class StopFiles(string directory)
     static T? Read<T>(string file) where T : class =>
         StoreFiles.ReadIfPossible(file) is { } data ? StoreFiles.Decode<T>(data) : null;
 
-    static void Write<T>(T value, string file)
+    static bool Write<T>(T value, string file)
     {
         var data = StoreFiles.Encode(value);
         // a folder that takes no temporary file beside this one still takes the file itself
-        if (!StoreFiles.Attempt("written in place instead", () => StoreFiles.Write(data, file)))
-            StoreFiles.Attempt("how Sukrara ended isn't kept", () => System.IO.File.WriteAllBytes(file, data));
+        return StoreFiles.Attempt("written in place instead", () => StoreFiles.Write(data, file))
+            || StoreFiles.Attempt("how Sukrara ended isn't kept", () => System.IO.File.WriteAllBytes(file, data));
     }
 
     static void Remove(string file) =>

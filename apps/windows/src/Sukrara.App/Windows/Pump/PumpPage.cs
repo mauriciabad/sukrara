@@ -34,23 +34,26 @@ sealed class PumpPageModel(TreatmentsModel treatments, AppModel app, TimeSource?
 
     DateTimeOffset Now => clock.Now;
 
-    /// <summary>A <i>Set changed</i> entry at <paramref name="t"/> of the set used last, with the days it lasts her
-    /// (with no set known it says neither).</summary>
-    public Treatment Change(long t)
+    /// <summary>A change the log gave no answer about; null = none.</summary>
+    Treatment? unconfirmed;
+
+    /// <summary><i>Changed now</i> (or a chip's earlier time), with the set used last. Two quick presses are one change
+    /// (<see cref="TreatmentsModel.LogSetChange"/>). Not logged: nothing says it is.</summary>
+    public async Task<LogAnswer> LogChange(long t)
     {
-        var choice = app.SetChoice;
-        return new Treatment(
-            Treatment.Kind.Site, 0, t, TreatmentsModel.Millis(Now), Treatment.Origin.Mac, St: choice.Next,
-            Sd: choice.Days(choice.Next));
+        var (change, answer) = await treatments.LogSetChange(TreatmentWindows.SetChange(app.SetChoice, t, Now));
+        unconfirmed = answer == LogAnswer.Unconfirmed ? change : null;
+        if (answer == LogAnswer.Logged && Logged?.Treatment.Id != change.Id) Logged = Offered(change);
+        return answer;
     }
 
-    /// <summary><i>Changed now</i> (or a chip's earlier time). False = it isn't in the log, and nothing says it
-    /// is.</summary>
-    public async Task<bool> LogChange(long t)
+    /// <summary>The log changed: the change nobody confirmed may be in it now.</summary>
+    /// <returns>Whether it is: what said that it isn't confirmed goes.</returns>
+    public bool Confirmed()
     {
-        var e = Change(t);
-        if (!await treatments.Log(e)) return false;
-        Logged = Offered(e);
+        if (unconfirmed is not { } change || !treatments.IsLogged(change.Id)) return false;
+        unconfirmed = null;
+        Logged = Offered(change);
         return true;
     }
 
@@ -70,14 +73,14 @@ sealed class PumpPageModel(TreatmentsModel treatments, AppModel app, TimeSource?
         return true;
     }
 
-    /// <summary><i>Change</i>: the logged change gets another of her sets. False = it stays as it was.</summary>
-    public async Task<bool> ChangeType(string type)
+    /// <summary><i>Change</i>: the logged change gets another of her sets. Not logged: it stays as it was.</summary>
+    public async Task<LogAnswer> ChangeType(string type)
     {
-        if (Logged is not { } l || RowOf(l) is not { } row) return false;
+        if (Logged is not { } l || RowOf(l) is not { } row) return LogAnswer.Refused;
         var days = app.SetChoice.Days(type);
-        if (!await treatments.Edit(row, 0, row.Treatment.N, row.Treatment.T, (type, days))) return false;
-        Logged = Offered(l.Treatment with { St = type, Sd = days });
-        return true;
+        var answer = await treatments.Edit(row, 0, row.Treatment.N, row.Treatment.T, (type, days));
+        if (answer == LogAnswer.Logged) Logged = Offered(l.Treatment with { St = type, Sd = days });
+        return answer;
     }
 
     public void Dismiss() => Logged = null;

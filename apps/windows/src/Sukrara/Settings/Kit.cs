@@ -1,10 +1,12 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Sukrara.App;
 using Windows.Foundation;
 
 namespace Sukrara.Desktop;
@@ -20,6 +22,11 @@ static class Kit
 
     /// <summary>A text in a look of Kit.xaml ("KitDetail").</summary>
     public static TextBlock Text(string look, string? text = null) => new() { Style = Look(look), Text = text ?? "" };
+
+    /// <summary>Runs something once everything the element's own click led to has happened (<see cref="SettingControl{T}"/>).
+    /// </summary>
+    public static Action<Action> Later(FrameworkElement element) =>
+        action => element.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => action());
 
     /// <summary>A picture of Windows' icon font; Narrator skips it: what stands beside it says it.</summary>
     public static FontIcon Glyph(string glyph, double size = 16)

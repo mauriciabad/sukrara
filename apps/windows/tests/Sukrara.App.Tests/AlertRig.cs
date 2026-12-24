@@ -159,6 +159,9 @@ sealed class FakePlayer : AlertPlaying
         Stopped.Add(id);
         Going.Remove(id);
     }
+
+    public event Action? OutputFound;
+    public void FindsOutput() => OutputFound?.Invoke();
 }
 
 /// <summary>What the alerts keep, in memory, through the same text as the file's.</summary>

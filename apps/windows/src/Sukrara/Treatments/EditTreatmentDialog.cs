@@ -21,22 +21,22 @@ sealed partial class EditTreatmentDialog : UserControl
     readonly TextInput? note;
     readonly ComboBox type = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly TextBlock limits = Kit.Text("KitWrong", TreatmentsView.Limits);
-    readonly TextBlock problem = Kit.Text("KitWrong", L10n.T("Treatment not saved. Try again."));
+    readonly TextBlock problem = Kit.Text("KitWrong");
+    readonly TextBlock waiting = Kit.Text("KitDetail", TreatmentsView.Waiting);
     readonly DialogButtons closing;
     bool timeOpen;
 
     /// <summary>Done when it is closed.</summary>
     /// <param name="over">Any element of the window it opens over.</param>
-    /// <param name="save">Stores the edit; false = it couldn't: the dialog stays, with what was typed.</param>
-    public static async Task Show(
-        Treatment treatment, SetChoice sets, UIElement over, Func<EditTreatmentForm.Edited, Task<bool>> save)
+    public static async Task Show(TreatmentsModel model, TreatmentsModel.Row row, UIElement over)
     {
         ContentDialog dialog = null!;
         // it closes only when the form says so: Esc folds the time first
         var done = false;
-        var form = new EditTreatmentForm(treatment, sets)
+        var form = new EditTreatmentForm(row.Treatment, model.SetChoice())
         {
-            Save = save,
+            Save = edited => model.Edit(row, edited.Amount, edited.Note, edited.At, edited.Set),
+            IsLogged = () => model.IsLogged(row.Id),
             Close = () =>
             {
                 done = true;
@@ -57,10 +57,15 @@ sealed partial class EditTreatmentDialog : UserControl
         // "20 min ago" and a time later than now follow the clock while the dialog is open
         var minute = content.DispatcherQueue.CreateTimer();
         minute.Interval = TimeSpan.FromSeconds(10);
-        minute.Tick += (_, _) => content.Update();
+        minute.Tick += (_, _) => form.Refresh();
         minute.Start();
-        await dialog.ShowAlone();
-        minute.Stop();
+        model.Changed += form.Refresh;
+        try { await dialog.ShowAlone(); }
+        finally
+        {
+            model.Changed -= form.Refresh;
+            minute.Stop();
+        }
     }
 
     EditTreatmentDialog(EditTreatmentForm form)
@@ -107,10 +112,11 @@ sealed partial class EditTreatmentDialog : UserControl
         time.Done += () => form.TimeOpen = false;
         foreach (var said in new[] { limits, problem })
             AutomationProperties.SetLiveSetting(said, AutomationLiveSetting.Assertive);
-        closing = new DialogButtons(L10n.T("Save"), () => MainActor.Start(form.Commit), form.Close) { Escape = form.Escape };
+        AutomationProperties.SetLiveSetting(waiting, AutomationLiveSetting.Polite);
+        closing = new DialogButtons(L10n.T("Save"), () => MainActor.Start(form.Commit), form.Cancel) { Escape = form.Escape };
         if (amount != null) amount.Submitted += closing.Enter;
         if (note != null) note.Submitted += closing.Enter;
-        Content = new StackPanel { Spacing = 14, Children = { line, time, field, limits, problem, closing } };
+        Content = new StackPanel { Spacing = 14, Children = { line, time, field, limits, problem, waiting, closing } };
         // for good: the form lives as long as its dialog
         form.Changed += Update;
         Update();
@@ -145,7 +151,8 @@ sealed partial class EditTreatmentDialog : UserControl
         if (amount != null) (amount.Text, amount.Invalid, amount.Locked) = (form.Text, form.Invalid, form.Storing);
         if (note != null) (note.Text, note.Locked) = (form.Text, form.Storing);
         limits.Show(form.Invalid);
-        problem.Show(form.NotSaved);
+        problem.Say(form.Problem);
+        waiting.Show(form.Leaving);
         closing.Greyed = form.Greyed;
     }
 }

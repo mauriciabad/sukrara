@@ -26,12 +26,21 @@ sealed class TreatmentWindows(AppModel model, TreatmentsModel treatments, TimeSo
     public required Action AddSet { get; init; }
     /// <summary>The Pump page: where <i>Log set change</i> says why this PC can't.</summary>
     public required Action OpenPump { get; init; }
+    /// <summary>The Treatments page.</summary>
+    public required Action OpenLog { get; init; }
 
     /// <summary>The form while its window is open.</summary>
     public AddTreatmentForm? Open { get; private set; }
 
     /// <summary>The window closed: the next one starts empty.</summary>
-    public void Closed() => Open = null;
+    public void Closed()
+    {
+        Open = null;
+        treatments.Changed -= LogChanged;
+    }
+
+    /// <summary>What nobody confirmed may be in it now.</summary>
+    void LogChanged() => Open?.Refresh();
 
     long NowS => clock.Now.ToUnixTimeSeconds();
 
@@ -52,6 +61,7 @@ sealed class TreatmentWindows(AppModel model, TreatmentsModel treatments, TimeSo
         if (Open is not { } form)
         {
             Open = form = NewForm(field, model.LogsSetChanges ? NewQuick(facts, logged, asked) : null);
+            treatments.Changed += LogChanged;
         }
         else if (logged != null && form.Quick is { } quick)
         {
@@ -84,21 +94,35 @@ sealed class TreatmentWindows(AppModel model, TreatmentsModel treatments, TimeSo
             OpenPump();
             return;
         }
-        var choice = model.SetChoice;
-        var change = new Treatment(
-            Treatment.Kind.Site, 0, NowS, TreatmentsModel.Millis(clock.Now), Treatment.Origin.Mac,
-            St: choice.Next, Sd: choice.Days(choice.Next));
-        if (await treatments.Log(change))
+        var (change, answer) = await treatments.LogSetChange(SetChange(model.SetChoice, NowS, clock.Now));
+        if (answer == LogAnswer.Logged)
         {
             OpenAddTreatment(logged: change);
             return;
         }
-        // not stored: the window says so, the same change ready to save again
+        // not logged, or not known to be: the window says so, the same change ready to save again
         OpenAddTreatment(treatment: true);
         if (Open?.Quick is not { } quick) return;
         if (!quick.Touched) quick.Start();
         quick.Side = QuickSide.Set;
-        quick.Problem = QuickActions.Failure.NotSaved;
+        quick.NotLogged(change, answer, typed: false);
+    }
+
+    /// <summary>A <i>Set changed</i> entry at <paramref name="t"/> of the set used last, with the days it lasts her (with
+    /// no set known it says neither).</summary>
+    public static Treatment SetChange(SetChoice choice, long t, DateTimeOffset now) => new(
+        Treatment.Kind.Site, 0, t, TreatmentsModel.Millis(now), Treatment.Origin.Mac, St: choice.Next,
+        Sd: choice.Days(choice.Next));
+
+    /// <summary>Sukrara is to end: what is on its way to the log is waited for, some seconds at most.</summary>
+    /// <returns>What isn't known to be in it, for the person to read before the windows go; null = nothing.</returns>
+    public async Task<string?> LastWord()
+    {
+        var lost = await treatments.Settle();
+        if (lost.Count == 0) return null;
+        var mine = model.SetChoice.Sets;
+        var entries = string.Join(", ", lost.Select(t => $"{TreatmentsView.Title(t, mine)} ({TreatmentsView.Time(t.T)})"));
+        return L10n.F($"Not confirmed: {entries}. Look at the log when you open Sukrara again.");
     }
 
     AddTreatmentForm NewForm(Treatment.Kind field, QuickActions? quick) => new(field, quick, clock: clock)
@@ -106,28 +130,26 @@ sealed class TreatmentWindows(AppModel model, TreatmentsModel treatments, TimeSo
         Quiet = (rapid, carbs, at) => TreatmentQuietNote.Of(
             rapid, carbs, at, NowS, model.Alerts?.Settings, model.Alerts?.Mirroring ?? false),
         PenDuplicate = treatments.PenDuplicate,
-        PumpDuplicate = entries =>
-            model.Pump.Source != null && entries.FirstOrDefault(e => e.K == Treatment.Kind.Rapid) is { } rapid
-                ? PumpList.Near(model.Pump.Boluses, rapid.T) : null,
-        Save = LogAll,
+        PumpDuplicate = e => model.Pump.Source != null && e.K == Treatment.Kind.Rapid
+            ? PumpList.Near(model.Pump.Boluses, e.T) : null,
+        // sent in their order, waited for together: no answer to four of them takes as long as to one
+        Save = async entries => [.. await Task.WhenAll(entries.Select(e => treatments.Log(e)).ToList())],
+        IsLogged = treatments.IsLogged,
         Close = CloseWindow,
+        OpenLog = OpenLog,
     };
-
-    /// <summary>Logs <paramref name="entries"/> one after another, and returns the ones that aren't in the
-    /// log.</summary>
-    async Task<ValueList<Treatment>> LogAll(ValueList<Treatment> entries)
-    {
-        var refused = new List<Treatment>();
-        foreach (var e in entries)
-            if (!await treatments.Log(e)) refused.Add(e);
-        return [.. refused];
-    }
 
     /// <summary>The window's two sides as it opens: the change logged under 6 h ago that this PC wrote, else a new one
     /// (at a new reservoir's time), and the side (<see cref="PumpSets.Opens"/>).</summary>
     QuickActions NewQuick(KindFacts facts, Treatment? logged, bool treatment)
     {
-        var quick = new QuickActions(SetNow) { Save = SaveChange, Delete = DeleteChange, AddSet = AddSet };
+        var quick = new QuickActions(SetNow)
+        {
+            Save = SaveChange,
+            Delete = DeleteChange,
+            IsLogged = treatments.IsLogged,
+            AddSet = AddSet,
+        };
         if (logged != null)
         {
             quick.Start(logged);
@@ -163,9 +185,9 @@ sealed class TreatmentWindows(AppModel model, TreatmentsModel treatments, TimeSo
 
     TreatmentsModel.Row? RowOf(Treatment t) => treatments.Rows.FirstOrDefault(r => r.Id == t.Id);
 
-    async Task<bool> SaveChange(Treatment? stored, Treatment entry) =>
-        stored == null ? await treatments.Log(entry)
-        : RowOf(stored) is { } row && await treatments.Log(entry, correcting: row);
+    Task<LogAnswer> SaveChange(Treatment? stored, Treatment entry) =>
+        stored == null ? treatments.Log(entry)
+        : RowOf(stored) is { } row ? treatments.Log(entry, correcting: row) : Task.FromResult(LogAnswer.Refused);
 
     async Task<bool> DeleteChange(Treatment stored) => RowOf(stored) is { } row && await treatments.Delete(row);
 }

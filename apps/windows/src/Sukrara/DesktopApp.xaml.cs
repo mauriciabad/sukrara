@@ -9,13 +9,14 @@ using Sukrara.Core;
 namespace Sukrara.Desktop;
 
 /// <summary>The running app: the tray icon, the glucose and the panel over one model (<see cref="AppDelegate"/> starts
-/// and stops what is behind them), and its windows (<see cref="DesktopWindows"/>). Closing one never ends it: only <i>Quit
-/// Sukrara</i>, or Windows, does.</summary>
+/// and stops what is behind them), and its windows (<see cref="DesktopWindows"/>). Closing one never ends it: only
+/// <i>Quit Sukrara</i>, or Windows, does.</summary>
 public sealed partial class DesktopApp : Application
 {
     /// <summary>After Windows didn't take the tray's picture: Explorer is busy or starting.</summary>
     static readonly TimeSpan TrayAgain = TimeSpan.FromSeconds(3);
 
+    static readonly Log log = new("app");
     readonly AppDelegate app;
     readonly SingleInstance only;
     TrayIcon tray = null!;
@@ -76,6 +77,7 @@ public sealed partial class DesktopApp : Application
         tray.CloseAsked += Quit;
         glance.CloseAsked += Quit;
         tray.SessionEnds += app.SessionEnds;
+        tray.InstallerCloses += InstallerCloses;
         glance.Pressed += windows.Panel.Pressed;
         glance.Clicked += () => windows.Panel.Toggle(glance.Place, icon: false);
         glance.MenuAsked += at => SystemMenu.Show(glance.Handle, at, TrayMenu.OfGlance(glance));
@@ -83,7 +85,7 @@ public sealed partial class DesktopApp : Application
         DrawTray();
 
         Watch(model);
-        only.WhenAsked(() => queue.TryEnqueue(windows.OpenMain));
+        only.WhenAsked(answer => queue.TryEnqueue(() => answer()), windows.OpenMain);
         app.DidFinishLaunching();
         windows.Welcome();
 #if DEBUG
@@ -113,32 +115,68 @@ public sealed partial class DesktopApp : Application
 
     void DrawTray()
     {
-        var title = app.Model.TrayTitle;
-        using var picture = TrayPicture.Draw(title, TrayIcon.PictureSize, TrayIcon.TaskbarIsDark);
-        if (tray.Show(picture, title.Tooltip)) trayAgain.Stop();
-        else trayAgain.Start();
+        if (Put(() => app.Model.TrayTitle)) { trayAgain.Stop(); return; }
+        Put(() => TrayTitle.Lost);
+        trayAgain.Start();
+    }
+
+    /// <summary>False = it isn't the icon's picture now: it couldn't be drawn, or Windows didn't take it.</summary>
+    bool Put(Func<TrayTitle> wanted)
+    {
+        try
+        {
+            var title = wanted();
+            using var picture = TrayPicture.Draw(title, TrayIcon.PictureSize, TrayIcon.TaskbarIsDark);
+            return tray.Show(picture, title.Tooltip);
+        }
+        catch (Exception e)
+        {
+            log.Error("the icon wasn't drawn", e);
+            return false;
+        }
     }
 
     /// <summary>Quits in order: the model stops and saves while the icon still shows, then what is on screen goes. Each
     /// step on its own: none keeps the app from ending.</summary>
-    void Quit() => MainActor.Start(async () =>
+    void Quit()
+    {
+        // at once, not in a later turn: a launch that asks in between must not be told that Sukrara is there
+        AppDelegate.Attempt("another launch not told of the quit", () => only.Quits(opensAgain: OwnPrograms.Awaited));
+        MainActor.Start(QuitInOrder);
+    }
+
+    async Task QuitInOrder()
     {
         foreach (var watch in watches) AppDelegate.Attempt($"{watch.GetType().Name} not let go", watch.Dispose);
         watches.Clear();
+        await windows.Settle();
         await app.Quit();
         AppDelegate.Attempt("the tray's timer not stopped", trayAgain.Stop);
         AppDelegate.Attempt("the glucose not taken away", glance.Dispose);
         AppDelegate.Attempt("the tray icon not taken away", tray.Dispose);
         AppDelegate.Attempt("the windows not closed", windows.Quit);
         Exit();
-    });
+    }
+
+    /// <summary>An installer closes Sukrara, which has saved: it ends here and now. Not by <see cref="Quit"/>: that
+    /// takes away the notice that nobody is watching, and WinUI breaks when its windows close while Windows still talks
+    /// to each of them (0xE0464645 in Microsoft.UI.Windowing, 6 s of its error report before the process
+    /// ends).</summary>
+    void InstallerCloses()
+    {
+        AppDelegate.Attempt("the tray icon not taken away", tray.Dispose);
+        Environment.Exit(0);
+    }
 
 #if DEBUG
+    /// <summary>Made once: each one registers with Windows, plays and alerts by itself.</summary>
+    AlertTryout? tryout;
+
     /// <summary>A fixture run's menu also has every scene and reason to try.</summary>
     IEnumerable<MenuItem> Tries => app.Model is not FixtureModel person ? [] :
     [
         new(),
-        new AlertTryout(person.Plan.Data.Paths).Menu,
+        (tryout ??= new AlertTryout(person.Plan.Data.Paths)).Menu,
         new("Glucose")
         {
             Children =

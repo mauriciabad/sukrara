@@ -52,6 +52,12 @@ sealed class AddTreatmentForm
     Treatment.Kind? left;
     ValueList<string> setIds;
     When when;
+    /// <summary>What was sent and isn't known to be in the log, with the time picked then.</summary>
+    readonly Dictionary<Treatment.Kind, (Treatment Entry, When.Picked Pick)> sent = [];
+    /// <summary>What came of the last save, if it isn't all logged.</summary>
+    LogAnswer? problem;
+    /// <summary>A question was answered, and what follows from it isn't done yet.</summary>
+    bool answering;
 
     /// <param name="focus">THE kinds' order's first (<see cref="KindOrder"/>): the cursor starts in it.</param>
     /// <param name="quick">A pump user's two sides; null = only treatments, as for a pen user.</param>
@@ -80,16 +86,19 @@ sealed class AddTreatmentForm
     /// <summary>The quiet line for entries logged at a time (epoch s): rapid insulin, carbs; null = nothing to say.
     /// </summary>
     public Func<bool, bool, long, string?> Quiet { get; init; } = (_, _, _) => null;
-    /// <summary>A pen entry of an insulin kind in the entries close enough in time to be the same injection (null =
-    /// none). </summary>
-    public Func<ValueList<Treatment>, Treatment?> PenDuplicate { get; init; } = _ => null;
-    /// <summary>The pump bolus near a rapid dose in the entries (<see cref="PumpList.Near"/>); null = none.</summary>
-    public Func<ValueList<Treatment>, (long T, double Units)?> PumpDuplicate { get; init; } = _ => null;
-    /// <summary>Logs the entries, waited for, and says which couldn't be stored. The Mac's window closes before it
-    /// knows; here a dose that isn't in the log is still in the window, and it says so.</summary>
-    public required Func<ValueList<Treatment>, Task<ValueList<Treatment>>> Save { get; init; }
-    /// <summary>The window is done: everything is saved, or it was cancelled.</summary>
+    /// <summary>The pen entry of an insulin's kind close enough in time to be the same injection; null = none.</summary>
+    public Func<Treatment, Treatment?> PenDuplicate { get; init; } = _ => null;
+    /// <summary>The pump bolus near a rapid dose (<see cref="PumpList.Near"/>); null = none.</summary>
+    public Func<Treatment, (long T, double Units)?> PumpDuplicate { get; init; } = _ => null;
+    /// <summary>Logs the entries, waited for, and says what came of each, in their order. The Mac's window closes before
+    /// it knows; here a dose that isn't in the log is still in the window, and it says so.</summary>
+    public required Func<ValueList<Treatment>, Task<ValueList<LogAnswer>>> Save { get; init; }
+    /// <summary>Whether the log has the last version sent of an entry, by its id.</summary>
+    public Func<string, bool> IsLogged { get; init; } = _ => false;
+    /// <summary>Closes the window: everything is saved, or it was cancelled.</summary>
     public required Action Close { get; init; }
+    /// <summary>Opens the log, to look whether an entry nobody confirmed is there.</summary>
+    public Action OpenLog { get; init; } = () => { };
     /// <summary>What the field of a kind holds on screen at this moment; null = there is no such field. Save asks it:
     /// what is logged is what the person sees, never only what the form heard last.</summary>
     public Func<Treatment.Kind, string?> Held { get; set; } = _ => null;
@@ -101,8 +110,13 @@ sealed class AddTreatmentForm
     public Treatment.Kind? Cursor { get; private set; }
     /// <summary>A save is on its way (the buttons and the fields wait).</summary>
     public bool Storing { get; private set; }
-    /// <summary>What was typed couldn't be stored: it is still in the window.</summary>
-    public bool NotSaved { get; private set; }
+    /// <summary>A save, or what an answer to its question started, isn't done: the window can't close.</summary>
+    public bool Busy => Storing || answering;
+    /// <summary>The person closed the window while a save was on its way: it closes once that is in the log, and stays if
+    /// it isn't.</summary>
+    public bool Leaving { get; private set; }
+    /// <summary>What nobody had confirmed is in the log, and something else stands in its field now, in words.</summary>
+    public string? Landed { get; private set; }
     /// <summary>Everything is in the log: the window closes.</summary>
     public bool Saved { get; private set; }
     /// <summary>The question Save asks first: the same insulin logged twice counts twice as active, and can keep a high
@@ -125,7 +139,9 @@ sealed class AddTreatmentForm
         get => SetShown?.When ?? when;
         set
         {
-            if (SetShown is { } q) q.When = value;
+            // what is saved is what the window shows
+            if (Busy) { }
+            else if (SetShown is { } q) q.When = value;
             else when = value;
             Tell();
         }
@@ -146,7 +162,7 @@ sealed class AddTreatmentForm
     /// is on its way: what is saved is what the window shows.</summary>
     public void Type(Treatment.Kind kind, string typed)
     {
-        if (Storing)
+        if (Busy)
         {
             Tell();
             return;
@@ -212,10 +228,14 @@ sealed class AddTreatmentForm
         }
     }
 
-    /// <summary>The last write couldn't be stored, in words; null = it could.</summary>
+    /// <summary>What was typed isn't known to be in the log, in words; null = nothing to say.</summary>
     public string? Problem =>
-        SetShown is not { } q ? NotSaved ? L10n.T("Treatment not saved. Try again.") : null
-        : q.Problem is { } p ? SetChangeText.Problem(p, q.Now().Word) : null;
+        SetShown is { } q ? q.Problem is { } p ? SetChangeText.Problem(p, q.Now().Word) : null
+        : problem is { } answer ? TreatmentsView.Problem(answer, L10n.T("Treatment not saved. Try again.")) : Landed;
+
+    /// <summary>Nobody confirmed it: the window offers to look at the log.</summary>
+    public bool Unconfirmed =>
+        SetShown is { } q ? q.Problem == QuickActions.Failure.Unconfirmed : problem == LogAnswer.Unconfirmed;
 
     // MARK: one thing is open at a time
 
@@ -227,6 +247,7 @@ sealed class AddTreatmentForm
             Fold();
             return;
         }
+        if (Busy) return;
         left = Cursor;
         Cursor = null;
         TimeOpen = true;
@@ -276,7 +297,7 @@ sealed class AddTreatmentForm
     /// <summary>The set was pressed, or one of its cards (null = the one before stays).</summary>
     public void OpenSets()
     {
-        if (SetShown is not { } q) return;
+        if (SetShown is not { } q || Busy) return;
         TimeOpen = false;
         Cursor = null;
         q.Choosing = true;
@@ -285,7 +306,7 @@ sealed class AddTreatmentForm
 
     public void ChooseSet(string id)
     {
-        if (SetShown is not { } q) return;
+        if (SetShown is not { } q || Busy) return;
         q.Type = id;
         q.Choosing = false;
     }
@@ -299,7 +320,8 @@ sealed class AddTreatmentForm
             setIds = ids;
             q.SetsChanged(ids);
         }
-        Tell();
+        Confirm();
+        if (!Saved) Tell();
     }
 
     /// <summary>Esc closes the time first, or the sets' cards; then it cancels.</summary>
@@ -307,7 +329,24 @@ sealed class AddTreatmentForm
     {
         if (TimeOpen) Fold();
         else if (SetShown is { Choosing: true } q) q.Choosing = false;
-        else Close();
+        else Cancel();
+    }
+
+    /// <summary><i>Cancel</i>.</summary>
+    public void Cancel()
+    {
+        if (Leave()) Close();
+    }
+
+    /// <summary>The person closes the window (<i>Cancel</i>, Esc, its ×). Not while a save is on its way: a dose that then
+    /// isn't logged would be gone without a word.</summary>
+    /// <returns>Whether it closes now.</returns>
+    public bool Leave()
+    {
+        if (!Busy) return true;
+        Leaving = true;
+        Tell();
+        return false;
     }
 
     // MARK: saving
@@ -319,7 +358,7 @@ sealed class AddTreatmentForm
         get
         {
             var time = Greyed.Unless(!When.Later(NowS), L10n.T("Can't be in the future"));
-            if (Greyed.During(Storing) is { } busy) return busy;
+            if (Greyed.During(Busy) is { } busy) return busy;
             if (SetShown is { } q) return Greyed.Unless(q.CanSave, L10n.T("Nothing changed yet")) ?? time;
             return Greyed.Unless(!Fields.HasInvalidAmount, TreatmentsView.Limits)
                 ?? Greyed.Unless(Fields.CanSave, L10n.T("Type an amount or a note")) ?? time;
@@ -330,22 +369,52 @@ sealed class AddTreatmentForm
     public async Task Commit()
     {
         // one Enter can reach both the field and the button: save once
-        if (Storing || Saved || Asking != null) return;
+        if (Busy || Saved || Asking != null) return;
         Hear();
         if (Greyed != null) return;
         var now = Now;
         if (SetShown is { } q)
         {
-            if (q.Entry(now) is { } change) await Store(q, QuickActions.Failure.NotSaved, () => q.Save(q.Stored, change));
+            if (q.Entry(now) is { } change) await Log(q, change);
             return;
         }
         if (when.Resolve(now.ToUnixTimeSeconds()) is not { } at) return;
-        var entries = Fields.Treatments(at, TreatmentsModel.Millis(now));
-        if (entries.Count == 0) return;
-        if (PenDuplicate(entries) is { } pen) Ask(PenQuestion(pen, entries));
-        // near a pump bolus: the same insulin never twice without asking
-        else if (PumpDuplicate(entries) is { } bolus) Ask(PumpQuestion(bolus.T, bolus.Units, entries));
-        else await Finish(entries);
+        await Check(Entries(at, now), agreed: [], kept: []);
+    }
+
+    /// <summary>What is typed, as entries at <paramref name="at"/>. What was sent before and isn't known to be in the log
+    /// keeps its id, also with another amount: the first one may be there after all, and this corrects it instead of standing
+    /// beside it. It keeps its time too, while no other was picked: that was when it happened.</summary>
+    ValueList<Treatment> Entries(long at, DateTimeOffset now) =>
+    [
+        .. Fields.Treatments(at, TreatmentsModel.Millis(now)).Select(e => sent.TryGetValue(e.K, out var s)
+            ? e with { Id = s.Entry.Id, T = s.Pick == when.Pick ? s.Entry.T : e.T } : e),
+    ];
+
+    /// <summary>Asks about each insulin of this save that the pen or the pump may have logged already, one after another.
+    /// Every answer comes back here with what is left, so nothing is logged that should have been asked about.</summary>
+    /// <param name="agreed">The doses of the pen and the pump she logs hers beside.</param>
+    /// <param name="kept">The insulin of a cancelled question: it stays typed.</param>
+    async Task Check(ValueList<Treatment> entries, ValueSet<string> agreed, ValueList<Treatment.Kind> kept)
+    {
+        foreach (var e in entries)
+        {
+            if (PenDuplicate(e) is { } pen && !agreed.Contains(pen.Id))
+            {
+                Ask(PenQuestion(
+                    pen, log: () => Check(entries, agreed.With(pen.Id), kept),
+                    // everything else of this save goes on
+                    keep: () => Check([.. entries.Where(x => x != e)], agreed, [.. kept, e.K])));
+                return;
+            }
+            // near a pump bolus: the same insulin never twice without asking
+            if (PumpDuplicate(e) is { } bolus && $"pump {bolus.T}" is var given && !agreed.Contains(given))
+            {
+                Ask(PumpQuestion(bolus.T, bolus.Units, log: () => Check(entries, agreed.With(given), kept)));
+                return;
+            }
+        }
+        await Finish(entries, kept);
     }
 
     void Ask(Question question)
@@ -354,31 +423,36 @@ sealed class AddTreatmentForm
         Tell();
     }
 
-    /// <summary>Once: a second click while the question closes answers nothing, nor does one whose window
-    /// closed.</summary>
+    /// <summary>Once: a second click while the question closes answers nothing, nor does one whose window closed. Until
+    /// what follows is done, or asks the next question, nothing else can be saved.</summary>
     void Answer(Func<Task> then)
     {
         if (Asking == null) return;
         Asking = null;
+        answering = true;
         Tell();
-        MainActor.Start(then);
+        MainActor.Start(async () =>
+        {
+            try { await then(); }
+            finally { (answering, Leaving) = (false, false); }
+            if (!Saved) Tell();
+        });
     }
 
     /// <summary>The window closed, also with a question on it: closing it answers nothing, and nothing is
     /// logged.</summary>
     public void WindowClosed() => Asking = null;
 
-    Question PenQuestion(Treatment pen, ValueList<Treatment> entries) =>
-        new(L10n.T("Already logged by the pen?"), PenLine(pen),
-            [new(L10n.T("Log anyway"), () => Answer(() => Finish(entries)))])
-        { Cancelled = () => Answer(() => KeepInsulin(pen.K, entries)) };
+    Question PenQuestion(Treatment pen, Func<Task> log, Func<Task> keep) =>
+        new(L10n.T("Already logged by the pen?"), PenLine(pen), [new(L10n.T("Log anyway"), () => Answer(log))])
+        { Cancelled = () => Answer(keep) };
 
-    Question PumpQuestion(long t, double units, ValueList<Treatment> entries)
+    Question PumpQuestion(long t, double units, Func<Task> log)
     {
         var (amount, at) = (TreatmentsView.Amount(units), TreatmentsView.Time(t));
         return new Question(
             L10n.T("Already given by your pump?"), L10n.F($"Your pump gave {amount}u at {at}. Log this dose too?"),
-            [new(L10n.T("Log anyway"), () => Answer(() => Finish(entries)))])
+            [new(L10n.T("Log anyway"), () => Answer(log))])
         {
             Cancelled = () => Answer(() =>
             {
@@ -396,36 +470,50 @@ sealed class AddTreatmentForm
             ? L10n.F($"{amount}u long-acting at {at}") : L10n.F($"{amount}u rapid at {at}");
     }
 
+    /// <summary>Logs what nothing is asked about any more; then the window closes, unless something is still typed in
+    /// it.</summary>
+    async Task Finish(ValueList<Treatment> entries, ValueList<Treatment.Kind> kept)
+    {
+        var logged = entries.Count == 0 || await Log(entries);
+        if (kept.Count > 0)
+        {
+            Leaving = false;
+            MoveCursor(kept[0]);
+        }
+        else if (logged) Next();
+    }
+
     /// <summary>Logs <paramref name="entries"/>. What is in the log leaves the form at once, so saving again never logs
-    /// it twice; what couldn't be stored stays typed, and false says so.</summary>
+    /// it twice; what isn't, or isn't known to be, stays typed, and false says so.</summary>
     async Task<bool> Log(ValueList<Treatment> entries)
     {
         Storing = true;
-        NotSaved = false;
+        (problem, Landed) = (null, null);
         Tell();
-        var refused = await Save(entries);
+        var answers = await Save(entries);
         Storing = false;
-        foreach (var e in entries)
-            if (!refused.Contains(e)) Fields = With(e.K, "");
-        NotSaved = refused.Count > 0;
+        foreach (var (e, answer) in entries.Zip(answers))
+        {
+            if (answer == LogAnswer.Logged)
+            {
+                sent.Remove(e.K);
+                Fields = With(e.K, "");
+                continue;
+            }
+            sent[e.K] = (e, when.Pick);
+            // one nobody confirmed may be there: that is said of them all, and saving again is right for each
+            if (problem != LogAnswer.Unconfirmed) problem = answer;
+        }
+        Leaving &= problem == null;
         Tell();
-        return !NotSaved;
+        return problem == null;
     }
 
-    /// <summary>Cancel on the pen question: everything else of this save is saved; the insulin of the pen's kind stays
-    /// typed.</summary>
-    async Task KeepInsulin(Treatment.Kind pens, ValueList<Treatment> entries)
+    /// <summary>Everything typed on this side is logged.</summary>
+    void Next()
     {
-        ValueList<Treatment> rest = [.. entries.Where(e => e.K != pens)];
-        if (rest.Count > 0) await Log(rest);
-        MoveCursor(pens);
-    }
-
-    async Task Finish(ValueList<Treatment> entries)
-    {
-        if (!await Log(entries)) return;
         // the set side still holds something she typed or picked: it shows instead of closing
-        if (Quick is { Touched: true } q)
+        if (!Leaving && Quick is { Touched: true } q)
         {
             when = new When();
             q.Side = QuickSide.Set;
@@ -437,33 +525,72 @@ sealed class AddTreatmentForm
     /// <summary><i>Delete</i>: the logged change the set's side corrects.</summary>
     public async Task DeleteChange()
     {
-        if (SetShown is { Stored: { } stored } q && !Storing)
-            await Store(q, QuickActions.Failure.NotDeleted, () => q.Delete(stored));
+        if (SetShown is not { Stored: { } stored } q || Busy) return;
+        Begin(q);
+        var deleted = await q.Delete(stored);
+        Storing = false;
+        if (!deleted) q.Problem = QuickActions.Failure.NotDeleted;
+        After(q, deleted);
     }
 
-    /// <summary>A set change's write, waited for: only once it is stored the window goes on; else it says so and keeps
-    /// her choice.</summary>
-    async Task Store(QuickActions q, QuickActions.Failure problem, Func<Task<bool>> write)
+    /// <summary>A set change's write, waited for: only once it is in the log the window goes on; else it says so and
+    /// keeps her choice.</summary>
+    async Task Log(QuickActions q, Treatment change)
+    {
+        Begin(q);
+        var answer = await q.Save(q.Stored, change);
+        Storing = false;
+        if (answer != LogAnswer.Logged) q.NotLogged(change, answer);
+        After(q, answer == LogAnswer.Logged);
+    }
+
+    void Begin(QuickActions q)
     {
         Storing = true;
         q.Problem = null;
         Tell();
-        var stored = await write();
-        Storing = false;
-        if (!stored)
+    }
+
+    void After(QuickActions q, bool done)
+    {
+        if (!done)
         {
-            q.Problem = problem;
+            Leaving = false;
             Tell();
             return;
         }
         // the treatment typed on the other side shows, else the window closes
-        if (Fields != new TreatmentForm.Fields())
+        if (!Leaving && Fields != new TreatmentForm.Fields())
         {
             q.Start();
             q.Side = QuickSide.Treatment;
             return;
         }
         Done();
+    }
+
+    /// <summary>What nobody confirmed is in the log after all: it counts as logged. Typed over since, it is said: what
+    /// stands there now would be another entry.</summary>
+    void Confirm()
+    {
+        if (Busy || Saved || Asking != null) return;
+        if (Quick is { } q && q.Confirmed())
+        {
+            if (SetShown != null) After(q, done: true);
+            else q.Start();
+            return;
+        }
+        var there = sent.Values.Select(s => s.Entry).Where(e => IsLogged(e.Id)).ToList();
+        if (there.Count == 0) return;
+        foreach (var e in there)
+        {
+            sent.Remove(e.K);
+            if (Fields.Treatments(e.T, e.U).Any(typed => (typed.K, typed.A, typed.N) == (e.K, e.A, e.N)))
+                Fields = With(e.K, "");
+            else Landed = TreatmentsView.Landed(e);
+        }
+        if (sent.Count == 0) problem = null;
+        if (SetShown == null && Fields == new TreatmentForm.Fields()) Next();
     }
 
     void Done()
@@ -478,6 +605,29 @@ sealed class AddTreatmentForm
 /// first. </summary>
 static class TreatmentsView
 {
+    /// <summary>Under an entry the log gave no answer about.</summary>
+    public static string Unconfirmed =>
+        L10n.T("Not confirmed. It may be in the log already: saving it again doesn't log it twice.");
+
+    /// <summary>What a window that waits for the log says to the person who closed it.</summary>
+    public static string Waiting => L10n.T("Saving. The window closes once it is in the log.");
+
+    /// <summary>What a write that isn't known to be in the log says; null = it is there.</summary>
+    /// <param name="refused">When the log said no.</param>
+    public static string? Problem(LogAnswer answer, string refused) => answer switch
+    {
+        LogAnswer.Logged => null,
+        LogAnswer.Unconfirmed => Unconfirmed,
+        _ => refused,
+    };
+
+    /// <summary>What is said of an entry that turned out to be logged after something else was typed over it.</summary>
+    public static string Landed(Treatment t)
+    {
+        var (entry, at) = (Title(t, []), Time(t.T));
+        return L10n.F($"{entry} at {at} is in the log now. What you typed since is another one.");
+    }
+
     /// <summary>The red line under an amount over its limit.</summary>
     public static string Limits => L10n.T("Insulin up to 100u, carbs up to 500g.");
 

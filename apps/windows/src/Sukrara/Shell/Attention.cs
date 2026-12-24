@@ -7,7 +7,6 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Sukrara.App;
 using Sukrara.Core;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace Sukrara.Desktop;
 
@@ -35,9 +34,9 @@ public sealed partial class Attention : UserControl
         var links = new AttentionLinks
         {
             Go = now.Go,
-            OpenLink = now.OpenLink,
+            OpenLink = link => ToWindows.Open(link, this),
             CustomMute = OpenCustom,
-            Copy = Copy,
+            Copy = text => ToWindows.Copy(text, this),
             OpenSetup = SetupPages.Offered && now.Setup.Flow.NeedsFinishing ? now.OpenSetup : null,
         };
         var list = AttentionContent.Of(now.Model, links, DateTimeOffset.Now);
@@ -87,13 +86,6 @@ public sealed partial class Attention : UserControl
         AttentionNotice n => new Notice(n.Content),
         _ => new AttentionLine(),
     };
-
-    static void Copy(string text)
-    {
-        var data = new DataPackage();
-        data.SetText(text);
-        Clipboard.SetContent(data);
-    }
 }
 
 /// <summary>A line with its symbol, what it means under it, and its buttons.</summary>

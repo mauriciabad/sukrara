@@ -123,7 +123,7 @@ static class MenubarSection
         {
             Title = L10n.T("How it looks there"),
             Footer = L10n.T(
-                "The sparkline shows the last 3 hours, the newest hour widest. With little room it goes first, then the arrow, never the number."),
+                "The mini graph shows the last 3 hours, the newest hour widest. With little room it goes first, then the arrow, never the number."),
         };
     }
 
@@ -156,10 +156,10 @@ static class MenubarSection
 
     static string Name(MenubarTrend t) => t switch
     {
-        MenubarTrend.ArrowSparkRight => L10n.T("Arrow and sparkline to the right"),
-        MenubarTrend.ArrowSparkLeft => L10n.T("Arrow, sparkline to the left"),
+        MenubarTrend.ArrowSparkRight => L10n.T("Arrow and mini graph to the right"),
+        MenubarTrend.ArrowSparkLeft => L10n.T("Arrow, mini graph to the left"),
         MenubarTrend.Arrow => L10n.T("Arrow"),
-        MenubarTrend.SparkRight => L10n.T("Sparkline to the right"),
-        _ => L10n.T("Sparkline to the left"),
+        MenubarTrend.SparkRight => L10n.T("Mini graph to the right"),
+        _ => L10n.T("Mini graph to the left"),
     };
 }

@@ -7,8 +7,8 @@ using System.Globalization;
 namespace Sukrara.Core.Tests;
 
 /// <summary>The real helper (<c>Sukrara.Restart.exe</c>) over a stand-in for Sukrara (<c>tests/Sukrara.StandIn</c>): a
-/// mistake here leaves someone without alerts, or opens Sukrara twice. When it gives up it asks with a dialog, which no test
-/// shows: <see cref="RestartTests"/> has that rule.</summary>
+/// mistake here leaves someone without alerts, or opens Sukrara twice. When it gives up it asks with a dialog, which no
+/// test shows: <see cref="RestartTests"/> has that rule.</summary>
 public sealed class RestartHelperTests : IDisposable
 {
     readonly StopFiles files = new(Path.Combine(Path.GetTempPath(), "sukrara-helper-" + Guid.NewGuid().ToString("N")));
@@ -27,8 +27,8 @@ public sealed class RestartHelperTests : IDisposable
         Directory.Delete(files.Directory, recursive: true);
     }
 
-    /// <summary>A program of this build: every project's output is beside this one's (<c>bin/&lt;project&gt;/debug…</c>).
-    /// </summary>
+    /// <summary>A program of this build: every project's output is beside this one's
+    /// (<c>bin/&lt;project&gt;/debug…</c>). </summary>
     static string Program(string project)
     {
         var mine = new DirectoryInfo(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
@@ -85,7 +85,8 @@ public sealed class RestartHelperTests : IDisposable
                 DateTimeOffset.Parse(l[0], CultureInfo.InvariantCulture), Coding.Decode<AppStop>(l[1])))]
             : [];
 
-    bool HasStop => File.Exists(Path.Combine(files.Directory, "stop.json"));
+    string StopFile => Path.Combine(files.Directory, "stop.json");
+    bool HasStop => File.Exists(StopFile);
 
     [Theory]
     [InlineData(0)]
@@ -100,8 +101,8 @@ public sealed class RestartHelperTests : IDisposable
         Assert.False(HasStop);
     }
 
-    /// <summary>A sign-out or a shutdown that doesn't wait: Sukrara said it was quitting, and Windows ends it before it is
-    /// done. Neither opened again nor told of at the next start.</summary>
+    /// <summary>A sign-out or a shutdown that doesn't wait: Sukrara said it was quitting, and Windows ends it before it
+    /// is done. Neither opened again nor told of at the next start.</summary>
     [Fact]
     public async Task AQuitWindowsCutsShortStaysClosed()
     {
@@ -109,6 +110,23 @@ public sealed class RestartHelperTests : IDisposable
         SayQuit(helper);
         app.Kill();
         Assert.Equal(0, await Ended(helper));
+        Assert.Empty(Opened);
+        Assert.False(HasStop);
+    }
+
+    /// <summary>At an update Sukrara's last act is to wait for its helper, which runs from the folder that is replaced:
+    /// the helper goes first, or the two wait for each other and nobody is alerted meanwhile.</summary>
+    [Fact]
+    public async Task ToldOfTheQuitTheHelperEndsBeforeSukrara()
+    {
+        var (app, helper) = await Running();
+        SayQuit(helper);
+        app.StandardInput.WriteLine($"after {helper.Id.ToString(CultureInfo.InvariantCulture)}");
+        // the pipe stays open, as the running app's does
+        using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await app.WaitForExitAsync(soon.Token);
+        Assert.True(helper.HasExited);
+        Assert.Equal((0, 0), (app.ExitCode, helper.ExitCode));
         Assert.Empty(Opened);
         Assert.False(HasStop);
     }
@@ -173,14 +191,31 @@ public sealed class RestartHelperTests : IDisposable
         Assert.Empty(Opened);
     }
 
+    /// <summary>A virus scanner looks at the stop just written: that is no Sukrara opened by the person.</summary>
+    [Fact]
+    public async Task AStopNobodyCanReadIsNoOpenSukrara()
+    {
+        var (app, helper) = await Running(inARow: 1);
+        EndWith(app, 3);
+        helper.StandardInput.Close();
+        FileStream? scanner = null;
+        while (scanner == null)
+            try { scanner = new(StopFile, FileMode.Open, FileAccess.Read, FileShare.None); }
+            catch (IOException) { await Task.Delay(10, InAMinute); }
+        // much longer than any file is waited for, and well within the ten seconds before the second start
+        using (scanner) await Task.Delay(3000, InAMinute);
+        Assert.Equal(0, await Ended(helper));
+        Assert.Equal(2, Assert.Single(Opened).Stop?.InARow);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("{}")]
     public async Task WithoutItsOrderItEnds(string order) =>
         Assert.Equal(2, await Ended(Start(Program("Sukrara.Restart"), order)));
 
-    /// <summary>The helper tells its app by the very tick it started: rounded anywhere, a healthy Sukrara would look gone,
-    /// and a second one would be opened beside it.</summary>
+    /// <summary>The helper tells its app by the very tick it started: rounded anywhere, a healthy Sukrara would look
+    /// gone, and a second one would be opened beside it.</summary>
     [Fact]
     public void AnOrderKeepsTheTickTheAppStarted()
     {

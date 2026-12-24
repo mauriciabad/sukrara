@@ -21,8 +21,6 @@ sealed record Desk(AppModel Model)
     public required TreatmentWindows AddTreatment { get; init; }
     /// <summary>The settings, with the page open in them.</summary>
     public required SettingsModel Settings { get; init; }
-    /// <summary>Opens a page of Windows' Settings or of the web.</summary>
-    public required Action<string> OpenLink { get; init; }
     /// <summary>Quits Sukrara, in order.</summary>
     public required Action Quit { get; init; }
     /// <summary>Her infusion sets.</summary>
@@ -44,7 +42,7 @@ sealed record Desk(AppModel Model)
         Sets = Sets,
         Play = Sounds is null ? null : Sounds.Play,
         OpenGuide = () => Go(PageId.Guides, null),
-        OpenLink = OpenLink,
+        OpenLink = link => ToWindows.Open(link, root),
         Quit = Quit,
         Ask = question => MainActor.Start(() => QuestionDialog.Ask(question, root)),
     };

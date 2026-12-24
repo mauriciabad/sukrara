@@ -19,9 +19,8 @@ sealed class Glance : IDisposable
     Point? dragged;
     /// <summary>What it says, worked out when the data or a setting changes: following the taskbar twice a second costs
     /// nothing.</summary>
-    MenubarTitle title;
-    /// <summary>What was drawn last: nothing is drawn again twice a second for nothing.</summary>
-    (MenubarTitle, GlanceSpot, double, bool, bool, bool)? drawn;
+    MenubarTitle? title;
+    readonly OnScreen<Picture> screen;
 
     /// <summary>The button went down on it: what is open now may close before the click ends.</summary>
     public event Action? Pressed;
@@ -37,7 +36,7 @@ sealed class Glance : IDisposable
     {
         this.model = model;
         Settings = new GlanceSettings(model);
-        title = model.MenubarTitle;
+        screen = new OnScreen<Picture>("the glucose on the taskbar", Draw, window.Hide);
         model.Changed += Changed;
         window.Pressed += () => Pressed?.Invoke();
         window.Clicked += () => Clicked?.Invoke();
@@ -78,7 +77,7 @@ sealed class Glance : IDisposable
 
     void Changed()
     {
-        title = model.MenubarTitle;
+        title = null; // worked out with the picture: if it can't be, the old one goes
         Update();
     }
 
@@ -97,17 +96,24 @@ sealed class Glance : IDisposable
         var dragging = dragged != null;
         var asked = (dragging || !Hidden) && Settings.Place != GlucosePlace.IconOnly;
         buttons.Wanted = dragging || asked && Settings.Place == GlucosePlace.Taskbar;
-        // judged where it is going to be, not where it last was: a film on one screen hides nothing on the other
-        if (asked && Target() is { } t && (dragging || !Taskbar.IsCovered(t.Spot.At.Center))) Draw(t);
-        else Hide();
+        screen.Show(() =>
+        {
+            if (!asked) return null;
+            title ??= model.MenubarTitle;
+            // judged where it is going to be, not where it last was: a film on one screen hides nothing on the other
+            return Target(title) is { } t && (dragging || !Taskbar.IsCovered(t.Spot.At.Center)) ? t : null;
+        });
+        if (window.Visible) window.StayOnTop();
     }
 
     /// <summary>What to draw and where.</summary>
-    readonly record struct Shown(GlanceSpot Spot, double Height, double Scale, bool Floating);
+    readonly record struct Picture(
+        MenubarTitle Title, GlanceSpot Spot, double Height, double Scale, bool Floating, bool Dark, bool Lit);
 
     /// <summary>null = nowhere now: with a taskbar that hid by itself, or while the screens change.</summary>
-    Shown? Target()
+    Picture? Target(MenubarTitle title)
     {
+        var (dark, lit) = (TrayIcon.TaskbarIsDark, window.Hovered);
         if (dragged == null && Settings.Place == GlucosePlace.Taskbar && Taskbar.Read(buttons.Last) is { } bar)
         {
             // it slides away with a taskbar that hides by itself
@@ -116,32 +122,21 @@ sealed class Glance : IDisposable
             var spot = GlancePlace.OnTaskbar(
                 bar, (room, vertical) => GlancePicture.SizeOf(title, height, bar.Scale, room, vertical, floating: false));
             // a taskbar full of apps: the number doesn't go, it floats over the clock
-            if (spot is { } s) return new Shown(s, height, bar.Scale, Floating: false);
+            if (spot is { } s) return new Picture(title, s, height, bar.Scale, Floating: false, dark, lit);
         }
         var scale = Native.GetDpiForWindow(window.Handle) / 96.0;
         var tall = GlancePicture.Height(Settings.Size);
         var size = GlancePicture.SizeOf(title, tall, scale, MenubarRoom.All, vertical: false, floating: true);
         var centre = dragged ?? (Settings.Place == GlucosePlace.Floating ? Settings.At : null);
         return GlancePlace.Floating(centre, size, Taskbar.Screens(), 12 * scale) is { } at
-            ? new Shown(new GlanceSpot(at, MenubarRoom.All, false), tall, scale, Floating: true) : null;
+            ? new Picture(title, new GlanceSpot(at, MenubarRoom.All, false), tall, scale, Floating: true, dark, lit) : null;
     }
 
-    void Draw(Shown shown)
+    bool Draw(Picture p)
     {
-        var (spot, height, scale, floating) = shown;
-        var dark = TrayIcon.TaskbarIsDark;
-        var now = (title, spot, scale, dark, floating, window.Hovered);
-        if (drawn == now && window.Visible) { window.StayOnTop(); return; }
-        drawn = now;
         using var picture = GlancePicture.Draw(
-            title, height, spot.At.Size, scale, dark, spot.Room, spot.Vertical, floating, window.Hovered);
-        window.Show(picture, spot.At.Origin, title.AccessibilityLabel);
-    }
-
-    void Hide()
-    {
-        drawn = null;
-        window.Hide();
+            p.Title, p.Height, p.Spot.At.Size, p.Scale, p.Dark, p.Spot.Room, p.Spot.Vertical, p.Floating, p.Lit);
+        return window.Show(picture, p.Spot.At.Origin, p.Title.AccessibilityLabel);
     }
 
     public void Dispose()

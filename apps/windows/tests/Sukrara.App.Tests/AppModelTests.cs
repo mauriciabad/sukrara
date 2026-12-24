@@ -164,7 +164,7 @@ public class AppModelTests
         var before = page.Rows.Count;
         var t = clock.Now.ToUnixTimeSeconds();
         var carbs = new Treatment(Treatment.Kind.Carbs, 20, t, U: 1, Treatment.Origin.Mac, Id: "new");
-        Assert.True(await page.Log(carbs));
+        Assert.Equal(LogAnswer.Logged, await page.Log(carbs));
         Assert.Contains(model.CardData.Marks, m => m.Id == "new");
         await MainThread.Until(() => model.TreatmentLog.Deliveries["new"] == TreatmentDelivery.Accepted);
         model.Sync(page);

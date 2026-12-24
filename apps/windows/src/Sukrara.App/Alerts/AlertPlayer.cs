@@ -17,6 +17,9 @@ interface AlertPlaying
 
     /// <summary>The notification was answered, or is gone: its sound ends at once.</summary>
     void Stop(string id);
+
+    /// <summary>There are speakers, others than before: what couldn't be heard can be played now.</summary>
+    event Action? OutputFound;
 }
 
 /// <summary>What can play one sound on the PC's default output. Everything is called and answers on the UI
@@ -31,8 +34,9 @@ interface SoundOutput
     /// <summary>Silence at once: neither <c>started</c> nor <c>ended</c> comes after it.</summary>
     void Stop();
 
-    /// <summary>The default output is another one now (headphones plugged in or out).</summary>
-    event Action? OutputChanged;
+    /// <summary>The default output is another one now (headphones plugged in or out); false = there is none
+    /// left.</summary>
+    event Action<bool>? OutputChanged;
 }
 
 /// <summary>Whose turn it is to sound.
@@ -41,7 +45,8 @@ interface SoundOutput
 /// until it is answered.</item>
 /// <item>Nothing is trusted to play: a sound that doesn't start, or doesn't end, in its time has failed. It is tried once
 /// more, then the caller hears of it and lets Windows ring.</item>
-/// <item>Another output (the headphones came out): the sound that was playing starts again there.</item>
+/// <item>Another output (the headphones came out): the sound that was playing starts again there, and the caller hears of
+/// it: an alarm that had failed can ring now.</item>
 /// </list></summary>
 sealed class AlertPlayer : AlertPlaying
 {
@@ -80,14 +85,19 @@ sealed class AlertPlayer : AlertPlaying
         this.output = output;
         this.load = load ?? SoundLibrary.Load;
         this.sleep = sleep ?? Sleep.For;
-        output.OutputChanged += () =>
+        output.OutputChanged += there =>
         {
-            if (playing is not { } ring) return;
-            log.Info("another output: the sound starts again");
-            ring.Tried = 0;
-            Start(ring);
+            if (playing is { } ring)
+            {
+                log.Info("another output: the sound starts again");
+                ring.Tried = 0;
+                Start(ring);
+            }
+            if (there) OutputFound?.Invoke();
         };
     }
+
+    public event Action? OutputFound;
 
     public void Play(string id, string sound, bool untilAnswered, Action<string> failed)
     {

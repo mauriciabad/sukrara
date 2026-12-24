@@ -702,7 +702,7 @@ version can't read glucose yet*, in the icon's tooltip and the panel, and never 
 - **It never freezes on an old number**: Windows is asked each time whether the icon is there and it is put back when it isn't
   (Explorer started again, another scale), and a picture Windows didn't take is sent again after 3 s.
 - A click never takes the keyboard from the app in front; Narrator reads the glucose's sentence. One Sukrara runs at a time: starting
-  it again opens the window.
+  it again opens the window ([when it doesn't answer](#sukraras-window-panel-and-settings-windows)).
 
 **States and exits**: *On the taskbar* → drag it off or right-click › *Float*, or *Only the icon*. *Floating* → drag it onto the
 taskbar or right-click › *Put back on the taskbar*; *Size* there. *Only the icon* → the icon's right-click › *Where you see your
@@ -717,7 +717,7 @@ with made-up data; a release build says that this version can't read glucose yet
 
 - **The panel** (a click on the icon or the glucose): THE overview, scrolled and zoomed as the Mac's; what needs attention
   (`Attention`: why there is no value and what to do, the notices in the Mac's order, each side's alerts with their ways out);
-  *Add treatment*, *Log set change* when one is due, *Mute all*, *Treatments*, *Report*, *Pump*, and whose glucose it is and how it
+  *Add treatment*, for a pump user *Log set change* with the days the set has left, *Mute all*, *Treatments*, *Report*, *Pump*, and whose glucose it is and how it
   arrives. It closes with Esc, a second click or a click elsewhere, and never while one of its menus is open.
 - **The window** (Start › Sukrara, or *Open window* in the panel): **Home** (the overview as large as the window lets it, the same
   attention block as the panel, today's treatments), **Treatments**, **Report** (with *Export CSV…*), **Insulin pump**, and below
@@ -727,13 +727,20 @@ with made-up data; a release build says that this version can't read glucose yet
   used. *Source*, and what of *Insulin pump* needs one, is greyed: *Not in this version yet*.
 - **A dose is what is on screen**: a field hears every key at once, *Save* reads what the fields hold at that moment, a redraw never
   writes over typing, and what the form writes itself (a step of the arrows, a logged amount) leaves the cursor at the end. One
-  press logs once, a held Enter too, and the key that saved presses nothing behind the window. *Add treatment* waits until the log
-  has the entry; what couldn't be stored stays typed, with the reason (the Mac closes first).
+  press logs once, a held Enter and a quick second press too, and the key that saved presses nothing behind the window. **Every typed
+  insulin that a pen or the pump may have logged already is asked about**, and what is left after an answer goes through the same
+  questions (#389). *Add treatment* and *Edit* wait until the log has the entry and don't close meanwhile; what couldn't be stored stays
+  typed, with the reason. No answer in about 10 s: *not confirmed*; saving it again never logs it twice, also with another amount.
+- **A number nobody changed changes nothing**: a level passed through with Tab or Enter keeps what is stored, whatever mmol/L rounds it
+  to on screen. *Confirm levels* waits while one is wrong and goes to it.
 - **Drawing never ends the app**: a picture that can't be drawn leaves its place empty (never the one before, an old glucose) and is
   logged; the alerts go on.
 - **Setup** (`SetupFlow`): Welcome, Alerts, *Where do you want to see your glucose?*, Notifications, Start with Windows, Done. It goes on
   where it was left. It says that a PC that sleeps or is off alerts nobody. The phone, pump, source and follow steps come with
   *Settings › Source*; until then it doesn't open by itself.
+- **A Sukrara that doesn't answer**: started again (Start, or *Open Sukrara* on a notice), the new one waits 5 s for the running one, then
+  offers to end it and open anew; one that is quitting is waited for. Never two at once, never ended without a yes.
+- **An installer that closes programs**: Sukrara saves, ends, and Windows opens it again when the installer is done.
 - **Back by itself after a crash**: as on the Mac ([next section](#when-sukrara-for-mac-stops)), by `Sukrara.Restart.exe`, which ends with
   *Quit*. Ended in Task Manager it stays closed. Signing out or shutting down is a quit. Settings damaged on the disk come back from
   the copy before the last change, and the panel says so.
@@ -751,9 +758,11 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 
 - **A notification with Sukrara's own sound**, played by Sukrara: it repeats like an alarm where the kind says so, and stops with the
   answer, the alert's end or the notification's ×, whatever the logic says then. Its buttons are the Mac's: *Treatment*, *Repeat less*,
-  *Mute* with a length to pick. If the sound can't be played, Windows' own rings instead.
+  *Mute* with a length to pick. If the sound can't be played, Windows' own rings instead. An alarm nobody has answered goes on where the
+  sound comes out now: other speakers, or the first ones there are. *Mute all* ends every sound at once.
 - **While it is up** it shows the newest value, changed without a sound. Dismissed, it stays away until its next ring, also after a
-  restart. Never two sounds for one alert.
+  restart. Never two sounds for one alert. After a crash every alert that was up is there again without a sound, an alarm too.
+- **By day and at night each rings by its own rules**, *like an alarm* included.
 - **Do not disturb**: alerts like an alarm pass it; the others only with *Sukrara alerts during Do not disturb*. Settings › Alerts › *Send
   test alert* says what would hold one back: notifications off, Do not disturb, the PC's or Sukrara's volume, no speakers.
 - **Sukrara may have stopped** (`LastWord`, Windows only): one notification always waits in Windows for 2 minutes after *No data* would

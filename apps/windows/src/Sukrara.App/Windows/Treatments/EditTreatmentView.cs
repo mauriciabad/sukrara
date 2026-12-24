@@ -35,9 +35,11 @@ sealed class EditTreatmentForm
     public event Action? Changed;
 
     public Treatment Treatment { get; }
-    /// <summary>Stores the edit, waited for: false = this PC couldn't, and the dialog says so with what was typed still
-    /// in it.</summary>
-    public Func<Edited, Task<bool>> Save { get; init; } = _ => Task.FromResult(false);
+    /// <summary>Logs the edit, waited for: when it isn't known to be in the log the dialog says so, with what was typed
+    /// still in it.</summary>
+    public Func<Edited, Task<LogAnswer>> Save { get; init; } = _ => Task.FromResult(LogAnswer.Refused);
+    /// <summary>Whether the log has the last version sent of the entry.</summary>
+    public Func<bool> IsLogged { get; init; } = () => false;
     /// <summary>What the field holds on screen at this moment (as in <see cref="AddTreatmentForm.Held"/>).</summary>
     public Func<string?> Held { get; set; } = () => null;
     /// <summary>The dialog is done: saved, or cancelled.</summary>
@@ -45,13 +47,32 @@ sealed class EditTreatmentForm
 
     /// <summary>The amount, or the note, as typed.</summary>
     public string Text { get; private set; }
-    public string? SetType { get; set => Set(ref field, value); }
+    public string? SetType { get; set => Pick(ref field, value); }
     /// <summary>The entry's own time, to the second, until another is picked.</summary>
-    public When When { get; set => Set(ref field, value); }
+    public When When { get; set => Pick(ref field, value); }
     public bool TimeOpen { get; set => Set(ref field, value); }
     /// <summary>The save is on its way.</summary>
     public bool Storing { get; private set => Set(ref field, value); }
-    public bool NotSaved { get; private set => Set(ref field, value); }
+    /// <summary>The person closed the dialog while the save was on its way: it closes once that is in the log.</summary>
+    public bool Leaving { get; private set => Set(ref field, value); }
+    /// <summary>What came of the last save, if it isn't logged.</summary>
+    LogAnswer? problem;
+    /// <summary>The same in words; null = nothing to say.</summary>
+    public string? Problem =>
+        problem is { } answer ? TreatmentsView.Problem(answer, L10n.T("Treatment not saved. Try again.")) : null;
+    public bool Unconfirmed => problem == LogAnswer.Unconfirmed;
+
+    readonly record struct Typed(string Text, string? SetType, When.Picked Pick);
+    Typed AsTyped => new(Text, SetType, When.Pick);
+    /// <summary>The edit that was sent and isn't known to be in the log, and what was typed then.</summary>
+    (Edited Edit, Typed As)? sent;
+
+    /// <summary>Nothing while the save is on its way: what is saved is what the dialog shows.</summary>
+    void Pick<T>(ref T field, T value)
+    {
+        if (Storing) Changed?.Invoke();
+        else Set(ref field, value);
+    }
 
     void Set<T>(ref T field, T value)
     {
@@ -106,7 +127,9 @@ sealed class EditTreatmentForm
 
     /// <summary>What Save stores; null = nothing to save, or it can't be.</summary>
     public Edited? Result =>
-        EditedOf(Treatment, Text) is { } e && When.Resolve(NowS) is { } at
+        // sent before as it still stands here: the same edit, its time included
+        sent is { } s && s.As == AsTyped ? s.Edit
+        : EditedOf(Treatment, Text) is { } e && When.Resolve(NowS) is { } at
         && (e.Amount != Treatment.A || e.Note != Treatment.N || at != Treatment.T || NewSet != null)
             ? new Edited(e.Amount, e.Note, at, NewSet) : null;
 
@@ -125,7 +148,30 @@ sealed class EditTreatmentForm
     public void Escape()
     {
         if (TimeOpen) TimeOpen = false;
+        else Cancel();
+    }
+
+    /// <summary><i>Cancel</i>: not while the save is on its way, or an edit that then isn't logged would be gone without a
+    /// word.</summary>
+    public void Cancel()
+    {
+        if (Storing) Leaving = true;
         else Close();
+    }
+
+    /// <summary>The minute or the log changed: what nobody confirmed may be there now.</summary>
+    public void Refresh()
+    {
+        if (!Storing && sent is { } s && IsLogged())
+        {
+            (sent, problem) = (null, null);
+            if (s.As == AsTyped)
+            {
+                Close();
+                return;
+            }
+        }
+        Changed?.Invoke();
     }
 
     public async Task Commit()
@@ -133,11 +179,12 @@ sealed class EditTreatmentForm
         if (Storing) return;
         if (Held() is { } held && held != Text) Type(held);
         if (Greyed != null || Result is not { } edited) return;
+        problem = null;
         Storing = true;
-        NotSaved = false;
-        var stored = await Save(edited);
+        var answer = await Save(edited);
+        if (answer != LogAnswer.Logged) (sent, problem) = ((edited, AsTyped), answer);
         Storing = false;
-        if (stored) Close();
-        else NotSaved = true;
+        if (answer == LogAnswer.Logged) Close();
+        else Leaving = false;
     }
 }

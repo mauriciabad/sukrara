@@ -1,58 +1,256 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.ComponentModel;
+using System.Diagnostics;
 using Sukrara.Core;
 
 namespace Sukrara.App.Tests;
 
+/// <summary>One Sukrara at a time, and never none that looks like one: a launch finds one that answers, or becomes it.
+/// </summary>
 public class SingleInstanceTests
 {
+    static readonly SingleInstance.Patience quick = new(Answer: 0.3, Starting: 30, Quitting: 30);
+
+    /// <summary>A launch that waits for ever fails its test.</summary>
+    static readonly TimeSpan limit = TimeSpan.FromSeconds(20);
+
+    readonly DataScope data = Scope();
+    int questions;
+
     static DataScope Scope() => DataScope.Isolated(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()));
 
     /// <summary>A second launch is another process, so another thread (a mutex belongs to one).</summary>
-    static T Elsewhere<T>(Func<T> launch)
+    static Task<T> Elsewhere<T>(Func<T> launch)
     {
-        T result = default!;
-        var t = new Thread(() => result = launch());
-        t.Start();
-        t.Join();
-        return result;
-    }
-
-    [Fact]
-    public void ASecondLaunchAsksTheFirstToOpenItsPanel()
-    {
-        var data = Scope();
-        using var first = SingleInstance.Claim(data);
-        Assert.NotNull(first);
-        using var opened = new ManualResetEventSlim();
-        first.WhenAsked(opened.Set);
-        Assert.True(Elsewhere(() => SingleInstance.Claim(data) is null));
-        Assert.True(opened.Wait(5000, TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public void ADevRunIsItsOwnApp()
-    {
-        using var installed = SingleInstance.Claim(Scope());
-        Assert.NotNull(installed);
-        Assert.True(Elsewhere(() =>
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        new Thread(() =>
         {
-            using var dev = SingleInstance.Claim(Scope());
-            return dev != null;
-        }));
+            try { done.SetResult(launch()); }
+            catch (Exception e) { done.SetException(e); }
+        })
+        { IsBackground = true }.Start();
+        return done.Task;
+    }
+
+    /// <summary>What a second launch comes to: true = it is the Sukrara that runs.</summary>
+    Task<bool> Launch(
+        Func<bool>? person = null, Action<Process>? end = null, SingleInstance.Patience? patience = null) =>
+        Launched(person, end, patience).WaitAsync(limit, Stop);
+
+    Task<bool> Launched(Func<bool>? person, Action<Process>? end, SingleInstance.Patience? patience) =>
+        Elsewhere(() =>
+        {
+            using var claim = SingleInstance.Claim(
+                data,
+                () =>
+                {
+                    Interlocked.Increment(ref questions);
+                    return person?.Invoke() ?? throw new InvalidOperationException("nobody was to be asked");
+                },
+                patience ?? quick, end ?? (_ => throw new InvalidOperationException("nothing was to be ended")));
+            return claim != null;
+        });
+
+    /// <summary>The running Sukrara, on a thread of its own so that it can be ended as Windows ends a process: with
+    /// what it has not given back.</summary>
+    sealed class Running
+    {
+        readonly ManualResetEventSlim end = new();
+        readonly TaskCompletionSource<SingleInstance> up = new();
+        readonly Thread thread;
+        bool orderly;
+
+        public Running(DataScope data)
+        {
+            thread = new Thread(() =>
+            {
+                var claim = SingleInstance.Claim(data, () => false)!;
+                up.SetResult(claim);
+                end.Wait();
+                if (orderly) claim.Dispose();
+            })
+            { IsBackground = true };
+            thread.Start();
+        }
+
+        public SingleInstance Claim => up.Task.GetAwaiter().GetResult();
+
+        public void Kill()
+        {
+            end.Set();
+            thread.Join();
+        }
+
+        public void Quit()
+        {
+            orderly = true;
+            Kill();
+        }
+    }
+
+    static CancellationToken Stop => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task ASecondLaunchLeavesOnceTheUIThreadHasAnswered()
+    {
+        var first = new Running(data);
+        var (turns, opened) = (new List<Action>(), 0);
+        using var posted = new ManualResetEventSlim();
+        first.Claim.WhenAsked(
+            turn =>
+            {
+                turns.Add(turn);
+                posted.Set();
+            }, () => opened++);
+        var second = Launch(patience: quick with { Answer = 30 });
+        Assert.True(posted.Wait(10_000, Stop));
+        await Task.Delay(200, Stop);
+        Assert.False(second.IsCompleted, "it left before anyone heard it");
+        Assert.Single(turns)();
+        Assert.False(await second);
+        Assert.Equal((1, 0), (opened, questions));
+        first.Quit();
+    }
+
+    /// <summary>Its UI thread hangs: nothing opens, and nothing may be alerting. The person decides; without their yes
+    /// it stays as it is.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OneThatDoesntAnswerIsEndedOnlyWithThePersonsYes(bool yes)
+    {
+        var first = new Running(data);
+        first.Claim.WhenAsked(_ => { }, () => { });
+        var ended = 0;
+        var second = await Launch(() => yes, process =>
+        {
+            Assert.Equal(1, questions);
+            Assert.Equal(Environment.ProcessId, process.Id);
+            ended++;
+            first.Kill();
+        });
+        Assert.Equal((yes, 1, yes ? 1 : 0), (second, questions, ended));
+        if (!yes) first.Quit();
+        // whoever comes next finds a free place
+        Assert.True(await Launch());
     }
 
     [Fact]
-    public void AfterItEndsTheNextOneStarts()
+    public async Task OneThatCantBeEndedIsSaid()
     {
-        var data = Scope();
-        SingleInstance.Claim(data)!.Dispose();
-        Assert.True(Elsewhere(() =>
+        var first = new Running(data);
+        first.Claim.WhenAsked(_ => { }, () => { });
+        var error = await Assert.ThrowsAsync<LaunchException>(
+            () => Launch(() => true, _ => throw new Win32Exception(5)));
+        Assert.IsType<LaunchError.CannotEndTheOther>(error.Error);
+        first.Quit();
+    }
+
+    /// <summary>It answers while the person still reads the question: it lives, and isn't ended.</summary>
+    [Fact]
+    public async Task OneThatComesBackMeanwhileIsLeftAlone()
+    {
+        var first = new Running(data);
+        Action? turn = null;
+        first.Claim.WhenAsked(t => turn = t, () => { });
+        Assert.False(await Launch(() =>
         {
-            using var next = SingleInstance.Claim(data);
-            return next != null;
+            turn!();
+            return true;
         }));
+        Assert.Equal(1, questions);
+        first.Quit();
+    }
+
+    /// <summary>The person opens Sukrara again right after quitting it: it opens, once the old one is gone.</summary>
+    [Fact]
+    public async Task OneThatIsQuittingIsWaitedForAndThenTheNewOneStarts()
+    {
+        var first = new Running(data);
+        var opened = 0;
+        first.Claim.WhenAsked(turn => turn(), () => opened++);
+        first.Claim.Quits(opensAgain: false);
+        var second = Launch();
+        await Task.Delay(1000, Stop);
+        Assert.False(second.IsCompleted, "two would run");
+        first.Quit();
+        Assert.True(await second);
+        Assert.Equal((0, 0), (opened, questions));
+    }
+
+    /// <summary>It was busy when the person quit it and opened it again: it hears the launch first, and quits then. Its
+    /// answer is worth nothing, and without the new one nobody would be watching.</summary>
+    [Fact]
+    public async Task OneThatAnswersAndThenQuitsIsWaitedForToo()
+    {
+        var first = new Running(data);
+        first.Claim.WhenAsked(turn => turn(), () => first.Claim.Quits(opensAgain: false));
+        var second = Launch();
+        await Task.Delay(1500, Stop);
+        Assert.False(second.IsCompleted, "it left with an answer that no longer held");
+        first.Quit();
+        Assert.True(await second);
+        Assert.Equal(0, questions);
+    }
+
+    /// <summary>The update opens Sukrara again by itself, and waits for every program of its folder to end.</summary>
+    [Fact]
+    public async Task OneThatQuitsForAnUpdateIsLeftToIt()
+    {
+        var first = new Running(data);
+        first.Claim.WhenAsked(turn => turn(), () => { });
+        first.Claim.Quits(opensAgain: true);
+        Assert.False(await Launch(patience: quick with { Answer = 30 }));
+        first.Quit();
+    }
+
+    /// <summary>A slow start (a PC that was just turned on) is no hang.</summary>
+    [Fact]
+    public async Task OneThatIsStillStartingIsWaitedFor()
+    {
+        var first = new Running(data);
+        _ = first.Claim;
+        var second = Launch();
+        await Task.Delay(1000, Stop);
+        Assert.False(second.IsCompleted);
+        var opened = 0;
+        first.Claim.WhenAsked(turn => turn(), () => opened++);
+        Assert.False(await second);
+        Assert.Equal((1, 0), (opened, questions));
+        first.Quit();
+    }
+
+    /// <summary>A person who clicks twice reads one message, and one Sukrara opens.</summary>
+    [Fact]
+    public async Task TwoLaunchesAtOnceAskOnce()
+    {
+        var first = new Running(data);
+        first.Claim.WhenAsked(_ => { }, () => { });
+        using var other = new ManualResetEventSlim();
+        var second = Launch(() => other.Wait(20_000), _ => first.Kill());
+        while (Volatile.Read(ref questions) == 0 && !second.IsCompleted) await Task.Delay(20, Stop);
+        Assert.False(await Launch());
+        other.Set();
+        Assert.True(await second);
+        Assert.Equal(1, questions);
+    }
+
+    [Fact]
+    public async Task ADevRunIsItsOwnApp()
+    {
+        var installed = new Running(Scope());
+        Assert.NotNull(installed.Claim);
+        Assert.True(await Launch());
+        installed.Quit();
+    }
+
+    [Fact]
+    public async Task AfterItEndsTheNextOneStarts()
+    {
+        new Running(data).Quit();
+        Assert.True(await Launch());
     }
 
     [Fact]

@@ -29,14 +29,17 @@ sealed class QuickActions(Func<SetNow> now)
 {
     readonly record struct Typed(string? Type, string Note, When.Picked When);
 
-    /// <summary>The last <i>Save</i> or <i>Delete</i> couldn't be stored: the window says so, with what she chose still
-    /// in it.</summary>
-    public enum Failure { NotSaved, NotDeleted }
+    /// <summary>The last <i>Save</i> or <i>Delete</i> isn't known to be in the log: the window says so, with what she
+    /// chose still in it.</summary>
+    public enum Failure { NotSaved, Unconfirmed, NotDeleted }
 
     Typed opened = new(null, "", new When.Picked.Now());
     /// <summary>Her sets when <i>Add a set…</i> was opened from here (<see cref="SetsChanged"/>); null = it wasn't.
     /// </summary>
     ValueList<string>? before;
+    /// <summary>What was sent and isn't known to be in the log, and what was chosen then: saved again it is the same
+    /// entry.</summary>
+    (Treatment Entry, Typed As)? sent;
 
     /// <summary>Something of it changed.</summary>
     public event Action? Changed;
@@ -44,9 +47,10 @@ sealed class QuickActions(Func<SetNow> now)
     public event Action? SideChanged;
 
     public Func<SetNow> Now { get; } = now;
-    /// <summary>Logs the new change, or the stored one changed, and waits for it: false = it couldn't be stored.
-    /// </summary>
-    public Func<Treatment?, Treatment, Task<bool>> Save { get; init; } = (_, _) => Task.FromResult(true);
+    /// <summary>Logs the new change, or the stored one changed, and waits for it.</summary>
+    public Func<Treatment?, Treatment, Task<LogAnswer>> Save { get; init; } = (_, _) => Task.FromResult(LogAnswer.Logged);
+    /// <summary>Whether the log has the last version sent of an entry.</summary>
+    public Func<string, bool> IsLogged { get; init; } = _ => false;
     public Func<Treatment, Task<bool>> Delete { get; init; } = _ => Task.FromResult(true);
     /// <summary><i>Add a set…</i>: where her sets are.</summary>
     public Action AddSet { get; init; } = () => { };
@@ -95,6 +99,7 @@ sealed class QuickActions(Func<SetNow> now)
         Note = stored?.N ?? "";
         When = new When(stored?.T ?? Reservoir);
         opened = AsTyped;
+        sent = null;
         Problem = null;
         Choosing = false;
         before = null;
@@ -161,9 +166,31 @@ sealed class QuickActions(Func<SetNow> now)
         var nowS = date.ToUnixTimeSeconds();
         if (When.Resolve(nowS) is not { } at) return null;
         var (type, days) = Records;
-        var e = Stored ?? new Treatment(
+        var e = Stored ?? sent?.Entry ?? new Treatment(
             Treatment.Kind.Site, 0, nowS, TreatmentsModel.Millis(date), Treatment.Origin.Mac);
+        // sent before at the time still picked: that was when it went in, however long ago it was sent
+        if (Stored == null && sent is { } s && s.As.When == When.Pick) at = s.Entry.T;
         return e with { T = at, N = Treatment.Truncated(Note.Trim()), St = type, Sd = days };
+    }
+
+    /// <summary><paramref name="entry"/> was sent and isn't known to be in the log.</summary>
+    /// <param name="typed">It is what stands here; false = it was logged from elsewhere, with one press. What she had chosen
+    /// here then corrects it, unless that corrects another change already.</param>
+    public void NotLogged(Treatment entry, LogAnswer answer, bool typed = true)
+    {
+        if (typed || Stored == null) sent = (entry, typed ? AsTyped : opened);
+        Problem = answer == LogAnswer.Unconfirmed ? Failure.Unconfirmed : Failure.NotSaved;
+    }
+
+    /// <summary>The log has meanwhile what nobody confirmed, and it still stands here as it was sent. Chosen otherwise
+    /// since, it is the logged change from now on, which <i>Save</i> corrects.</summary>
+    public bool Confirmed()
+    {
+        if (sent is not { } s || !IsLogged(s.Entry.Id)) return false;
+        if (s.As == AsTyped) return true;
+        (Stored, opened, sent) = (s.Entry, s.As, null);
+        Problem = null;
+        return false;
     }
 }
 
@@ -189,6 +216,7 @@ static class SetChangeText
     /// <summary>"Set change not saved. Try again."</summary>
     public static string Problem(QuickActions.Failure p, SetWord w) => (p, w) switch
     {
+        (QuickActions.Failure.Unconfirmed, _) => TreatmentsView.Unconfirmed,
         (QuickActions.Failure.NotSaved, SetWord.Pod) => L10n.T("Pod change not saved. Try again."),
         (QuickActions.Failure.NotSaved, SetWord.Patch) => L10n.T("Patch change not saved. Try again."),
         (QuickActions.Failure.NotSaved, _) => L10n.T("Set change not saved. Try again."),

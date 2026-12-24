@@ -27,6 +27,7 @@ public class TreatmentWindowsTests
                 CloseWindow = () => Windows!.Closed(),
                 AddSet = () => { },
                 OpenPump = () => { },
+                OpenLog = () => { },
             };
         }
 
@@ -120,6 +121,82 @@ public class TreatmentWindowsTests
         Assert.True(w.Form.Quick is { Stored: null, Side: QuickSide.Set }, "6 h later it is a new one");
     });
 
+    /// <summary>Two quick presses in the panel, the menu or the checklist: one change, open to correct.</summary>
+    [Fact]
+    public Task TwoQuickPressesLogOneChange() => MainThread.Run(async () =>
+    {
+        var w = new World("auto");
+        await Task.WhenAll(w.Windows.LogSetChange(), w.Windows.LogSetChange());
+        w.Clock.Advance(2);
+        await w.Windows.LogSetChange();
+        var change = Assert.Single(w.Logged(Kind.Site));
+        Assert.Equal(change, w.Form.Quick?.Stored);
+    });
+
+    /// <summary>A change nobody confirmed waits in the window as the same entry; the log shows it, and the window is
+    /// done.</summary>
+    [Fact]
+    public Task ASetChangeNobodyConfirmed() => MainThread.Run(async () =>
+    {
+        var person = new FixtureWorld("auto");
+        var (log, late) = (new RecordingSender(), new TaskCompletionSource<bool>());
+        log.Answer = _ => late.Task;
+        var treatments = new TreatmentsModel([], canWrite: true, log, person.Clock, (_, _) => Task.CompletedTask);
+        TreatmentWindows windows = null!;
+        windows = new TreatmentWindows(person.App, treatments, person.Clock)
+        {
+            Show = _ => { },
+            CloseWindow = () => windows.Closed(),
+            AddSet = () => { },
+            OpenPump = () => { },
+            OpenLog = () => { },
+        };
+        await windows.LogSetChange();
+        Assert.True(windows.Open is { Unconfirmed: true, SetShown.Stored: null });
+        await windows.Open!.Commit();
+        Assert.True(log.Sent.Count == 2 && log.Sent[0].Id == log.Sent[1].Id && log.Sent[1].U > log.Sent[0].U);
+        late.SetResult(true);
+        await MainThread.Until(() => windows.Open == null);
+        Assert.True(windows.Open == null && treatments.Rows.Count == 1);
+    });
+
+    /// <summary>Sukrara quits with a dose on its way: it is waited for, and said when nobody confirmed it.</summary>
+    [Fact]
+    public Task QuittingSaysWhatIsntConfirmed() => MainThread.Run(async () =>
+    {
+        var person = new FixtureWorld();
+        var (log, enough) = (new RecordingSender(), new TaskCompletionSource());
+        var answer = new TaskCompletionSource<bool>();
+        log.Answer = _ => answer.Task;
+        var treatments = new TreatmentsModel([], canWrite: true, log, person.Clock, (_, _) => enough.Task);
+        TreatmentWindows windows = null!;
+        windows = new TreatmentWindows(person.App, treatments, person.Clock)
+        {
+            Show = _ => { },
+            CloseWindow = () => windows.Closed(),
+            AddSet = () => { },
+            OpenPump = () => { },
+            OpenLog = () => { },
+        };
+        Assert.Null(await windows.LastWord());
+        windows.OpenAddTreatment();
+        windows.Open!.Type(Kind.Rapid, "4");
+        var save = windows.Open.Commit();
+        var word = windows.LastWord();
+        Assert.False(word.IsCompleted);
+        answer.SetResult(true);
+        Assert.Null(await word);
+        await save;
+        answer = new();
+        windows.OpenAddTreatment();
+        windows.Open!.Type(Kind.Rapid, "5");
+        save = windows.Open.Commit();
+        word = windows.LastWord();
+        enough.SetResult();
+        Assert.StartsWith("Not confirmed: 5u rapid insulin (", await word);
+        await save;
+    });
+
     [Fact]
     public Task ASetChangeThatCantBeStoredWaitsInTheWindow() => MainThread.Run(async () =>
     {
@@ -162,6 +239,7 @@ public class TreatmentWindowsTests
         Assert.Equal("Already given by your pump?", w.Form.Asking?.Title);
         Assert.DoesNotContain(w.Model.TreatmentLog.Entries, t => t.A == 3);
         w.Form.Asking!.Cancelled();
+        await MainThread.Until(() => !w.Form.Busy);
         w.Form.When = new TreatmentForm.When(bolus.T + PumpList.NearS + 1);
         await w.Form.Commit();
         Assert.Contains(w.Model.TreatmentLog.Entries, t => t is { K: Kind.Rapid, A: 3 });

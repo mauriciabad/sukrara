@@ -1,6 +1,8 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Sukrara.Core;
 using Sukrara.Testing;
 
@@ -28,6 +30,142 @@ public class ControlsTests
     /// <summary>A warning is a <c>Notice</c>: its symbol in its colour, the words at full contrast.</summary>
     [Fact]
     public void WarningsAreNotices() => Assert.Empty(Views.Uses("new InfoBar|<InfoBar"));
+
+    // MARK: names and refusals
+
+    /// <summary>A button of pictures or of several parts has no words of its own: Narrator says "button".</summary>
+    [Fact]
+    public void EveryButtonHasItsName()
+    {
+        var views = Scratch.Sources("Sukrara").ToList();
+        var nameless = new List<string>();
+        foreach (var (file, text) in views.Where(v => v.File.EndsWith(".xaml", StringComparison.Ordinal)))
+        {
+            var code = views.FirstOrDefault(v => v.File == file + ".cs").Text ?? "";
+            // WinUI's own: a control of ours names what is in it
+            foreach (var button in XDocument.Parse(text).Descendants()
+                .Where(e => e.Name.LocalName.EndsWith("Button", StringComparison.Ordinal)
+                    && e.Name.NamespaceName.EndsWith("/presentation", StringComparison.Ordinal)))
+            {
+                string? Of(string name) =>
+                    button.Attributes().FirstOrDefault(a => a.Name.LocalName == name)?.Value;
+                var named = Of("Content") != null || Of("AutomationProperties.Name") != null
+                    // named in code, by what it holds then
+                    || Of("Name") is { } id && Regex.IsMatch(code, $@"\b(SetName|Name)\(\s*{id}\b");
+                if (!named) nameless.Add($"{file}: {Of("Name") ?? Of("Click") ?? button.ToString()}");
+            }
+        }
+        Assert.Equal([], nameless);
+    }
+
+    /// <summary>The same for one made in code: a name follows, unless its content is a text or Narrator skips it.</summary>
+    [Fact]
+    public void AButtonMadeInCodeHasItsName()
+    {
+        var nameless = new List<string>();
+        foreach (var (file, text) in Scratch.Sources("Sukrara").Where(v => v.File.EndsWith(".cs", StringComparison.Ordinal)))
+            foreach (Match made in Regex.Matches(text, @"(\w+) = new (Repeat|Toggle|DropDown|Hyperlink|Split)?Button\b"))
+            {
+                // up to the end of the method it is made in
+                var end = text.IndexOf("\n    }", made.Index, StringComparison.Ordinal);
+                var rest = text[made.Index..(end < 0 ? text.Length : end)];
+                var id = made.Groups[1].Value;
+                if (!Regex.IsMatch(rest, $@"SetName\({id}\b|SetAccessibilityView\({id}\b")
+                    && !Regex.IsMatch(rest[..Math.Min(rest.Length, 260)], @"Content = (L10n\.|action|text|fix\.|answer\.|button\.)")
+                    && !Regex.IsMatch(text, $@"SetName\(\s*{id}\b")) nameless.Add($"{file}: {id}");
+            }
+        Assert.Equal([], nameless);
+    }
+
+    /// <summary>What Windows may refuse is asked for in the one place that catches it: thrown in a click it ends the app,
+    /// and its alerts with it.</summary>
+    [Fact]
+    public void WindowsRefusalsAreCaught() => Assert.Equal(
+        [], Scratch.Sources("Sukrara", "ToWindows.cs").Concat(Scratch.Sources("Sukrara.App"))
+            .Uses(@"\bClipboard\.|\bLauncher\.|Process\.Start\("));
+
+    /// <summary>A page told again where to go while it is on screen doesn't listen twice.</summary>
+    [Fact]
+    public void APageListensOnce()
+    {
+        var pages = Scratch.Sources("Sukrara").Where(v => v.Text.Contains(", IShown", StringComparison.Ordinal)).ToList();
+        Assert.Equal(6, pages.Count);
+        foreach (var (file, text) in pages) Assert.True(text.Contains("if (!shown)", StringComparison.Ordinal), file);
+    }
+
+    // MARK: a control shows what is set
+
+    /// <summary>A switch as WinUI has it: it moves first, and tells whoever moved it.</summary>
+    sealed class FakeSwitch
+    {
+        public SettingControl<bool> Setting { get; }
+        public List<Action> Later { get; } = [];
+        public bool IsOn
+        {
+            get;
+            set
+            {
+                if (field == value) return;
+                field = value;
+                Setting.Changed(value);
+            }
+        }
+
+        public FakeSwitch() => Setting = new SettingControl<bool>(on => IsOn = on, Later.Add);
+
+        public void Settle()
+        {
+            foreach (var act in Later.ToList()) act();
+            Later.Clear();
+        }
+    }
+
+    /// <summary><i>Sensor ended</i> asks before it goes off. Cancelled, the alert is still on and the switch says so.</summary>
+    [Fact]
+    public void ACancelledQuestionLeavesTheSwitchAsItWas()
+    {
+        var model = Scratch.Settings(own: true);
+        Question? asked = null;
+        var host = Scratch.Host(model) with { Ask = q => asked = q };
+        SwitchRow Row() => SettingsForms.Of(SettingsPane.Alerts, host)!.Rows.OfType<SwitchRow>()
+            .Single(r => r.Settings.Contains("alerts.sensorEnded"));
+        var flip = new FakeSwitch();
+        void Show() => flip.Setting.Show(Row().IsOn, Row().Set);
+        model.Changed += Show;
+        Show();
+        Assert.True(flip.IsOn);
+        flip.IsOn = false;
+        flip.Settle();
+        Assert.NotNull(asked);
+        Assert.True(flip.IsOn && model.Alerts.Settings.SensorEnded);
+        asked.Cancelled();
+        Assert.True(flip.IsOn);
+        // asked again, and answered
+        flip.IsOn = false;
+        flip.Settle();
+        asked.Answers[0].Act();
+        Assert.True(!flip.IsOn && !model.Alerts.Settings.SensorEnded);
+        // back on needs no question
+        flip.IsOn = true;
+        flip.Settle();
+        Assert.True(flip.IsOn && model.Alerts.Settings.SensorEnded);
+    }
+
+    /// <summary>What the app writes into a control is nobody's choice.</summary>
+    [Fact]
+    public void WritingAControlSetsNothing()
+    {
+        var set = new List<bool>();
+        var flip = new FakeSwitch();
+        flip.Setting.Show(true, set.Add);
+        flip.Setting.Show(false, set.Add);
+        flip.Settle();
+        Assert.Empty(set);
+        // a choice that isn't taken goes back
+        flip.IsOn = true;
+        flip.Settle();
+        Assert.True(!flip.IsOn && set is [true]);
+    }
 
     // MARK: one dialog at a time
 
@@ -228,6 +366,58 @@ public class ControlsTests
         entry.Type("4.4");
         entry.Commit();
         Assert.Equal(79, Assert.Single(set), tolerance: 1);
+    }
+
+    public static TheoryData<string> GlucoseFormats =>
+        [.. SettingsSpec.Numbers.Where(n => n.Value.Mmol != null).Select(n => n.Key)];
+
+    /// <summary>The unit rounds what is shown: 300 mg/dL reads 16.6 mmol/L, which alone is 299. The cursor passing through a
+    /// field changes nothing, by any way out, nor does typing the number that is there.</summary>
+    [Theory]
+    [MemberData(nameof(GlucoseFormats))]
+    public void ANumberNobodyChangedStaysAsItIs(string format)
+    {
+        var spec = SettingsSpec.Numbers[format];
+        for (var number = spec.Min; number <= spec.Max; number += spec.Step)
+            foreach (var draft in new[] { null, new NumberDraft(() => { }) })
+            {
+                var set = new List<double>();
+                var entry = new NumberEntry(
+                    new NumberRow("Low", spec, number, set.Add) { Unit = GlucoseUnit.Mmol, Draft = draft });
+                var shown = entry.Text;
+                // Tab and a click (the view says what the field holds, then that it was left), Enter
+                entry.Type(shown);
+                entry.Commit();
+                entry.Type(shown.Replace('.', ','));
+                entry.Commit();
+                Assert.True(set.Count == 0, $"{format} {number}: {shown} set {string.Join(", ", set)}");
+                Assert.Equal(shown, entry.Text);
+                Assert.True(!entry.Invalid && draft?.Right != false);
+            }
+    }
+
+    /// <summary>Typed over and typed back before it is confirmed, it is the number it was; a number really changed is
+    /// set.</summary>
+    [Fact]
+    public void ADraftsNumberComesBackWhole()
+    {
+        var value = 300.0;
+        NumberEntry entry = null!;
+        NumberRow Now() => new("Extremely high", SettingsSpec.Numbers["thresholdExtremelyHigh"], value, v =>
+        {
+            value = v;
+            entry.Row = Now();
+        })
+        { Unit = GlucoseUnit.Mmol, Draft = new NumberDraft(() => { }) };
+        entry = new NumberEntry(Now());
+        Assert.Equal("16.6", entry.Text);
+        foreach (var typed in new[] { "1", "16", "16.", "16.7" }) entry.Type(typed);
+        Assert.Equal(301, value);
+        entry.Type("16.6");
+        Assert.Equal(300, value);
+        entry.Step(1);
+        entry.Step(-1);
+        Assert.Equal(300, value);
     }
 
     /// <summary>A redraw with the same value keeps what is being typed; another value takes its place.</summary>

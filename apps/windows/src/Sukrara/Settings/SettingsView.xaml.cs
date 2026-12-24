@@ -21,6 +21,7 @@ sealed partial class SettingsView : Page, IShown
     SettingsFormView form = new();
     /// <summary>The path of the page on screen.</summary>
     ValueList<string> at = [];
+    bool shown;
 
     internal SettingsView(Desk desk)
     {
@@ -40,13 +41,19 @@ sealed partial class SettingsView : Page, IShown
 
     public void Shown(string? where)
     {
-        settings.Changed += Update;
+        // told again where to go while it is on screen
+        if (!shown) settings.Changed += Update;
+        shown = true;
         settings.CheckNotifications();
         if (where != null) settings.Go(where);
         else Update();
     }
 
-    public void Hidden() => settings.Changed -= Update;
+    public void Hidden()
+    {
+        if (shown) settings.Changed -= Update;
+        shown = false;
+    }
 
     /// <summary>A key that goes back.</summary>
     void Key(VirtualKey key, VirtualKeyModifiers modifiers)

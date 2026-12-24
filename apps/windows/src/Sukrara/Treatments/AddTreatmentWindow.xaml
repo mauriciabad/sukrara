@@ -37,6 +37,9 @@
                    AutomationProperties.LiveSetting="Assertive" />
         <TextBlock x:Name="Problem" Style="{StaticResource KitWrong}" Visibility="Collapsed"
                    AutomationProperties.LiveSetting="Assertive" />
+        <l:ActRow x:Name="LogPart" Visibility="Collapsed" />
+        <TextBlock x:Name="Waiting" Style="{StaticResource KitDetail}" Visibility="Collapsed"
+                   AutomationProperties.LiveSetting="Polite" />
         <ContentPresenter x:Name="Closing" HorizontalContentAlignment="Stretch" />
       </StackPanel>
     </Grid>

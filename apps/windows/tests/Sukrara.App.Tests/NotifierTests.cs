@@ -309,6 +309,56 @@ public sealed class NotifierTests
         Assert.Equal(InterruptionLevel.Passive, center.Added[^1].Content.Level);
     }
 
+    /// <summary>Like an alarm only at night, or only by day: the rules in force at that moment decide, and her Alert
+    /// sources after them (SPEC §1 "Night alerts", §2 "Alert sources"). It is 8:00 here.</summary>
+    [Theory]
+    [InlineData(false, true, 7, 9, false, true)]
+    [InlineData(true, false, 7, 9, false, false)]
+    [InlineData(false, true, 22, 7, false, false)]
+    [InlineData(true, false, 22, 7, false, true)]
+    // the pump rings too: a low is never like an alarm, at night neither
+    [InlineData(true, true, 7, 9, true, false)]
+    public void TheRulesOfTheHourRing(
+        bool byDay, bool atNight, int from, int to, bool pumpRingsToo, bool likeAnAlarm)
+    {
+        var s = With(AlertKind.Low, r => r with { Alarm = byDay });
+        s = s with
+        {
+            Night = (s.Night with { On = true, From = from * 60, To = to * 60 })
+                .With(AlertKind.Low, s.Night[AlertKind.Low] with { Alarm = atNight }),
+            Rings = pumpRingsToo ? [AlertRinger.Pump, AlertRinger.Sukrara] : [],
+        };
+        new Notifier(center, player, () => s, new(AppLanguage.En), clock, zone: () => TimeZoneInfo.Utc)
+            .Post(Firing(AlertKind.Low), sound: true, Alert);
+        Assert.Equal(
+            likeAnAlarm ? InterruptionLevel.Alarm : InterruptionLevel.Active, center.Added[0].Content.Level);
+        Assert.Equal(likeAnAlarm, player.Going.ContainsKey(level));
+    }
+
+    /// <summary>An alarm that Windows sounds (its own sound was chosen, or ours failed) goes on when the notification comes
+    /// again with a new value: a silent one would end Windows' sound, and nobody has answered. Answered, it is
+    /// silent.</summary>
+    [Theory]
+    [InlineData("system", null)]
+    [InlineData("quest", "no speakers or headphones")]
+    public void ANewValueDoesntEndAnAlarmThatWindowsSounds(string pack, string? fails)
+    {
+        player.Fails = fails;
+        var n = Notifier(settings: new() { Sounds = new() { Pack = pack } });
+        n.Post(Firing(AlertKind.VeryLow, 50), sound: true, Alert);
+        n.Post(Firing(AlertKind.VeryLow, 48), sound: false, Alert);
+        var now = center.Added[^1];
+        Assert.StartsWith("48 mg/dL", now.Content.Body);
+        Assert.Equal(center.Added[0].Content.Sound, now.Content.Sound);
+        var audio = FakeCenter.Xml(now).Element("audio");
+        Assert.Equal(("true", null), (audio?.Attribute("loop")?.Value, audio?.Attribute("silent")?.Value));
+        n.Answered(level);
+        n.Post(Firing(AlertKind.VeryLow, 47), sound: false, Alert);
+        Assert.Equal(
+            (AlertSound.None, InterruptionLevel.Passive),
+            (center.Added[^1].Content.Sound, center.Added[^1].Content.Level));
+    }
+
     /// <summary><i>No sound</i> is the person's choice: the alert still shows, like an alarm too, and nothing
     /// sounds.</summary>
     [Fact]
@@ -425,6 +475,25 @@ public sealed class NotifierTests
         Assert.Equal(AlertSound.Alarm, Assert.Single(center.Added).Content.Sound);
     }
 
+    /// <summary>Speakers come, or others: what was heard isn't rung again. An alarm that Windows sounds is: posted while
+    /// there were none, it may never have sounded.</summary>
+    [Fact]
+    public void OtherSpeakersRingOnlyWhatMayNotHaveBeenHeard()
+    {
+        Notifier().Post(Firing(AlertKind.VeryLow, 50), sound: true, Alert);
+        player.FindsOutput();
+        Assert.Single(center.Added);
+        var n = Notifier(settings: new() { Sounds = new() { Pack = "system" } });
+        n.Post(Firing(AlertKind.VeryLow, 50), sound: true, Alert);
+        n.Post(Firing(AlertKind.VeryLow, 48), sound: false, Alert);
+        player.FindsOutput();
+        Assert.Equal(4, center.Added.Count);
+        Assert.Equal(center.Added[2], center.Added[3]);
+        n.Answered(level);
+        player.FindsOutput();
+        Assert.Equal(4, center.Added.Count);
+    }
+
     /// <summary>It fails after the notification was posted (the headphones went): it comes again as it is now, with
     /// Windows' alarm.</summary>
     [Fact]
@@ -500,6 +569,57 @@ public sealed class NotifierTests
         Assert.Equal(2, center.Added.Count);
         Assert.Equal(
             (AlertSound.Alarm, InterruptionLevel.Alarm), (center.Added[1].Content.Sound, center.Added[1].Content.Level));
+    }
+
+    /// <summary>A test that Windows refuses is nowhere on screen: nothing goes on sounding for it.</summary>
+    [Fact]
+    public void ARefusedTestAlertIsSilent()
+    {
+        var late = new FakeCenter { Later = [] };
+        var said = new List<bool>();
+        center.Refuse = 1;
+        Notifier().PostTest(AlertKind.VeryLow, said.Add);
+        Assert.Empty(player.Going);
+        Notifier(center: late).PostTest(AlertKind.VeryLow, said.Add);
+        late.Later[0](null);
+        Assert.Single(player.Going);
+        late.Later[0](FakeCenter.Refusal);
+        Assert.Empty(player.Going);
+        Assert.Single(late.Added);
+        Assert.Equal([false, true, false], said);
+    }
+
+    /// <summary>The notices are posted again plain, as an alert is: <i>Sensor ended</i> rings like an alarm where no data
+    /// does, and only the notification can stop it.</summary>
+    [Fact]
+    public void ARefusedNoticeIsPostedAgainPlain()
+    {
+        var n = Notifier(settings: With(AlertKind.NoData, r => r with { Alarm = true }));
+        void Refused(Action post, string id, InterruptionLevel at)
+        {
+            center.Added.Clear();
+            center.Refuse = 1;
+            post();
+            Assert.Equal(2, center.Added.Count);
+            var (first, plain) = (center.Added[0].Content, center.Added[1]);
+            Assert.Equal(
+                (id, first.Title, first.Body, at),
+                (plain.Id, plain.Content.Title, plain.Content.Body, plain.Content.Level));
+            Assert.Equal("", plain.Content.Category);
+            Assert.Empty(plain.Content.UserInfo);
+            Assert.True(center.Up.ContainsKey(id));
+            Assert.Contains(failed, f => f.StartsWith("Show:", StringComparison.Ordinal));
+            post();
+            Assert.Empty(failed);
+        }
+        Refused(
+            () => n.PostSensorEnded(sure: true, sound: true), AlertNotificationIDs.SensorEndedID,
+            InterruptionLevel.Alarm);
+        Assert.True(player.Going.ContainsKey(AlertNotificationIDs.SensorEndedID));
+        Refused(
+            () => n.PostPump(PumpAlertKind.Blocked, new(AlarmKind.Occlusion, T: 1), sound: true),
+            AlertNotificationIDs.PumpNotificationID(PumpAlertKind.Blocked), InterruptionLevel.Active);
+        Refused(() => n.PostHighCheck(sound: true), AlertNotificationIDs.HighCheckID, InterruptionLevel.Active);
     }
 
     [Fact]

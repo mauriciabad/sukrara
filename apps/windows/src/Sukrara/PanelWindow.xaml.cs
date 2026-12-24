@@ -202,7 +202,7 @@ public sealed partial class PanelWindow : Window
     {
         var content = PanelContent.Of(
             model, DateTimeOffset.Now, desk.Go, () => desk.AddTreatment.OpenAddTreatment(),
-            () => MainActor.Start(desk.AddTreatment.LogSetChange), Attention.OpenCustom);
+            LogSetChange, Attention.OpenCustom);
         MadeUp.Show(content.MadeUp);
         Card.Show(!model.ReasonReplacesCard);
         Card.Show(model, desk);
@@ -255,7 +255,15 @@ public sealed partial class PanelWindow : Window
     }
 
     void AddPressed(object sender, RoutedEventArgs e) => desk.AddTreatment.OpenAddTreatment();
-    void SetPressed(object sender, RoutedEventArgs e) => MainActor.Start(desk.AddTreatment.LogSetChange);
+    void SetPressed(object sender, RoutedEventArgs e) => LogSetChange();
+
+    /// <summary>The panel closes first: there is nothing in it to press a second time.</summary>
+    void LogSetChange()
+    {
+        Hide();
+        MainActor.Start(desk.AddTreatment.LogSetChange);
+    }
+
     void OpenPressed(object sender, RoutedEventArgs e) => desk.Go(PageId.Home, null);
     void SettingsPressed(object sender, RoutedEventArgs e) => desk.Go(PageId.Settings, "");
     void PathPressed(object sender, RoutedEventArgs e) => desk.Go(PageId.Settings, SettingsPane.Source.RawValue);

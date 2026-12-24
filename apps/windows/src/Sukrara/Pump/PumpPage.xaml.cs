@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Sukrara.App;
 using Sukrara.Core;
 using Sukrara.Graph;
@@ -41,7 +42,7 @@ sealed partial class PumpPage : Page, IShown
         {
             page.Changed += Update;
             desk.Model.Changed += Update;
-            desk.Treatments.Changed += Update;
+            desk.Treatments.Changed += LogChanged;
         }
         shown = true;
         clock.Start();
@@ -54,7 +55,7 @@ sealed partial class PumpPage : Page, IShown
         {
             page.Changed -= Update;
             desk.Model.Changed -= Update;
-            desk.Treatments.Changed -= Update;
+            desk.Treatments.Changed -= LogChanged;
         }
         shown = false;
         clock.Stop();
@@ -70,6 +71,12 @@ sealed partial class PumpPage : Page, IShown
     void Tick()
     {
         if (page.Logged != null && !page.UndoAvailable) page.Dismiss();
+    }
+
+    void LogChanged()
+    {
+        if (page.Confirmed()) Refused.Say(null);
+        Update();
     }
 
     void Update() => Safely.Show("the pump page", () =>
@@ -120,6 +127,9 @@ sealed partial class PumpPage : Page, IShown
         var logged = page.UndoAvailable ? page.Logged : null;
         var canWrite = desk.Treatments.CanWrite;
         Logged.Show(logged != null);
+        // the button just pressed goes, and WinUI would give the keyboard to the next one: a second Enter would press that
+        if (logged != null && XamlRoot is { } root && Holds(LogChange, FocusManager.GetFocusedElement(root)))
+            Scroll.Focus(FocusState.Programmatic);
         LogChange.Show(logged == null && canWrite);
         WhyNot.Say(logged == null && !canWrite ? AddTreatmentAvailability.Of(model).Reason : null);
         if (logged is not { Treatment: var change }) return;
@@ -132,21 +142,32 @@ sealed partial class PumpPage : Page, IShown
             {
                 Menu = [.. mine.Select(set => new Act(
                     SetTypeLook.Name(set.Id, mine),
-                    () => Write(() => page.ChangeType(set.Id), L10n.T("The set wasn't changed. Try again."))))],
+                    () => Write(async () => TreatmentsView.Problem(
+                        await page.ChangeType(set.Id), L10n.T("The set wasn't changed. Try again.")))))],
             },
             undo,
         ]);
     }
 
-    void Log(long at) => Write(() => page.LogChange(at), L10n.T("The set change wasn't logged. Try again."));
+    /// <summary>Whether <paramref name="element"/> is somewhere in <paramref name="panel"/>.</summary>
+    static bool Holds(UIElement panel, object? element)
+    {
+        for (var at = element as DependencyObject; at != null; at = VisualTreeHelper.GetParent(at))
+            if (ReferenceEquals(at, panel)) return true;
+        return false;
+    }
 
-    void TakeBack() => Write(page.Undo, L10n.T("Not undone. Try again."));
+    void Log(long at) => Write(async () =>
+        TreatmentsView.Problem(await page.LogChange(at), L10n.T("The set change wasn't logged. Try again.")));
 
-    /// <summary>Writes in the log; when this PC couldn't store it, the line under the buttons says so.</summary>
-    void Write(Func<Task<bool>> write, string problem) => MainActor.Start(async () =>
+    void TakeBack() => Write(async () => await page.Undo() ? null : L10n.T("Not undone. Try again."));
+
+    /// <summary>Writes in the log; when it isn't known to be there, the line under the buttons says so.</summary>
+    /// <param name="write">Returns what to say; null = it is in the log.</param>
+    void Write(Func<Task<string?>> write) => MainActor.Start(async () =>
     {
         Refused.Say(null);
-        if (!await write()) Refused.Say(problem);
+        Refused.Say(await write());
     });
 
     void ChangedNowPressed(object sender, RoutedEventArgs e) => Log(NowS);

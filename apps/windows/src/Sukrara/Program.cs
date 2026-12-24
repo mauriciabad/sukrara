@@ -27,8 +27,10 @@ static class Program
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 path => Directory.Exists(path) || File.Exists(path));
-            only = SingleInstance.Claim(plan.Data);
-            if (only is null) return 0; // the running Sukrara opens its panel instead
+            only = SingleInstance.Claim(plan.Data, () => Message.Ask(
+                L10n.T("Sukrara isn't responding"),
+                L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")));
+            if (only is null) return 0; // the running Sukrara opens its window instead
             settings = Settings(plan);
         }
         catch (LaunchException e)
@@ -47,9 +49,9 @@ static class Program
                     new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
                 _ = new DesktopApp(plan, settings, only);
             });
+            // Velopack takes the folder once this process has ended: until then no other Sukrara starts from it
+            if (OwnPrograms.Awaited) OwnPrograms.WaitForTheOthers();
         }
-        // Velopack takes the folder once this process has ended
-        if (OwnPrograms.Awaited) OwnPrograms.WaitForTheOthers();
         return 0;
     }
 

@@ -16,6 +16,18 @@ enum TreatmentDeliveryState
     Failed,
 }
 
+/// <summary>What came of an entry sent to the log (docs/67 <c>log</c>: answered once it is on the disk).</summary>
+enum LogAnswer
+{
+    /// <summary>It is in the log.</summary>
+    Logged,
+    /// <summary>It isn't: this PC may not write, or couldn't store it.</summary>
+    Refused,
+    /// <summary>No answer came: it may be in the log or not. Sent again it keeps its id, so it is never there
+    /// twice.</summary>
+    Unconfirmed,
+}
+
 /// <summary>What the treatment windows need from the follower runtime (its <c>Send</c> behind an adapter) or from this
 /// PC's own log.</summary>
 interface TreatmentActions
@@ -30,6 +42,8 @@ interface TreatmentActions
 sealed class TreatmentsModel
 {
     public const double UndoSeconds = 10;
+    /// <summary>How long the log's answer is waited for, seconds.</summary>
+    public const double AnswerSeconds = 10;
 
     /// <param name="Delivery">null for entries this PC didn't write.</param>
     public sealed record Row(Treatment Treatment, TreatmentDeliveryState? Delivery)
@@ -46,15 +60,24 @@ sealed class TreatmentsModel
     public sealed record UndoOffer(UndoKind Kind, Row Before, Treatment Shown, DateTimeOffset Until);
 
     readonly TimeSource clock;
+    readonly Func<double, CancellationToken, Task> sleep;
     UndoOffer? undo;
+    /// <summary>The last version sent of each entry.</summary>
+    readonly Dictionary<string, long> versions = [];
+    /// <summary>What is on its way to the log.</summary>
+    readonly List<(Treatment Entry, Task<LogAnswer> Answer)> underway = [];
 
     /// <param name="clock">null = the PC's.</param>
-    public TreatmentsModel(IEnumerable<Row> rows, bool canWrite, TreatmentActions? actions, TimeSource? clock = null)
+    /// <param name="sleep">null = the PC's (<see cref="Sleep.For(double, CancellationToken)"/>).</param>
+    public TreatmentsModel(
+        IEnumerable<Row> rows, bool canWrite, TreatmentActions? actions, TimeSource? clock = null,
+        Func<double, CancellationToken, Task>? sleep = null)
     {
         Rows = NewestFirst(rows);
         CanWrite = canWrite;
         Actions = actions;
         this.clock = clock ?? new SystemClock();
+        this.sleep = sleep ?? Sleep.For;
     }
 
     /// <summary>Something the page shows changed.</summary>
@@ -116,16 +139,13 @@ sealed class TreatmentsModel
     /// injection. </summary>
     public const long PenWindow = 45 * 60;
 
-    /// <summary>The newest pen entry of an insulin kind in <paramref name="entries"/> within <see cref="PenWindow"/> of
-    /// it (Add treatment asks first).</summary>
-    public Treatment? PenDuplicate(IEnumerable<Treatment> entries)
-    {
-        var insulin = entries.Where(e => e.K is Treatment.Kind.Rapid or Treatment.Kind.Long).ToList();
-        return Rows.Select(r => r.Treatment)
-            .Where(pen => pen.FromPen && !pen.Del
-                && insulin.Any(e => e.K == pen.K && Math.Abs(e.T - pen.T) <= PenWindow))
-            .MaxBy(t => t.T);
-    }
+    /// <summary>The newest pen entry of the insulin <paramref name="e"/> is, within <see cref="PenWindow"/> of it (Add
+    /// treatment asks first); null = none, or it isn't insulin.</summary>
+    public Treatment? PenDuplicate(Treatment e) =>
+        e.K is not (Treatment.Kind.Rapid or Treatment.Kind.Long) ? null
+        : Rows.Select(r => r.Treatment)
+            .Where(pen => pen.FromPen && !pen.Del && pen.K == e.K && Math.Abs(e.T - pen.T) <= PenWindow)
+            .MaxBy(pen => pen.T);
 
     /// <summary>This PC wrote the entry: it has a delivery state (the runtime keeps one for every entry this PC sent;
     /// they travel as <c>o: follower</c>, like every writer's). Never the phone's, a pen's or another
@@ -148,42 +168,87 @@ sealed class TreatmentsModel
         Rows = [.. Rows.Where(r => r != row)];
         Undo = Offer(UndoKind.Deleted, row, row.Treatment);
         // not sent = not deleted: the entry comes back (the phone still has it) instead of vanishing only here
-        if (await Sent(row.Treatment with { Del = true, U = VersionAfter(row.Treatment) })) return true;
+        if (await Store(row.Treatment with { Del = true, U = VersionAfter(row.Treatment) }) == LogAnswer.Logged) return true;
         Undo = null;
         Insert(row);
         return false;
     }
 
     /// <summary>A new entry, or <paramref name="correcting"/> corrected, waited for until it is in the log, so nothing
-    /// says logged what wasn't; false = it isn't: nothing changed here, and it is still where it was typed, to save
-    /// again. </summary>
-    public async Task<bool> Log(Treatment change, Row? correcting = null)
+    /// says logged what wasn't. Not logged: nothing changed here, and it is still where it was typed, to save again, with
+    /// the same id (a newer version of the one sent before).</summary>
+    public async Task<LogAnswer> Log(Treatment change, Row? correcting = null)
     {
         var t = change;
         if (correcting != null)
         {
-            if (!CanChange(correcting) || Find(correcting.Id) is not { } current) return false;
+            if (!CanChange(correcting) || Find(correcting.Id) is not { } current) return LogAnswer.Refused;
             t = change with { U = VersionAfter(current.Treatment) };
         }
-        if (!await Store(t)) return false;
-        if (correcting != null) Undo = Offer(UndoKind.Changed, correcting, t);
-        return true;
+        else if (versions.ContainsKey(change.Id)) t = change with { U = VersionAfter(change) };
+        var answer = await Store(t);
+        if (answer == LogAnswer.Logged && correcting != null) Undo = Offer(UndoKind.Changed, correcting, t);
+        return answer;
+    }
+
+    /// <summary>The log has the last version this PC sent of the entry, or a newer one.</summary>
+    public bool IsLogged(string id) => versions.TryGetValue(id, out var sent) && Find(id)?.Treatment.U >= sent;
+
+    // MARK: a set change logged with one press
+
+    /// <summary>How soon after a set change was logged another press is still the same one, seconds.</summary>
+    public const double SamePress = 5;
+
+    /// <summary>The set change last logged with one press.</summary>
+    /// <param name="Logged">When it was in the log; null = it isn't yet.</param>
+    sealed record Press(Treatment Change, Task<LogAnswer> Answer, DateTimeOffset? Logged = null);
+
+    Press? press;
+
+    /// <summary>Logs the set change of one press (<i>Log set change</i>, the Pump page's buttons). Two quick presses are one
+    /// change: a press while the first is on its way, or within <see cref="SamePress"/> after it was logged, stands for that
+    /// one. One nobody confirmed is sent again under its id.</summary>
+    /// <returns>The change the press stands for, and what came of it.</returns>
+    public async Task<(Treatment Change, LogAnswer Answer)> LogSetChange(Treatment change)
+    {
+        if (press is { } last)
+        {
+            if (!last.Answer.IsCompleted) return (last.Change, await last.Answer);
+            var listed = Find(last.Change.Id) != null;
+            if (listed && Now < last.Logged?.AddingTimeInterval(SamePress)) return (last.Change, LogAnswer.Logged);
+            if (!listed && last.Logged == null && Math.Abs(change.T - last.Change.T) <= PumpSets.SameChangeS)
+                change = change with { Id = last.Change.Id };
+        }
+        var answer = Log(change);
+        // an answer that is there already has been noted (List) before the press was
+        press = new Press(change, answer, IsLogged(change.Id) ? Now : null);
+        return (change, await answer);
+    }
+
+    /// <summary>Sukrara is to end: waits for what is on its way to the log, <see cref="AnswerSeconds"/> at most.</summary>
+    /// <returns>What isn't known to be in it: nobody could say so any more.</returns>
+    public async Task<ValueList<Treatment>> Settle()
+    {
+        var lost = new List<Treatment>();
+        foreach (var (entry, answer) in underway.ToList())
+            if (await answer != LogAnswer.Logged && !entry.Del) lost.Add(entry);
+        return [.. lost];
     }
 
     /// <summary>Saves a changed amount (0 for a note), note text and time as a newer version of the entry; nothing
-    /// happens when nothing changed. A send no relay took shows <i>Not sent</i> with Retry, like a new entry. False =
-    /// this PC couldn't store it: the entry stays as it was, and nothing says <i>Changed</i>.</summary>
+    /// happens when nothing changed. A send no relay took shows <i>Not sent</i> with Retry, like a new entry. Not logged:
+    /// the entry stays as it was, and nothing says <i>Changed</i>.</summary>
     /// <param name="set">A <i>Set changed</i> entry's type and days, when they change too (null = kept).</param>
-    public async Task<bool> Edit(Row row, double amount, string note, long at, (string Type, int? Days)? set = null)
+    public async Task<LogAnswer> Edit(Row row, double amount, string note, long at, (string Type, int? Days)? set = null)
     {
-        if (!CanChange(row) || Find(row.Id) is not { } current) return false;
+        if (!CanChange(row) || Find(row.Id) is not { } current) return LogAnswer.Refused;
         var e = current.Treatment with { A = amount, N = Treatment.Truncated(note), T = at };
         if (set is { } s && e.K == Treatment.Kind.Site) e = e with { St = s.Type, Sd = s.Days };
-        if (e == current.Treatment) return true;
+        if (e == current.Treatment) return LogAnswer.Logged;
         e = e with { U = VersionAfter(current.Treatment) };
-        if (!await Store(e)) return false;
-        Undo = Offer(UndoKind.Changed, current, e);
-        return true;
+        var answer = await Store(e);
+        if (answer == LogAnswer.Logged) Undo = Offer(UndoKind.Changed, current, e);
+        return answer;
     }
 
     /// <summary>Takes back the last edit or delete: the entry as it was, sent as a newer version (it wins over the
@@ -194,28 +259,62 @@ sealed class TreatmentsModel
         if (!UndoAvailable || Undo is not { } u) return true;
         Undo = null;
         var before = u.Before.Treatment;
-        if (await Store(before with { Del = false, U = VersionAfter(Find(u.Before.Id)?.Treatment ?? u.Shown) })) return true;
+        var again = before with { Del = false, U = VersionAfter(Find(u.Before.Id)?.Treatment ?? u.Shown) };
+        if (await Store(again) == LogAnswer.Logged) return true;
         Undo = u with { Until = Now.AddingTimeInterval(UndoSeconds) };
         return false;
     }
 
     Row? Find(string id) => Rows.FirstOrDefault(r => r.Id == id);
 
-    async Task<bool> Sent(Treatment t) => Actions is { } to && await to.Send(t);
-
-    /// <summary>Sends <paramref name="t"/> and lists it once it is in the log; false = it isn't, and the list stays as
-    /// it was.</summary>
-    async Task<bool> Store(Treatment t)
+    /// <summary>Sends <paramref name="t"/> and lists it once it is in the log; else the list stays as it was.</summary>
+    async Task<LogAnswer> Store(Treatment t)
     {
-        if (!await Sent(t)) return false;
-        // the runtime may have listed it meanwhile, with how far it got
-        if (Find(t.Id)?.Treatment.U != t.U) Insert(new Row(t, TreatmentDeliveryState.Sending));
-        return true;
+        if (Actions is not { } log) return LogAnswer.Refused;
+        versions[t.Id] = t.U;
+        var answer = Answered(log.Send(t), t);
+        if (answer.IsCompleted) return await answer;
+        underway.Add((t, answer));
+        try { return await answer; }
+        finally { underway.Remove((t, answer)); }
     }
 
-    /// <summary>A version strictly newer than <paramref name="t"/>'s (the clock's milliseconds, or one more when the
-    /// clock hasn't moved on).</summary>
-    long VersionAfter(Treatment t) => Math.Max(Millis(Now), t.U + 1);
+    /// <summary>The log's answer, waited for <see cref="AnswerSeconds"/>: it is another program's, so it can take long or
+    /// never come. A yes that comes later lists the entry all the same.</summary>
+    async Task<LogAnswer> Answered(Task<bool> sending, Treatment t)
+    {
+        if (!sending.IsCompleted)
+        {
+            using var enough = new CancellationTokenSource();
+            if (await Task.WhenAny(sending, sleep(AnswerSeconds, enough.Token)) != sending)
+            {
+                MainActor.Start(async () =>
+                {
+                    if (await sending) List(t);
+                });
+                return LogAnswer.Unconfirmed;
+            }
+            await enough.CancelAsync();
+        }
+        if (!await sending) return LogAnswer.Refused;
+        List(t);
+        return LogAnswer.Logged;
+    }
+
+    /// <summary><paramref name="t"/> is in the log: the list has it (a deleted one no longer).</summary>
+    void List(Treatment t)
+    {
+        if (press is { Logged: null } p && p.Change.Id == t.Id) press = p with { Logged = Now };
+        var row = Find(t.Id);
+        // the runtime may have listed it meanwhile, with how far it got, or a newer version
+        if (row?.Treatment.U >= t.U) return;
+        if (!t.Del) Insert(new Row(t, TreatmentDeliveryState.Sending));
+        else if (row != null) Show([.. Rows.Where(r => r.Id != t.Id)]);
+    }
+
+    /// <summary>A version strictly newer than <paramref name="t"/>'s and than any sent of it (the clock's milliseconds, or
+    /// one more when the clock hasn't moved on).</summary>
+    long VersionAfter(Treatment t) => Math.Max(Millis(Now), Math.Max(t.U, versions.GetValueOrDefault(t.Id)) + 1);
 
     /// <summary>Lists <paramref name="treatments"/> at once and sends them: one that isn't stored stays listed as
     /// <i>Not sent</i>, with Retry. For what nobody has typed in a window that could keep it.</summary>
@@ -349,7 +448,7 @@ sealed class TreatmentsModel
 
     async Task SendListed(Treatment t)
     {
-        if (!await Sent(t)) Set(t.Id, TreatmentDeliveryState.Failed);
+        if (await Store(t) != LogAnswer.Logged) Set(t.Id, TreatmentDeliveryState.Failed);
     }
 
     void Insert(Row row) => Show(NewestFirst([.. Rows.Where(r => r.Id != row.Id), row]));

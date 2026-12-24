@@ -96,24 +96,27 @@ sealed unsafe partial class GlanceWindow : NativeWindow
     }
 
     /// <summary>Shows <paramref name="picture"/> (premultiplied, at the screen's pixels) with its left top corner at
-    /// <paramref name="at"/>; <paramref name="spoken"/> is what Narrator says of it.</summary>
-    public void Show(SKBitmap picture, Point at, string spoken)
+    /// <paramref name="at"/>; <paramref name="spoken"/> is what Narrator says of it. False = Windows didn't take it, and the
+    /// picture before is still there.</summary>
+    public bool Show(SKBitmap picture, Point at, string spoken)
     {
         using var bitmap = new NativeBitmap(picture, SKAlphaType.Premul);
         var dc = CreateCompatibleDC(0);
         var old = SelectObject(dc, bitmap.Handle);
         var place = new Native.POINT { X = (int)Math.Round(at.X), Y = (int)Math.Round(at.Y) };
-        UpdateLayeredWindow(
+        var taken = UpdateLayeredWindow(
             Handle, 0, place, new SIZE { W = picture.Width, H = picture.Height }, dc, new Native.POINT(), 0,
             new BLEND { Alpha = 255, Format = 1 }, 2);
         SelectObject(dc, old);
         DeleteDC(dc);
+        if (!taken) return false;
         At = new Rect(place.X, place.Y, picture.Width, picture.Height);
         SetWindowTextW(Handle, spoken);
         // without taking the focus
         if (!Visible) ShowWindow(Handle, 4);
         Visible = true;
         StayOnTop();
+        return true;
     }
 
     /// <summary>Over the taskbar, which comes to the front by itself when it is clicked; without the focus, the size or

@@ -38,7 +38,6 @@ sealed class DesktopWindows : WindowOpening
             // only the app itself makes a sound: a trial run beside it would be taken for an alert
             Sounds = model.Plan.Mode.MakesSound ? new SoundPreview(new SystemSoundOutput(model.Plan.Mode)) : null,
             Go = Go,
-            OpenLink = OpenLink,
             Quit = quit,
         };
         Panel = new PanelWindow(desk, tray);
@@ -105,6 +104,20 @@ sealed class DesktopWindows : WindowOpening
 
     public void CloseAddTreatment() => add?.Close();
 
+    /// <summary>Sukrara is to end: a dose on its way to the log is waited for, and one that nobody confirmed is said, since
+    /// its window goes too. Whatever goes wrong here, the app still ends.</summary>
+    public Task Settle() => settling ??= SettleOnce();
+    Task? settling;
+
+    async Task SettleOnce()
+    {
+        try
+        {
+            if (await Coordinator.AddTreatment.LastWord() is { } lost) Message.Show("Sukrara", lost);
+        }
+        catch (Exception e) { log.Error("what was on its way to the log wasn't waited for", e); }
+    }
+
     /// <summary>Everything closes, the window's place kept.</summary>
     public void Quit()
     {
@@ -131,10 +144,4 @@ sealed class DesktopWindows : WindowOpening
         else log.Error($"SUKRARA_OPEN has nothing called {open}");
     }
 #endif
-
-    /// <summary>A page of Windows' Settings, or of the web in the person's browser.</summary>
-    static void OpenLink(string link) => MainActor.Start(async () =>
-    {
-        if (!await Windows.System.Launcher.LaunchUriAsync(new Uri(link))) log.Error($"{new Uri(link).Scheme} link not opened");
-    });
 }

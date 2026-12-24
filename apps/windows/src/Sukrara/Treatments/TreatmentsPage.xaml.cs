@@ -163,9 +163,7 @@ sealed partial class TreatmentsPage : Page, IShown, TreatmentLineActions
 
     void AddPressed(object sender, RoutedEventArgs e) => desk.AddTreatment.OpenAddTreatment();
 
-    public void Edit(TreatmentsModel.Row row) =>
-        MainActor.Start(() => EditTreatmentDialog.Show(row.Treatment, model.SetChoice(), this, async edited =>
-            await model.Edit(row, edited.Amount, edited.Note, edited.At, edited.Set)));
+    public void Edit(TreatmentsModel.Row row) => MainActor.Start(() => EditTreatmentDialog.Show(model, row, this));
 
     public void Delete(TreatmentsModel.Row row) =>
         Change(() => model.Delete(row), L10n.T("Treatment not deleted. Try again."));

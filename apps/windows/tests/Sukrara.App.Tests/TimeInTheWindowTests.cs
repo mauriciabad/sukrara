@@ -16,6 +16,10 @@ public class TimeInTheWindowTests
     readonly FakeClock clock = new();
     readonly List<Treatment> saved = [];
     readonly List<Kind> refuses = [];
+    /// <summary>What the log answers to an entry; null = yes, or no to what it <see cref="refuses"/>.</summary>
+    Func<Treatment, Task<LogAnswer>>? answers;
+    /// <summary>The ids the log has.</summary>
+    readonly HashSet<string> logged = [];
     int closed;
 
     long NowS => clock.Now.ToUnixTimeSeconds();
@@ -23,24 +27,28 @@ public class TimeInTheWindowTests
     static When At(TreatmentForm.Day day, int minute) => new(new When.Picked.At(day, minute));
 
     AddTreatmentForm Add(
-        When? when = null, QuickActions? quick = null, TreatmentForm.Fields? fields = null, Treatment? pen = null,
+        When? when = null, QuickActions? quick = null, TreatmentForm.Fields? fields = null, Treatment[]? pens = null,
         (long, double)? bolus = null) =>
         new(Kind.Carbs, quick, fields ?? new TreatmentForm.Fields(Carbs: "45"), when, clock)
         {
-            Save = entries =>
-            {
-                saved.AddRange(entries.Where(e => !refuses.Contains(e.K)));
-                return Task.FromResult<ValueList<Treatment>>([.. entries.Where(e => refuses.Contains(e.K))]);
-            },
+            Save = async entries => [.. await Task.WhenAll(entries.Select(Send).ToList())],
+            IsLogged = logged.Contains,
             Close = () => closed++,
-            PenDuplicate = _ => pen,
-            PumpDuplicate = _ => bolus,
+            PenDuplicate = e => pens?.FirstOrDefault(p => p.K == e.K),
+            PumpDuplicate = e => e.K == Kind.Rapid ? bolus : null,
         };
+
+    async Task<LogAnswer> Send(Treatment e)
+    {
+        var answer = answers == null ? refuses.Contains(e.K) ? LogAnswer.Refused : LogAnswer.Logged : await answers(e);
+        if (answer == LogAnswer.Logged) saved.Add(e);
+        return answer;
+    }
 
     static QuickActions Quick(Func<Treatment, bool>? stores = null) => new(() => new SetNow(
         new SetChoice([new MySet("minimed-extended", 7), new MySet("minimed-sure-t", 2)], "minimed-extended"), null))
     {
-        Save = (_, entry) => Task.FromResult(stores?.Invoke(entry) ?? true),
+        Save = (_, entry) => Task.FromResult(stores?.Invoke(entry) ?? true ? LogAnswer.Logged : LogAnswer.Refused),
         Delete = stored => Task.FromResult(stores?.Invoke(stored) ?? true),
     };
 
@@ -154,7 +162,7 @@ public class TimeInTheWindowTests
     [Fact]
     public async Task ASaveOnItsWayIsWaitedFor()
     {
-        var stored = new TaskCompletionSource<ValueList<Treatment>>();
+        var stored = new TaskCompletionSource<ValueList<LogAnswer>>();
         var saves = 0;
         var f = new AddTreatmentForm(Kind.Carbs, fields: new TreatmentForm.Fields(Carbs: "45"), clock: clock)
         {
@@ -165,7 +173,7 @@ public class TimeInTheWindowTests
         Assert.True(f.Storing && f.Greyed?.Reason == "One moment…");
         await f.Commit();
         Assert.True(saves == 1 && closed == 0);
-        stored.SetResult([]);
+        stored.SetResult([LogAnswer.Logged]);
         await first;
         Assert.Equal(1, closed);
     }
@@ -191,7 +199,7 @@ public class TimeInTheWindowTests
             Save = edit =>
             {
                 edits.Add(edit);
-                return Task.FromResult(true);
+                return Task.FromResult(LogAnswer.Logged);
             },
             Held = () => "4,5",
         };
@@ -206,7 +214,7 @@ public class TimeInTheWindowTests
     [Fact]
     public Task ThePensInsulinIsAskedAbout() => MainThread.Run(async () =>
     {
-        var f = Add(fields: new TreatmentForm.Fields(Rapid: "8", Carbs: "45"), pen: pen);
+        var f = Add(fields: new TreatmentForm.Fields(Rapid: "8", Carbs: "45"), pens: [pen]);
         await f.Commit();
         Assert.True(f.Asking is { Title: "Already logged by the pen?" } && saved.Count == 0);
         // Enter again answers nothing
@@ -216,6 +224,7 @@ public class TimeInTheWindowTests
         await MainThread.Until(() => saved.Count > 0);
         Assert.Equal([Kind.Carbs], saved.Select(e => e.K));
         Assert.True(f.Fields == new TreatmentForm.Fields(Rapid: "8") && f.Cursor == Kind.Rapid && closed == 0);
+        await MainThread.Until(() => !f.Busy);
         await f.Commit();
         f.Asking!.Answers[0].Act();
         await MainThread.Until(() => closed > 0);
@@ -223,11 +232,203 @@ public class TimeInTheWindowTests
         Assert.Equal(1, closed);
     });
 
+    /// <summary>Both pens logged theirs already: each insulin of the save has its question, and nothing is logged before
+    /// the last answer. <i>Cancel</i>, what a reflex Enter gives, never logs an insulin.</summary>
+    [Fact]
+    public Task EveryPensInsulinIsAskedAbout() => MainThread.Run(async () =>
+    {
+        var longs = pen with { K = Kind.Long, A = 14, Id = "l" };
+        var f = Add(fields: new TreatmentForm.Fields(Rapid: "4", Long: "14", Carbs: "45"), pens: [longs, pen]);
+        async Task Answer(Action<Question> how, string asked)
+        {
+            Assert.StartsWith(asked, f.Asking?.Text);
+            how(f.Asking!);
+            await MainThread.Until(() => !f.Busy);
+        }
+        string first = $"{L10n.Decimal("8.5")}u rapid at ", second = "14u long-acting at ";
+        await f.Commit();
+        await Answer(q => q.Cancelled(), first);
+        Assert.Empty(saved);
+        await Answer(q => q.Cancelled(), second);
+        Assert.Equal([Kind.Carbs], saved.Select(e => e.K));
+        Assert.True(f.Fields == new TreatmentForm.Fields(Rapid: "4", Long: "14") && f.Cursor == Kind.Rapid && closed == 0);
+        // the first logged anyway: the second is asked about all the same
+        await f.Commit();
+        await Answer(q => q.Answers[0].Act(), first);
+        Assert.Single(saved);
+        await Answer(q => q.Cancelled(), second);
+        Assert.Equal([Kind.Carbs, Kind.Rapid], saved.Select(e => e.K));
+        await f.Commit();
+        await Answer(q => q.Answers[0].Act(), second);
+        Assert.True(saved.Count == 3 && saved[2].A == 14 && closed == 1);
+    });
+
+    /// <summary>What is logged beside the pen's dose is still asked about when the pump gave one too.</summary>
+    [Fact]
+    public Task ThePumpIsAskedAboutAfterThePen() => MainThread.Run(async () =>
+    {
+        var f = Add(fields: new TreatmentForm.Fields(Rapid: "8"), pens: [pen], bolus: (NowS - 600, 3.5));
+        await f.Commit();
+        f.Asking!.Answers[0].Act();
+        // an Enter meanwhile starts no second save
+        Assert.True(f.Busy && f.Greyed?.Reason == "One moment…");
+        await f.Commit();
+        await MainThread.Until(() => !f.Busy);
+        Assert.Equal("Already given by your pump?", f.Asking?.Title);
+        f.Asking!.Cancelled();
+        await MainThread.Until(() => !f.Busy);
+        Assert.True(saved.Count == 0 && f.Asking == null && f.Fields.Rapid == "8" && closed == 0);
+    });
+
+    /// <summary>Closed while a save is on its way (<i>Cancel</i>, Esc, the ×): the window waits, stays with what couldn't be
+    /// logged, and closes by itself once it is.</summary>
+    [Fact]
+    public Task AWindowThatSavesDoesntClose() => MainThread.Run(async () =>
+    {
+        var answer = new TaskCompletionSource<LogAnswer>();
+        answers = _ => answer.Task;
+        var f = Add();
+        var save = f.Commit();
+        f.Escape();
+        f.Cancel();
+        Assert.True(!f.Leave() && f.Leaving && closed == 0);
+        f.Type(Kind.Carbs, "20"); // nor does what is on its way change
+        answer.SetResult(LogAnswer.Refused);
+        await save;
+        Assert.True(closed == 0 && !f.Leaving && f.Fields.Carbs == "45" && f.Problem == "Treatment not saved. Try again.");
+        answer = new();
+        save = f.Commit();
+        f.Cancel();
+        answer.SetResult(LogAnswer.Logged);
+        await save;
+        Assert.Equal(1, closed);
+        // the edit dialog the same
+        var edited = new TaskCompletionSource<LogAnswer>();
+        var e = new EditTreatmentForm(new Treatment(Kind.Rapid, 4, NowS - 60, 1, Origin.Mac, Id: "e"), clock: clock)
+        {
+            Save = _ => edited.Task,
+            Close = () => closed++,
+        };
+        e.Type("5");
+        save = e.Commit();
+        e.Escape();
+        e.Cancel();
+        e.When = new When(NowS - 600);
+        Assert.True(closed == 1 && e.Leaving && e.When == new When(NowS - 60));
+        edited.SetResult(LogAnswer.Refused);
+        await save;
+        Assert.True(closed == 1 && e is { Text: "5", Problem: "Treatment not saved. Try again.", Leaving: false });
+    });
+
+    /// <summary>Nobody confirmed it: it is said, it stays typed, and saved again it is the same entry at the same time. In
+    /// the log after all, it counts as logged.</summary>
+    [Fact]
+    public Task WhatNobodyConfirmedIsNeverLoggedTwice() => MainThread.Run(async () =>
+    {
+        var sent = new List<Treatment>();
+        answers = e =>
+        {
+            sent.Add(e);
+            return Task.FromResult(e.K == Kind.Carbs ? LogAnswer.Logged : LogAnswer.Unconfirmed);
+        };
+        var f = Add(fields: new TreatmentForm.Fields(Rapid: "4", Carbs: "45"));
+        await f.Commit();
+        Assert.True(closed == 0 && f.Fields == new TreatmentForm.Fields(Rapid: "4") && f.Unconfirmed);
+        Assert.Equal(TreatmentsView.Unconfirmed, f.Problem);
+        clock.Advance(300);
+        await f.Commit();
+        Assert.True(sent[2].Id == sent[0].Id && sent[2].T == sent[0].T, "the same entry, when it happened");
+        // another amount corrects it: a new entry could end beside the first one
+        f.Type(Kind.Rapid, "5");
+        await f.Commit();
+        Assert.True(sent[3] is { A: 5 } && sent[3].Id == sent[0].Id);
+        logged.Add(sent[0].Id);
+        f.Refresh();
+        Assert.True(f.Saved && closed == 1 && f.Problem == null);
+    });
+
+    /// <summary>It turns up in the log after something else was typed over it: that is said, and what is typed now is an
+    /// entry of its own.</summary>
+    [Fact]
+    public Task AnotherAmountTypedOverALoggedOne() => MainThread.Run(async () =>
+    {
+        answers = _ => Task.FromResult(LogAnswer.Unconfirmed);
+        var ids = new List<string>();
+        var f = Add(fields: new TreatmentForm.Fields(Rapid: "4"));
+        answers = e =>
+        {
+            ids.Add(e.Id);
+            return Task.FromResult(LogAnswer.Unconfirmed);
+        };
+        await f.Commit();
+        f.Type(Kind.Rapid, "6");
+        logged.Add(ids[0]);
+        f.Refresh();
+        Assert.StartsWith("4u rapid insulin at ", f.Problem);
+        Assert.True(f.Fields.Rapid == "6" && !f.Unconfirmed && closed == 0);
+        await f.Commit();
+        Assert.NotEqual(ids[0], ids[1]);
+    });
+
+    /// <summary>The same for an edit and a set change.</summary>
+    [Fact]
+    public Task AnEditOrASetChangeNobodyConfirmed() => MainThread.Run(async () =>
+    {
+        var (edits, there) = (new List<EditTreatmentForm.Edited>(), false);
+        var e = new EditTreatmentForm(new Treatment(Kind.Rapid, 4, NowS - 60, 1, Origin.Mac, Id: "e"), clock: clock)
+        {
+            Save = edit =>
+            {
+                edits.Add(edit);
+                return Task.FromResult(LogAnswer.Unconfirmed);
+            },
+            IsLogged = () => there,
+            Close = () => closed++,
+        };
+        e.Type("5");
+        e.When = WhenPicker.Picked(TreatmentForm.DayChoice.Now, e.When, NowS);
+        await e.Commit();
+        Assert.True(closed == 0 && e.Unconfirmed && e.Problem == TreatmentsView.Unconfirmed);
+        clock.Advance(300);
+        await e.Commit();
+        Assert.Equal(edits[0], edits[1]);
+        there = true;
+        e.Refresh();
+        Assert.True(closed == 1 && e.Problem == null);
+
+        var changes = new List<Treatment>();
+        var quick = new QuickActions(() => new SetNow(new SetChoice([new MySet("minimed-extended", 7)], "minimed-extended"), null))
+        {
+            Save = (_, entry) =>
+            {
+                changes.Add(entry);
+                return Task.FromResult(LogAnswer.Unconfirmed);
+            },
+            IsLogged = logged.Contains,
+        };
+        quick.Start();
+        quick.Side = QuickSide.Set;
+        var f = Add(quick: quick, fields: new TreatmentForm.Fields());
+        await f.Commit();
+        Assert.True(f.Unconfirmed && closed == 1);
+        clock.Advance(300);
+        await f.Commit();
+        Assert.True(changes[0].Id == changes[1].Id && changes[0].T == changes[1].T);
+        // a note added since: it is the logged change that Save corrects now, never a second one
+        f.Type(Kind.Note, "left arm");
+        logged.Add(changes[0].Id);
+        f.Refresh();
+        Assert.True(closed == 1 && f.Problem == null && quick.Stored?.Id == changes[0].Id && quick.Note == "left arm");
+        await f.Commit();
+        f.Refresh();
+        Assert.True(changes[2] is { N: "left arm" } && changes[2].Id == changes[0].Id && closed == 2);
+    });
+
     /// <summary>The window closed with the question on it: the dialog that goes with it answers nothing.</summary>
     [Fact]
     public Task AClosedWindowAnswersNothing() => MainThread.Run(async () =>
     {
-        var f = Add(fields: new TreatmentForm.Fields(Rapid: "8", Carbs: "45"), pen: pen);
+        var f = Add(fields: new TreatmentForm.Fields(Rapid: "8", Carbs: "45"), pens: [pen]);
         await f.Commit();
         var question = f.Asking!;
         f.WindowClosed();
@@ -245,6 +446,7 @@ public class TimeInTheWindowTests
         Assert.Equal("Already given by your pump?", f.Asking?.Title);
         Assert.StartsWith($"Your pump gave {L10n.Decimal("3.5")}u at ", f.Asking!.Text);
         f.Asking.Cancelled();
+        await MainThread.Until(() => !f.Busy);
         Assert.True(f.Asking == null && saved.Count == 0 && f.Fields.Carbs == "45", "nothing is saved, nothing is lost");
         await f.Commit();
         f.Asking!.Answers[0].Act();
@@ -346,7 +548,7 @@ public class TimeInTheWindowTests
             Save = e =>
             {
                 edits.Add(e);
-                return Task.FromResult(stores);
+                return Task.FromResult(stores ? LogAnswer.Logged : LogAnswer.Refused);
             },
             Close = () => closed++,
         };
@@ -362,10 +564,10 @@ public class TimeInTheWindowTests
         f.When = WhenPicker.Picked(TreatmentForm.DayChoice.Now, f.When, NowS);
         // not stored: the dialog says so, with the same time still picked
         await f.Commit();
-        Assert.True(f.NotSaved && closed == 0);
+        Assert.True(f.Problem == "Treatment not saved. Try again." && closed == 0);
         stores = true;
         await f.Commit();
-        Assert.True(!f.NotSaved && closed == 1);
+        Assert.True(f.Problem == null && closed == 1);
         Assert.Equal(new EditTreatmentForm.Edited(30, "", NowS, null), edits[^1]);
     }
 
@@ -381,7 +583,7 @@ public class TimeInTheWindowTests
             Save = e =>
             {
                 edits.Add(e);
-                return Task.FromResult(true);
+                return Task.FromResult(LogAnswer.Logged);
             },
         };
         Assert.Equal(["minimed-mio", "minimed-extended"], f.SetIds);

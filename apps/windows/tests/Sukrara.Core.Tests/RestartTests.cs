@@ -6,8 +6,8 @@ using Step = Sukrara.Core.RestartRule.Step;
 
 namespace Sukrara.Core.Tests;
 
-/// <summary>What happens after Sukrara for Windows ends (#321): <see cref="RestartRule"/> and the files it leaves for the
-/// next start.</summary>
+/// <summary>What happens after Sukrara for Windows ends (#321): <see cref="RestartRule"/> and the files it leaves for
+/// the next start.</summary>
 public sealed class RestartTests : IDisposable
 {
     const int AccessViolation = unchecked((int)0xc0000005), NetError = unchecked((int)0xe0434352);
@@ -156,6 +156,23 @@ public sealed class RestartTests : IDisposable
         Assert.Null(files.TakeStop());
     }
 
+    /// <summary>Only a file that is gone, or another run's stop, says that Sukrara was opened since.</summary>
+    [Fact]
+    public void AStopThatCantBeReadStillWaits()
+    {
+        var file = Path.Combine(files.Directory, "stop.json");
+        Assert.True(files.Save(Stop(3)));
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.True(files.Holds(Stop(3)));
+        File.WriteAllText(file, "{");
+        Assert.True(files.Holds(Stop(3)));
+        files.Save(Stop(1));
+        Assert.False(files.Holds(Stop(3)));
+        File.Delete(file);
+        Assert.False(files.Holds(Stop(3)));
+        Directory.CreateDirectory(file); // nothing can be written there
+        Assert.False(files.Save(Stop(3)));
+    }
+
     [Fact]
     public void TheRecordBecomesText()
     {
@@ -208,8 +225,8 @@ public sealed class RestartTests : IDisposable
         catch (InvalidOperationException e) { return e; }
     }
 
-    /// <summary>What the app writes as it ends is what the next start keeps: the kinds and the functions, never an error's
-    /// own words.</summary>
+    /// <summary>What the app writes as it ends is what the next start keeps: the kinds and the functions, never an
+    /// error's own words.</summary>
     [Fact]
     public void WhatIsWrittenWhileEndingIsKept()
     {

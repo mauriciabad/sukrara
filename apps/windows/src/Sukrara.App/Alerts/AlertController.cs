@@ -74,8 +74,14 @@ sealed class AlertController
     /// <summary>For how long (s) Sukrara was closed before this run, and when this run began.</summary>
     readonly double closed;
     readonly DateTimeOffset opened;
-    /// <summary>The PC is going to sleep: nothing is scheduled until it is awake.</summary>
-    bool sleeping;
+    /// <summary>How long (s) after saying so the PC may take to sleep. Windows doesn't say when a sleep was called
+    /// off.</summary>
+    const double SleepsWithin = 120;
+    /// <summary>The PC said that it goes to sleep: for how long it had slept and been awake by then (s). The notice for a
+    /// stopped Sukrara stays away until it has slept, is said to be awake, or <see cref="SleepsWithin"/> is over; null = it
+    /// isn't going to.</summary>
+    (double Asleep, double Awake)? sleeping;
+    double Awake => (clock.Monotonic ?? clock.Now.TimeIntervalSince1970) - (clock.Asleep ?? 0);
     /// <summary>Sukrara ended while it read a source, and nothing has ended that since: a follow whose key can't be read
     /// yet still counts.</summary>
     public bool ResumesSource { get; private set; }
@@ -185,7 +191,7 @@ sealed class AlertController
         highCheck = new HighCheck(saved?.HighCheck);
         lastWord?.Opened();
         Run(effects);
-        // what was up shows again without sound (unless dismissed)
+        // what was up shows again without sound (unless dismissed), an alarm nobody had answered too
         PresentPump(pumpAlerts.Resume());
         if (engine.MovedBack > 0) sensorEnded.ShiftBack((long)engine.MovedBack);
         PresentSensorEnded(sensorEnded.Resume());
@@ -585,6 +591,8 @@ sealed class AlertController
                 foreach (var g in mirror.MuteAll(end)) Remove(g);
                 Handle(new AlertInput.MuteAll(end));
                 EvaluatePump();
+                // also what these don't take away: nothing sounds on this PC until then (SPEC §2)
+                notifier.SilenceAll();
                 break;
             case AlertAction.UnmuteAll:
                 foreach (var id in mirror.UnmuteAll(now)) ShowAgain(id);
@@ -666,7 +674,8 @@ sealed class AlertController
 
     /// <summary>Settings › Alerts › Send test alert: a real notification titled "Test" (the engine and its mutes don't see
     /// it).</summary>
-    public void SendTest(AlertKind kind) => notifier.PostTest(kind);
+    /// <param name="shown">Whether Windows took it; a refusal can also come after it did.</param>
+    public void SendTest(AlertKind kind, Action<bool>? shown = null) => notifier.PostTest(kind, shown);
 
     /// <summary>Why no data comes now (LibreView's maintenance, from the app model): the no-data alert's words say it; its
     /// timing never changes (docs/45).</summary>
@@ -736,12 +745,27 @@ sealed class AlertController
         EvaluatePump();
     }
 
-    /// <summary>The PC goes to sleep: Sukrara isn't dead while it can't run, so nothing may say so. The next input (waking
-    /// ticks) schedules it again.</summary>
+    /// <summary>The PC goes to sleep: Sukrara isn't dead while it can't run, so nothing may say so. What still comes in the
+    /// second or two until it sleeps doesn't schedule it again; waking does.</summary>
     public void WillSleep()
     {
-        sleeping = true;
+        sleeping = (clock.Asleep ?? 0, Awake);
         lastWord?.Remove();
+        ScheduleWake();
+    }
+
+    /// <summary>The PC is awake.</summary>
+    public void DidWake()
+    {
+        sleeping = null;
+        Tick();
+    }
+
+    /// <summary>It has slept since it said so, or doesn't sleep after all.</summary>
+    void NoteWaking()
+    {
+        if (sleeping is not { } since) return;
+        if (clock.Asleep - since.Asleep > 1 || Math.Abs(Awake - since.Awake) >= SleepsWithin) sleeping = null;
     }
 
     /// <summary>Quitting: no timer outlives the controller, and until when it ran is kept (<see cref="closed"/>). Without
@@ -766,7 +790,6 @@ sealed class AlertController
 
     ValueList<AlertEffect> Handle(AlertInput input)
     {
-        sleeping = false;
         NoteClock();
         var effects = engine.Handle(input, clock.Now, clock.Monotonic);
         if (input is AlertInput.Reading { Sample: var r }) highCheck.Reading(r);
@@ -792,6 +815,7 @@ sealed class AlertController
                 sensorEnd = sensorEnd with { SaidAt = said - (long)back };
             Anew = Anew?.AddingTimeInterval(-back);
         }
+        NoteWaking();
         NoteSleep();
     }
 
@@ -868,7 +892,7 @@ sealed class AlertController
     /// <summary>Moves the notice for a stopped Sukrara to where it belongs now.</summary>
     void FollowUp()
     {
-        if (!sleeping) lastWord?.Follow(engine, UnnamedUntil == null ? null : before, closed);
+        if (sleeping == null) lastWord?.Follow(engine, UnnamedUntil == null ? null : before, closed);
     }
 
     /// <summary>Wakes at the engine's next check, or earlier at a shown value's next freshness step (its time, then the
@@ -884,8 +908,14 @@ sealed class AlertController
         // the readings stop without a word: the moment *Sensor ended* can be told (SPEC §10)
         var ended = Settings.On && Settings.SensorEnded
             ? sensorEnded.NextCheckAt(sensorEnd, NewestRead, PumpMuteAll, now, NoDataOffUntil) : null;
+        // the sleep it spoke of never came: the notice for a stopped Sukrara is put back
+        DateTimeOffset? stays = sleeping is { } since
+            ? clock.Now.AddingTimeInterval(Math.Max(0, SleepsWithin - Math.Abs(Awake - since.Awake))) : null;
         static DateTimeOffset? Date(long? t) => t is { } s ? DateTimeOffset.FromUnixTimeSeconds(s) : null;
-        var at = new[] { engineWake, step, held, Date(pump), Date(ended), lastWord == null ? null : UnnamedUntil }.Min();
+        var at = new[]
+        {
+            engineWake, step, held, Date(pump), Date(ended), stays, lastWord == null ? null : UnnamedUntil,
+        }.Min();
         NextWake = at;
         wake.Schedule(at, Tick);
     }
@@ -992,7 +1022,8 @@ sealed class AlertController
     string Category(AlertKind kind)
     {
         var relaxed = engine.Snoozes.RelaxMin(kind.Side) > 0 || mirror.Snoozes.RelaxMin(kind.Side) > 0;
-        return AlertNotificationIDs.Category(kind, Settings, relaxed, CanLog());
+        // the repeat in force now: at night the night's
+        return AlertNotificationIDs.Category(kind, engine.SettingsInForce(clock.Now), relaxed, CanLog());
     }
 
     string MutedCategory(AlertSide side) => AlertNotificationIDs.MutedCategory(side, CanLog());

@@ -1,6 +1,8 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using Sukrara.Alerts;
+using Sukrara.Core;
 using Sukrara.Testing;
 
 namespace Sukrara.App.Tests;
@@ -17,11 +19,18 @@ public sealed class AlertPlayerTests
         public Action? Started { get; private set; }
         public Action<string?>? Ended { get; private set; }
         public Exception? Throws { get; set; }
-        public event Action? OutputChanged;
+        /// <summary>False: there are none.</summary>
+        public bool Plays { get; set; } = true;
+        public event Action<bool>? OutputChanged;
 
         public void Play(SoundClip clip, Action started, Action<string?> ended)
         {
             if (Throws is { } e) throw e;
+            if (!Plays)
+            {
+                ended("no speakers or headphones");
+                return;
+            }
             Played.Add(clip.Seconds);
             (Started, Ended) = (started, ended);
         }
@@ -32,7 +41,7 @@ public sealed class AlertPlayerTests
             (Started, Ended) = (null, null);
         }
 
-        public void ChangeOutput() => OutputChanged?.Invoke();
+        public void ChangeOutput() => OutputChanged?.Invoke(Plays);
     }
 
     readonly Speakers speakers = new();
@@ -245,6 +254,54 @@ public sealed class AlertPlayerTests
         Assert.Equal([1d, 1, 2], speakers.Played);
         return Task.CompletedTask;
     });
+
+    /// <summary>A desktop PC whose only speaker is a Bluetooth one, off at night: the alarm finds nothing to play on, and
+    /// Windows neither. The speaker comes on and nobody has answered: the alarm rings there, and Windows' own sound ends. An
+    /// alert that sounds once doesn't come late.</summary>
+    [Fact]
+    public Task AnAlarmThatFoundNoOutputRingsOnceThereIsOne() => Run(async () =>
+    {
+        var (center, time) = (new FakeCenter(), new FakeClock());
+        var sounds = new AlertPlayer(speakers, _ => new([], 3), (_, stop) => Task.Delay(Timeout.Infinite, stop));
+        var notifier = new Notifier(center, sounds, () => new(), new(AppLanguage.En), time);
+        void Rings(AlertKind kind, double mgdl) => notifier.Post(
+            new("f", kind, time.Now, 70, N: 1, Treated: 0, new(time.Now, mgdl)), sound: true, "");
+        speakers.Plays = false;
+        Rings(AlertKind.VeryLow, 50);
+        Rings(AlertKind.FallingFast, 120);
+        Rings(AlertKind.NoData, 110);
+        var (level, rate) = (Id(AlertGroup.Level), Id(AlertGroup.Rate));
+        notifier.Clear(AlertGroup.NoData);
+        Assert.Equal(AlertSound.Alarm, center.Up[level].Content.Sound);
+        var before = speakers.Played.Count;
+        speakers.Plays = true;
+        speakers.ChangeOutput();
+        Assert.Equal(before + 1, speakers.Played.Count);
+        Assert.Equal(AlertSound.None, center.Up[level].Content.Sound);
+        notifier.Answered(level);
+        Assert.Equal(before + 1, speakers.Played.Count);
+        // nobody has answered the other one
+        Assert.True(center.Up.ContainsKey(rate));
+        speakers.ChangeOutput();
+        Assert.Equal(before + 1, speakers.Played.Count);
+        await Settled();
+    });
+
+    [Fact]
+    public Task TheLastOutputGoneIsNoOutputFound() => Run(() =>
+    {
+        var found = 0;
+        player.OutputFound += () => found++;
+        speakers.Plays = false;
+        speakers.ChangeOutput();
+        Assert.Equal(0, found);
+        speakers.Plays = true;
+        speakers.ChangeOutput();
+        Assert.Equal(1, found);
+        return Task.CompletedTask;
+    });
+
+    static string Id(AlertGroup g) => AlertNotificationIDs.NotificationID(g);
 
     /// <summary>The headphones come out in the middle: the sound starts again on the speakers, with both its
     /// tries.</summary>

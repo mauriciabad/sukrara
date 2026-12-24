@@ -21,6 +21,10 @@ enum TrayMark { None, NoReadings, Ended }
 sealed record TrayTitle(
     string Value, RangeState? Range, int Trend, bool Grey, bool Strike, bool Muted, TrayMark Mark, string Tooltip)
 {
+    /// <summary>In the place of one that couldn't be drawn: an old number must not stay as if it were now's.</summary>
+    public static TrayTitle Lost =>
+        new(GlucoseCard.NoValueText, null, 0, true, false, false, TrayMark.None, L10n.T("Sukrara can't show your glucose here now"));
+
     /// <param name="spoken">The value's sentence, as Narrator says it on every surface.</param>
     /// <param name="reason">Why there is no value to show; null = none needed.</param>
     public static TrayTitle Of(

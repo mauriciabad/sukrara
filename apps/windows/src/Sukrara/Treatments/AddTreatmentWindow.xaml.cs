@@ -59,6 +59,7 @@ public sealed partial class AddTreatmentWindow : Window
         NotePart.Children.Add(note);
         NotePart.Children.Add(noteRoom);
         Limits.Text = TreatmentsView.Limits;
+        Waiting.Text = TreatmentsView.Waiting;
 
         TimeButton.Pressed += form.ToggleTime;
         Time.Picked += picked => form.When = picked;
@@ -71,7 +72,7 @@ public sealed partial class AddTreatmentWindow : Window
             Heading.Show(false);
         }
         closing = new DialogButtons(
-            L10n.T("Save"), () => MainActor.Start(form.Commit), form.Close)
+            L10n.T("Save"), () => MainActor.Start(form.Commit), form.Cancel)
         { Escape = form.Escape, Leading = delete };
         foreach (var field in amounts.Values) field.Submitted += closing.Enter;
         note.Submitted += closing.Enter;
@@ -93,6 +94,8 @@ public sealed partial class AddTreatmentWindow : Window
         };
         Root.Loaded += (_, _) => PutCursor();
         Root.SizeChanged += (_, _) => Place();
+        // its × and Alt+F4
+        AppWindow.Closing += (_, e) => e.Cancel = !form.Leave();
         AppWindow.Changed += (_, e) =>
         {
             if (e.DidPositionChange && placed is { } p && AppWindow.Position != p) moved = true;
@@ -186,6 +189,8 @@ public sealed partial class AddTreatmentWindow : Window
         QuietPart.Show(quiet != null);
         Limits.Show(form.HasInvalidAmount);
         Problem.Say(form.Problem);
+        LogPart.Show(form.Unconfirmed ? [new Act(L10n.T("Open log"), form.OpenLog)] : []);
+        Waiting.Show(form.Leaving);
         delete.Show(set?.Stored != null);
         closing.Greyed = form.Greyed;
         if (form.Asking is { } question && asked != question) Ask(question);

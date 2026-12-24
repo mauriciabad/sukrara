@@ -11,6 +11,7 @@ static unsafe partial class Native
 {
     public const uint WM_CLOSE = 0x0010, WM_ENDSESSION = 0x0016, WM_TIMECHANGE = 0x001E, WM_LBUTTONDOWN = 0x0201, WM_CONTEXTMENU = 0x007B, WM_SETTINGCHANGE = 0x001A, WM_DISPLAYCHANGE = 0x007E,
         WM_DPICHANGED = 0x02E0, WM_APP = 0x8000, WM_USER = 0x0400;
+    public const nint ENDSESSION_CLOSEAPP = 1;
     public const uint NIN_SELECT = WM_USER, NIN_KEYSELECT = WM_USER + 1;
     public const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2, NIM_SETFOCUS = 3, NIM_SETVERSION = 4;
     public const uint NIF_MESSAGE = 1, NIF_ICON = 2, NIF_TIP = 4, NIF_SHOWTIP = 0x80;

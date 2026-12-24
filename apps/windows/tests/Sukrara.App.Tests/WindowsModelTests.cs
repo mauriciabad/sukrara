@@ -399,6 +399,27 @@ public class SetupAlertStepTests
         Assert.Equal(78, m.Settings.ShownAlerts[AlertKind.Low].Threshold);
     }
 
+    /// <summary>In mmol/L the levels are shown rounded: walked through with the Tab key and confirmed, they are the wearer's
+    /// still, and go on following them.</summary>
+    [Fact]
+    public void WalkingThroughTheLevelsChangesNone()
+    {
+        var m = Model(WearerSettings.Of(
+            """{"alerts":{"alerts":{"low":{"on":true,"mgdl":62},"high":{"on":true,"mgdl":185}}}}""", "Marta"));
+        m.Settings.Unit = GlucoseUnit.Mmol;
+        foreach (var kind in SetupModel.ReviewedKinds)
+        {
+            var entry = Entry(m, kind);
+            entry.Type(entry.Text);
+            entry.Commit();
+        }
+        Next(m).Do();
+        Assert.True(IsDone(m) && m.LevelsMirrored);
+        Assert.Empty(m.Settings.Store.Value(WindowsSettings.Alerts));
+        var shown = m.Settings.ShownAlerts;
+        Assert.Equal((62d, 185d), (shown[AlertKind.Low].Threshold, shown[AlertKind.High].Threshold));
+    }
+
     /// <summary>One wrong number is enough, a list's value cures it, and one left with <i>Skip</i> isn't there when the step
     /// comes back.</summary>
     [Fact]

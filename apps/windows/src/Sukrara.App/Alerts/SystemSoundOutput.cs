@@ -18,7 +18,7 @@ sealed class SystemSoundOutput : SoundOutput, IDisposable
     /// <summary>A player per sound: nothing an old one still says can be taken for the new one's.</summary>
     MediaPlayer? player;
 
-    public event Action? OutputChanged;
+    public event Action<bool>? OutputChanged;
 
     public SystemSoundOutput(LaunchMode mode)
     {
@@ -29,7 +29,9 @@ sealed class SystemSoundOutput : SoundOutput, IDisposable
     void DeviceChanged(object sender, DefaultAudioRenderDeviceChangedEventArgs e)
     {
         // the same change is told once per role
-        if (e.Role == AudioDeviceRole.Default) ui.Post(_ => OutputChanged?.Invoke(), null);
+        if (e.Role != AudioDeviceRole.Default) return;
+        var there = !string.IsNullOrEmpty(e.Id);
+        ui.Post(_ => OutputChanged?.Invoke(there), null);
     }
 
     public void Play(SoundClip clip, Action started, Action<string?> ended)

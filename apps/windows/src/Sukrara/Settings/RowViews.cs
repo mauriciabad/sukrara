@@ -190,27 +190,20 @@ sealed partial class Toggle : UserControl
 {
     readonly TextBlock word = Kit.Text("KitTitle");
     readonly ToggleSwitch flip = new() { MinWidth = 0, OnContent = null, OffContent = null };
-    SwitchRow? row;
-    bool showing;
+    readonly SettingControl<bool> setting;
 
     public Toggle()
     {
         IsTabStop = false;
         word.VerticalAlignment = VerticalAlignment.Center;
-        flip.Toggled += (_, _) =>
-        {
-            if (!showing) row!.Set(flip.IsOn);
-        };
+        setting = new SettingControl<bool>(on => flip.IsOn = on, Kit.Later(this));
+        flip.Toggled += (_, _) => setting.Changed(flip.IsOn);
         Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { word, flip } };
     }
 
     public void Show(SwitchRow now)
     {
-        row = now;
-        showing = true;
-        // also after a change that wasn't taken: the switch shows what is set
-        flip.IsOn = now.IsOn;
-        showing = false;
+        setting.Show(now.IsOn, now.Set);
         flip.Show(now.From is null);
         word.Text = NumberSettingRow.ReadOnly(NumberSettingRow.OnOff(now.IsOn), now.From);
         word.Dimmed(now.Greyed != null);
@@ -285,30 +278,23 @@ sealed partial class CheckRowView : RowView
     readonly RowWords words = new();
     readonly CheckBox box = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     readonly Greyable greyable;
-    CheckRow? row;
-    bool showing;
+    readonly SettingControl<bool> setting;
 
     public CheckRowView()
     {
         box.Content = words;
-        box.Checked += (_, _) => Set(true);
-        box.Unchecked += (_, _) => Set(false);
+        setting = new SettingControl<bool>(on => box.IsChecked = on, Kit.Later(this));
+        box.Checked += (_, _) => setting.Changed(true);
+        box.Unchecked += (_, _) => setting.Changed(false);
         greyable = new Greyable(box);
         Content = new Border { Style = Kit.Look("KitRow"), Child = greyable };
     }
 
-    void Set(bool on)
-    {
-        if (!showing) row!.Set(on);
-    }
-
     public override void Show(SettingsRow now)
     {
-        row = (CheckRow)now;
+        var row = (CheckRow)now;
         words.Show(row);
-        showing = true;
-        box.IsChecked = row.IsOn;
-        showing = false;
+        setting.Show(row.IsOn, row.Set);
         greyable.Why = row.Greyed;
         AutomationProperties.SetName(box, row.Title);
         AutomationProperties.SetHelpText(box, row.Detail ?? "");
@@ -445,26 +431,24 @@ sealed partial class TimeRowView : RowView
 {
     readonly TimePicker time = new();
     readonly RowCard card;
-    TimeRow? row;
-    bool showing;
+    readonly SettingControl<int> setting;
 
     public TimeRowView()
     {
+        setting = new SettingControl<int>(minute => time.SelectedTime = TimeSpan.FromMinutes(minute), Kit.Later(this));
         time.SelectedTimeChanged += (_, e) =>
         {
-            if (!showing && e.NewTime is { } t) row!.Set((int)t.TotalMinutes);
+            if (e.NewTime is { } t) setting.Changed((int)t.TotalMinutes);
         };
         Content = card = new RowCard(time);
     }
 
     public override void Show(SettingsRow now)
     {
-        row = (TimeRow)now;
+        var row = (TimeRow)now;
         card.Show(row);
-        showing = true;
         time.ClockIdentifier = Clock.Hour24 ? "24HourClock" : "12HourClock";
-        time.SelectedTime = TimeSpan.FromMinutes(row.Minute);
-        showing = false;
+        setting.Show(row.Minute, row.Set);
         AutomationProperties.SetName(time, row.Title);
     }
 }
@@ -486,16 +470,17 @@ sealed partial class PreviewRowView : RowView
     readonly RadioButton example, yours;
     readonly Greyable yoursGreyable;
     readonly TextBlock note = Kit.Text("KitDetail");
-    PreviewRow? row;
-    bool showing;
+    readonly SettingControl<bool> setting;
 
     public PreviewRowView()
     {
         var group = Guid.NewGuid().ToString();
         example = new RadioButton { Content = L10n.T("Example"), GroupName = group, MinWidth = 0 };
         yours = new RadioButton { Content = L10n.T("Your data"), GroupName = group, MinWidth = 0 };
-        example.Checked += (_, _) => Set(false);
-        yours.Checked += (_, _) => Set(true);
+        setting = new SettingControl<bool>(
+            theirs => (example.IsChecked, yours.IsChecked) = (!theirs, theirs), Kit.Later(this));
+        example.Checked += (_, _) => setting.Changed(false);
+        yours.Checked += (_, _) => setting.Changed(true);
         yoursGreyable = new Greyable(yours);
         note.HorizontalAlignment = HorizontalAlignment.Center;
         note.TextAlignment = TextAlignment.Center;
@@ -509,19 +494,12 @@ sealed partial class PreviewRowView : RowView
         };
     }
 
-    void Set(bool on)
-    {
-        if (!showing) row!.SetYours(on);
-    }
-
     public override void Show(SettingsRow now)
     {
-        row = (PreviewRow)now;
+        var row = (PreviewRow)now;
         picture.Show(row.Shown);
         picture.Say(row.Shown.Spoken);
-        showing = true;
-        (example.IsChecked, yours.IsChecked) = (!row.Yours, row.Yours);
-        showing = false;
+        setting.Show(row.Yours, row.SetYours);
         yoursGreyable.Why = row.YoursGreyed;
         note.Say(row.Note);
     }

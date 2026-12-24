@@ -70,10 +70,15 @@ sealed class NumberEntry
 {
     NumberRow row;
     bool custom;
+    /// <summary>The number the row had before anything was changed here: what its text stands for, however the unit rounded
+    /// it.</summary>
+    double kept;
+    /// <summary>The last number set from here.</summary>
+    double? mine;
 
     public NumberEntry(NumberRow row)
     {
-        this.row = row;
+        (this.row, kept) = (row, row.Number);
         Text = Written;
     }
 
@@ -85,6 +90,8 @@ sealed class NumberEntry
         set
         {
             var same = value.Number == row.Number && value.Unit == row.Unit && ReferenceEquals(value.Format, row.Format);
+            // a draft isn't set until it is confirmed: its first number stays the one to come back to
+            if (value.Number != row.Number && !(value.Draft != null && value.Number == mine)) kept = value.Number;
             row = value;
             // a draft's number comes back from the very text that made it, still being typed ("4." on the way to "4.4")
             if (!same && !(row.Draft != null && Shown.Parse(Text) is { } typed && Math.Abs(typed - ShownValue) < 1e-9))
@@ -103,6 +110,23 @@ sealed class NumberEntry
     string Written => Number(ShownValue);
     string Number(double v) => L10n.Decimal(Shown.Text(v));
 
+    /// <summary>The number to set for one shown or typed. One that reads as the row's own is the row's own: 300 mg/dL shows
+    /// 16.6 mmol/L, which alone would be 299, and nobody changed anything.</summary>
+    double Meant(double shown) =>
+        Math.Abs(shown - row.Format.Shown(kept, row.Unit)) < 1e-9 ? kept : row.Format.Stored(shown, row.Unit);
+
+    /// <summary>The number to set for what the field holds; null = it isn't one it takes. The row's own text always is, also
+    /// where the unit rounds it out of the range (40 mg/dL shows 2.2, and 2.3 is the least to type).</summary>
+    double? Held
+    {
+        get
+        {
+            static string Plain(string text) => text.Trim().Replace(',', '.');
+            return Plain(Text) == Plain(Number(row.Format.Shown(kept, row.Unit))) ? kept
+                : Shown.Parse(Text) is { } v ? Meant(v) : null;
+        }
+    }
+
     /// <summary>The field is open: <i>Custom…</i> was chosen, or the value is none of the list's.</summary>
     public bool IsCustom => Shown.Custom && (custom || !Shown.IsPreset(ShownValue) && Shown.SpecialOf(ShownValue) is null);
 
@@ -112,11 +136,10 @@ sealed class NumberEntry
     public string Note => L10n.F($"Enter {Number(Shown.Min)}–{Number(Shown.Max)} {Shown.Unit}");
 
     /// <summary>What is typed isn't a value it takes.</summary>
-    public bool Invalid => Shown.Parse(Text) is null;
+    public bool Invalid => Held is null;
 
     /// <summary>What the value means: of a valid one being typed, else of the one set.</summary>
-    public string? Span => row.Span?.Invoke(
-        IsCustom && Shown.Parse(Text) is { } v ? row.Format.Stored(v, row.Unit) : row.Number);
+    public string? Span => row.Span?.Invoke(IsCustom && Held is { } v ? v : row.Number);
 
     /// <summary>A place's "Same as the panel" value (the format's <c>same_as_app</c>); null for a row that follows nothing.
     /// </summary>
@@ -175,7 +198,7 @@ sealed class NumberEntry
         if (Items[i].Value is { } v)
         {
             custom = false;
-            Take(row.Format.Stored(v, row.Unit));
+            Take(Meant(v));
             Tell();
             return;
         }
@@ -191,32 +214,38 @@ sealed class NumberEntry
         if (row.Draft is null) return;
         // the field stays open, also over one of the list's
         custom = true;
-        if (Shown.Parse(text) is { } v && row.Format.Stored(v, row.Unit) is var stored && stored != row.Number
-            && row.Refuse?.Invoke(stored) is null) row.Set(stored);
+        if (Held is { } v && v != row.Number && row.Refuse?.Invoke(v) is null) Set(v);
         Tell();
     }
 
     /// <summary>Says to the form whether its button may go on.</summary>
     void Tell() => row.Draft?.Tell(row.Id, right: !IsCustom || !Invalid);
 
-    /// <summary>Enter, or the cursor left the field: what is typed is set, if it can be.</summary>
+    /// <summary>Enter, or the cursor left the field: what is typed is set, if it can be. Nothing typed, nothing set.
+    /// </summary>
     public void Commit()
     {
-        if (Shown.Parse(Text) is { } v) Take(row.Format.Stored(v, row.Unit));
+        if (Held is { } v) Take(v);
     }
 
     /// <summary>One click up (+1) or down (−1), from what the field shows: a number typed and not set yet counts, and one
     /// that isn't a value it takes steps from the value set.</summary>
     public void Step(int sign)
     {
-        Take(row.Format.Stored(Shown.Coerce((Shown.Parse(Text) ?? ShownValue) + sign * Shown.Nudge), row.Unit));
+        Take(Meant(Shown.Coerce((Shown.Parse(Text) ?? ShownValue) + sign * Shown.Nudge)));
         Tell();
     }
 
     void Take(double v)
     {
         Refused = row.Refuse?.Invoke(v);
-        if (Refused is null && v != row.Number) row.Set(v);
+        if (Refused is null && v != row.Number) Set(v);
         else Text = Written;
+    }
+
+    void Set(double v)
+    {
+        mine = v;
+        row.Set(v);
     }
 }

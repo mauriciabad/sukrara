@@ -27,13 +27,13 @@ public class PenEntriesTests
     public void ATypedInsulinNearAPenEntryOfItsKindAsksFirst()
     {
         var model = Model(Pen(t0 - 1800));
-        Assert.Equal($"p{t0 - 1800}", model.PenDuplicate([Typed(Kind.Rapid, t0)])?.Id);
+        Assert.Equal($"p{t0 - 1800}", model.PenDuplicate(Typed(Kind.Rapid, t0))?.Id);
         // another kind, carbs only, or further than 45 min: no question
-        Assert.Null(model.PenDuplicate([Typed(Kind.Long, t0)]));
-        Assert.Null(model.PenDuplicate([Typed(Kind.Carbs, t0)]));
-        Assert.Null(model.PenDuplicate([Typed(Kind.Rapid, t0 + 46 * 60)]));
+        Assert.Null(model.PenDuplicate(Typed(Kind.Long, t0)));
+        Assert.Null(model.PenDuplicate(Typed(Kind.Carbs, t0)));
+        Assert.Null(model.PenDuplicate(Typed(Kind.Rapid, t0 + 46 * 60)));
         // a deleted pen entry or one typed by hand doesn't count
-        Assert.Null(Model(Pen(t0, del: true), Typed(Kind.Rapid, t0)).PenDuplicate([Typed(Kind.Rapid, t0)]));
+        Assert.Null(Model(Pen(t0, del: true), Typed(Kind.Rapid, t0)).PenDuplicate(Typed(Kind.Rapid, t0)));
     }
 
     [Fact]

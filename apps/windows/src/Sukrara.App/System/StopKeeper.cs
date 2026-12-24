@@ -106,6 +106,11 @@ sealed partial class StopKeeper : IDisposable
     {
         var keeper = new StopKeeper(paths.Stops, Environment.ProcessPath!, StopText.GaveUp);
         keeper.Start(About(version));
+        // An installer that closed Sukrara opens it again when it is done: only Windows knows when that is, and the
+        // helper may run from what is being replaced. Not after a crash (the helper's), a hang (the person's to end:
+        // SingleInstance), nor when the PC starts (LoginItem's): two would open.
+        if (RegisterApplicationRestart(0, NotAfterACrash | NotAfterAHang | NotAfterAReboot) is not 0 and var refused)
+            log.Error($"an installer that closes Sukrara won't open it again (0x{refused:X8})");
         return keeper;
     }
 
@@ -232,6 +237,7 @@ sealed partial class StopKeeper : IDisposable
 
     const int CurrentSession = -1, SessionInfo = 24;
     const uint NoUI = 0x20;
+    const uint NotAfterACrash = 1, NotAfterAHang = 2, NotAfterAReboot = 8;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct WTSINFOW
@@ -253,4 +259,7 @@ sealed partial class StopKeeper : IDisposable
 
     [LibraryImport("kernel32")]
     private static partial int WerSetFlags(uint flags);
+
+    [LibraryImport("kernel32")]
+    private static partial int RegisterApplicationRestart(nint arguments, uint flags);
 }

@@ -374,7 +374,12 @@ Tests: Sukrara.{Core,Graph,Alerts,App}.Tests ─► Sukrara.Testing (Contracts, 
   is a Windows one by itself (`tools/settings/gen.py`, `SettingsSpec.cs`).
 - **Tray icon** (`TrayIcon`): Win32's `Shell_NotifyIcon`, which WinUI has no counterpart for. It draws itself again when
   Explorer restarts and when the taskbar's size, scale or colour changes. The picture is made at its real pixels.
-- **One at a time** (`SingleInstance`): a second launch opens the running one's panel and leaves.
+- **One at a time** (`SingleInstance`): a second launch asks the running one for its window and leaves once its UI thread has
+  answered. No answer in 5 s (60 s while it is starting): the person is asked whether to end it, with its own programs
+  (`WholeProgram`), and open anew. One that is quitting is waited for; one that quits for an update is left to it.
+- **An installer that closes the apps in its way** (Restart Manager): Sukrara saves, ends by itself, and Windows opens it
+  again when the installer asks (`RegisterApplicationRestart`). After a crash that is the helper's work
+  (`Sukrara.Restart`), and after a restart of the PC the startup app's.
 
 **Launch gate** (`Launch/LaunchMode.cs`, the Mac's rules, `LaunchModeTests`): the installed app keeps its data in
 `%LOCALAPPDATA%\Sukrara`. A dev build (a debug build, or one inside a git checkout) starts only with `SUKRARA_DEV=1`,

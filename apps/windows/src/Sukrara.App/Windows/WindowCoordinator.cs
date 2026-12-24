@@ -68,6 +68,7 @@ sealed class WindowCoordinator
                 windows.Go(PageId.Settings, SettingsPane.InfusionSet.RawValue);
             },
             OpenPump = () => windows.Go(PageId.Pump),
+            OpenLog = () => windows.Go(PageId.Treatments),
         };
         Sets = new InfusionSetModel(model, Treatments, model.Settings)
         {
