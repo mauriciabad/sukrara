@@ -523,5 +523,6 @@ class RingProofTest {
             phone.works = true
             phone.audible = false
             assertEquals(By.NOBODY, proof().ring().by)
+            assertFalse("nor does it go on where nobody could stop it", phone.sounding)
         }
 }

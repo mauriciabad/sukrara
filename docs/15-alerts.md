@@ -373,7 +373,8 @@ normal notification and says a Focus can hold it back.
   - **Started isn't heard:** on the bench, on a busy machine, 1 of 6 players started, wasn't muted and wrote 23 ms of its sound.
     So Sukrara's own ring counts once 1.5 s of it came out (`MediaPlayer.currentPosition`; all of a shorter sound) within 3 s;
     otherwise it starts once more, and then nobody has rung. The same where Android lets no alarm be heard (alarm volume 0, Do Not
-    Disturb without alarms) while the alert itself is set to notification volume.
+    Disturb without alarms) while the alert itself is set to notification volume; or, from Android 17, without a foreground service or a
+    screen of Sukrara in front. A ring that isn't taken for heard is always stopped, so that nothing sounds on that no answer reaches.
   - **A ring is saved as rung only after that.** The followers are told first; the alarm stays a minute away until then. A ring
     nobody could sound is saved as still due (`AlertRecord.unheard`) and rings again a minute later, also in a new process, until it is
     heard, the person answers it (opens the app, swipes it away, *Mute*, *Remind less*) or it is over. What the person does never

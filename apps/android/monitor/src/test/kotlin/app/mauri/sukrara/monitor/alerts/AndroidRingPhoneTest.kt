@@ -367,6 +367,18 @@ class AndroidRingPhoneTest {
         assertEquals("it died meanwhile", null, phone.silencer())
     }
 
+    @Test fun `from Android 17 it is heard with the service or a screen of the app in front`() {
+        fun heard(
+            sdk: Int,
+            service: Boolean,
+            inFront: Boolean,
+        ) = AndroidRingPhone.heard(sdk, service) { inFront }
+        assertTrue(heard(sdk = 36, service = false, inFront = false))
+        assertTrue(heard(sdk = 37, service = true, inFront = false))
+        assertTrue("an alarm's page", heard(sdk = 37, service = false, inFront = true))
+        assertFalse(heard(sdk = 37, service = false, inFront = false))
+    }
+
     @Test fun `a call is a call, not an app that left the phone in that mode`() {
         audio.mode = AudioManager.MODE_IN_CALL
         assertTrue(phone.inCall())

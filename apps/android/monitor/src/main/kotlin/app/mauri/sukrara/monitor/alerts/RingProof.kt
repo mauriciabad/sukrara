@@ -109,7 +109,7 @@ interface RingPhone {
     /** Whether the sound of the last [play] really came out, long enough to be heard: a player may start and then play nothing. */
     fun cameOut(): Boolean
 
-    /** Android lets this app be heard now. Asks nobody, so it never hangs. */
+    /** Android lets this app be heard now. */
     fun audible(): Boolean
 
     /** The sound and the vibration of [play] stop. Never waits for Android: System UI and the person's answer call it. */
@@ -341,11 +341,14 @@ class RingProof(
         }
         val cause = if (ring.due.posted) "Android played nothing" else "Android didn't show it"
         val said = cause + why?.let { ", the phone is ${it.words}" }.orEmpty() + " (${facts.phone})"
-        if (played && phone.audible()) {
+        // no answer because Android hangs is no reason to stop a sound that came out
+        if (played && questions.runOr(true) { phone.audible() }) {
             heard(facts)
             return Rang(Rang.By.SUKRARA, "rang with Sukrara's own player: $said")
         }
+        // it goes on where Android said wrongly that nobody hears it, and it rings again in a minute: nothing could stop it by then
         synchronized(this) { own = null }
+        phone.stop()
         return Rang(Rang.By.NOBODY, "couldn't sound, tries again: $said")
     }
 

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -162,8 +163,12 @@ class AndroidRingPhone(
             }
         }.getOrNull() == true
 
-    /** Without a foreground service Android 17 plays an app's sound without sounding, and says nothing. */
-    override fun audible(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || MonitoringService.isRunning
+    override fun audible(): Boolean = heard(Build.VERSION.SDK_INT, MonitoringService.isRunning) { inFront() }
+
+    /** A screen of Sukrara is what the person sees: the app, or an alarm's page over the lock screen. */
+    private fun inFront(): Boolean =
+        ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance ==
+            ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 
     override fun play(
         ring: RingFacts,
@@ -321,6 +326,13 @@ class AndroidRingPhone(
         private const val CAR = "content://androidx.car.app.connection"
         private const val CAR_STATE = "CarConnectionState"
         private const val CAR_PROJECTION = 2
+
+        /** From Android 17 an app is heard only with a foreground service or a screen in front, and nothing says that it isn't. */
+        fun heard(
+            sdk: Int,
+            service: Boolean,
+            inFront: () -> Boolean,
+        ): Boolean = sdk < Build.VERSION_CODES.CINNAMON_BUN || service || inFront()
 
         /** The player's volume (0 to 1) that makes [alarmDb] sound like [wantedDb]. */
         fun volumeFor(
