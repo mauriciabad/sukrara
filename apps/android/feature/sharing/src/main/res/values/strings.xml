@@ -575,6 +575,7 @@
     <string name="sh_join_looking">Looking for the invite…</string>
     <string name="sh_join_someone">the person who invited you</string>
     <string name="sh_join_waiting">Waiting for %1$s to allow you</string>
+    <string name="sh_join_compare">Compare the code with %1$s</string>
     <string name="sh_join_active">You follow %1$s</string>
     <!-- Follower waiting (link): the match code the wearer types only when another device also tried the link; %1$s = wearer, %2$s = code -->
     <string name="sh_follow_code">If %1$s asks for a code: %2$s</string>

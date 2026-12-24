@@ -24,6 +24,7 @@ import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.feature.sharing.setup.AlertSettingsAccess
+import app.mauri.sukrara.share.follower.AskedBeside
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -69,6 +70,15 @@ class FakeRoles(
         events += "source:${spec.person.id}:${spec.kind.id}"
         role.value = spec
     }
+
+    /** The person shown now ([AskedBeside.shown]). */
+    var shownNow = "person-1"
+
+    override suspend fun shown() = shownNow
+
+    override suspend fun follow(asked: AskedBeside) = Unit
+
+    override suspend fun finish() = Unit
 }
 
 /** Setup renders THE alert checklist (the monitor's `AndroidAlertReadiness`); starts with everything allowed. */

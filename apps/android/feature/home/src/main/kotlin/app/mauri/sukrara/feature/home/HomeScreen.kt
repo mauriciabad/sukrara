@@ -1674,7 +1674,7 @@ private fun banner(
             val name = tip.name
             Banner(
                 "${kind.name}:${tip.code}:${tip.answer.name}",
-                DsR.drawable.ds_ic_schedule.takeIf { tip.answer == Link.Answer.None } ?: DsR.drawable.ds_ic_info,
+                DsR.drawable.ds_ic_schedule.takeIf { tip.answer.open } ?: DsR.drawable.ds_ic_info,
                 when (tip.answer) {
                     Link.Answer.Declined -> {
                         if (name.isEmpty()) {
@@ -1692,6 +1692,14 @@ private fun banner(
                         stringResource(R.string.banner_asked_expired)
                     }
 
+                    Link.Answer.Compare -> {
+                        if (name.isEmpty()) {
+                            stringResource(R.string.banner_asked_compare_unnamed)
+                        } else {
+                            stringResource(R.string.banner_asked_compare, name)
+                        }
+                    }
+
                     Link.Answer.None, Link.Answer.Allowed, Link.Answer.Cancelled -> {
                         if (name.isEmpty()) {
                             stringResource(R.string.banner_asked_waiting_unnamed)
@@ -1701,7 +1709,7 @@ private fun banner(
                     }
                 },
                 stringResource(
-                    if (tip.answer == Link.Answer.None) R.string.banner_asked_waiting_text else R.string.banner_asked_ended_text,
+                    if (tip.answer.open) R.string.banner_asked_waiting_text else R.string.banner_asked_ended_text,
                 ),
                 stringResource(R.string.banner_asked_action),
                 open(HomeAction.OpenSource),

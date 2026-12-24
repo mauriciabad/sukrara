@@ -1456,6 +1456,7 @@ class AppGraph(
                     follower.engine,
                     resetMonitoring = ::resetMonitoring,
                     startMonitoring = { startMonitoring(StartReason.App) },
+                    yours = { spec.first() == SourceSpec(Person.Yours, SourceKind.Sukrara) },
                 ),
             // the updates step (the GitHub version only)
             updates = updateSuggestion?.setup(),
@@ -1656,11 +1657,17 @@ class AppGraph(
             sources = setup.sources,
             listen = { follower.engine.readings.collect {} },
             taken = follower.engine::taken,
-            resetAlerts = alerts::reset,
             resetMonitoring = { resetMonitoring() },
             startMonitoring = { startMonitoring(StartReason.App) },
             joined = { setup.setupStore.update(SetupMachine::allowedBeside) },
         )
+    }
+
+    /** Whether the history here goes when the request beside the source in use is allowed ([AppSources.follow]). */
+    val askedDeletes: Flow<Boolean> by lazy {
+        combine(follower.engine.state, source.data) { f, r ->
+            (f as? FollowState.Following)?.beside?.let { r.person != it.person || !it.keeps(r.shown) } == true
+        }.distinctUntilChanged()
     }
 
     /** *Keep following* on a follow found behind the source in use: the link is the source again (that source's account kept). */
@@ -1997,7 +2004,8 @@ class AppGraph(
             libreAppStopped = { integrations.libreView.libreAppStopped },
             askedFollow = {
                 onceUnlocked { flow { emitAll(follower.engine.state) } }
-                    .map { f -> f.asked?.let { AskedFollowTip(it.name, it.code, it.answer) } }
+                    // allowed: the source is being changed, and the notification says so
+                    .map { f -> f.asked?.takeIf { it.answer != Link.Answer.Allowed }?.let { AskedFollowTip(it.name, it.code, it.answer) } }
                     .distinctUntilChanged()
             },
             updateChecksOff = { updateSuggestion?.checksOff ?: emptyFlow() },
@@ -2508,6 +2516,8 @@ class AppGraph(
             step("support") { SupportKeeper(this@AppGraph).start() }
             must("widgets") { widgets.start() }
             must("sign-ins") { integrations.load(scope) }
+            // a change of whose glucose that Android cut: the history of the person before goes before anything is read or shown
+            must("person before") { if (source.data.first().leaving != null) setup.sources.finish() }
             step("integrations") { integrations.start(scope) }
             // the MiniMed source's pump feeds the pump hub while MiniMed is the source (docs/54 I2); leaving it detaches
             // it (its stored rows stay as history until a change of whose glucose)

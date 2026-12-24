@@ -36,6 +36,7 @@ import app.mauri.sukrara.feature.sharing.setup.SiteSourcePort
 import app.mauri.sukrara.feature.sharing.setup.ThresholdField
 import app.mauri.sukrara.feature.sharing.setup.UpdateChoice
 import app.mauri.sukrara.feature.sharing.share.LaterRequests
+import app.mauri.sukrara.share.follower.AskedBeside
 import app.mauri.sukrara.share.owner.OwnerShareState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,6 +83,24 @@ interface SourcePort {
         spec: SourceSpec,
         same: Boolean = false,
     )
+
+    /**
+     * The person whose glucose shows here, as an id that is new whenever that changes: what *the same person* was said of
+     * ([AskedBeside.shown]).
+     */
+    suspend fun shown(): String
+
+    /**
+     * The link is the source, now that the wearer allowed the request [asked] ([Link.asked]). The history stays when it was said
+     * to be the same person's and still is ([AskedBeside.keeps]); any other goes. Made again after a cut, it finishes the change.
+     */
+    suspend fun follow(asked: AskedBeside)
+
+    /**
+     * Finishes a change of whose glucose that was cut before the history went (Android ended the app): it goes now, before
+     * anything of the new person's is stored or shown.
+     */
+    suspend fun finish()
 }
 
 /**

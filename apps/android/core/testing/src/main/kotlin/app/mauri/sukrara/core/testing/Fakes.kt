@@ -212,6 +212,11 @@ class InMemoryTreatmentsRepository : TreatmentsRepository {
 
     override suspend fun replace(record: TreatmentRecord) = records.update { it + (record.treatment.id to record) }
 
+    override suspend fun takeOver(
+        id: String,
+        record: TreatmentRecord,
+    ) = records.update { it - id + (record.treatment.id to record) }
+
     override suspend fun span(
         from: Instant?,
         to: Instant?,

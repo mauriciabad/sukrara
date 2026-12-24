@@ -257,6 +257,15 @@ interface TreatmentsRepository {
     suspend fun replace(record: TreatmentRecord)
 
     /**
+     * Stores [record] in the place of the entry [id], the same dose or meal under another id: at once, so it never counts twice
+     * or not at all. No tombstone stays: where the entry went before, its copy stays.
+     */
+    suspend fun takeOver(
+        id: String,
+        record: TreatmentRecord,
+    )
+
+    /**
      * The not-deleted entries with `at` in [[from], [to]) (null = no bound): how many and their first and last `at`. No
      * bounds = what [deleteAll] would remove.
      */

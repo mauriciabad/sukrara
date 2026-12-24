@@ -69,6 +69,9 @@ class FakeRelayTransport(var answering: Int = 1) : RelayTransport {
     /** A relay delivers [event] on subscription [id]. */
     suspend fun deliver(id: String, event: SignedEvent) = _inbound.emit(RelayInbound.Event(event, id, "fake.relay"))
 
+    /** The relay handed over everything it kept for subscription [id]. */
+    suspend fun endOfStored(id: String) = _inbound.emit(RelayInbound.EndOfStored(id, "fake.relay"))
+
     suspend fun ok(eventId: String) = _inbound.emit(RelayInbound.Ok(RelayOk(eventId, true), "fake.relay", "wss://fake.relay"))
 
     /**

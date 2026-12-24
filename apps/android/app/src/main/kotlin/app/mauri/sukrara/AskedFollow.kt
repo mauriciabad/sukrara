@@ -4,19 +4,14 @@
 package app.mauri.sukrara
 
 import app.mauri.sukrara.core.model.Link
-import app.mauri.sukrara.core.model.Person
-import app.mauri.sukrara.core.model.SourceKind
-import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.feature.sharing.SourcePort
 import app.mauri.sukrara.feature.sharing.asked
-import app.mauri.sukrara.share.follower.AskedBeside
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -34,9 +29,10 @@ class AskedFollow(
     private val listen: suspend () -> Unit,
     /** The link is the source: what the wearer sends counts from now; true = the person is told of the change. */
     private val taken: suspend (tell: Boolean) -> Unit,
-    /** The alert state back to nothing: another person's alerts, or the same one's through the wearer's phone. */
-    private val resetAlerts: suspend () -> Unit,
-    /** "Monitoring since" too, without a fence: the link's backfill must arm no data. */
+    /**
+     * The alert state back to nothing (another person's alerts, or the same one's through the wearer's phone) and "monitoring
+     * since" too, without a fence: the link's backfill must arm no data.
+     */
     private val resetMonitoring: suspend () -> Unit,
     private val startMonitoring: suspend () -> Unit,
     /** Setup's *Follow someone* is answered. */
@@ -54,7 +50,8 @@ class AskedFollow(
                 // the person made the link the source meanwhile (the one in use had nothing left to read): nothing to wait beside
                 spec?.stream == true -> Now.IsSource
 
-                asked.answer == Link.Answer.None -> Now.Listens
+                // after the invite's end too: allowed in time, their answer may be heard only now
+                asked.answer.heard -> Now.Listens
 
                 else -> null
             }
@@ -62,26 +59,27 @@ class AskedFollow(
             when (now) {
                 Now.Listens -> listen()
                 Now.Takes -> withContext(NonCancellable) { take() }
-                Now.IsSource -> withContext(NonCancellable) { taken(false) }
+                Now.IsSource -> withContext(NonCancellable) { isSource() }
                 null -> Unit
             }
         }
 
+    /**
+     * Allowed: the old source reads, with its alerts, until [SourcePort.follow]'s one write, and the link from then on. A write
+     * that fails (a full phone) leaves it reading. Everything else here can be done again, so a change cut anywhere is made from
+     * its start at the next one.
+     */
     private suspend fun take() {
-        val beside = (follow.value as? FollowState.Following)?.beside ?: return
-        val next = specOf(beside)
-        val before = sources.running.first()
-        resetAlerts()
-        sources.set(next, same = !beside.another)
-        // someone else than the someone else shown until now (or the change cut before the history went)
-        if (beside.another && before?.person == next.person) sources.leavePerson(null)
+        val asked = (follow.value as? FollowState.Following)?.beside ?: return
+        sources.follow(asked)
         resetMonitoring()
         joined()
         taken(true)
         startMonitoring()
     }
 
-    companion object {
-        fun specOf(beside: AskedBeside): SourceSpec = SourceSpec(Person.of(beside.person) ?: Person.Theirs, SourceKind.Sukrara)
+    private suspend fun isSource() {
+        sources.finish()
+        taken(false)
     }
 }

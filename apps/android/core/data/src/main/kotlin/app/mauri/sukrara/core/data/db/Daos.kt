@@ -200,6 +200,19 @@ interface TreatmentDao {
     @Query("DELETE FROM treatments")
     suspend fun deleteAll()
 
+    @Query("DELETE FROM treatments WHERE id = :id")
+    suspend fun delete(id: String)
+
+    /** [entity] in the place of [id]: never both, never none. */
+    @Transaction
+    suspend fun takeOver(
+        id: String,
+        entity: TreatmentEntity,
+    ) {
+        delete(id)
+        upsert(entity)
+    }
+
     /** Every entry with `at` in [from, to], tombstones included (the import path compares with all of them). */
     @Query("SELECT * FROM treatments WHERE at >= :from AND at <= :to")
     suspend fun around(

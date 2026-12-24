@@ -56,7 +56,7 @@ class LinkContractTest {
     @Test
     fun `a request beside a source that reads changes nothing until it is allowed`() {
         val cases = link.cases("asked")
-        assertEquals(8, cases.size)
+        assertEquals(9, cases.size)
         for (c in cases) {
             val asked =
                 Link.asked(

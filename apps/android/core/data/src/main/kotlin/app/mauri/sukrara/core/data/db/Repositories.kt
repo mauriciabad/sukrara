@@ -124,6 +124,11 @@ class RoomTreatmentsRepository(
 
     override suspend fun replace(record: TreatmentRecord) = dao.upsert(record.toEntity())
 
+    override suspend fun takeOver(
+        id: String,
+        record: TreatmentRecord,
+    ) = dao.takeOver(id, record.toEntity())
+
     override suspend fun span(
         from: Instant?,
         to: Instant?,

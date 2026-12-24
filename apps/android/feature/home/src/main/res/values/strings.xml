@@ -391,6 +391,8 @@
     <string name="banner_libre_app_stopped_text">LibreLinkUp got no glucose after Sukrara signed in to LibreView. In the Libre app, sign out and sign in again.</string>
     <string name="banner_asked_waiting">Waiting for %1$s to allow you</string>
     <string name="banner_asked_waiting_unnamed">Waiting for them to allow you</string>
+    <string name="banner_asked_compare">Compare the code with %1$s</string>
+    <string name="banner_asked_compare_unnamed">Compare the code of both phones</string>
     <string name="banner_asked_waiting_text">Your source and its alerts go on until then.</string>
     <string name="banner_asked_declined">%1$s didn’t allow you</string>
     <string name="banner_asked_declined_unnamed">They didn’t allow you</string>

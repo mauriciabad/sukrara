@@ -162,7 +162,8 @@ class AppLink(
         /**
          * The treatment log a left link leaves behind (Appendix G finding 10): entries that came through it are the
          * wearer's log, kept read-only and never sent anywhere ([TreatmentRecord.fromLink]); this phone's own entries
-         * that never reached the wearer (*Sending…*, *Not sent*) become its own, so none waits for a link that is gone.
+         * that never reached the wearer (*Sending…*, *Not sent*) become its own, so none waits for a link that is gone. What it
+         * logged before the link (nobody's key on it) stays as it was, its own.
          */
         suspend fun keepHistory(treatments: TreatmentsRepository) {
             for (r in treatments.changedSince(Instant.EPOCH)) {
@@ -172,7 +173,7 @@ class AppLink(
                             r.copy(creator = null, author = null, via = null, delivery = TreatmentDelivery.Local)
                         }
 
-                        r.imported || r.fromSite || r.fromLink || r.fromPump -> {
+                        r.imported || r.fromSite || r.fromLink || r.fromPump || (r.creator == null && r.author == null) -> {
                             null
                         }
 

@@ -50,7 +50,7 @@
     <string name="sh_setup_source_change_phone_app_from_sensor">Sukrara deja de conectarse al sensor y lee Juggluco en este móvil, que debe estar abierto con su servidor web activado (Ajustes › Servidor web). El emparejamiento del sensor y el historial se quedan.</string>
     <string name="sh_setup_source_change_phone_app">Sukrara lee Juggluco en este móvil, que debe estar abierto con su servidor web activado (Ajustes › Servidor web). El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_sukrara">Sukrara muestra lo que comparte otro Sukrara, cuando acepte tu solicitud. El historial de este móvil se queda.</string>
-    <string name="sh_setup_source_change_sukrara_waits">Sukrara muestra lo que comparte otra Sukrara en cuanto le den acceso a este móvil. Hasta entonces, tu fuente y sus alertas siguen. El historial de este móvil se queda.</string>
+    <string name="sh_setup_source_change_sukrara_waits">Sukrara muestra lo que comparte otro Sukrara en cuanto le den acceso a este móvil. Hasta entonces, tu fuente y sus alertas siguen. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_confirm">Cambiar</string>
     <string name="sh_setup_juggluco_title">Conecta Juggluco</string>
     <string name="sh_setup_juggluco_body">En Juggluco, activa su servidor web (Ajustes › Servidor web). Sukrara lo lee en este móvil; nada sale de él.</string>
@@ -434,6 +434,7 @@
     <string name="sh_join_looking">Buscando la invitación…</string>
     <string name="sh_join_someone">la persona que te invitó</string>
     <string name="sh_join_waiting">Esperando a que %1$s te dé acceso</string>
+    <string name="sh_join_compare">Compara el código con %1$s</string>
     <string name="sh_join_active">Sigues a %1$s</string>
     <string name="sh_follow_code">Si %1$s te pide un código: %2$s</string>
     <string name="sh_join_waiting_note">%1$s recibe una notificación para darte acceso. Sus lecturas aparecerán en inicio en cuanto lo haga; mientras, puedes seguir con la configuración.</string>

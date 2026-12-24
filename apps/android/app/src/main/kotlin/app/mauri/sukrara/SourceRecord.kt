@@ -19,6 +19,8 @@ import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
@@ -92,6 +94,12 @@ data class SourceRecord(
      */
     val shown: String = "",
     val pumpWhose: Map<String, PumpAnswer> = emptyMap(),
+    /**
+     * A change of whose glucose that isn't finished: the history here is still the person's before. Written together with the
+     * change and gone with that history, so a change that Android cut is finished at the next start ([AppSources.finish]).
+     * What it holds is the source that keeps its sign-in ([SourceKind.id], "" = none); null = nothing to finish.
+     */
+    val leaving: String? = null,
 ) {
     val spec: SourceSpec? get() = SourceSpec.of(Person.of(person), SourceKind.of(kind))
 
@@ -120,6 +128,9 @@ data class SourceRecord(
      * someone's. Your own stays yours, and a source not in use says nothing of the glucose shown.
      */
     fun maybeAnother(kind: SourceKind): SourceRecord = if (spec == SourceSpec.of(Person.Theirs, kind)) anotherShown() else this
+
+    /** This record with an id for the person shown now, to say something of them ([shown]). */
+    fun named(): SourceRecord = if (shown.isEmpty()) copy(shown = newShown()) else this
 
     /** This record with another person shown: what was said of a pump was said of the one before (nothing said: no id yet). */
     fun anotherShown(): SourceRecord = copy(shown = if (pumpWhose.isEmpty()) "" else newShown())
@@ -272,12 +283,15 @@ class SourceStore(
 ) : StateStore<SourceRecord> {
     override val data: Flow<SourceRecord> = combine(primary.data, backup.data) { p, b -> if (p.spec != null) p else b }
 
-    /** Not atomic across the two files: the source has one writer at a time (setup or Settings › Source). */
-    override suspend fun update(transform: (SourceRecord) -> SourceRecord) {
-        val next = transform(data.first())
-        primary.update { next }
-        backup.update { next }
-    }
+    private val writing = Mutex()
+
+    /** One write at a time over the two files: a follow that is allowed changes the source by itself, whatever is on the screen. */
+    override suspend fun update(transform: (SourceRecord) -> SourceRecord) =
+        writing.withLock {
+            val next = transform(data.first())
+            primary.update { next }
+            backup.update { next }
+        }
 
     /**
      * Brings the two copies back in line at start (`AppGraph.monitorReady`): an answer only one file has is copied to

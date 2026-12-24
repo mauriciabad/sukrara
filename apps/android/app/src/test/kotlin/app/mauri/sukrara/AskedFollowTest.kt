@@ -9,6 +9,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
@@ -35,16 +36,48 @@ import java.time.Instant
 /** #392: a follow asked for while a source reads changes it once, when it is allowed, and in no other case. */
 class AskedFollowTest {
     private val t0 = Instant.parse("2026-01-15T12:00:00Z")
-    private val store = SourceStore(InMemoryStateStore(SourceRecord()), InMemoryStateStore(SourceRecord()))
+
+    /** The phone has no room left: the source can't be written. */
+    private var full = false
+    private val file = InMemoryStateStore(SourceRecord())
+    private val store =
+        SourceStore(
+            object : StateStore<SourceRecord> by file {
+                override suspend fun update(transform: (SourceRecord) -> SourceRecord) {
+                    if (full) throw java.io.IOException("disk full")
+                    file.update(transform)
+                }
+            },
+            InMemoryStateStore(SourceRecord()),
+        )
     private val readings = InMemoryReadingsRepository()
     private val events = mutableListOf<String>()
     private val sources =
-        AppSources(store, store.data.map { it.spec }, readings, InMemoryTreatmentsRepository(), setFence = { readings.fence = it })
+        AppSources(
+            store,
+            store.data.map { it.spec },
+            readings,
+            InMemoryTreatmentsRepository(),
+            leaving = { step("before the history") },
+            left = { step("after the history") },
+            setFence = {
+                step("fence")
+                readings.fence = it
+            },
+        )
     private val follow = MutableStateFlow<FollowState>(FollowState.NotFollowing)
     private var listening = 0
 
-    /** What happens at the start of the change. */
-    private var atReset = {}
+    /** Android ends the app at this step (once). */
+    private var cutAt: String? = null
+
+    private fun step(name: String) {
+        if (name != cutAt) return
+        cutAt = null
+        throw Cut()
+    }
+
+    private class Cut : Exception()
 
     private fun asked() =
         AskedFollow(
@@ -59,34 +92,46 @@ class AskedFollowTest {
                 }
             },
             taken = { tell ->
+                step("taken")
                 events += "taken:$tell"
                 follow.value = (follow.value as FollowState.Following).copy(beside = null)
             },
-            resetAlerts = {
-                events += "alerts"
-                atReset()
+            resetMonitoring = {
+                step("monitoring")
+                events += "monitoring"
             },
-            resetMonitoring = { events += "monitoring" },
             startMonitoring = { events += "start" },
             joined = { events += "joined" },
         )
 
+    /** The request as it stands; [same] = said to be the person shown here when it was asked ([shown]). */
     private fun state(
         status: FollowStatus,
         person: Person = Person.Theirs,
-        another: Boolean = true,
-    ) = FollowState.Following(status, Profile("Ana", null), "0420", false, null, emptyMap(), beside = AskedBeside(person.id, another))
+        same: Boolean = false,
+    ) = FollowState.Following(
+        status,
+        Profile("Ana", null),
+        "0420",
+        false,
+        null,
+        emptyMap(),
+        beside = AskedBeside(person.id, shown, same),
+    )
+
+    private var shown = ""
 
     private suspend fun kept() = readings.range(Instant.EPOCH, t0.plusSeconds(3_600)).map { it.mgdl }
 
     private suspend fun TestScope.reading(spec: SourceSpec) {
         sources.set(spec)
+        shown = sources.shown()
         readings.upsert(listOf(Reading(t0, 111, null, SourceId.LibreLinkUp)))
         backgroundScope.launch { asked().run() }
         runCurrent()
     }
 
-    private val change = listOf("alerts", "monitoring", "joined", "taken:true", "start")
+    private val change = listOf("monitoring", "joined", "taken:true", "start")
 
     @Test fun `no answer - the source goes on and the answer is listened for`() =
         runTest {
@@ -122,7 +167,7 @@ class AskedFollowTest {
     @Test fun `allowed by your own other phone - the history stays, fenced`() =
         runTest {
             reading(SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
-            follow.value = state(FollowStatus.Active, Person.Yours, another = false)
+            follow.value = state(FollowStatus.Active, Person.Yours, same = true)
             runCurrent()
             assertEquals(SourceSpec(Person.Yours, SourceKind.Sukrara), sources.stored.first())
             assertEquals(listOf(111), kept())
@@ -132,11 +177,12 @@ class AskedFollowTest {
     @Test fun `someone else after someone else - the history goes only when it isn't the same one`() =
         runTest {
             reading(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp))
-            follow.value = state(FollowStatus.Active, another = false)
+            follow.value = state(FollowStatus.Active, same = true)
             runCurrent()
             assertEquals(listOf(111), kept())
 
             sources.set(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp))
+            shown = sources.shown()
             follow.value = state(FollowStatus.Active)
             runCurrent()
             assertTrue(kept().isEmpty())
@@ -166,10 +212,70 @@ class AskedFollowTest {
     @Test fun `a restart after the source was stored finishes the change before anything of theirs is read`() =
         runTest {
             // cut between the source's write and the history's delete: the request still says it isn't taken
+            cutAt = "before the history"
             follow.value = state(FollowStatus.Active)
-            reading(SourceSpec.TheirSukrara)
+            sources.set(SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
+            readings.upsert(listOf(Reading(t0, 111, null, SourceId.LibreLinkUp)))
+            assertTrue(runCatching { sources.follow(follow.value.let { (it as FollowState.Following).beside!! }) }.exceptionOrNull() is Cut)
+            assertEquals(listOf(111), kept())
+            backgroundScope.launch { asked().run() }
+            runCurrent()
             assertTrue(kept().isEmpty())
             assertEquals(change, events)
+        }
+
+    /** The app may end at any step: the old source or the link runs, never none, and the next start ends the change the same way. */
+    @Test fun `cut anywhere - one source is there, and the next start makes the same change`() =
+        runTest {
+            val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            for (same in listOf(false, true)) {
+                val person = if (same) Person.Yours else Person.Theirs
+                val steps = if (same) listOf("fence") else listOf("before the history", "fence", "after the history")
+                for (cut in steps + "monitoring" + "taken") {
+                    val at = "same=$same, cut at $cut"
+                    sources.set(llu)
+                    readings.deleteAll()
+                    readings.upsert(listOf(Reading(t0, 111, null, SourceId.LibreLinkUp)))
+                    readings.fence = null
+                    shown = sources.shown()
+                    follow.value = state(FollowStatus.Active, person, same)
+                    cutAt = cut
+                    val first = backgroundScope.launch { runCatching { asked().run() } }
+                    runCurrent()
+                    assertEquals(at, null, cutAt)
+                    val there = sources.stored.first()
+                    assertTrue("$at: $there", there == llu || there == SourceSpec(person, SourceKind.Sukrara))
+                    first.cancel()
+                    // the next start (AppGraph.ready, then the request)
+                    events.clear()
+                    sources.finish()
+                    if (there != llu && !same) assertTrue("$at: the history went before anything reads", kept().isEmpty())
+                    val again = backgroundScope.launch { asked().run() }
+                    runCurrent()
+                    assertEquals(at, SourceSpec(person, SourceKind.Sukrara), sources.stored.first())
+                    assertEquals(at, if (same) listOf(111) else emptyList(), kept())
+                    assertEquals(at, if (same) t0 else null, readings.fence)
+                    assertEquals(at, 1, events.count { it == "taken:true" })
+                    assertEquals(at, null, store.data.first().leaving)
+                    again.cancel()
+                    runCurrent()
+                }
+            }
+        }
+
+    /** Removed right after they allowed it, before the change was finished: still nothing of the person before under their name. */
+    @Test fun `cut, then removed - the link is the source and the other history is gone`() =
+        runTest {
+            sources.set(SourceSpec(Person.Yours, SourceKind.LibreLinkUp))
+            readings.upsert(listOf(Reading(t0, 111, null, SourceId.LibreLinkUp)))
+            shown = sources.shown()
+            cutAt = "before the history"
+            runCatching { sources.follow(AskedBeside("theirs", shown, same = false)) }
+            follow.value = state(FollowStatus.Revoked)
+            backgroundScope.launch { asked().run() }
+            runCurrent()
+            assertEquals(listOf("taken:false"), events)
+            assertTrue(kept().isEmpty())
         }
 
     @Test fun `the link made the source by the person waits beside nothing`() =
@@ -194,11 +300,12 @@ class AskedFollowTest {
             reading(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp))
             for ((name, change) in changes) {
                 sources.set(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp))
-                follow.value = state(FollowStatus.Requested, another = false)
+                shown = sources.shown()
+                follow.value = state(FollowStatus.Requested, same = true)
                 runCurrent()
                 change()
                 readings.upsert(listOf(Reading(t0.plusSeconds(300), 222, null, SourceId.LibreLinkUp)))
-                follow.value = state(FollowStatus.Active, another = false)
+                follow.value = state(FollowStatus.Active, same = true)
                 runCurrent()
                 assertEquals(SourceSpec.TheirSukrara, sources.stored.first())
                 assertTrue("$name: ${kept()}", kept().isEmpty())
@@ -219,15 +326,23 @@ class AskedFollowTest {
             assertEquals(change, events)
         }
 
-    @Test fun `gone while the change was about to be made - the source stays`() =
+    @Test fun `the change can't be stored - the source goes on with its alerts, and it is tried again`() =
         runTest {
             val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
-            atReset = { follow.value = FollowState.NotFollowing }
-            reading(llu)
+            sources.set(llu)
+            shown = sources.shown()
+            readings.upsert(listOf(Reading(t0, 111, null, SourceId.LibreLinkUp)))
+            full = true
             follow.value = state(FollowStatus.Active)
+            backgroundScope.launch { runCatching { asked().run() } }
             runCurrent()
             assertEquals(llu, sources.stored.first())
             assertEquals(listOf(111), kept())
+            assertTrue("no alert of it was reset: $events", events.isEmpty())
+            full = false
+            backgroundScope.launch { asked().run() }
+            runCurrent()
+            assertEquals(change, events)
         }
 
     @Test fun `their code came nearby - it is this person who is waited for`() {

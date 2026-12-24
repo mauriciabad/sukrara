@@ -42,7 +42,8 @@ interface FollowerSharing {
 
     /**
      * *Cancel request* on a follow asked for beside the source in use (the wearer is told), or closing one that ended: it goes,
-     * the source and its history stay as they are. False when the key store refused.
+     * the source and its history stay as they are. False when the key store refused, or they allowed it: the source is being
+     * changed by then.
      */
     suspend fun cancelRequest(): Boolean = false
 
@@ -114,7 +115,10 @@ val FollowState.asked: AskedFollowState?
         val f = (this as? FollowState.Following)?.takeIf { it.beside != null } ?: return null
         val answer =
             when (f.status) {
-                FollowStatus.New, FollowStatus.Requested -> Link.Answer.None
+                FollowStatus.New, FollowStatus.Requested -> {
+                    if (f.pairing?.let { it.code != null && !it.confirmed } == true) Link.Answer.Compare else Link.Answer.None
+                }
+
                 FollowStatus.Active -> Link.Answer.Allowed
                 FollowStatus.InviteUsed -> Link.Answer.InviteUsed
                 FollowStatus.Expired -> Link.Answer.Expired

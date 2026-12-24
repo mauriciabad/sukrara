@@ -1333,6 +1333,10 @@
     <string name="st_source_untold">%1$s aún no sabe que has dejado de seguirle. Sukrara se lo dirá en cuanto este móvil tenga internet.</string>
     <string name="st_source_untold_unnamed">La persona a la que seguías aún no sabe que lo has dejado. Sukrara se lo dirá en cuanto este móvil tenga internet.</string>
     <string name="st_source_asked">Esperando a que %1$s te dé acceso. Hasta entonces, tu fuente sigue siendo «%2$s», con sus alertas.</string>
+    <string name="st_source_asked_compare">Compara el código con %1$s. Hasta entonces, tu fuente sigue siendo «%2$s», con sus alertas.</string>
+    <string name="st_source_asked_deletes">El historial de aquí se borra cuando te dé acceso.</string>
+    <string name="st_source_asked_allowed">%1$s te ha dado acceso. La fuente está cambiando.</string>
+    <string name="st_source_asked_code">Comparar código</string>
     <string name="st_source_asked_declined">%1$s no te ha dado acceso. Tu fuente sigue siendo «%2$s».</string>
     <string name="st_source_asked_used">Otro dispositivo usó antes la invitación de %1$s. Tu fuente sigue siendo «%2$s».</string>
     <string name="st_source_asked_expired">La invitación de %1$s caducó sin respuesta. Tu fuente sigue siendo «%2$s».</string>
@@ -1340,7 +1344,7 @@
     <string name="st_source_asked_cancel">Cancelar la solicitud</string>
     <string name="st_source_asked_see">Ver solicitud</string>
     <string name="st_source_asked_close">Ahora no</string>
-    <string name="st_source_asked_again">Unirme con un enlace nuevo</string>
+    <string name="st_source_asked_again">Seguir con un enlace nuevo</string>
     <string name="st_sensor_pump">Tu bomba lee este sensor. Inicia uno nuevo con tu bomba y MiniMed Mobile.</string>
     <string name="st_sensor_status_warming_pump">Calentándose · MiniMed Mobile dice cuándo está listo</string>
     <string name="st_pump_title">Bomba de insulina</string>

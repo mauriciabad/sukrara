@@ -14,9 +14,12 @@ import app.mauri.sukrara.feature.sharing.HistoryLoss
 import app.mauri.sukrara.feature.sharing.SourcePort
 import app.mauri.sukrara.feature.sharing.setup.AlertSettingsAccess
 import app.mauri.sukrara.monitor.alerts.AlertStateStore
+import app.mauri.sukrara.share.follower.AskedBeside
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 
 /**
@@ -66,13 +69,17 @@ class AppSources(
 
     override suspend fun held(): HistoryLoss? = HistoryLoss.of(readings.span(), treatments.span())
 
-    override suspend fun leavePerson(next: SourceKind?) {
-        // connected before it replaces the source: the new person's already. Any other source's sign-in is checked on its own
-        // step
-        val except = next.takeIf { it?.connectsFirst == true }
-        store.update { it.forAnotherPerson(except) }
-        delete(except)
-    }
+    /** One change at a time: a follow that is allowed makes its own, whatever is on the screen. */
+    private val changing = Mutex()
+
+    override suspend fun leavePerson(next: SourceKind?) =
+        changing.withLock {
+            // connected before it replaces the source: the new person's already. Any other source's sign-in is checked on its own
+            // step
+            val except = next.takeIf { it?.connectsFirst == true }
+            store.update { it.forAnotherPerson(except).copy(leaving = except?.id.orEmpty()) }
+            delete(except)
+        }
 
     private suspend fun delete(except: SourceKind? = null) {
         leaving(except)
@@ -80,22 +87,59 @@ class AppSources(
         treatments.deleteAll()
         setFence(null)
         left()
+        store.update { it.copy(leaving = null) }
+    }
+
+    override suspend fun finish() = changing.withLock { finishChange() }
+
+    private suspend fun finishChange() {
+        val except = store.data.first().leaving ?: return
+        delete(SourceKind.of(except))
     }
 
     override suspend fun set(
         spec: SourceSpec,
         same: Boolean,
+    ) = changing.withLock {
+        val person = personBefore()
+        change(spec, same, another = person != null && person != spec.person)
+    }
+
+    override suspend fun shown(): String {
+        store.update { it.named() }
+        return store.data.first().shown
+    }
+
+    override suspend fun follow(asked: AskedBeside) =
+        changing.withLock {
+            val now = store.data.first()
+            val spec = SourceSpec(Person.of(asked.person) ?: Person.Theirs, SourceKind.Sukrara)
+            if (now.spec?.stream == true) {
+                // the source is the link already: Android cut the change after that, or the person picked it meanwhile
+                finishChange()
+            } else {
+                val same = asked.keeps(now.shown) && personBefore() == spec.person
+                change(spec, same, another = !same)
+            }
+        }
+
+    /**
+     * THE change of source: one write says the new source and, with [another] person's glucose, that the history here still has to
+     * go. Before it the old source is what this phone reads, after it the new one, wherever it is cut.
+     */
+    private suspend fun change(
+        spec: SourceSpec,
+        same: Boolean,
+        another: Boolean,
     ) {
         val before = running.first()
-        val person = personBefore()
-        val another = person != null && person != spec.person
         val was = store.data.first()
-        store.update { r -> r.with(spec, same).let { if (another) it.forAnotherPerson() else it } }
+        // before the write: a cut in between leaves the old source with a fence behind it, which changes nothing it reads
+        if (!another && before != null && before.kind != spec.kind) setFence(readings.latest().first()?.t)
+        store.update { r -> r.with(spec, same).let { if (another) it.forAnotherPerson().copy(leaving = "") else it } }
         if (another) {
             delete()
             anotherPerson(was, spec)
-        } else if (before != null && before.kind != spec.kind) {
-            setFence(readings.latest().first()?.t)
         }
     }
 }

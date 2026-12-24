@@ -52,8 +52,26 @@ object Link {
             Linked.Ended -> Behind.Leave
         }
 
-    /** How a request to follow stands (link.json `asked.answer`); [Cancelled]: the person, or different codes nearby. */
-    enum class Answer { None, Allowed, Declined, InviteUsed, Expired, Cancelled }
+    /**
+     * How a request to follow stands (link.json `asked.answer`). [Compare]: *Pair nearby* showed its code, and it is this
+     * person's turn to compare it, whatever the other one said; [Cancelled]: the person, or different codes nearby.
+     */
+    enum class Answer {
+        None,
+        Compare,
+        Allowed,
+        Declined,
+        InviteUsed,
+        Expired,
+        Cancelled,
+        ;
+
+        /** Nothing is decided yet: it can be cancelled. */
+        val open: Boolean get() = this == None || this == Compare
+
+        /** An answer can still come: also after the invite's end, one given in time and heard late. */
+        val heard: Boolean get() = open || this == Expired
+    }
 
     /** What a request to follow does to this phone (link.json `asked`): [linkIsSource], and what shows of the [request]. */
     data class Asked(
@@ -61,8 +79,11 @@ object Link {
         val request: Request,
     )
 
-    /** [Waits]: shown, with a way to cancel it; [Told]: why it ended, until closed or asked again; [Gone]: nothing. */
-    enum class Request { Waits, Told, Gone }
+    /**
+     * [Waits]: shown, with a way to cancel it; [Compares]: that, and that it waits for this person; [Told]: why it ended, until
+     * closed or asked again; [Gone]: nothing.
+     */
+    enum class Request { Waits, Compares, Told, Gone }
 
     /**
      * A follow asked for while a source is set up to read here ([reads]) leaves it as it is, readings, alerts and history,
@@ -77,6 +98,7 @@ object Link {
             request =
                 when (answer) {
                     Answer.None -> Request.Waits
+                    Answer.Compare -> Request.Compares
                     Answer.Allowed, Answer.Cancelled -> Request.Gone
                     Answer.Declined, Answer.InviteUsed, Answer.Expired -> Request.Told
                 },

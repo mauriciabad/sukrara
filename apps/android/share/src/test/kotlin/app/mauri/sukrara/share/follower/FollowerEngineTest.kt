@@ -290,7 +290,7 @@ class FollowerEngineTest {
     /** Asks beside a source and connects for the answer; the request sent. */
     private fun TestScope.askedBeside(e: FollowerEngine): SignedEvent {
         val invite = lookedUp(e)
-        backgroundScope.launch { e.join(invite, null, AskedBeside("theirs", another = true)) }
+        backgroundScope.launch { e.join(invite, null, asked) }
         runCurrent()
         attach(e)
         return relay.published.single { it.kind == Wire.KIND_WRAP }
@@ -298,13 +298,15 @@ class FollowerEngineTest {
 
     private fun following(e: FollowerEngine) = e.state.value as FollowState.Following
 
+    private val asked = AskedBeside("theirs", "person-1", same = false)
+
     @Test fun aRequestBesideASourceTouchesNothingOfItAndHearsOnlyTheAnswer() =
         runTest {
             ownHistory()
             val e = engine()
             val request = askedBeside(e)
             ownHistoryStays("asked")
-            assertEquals(AskedBeside("theirs", another = true), following(e).beside)
+            assertEquals(asked, following(e).beside)
 
             val (wearer, published) = approve(request)
             deliverAll(published)
@@ -325,7 +327,7 @@ class FollowerEngineTest {
             val again = engine()
             again.load()
             runCurrent()
-            assertEquals(FollowStatus.Active to AskedBeside("theirs", another = true), following(again).let { it.status to it.beside })
+            assertEquals(FollowStatus.Active to asked, following(again).let { it.status to it.beside })
 
             backgroundScope.launch { e.taken(tell = true) }
             runCurrent()
@@ -345,7 +347,7 @@ class FollowerEngineTest {
             val again = engine()
             again.load()
             runCurrent()
-            assertEquals(FollowStatus.Requested to AskedBeside("theirs", another = true), following(again).let { it.status to it.beside })
+            assertEquals(FollowStatus.Requested to asked, following(again).let { it.status to it.beside })
 
             val handled = HandleInbox(ctx)(created.step.state, request, NOW)
             val declined =
@@ -601,6 +603,11 @@ class FollowerEngineTest {
             clock.instant = Instant.ofEpochSecond(created.expiry + 3600)
             val again = engine()
             attach(again)
+            // once the relays were read to their end: the answer may wait there
+            assertEquals(FollowStatus.Requested, following(again).status)
+            relay.endOfStored(FollowerEngine.INBOX)
+            advanceTimeBy(FollowerEngine.INBOX_MORE_MS + 2_000)
+            runCurrent()
             assertEquals(FollowStatus.Expired, (again.state.value as FollowState.Following).status)
             assertEquals(listOf(FollowerNotice.Expired), notices)
             // the request isn't sent again
@@ -620,9 +627,70 @@ class FollowerEngineTest {
             attach(again)
             assertTrue("not called unanswered before the relays were read: $notices", notices.isEmpty())
             deliverAll(published)
+            relay.endOfStored(FollowerEngine.INBOX)
+            advanceTimeBy(FollowerEngine.INBOX_WAIT_MS + 5_000)
             runCurrent()
             assertEquals(FollowStatus.Active, following(again).status)
             assertTrue(notices.isEmpty())
+        }
+
+    /** #392: the wearer's phone was the one offline: it allowed in time and its key came after the end of the invite. */
+    @Test fun aKeyThatComesAfterTheRequestEndedIsStillTaken() =
+        runTest {
+            val request = askedBeside(engine())
+            val (_, published) = approve(request)
+            clock.instant = Instant.ofEpochSecond(created.expiry + 3600)
+            val again = engine()
+            attach(again)
+            // no relay answers at all: it ends after its wait all the same
+            advanceTimeBy(FollowerEngine.INBOX_WAIT_MS + 5_000)
+            runCurrent()
+            assertEquals(FollowStatus.Expired to listOf(FollowerNotice.Expired), following(again).status to notices)
+            deliverAll(published)
+            runCurrent()
+            assertEquals(FollowStatus.Active, following(again).status)
+        }
+
+    /** #392: *Cancel request* ends one that waits; once it is allowed the source is being changed, and it does nothing. */
+    @Test fun aRequestIsCancelledOrAllowedNeverBoth() =
+        runTest {
+            ownHistory()
+            val e = engine()
+            val (_, published) = approve(askedBeside(e))
+            var done: Boolean? = null
+            deliverAll(published)
+            backgroundScope.launch { done = e.cancelRequest() }
+            runCurrent()
+            assertEquals(false, done)
+            assertEquals(FollowStatus.Active to asked, following(e).let { it.status to it.beside })
+
+            lookupFirst = true
+            val other = engine(secureStore = InMemorySecureStore())
+            val invite = lookedUp(other)
+            backgroundScope.launch { other.join(invite, null, asked) }
+            runCurrent()
+            backgroundScope.launch { done = other.cancelRequest() }
+            runCurrent()
+            assertEquals(true, done)
+            assertEquals(FollowState.NotFollowing, other.state.value)
+            ownHistoryStays("cancelled")
+        }
+
+    /** #392: nothing reads here, so the link is the source at once: Sukrara on your other phone keeps your history, as it says. */
+    @Test fun yourOtherPhoneKeepsYourHistoryAndSomeoneElsesDoesNot() =
+        runTest {
+            ownHistory()
+            val e = engine(secureStore = InMemorySecureStore())
+            val invite = lookedUp(e)
+            backgroundScope.launch { e.join(invite, null, keepHistory = true) }
+            runCurrent()
+            ownHistoryStays("yours")
+            backgroundScope.launch { e.unfollow(keepHistory = true) }
+            runCurrent()
+            backgroundScope.launch { e.join(invite, null) }
+            runCurrent()
+            assertTrue(readings.all.isEmpty())
+            assertNull(treatments.get(entryId))
         }
 
     /** #392: the same dose is on both phones under two ids (a pen read on both, typed on both): it counts once. */

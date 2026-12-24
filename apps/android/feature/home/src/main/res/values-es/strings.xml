@@ -358,6 +358,8 @@
     <string name="banner_libre_app_stopped_text">LibreLinkUp no recibió glucosa después de que Sukrara iniciara sesión en LibreView. En la app Libre, cierra sesión y vuelve a iniciarla.</string>
     <string name="banner_asked_waiting">Esperando a que %1$s te dé acceso</string>
     <string name="banner_asked_waiting_unnamed">Esperando a que te den acceso</string>
+    <string name="banner_asked_compare">Compara el código con %1$s</string>
+    <string name="banner_asked_compare_unnamed">Compara el código de los dos móviles</string>
     <string name="banner_asked_waiting_text">Tu fuente y sus alertas siguen hasta entonces.</string>
     <string name="banner_asked_declined">%1$s no te ha dado acceso</string>
     <string name="banner_asked_declined_unnamed">No te han dado acceso</string>

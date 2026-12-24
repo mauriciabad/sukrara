@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.designsystem.avatar.AvatarImage
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
@@ -72,6 +71,8 @@ internal fun ColumnScope.JoinStep(
     actions: SetupActions,
 ) {
     val follow = u.follow
+    // *Follow* on another person's invite than the one the answer was about: asked again first
+    SourceQuestions(u, actions)
     StepHeader(stringResource(R.string.sh_join_title), stringResource(R.string.sh_join_body), Service.Sukrara)
     if (follow is FollowState.Following && follow.status in WAITING) {
         val name = follow.wearer?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.sh_join_someone)
@@ -81,7 +82,11 @@ internal fun ColumnScope.JoinStep(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AvatarImage(follow.wearer?.avatar, name, size = 48.dp)
                 Text(
-                    stringResource(R.string.sh_join_waiting, name),
+                    // whose turn it is: theirs, or this person's once the code shows here
+                    stringResource(
+                        if (pairing.code != null && !pairing.confirmed) R.string.sh_join_compare else R.string.sh_join_waiting,
+                        name,
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(start = 12.dp),
                 )
@@ -214,7 +219,7 @@ private fun cancelRequest(
     u: SetupUi,
     actions: SetupActions,
 ): List<Pair<String, () -> Unit>> =
-    if (u.follow.asked?.answer == Link.Answer.None) {
+    if (u.follow.asked?.answer?.open == true) {
         listOf(stringResource(R.string.sh_join_cancel_request) to actions.cancelRequest)
     } else {
         emptyList()

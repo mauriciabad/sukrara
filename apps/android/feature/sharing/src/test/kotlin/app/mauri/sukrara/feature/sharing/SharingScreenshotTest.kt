@@ -275,7 +275,7 @@ class SharingScreenshotTest {
                 index = 0,
                 count = 0,
                 single = true,
-                follow = (u.follow as FollowState.Following).copy(beside = AskedBeside(Person.Theirs.id, another = true)),
+                follow = (u.follow as FollowState.Following).copy(beside = AskedBeside(Person.Theirs.id, "person-1", same = false)),
             )
         }
 

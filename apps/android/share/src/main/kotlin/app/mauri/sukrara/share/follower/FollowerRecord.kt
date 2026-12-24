@@ -81,9 +81,14 @@ data class FollowerRecord(
 /**
  * A follow asked for beside the source in use (contracts/sources/link.json `asked`, #392): nothing changes on this phone until
  * the wearer allows it. Then the app makes the link the source ([FollowerEngine.taken]): [person] = whose glucose it brings (the
- * app's own id), [another] = not the person shown until then, whose history goes at that moment.
+ * app's own id). The history here stays only if it is that person's: [same] = said so, of the one [shown] here then (the app's
+ * id, new whenever whose glucose changes). The answer is of those two people alone, so with another wearer's invite, or once
+ * someone else shows here, it says nothing any more.
  */
-data class AskedBeside(val person: String, val another: Boolean)
+data class AskedBeside(val person: String, val shown: String, val same: Boolean) {
+    /** Whether the history of the person [now] shown here is the wearer's too, as far as the person said. */
+    fun keeps(now: String): Boolean = same && shown.isNotEmpty() && shown == now
+}
 
 /** The wearer's source status as heard: what it said and when (its `created_at`, unix s). */
 data class HeardStatus(val status: StatusPayload, val at: Long)
@@ -228,7 +233,8 @@ internal object FollowerCodec {
                 r.beside?.let {
                     buildJsonObject {
                         put("person", it.person)
-                        put("another", it.another)
+                        put("shown", it.shown)
+                        put("same", it.same)
                     }
                 } ?: JsonNull,
             )
@@ -322,7 +328,7 @@ internal object FollowerCodec {
                 pump = pump,
                 beside =
                     (o["beside"] as? JsonObject)?.let { b ->
-                        AskedBeside(b.str("person")!!, b["another"]?.jsonPrimitive?.booleanOrNull ?: true)
+                        AskedBeside(b.str("person")!!, b.str("shown").orEmpty(), b["same"]?.jsonPrimitive?.booleanOrNull ?: false)
                     },
             )
         }.getOrNull()

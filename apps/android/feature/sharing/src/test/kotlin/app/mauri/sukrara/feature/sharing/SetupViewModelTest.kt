@@ -583,7 +583,7 @@ class SetupViewModelTest {
             val waiting = vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }!!
             assertEquals(SetupStep.Join, waiting.step)
             // the history went with the question's answer before; now both wait for theirs
-            assertEquals(AskedBeside("theirs", another = true), (waiting.follow as FollowState.Following).beside)
+            assertEquals(AskedBeside("theirs", "person-1", same = false), (waiting.follow as FollowState.Following).beside)
             assertEquals(SourceSpec(Person.Yours, SourceKind.LibreLinkUp), roles.role.value)
             assertTrue("nothing stored, reset or deleted: $events", events.isEmpty())
             vm.completeJoin()
@@ -610,7 +610,7 @@ class SetupViewModelTest {
             vm.ui.first { it?.join is JoinUi.Confirm }
             vm.join("")
             // your own second phone: the same person, the history stays
-            assertEquals(AskedBeside("yours", another = false), (follower.state.value as FollowState.Following).beside)
+            assertEquals(AskedBeside("yours", "person-1", same = true), (follower.state.value as FollowState.Following).beside)
             vm.cancelRequest()
             vm.ui.first { it?.follow == FollowState.NotFollowing }
             assertEquals(listOf("cancel"), events)
@@ -637,12 +637,52 @@ class SetupViewModelTest {
             follow(BEN)
             testScheduler.advanceUntilIdle()
             assertNull("asked again first", joinedAs)
+            assertTrue(
+                vm.ui
+                    .first { it?.sourceChange != null }!!
+                    .sourceChange!!
+                    .waits,
+            )
+            vm.cancelSource()
             vm.cancelInvite()
             // Ana's own new link: said already
             follow(LINK)
             vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }
-            assertEquals(false, (follower.state.value as FollowState.Following).beside!!.another)
+            assertTrue(sent().same)
+
+            // Ben's again, and it is someone else: it goes on by itself once that is said, and his is no answer for the next
+            follower.state.value = expired()
+            follow(BEN)
+            vm.ui.first { it?.sourceChange != null }
+            vm.anotherSomeone()
+            vm.chooseSource(SourceSpec.TheirSukrara)
+            vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }
+            assertFalse(sent().same)
         }
+
+    /** #392: *Same person* was said while Ana showed here; someone else shows by now, so it says nothing of them. */
+    @Test
+    fun `a new link of the same person is asked about again once another person shows here`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)
+            roles.held = HistoryLoss(4 * 1440, 12, Instant.parse("2026-10-03T08:00:00Z"), Instant.parse("2026-11-10T07:00:00Z"))
+            follower.state.value = expired()
+            roles.shownNow = "person-2"
+            val vm = vm(startAt = SetupStep.Join)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Join }
+            vm.lookUp(LINK)
+            vm.ui.first { it?.join is JoinUi.Confirm }
+            vm.join("Bea")
+            vm.ui.first { it?.sourceChange != null }
+            assertNull(joinedAs)
+            vm.chooseSource(SourceSpec.TheirSukrara)
+            vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }
+            assertEquals(AskedBeside("theirs", "person-2", same = true), sent())
+        }
+
+    /** The request sent last. */
+    private fun sent() = (follower.state.value as FollowState.Following).beside!!
 
     /** #392: looking at a waiting request from the picker, then asking again there, forgot *Same person*: the history went. */
     @Test
@@ -660,7 +700,7 @@ class SetupViewModelTest {
             vm.ui.first { it?.join is JoinUi.Confirm }
             vm.join("Bea")
             vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }
-            assertEquals(false, (follower.state.value as FollowState.Following).beside!!.another)
+            assertTrue(sent().same)
         }
 
     private fun expired() =
@@ -671,7 +711,8 @@ class SetupViewModelTest {
             false,
             null,
             emptyMap(),
-            beside = AskedBeside("theirs", another = false),
+            beside = AskedBeside("theirs", "person-1", same = true),
+            identity = INVITE.identity.hex,
         )
 
     @Test

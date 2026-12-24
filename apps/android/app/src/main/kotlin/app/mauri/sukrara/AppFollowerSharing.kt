@@ -32,6 +32,8 @@ class AppFollowerSharing(
      */
     private val resetMonitoring: suspend (fence: Boolean) -> Unit,
     private val startMonitoring: suspend () -> Unit,
+    /** Sukrara on your other phone is the source: your history here stays with the join, as the question before it says. */
+    private val yours: suspend () -> Boolean = { false },
 ) : FollowerSharing {
     override val state: StateFlow<FollowState> = engine.state
 
@@ -50,9 +52,9 @@ class AppFollowerSharing(
         invite: Invite,
         me: Profile?,
         beside: AskedBeside?,
-    ): JoinResult = started(engine.join(invite, me, beside), beside)
+    ): JoinResult = started(engine.join(invite, me, beside, keepHistory = yours()), beside)
 
-    override suspend fun cancelRequest(): Boolean = engine.state.value.asked != null && engine.unfollow(keepHistory = true)
+    override suspend fun cancelRequest(): Boolean = engine.cancelRequest()
 
     override fun findNearby(): Flow<NearbySearch> = engine.findNearby()
 
@@ -60,7 +62,7 @@ class AppFollowerSharing(
         offer: NearbyOffer,
         me: Profile?,
         beside: AskedBeside?,
-    ): JoinResult = started(engine.joinNearby(offer, me, beside), beside)
+    ): JoinResult = started(engine.joinNearby(offer, me, beside, keepHistory = yours()), beside)
 
     /** Beside a source that is read here nothing of its monitoring changes: [AskedFollow] sends the request and hears the answer. */
     private suspend fun started(

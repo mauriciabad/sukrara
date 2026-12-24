@@ -80,10 +80,14 @@ data class SourcePageState(
     val removed: PumpSystem? = null,
 )
 
-/** Whom this phone asked to follow ([name], "" = unknown) and how it stands ([answer]). */
+/**
+ * Whom this phone asked to follow ([name], "" = unknown) and how it stands ([answer]); [deletes] = the history here is someone
+ * else's, so it goes when they allow it.
+ */
 data class AskedToFollow(
     val name: String,
     val answer: Link.Answer,
+    val deletes: Boolean = false,
 )
 
 /**
@@ -617,25 +621,40 @@ private fun AskedStrip(
 ) {
     val name = asked.name.ifEmpty { stringResource(R.string.st_source_asked_someone) }
     val source = spec?.let { stringResource(it.titleRes()) }.orEmpty()
-    val waits = asked.answer == Link.Answer.None || asked.answer == Link.Answer.Allowed
-    StateStrip(
-        if (waits) DsR.drawable.ds_ic_schedule else DsR.drawable.ds_ic_info,
+    val open = asked.answer.open
+    val said =
         when (asked.answer) {
             Link.Answer.Declined -> stringResource(R.string.st_source_asked_declined, name, source)
             Link.Answer.InviteUsed -> stringResource(R.string.st_source_asked_used, name, source)
             Link.Answer.Expired -> stringResource(R.string.st_source_asked_expired, name, source)
-            Link.Answer.None, Link.Answer.Allowed, Link.Answer.Cancelled -> stringResource(R.string.st_source_asked, name, source)
-        },
-        if (waits) {
-            listOf(
-                stringResource(R.string.st_source_asked_cancel) to actions.cancelRequest,
-                stringResource(R.string.st_source_asked_see) to actions.openRequest,
-            )
-        } else {
-            listOf(
-                stringResource(R.string.st_source_asked_close) to actions.cancelRequest,
-                stringResource(R.string.st_source_asked_again) to actions.openRequest,
-            )
+            Link.Answer.Allowed -> stringResource(R.string.st_source_asked_allowed, name)
+            Link.Answer.Compare -> stringResource(R.string.st_source_asked_compare, name, source)
+            Link.Answer.None, Link.Answer.Cancelled -> stringResource(R.string.st_source_asked, name, source)
+        }
+    StateStrip(
+        if (open) DsR.drawable.ds_ic_schedule else DsR.drawable.ds_ic_info,
+        if (open && asked.deletes) said + " " + stringResource(R.string.st_source_asked_deletes) else said,
+        when {
+            // the invite works once: seeing it first, cancelling it second
+            open -> {
+                val see = if (asked.answer == Link.Answer.Compare) R.string.st_source_asked_code else R.string.st_source_asked_see
+                listOf(
+                    stringResource(see) to actions.openRequest,
+                    stringResource(R.string.st_source_asked_cancel) to actions.cancelRequest,
+                )
+            }
+
+            // the source changes by itself in a moment: no way back from here, *Stop following* is on the page that comes
+            asked.answer == Link.Answer.Allowed -> {
+                listOf(stringResource(R.string.st_source_asked_see) to actions.openRequest)
+            }
+
+            else -> {
+                listOf(
+                    stringResource(R.string.st_source_asked_again) to actions.openRequest,
+                    stringResource(R.string.st_source_asked_close) to actions.cancelRequest,
+                )
+            }
         },
     )
 }
