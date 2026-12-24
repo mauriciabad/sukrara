@@ -401,8 +401,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] An alarm over the lock screen (#368), Android 16 and 17, with a PIN (`adb shell locksettings set-pin 1234`), screen
       off, `SYNTHETIC --ei cycle 135` (*Very low*; `ALERTS` posts a notification without an alert behind it, so the page
       closes after 5 s): the phone wakes on the alarm's page, still locked. *Treatment*: the dialog without unlocking;
-      *Cancel* is back on the page. *Mute* → a length: *Lows muted*, *Until …*, then the lock screen. *Close* and
-      back: the lock screen with the alert. *Open Sukrara*: the PIN, then the app; back from the PIN: the page. Screen off
+      *Cancel* is back on the page. *Mute* → a length: *Lows muted*, *Until …*, then the lock screen. *Close*
+      while it rings: silent at once, the vibration too, and the lock screen with the alert; it rings again 5 min later, and with a follower
+      *Very low · no response* comes there all the same. Back: the lock screen with the alert, and the sound goes on. The same with *Separate alert
+      notifications* on. *Open Sukrara*: the PIN, then the app; back from the PIN: the page. Screen off
       and on: the page. The curve back in range (`--ei cycle 0`): *The alert has ended*, then the lock screen. During a call
       (`adb emu gsm call 5551234`) and a clock alarm on the lock screen: the notification on top, the call can be answered.
       With the page up for a low, a very low (`--ei level 62`, then `45`; *Low* set to *Like an alarm*): the page turns to it
@@ -416,7 +418,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       and with a PIN that locks 5 s after the screen goes off: the page opens and stays. *Full-screen alerts* off (`appops set app.mauri.sukrara
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
       the vibration are the same in each (`logcat -b events -s notification_alert`). Turned, largest text, TalkBack (it says
-      the alert, then the card), Spanish, light and dark.
+      the alert, then the card, and of *Close* that a double tap stops the sound and leaves the alert up), Spanish, light and dark.
 - [ ] The unlock is heard (a phone or emulator with a PIN; Android 13 and 16): lock, unlock, and `logcat -d | grep 'Exported Denial'` names
       no `app.mauri.sukrara`. A *Low* that rang on the locked phone leaves the Garmin watch a few seconds after the unlock; locked again,
       only its next ring brings it back. *Add treatment* from the lock screen loses its countdown when a fingerprint unlocks the phone.
@@ -440,7 +442,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       Reminders on, alarms off, by the rules with the phone locked: it vibrates three times, a minute apart, then at its repeat, and a
       Garmin watch keeps the alert. A
       swipe, a tap, each button, a watch's *Mute* and opening the app stop the sound at once, and within the first second it never
-      starts; *Close* on the alarm's page doesn't. A slow post (`ALERTS --es kinds low --el slowMs
+      starts. So does *Close* on the alarm's page, but one closed before anything sounded rings a minute later. A slow post (`ALERTS --es kinds low --el slowMs
       3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.
       The emulator under heavy load: each alert sounds once, to its end, however late (`logcat -s Sukrara.alerts`: *own ring … heard*).
       An alert said to be not out yet, and *heard* a little later, is right; two *own ring* numbers *heard* for one alert aren't.

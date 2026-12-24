@@ -297,7 +297,9 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     (its channel, sound, buttons, full-screen intent) for the 10 s, while the glucose notification shows the alert
     silently and carries it on once that one goes; a Mute, a clear or a swipe of either takes it at once. What opens is the
     alarm's own page over the lock screen, never the app (#368, docs/FEATURES.md "An alarm over the lock screen"): it shows
-    and answers what is up and changes no ring; opening or closing it is no answer (§4), muting or logging on it is. While it
+    and answers what is up; opening or closing it is no answer (§4), muting or logging on it is. Its *Close* stops the sound
+    and the vibration of the alerts it can show, and nothing else (the owner, 24 December 2026, #377): each alert stays on its
+    notification and rings again at its repeat, and one that nobody had heard yet rings a minute later. While it
     is in front an alarm-level ring, its own notification on the kind's channel as ever, doesn't come down over it. **The swipe**
     answers the alert (§4) and hides it until its next ring: the glucose notification comes back at once on the silent
     channel without it (a re-post on the alert's channel would ring again). Two groups at once: the ring that is due is
@@ -804,7 +806,8 @@ within 0–30 min (0 by default); xDrip+'s experimental emergency SMS waits 60 m
 alert" labels.
 - **An answer on the wearer's phone**: tapping or swiping the alert, opening the app, any of its notification actions
   (*Mute*, *Remind less*, *Unmute*, *Treatment* when it opens the dialog), *Mute all*, or logging carbs, after the
-  very low first fired. Not an answer: a
+  very low first fired. Not an answer: *Close* on the alarm's page, which only stops the sound (§1; the followers are told
+  all the same); a
   Mute or Mute all set before it (nobody heard this alert, so it escalates all the same). The wait counts from the
   first very-low firing of the stretch (what the followers got, §2), checked on the timer.
 - **Opening the app is something a person does** (#372; wherever this document says that it answers): the icon, a tap on a

@@ -437,5 +437,7 @@
     <string name="alarm_also">Also: %1$s</string>
     <string name="alarm_mute">Mute</string>
     <string name="alarm_close">Close</string>
+    <!-- TalkBack, after Close: "Double tap to stop the sound and leave the alert up" -->
+    <string name="alarm_close_does">stop the sound and leave the alert up</string>
     <string name="alarm_open_app">Open Sukrara</string>
 </resources>

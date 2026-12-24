@@ -82,15 +82,22 @@ interface AlertPresenter {
      */
     fun answered(slot: String?) = Unit
 
+    /** The person closed an alarm's page: [slot]'s ring stops as [answered] stops it, but one that nobody has heard yet is still due. */
+    fun closed(slot: String) = Unit
+
     /** Right before a post, when Android has returned from every earlier one: what lands from now on is new ([RingProof.landed]). */
     fun landed() = Unit
 
-    /** A loud post of [group] that had been given up returned after all: it rang another way, so its sound stops. */
+    /**
+     * Android's own sound for [group] stops, and its alert shows again without one: a loud post that had been given up returned after
+     * all, and it rang another way; or the person closed the alarm's page.
+     */
     fun late(group: AlertGroup) = Unit
 
     /** Replaces the group's slot with "[side] alerts muted · until [until]" (count-down, Unmute, Change time). */
     fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long)
 
+    /** [group]'s notification goes. Its sound of Sukrara's own is stopped by [answered], before: this may run late. */
     fun clear(group: AlertGroup)
 
     /**
@@ -102,18 +109,12 @@ interface AlertPresenter {
 
     fun clearPump(kind: PumpAlertKind) = Unit
 
-    /** It was swiped away: a sound of Sukrara's own stops. */
-    fun pumpSeen(kind: PumpAlertKind) = Unit
-
     /**
      * *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10), sounding as no data does here, like an
      * [alarm] or not (null: no data is off, so without sound): [who] the followed person; [sure]: the sensor ended, false = only that no readings come past the last
      * end known; [silent]: shown again without sound.
      */
     fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) = Unit
-
-    /** It was swiped away: a sound of Sukrara's own stops. */
-    fun sensorEndedSeen() = Unit
 
     fun clearSensorEnded() = Unit
 }

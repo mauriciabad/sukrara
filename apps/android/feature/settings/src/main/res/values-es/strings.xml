@@ -84,8 +84,8 @@
     <string name="st_escalation_min">Avisarles tras</string>
     <string name="st_escalation_follow">Si no responde a una muy baja</string>
     <string name="st_escalation_follow_summary">Avisarme, también si he silenciado aquí, si nadie la responde en su móvil</string>
-    <string name="st_escalation_footer">Responder es tocar o deslizar la alerta, abrir la app, usar uno de sus botones, Silenciar todo o registrar hidratos.</string>
-    <string name="st_escalation_footer_13">Responder es tocar la alerta, abrir la app, usar uno de sus botones, Silenciar todo o registrar hidratos.</string>
+    <string name="st_escalation_footer">Responder es tocar o deslizar la alerta, abrir la app, usar uno de sus botones, Silenciar todo o registrar hidratos. Cerrar sobre la pantalla de bloqueo no lo es: solo para el sonido.</string>
+    <string name="st_escalation_footer_13">Responder es tocar la alerta, abrir la app, usar uno de sus botones, Silenciar todo o registrar hidratos. Cerrar sobre la pantalla de bloqueo no lo es: solo para el sonido.</string>
     <!-- a follower's pump alarms (contracts/alerts/SPEC.md §8) -->
     <string name="st_sensor_ended_alert_summary">Cuando sus lecturas paran tras su fin. Suena como Sin datos</string>
     <string name="st_sensor_ended_alert_quiet_summary">Cuando sus lecturas paran tras su fin. Sin sonido mientras Sin datos esté desactivado</string>
