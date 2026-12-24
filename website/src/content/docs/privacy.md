@@ -41,7 +41,8 @@ Sukrara is made by Maurici Abad (Spain) as free software
 - **What plays on your phone**, with *Glucose in the car* on (Settings › Android Auto) and only while Android Auto is connected: Sukrara sees
   which music app plays, the title, artist, album, cover and position, and its buttons. It shows them again with your glucose and passes the
   buttons you press on to that app. Android lets an app see this only with notification access; for the music, Sukrara reads no notification.
-  What plays is never stored or written to the diagnostic log. Sukrara keeps only that a car was connected once.
+  What plays is never stored or written to the diagnostic log. Sukrara keeps only that a car was connected once, and the diagnostic log says
+  when Android Auto connected and left.
 - **Your insulin pump's data**, from any source you connect: active insulin, boluses, automatic doses, modes, alarms and
   what's left in it, kept like your treatments. It goes to the people who follow you as part of sharing (below).
 - **History you import** (Share with apps › Import history): a LibreView or CareLink file you choose is read on the

@@ -44,7 +44,7 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
   qué app de música suena, el título, el artista, el álbum, la portada, la posición y sus botones. Los muestra de nuevo con tu glucosa y le
   pasa a esa app los botones que tocas. Android solo deja ver esto a una app con acceso a las notificaciones; para la música,
   Sukrara no lee ninguna notificación. Lo que suena nunca se guarda ni se escribe en el registro de diagnóstico. Sukrara solo guarda que un
-  coche se conectó alguna vez.
+  coche se conectó alguna vez, y el registro de diagnóstico dice cuándo se conectó y se fue Android Auto.
 - **Los datos de tu bomba de insulina**, de cualquier fuente que conectes: la insulina activa, los bolos, las dosis
   automáticas, los modos, las alarmas y lo que le queda, guardados como tus tratamientos. Llegan a quienes te siguen al
   compartir (más abajo).
