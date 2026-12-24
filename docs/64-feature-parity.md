@@ -133,7 +133,8 @@ answers, so expect somewhat worse.
 ## What it can't catch
 
 - **A `yes` that isn't true** (12–14 above). Shared fixtures and QA do. For the iPhone: `yes` only after its FEATURES.md section was walked on it.
-- A change nobody wrote a change file for: `changes` only notes that. It is the weakest link, and the reason not to skip that note.
+- A change nobody wrote a change file for, while the check is off: `changes` only notes that. With the switch on it fails (or needs `Changes-skip: <reason>`), since without the file
+  nobody is asked about the other apps.
 - The wrong feature named, or a new one hidden in an old id. `features: []` is allowed, and visible in review.
 - Something new inside an old section or under an old settings pattern, without a tile or a `kind: feature` file.
 - Whether the reason after `no:` or `not-mac:` is good.

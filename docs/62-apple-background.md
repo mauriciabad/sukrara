@@ -67,7 +67,8 @@ output: *the rings due if nothing new arrives* (no data and its repeats, a level
 *Sensor ended*, night's edges). Every reading and every action cancels the plan and writes it again.
 
 - Loop does this: "Loop Failure" at 20, 40, 60 and 120 min, rescheduled after every loop ([AlertManager.swift](https://github.com/LoopKit/Loop/blob/dev/Loop/Managers/Alerts/AlertManager.swift)). It rang during the 4 h outage above ([ran]).
-- Plan at least 2 h ahead (no data at 20, 80, 140 min). A pending request with the same identifier is replaced.
+- Plan the **whole night** ahead (no data at 20 min, then every hour for 12 h): a dead app must not fall silent after two hours. A pending request
+  with the same identifier is replaced; iOS keeps the 64 soonest.
 - *Like an alarm* on: an AlarmKit alarm instead. Scheduled alarms are "expected to persist regardless of app or device state changes"
   (Apple's AlarmKit FAQ, [rep]).
 - The text is fixed when scheduled: **"No data since 3:10. If your iPhone restarted, unlock it."** covers the first-unlock case with
@@ -162,8 +163,9 @@ so a later reading must never swallow a *Very low*.
 | `live` | each reading, at most once a minute | `liveactivity`, priority 5 (10 on a new range), `stale-date` |
 
 **3. The gateway**: opens the token, checks `sha256(s) = h` and the expiry, adds a fixed text, signs with our `.p8`, posts to APNs, returns
-its verdict. `410` → the wearer drops the token and waits for a new one. **It stores nothing**: no database, no log of tokens; counters
-in memory only. Fixed text (Apple and the gateway see it): *"Glucose alert · Open Sukrara"* with a real sound, so that **a push rings
+its verdict. `410` → the wearer drops the token and waits for a new one. **It keeps no glucose, name, key or list of people.** It does keep, for minutes: counters per token
+hash and IP (Workers don't share memory, so limits need a stored counter) and Apple's provider token (Apple answers 429 when it is renewed more than once in 20 min).
+The privacy page says both. Fixed text (Apple and the gateway see it): *"Glucose alert · Open Sukrara"* with a real sound, so that **a push rings
 even when the extension fails**. It can: an iOS bug keeps extensions from starting after an app update until a restart
 ([rep](https://developer.apple.com/forums/thread/733844)), and before the first unlock the key can't be read.
 
@@ -179,7 +181,8 @@ APNs, relays, internet, the wearer's phone). LF Hub lacks this and says so. **Th
 **Limits against abuse**: a token works only with its secret, which only the wearer has; per token 10 rings a minute and 2,500 pushes a day; per
 IP 120 requests a minute; 20 messages per request; bodies up to 60 KB; a switch that stops one token hash.
 
-**Cost**: APNs is free. Cloudflare's [free plan](https://developers.cloudflare.com/workers/platform/pricing/) gives 100,000 requests a day, the $5 plan 10 million a month. One wearer
+**Cost**: APNs is free. **Take the $5 plan from the first follower**: the free one stops for *everybody* at 100,000 requests a day, junk included, until midnight UTC. Rings get their own budget,
+and something outside Cloudflare checks the gateway and tells the owner. Cloudflare's [free plan](https://developers.cloudflare.com/workers/platform/pricing/) gives 100,000 requests a day, the $5 plan 10 million a month. One wearer
 at one batch per 5 min plus rings is about 300 a day whatever the number of followers: **about 330 wearers free, 1,100 for $5**; with a Live Activity every
 minute (1,440 a day), 69 and 230. Others push to APNs from a Worker ([rep](https://github.com/lorislabapp/lumen-push)); it is said to fail in local runs, so test it deployed. `gw` is a list, so a second host with the same key can stand by.
 
@@ -232,7 +235,8 @@ SangraMate offer them. xDrip4iOS, Trio and Loop don't ask because each person bu
 **Recommended per alert** (`alarm` stays each device's own setting, same meaning as on Android):
 
 - `alarm` on → AlarmKit. If it isn't allowed or `schedule` fails → Critical Alert if granted → Time Sensitive. The notification is always posted too, silent when the alarm rings, with the value and buttons.
-- `alarm` off → Time Sensitive for lows and no data, plain (`active`) for the rest.
+- `alarm` off → Time Sensitive for lows and no data, plain (`active`) for the rest. **Neither sounds on a phone in silent mode**, and *No data* has `alarm` off by default (SPEC §3): the net under
+  every failure of section 3 would be mute at night. So setup asks *Ring like an alarm when readings stop*, with *yes* chosen; the gateway's fixed text has the same limit, and says so in the checklist.
 - One AlarmKit alarm at a time, the most severe: two in the same minute are "non-deterministic" (FAQ [rep]), and on 26.6.2 a later one cuts the earlier one's sound [rep].
 - *Alert reliability* checklist, as on Android: notifications, Time Sensitive, AlarmKit, Critical, Bluetooth, app not hidden or locked, Background App Refresh, and a test alarm in 10 s with the phone locked.
 
@@ -339,6 +343,15 @@ now the iPhone reads the sensor itself, which the Mac never did, so the risk is 
 | **B5** | App-store permission in the GPL now? | yes / no | **Yes**: free while the owner is the only holder, hard after the first contribution |
 | **B6** | Ask for Critical Alerts now? | a) now · b) after seeing AlarmKit on a device | **a**: waiting costs nothing, needing it later costs months |
 | **B7** | Minimum iOS | a) 26.1 (AlarmKit, system Stop button) · b) 18, with Critical Alerts only | **a**: no second way to ring to keep alive |
+
+### What SPEC gained on 24 December, for the iPhone (#372, #368, #359)
+
+| Rule | iPhone |
+|---|---|
+| A ring the phone couldn't sound is tried again every minute, 15 min at most | AlarmKit loops by itself; if `schedule` fails, the next way at once. iOS doesn't say whether a notification sounded: none to retry |
+| Opening the app answers an alert only when a person does it | `scenePhase` alone isn't an answer: a tap on the notification, or the first touch in the app |
+| An alarm has its own page over the lock screen | The system's alarm screen: a title and one button, no value |
+| A dose keeps its age when the clock changes | The same rule in the shared code; iOS has a monotonic clock that counts sleep |
 
 ## Untested, and how to test it
 
