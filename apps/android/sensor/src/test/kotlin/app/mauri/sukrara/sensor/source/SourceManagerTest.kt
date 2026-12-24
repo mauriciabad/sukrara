@@ -653,6 +653,28 @@ class SourceManagerTest {
             runCurrent()
         }
 
+    /**
+     * #300: from Sukrara's own reading to Juggluco, the hub attaches this same manager again before the link has closed. It says
+     * by then that it doesn't run, so the old sensor isn't taken for the one Juggluco reads.
+     */
+    @Test
+    fun aStopIsSaidBeforeTheLinkHasClosed() =
+        runTest {
+            val r = Rig(this)
+            r.store.save(pairing)
+            r.manager.start()
+            runCurrent()
+            assertEquals(SourceStatus.Connecting, r.manager.status.value)
+            r.manager.stop()
+            assertEquals("the link is still open", emptyList<Int>(), r.connector.closed)
+            assertTrue("and the old sensor still said", r.manager.sensor.value is SensorState.Active)
+            assertEquals(SourceStatus.NotStarted, r.manager.status.value)
+            runCurrent()
+            assertEquals(listOf(1), r.connector.closed)
+            assertEquals(SensorState.None, r.manager.sensor.value)
+            assertEquals(SourceStatus.NotStarted, r.manager.status.value)
+        }
+
     /** A switch away from Juggluco must not wait for its open live stream (it never ends by itself). Real threads. */
     @Test
     fun switchingAwayFromAnOpenJugglucoStreamIsImmediate(): Unit =

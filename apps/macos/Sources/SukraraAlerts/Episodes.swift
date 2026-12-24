@@ -61,6 +61,12 @@ public struct Episode: Codable, Equatable, Sendable {
         case .fallingBack, .risingBack, nil: break
         }
     }
+
+    /// The clock was put forward by `d`, and the doses with it: what is compared with their times goes too.
+    mutating func dosesForward(_ d: TimeInterval) {
+        start.addTimeInterval(d)
+        liftedAt?.addTimeInterval(d)
+    }
 }
 
 /// The source that was being read when Sukrara ended (`AlertEngine.takeSource`).
@@ -112,11 +118,13 @@ extension AlertEngine {
         public var recent: [GlucoseSample]?
         /// The source was being asked (`AlertEngine.asking`): the time waited counts on.
         public var asking: Asking?
+        /// The doses of the last two days and what is known of their ages (#359).
+        public var doses: [KnownDose]?
 
         public init(
             episodes: [Episode], snoozes: SideSnoozes, muteAllUntil: Date?, sourceStart: Date? = nil,
             sourceDelivered: Bool? = nil, lastNow: Date? = nil, recent: [GlucoseSample]? = nil,
-            asking: Asking? = nil
+            asking: Asking? = nil, doses: [KnownDose]? = nil
         ) {
             self.episodes = episodes
             self.snoozes = snoozes
@@ -126,6 +134,7 @@ extension AlertEngine {
             self.lastNow = lastNow
             self.recent = recent
             self.asking = asking
+            self.doses = doses
         }
 
         public func encoded() -> Data {
@@ -145,10 +154,11 @@ extension AlertEngine {
     }
 
     public var snapshot: Snapshot {
-        Snapshot(
+        let doses = known.saved
+        return Snapshot(
             episodes: AlertGroup.allCases.compactMap { episodes[$0] }, snoozes: snoozes, muteAllUntil: muteAllUntil,
             sourceStart: context.sourceStart, sourceDelivered: sourceDelivered, lastNow: clock.lastNow,
-            recent: recent.isEmpty ? nil : recent, asking: asking)
+            recent: recent.isEmpty ? nil : recent, asking: asking, doses: doses.isEmpty ? nil : doses)
     }
 
     /// An engine back in the `snapshot` state at `t` (no evaluation, so nothing rings). A clock set back meanwhile moves
@@ -171,7 +181,9 @@ extension AlertEngine {
         for ep in snapshot.episodes { kept[ep.kind.group] = ep }
         e.episodes = kept
         e.clock = ClockWatch(lastNow: snapshot.lastNow)
+        e.known = KnownDoses(snapshot.doses ?? [])
         e.movedBack = e.observeClock(t, monotonic: nil)
+        e.known.log(context.treatments, at: t)
         e.snoozes.sanitize(at: t)
         if let all = e.muteAllUntil {
             e.muteAllUntil =

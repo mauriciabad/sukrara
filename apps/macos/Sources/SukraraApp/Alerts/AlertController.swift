@@ -307,7 +307,7 @@ final class AlertController {
     /// them about "your bolus, your set": SPEC §9): her boluses, its Mute all.
     private func evaluateHigh() {
         guard pumpSetHeard else { return }
-        let boluses = engine.context.treatments.filter { $0.kind == .rapidInsulin }.map(\.at)
+        let boluses = engine.doses.filter { $0.kind == .rapidInsulin }.map(\.at)
         let effects = highCheck.evaluate(
             ringSettings, pump: mirroring || followsSomeoneElse ? nil : pumpSet, boluses: boluses,
             muteAllUntil: engine.muteAllEnd(at: clock.now),
@@ -589,8 +589,10 @@ final class AlertController {
         {
             notifier.log(AlertLog.freshState)
         }
+        // the ages of what is logged stay known: with another source for one's own glucose the log is the same (#359)
         let snapshot = AlertEngine.Snapshot(
-            episodes: [], snoozes: SideSnoozes(), muteAllUntil: nil, lastNow: engine.snapshot.lastNow)
+            episodes: [], snoozes: SideSnoozes(), muteAllUntil: nil, lastNow: engine.snapshot.lastNow,
+            doses: engine.snapshot.doses)
         let (fresh, effects) = AlertEngine.restore(
             snapshot, context: AlertContext(settings: settings, scope: engine.context.scope), at: clock.now)
         engine = fresh

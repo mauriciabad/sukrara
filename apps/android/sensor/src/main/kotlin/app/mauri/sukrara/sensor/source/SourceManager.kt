@@ -259,6 +259,9 @@ class SourceManager internal constructor(
     fun stop() {
         started?.cancel()
         started = null
+        // said at once, not once the link has closed: Juggluco is read by this same manager, and the hub would take the old
+        // sensor for the one Juggluco reads (#300)
+        _status.value = SourceStatus.NotStarted
         scope.launch {
             resetState()
             publish(SensorStatus.NotRunning)

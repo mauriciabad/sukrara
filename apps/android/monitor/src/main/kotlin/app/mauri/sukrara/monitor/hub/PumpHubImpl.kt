@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * THE pump hub ([PumpHub]), beside the glucose hub: every attached [PumpSource]'s updates merged into its own
@@ -87,6 +88,17 @@ class PumpHubImpl(
     private val pending = HashMap<String, MutableList<PumpUpdate>>()
 
     private fun shows(id: String) = id in madeUp || PumpPerson.shows(id, whose.value)
+
+    /**
+     * An answer or a change of person reaches [whose] a moment after it is saved: waits for that, so what it hides stores
+     * nothing more of what goes now.
+     */
+    private suspend fun answered() {
+        withTimeoutOrNull(ANSWERED_MS) {
+            val saved = shownGlucose.first()
+            whose.first { it == saved }
+        }
+    }
 
     /** Follows whose glucose shows, and re-picks the source every [TICK_MS] while two or more are known. */
     fun start(): Job {
@@ -173,13 +185,13 @@ class PumpHubImpl(
     /** A change of whose glucose: the stores empty, replayed sources go, attached ones start again from nothing. */
     suspend fun forget() =
         withContext(serial) {
+            answered()
             lock.withLock {
                 store?.let { s -> safe("delete") { s.deleteAll() } }
                 for (id in feeds.keys.toList()) {
                     val info = feeds.getValue(id).info
                     if (id in feeding) {
-                        feeds[id] = PumpFeed(info)
-                        store?.let { s -> safe("attach $id") { s.attach(info) } }
+                        startAgain(info)
                     } else {
                         feeds -= id
                     }
@@ -192,23 +204,30 @@ class PumpHubImpl(
     /**
      * Source [id] reads another person's pump now (Medtrum EasyView's *Whose pump*, another account): its stored rows go
      * and it starts again from nothing, so the one before's insulin, modes and parts never show as theirs (the Mac's the
-     * same). Call it before the new person's first update.
+     * same). Call it before the new person's first update. Also once the person said that it is someone else's: then nothing
+     * of it stays.
      */
     suspend fun restart(id: String) =
         withContext(serial) {
+            answered()
             lock.withLock {
                 store?.let { s -> safe("delete $id") { s.delete(id) } }
                 pending -= id
                 val info = feeds[id]?.info
                 if (info != null && id in feeding) {
-                    feeds[id] = PumpFeed(info)
-                    store?.let { s -> safe("attach $id") { s.attach(info) } }
+                    startAgain(info)
                 } else {
                     feeds -= id
                 }
                 publish()
             }
         }
+
+    /** [info]'s source, which feeds the hub, from nothing; one that is about to leave it (not the person's now) isn't stored again. */
+    private suspend fun startAgain(info: PumpSourceInfo) {
+        feeds[info.id] = PumpFeed(info)
+        if (shows(info.id)) store?.let { s -> safe("attach ${info.id}") { s.attach(info) } }
+    }
 
     /**
      * The same pump under another source id (the person's Nightscout site moved): its stored rows go on under [to], whether
@@ -297,6 +316,8 @@ class PumpHubImpl(
             }
             source.updates.collect { u ->
                 lock.withLock {
+                    // on its way out: someone else's is neither read nor stored
+                    if (!shows(id)) return@withLock
                     feeds[id] = feeds.getValue(id).apply(u, now())
                     publish()
                     val s = store
@@ -369,5 +390,8 @@ class PumpHubImpl(
 
     companion object {
         const val TICK_MS = 60_000L
+
+        /** [answered]'s longest wait: whose glucose shows may not be known yet. */
+        private const val ANSWERED_MS = 5_000L
     }
 }

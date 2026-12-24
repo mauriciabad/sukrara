@@ -4,7 +4,7 @@
 package app.mauri.sukrara.feature.settings.sensorend
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import app.mauri.sukrara.core.model.SensorReminder
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.settings.sensor.SensorStartSheet

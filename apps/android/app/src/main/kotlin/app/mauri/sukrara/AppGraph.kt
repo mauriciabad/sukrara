@@ -538,7 +538,7 @@ class AppGraph(
                     .map { (it as? FollowState.Following)?.source }
                     .distinctUntilChanged()
             },
-            changed = ::forgetRings,
+            changed = { chosen -> forgetRings { chosen } },
         )
     }
 
@@ -611,12 +611,17 @@ class AppGraph(
 
     /**
      * Where the alarms ring was answered about another pump than [pump] ("" = none): the answer goes, every alert rings as set
-     * and home asks again, also when its tip was closed for the pump before.
+     * and home asks again, also when its tip was closed for the pump before. [pump] is read after the answer, and only the
+     * answer it was read for goes: one given about a pump chosen meanwhile stays.
      */
-    private suspend fun forgetRings(pump: String) {
-        val stale = { s: AlertSettings -> s.rings.isNotEmpty() && (pump.isEmpty() || s.ringsPump != pump) }
-        if (!stale(alerts.store.settings.first())) return
-        alerts.store.updateSettings { if (stale(it)) it.copy(rings = emptySet()) else it }
+    private suspend fun forgetRings(pump: suspend () -> String) {
+        val said = alerts.store.settings.first()
+        if (said.rings.isEmpty()) return
+        val now = pump()
+        if (now.isNotEmpty() && said.ringsPump == now) return
+        alerts.store.updateSettings {
+            if (it.rings == said.rings && it.ringsPump == said.ringsPump) it.copy(rings = emptySet()) else it
+        }
         askRingsAgain()
     }
 
@@ -635,7 +640,8 @@ class AppGraph(
         ) { p, _ -> p }
             .collect {
                 alarmPump.value = PumpSystem.of(it)
-                forgetRings(it)
+                // not [it]: right after a choice the settings can come here first, with the pump before
+                forgetRings { pump.alarms.first() }
             }
 
     /**
@@ -648,7 +654,7 @@ class AppGraph(
     ) {
         source.update { it.answerPump(pump, same) }
         // an account's pump shows from this yes on: where the alarms ring was said of none, or of the person's before
-        if (same && PumpPerson.of(pump) == PumpOf.Account) forgetRings("")
+        if (same && PumpPerson.of(pump) == PumpOf.Account) forgetRings { "" }
         if (!same) monitor.pumpHubImpl.restart(pump)
     }
 

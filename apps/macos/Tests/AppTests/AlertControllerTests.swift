@@ -150,6 +150,62 @@ final class RecordingWake: WakeScheduling {
         #expect(notifier.highCalls == [true, false, nil])  // the high is over
     }
 
+    /// #359: the same with the clock set back an hour, half an hour after her bolus: it asks 90 min after it.
+    @Test func theChecklistAsksOnTimeWithTheClockSetBack() {
+        let clock = FakeClock(steady: true)
+        let c = AlertController(settings: AlertSettings(), clock: clock, store: store, notifier: notifier, wake: wake)
+        c.setPumpSet(PumpSetNow(start: clock.now.addingTimeInterval(-3 * 86400)))
+        c.treatments([AlertTreatment(kind: .rapidInsulin, at: clock.now)])
+        for m in stride(from: 5, through: 90, by: 5) {
+            #expect(notifier.highCalls.isEmpty, "\(m) min")
+            clock.advance(by: 300)
+            if m == 35 { clock.set(forward: -3600) }
+            c.reading(Reading(t: clock.now, mgdl: 280, sensorRate: 0))
+        }
+        #expect(notifier.highCalls == [true])
+    }
+
+    /// #359: a Mac used alone, with its own log: the clock goes back an hour, or an hour ahead, after a bolus. The highs stay
+    /// quiet for the insulin's hour on real time.
+    @Test func thisMacsOwnInsulinKeepsItsAgeWhateverTheClockDoes() {
+        for by in [-3600.0, 3600] {
+            let clock = FakeClock(steady: true)
+            let notifier = RecordingNotifier()
+            let c = AlertController(
+                settings: AlertSettings(), clock: clock, store: MemoryAlertStore(), notifier: notifier, wake: wake)
+            func high() -> Bool {
+                clock.advance(by: 300)
+                c.reading(Reading(t: clock.now, mgdl: 200, sensorRate: 0))
+                return notifier.posts.contains { if case .post(.high, _, _, _) = $0 { true } else { false } }
+            }
+            c.treatments([AlertTreatment(kind: .rapidInsulin, at: clock.now)])
+            for m in stride(from: 5, through: 55, by: 5) {
+                if m == 10 { clock.set(forward: by) }
+                #expect(!high(), "\(m) min after it, the clock set \(by) s")
+            }
+            #expect(high())
+        }
+    }
+
+    /// #359: another source for one's own glucose starts the alerts afresh, with the same log: carbs from before the clock went
+    /// back don't pass for new.
+    @Test func anotherSourceKeepsTheAgesOfTheLog() {
+        let clock = FakeClock(steady: true)
+        let c = AlertController(settings: AlertSettings(), clock: clock, store: store, notifier: notifier, wake: wake)
+        let carbs = [AlertTreatment(kind: .carbs, at: clock.now)]
+        c.treatments(carbs)
+        clock.advance(by: 50 * 60)
+        clock.set(forward: -3600)
+        c.tick()
+        clock.advance(by: 12 * 60)
+        c.resetMonitoring()
+        c.treatments(carbs)
+        clock.advance(by: 60)
+        c.sourceStarted()
+        c.reading(Reading(t: clock.now, mgdl: 65, sensorRate: 0))
+        #expect(notifier.posts.contains { if case .post(.low, _, _, _) = $0 { true } else { false } })
+    }
+
     /// SPEC §2 "Alert sources": her answer is her own glucose's only. On her own glucose the low the pump rings shows
     /// without sound; following someone else (a parent's Mac with *Your pump* ticked) it rings as the rules decide.
     @Test func alertSourcesApplyOnlyToHerOwnGlucose() {
