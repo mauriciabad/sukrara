@@ -10,6 +10,8 @@ A change file:
     ---
     apps: [android, mac]
     kind: fix          # fix → patch, feature → minor
+    features: [log.pens]                   # what it changes (contracts/features/features.json; docs/64)
+    not-mac: the Mac has no NFC            # why an app that has the feature too isn't in 'apps' (only when asked)
     ---
     - **What changed**: in words the person understands, as it reads in each app's CHANGELOG.
 """
@@ -136,22 +138,27 @@ FRONT = re.compile(r"\A---\n(.*?)\n---\n(.*)\Z", re.S)
 
 
 def parse_change(text, known=None):
-    """{apps, kind, body} of a change file; ValueError says what's wrong. known: the registry's ids."""
+    """{apps, kind, body, and when it has them features and not: {platform: reason}} of a change file; ValueError says
+    what's wrong. known: the registry's ids."""
     m = FRONT.match(text.replace("\r\n", "\n"))
     if not m:
         raise ValueError("no front matter: start with ---, apps: [...], kind: fix | feature, ---")
     fields = {}
     for line in m.group(1).splitlines():
-        line = re.sub(r"\s+#.*$", "", line).strip()
+        line = re.sub(r"\s+#(?!\d).*$", "", line).strip()  # a comment, never an issue's number
         if not line or line.startswith("#"):
             continue
         key, sep, value = line.partition(":")
         if not sep:
             raise ValueError("front matter line %r isn't key: value" % line)
         fields[key.strip()] = value.strip()
-    unknown = sorted(set(fields) - {"apps", "kind"})
+    nots = {k[4:]: v for k, v in fields.items() if k.startswith("not-")}
+    unknown = sorted(set(fields) - {"apps", "kind", "features"} - {"not-" + k for k in nots})
     if unknown:
-        raise ValueError("unknown front matter %s (only apps and kind)" % ", ".join(unknown))
+        raise ValueError("unknown front matter %s (only apps, kind, features and not-<platform>)" % ", ".join(unknown))
+    for k, v in nots.items():
+        if len(v) < 10:
+            raise ValueError("not-%s: say why it doesn't concern it" % k)
     apps_text = fields.get("apps", "")
     lm = re.fullmatch(r"\[(.*)\]", apps_text)
     if not lm:
@@ -173,11 +180,21 @@ def parse_change(text, known=None):
         raise ValueError("no text: the CHANGELOG bullet goes under the front matter")
     if not body.lstrip().startswith("- "):
         raise ValueError("the text is a CHANGELOG bullet: start it with '- '")
-    return {"apps": apps, "kind": kind, "body": body}
+    change = {"apps": apps, "kind": kind, "body": body}
+    if "features" in fields:
+        fm = re.fullmatch(r"\[(.*)\]", fields["features"])
+        if not fm:
+            raise ValueError("features: a list like [log.pens]")
+        change["features"] = [x.strip() for x in fm.group(1).split(",") if x.strip()]
+    if nots:
+        change["not"] = nots
+    return change
 
 
 def change_text(change):
-    return "---\napps: [%s]\nkind: %s\n---\n%s\n" % (", ".join(change["apps"]), change["kind"], change["body"])
+    more = "features: [%s]\n" % ", ".join(change["features"]) if "features" in change else ""
+    more += "".join("not-%s: %s\n" % kv for kv in change.get("not", {}).items())
+    return "---\napps: [%s]\nkind: %s\n%s---\n%s\n" % (", ".join(change["apps"]), change["kind"], more, change["body"])
 
 
 def pending(changes, app_id):

@@ -155,6 +155,13 @@ Checks
               section header, footer or own label); a listed label in fewer than two files fails too. Android: the
               settings search index is checked by SameWordsTest (a row on two kinds of page differs in title or group).
               Whole tree.
+  parity-features  who has which feature (docs/64-feature-parity.md): THE registry contracts/features/features.json, judged
+              by tools/features/features.py. Whole tree: every FEATURES.md section, Features page tile, setting, surface,
+              source and pump belongs to a feature, and every platform people use says whether it has it, or why not. A
+              change: a new change file names its 'features'; a platform that has one of them too and isn't in the change
+              is answered (its app in 'apps', 'part: … #issue' in the registry, or 'not-<platform>: <reason>'); a platform
+              gains a feature only with its own files, or 'Registry-fix: <reason>'. A NOTE for all of it while
+              tools/check/features-strict is absent; once it exists, it fails.
   qa          prints the docs/QA.md sections the change touches
 """
 import collections
@@ -171,6 +178,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "release"))
 import versions  # noqa: E402  the registry of apps and the change files (tools/release/versions.py)
+sys.path.insert(0, os.path.join(HERE, "..", "features"))
+import features  # noqa: E402  the registry of features (tools/features/features.py)
 
 ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=HERE, capture_output=True, text=True,
                       check=True).stdout.strip()
@@ -456,6 +465,25 @@ def check_changes(ch, messages, rep):
             rep.add("NOTE", "changes", "%s changed (%s%s) without a change file naming %s: add changes/<slug>.md\n"
                     "(changes/README.md) if a person notices it, else the trailer  Changes-skip: <reason>"
                     % (app["name"], ", ".join(touched[:3]), " …" if len(touched) > 3 else "", app["id"]))
+
+
+def check_feature_registry(ch, rep):
+    features.check_tree(ch.blob, rep, features.STRICT in tree_files(ch))
+
+
+def check_feature_change(ch, messages, strict, rep):
+    """The change files it adds, against the registry: which platforms with the same feature are left without a word."""
+    added = []
+    for p in sorted(ch.live()):
+        if versions.is_change_file(p) and ch.files[p][0] == "A":
+            try:
+                added.append((p, versions.parse_change(ch.blob(p))))
+            except ValueError:
+                pass  # check_change_files says what's wrong
+    apps = {a["id"]: a for a in registry_apps(ch)}
+    features.check_change(ch.blob, lambda p: (BLOBS.get("%s:%s" % (ch.base, p)) or b"").decode("utf-8"), added,
+                          lambda app: app in apps and any(versions.concerns(apps[app], p) for p in ch.files),
+                          bool(trailers(messages, "Registry-fix")), rep, strict and features.STRICT in tree_files(ch))
 
 
 SECRET_PATHS = re.compile(r"(^|/)(secrets|build|\.build|\.gradle|\.kotlin|\.cxx)/|\.(jks|keystore|p12|pem|key|apk|aab|ipa|dmg)$"
@@ -2090,6 +2118,7 @@ STATIC = (
     (check_rewritten, ("rewritten",)),
     (check_fixtures, ("fixtures",)),
     (check_format, ("format",)),
+    (check_feature_registry, ("parity-features",)),
 )
 
 
@@ -2171,6 +2200,7 @@ def main(argv):
         check_parity(ch, messages, strict, rep)
         check_features(ch, messages, strict, rep)
         check_changes(ch, messages, rep)
+        check_feature_change(ch, messages, strict, rep)
         check_words(ch, messages, mode != "staged", rep)
     if only != "coupling":
         run_static(ch, only, rep)
