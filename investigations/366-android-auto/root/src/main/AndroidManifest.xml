@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Only this app may send readings to its module inside Android Auto (Feed registers for them with it). -->
+    <permission
+        android:name="dev.spike.auto.root.permission.CAR"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="dev.spike.auto.root.permission.CAR" />
+
+    <queries>
+        <package android:name="com.google.android.projection.gearhead" />
+    </queries>
+
+    <application
+        android:name=".LabApp"
+        android:allowBackup="false"
+        android:description="@string/module"
+        android:icon="@drawable/ic_lab"
+        android:label="Auto root lab"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Real readings from the installed Sukrara, once this app is allowed in it (docs/22). -->
+        <receiver
+            android:name=".SukraraReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="glucodata.Minute" />
+            </intent-filter>
+        </receiver>
+
+        <!-- What the module says from inside Android Auto. Android names the sender; anybody else is ignored. -->
+        <receiver
+            android:name=".CarReceiver"
+            android:exported="true" />
+
+        <!-- adb's commands (README): only the shell holds DUMP. -->
+        <receiver
+            android:name=".CommandReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

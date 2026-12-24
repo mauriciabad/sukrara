@@ -1,0 +1,60 @@
+# Auto root lab: glucose on Android Auto's screen, from inside Android Auto
+
+The root half of [investigation 366](../README.md) ([#366](https://github.com/mauriciabad/sukrara/issues/366)): an LSPosed
+module for Android Auto and nothing else, for the owner's own rooted phone. Not part of Sukrara; nothing in `apps/`
+depends on it, and it never touches Sukrara, System UI or Google Play services. **Never run in Android Auto yet**: what
+is proven is what the tests cover, in a stand-in.
+
+| Part | How | What it depends on |
+|---|---|---|
+| Glucose on the cover of whatever plays | Android's public `MediaController`: what `getMetadata` returns and what a registered `Callback` hears gets a copy with the glucose drawn on it. The phone, the watch and the player keep the real cover | Android Auto drawing the picture it is given |
+| Value and arrow in the taskbar | No hook: every 5 s it looks at this process's windows (`WindowInspector`) for the one on the display called `GhFacetBar`, narrows its content and puts a view in the space | The display's name |
+| Floating card | No hook: a small view inside the window on any car display (dragged there with a finger, or placed on the phone); a display without a window of this process gets a small `Presentation` | The display's name, chosen from the list the module reports |
+| Android Auto's unreleased car widgets | The getters of Google's switches answer *on* for four names (`CieloFeature__cielo_status`, `cielo_focus_enabled`, `earth_enabled`, `earth_status`) | One class, found on the phone by the text *Invalid Phenotype flag value for flag* |
+
+- Everything is off after installing. The main switch off = nothing is hooked at Android Auto's next start.
+- Cover, taskbar and card do nothing until a car display exists, and take everything back when the last one goes.
+- A reading older than 10 minutes (or from the future) is grey, struck through, without an arrow and with its time.
+- Values are made up until *Real readings* is on; every picture with a made-up value says *demo*. mg/dL only.
+- A failing hook gives Android Auto its own answer. Three starts of Android Auto in five minutes without a minute's life
+  after any of them turn the main switch off.
+- The class for the widgets is searched in this app, on the phone, never inside Android Auto: no native code and no
+  reading of its files there. After an update of Android Auto that part stays off until the app was opened once.
+- The drawing is a small redraw. In Sukrara the one renderer (`:core:graph`) would do it.
+
+## Build and test
+
+```sh
+export ANDROID_HOME=~/Library/Android/sdk JAVA_HOME=$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home
+apps/android/gradlew -p investigations/366-android-auto/root testDebugUnitTest assembleDebug
+```
+
+The tests run the whole drive in a stand-in Android Auto (`SessionTest`: Robolectric with Android 17's own framework,
+displays with the car's names and a window on each), the switches on classes of the shape other projects describe
+(`FlagsTest`) and the search on a made-up APK (`FinderTest`). They leave their pictures in `build/pictures`.
+
+## Commands
+
+```sh
+lab() { adb -s $S shell am broadcast -n dev.spike.auto.root/.CommandReceiver "$@"; }
+lab --ez on true --ez bar true                      # main switch and parts: bar, card, cover, widgets, widgetsMore
+lab --es demo low                                   # moving, low, high, old; --ez real true: Sukrara's readings
+lab --es coverLook band                             # full, band
+lab --ez barOther true                              # the bar's other end
+lab --es cardDisplay TemplateCarFragment --ef cardX 0.9 --ef cardY 0.1 --ei cardDp 280 --ez cardWindow true
+lab --ez find true                                  # search Android Auto's class again
+adb -s $S logcat -s AutoRoot                        # what it found and did
+adb -s $S shell setprop debug.sukrara.car_off 1     # off before anything is hooked, until the phone restarts
+```
+
+Android Auto reads the main switch, the part's hooks and the widgets' switches when it starts:
+`adb -s $S shell am force-stop com.google.android.projection.gearhead`, then connect again. While it runs, the other
+switches act at once.
+
+## Read, not copied
+
+[AA Next](https://github.com/rushiranpise/aa-next) (AGPL-3.0) and [AA Experiments](https://github.com/HighwindBR/AA-Experiments)
+(GPL-3.0-or-later) for how Android Auto reads its switches, [EnableCielo](https://github.com/ThatStormMedia/EnableCielo) (no
+licence) for which four switches the widgets need, [AACast](https://github.com/xuanthanhtn96/AACast-Doudou) for the taskbar's
+window. Facts only; the code here is new. In the APK: libxposed service (Apache-2.0), smali's dexlib2 (BSD-3-Clause),
+Guava (Apache-2.0), Google Sans Flex (OFL).
