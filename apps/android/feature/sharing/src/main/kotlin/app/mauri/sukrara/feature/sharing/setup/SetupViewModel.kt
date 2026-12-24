@@ -579,7 +579,8 @@ class SetupViewModel(
                                     .careLinkOnly
                             ),
                         whose = otherSomeone(spec, running),
-                        waits = replaces != null && spec.stream && SetupMachine.switchesWhenConnected(spec, replaces, connected(spec), running),
+                        waits =
+                            replaces != null && spec.stream && SetupMachine.switchesWhenConnected(spec, replaces, connected(spec), running),
                     )
                 } catch (e: CancellationException) {
                     throw e
