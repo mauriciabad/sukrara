@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor.readiness
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import android.media.AudioManager
 import android.net.Uri
 import android.provider.Settings
@@ -42,7 +43,7 @@ import org.robolectric.annotation.Config
  * answers them, and where their buttons go.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class AndroidAlertReadinessTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val nm = app.getSystemService(NotificationManager::class.java)
@@ -122,7 +123,19 @@ class AndroidAlertReadinessTest {
         assertFalse(r.testUnlockedSound())
     }
 
-    @Test fun vibrateOnlyWhenUnlockedReadsAndroidsValueWhenItMay() {
+    @Test
+    @Config(sdk = [33])
+    fun beforeAndroid15NothingOnlyVibratesWhileUnlockedAndNothingIsAsked() {
+        Settings.System.putInt(app.contentResolver, "notification_cooldown_vibrate_unlocked", 1)
+        assertEquals(false, NotificationCooldown.vibrateOnlyWhenUnlocked(app))
+        val r = readiness()
+        settled(r)
+        assertFalse(AlertRequirement.SoundWhenUnlocked in r.readiness.value.missing)
+    }
+
+    @Test
+    @Config(sdk = [36])
+    fun vibrateOnlyWhenUnlockedReadsAndroidsValueWhenItMay() {
         // Robolectric lets the app read it (a phone throws: NotificationCooldown answers null and the person is asked)
         Settings.System.putInt(app.contentResolver, "notification_cooldown_vibrate_unlocked", 1)
         assertEquals(true, NotificationCooldown.vibrateOnlyWhenUnlocked(app))
@@ -302,6 +315,20 @@ class AndroidAlertReadinessTest {
         r.hideQuietWarning(false)
         scope.testScheduler.advanceUntilIdle()
         assertEquals(emptySet<String>(), hidden.value)
+    }
+
+    /**
+     * Turned off from the notification itself: Android tells of it in System UI's name, which reaches only an exported receiver on a
+     * phone (Robolectric gives it to any).
+     */
+    @Test fun anAlertTurnedOffFromItsNotificationIsHeard() {
+        val fromTheManifest = shadowOf(app).registeredReceivers.toSet()
+        val screen = scope.launch { readiness().readiness.collect {} }
+        scope.testScheduler.advanceUntilIdle()
+        val changed = NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED
+        val receiver = (shadowOf(app).registeredReceivers - fromTheManifest).single { it.intentFilter.hasAction(changed) }
+        assertTrue(receiver.flags and Context.RECEIVER_EXPORTED != 0)
+        screen.cancel()
     }
 
     /** What the checklist says once a screen collects it and every input has answered. */

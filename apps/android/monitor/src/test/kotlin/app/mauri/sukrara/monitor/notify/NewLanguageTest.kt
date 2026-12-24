@@ -38,7 +38,6 @@ class NewLanguageTest {
     private val now = System.currentTimeMillis() / 1000
 
     @Before fun setUp() {
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         val main = ComponentName(ctx.packageName, "app.mauri.sukrara.MainActivity")
         val pm = shadowOf(ctx.packageManager)
         pm.addActivityIfNotPresent(main)

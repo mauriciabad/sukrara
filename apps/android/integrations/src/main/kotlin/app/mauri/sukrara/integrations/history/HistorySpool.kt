@@ -150,19 +150,16 @@ class HistorySpool(
             val charset =
                 when {
                     n >= 2 && mark[0] == 0xFF.toByte() && mark[1] == 0xFE.toByte() -> {
-                        Charsets.UTF_16LE.also { stream.skipNBytes(2) }
+                        Charsets.UTF_16LE.also { stream.readNBytes(2) }
                     }
 
                     n >= 2 && mark[0] == 0xFE.toByte() && mark[1] == 0xFF.toByte() -> {
-                        Charsets.UTF_16BE.also { stream.skipNBytes(2) }
+                        Charsets.UTF_16BE.also { stream.readNBytes(2) }
                     }
 
                     n == 3 && mark[0] == 0xEF.toByte() && mark[1] == 0xBB.toByte() && mark[2] == 0xBF.toByte() -> {
                         Charsets.UTF_8.also {
-                            stream
-                                .skipNBytes(
-                                    3,
-                                )
+                            stream.readNBytes(3)
                         }
                     }
 

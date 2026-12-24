@@ -7,6 +7,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.view.WindowManager
 import app.mauri.sukrara.graph.NotificationCard
+import app.mauri.sukrara.graph.SystemColors
 
 /**
  * The ground System UI gives a notification without a colour of its own, where the glucose notification shows now:
@@ -42,8 +43,7 @@ object ShadeColor {
         val res = context.resources
         val effectId = res.getIdentifier(if (dark) "system_surface_effect_1_dark" else "system_surface_effect_1_light", "color", "android")
         val effect = effectId.takeIf { it != 0 }?.let { runCatching { context.getColor(it) }.getOrNull() }
-        val container =
-            context.getColor(if (dark) android.R.color.system_surface_container_dark else android.R.color.system_surface_container_light)
+        val container = SystemColors.surfaceContainer(context, dark)
         val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
         val blur = context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
         return choose(effect, container, NotificationCard.surface(context, dark), locked, blur)

@@ -334,7 +334,7 @@ fun AlertsSettingsContent(
                     )
                 }
             }
-            FooterText(stringResource(R.string.st_escalation_footer))
+            FooterText(stringResource(SwipeTexts.escalation))
         }
         // the wearer's pump alarms this phone sounds (SPEC §8): each phone's own, only while it follows someone
         if (ui.follower) {

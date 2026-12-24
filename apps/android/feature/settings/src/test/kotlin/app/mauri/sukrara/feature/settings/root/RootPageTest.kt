@@ -5,6 +5,8 @@ package app.mauri.sukrara.feature.settings.root
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -170,6 +172,33 @@ class RootPageTest {
         compose.onAllNodesWithText("Needs root")[0].assertExists()
         compose.onNodeWithText("Lock screen widget").performScrollTo().performClick()
         assertEquals(1, opened)
+    }
+
+    /** #371: before Android 14 root can do nothing for Sukrara, so nothing asks for it and every page says what it needs. */
+    @Test
+    @Config(sdk = [33])
+    fun `on Android 13 root is greyed with the version it needs, on its page and on the lock screen's`() {
+        var asked = 0
+        var lock by mutableStateOf(false)
+        val rooted = none.copy(root = RootAccess.Granted, module = ModuleState.NoScope)
+        compose.setContent {
+            SukraraTheme(dynamic = false) {
+                if (lock) {
+                    LockScreenContent(20.0, {}, {}, LockWidgetUi(true, LockLook(), rooted), openRoot = { asked++ })
+                } else {
+                    RootContent(RootUi(true, rooted), RootActions(setOn = { asked++ }, checkRoot = { asked++ }), {})
+                }
+            }
+        }
+        switch.assertIsNotEnabled()
+        compose.onNodeWithText("Use root").performTouchInput { click() }
+        // written on the switch, read by TalkBack on what is below it
+        compose.onAllNodesWithText("Needs Android 14 or newer")[0].assertExists()
+        lock = true
+        compose.waitForIdle()
+        compose.onNode(isToggleable() and hasText("Lock screen widget")).assertIsNotEnabled()
+        compose.onAllNodesWithText("Needs Android 14 or newer")[0].assertExists()
+        assertEquals(0, asked)
     }
 
     @Test fun `on the lock screen page everything of the widget is greyed and a tap opens Root`() {

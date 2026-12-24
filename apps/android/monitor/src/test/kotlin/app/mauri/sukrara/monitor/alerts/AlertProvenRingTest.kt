@@ -17,10 +17,16 @@ import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.testing.SentLog
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -120,6 +126,31 @@ class AlertProvenRingTest {
             order.clear()
             rig.runtime(presenter = phone, alarm = alarm).tick()
             assertEquals("shown without sound", 0, order.count { it == "awake" })
+        }
+
+    /** #370: the alarm's page lights the screen while its ring is on its way. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `whether an alert is up is said once a ring on its way has sounded`() =
+        runTest {
+            val sounded = CompletableDeferred<Unit>()
+            phone.proving = { sounded.await() }
+            val runtime = rig.runtime(presenter = phone)
+            assertFalse(runtime.alertUp())
+            val ring = launch { runtime.onState(low) }
+            runCurrent()
+            assertEquals("prove", order.last())
+            val up = async { runtime.alertUp() }
+            runCurrent()
+            assertFalse("it waits", up.isCompleted)
+            sounded.complete(Unit)
+            assertTrue(up.await())
+            ring.join()
+            later(1)
+            runtime.onState(rig.wearerState(rig.reading(120)))
+            later(1)
+            runtime.tick()
+            assertFalse(runtime.alertUp())
         }
 
     @Test fun `a ring is saved once it has sounded, and what is up is told before`() =

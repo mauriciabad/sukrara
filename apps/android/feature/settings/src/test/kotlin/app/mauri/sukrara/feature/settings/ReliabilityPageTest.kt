@@ -84,6 +84,14 @@ class ReliabilityPageTest {
     }
 
     @Test
+    @Config(sdk = [33])
+    fun `before Android 15 nothing asks about the sound while the phone is unlocked`() {
+        show()
+        compose.onNodeWithText(name(AlertRequirement.DoNotDisturb)).performScrollTo()
+        compose.onNodeWithText(name(AlertRequirement.SoundWhenUnlocked)).assertDoesNotExist()
+    }
+
+    @Test
     fun `ready - every setup item on, nothing to fix, no failed step`() {
         readiness = AlertReadiness(emptySet(), unlockedSound = UnlockedSound.Heard)
         show()

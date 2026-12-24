@@ -42,7 +42,9 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.stats.toPoint
+import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.lockedboot.LockedBootStore
+import app.mauri.sukrara.monitor.notify.SoundGap
 import app.mauri.sukrara.monitor.notify.WarmupCarrier
 import app.mauri.sukrara.monitor.pumpcare.AndroidSetCarePresenter
 import app.mauri.sukrara.monitor.pumpcare.SetCareActions
@@ -338,6 +340,7 @@ class AlertsModule(
             AndroidSensorEndPresenter(ctx, warmup),
             alarms.sensorEnd(clock),
             clock,
+            alertUp = { runtime.alertUp() || SoundGap.shared.alertRangWithin(LiveNotification.RING_WINDOW_MS) },
         ) { sensorEndSettings.first() }
 
     init {

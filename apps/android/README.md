@@ -1,6 +1,6 @@
 # apps/android — Sukrara for Android
 
-Sukrara's Android app: Kotlin only (JNI/C is fine), minSdk 36 / targetSdk 37, Jetpack Compose, GPL header on
+Sukrara's Android app: Kotlin only (JNI/C is fine), minSdk 33 / targetSdk 37, Jetpack Compose, GPL header on
 every file. It reads the shared specs and fixtures from [`contracts/`](../../contracts/) and builds the Libre 3 native core from a local
 Juggluco checkout (a release build fails without it). Architecture: [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md)
 §Android. Setup (JDK 21, SDK, emulator, signing): [`docs/DEVELOPMENT.md`](../../docs/DEVELOPMENT.md).

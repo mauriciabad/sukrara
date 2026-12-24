@@ -543,6 +543,13 @@ class SetupMachineTest {
         assertEquals(Ready, m.next(followed, follower))
     }
 
+    @Test fun `before Android 14 root can do nothing, so setup doesn't ask about it`() {
+        val old = facts.copy(rootWorks = false)
+        assertEquals(m.steps(facts) - Root, m.steps(old))
+        val stream = facts.copy(spec = SourceSpec.TheirSukrara)
+        assertEquals(m.steps(stream) - Root, m.steps(stream.copy(rootWorks = false)))
+    }
+
     @Test
     fun `the root step - every role, before the glucose notification`() {
         assertTrue(Root in m.steps(facts) && Root in m.steps(facts.copy(spec = SourceSpec.TheirSukrara)))

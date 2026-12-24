@@ -38,7 +38,7 @@ import java.time.Instant
 
 /** An alarm's page over the lock screen (#368): when it goes by itself, when it stays, and what it opens. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = Application::class)
+@Config(sdk = [33, 36], application = Application::class)
 class AlarmActivityTest {
     class Screen : AlarmActivity() {
         override val ports =

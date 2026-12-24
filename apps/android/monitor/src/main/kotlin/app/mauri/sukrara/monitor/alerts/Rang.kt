@@ -41,6 +41,8 @@ data class DueRing(
 data class Rang(
     val by: By,
     val words: String,
+    /** [By.NOBODY], but it vibrated, which is all that comes out of this phone as it is set now ([OwnRing.VIBRATES]). */
+    val vibrated: Boolean = false,
 ) {
     enum class By {
         /** Android played it from its notification, as ever. */

@@ -708,6 +708,37 @@ class SensorEndNotifierTest {
             assertTrue(shown.last().startsWith("countdown"))
         }
 
+    /** #370: an alarm that lights a phone without a screen lock is an unlock for Android, and the reminder would end its sound. */
+    @Test fun withAnAlertUpAReminderWaitsForAnotherUnlockOrItsOwnTime() =
+        runTest {
+            for (alertEnds in listOf(true, false)) {
+                store.update { SensorEndMemory() }
+                shown.clear()
+                clock.instant = Instant.parse("2026-01-15T12:00:00Z")
+                var alertUp = true
+                val notifier =
+                    SensorEndNotifier(store, presenter, { event, tick -> alarm = event to tick }, clock, { alertUp }) { settings }
+                notifier.update(true, SensorState.Active(end), clock.now().epochSecond, settings)
+                val at = Instant.ofEpochSecond(requireNotNull(alarm?.first))
+                val before = store.data.first()
+
+                clock.instant = at - Duration.ofHours(2)
+                notifier.unlocked()
+                assertTrue("$shown", shown.isEmpty())
+                assertEquals("not taken for told", before, store.data.first())
+                assertEquals("still planned", at.epochSecond, alarm?.first)
+                if (alertEnds) {
+                    alertUp = false
+                    notifier.unlocked()
+                    assertEquals(1, shown.count { it.startsWith("remind") })
+                    notifier.unlocked()
+                }
+                clock.instant = at
+                notifier.check()
+                assertEquals("once, alert over $alertEnds", 1, shown.count { it.startsWith("remind") })
+            }
+        }
+
     /** #140: the end countdown's timeout at the end sends the swipe's intent; it is no swipe. */
     @Test fun theCountdownsTimeoutAtTheEndIsNoSwipe() =
         runTest {
