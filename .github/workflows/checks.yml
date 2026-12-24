@@ -33,7 +33,7 @@ jobs:
           cache: apple-kotlin-probe-klib
       - name: Does the Apple code compile (klibs, made on Linux)
         working-directory: apps/android
-        run: ./gradlew --continue :core:protocol:compileKotlinIosArm64 :core:apple:compileKotlinIosArm64 :core:testing:compileKotlinIosArm64 :core:apple:compileKotlinWatchosArm64 2>&1 | grep -v 'C/C++\|suppressAgp' | tail -150 ; exit ${PIPESTATUS[0]}
+        run: ./gradlew --continue :core:protocol:compileKotlinIosArm64 :core:apple:compileKotlinIosArm64 :core:testing:compileKotlinIosArm64 :core:apple:compileKotlinWatchosArm64 :core:apple:compileKotlinWatchosDeviceArm64 :core:protocol:compileTestKotlinIosArm64 :core:alerts:compileTestKotlinIosArm64 2>&1 | grep -v 'C/C++\|suppressAgp' | tail -150 ; exit ${PIPESTATUS[0]}
   apple:
     runs-on: macos-26
     timeout-minutes: 90

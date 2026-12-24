@@ -14,6 +14,7 @@ import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.model.pump.PumpFresh
 import app.mauri.sukrara.core.platform.UTC
+import app.mauri.sukrara.core.platform.epochSecond
 import app.mauri.sukrara.core.platform.instantOfEpochSecond
 import app.mauri.sukrara.core.testing.contractNames
 import app.mauri.sukrara.core.testing.contractText
