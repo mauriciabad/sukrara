@@ -886,7 +886,10 @@ class AlertRuntime(
         planSensorEnded(m, now)
     }
 
-    /** When *Sensor ended* is looked at next without an input: none once the person has seen one that was held without sound. */
+    /**
+     * When *Sensor ended* is looked at next without an input, after the look at [now]: none once the person has seen one that was
+     * held without sound.
+     */
     private suspend fun planSensorEnded(
         m: AlertMachine,
         now: Long,
@@ -955,8 +958,8 @@ class AlertRuntime(
         decided(answer = true) {
             sensorEnded.seen()
             unheard.remove(DueRing.SENSOR_ENDED)
-            machine?.let { planSensorEnded(it, now()) }
             android(Step.Notify) { presenter.sensorEndedSeen() }
+            sensorEndedStep(now())
             saved()
             attempt(Step.Publish) { publishUi(now()) }
         }
@@ -1184,7 +1187,9 @@ class AlertRuntime(
     ): List<AlertEffect> {
         val muteAll = m.uiState(now).muteAllUntil
         val told = effects.none { it is AlertEffect.Escalated || it is AlertEffect.Mirror } || events.listening()
-        notes = AlertNotes.append(notes, AlertNotes.of(input, effects, now, muteAllSeen, muteAll, lastFired, told))
+        // with rules of its own a follower's phone shows none of the wearer's alerts: what rings is its own
+        val by = input.takeUnless { it is AlertInput.Remote && m.role != AlertRole.FOLLOWER_MIRROR }
+        notes = AlertNotes.append(notes, AlertNotes.of(by, effects, now, muteAllSeen, muteAll, lastFired, told))
         muteAllSeen = muteAll
         effects.filterIsInstance<AlertEffect.Fire>().forEach { lastFired[it.firing.kind.group] = it.firing.kind }
         // the followers first: whatever happens on this phone, they know
@@ -1647,7 +1652,8 @@ class AlertRuntime(
     ): Long? = listOfNotNull(a, b).minOrNull()
 
     private suspend fun setAlarm(at: Long?) {
-        val looks = listOfNotNull(sensorEndedAt, keptUntil).filter { it > now() }
+        // one that came due while a ring took its time hasn't been looked at: a minute later, never not at all (#394)
+        val looks = listOfNotNull(sensorEndedAt, keptUntil).map { if (it > now()) it else now() + RING_AGAIN_S }
         val wanted = earliest(earliest(at, looks.minOrNull()), ringing)
         alarmWanted = wanted
         alarmCalls.run(late = { alarm.set(alarmWanted) }) { alarm.set(wanted) }

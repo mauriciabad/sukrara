@@ -31,6 +31,8 @@ sealed interface RuleAction {
  * actions and an explicit `now` (epoch s) in, [RuleAction]s out; no clock, no I/O. Not thread-safe: the runtime
  * calls it from one serial dispatcher. Guarded by the timeline scenarios (`AlertScenarioTest`).
  *
+ * What comes in only changes what it knows; [evaluate] alone decides, and [AlertMachine] calls it once after everything that comes in.
+ *
  * Three groups (level, rate, no data), each with at most one [Episode] on one side. Within an episode the first
  * match alerts at once, a more severe kind of the side at once, then every `repeatMin` from the last alert (0 = once).
  * A treatment that answers it quiets it for its window and restarts the count (at once when the window ends if it
@@ -120,61 +122,53 @@ class AlertEngine(
     // region this device's actions (SPEC §2 "Notification actions", "States and exits")
 
     /** *Mute…* [kind]'s side for [min] minutes (on a muted side: Change). */
-    fun mute(kind: AlertKind, min: Int, s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
-        if (min <= 0) return emptyList()
+    fun mute(kind: AlertKind, min: Int, now: Long) {
+        if (min <= 0) return
         snoozes[kind.side] = (snoozes[kind.side] ?: Snooze()).copy(until = now + min * 60L, backSince = 0)
-        return evaluate(s, d, now)
     }
 
     /** *Remind less* on [kind]'s side: repeats every `relaxMin` at least. */
-    fun relax(kind: AlertKind, s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
+    fun relax(kind: AlertKind, s: AlertSettings) {
         snoozes[kind.side] = (snoozes[kind.side] ?: Snooze()).copy(relaxMin = s.actions.relaxMin, backSince = 0)
-        return evaluate(s, d, now)
     }
 
     /**
      * *Unmute* / *Alert me anyway*: the side's Mute ends and what quiets its episode now (treatments so far, the
      * falling mute) is lifted for the rest of the episode; still matching → alerts at once. Nothing quiet → nothing.
      */
-    fun unmute(kind: AlertKind, settings: AlertSettings, d: Doses, now: Long): List<RuleAction> {
+    fun unmute(kind: AlertKind, settings: AlertSettings, d: Doses, now: Long) {
         val s = inForce(settings, now)
         val side = kind.side
         val sn = snoozes[side]
         val muted = sn != null && sn.until > now
         val e = episodes[kind.group]?.takeIf { it.side == side }
         val quiet = e != null && (e.quiet != null || Rules.coveringDose(e.kind, s, d, now, e.lifted) != null)
-        if (!muted && !quiet) return emptyList()
+        if (!muted && !quiet) return
         if (sn != null) putSnooze(side, sn.copy(until = 0))
         e?.let {
             it.lifted = now
             it.liftPending = true
         }
-        return evaluate(s, d, now)
     }
 
     /** *Remind as usual*: the kind's own interval again (a repeat already due alerts at once). */
-    fun unrelax(kind: AlertKind, s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
-        val sn = snoozes[kind.side]?.takeIf { it.relaxMin > 0 } ?: return emptyList()
-        putSnooze(kind.side, sn.copy(relaxMin = 0))
-        return evaluate(s, d, now)
+    fun unrelax(kind: AlertKind) {
+        snoozes[kind.side]?.takeIf { it.relaxMin > 0 }?.let { putSnooze(kind.side, it.copy(relaxMin = 0)) }
     }
 
     /** *Mute all* until [until] ([Rules.NEVER] = until turned back on; a later call changes it). */
-    fun muteAll(until: Long, s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
-        if (until <= now) return emptyList()
-        muteAllUntil = until
-        return evaluate(s, d, now)
+    fun muteAll(until: Long, now: Long) {
+        if (until > now) muteAllUntil = until
     }
 
     /**
      * *Unmute* (Mute all): whatever matches and isn't muted otherwise alerts at once, however recent its last alert
      * (every episode was quiet under Mute all, as when it ends at its time).
      */
-    fun unmuteAll(s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
-        if (muteAllUntil <= now) return emptyList()
+    fun unmuteAll(now: Long) {
+        if (muteAllUntil <= now) return
         muteAllUntil = 0
         episodes.values.forEach { it.liftPending = true }
-        return evaluate(s, d, now)
     }
 
     // endregion
@@ -194,7 +188,7 @@ class AlertEngine(
     fun episodes(): Map<AlertGroup, Episode> = episodes.mapValues { it.value.copy() }
 
     /**
-     * A new reading (an older one than [last] only re-evaluates), then [evaluate]. [last] sent again with another value
+     * A new reading (an older one than [last] only fills the trend's window). [last] sent again with another value
      * (a corrected one: MiniMed's value from before, then the new one, at one time) is judged at once unless it would
      * alert less ([milder]: the next reading clears it); the episodes, their repeats and the Mutes go on. A reading dated after [now] (a sensor or phone clock ahead) counts as
      * taken now: otherwise it would hide every reading until the clock caught up. [delivered]: [AlertInput.Reading.delivered].
@@ -202,17 +196,15 @@ class AlertEngine(
     fun reading(
         r: AlertReading,
         s: AlertSettings,
-        d: Doses,
         now: Long,
         delivered: Boolean = true,
-    ): List<RuleAction> {
+    ) {
         val at = r.notAfter(now)
         // an older one (a late or backfilled reading) still fills the trend's window
         recent = Recent.keep(recent, at)
         val was = last
         if (was != null && was.t == at.t && was.mgdl != at.mgdl && !milder(at, was, inForce(s, now), now)) last = at else seed(at)
         if (delivered) sourceDelivered = true
-        return evaluate(s, d, now)
     }
 
     /** [r] would alert less than [was], taken at the same time: no level kind, or a milder one of the same side. */
@@ -222,13 +214,12 @@ class AlertEngine(
         return has.side == had.side && has.severity < had.severity
     }
 
-    /** The reading source started at [at] (null = none any more; the start already known changes nothing), then [evaluate]. */
-    fun sourceStarted(at: Long?, s: AlertSettings, d: Doses, now: Long): List<RuleAction> {
+    /** The reading source started at [at] (null = none any more; the start already known changes nothing). */
+    fun sourceStarted(at: Long?) {
         if ((at ?: 0) != sourceStart) {
             sourceStart = at ?: 0
             sourceDelivered = false
         }
-        return evaluate(s, d, now)
     }
 
     /**
@@ -255,7 +246,7 @@ class AlertEngine(
 
     /**
      * Re-check everything against the newest reading at [now]: no data, repeats, windows ending, the margin. [settings]'s
-     * night set applies inside its window.
+     * night set applies inside its window. Once more at the same time changes nothing.
      */
     fun evaluate(settings: AlertSettings, d: Doses, now: Long): List<RuleAction> {
         val s = inForce(settings, now)
@@ -317,7 +308,10 @@ class AlertEngine(
         return out
     }
 
-    /** When a timer check is next useful (no-data deadline, a repeat, a window or mute ending, the margin), or null. */
+    /**
+     * When a timer check is next useful (no-data deadline, a repeat, a window or mute ending, the margin), or null. Only after
+     * [evaluate] at [now]: what is due by then is left out.
+     */
     fun nextCheckAt(settings: AlertSettings, now: Long): Long? {
         if (!settings.on) return null
         val s = inForce(settings, now)
@@ -445,11 +439,13 @@ class AlertEngine(
 
     /**
      * The rise back into range holds [want] in [e] (SPEC §2 `muteRisingLow`, #193): any low alert; a very low only once a
-     * very low has alerted in the episode (never its first alert, nor the escalation from low to very low).
+     * very low has alerted in the episode (never its first alert, nor the escalation from low to very low), and not by the
+     * reading it is up with: another look at that one would take its first alert away as it rings (#394).
      */
-    private fun risingHolds(e: Episode, want: AlertKind, s: AlertSettings, now: Long): Boolean =
-        (want != AlertKind.VERY_LOW || (e.firedAt != null && e.firedKind == AlertKind.VERY_LOW)) &&
-            Rules.risingBackIntoRange(want, recent, s, now)
+    private fun risingHolds(e: Episode, want: AlertKind, s: AlertSettings, now: Long): Boolean {
+        val alerted = e.firedAt != null && e.firedKind == AlertKind.VERY_LOW && e.shown?.reading?.t != last?.t
+        return (want != AlertKind.VERY_LOW || alerted) && Rules.risingBackIntoRange(want, recent, s, now)
+    }
 
     /** When [e] alerts next for [k] (see the class comment). */
     private fun due(e: Episode, k: AlertKind, s: AlertSettings, d: Doses, now: Long): Long {
