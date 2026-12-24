@@ -156,11 +156,11 @@ public sealed class ScenarioRun
 
     // MARK: what the devices do, in the timelines' words
 
-    void Record(string what)
+    void Record(string what, bool late = false)
     {
         var minute = (int)(real.ToUnixTimeSeconds() / 60 - t0 / 60);
         if (!got.TryGetValue(minute, out var list)) got[minute] = list = [];
-        list.Add(what);
+        list.Insert(late ? 0 : list.Count, what);
     }
 
     /// <summary>Writes down what a device does and what its watches say. The timelines name alerts in words of their own
@@ -220,9 +220,9 @@ public sealed class ScenarioRun
             silent.Remove(kind.Group);
         }
 
-        public void Back(AlertSide side)
+        public void Back(AlertSide side, bool late = false)
         {
-            if (Alerts) Record($"back {side.RawValue}");
+            if (Alerts) run.Record($"{prefix}back {side.RawValue}", late);
         }
 
         public void Answered(AlertKind kind)

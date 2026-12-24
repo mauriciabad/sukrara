@@ -779,10 +779,21 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **A PC that sleeps or is off alerts nobody**: said in the setup and in Settings › Alerts. On waking, what was due rings at once,
   except *No data*, which first asks the source ([SPEC](../contracts/alerts/SPEC.md) §1).
 - **Night is where the PC is now**: a change of time zone counts at once.
+- **The part that decides runs in a process of its own** ([docs/67](67-windows-logic.md); `LogicModel`), once there is one: until then nothing of
+  this shows. While it starts, stops or hangs **nobody alerts, and that is all Sukrara says**: *Starting…*, after 20 s *Sukrara is still
+  starting*, or *Sukrara stopped monitoring*, in the value's place on the taskbar, in the panel and on Home; never the last value. It is
+  started again by itself after 1 s, 10 s, 1 min and then every 5 min. An alert that rings goes on until it is answered; one that is
+  over by the time it is back goes away.
+- **Sukrara stopped monitoring** as a notification: the third time in 10 minutes, once for a series of failures, as *No data* rings at that
+  hour. Nothing while *No data* or every alert is off or nothing is read; without a sound while every alert is muted. It goes when
+  Sukrara monitors again.
+- **A broken installation** (*A part of Sukrara doesn't start*, *Sukrara isn't installed right*) is said the same way.
 
 **States and exits**: *An alert up* → *Treatment*, *Repeat less*, *Mute*, a click (the panel), its × (it repeats as set), or glucose back in
 range. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
-itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page.
+itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page. *Sukrara stopped monitoring* → it comes
+back by itself, or *Quit*; its notification: *Open Sukrara*, its ×. *Something was damaged* → *OK*. *That didn't work* after a button → the
+alert is there again, as it was.
 
 ## When Sukrara for Mac stops
 

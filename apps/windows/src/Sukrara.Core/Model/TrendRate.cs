@@ -127,6 +127,12 @@ public interface TrendSample
 /// reads the reading's <c>Trend</c>. The sensor's own rate (<c>Reading.SensorRate</c>) is only the fallback.</summary>
 public static class TrendRate
 {
+    /// <summary><paramref name="r"/> with the trend the logic worked out for it by this same rule, in its own process
+    /// (docs/67): it is never worked out twice.</summary>
+    public static Reading WithTrend(
+        this Reading r, double? rate, int? band, TrendFrom from, double? held = null) =>
+        r with { Trend = rate is { } known ? new(known, band ?? PlainBand(known), from, held) : null };
+
     /// <summary>The window: the readings of the last 5 τ.</summary>
     public const double WindowTaus = 5.0;
     /// <summary>At least two readings ...</summary>

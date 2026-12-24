@@ -54,6 +54,10 @@ abstract partial class AppModel
 
     // MARK: notifications
 
+    /// <summary>Asks Windows again what it lets through (<see cref="Notifications"/>): the person may come from its
+    /// settings.</summary>
+    public virtual void CheckNotifications() { }
+
     /// <summary>What Windows lets through of Sukrara's notifications; null = this run shows none, or it isn't read yet.
     ///</summary>
     public NotificationState? Notifications
@@ -91,6 +95,20 @@ abstract partial class AppModel
 
     // MARK: asked or told once
 
+    /// <summary>A file the logic keeps was damaged and set aside, in words; null = none, or the person has read
+    /// it.</summary>
+    public NoticeContent? Damaged
+    {
+        get;
+        protected set
+        {
+            field = value;
+            Touch();
+        }
+    }
+
+    public void CloseDamaged() => Damaged = null;
+
     /// <summary>A pump is linked to her own glucose and <i>Alert sources</i> isn't answered (contracts/alerts/SPEC.md
     /// §2): the panel asks where the alerts should ring.</summary>
     public bool ShowsRingsTip =>
@@ -115,7 +133,7 @@ abstract partial class AppModel
             SetupDone = setupDone,
             Alerting = Alerts?.Ui.Active.Count > 0,
             OtherNotice = ShowsNotificationsWarning || ShowsRingsTip || Blocked.Count > 0 || StopNews != null
-                || Alerts?.FailedSteps.Count > 0 || Updates?.Reminder != null || AskFailed
+                || Alerts?.FailedSteps.Count > 0 || Updates?.Reminder != null || AskFailed || Damaged != null
                 || SettingsFile is { } file && (file.Unsaved != null || file.Lost != null),
             CardShown = NoDataReason == null,
         }, Now);

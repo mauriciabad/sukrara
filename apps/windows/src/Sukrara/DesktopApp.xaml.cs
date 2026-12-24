@@ -17,6 +17,7 @@ public sealed partial class DesktopApp : Application
     static readonly TimeSpan TrayAgain = TimeSpan.FromSeconds(3);
 
     static readonly Log log = new("app");
+    readonly AppServices services;
     readonly AppDelegate app;
     readonly SingleInstance only;
     /// <summary>The links to open, the one that started the app first.</summary>
@@ -36,8 +37,14 @@ public sealed partial class DesktopApp : Application
         this.only = only;
         if (link != null) links.Receive(link);
         // first, so that whatever fails after it is recorded and mended
-        // the null: this version shows no notifications, so an update can leave none
-        var services = new AppServices(plan, UpdateWindow.Updater(plan, () => app?.Model, () => null, Quit));
+        services = new AppServices(
+            plan, UpdateWindow.Updater(plan, () => app?.Model, () => services?.Notifications, Quit),
+            () =>
+            {
+                var activator = new NotificationActivator(plan.Data.Paths);
+                watches.Add(activator);
+                return activator;
+            });
         plan.Services.Start(services);
         app = new AppDelegate(services.Model(settings, Environment.GetEnvironmentVariable), services);
         // WinUI ends the app at an error and keeps the reason to itself
@@ -72,6 +79,7 @@ public sealed partial class DesktopApp : Application
         glance = new Glance(model);
         windows = new DesktopWindows(model, tray, beside: () => glance.Place ?? tray.Place, Quit);
         windows.Active += app.DidBecomeActive;
+        if (services.Answers is { } answers) windows.Coordinator.Follow(answers);
         tray.Pressed += windows.Panel.Pressed;
         tray.Selected += () => windows.Panel.Toggle(tray.Place, icon: true);
         tray.MenuAsked += at => SystemMenu.Show(tray.Handle, at,

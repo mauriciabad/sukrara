@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Diagnostics;
 using System.Globalization;
+using Sukrara.Testing;
 
 namespace Sukrara.Core.Tests;
 
@@ -25,16 +26,6 @@ public sealed class RestartHelperTests : IDisposable
             p.Dispose();
         }
         Directory.Delete(files.Directory, recursive: true);
-    }
-
-    /// <summary>A program of this build: every project's output is beside this one's
-    /// (<c>bin/&lt;project&gt;/debug…</c>). </summary>
-    static string Program(string project)
-    {
-        var mine = new DirectoryInfo(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
-        return Directory.GetDirectories(Path.Combine(mine.Parent!.Parent!.FullName, project), mine.Name + "*")
-            .Select(d => Path.Combine(d, project + ".exe")).Where(File.Exists).MaxBy(File.GetLastWriteTimeUtc)
-            ?? throw new FileNotFoundException($"{project} isn't built: its line in Sukrara.Core.Tests.csproj builds it");
     }
 
     Process Start(string program, string argument)
@@ -60,10 +51,10 @@ public sealed class RestartHelperTests : IDisposable
     /// <summary>Sukrara and its helper, which already watches it.</summary>
     async Task<(Process App, Process Helper)> Running(int inARow = 0)
     {
-        var app = Start(Program("Sukrara.StandIn"), "run");
+        var app = Start(Built.Program("Sukrara.StandIn"), "run");
         var order = new RestartOrder(
-            app.Id, app.StartTime, Program("Sukrara.StandIn"), files.Directory, inARow, inARow > 0 ? app.StartTime : null, words);
-        var helper = Start(Program("Sukrara.Restart"), Coding.Encode(order));
+            app.Id, app.StartTime, Built.Program("Sukrara.StandIn"), files.Directory, inARow, inARow > 0 ? app.StartTime : null, words);
+        var helper = Start(Built.Program("Sukrara.Restart"), Coding.Encode(order));
         Assert.Equal(RestartOrder.Watching, await helper.StandardOutput.ReadLineAsync(InAMinute));
         return (app, helper);
     }
@@ -212,7 +203,7 @@ public sealed class RestartHelperTests : IDisposable
     [InlineData("")]
     [InlineData("{}")]
     public async Task WithoutItsOrderItEnds(string order) =>
-        Assert.Equal(2, await Ended(Start(Program("Sukrara.Restart"), order)));
+        Assert.Equal(2, await Ended(Start(Built.Program("Sukrara.Restart"), order)));
 
     /// <summary>The helper tells its app by the very tick it started: rounded anywhere, a healthy Sukrara would look
     /// gone, and a second one would be opened beside it.</summary>

@@ -17,7 +17,7 @@ namespace Sukrara.Core;
 public sealed record Reading(DateTimeOffset T, int Mgdl, double? SensorRate = null)
 {
     /// <summary>THE trend at this reading (contracts/trend, #204), never stored or sent; written only by
-    /// <c>TrendRate.Annotate</c>.</summary>
+    /// <c>TrendRate.Annotate</c>, or by <c>TrendRate.WithTrend</c> where the logic did it in its own process.</summary>
     public ReadingTrend? Trend { get; internal init; }
 
     /// <summary>The trend's rate (mg/dL/min) every arrow, word and output shows; null = no trend.</summary>

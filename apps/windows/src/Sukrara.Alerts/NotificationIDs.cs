@@ -61,9 +61,13 @@ public static class AlertNotificationIDs
 
     /// <summary>The category an alert of <paramref name="kind"/> posts with; <paramref name="canLog"/> = this PC can
     /// add entries now.</summary>
-    public static string Category(AlertKind kind, AlertSettings s, bool relaxed, bool canLog = false)
+    public static string Category(AlertKind kind, AlertSettings s, bool relaxed, bool canLog = false) =>
+        Category(kind, relaxed, s.CanRelax(kind), canLog);
+
+    /// <summary>The same where whoever runs the rules says whether <i>Repeat less</i> would slow it.</summary>
+    public static string Category(AlertKind kind, bool relaxed, bool canRelax, bool canLog)
     {
-        var plain = relaxed ? AlertRelaxedCategory : s.CanRelax(kind) ? AlertCategory : AlertMuteOnlyCategory;
+        var plain = relaxed ? AlertRelaxedCategory : canRelax ? AlertCategory : AlertMuteOnlyCategory;
         return Logs(kind, canLog) ? plain + TreatmentSuffix : plain;
     }
 

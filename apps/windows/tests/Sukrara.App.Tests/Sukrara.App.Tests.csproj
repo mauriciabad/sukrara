@@ -14,6 +14,8 @@
     <PackageReference Include="Velopack" />
     <ProjectReference Include="../Sukrara.Testing/Sukrara.Testing.csproj" />
     <ProjectReference Include="../../src/Sukrara.App/Sukrara.App.csproj" />
+    <!-- the logic's tests run it at the other end of the pipe -->
+    <ProjectReference Include="../Sukrara.LogicStandIn/Sukrara.LogicStandIn.csproj" ReferenceOutputAssembly="false" />
     <Using Include="Xunit" />
     <!-- the contracts' cases and how a wrong one is told, as in every test project -->
     <Compile Include="../Sukrara.Core.Tests/Check.cs" Link="Check.cs" />

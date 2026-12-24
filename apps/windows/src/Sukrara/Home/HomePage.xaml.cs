@@ -44,8 +44,6 @@ sealed partial class HomePage : Page, IShown
         }
         shown = true;
         clock.Start();
-        // the graph scrolls through what was stored meanwhile
-        desk.Model.LoadHistory();
         Update();
     }
 

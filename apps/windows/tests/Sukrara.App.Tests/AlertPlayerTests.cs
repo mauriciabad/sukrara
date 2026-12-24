@@ -70,7 +70,7 @@ public sealed class AlertPlayerTests
     });
 
     void Play(string sound, bool untilAnswered = false) =>
-        player.Play(sound, sound, untilAnswered, why => failures.Add($"{sound}: {why}"));
+        player.Play(sound, sound, untilAnswered, why => failures.Add($"{sound}: {why}"), () => { });
 
     /// <summary>The last wait begun is over.</summary>
     async Task Elapses(double seconds)
@@ -152,8 +152,8 @@ public sealed class AlertPlayerTests
     [Fact]
     public Task ANewRingOfTheSameAlertReplacesItsSound() => Run(async () =>
     {
-        player.Play("level", "low", untilAnswered: false, _ => { });
-        player.Play("level", "very_low", untilAnswered: true, _ => { });
+        player.Play("level", "low", untilAnswered: false, _ => { }, () => { });
+        player.Play("level", "very_low", untilAnswered: true, _ => { }, () => { });
         Assert.Equal([1d, 3], speakers.Played);
         await PlaysToItsEnd();
         await Elapses(AlertPlayer.Pause);
@@ -248,7 +248,7 @@ public sealed class AlertPlayerTests
     [Fact]
     public Task WhatAFailureLeadsToMaySound() => Run(() =>
     {
-        player.Play("low", "low", untilAnswered: false, _ => Play("fast"));
+        player.Play("low", "low", untilAnswered: false, _ => Play("fast"), () => { });
         speakers.Ended!("broken");
         speakers.Ended!("broken");
         Assert.Equal([1d, 1, 2], speakers.Played);

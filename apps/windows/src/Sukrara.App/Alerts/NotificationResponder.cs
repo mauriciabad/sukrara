@@ -21,6 +21,8 @@ sealed class NotificationResponder
     /// <summary>A follower's <i>No data</i> alarm's <i>Update</i> (docs/48): what the panel's <i>Update…</i>
     /// does.</summary>
     public Action UpdateSukrara { get; set; } = () => { };
+    /// <summary><i>Treatment</i> on a side's alert: Add treatment answering it.</summary>
+    public Action<AlertSide> AddTreatment { get; set; } = _ => { };
     /// <summary>The unexplained-high checklist's <i>Set changed</i> (SPEC §9): logs a new set now.</summary>
     public Action LogSetChange { get; set; } = () => { };
     /// <summary>Its <i>Turn off</i>: the switch in Settings › Alerts.</summary>
@@ -53,7 +55,11 @@ sealed class NotificationResponder
             case AlertNotificationIDs.HighCheckOffAction: HighCheckOff(); break;
             case AlertNotificationIDs.UpdateAction: UpdateSukrara(); break;
             default:
-                if (App.Notifier.Treatment(r.ActionID, side) is { } treated) Ask(new AlertAction.Treatment(treated));
+                if (App.Notifier.Treatment(r.ActionID, side) is { } treated)
+                {
+                    Ask(new AlertAction.Treatment(treated));
+                    AddTreatment(treated);
+                }
                 else if (Settings() is { } s && App.Notifier.Action(r.ActionID, side, r.Typed, s) is { } action)
                     Ask(action);
                 break;

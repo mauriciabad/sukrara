@@ -39,6 +39,9 @@ sealed class FakeCenter(TimeSource? clock = null) : NotificationPosting
     public event Action<NotificationRequest>? Posted;
     public event Action<string>? Gone;
 
+    /// <summary>Whoever watched it is gone: another timeline begins.</summary>
+    public void Forget() => (Posted, Gone) = (null, null);
+
     public static readonly NotificationError Refusal = new("COMException", unchecked((int)0x803E0111));
 
     public void Add(NotificationRequest request, Action<NotificationError?> done)
@@ -142,7 +145,7 @@ sealed class FakePlayer : AlertPlaying
     /// <summary>Why the next ones fail at once; null = they play.</summary>
     public string? Fails { get; set; }
 
-    public void Play(string id, string sound, bool untilAnswered, Action<string> failed)
+    public void Play(string id, string sound, bool untilAnswered, Action<string> failed, Action heard)
     {
         var ring = new Ring(id, sound, untilAnswered, failed);
         if (Fails is { } why)
@@ -152,6 +155,7 @@ sealed class FakePlayer : AlertPlaying
         }
         Rings.Add(ring);
         if (untilAnswered) Going[id] = ring;
+        heard();
     }
 
     public void Stop(string id)

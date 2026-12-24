@@ -25,9 +25,7 @@ sealed class WindowCoordinator
     readonly WindowOpening windows;
 
     /// <param name="sound">Whether this PC's sound can be heard.</param>
-    /// <param name="checkNotifications">Asks Windows again what it lets through.</param>
-    public WindowCoordinator(
-        AppModel model, WindowOpening windows, Func<PcSoundState>? sound = null, Action? checkNotifications = null)
+    public WindowCoordinator(AppModel model, WindowOpening windows, Func<PcSoundState>? sound = null)
     {
         (this.model, this.windows) = (model, windows);
         Settings = new SettingsModel(
@@ -45,7 +43,7 @@ sealed class WindowCoordinator
             StoreTrouble = () => SettingsTrouble.Of(model.SettingsFile),
             Notifications = () => model.Notifications,
             Sound = sound ?? (() => PcSoundState.On),
-            CheckNotifications = checkNotifications ?? (() => { }),
+            CheckNotifications = model.CheckNotifications,
             ShowQuietWarning = () => model.HideQuietWarning(false),
         };
         Settings.Alerts.PumpNow = () => model.AlarmPump?.RawValue ?? "";
@@ -85,6 +83,16 @@ sealed class WindowCoordinator
     public TreatmentWindows AddTreatment { get; }
     /// <summary>Settings › Infusion set: her sets, and what is asked to open there.</summary>
     public InfusionSetModel Sets { get; }
+
+    /// <summary>What an answer to a notification opens or changes here.</summary>
+    public void Follow(NotificationResponder answers)
+    {
+        answers.OpenPanel = windows.OpenPanel;
+        answers.UpdateSukrara = () => model.Updates?.CheckNow();
+        answers.LogSetChange = () => MainActor.Start(AddTreatment.LogSetChange);
+        answers.HighCheckOff = () => Settings.Alerts.Update(s => s with { HighCheck = false });
+        answers.AddTreatment = side => AddTreatment.OpenAddTreatment(answering: side.MainKind);
+    }
 
     /// <summary>What the logic says now reaches the windows' models.</summary>
     void Update()

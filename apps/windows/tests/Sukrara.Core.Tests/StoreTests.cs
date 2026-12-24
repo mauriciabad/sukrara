@@ -57,7 +57,8 @@ public sealed class StoreTests : IDisposable
         var stop = TestContext.Current.CancellationToken;
         var read = Task.Run(() => StoreFiles.Read(At("a.json")), stop);
         var write = Task.Run(() => StoreFiles.Write([1], At("a.json")), stop);
-        await Task.Delay(80, stop);
+        // on this thread: while other tests keep the pool busy, a Delay ends long after its time
+        Thread.Sleep(80);
         held.Dispose();
         Assert.Equal([1], await read);
         await write;

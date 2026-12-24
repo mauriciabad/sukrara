@@ -162,6 +162,9 @@ sealed class Notifier : AlertNotifying
     public double? Stale { get; set; }
     /// <summary>The bug-report log: which alert was posted or cleared, never a value.</summary>
     public Action<string>? EventLog { get; init; }
+    /// <summary>The notification under this id rings, by whose sound: nothing is told of a ring that nobody can
+    /// hear.</summary>
+    public Action<string, HeardBy>? OnHeard { get; init; }
     /// <summary><see cref="FailedSteps"/> changed: the panel's "An alert couldn't be shown".</summary>
     public Action<ValueSet<string>>? OnFailedSteps { get; init; }
 
@@ -240,7 +243,7 @@ sealed class Notifier : AlertNotifying
             string? atOnce = null;
             var posted = false;
             windows = AlertSound.None;
-            player.Play(id, name, untilAnswered: s.Standing, failed: why =>
+            player.Play(id, name, s.Standing, heard: () => OnHeard?.Invoke(id, HeardBy.Sukrara), failed: why =>
             {
                 EventLog?.Invoke($"sound not played, Windows rings: {why}");
                 s.Unheard |= s.Ring == ring;
@@ -250,7 +253,8 @@ sealed class Notifier : AlertNotifying
             if (atOnce != null) windows = AlertSound.Alarm;
             posted = true;
         }
-        Add(request with { Content = request.Content with { Sound = windows } }, done);
+        // the person chose no sound for it: it is told by being shown
+        Add(request with { Content = request.Content with { Sound = windows } }, done, tells: sound is AlertSound.NoSound);
     }
 
     /// <summary>The sound of the ring number <paramref name="ring"/> of <paramref name="id"/> failed after its notification
@@ -289,12 +293,19 @@ sealed class Notifier : AlertNotifying
     delegate void Answer(NotificationError? error, bool current);
 
     /// <summary>Posts <paramref name="request"/> as it is, and remembers it as what its id shows.</summary>
-    void Add(NotificationRequest request, Answer done)
+    /// <param name="tells">Its being shown is a ring, also without a sound of Windows'.</param>
+    void Add(NotificationRequest request, Answer done, bool tells = false)
     {
         var s = Of(request.Id);
         s.Last = request;
         var turn = ++s.Turn;
-        center.Add(request, error => done(error, s.Turn == turn));
+        center.Add(request, error =>
+        {
+            if (error == null && (tells || request.Content.Sound != AlertSound.None)
+                && center.State.Sounds)
+                OnHeard?.Invoke(request.Id, HeardBy.Windows);
+            done(error, s.Turn == turn);
+        });
     }
 
     /// <summary>A post whose refusal only goes to the event log (the test alert, the muted and stopped notes).</summary>
@@ -509,6 +520,23 @@ sealed class Notifier : AlertNotifying
                 $"{reason}\n{L10n.T("No glucose readings or alerts until it's back.")}", InterruptionLevel.Passive)),
             Noted("stopped note"));
         EventLog?.Invoke("monitoring stopped: notice posted");
+    }
+
+    /// <summary>The same note, rung as <i>No data</i> rings now: nobody alerts, and Sukrara couldn't mend it by
+    /// itself.</summary>
+    /// <param name="sound">False = every alert is muted: it is only shown.</param>
+    public void RingStopped(string body, bool sound)
+    {
+        var s = settings().At(clock.Now, zone()).Ringing();
+        var request = new NotificationRequest(MonitoringStoppedID, new(
+            L10n.T("Sukrara stopped monitoring"), body,
+            sound ? Ringing(s[AlertKind.NoData].Alarm) : InterruptionLevel.Passive)
+        {
+            Category = LastWord.Category,
+        });
+        if (sound) Ring(request, SoundOf(AlertKind.NoData, s), Noted("stopped note"));
+        else Add(request, Noted("stopped note"));
+        EventLog?.Invoke($"monitoring stopped: {(sound ? "rung" : "notice posted")}");
     }
 
     public void PostMuted(AlertSide side, DateTimeOffset until, string category) => Add(

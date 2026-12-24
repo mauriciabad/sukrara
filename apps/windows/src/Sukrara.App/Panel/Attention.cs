@@ -94,6 +94,7 @@ static class AttentionContent
                 Buttons = [Button(L10n.T("Finish setup…"), setup)],
             };
         if (SettingsTrouble.Of(model.SettingsFile) is { } trouble) yield return new AttentionNotice("settings", trouble);
+        if (model.Damaged is { } damaged) yield return Say("damaged", damaged, Button(L10n.T("OK"), model.CloseDamaged));
         if (model is { ShowsNotificationsWarning: true, Notifications.Permission: { } permission })
         {
             var open = Button(L10n.T("Open notification settings"), () => links.OpenLink(AlertsRangesPane.NotificationSettings));

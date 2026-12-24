@@ -17,6 +17,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Sukrara.Testing/Sukrara.Testing.csproj" />
     <Project Path="tests/Sukrara.StandIn/Sukrara.StandIn.csproj" />
+    <Project Path="tests/Sukrara.LogicStandIn/Sukrara.LogicStandIn.csproj" />
     <Project Path="tests/Sukrara.Core.Tests/Sukrara.Core.Tests.csproj" />
     <Project Path="tests/Sukrara.Graph.Tests/Sukrara.Graph.Tests.csproj" />
     <Project Path="tests/Sukrara.Alerts.Tests/Sukrara.Alerts.Tests.csproj" />

@@ -30,7 +30,7 @@ class UnconnectedModel(LaunchPlan plan, SettingsStoring settings) : AppModel(pla
     public override void DidWake() { }
     public override void SystemTimeChanged() => Touch();
     public override void NetworkChanged(bool online) { }
-    public override void LoadHistory() { }
+    public override void Opened() { }
 
     public override DateTimeOffset Now => DateTimeOffset.Now;
     public override CardData CardData => new() { Readings = [], Now = Now.TimeIntervalSince1970 };
@@ -51,7 +51,6 @@ class UnconnectedModel(LaunchPlan plan, SettingsStoring settings) : AppModel(pla
     public override bool Awaits => false;
     public override SourceNow SourceNow => new() { Kind = SourceKind };
     public override PathNow? Path => null;
-    public override double? SourceStart => null;
     public override Task<bool> RetrySource() => no;
     public override bool FollowsSomeoneElse => false;
     public override bool OwnLogActive => false;

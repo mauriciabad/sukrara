@@ -218,5 +218,27 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 
 ## In Sukrara
 
-Nothing is built of this yet. In the C# it is one class, `LogicModel : AppModel`, beside `FixtureModel` and `UnconnectedModel`; no
-window changes.
+**The C# side is built** (2026-12-24, `apps/windows/src/Sukrara.App/Logic`), over a stand-in for the logic; the Kotlin side is written from this
+page and [`contracts/windows/logic.json`](../contracts/windows/logic.json). Nothing changes for a person until a logic is installed beside the app
+(`logic\`): until then the app says that this version can't read glucose yet.
+
+| | |
+|---|---|
+| `FromLogic`, `ToLogic`, `LogicJson` | the messages and their lines |
+| `LogicProcess`, `ProcessJob` | one run: the process in its job, the pipe on threads of its own, the answers it owes |
+| `LogicGuard` | the times of *A run*, and *When one of them dies* |
+| `LogicModel`, `LogicWhy`, `LogicAlerts`, `LogicHistory`, `LogicSettings` | the states as `AppModel` says them, what it asks, the settings |
+| `LogicRings` | *Rings*: through the `Notifier`, each answered with who was heard |
+
+What the page leaves open and how it was taken is said at the top of `logic.json`. Its command is one constant (`LogicCommand`).
+
+**Added** to what the page asks: a line of the process that can't be read is logged by its name, never its text, and one with a `q` is answered
+`failed`; a logic that lives but doesn't read (a line waits 15 s) is ended like one that hangs; a time in which Windows paused its programs
+counts as asleep, for this process stood still too.
+**Discarded**: a last value shown greyed while the logic starts again (it would pass for now's); a second ring for the same series of failures
+(the owner: whatever makes Sukrara ring more is asked first).
+
+**Tested** (`tests/Sukrara.App.Tests/Logic*Tests.cs`, the logic a real program at the other end of a real pipe, `tests/Sukrara.LogicStandIn`): every message; the
+guard's cases; all the timelines the C# rules know once, a sample with the rules started anew after each instant, and three with the process
+killed after each. The driver speaks only the page's messages, so it runs over the Kotlin's `--test` too. **Not tested**: sounds and
+notifications of a real Windows, a real sleep, the ten sleep timelines.

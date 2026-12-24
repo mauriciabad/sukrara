@@ -47,8 +47,6 @@ sealed partial class ReportPage : Page, IShown
             desk.Model.Changed += Count;
         }
         shown = true;
-        // the days before what is held may have come while it was away
-        desk.Model.LoadHistory();
         Count();
     }
 

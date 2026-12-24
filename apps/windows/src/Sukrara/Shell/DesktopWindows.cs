@@ -58,8 +58,10 @@ sealed class DesktopWindows : WindowOpening
     /// <summary>Opens the window where it was: a second start of the app, the Start menu.</summary>
     public void OpenMain() => Go(main?.Last ?? PageId.Home);
 
+    /// <summary>Opens a page: always for a person, who asked for it here, in the Start menu or on a notification.</summary>
     public void Go(PageId page, string? where = null)
     {
+        desk.Model.Opened();
         if (main is null)
         {
             main = new MainWindow(desk, placePath);

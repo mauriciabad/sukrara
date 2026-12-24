@@ -112,12 +112,13 @@ abstract partial class AppModel : TreatmentActions
     /// held).</summary>
     public abstract Task<ValueList<Reading>> StoredReadings(DateTimeOffset since);
 
-    /// <summary>Counts how often the history was read again (another source, the days before arrived): the report
-    /// counts anew.</summary>
+    /// <summary>Counts how often the history changed other than by a new reading (another source, the days before arrived):
+    /// the report counts anew.</summary>
     public abstract int HistoryLoads { get; }
 
-    /// <summary>The panel or the window opens: the history is read again.</summary>
-    public abstract void LoadHistory();
+    /// <summary>A person opened the panel or the window: a click, a key, the Start menu. Never when Windows or Sukrara itself
+    /// brings one to the front: whoever is told so takes it that somebody is looking.</summary>
+    public abstract void Opened();
 
     /// <summary>Why there is no value to show and what can be done, or null while one can be shown. Said also over the
     /// last value when nothing newer can come.</summary>
@@ -181,7 +182,7 @@ abstract partial class AppModel : TreatmentActions
     public abstract Task<bool> SendTestAlert(AlertKind kind);
 
     /// <summary>Why <i>Send test alert</i> can't show one in this run; null = it can.</summary>
-    public string? NoTestAlert =>
+    public virtual string? NoTestAlert =>
         Alerts == null ? L10n.T("This version can't alert yet")
         : Notifier == null ? L10n.T("This is a trial run with made-up data: it shows no notifications") : null;
 
@@ -196,10 +197,6 @@ abstract partial class AppModel : TreatmentActions
 
     /// <summary>How the readings come now; null = nothing says so yet.</summary>
     public abstract PathNow? Path { get; }
-
-    /// <summary>When the source now read began, or the PC woke (epoch s): until its readings had time to come, a sensor
-    /// past its end isn't said to have ended.</summary>
-    public abstract double? SourceStart { get; }
 
     /// <summary><i>Try again</i> on the source in use. False = there was nothing to ask.</summary>
     public abstract Task<bool> RetrySource();
@@ -260,8 +257,8 @@ abstract partial class AppModel : TreatmentActions
     /// <summary>The treatment log as the Treatments page shows it.</summary>
     public abstract TreatmentsNow TreatmentLog { get; }
 
-    /// <summary>A new entry, a changed one or a deleted one (a tombstone) goes into the log. False = it isn't in it:
-    /// not allowed, or it couldn't be stored.</summary>
+    /// <summary>A new entry, a changed one or a deleted one (a tombstone) goes into the log. False = nobody confirmed that it
+    /// is in it: not allowed, it couldn't be stored, or the answer never came. Sent again it is the same entry.</summary>
     public abstract Task<bool> Send(Treatment treatment);
 
     // MARK: the pump

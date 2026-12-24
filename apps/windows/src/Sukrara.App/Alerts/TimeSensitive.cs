@@ -78,6 +78,10 @@ sealed record NotificationState(
     public bool OursSounds(InterruptionLevel level) =>
         !Permission.Off && !Permission.Down.Contains(NotificationPermission.Sound)
         && (!DoNotDisturb || level == InterruptionLevel.Alarm);
+
+    /// <summary>Whether Windows sounds what it is given, now or once <i>Do not disturb</i>, which holds it back as the person
+    /// wants, is over.</summary>
+    public bool Sounds => !Permission.Off && !Permission.Down.Contains(NotificationPermission.Sound);
 }
 
 /// <summary>Where Sukrara stands with <i>Do not disturb</i> (#184), the Mac's Focus. Windows lets alarms through by

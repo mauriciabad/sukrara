@@ -39,7 +39,8 @@ partial class ReportModel
         var oldest = treatments.Select(t => (long?)t.T).Append(first).Min();
         if (period.Range(now.ToUnixTimeSeconds(), sensor, oldest) is not var (from, to)) return null;
         return new CsvExport(
-            stored ?? app.Readings(DateTimeOffset.FromUnixTimeSeconds(from)), treatments, from, to, now, sensor,
+            // as stored, with the sensor's own rate, which what is held for the charts doesn't have
+            stored ?? await app.StoredReadings(DateTimeOffset.FromUnixTimeSeconds(from)), treatments, from, to, now, sensor,
             app.Unit);
     }
 }

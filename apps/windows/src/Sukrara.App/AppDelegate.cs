@@ -43,7 +43,11 @@ sealed class AppDelegate
 
     /// <summary>The person comes back to a window of Sukrara: what they may have changed in Windows' settings is read
     /// again.</summary>
-    public void DidBecomeActive() => services.LoginItem?.Refresh();
+    public void DidBecomeActive()
+    {
+        services.LoginItem?.Refresh();
+        Model.CheckNotifications();
+    }
 
     /// <summary>The clock, the time zone or a regional setting changed. .NET keeps what it read of them: without
     /// forgetting it, every time would stay in the zone the PC travelled from.</summary>

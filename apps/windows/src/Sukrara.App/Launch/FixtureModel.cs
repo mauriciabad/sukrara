@@ -143,7 +143,7 @@ sealed partial class FixtureModel : AppModel
     public override void WillSleep() { }
     public override void DidWake() => Refresh();
     public override void SystemTimeChanged() => Refresh();
-    public override void LoadHistory() => Refresh();
+    public override void Opened() { }
 
     public override void NetworkChanged(bool online)
     {
@@ -186,25 +186,8 @@ sealed partial class FixtureModel : AppModel
     /// <summary>The cards of the panel and of every smaller surface.</summary>
     void Draw(SensorInfo sensor, long t)
     {
-        var entries = TreatmentLog.Entries;
-        var marks = CardAlertsMapping.Marks(entries);
-        var graph = Freshness.WithStale(shown.Select(r => new GraphReading(r)), delay: 60);
-        panelData = new CardData
-        {
-            Readings = graph,
-            Marks = marks,
-            Sensor = sensor,
-            Alerts = CardAlertsMapping.Of(engine.UIState(now), engine.Settings, marks, now, Graph.LastShown),
-            Now = now.TimeIntervalSince1970,
-            Slots = graph.Count == 0 ? null : SlotNumbers.Of(graph, now.TimeIntervalSince1970, [Graph]),
-            Pump = PumpCard.Of(
-                pumpState, t, PumpParams,
-                // each unit once: the pump's own boluses, not the entries that repeat them
-                PumpList.Given(
-                    [.. entries.Where(e => e.K == Treatment.Kind.Rapid).Select(e => (e.T, e.A))], pumpState.Boluses),
-                SiteEntries),
-        };
-        cardData = panelData with { Readings = [.. graph.Where(r => r.T > t - DayS)] };
+        panelData = Card(Freshness.WithStale(shown.Select(r => new GraphReading(r)), delay: 60), sensor);
+        cardData = panelData with { Readings = [.. panelData.Readings.Where(r => r.T > t - DayS)] };
     }
 
     /// <summary>The made-up days with the scene over their end, each reading with its own trend.</summary>
@@ -316,7 +299,6 @@ sealed partial class FixtureModel : AppModel
         _ => null,
     });
 
-    public override double? SourceStart => start.TimeIntervalSince1970;
 
     public override Task<bool> RetrySource()
     {

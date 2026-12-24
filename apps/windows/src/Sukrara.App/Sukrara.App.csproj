@@ -29,6 +29,7 @@
     <EmbeddedResource Include="../../../macos/Sources/SukraraApp/Resources/**/*.svg;../../../macos/Sources/SukraraApp/Resources/**/*.png"
                       LogicalName="Pictures/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Sukrara.App.Tests" />
+    <InternalsVisibleTo Include="Sukrara.LogicStandIn" />
     <InternalsVisibleTo Include="Sukrara" />
     <InternalsVisibleTo Include="Sukrara.Snap" />
   </ItemGroup>

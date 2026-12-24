@@ -30,8 +30,9 @@ public interface ScenarioReport
     /// <summary>After a restart: shown again without sound.</summary>
     void Resumed(AlertKind kind);
     void Cleared(AlertKind kind);
-    /// <summary>A side's Mute / Remind less ended by the margin.</summary>
-    void Back(AlertSide side);
+    /// <summary>A side's Mute / Remind less ended by the margin. <paramref name="late"/>: the device tells it after what it
+    /// led to in the same moment.</summary>
+    void Back(AlertSide side, bool late = false);
     /// <summary>The escalation was answered on the wearer's phone: shown again plain.</summary>
     void Answered(AlertKind kind);
 

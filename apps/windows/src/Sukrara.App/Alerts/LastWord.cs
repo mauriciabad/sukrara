@@ -111,12 +111,16 @@ sealed class LastWord(
     public void Follow(AlertEngine engine, SourceBefore? before = null, double closed = 0)
     {
         var now = clock.Now;
-        if (NextNoData(engine, now, before, closed) is not { } ring)
-        {
-            Remove();
-            return;
-        }
-        Keep(ring.AddingTimeInterval(Margin), engine.SettingsInForce(ring)[AlertKind.NoData].Alarm);
+        var ring = NextNoData(engine, now, before, closed);
+        Follow(ring, alarm: ring is { } at && engine.SettingsInForce(at)[AlertKind.NoData].Alarm);
+    }
+
+    /// <summary>The same where whoever runs the rules says when <i>No data</i> would ring (null = never), and whether like an
+    /// <paramref name="alarm"/>.</summary>
+    public void Follow(DateTimeOffset? noData, bool alarm)
+    {
+        if (noData is { } ring) Keep(ring.AddingTimeInterval(Margin), alarm);
+        else Remove();
     }
 
     void Keep(DateTimeOffset at, bool alarm)

@@ -83,6 +83,11 @@ $env:SUKRARA_DEV = '1'; $env:SUKRARA_FIXTURE = '1'; artifacts\bin\Sukrara\debug_
 (`settings/alerts/very_low`). `SUKRARA_THEME=dark|light` shows the other theme without changing the PC's. The icon's right-click has every
 scene, every reason for no value, and real alerts of made-up readings. Debug builds only.
 
+`$env:SUKRARA_LOGIC='<path>'` in place of `SUKRARA_FIXTURE` runs the app over a logic's program, with real notifications and sounds:
+`artifacts\bin\Sukrara.LogicStandIn\debug\Sukrara.LogicStandIn.exe` says a made-up person's readings and rings nothing.
+Such a run registers itself with Windows as the app that notifies: a click on a notification of an installed Sukrara opens this build until
+that Sukrara is started again.
+
 `tools/windows/ui.ps1` does it by itself: it opens the app, presses what it is told, types, and pictures the app's own windows
 (never the rest of the screen). **Tests can't open a WinUI window, so what a person types is only proven here**: a dose that
 vanished, one key too few and a digit in the wrong place all passed the tests (2026-12-24). Whoever changes a field, a form or a

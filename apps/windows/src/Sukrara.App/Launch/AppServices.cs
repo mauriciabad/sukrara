@@ -9,12 +9,20 @@ namespace Sukrara.App;
 /// crash, touches Windows' startup apps or starts an updater. <see cref="ServicesPlan.Start"/> calls it, so an offline
 /// run (a dev build, a snapshot, a made-up person) makes none of it.</summary>
 /// <param name="updater">Makes the updater; null = this version has none.</param>
-sealed class AppServices(LaunchPlan plan, Func<UpdaterEngine>? updater = null) : IServiceStarting
+/// <param name="activation">Makes what registers Sukrara with Windows as an app that notifies; null = this run shows no
+/// notifications.</param>
+sealed class AppServices(
+    LaunchPlan plan, Func<UpdaterEngine>? updater = null, Func<NotificationActivation>? activation = null)
+    : IServiceStarting
 {
     /// <summary>Brings Sukrara back after a crash.</summary>
     public StopKeeper? Stops { get; internal set; }
     public LoginItem? LoginItem { get; private set; }
     public Updates? Updates { get; private set; }
+    /// <summary>Windows' notifications, once the model rings through them; null = this run shows none.</summary>
+    public NotificationPosting? Notifications { get; private set; }
+    /// <summary>What an answer to one does, for the windows to add theirs.</summary>
+    public NotificationResponder? Answers { get; private set; }
 
     public void Start(Service service)
     {
@@ -34,25 +42,50 @@ sealed class AppServices(LaunchPlan plan, Func<UpdaterEngine>? updater = null) :
                 Updates = new Updates(updater());
                 Updates.Start();
                 break;
-            // the sources, the alerts and what they need belong to the logic behind AppModel, which this version
-            // doesn't have (UnconnectedModel)
+            // the sources and the alerts are the logic's, which the model starts (LogicModel)
             default: break;
         }
     }
 
-    /// <summary>The app's model over what this run started: a made-up person's in a fixture run, else the one that says
-    /// it can't read glucose yet.</summary>
+    /// <summary>The app's model over what this run started: a made-up person's in a fixture run, the logic's where one is
+    /// installed, else the one that says it can't read glucose yet.</summary>
     public AppModel Model(SettingsStoring settings, Func<string, string?> env)
     {
 #if DEBUG
         if (plan.Mode is LaunchMode.Fixture) return FixtureModel.Of(plan, settings, env);
 #endif
-        return new UnconnectedModel(plan, settings)
+        var firstUse = GuideTip.FirstUse(plan.Data.Paths);
+        if (Logic(env) is not { } logic || activation is null)
+            return new UnconnectedModel(plan, settings)
+            {
+                Stops = Stops,
+                LoginItem = LoginItem,
+                Updates = Updates,
+                FirstUse = firstUse,
+            };
+        Answers = new NotificationResponder();
+        Notifications = new SystemNotificationCenter(activation(), plan.Data.Paths, Answers.Respond);
+        var delivery = new AlertDelivery(
+            Notifications, new AlertPlayer(new SystemSoundOutput(plan.Mode)), () => PcSound.State);
+        var model = new LogicModel(plan, settings, logic, delivery)
         {
             Stops = Stops,
             LoginItem = LoginItem,
             Updates = Updates,
-            FirstUse = GuideTip.FirstUse(plan.Data.Paths),
+            FirstUse = firstUse,
         };
+        model.Hear(Answers);
+        return model;
+    }
+
+    /// <summary>What starts the logic; null = there is none, or this run must not alert.</summary>
+    internal LogicCommand? Logic(Func<string, string?> env)
+    {
+#if DEBUG
+        // a stand-in's program (tests/Sukrara.LogicStandIn), over this dev run's own data
+        if (env("SUKRARA_LOGIC") is { Length: > 0 } program) return LogicCommand.Of(Path.GetFullPath(program));
+#endif
+        return plan.Services.Allows(Service.Notifications | Service.Alerts)
+            ? LogicCommand.Installed(AppContext.BaseDirectory) : null;
     }
 }

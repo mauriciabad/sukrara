@@ -12,8 +12,9 @@ interface AlertPlaying
     /// <summary>Plays <paramref name="sound"/> (<see cref="AlertSound.Pack"/>'s name) for the notification
     /// <paramref name="id"/>: once, or again and again <paramref name="untilAnswered"/> (until <see cref="Stop"/>).
     /// <paramref name="failed"/>: it can't be heard, and why; the caller rings another way. It may come at once or later
-    /// (the speakers went away), at most once, and never after <see cref="Stop"/>.</summary>
-    void Play(string id, string sound, bool untilAnswered, Action<string> failed);
+    /// (the speakers went away), at most once, and never after <see cref="Stop"/>. <paramref name="heard"/>: it sounds, or
+    /// comes right after one that does.</summary>
+    void Play(string id, string sound, bool untilAnswered, Action<string> failed, Action heard);
 
     /// <summary>The notification was answered, or is gone: its sound ends at once.</summary>
     void Stop(string id);
@@ -60,13 +61,15 @@ sealed class AlertPlayer : AlertPlaying
 
     static readonly Log log = new("sounds");
 
-    sealed class Ring(string id, string name, SoundClip clip, bool untilAnswered, Action<string> failed)
+    sealed class Ring(
+        string id, string name, SoundClip clip, bool untilAnswered, Action<string> failed, Action heard)
     {
         public string Id => id;
         public string Name => name;
         public SoundClip Clip => clip;
         public bool UntilAnswered => untilAnswered;
         public Action<string> Failed => failed;
+        public Action Heard => heard;
         public int Tried { get; set; }
     }
 
@@ -76,6 +79,8 @@ sealed class AlertPlayer : AlertPlaying
     /// <summary>Waiting for their turn, the next one first.</summary>
     readonly List<Ring> waiting = [];
     Ring? playing;
+    /// <summary><see cref="playing"/> has started to sound.</summary>
+    bool sounds;
     /// <summary>What is waited for: the sound's start, its end, or the pause's.</summary>
     MainTask? wait;
 
@@ -99,7 +104,7 @@ sealed class AlertPlayer : AlertPlaying
 
     public event Action? OutputFound;
 
-    public void Play(string id, string sound, bool untilAnswered, Action<string> failed)
+    public void Play(string id, string sound, bool untilAnswered, Action<string> failed, Action heard)
     {
         Stop(id);
         if (load(sound) is not { } clip)
@@ -107,11 +112,12 @@ sealed class AlertPlayer : AlertPlaying
             failed("no such sound");
             return;
         }
-        var ring = new Ring(id, sound, clip, untilAnswered, failed);
+        var ring = new Ring(id, sound, clip, untilAnswered, failed, heard);
         if (untilAnswered) waiting.Insert(0, ring);
         else waiting.Add(ring);
         // the silence after a sound is no reason to wait
         if (playing == null) Next();
+        else if (sounds) heard();
     }
 
     public void Stop(string id)
@@ -138,12 +144,18 @@ sealed class AlertPlayer : AlertPlaying
     void Start(Ring ring)
     {
         ring.Tried++;
+        sounds = false;
         Within(StartsWithin, ring, "it doesn't start");
         try
         {
             output.Play(
                 ring.Clip,
-                started: () => Within(ring.Clip.Seconds + EndsWithin, ring, "it doesn't end"),
+                started: () =>
+                {
+                    sounds = true;
+                    Within(ring.Clip.Seconds + EndsWithin, ring, "it doesn't end");
+                    ring.Heard();
+                },
                 ended: why =>
                 {
                     if (why == null) Played(ring);

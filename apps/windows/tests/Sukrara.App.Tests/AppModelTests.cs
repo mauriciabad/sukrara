@@ -37,7 +37,7 @@ public class AppModelTests
         var told = 0;
         model.Changed += () => told++;
         model.DidWake();
-        model.LoadHistory();
+        model.SystemTimeChanged();
         model.NetworkChanged(online: false);
         Assert.Equal(0, told);
         await Task.Yield();

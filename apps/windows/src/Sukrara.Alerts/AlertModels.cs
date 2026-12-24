@@ -120,10 +120,11 @@ public abstract record QuietReason
 
     /// <summary>A treatment logged at <c>At</c> quiets it until <c>Until</c>.</summary>
     public sealed record Treatment(TreatmentKind Kind, DateTimeOffset At, DateTimeOffset Until) : QuietReason;
-    /// <summary>Falling back below the high threshold within the falling rule's window; no end of its own.</summary>
-    public sealed record FallingBack(int InMinutes) : QuietReason;
+    /// <summary>Falling back below the high threshold within the falling rule's window; no end of its own.
+    /// <c>InMinutes</c> null = not said (the logic in its own process, docs/67).</summary>
+    public sealed record FallingBack(int? InMinutes) : QuietReason;
     /// <summary>Rising back into range within the rising rule's window (#193); no end of its own.</summary>
-    public sealed record RisingBack(int InMinutes) : QuietReason;
+    public sealed record RisingBack(int? InMinutes) : QuietReason;
     /// <summary>This device's Mute of the side.</summary>
     public sealed record SideMuted(DateTimeOffset Until) : QuietReason;
     /// <summary>This device's Mute all (<c>Mutes.MuteAllForever</c> = until turned off).</summary>
@@ -168,8 +169,8 @@ public sealed class QuietReasonJson : JsonConverter<QuietReason>
         return (name, kind, at, until, minutes) switch
         {
             ("treatment", { } k, { } a, { } u, _) => new QuietReason.Treatment(k, a, u),
-            ("fallingBack", _, _, _, { } m) => new QuietReason.FallingBack(m),
-            ("risingBack", _, _, _, { } m) => new QuietReason.RisingBack(m),
+            ("fallingBack", _, _, _, var m) => new QuietReason.FallingBack(m),
+            ("risingBack", _, _, _, var m) => new QuietReason.RisingBack(m),
             ("sideMuted", _, _, { } u, _) => new QuietReason.SideMuted(u),
             ("allMuted", _, _, { } u, _) => new QuietReason.AllMuted(u),
             _ => throw new JsonException("not a quiet reason"),
@@ -189,6 +190,11 @@ public sealed class QuietReasonJson : JsonConverter<QuietReason>
             seconds.Write(writer, t, options);
         }
 
+        void Minutes(int? minutes)
+        {
+            if (minutes is { } m) writer.WriteNumber("inMinutes", m);
+        }
+
         writer.WriteStartObject();
         switch (value)
         {
@@ -200,11 +206,11 @@ public sealed class QuietReasonJson : JsonConverter<QuietReason>
                 break;
             case QuietReason.FallingBack q:
                 writer.WriteStartObject("fallingBack");
-                writer.WriteNumber("inMinutes", q.InMinutes);
+                Minutes(q.InMinutes);
                 break;
             case QuietReason.RisingBack q:
                 writer.WriteStartObject("risingBack");
-                writer.WriteNumber("inMinutes", q.InMinutes);
+                Minutes(q.InMinutes);
                 break;
             case QuietReason.SideMuted q:
                 writer.WriteStartObject("sideMuted");

@@ -113,6 +113,7 @@ public sealed partial class PanelWindow : Window
         else Open(beside, icon, keyboard);
     }
 
+    /// <summary>A person asked for it, on the icon, the glucose, a notification or a link: nothing else opens it.</summary>
     /// <param name="keyboard">Opened with the keyboard: the first thing to use shows that it has the focus.</param>
     internal void Open(Rect? beside, bool icon = false, bool keyboard = false)
     {
@@ -122,7 +123,7 @@ public sealed partial class PanelWindow : Window
             model.Changed += Update;
             clock.Start();
         }
-        model.LoadHistory();
+        model.Opened();
         Update();
         Place();
         AppWindow.Show(activateWindow: true);

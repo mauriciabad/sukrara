@@ -72,8 +72,9 @@ static class CardAlertsMapping
         }
     }
 
-    static AlertStatus Back(AlertStatus.Side side, int minutes, DateTimeOffset now) =>
-        new AlertStatus.Paused(side, now.TimeIntervalSince1970 + Math.Max(1, minutes) * 60);
+    /// <summary>Paused for <paramref name="minutes"/>; without a time when nobody said how long.</summary>
+    static AlertStatus Back(AlertStatus.Side side, int? minutes, DateTimeOffset now) => new AlertStatus.Paused(
+        side, minutes is { } m ? now.TimeIntervalSince1970 + Math.Max(1, m) * 60 : AlertStatus.Never);
 
     /// <summary>A Mute all's end for the card: one until turned off is its <c>Never</c>.</summary>
     static double Until(DateTimeOffset end) => Math.Min(end.TimeIntervalSince1970, AlertStatus.Never);
