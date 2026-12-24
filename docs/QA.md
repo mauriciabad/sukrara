@@ -1739,11 +1739,12 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       *Delete…*, pick them again → their glucose comes at once, with nothing from before.
 - [ ] Mac, Nightscout with *Treatments both ways* and a test site with insulin and carbs of today (#323): type another
       address → *Someone Else*; type the first one again → *Same Person*. The site's treatments page has each entry once.
-- [ ] Android and Mac, a Nightscout test site reachable at two addresses (#356), *Treatments both ways* on: log three doses in
-      Sukrara, a minute between them, and wait for the next reading. Mac: close Sukrara; Android: airplane mode. On the site,
-      Reports › Treatments, correct the first and delete the second. Mac: open Sukrara with the network off, type the second
-      address → *Same Person*, network on. Android: network on, *Connect* with the second address → *It's mine*. The site and
-      Sukrara show the corrected dose and the third, and the deleted one nowhere.
+- [ ] Android and Mac, a Nightscout test site reachable at two addresses, the first of which you can switch off (#356), *Treatments
+      both ways* on, connected to the first: log three doses in Sukrara, a minute between them, and wait for the next reading. Switch
+      the first address off and leave it off: Sukrara must not read what comes now before the move. At the second address, Reports ›
+      Treatments, correct the first dose and delete the second; Sukrara still shows all three as they were. *Connect* with the second
+      address → *Same Person* (Android: *It's mine*). The site and Sukrara show the corrected dose and the third, and the deleted one
+      nowhere, also after two more readings.
 - [ ] Android, two Nightscout test sites (#356), *Treatments both ways* on, doses of the last hours on the first: *Set time
       automatically* off and the clock 30 h ahead, change to the second site → *It's mine*, wait for a reading, *Set time
       automatically* on. At the next reading every dose is in Sukrara and on the second site, once.

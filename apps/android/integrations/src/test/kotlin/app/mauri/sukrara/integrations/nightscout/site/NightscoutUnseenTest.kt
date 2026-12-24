@@ -200,6 +200,16 @@ class NightscoutUnseenTest {
             assertBoth(old, 2.0)
         }
 
+    /** The history is deleted while a dose is on its way to the site: nothing is remembered of it, nor of the site. */
+    @Test
+    fun aHistoryDeletedWhileADoseIsSentIsForgotten() =
+        world {
+            old.onChange = { runBlocking { leavePerson("") } }
+            dose(8.0)
+            assertEquals(listOf(8.0), old.units())
+            assertEquals(NsSourceState(device = state.device), state)
+        }
+
     /** A dose changed here while the phone reads the site: the person's version stays, and goes up. */
     @Test
     fun aDoseChangedWhileTheSiteAnswersKeepsThePersonsVersion() =

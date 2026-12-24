@@ -76,8 +76,14 @@ internal class FakeSite {
     /** What it is told is done, and its answer never arrives. */
     var losesAnswers = false
 
+    /** The token can only read: nothing it is told is done. */
+    var readOnly = false
+
     /** How often the phone changed something on it. */
     var changes = 0
+
+    /** Called once, while the phone changes something on it. */
+    var onChange: (() -> Unit)? = null
 
     /** Called once, while the phone reads the day's treatments. */
     var onRead: (() -> Unit)? = null
@@ -149,9 +155,11 @@ internal class FakeSite {
         r: Request,
         what: () -> Unit,
     ): Response {
+        if (readOnly) return reply(r, "", code = 401)
         end.step()
         changes++
         what()
+        onChange?.also { onChange = null }?.invoke()
         if (losesAnswers) throw IOException("no answer")
         return reply(r, "[]")
     }
@@ -391,6 +399,13 @@ internal class NightscoutWorld(
 
     /** The source is taken away, and nothing else is changed. */
     suspend fun disconnect() = config.set(NsSourceSettings())
+
+    /** The token may write from now on, and the person says so. */
+    suspend fun writesAgain(site: FakeSite) {
+        site.readOnly = false
+        source.retryWrites()
+        scope.runCurrent()
+    }
 
     /** The app closed, or ended, and started again. */
     fun reopened() {
