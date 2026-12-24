@@ -138,6 +138,11 @@ function sukraraFaceValue(logger as Logger) as Boolean {
     Test.assertMessage(!r.trend() && "180".equals(r.text()), "struck: the value without its trend");
     r = new SukraraFace.Reading(p, 0, now + 1201);
     Test.assertMessage(r.text() == null, "gone: no value");
+    // a value of a wrong kind: none, and no trend beside it
+    (p.get("g") as Dictionary).put("v", "180");
+    r = new SukraraFace.Reading(p, 0, now);
+    Test.assertMessage(r.text() == null && !r.trend() && r.level() == null, "no number: no value, no trend");
+    (p.get("g") as Dictionary).put("v", 180);
     // a phone clock 60 s ahead: the reading is 60 s old on the watch's clock already
     r = new SukraraFace.Reading(p, 60, now);
     Test.assertEqualMessage(r.ageS, 60, "the skew");

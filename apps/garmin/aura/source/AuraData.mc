@@ -87,7 +87,7 @@ module AuraData {
             for (var i = 0; i < items.size(); i++) {
                 var it = items[i];
                 var a = it instanceof Dictionary ? it.get("a") : null;
-                if ((a instanceof Number || a instanceof Float) && it.get("k") instanceof String) {
+                if ((a instanceof Number || a instanceof Float || a instanceof Double) && it.get("k") instanceof String) {
                     out.add([it.get("k"), a.toFloat()]);
                 }
             }

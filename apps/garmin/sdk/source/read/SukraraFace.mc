@@ -401,7 +401,7 @@ module SukraraFace {
         // Whether to draw the trend arrow now: a trend, a value that isn't struck through, not LO / HI.
         (:sukraraFace)
         function trend() as Boolean {
-            return deg != null && freshness <= LATE && (mgdl as Number) >= 40 && (mgdl as Number) <= 400;
+            return deg != null && mgdl != null && freshness <= LATE && (mgdl as Number) >= 40 && (mgdl as Number) <= 400;
         }
 
         // The value's place among the person's limits, as Sukrara colours it: −2 very low (≤ veryLow), −1 low
