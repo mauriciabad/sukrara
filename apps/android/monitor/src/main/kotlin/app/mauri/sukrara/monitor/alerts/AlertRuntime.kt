@@ -72,6 +72,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import app.mauri.sukrara.alerts.AlertUiState as EngineUiState
 import app.mauri.sukrara.alerts.TreatmentKind as EngineTreatmentKind
 
@@ -184,7 +185,7 @@ class AlertRuntime(
     private val unposted = HashMap<AlertGroup, Boolean>()
 
     /**
-     * What else rang and nobody heard, and when (epoch s): a pump alarm by its kind ([PumpAlertKind.wire]), [SENSOR_ENDED]. It is due
+     * What else rang and nobody heard, and when (epoch s): a pump alarm by its kind ([PumpAlertKind.wire]), [DueRing.SENSOR_ENDED]. It is due
      * again a minute later ([ringUnheard]), as an alert whose [unposted] is false, until it has sounded, the person has answered it or
      * it is over; saved, so also in the next process.
      */
@@ -201,6 +202,9 @@ class AlertRuntime(
     private var staleS: Long? = null
     private val shownLook = HashMap<AlertGroup, AlertLiveValue.Look>()
     private val rangAt = HashMap<AlertGroup, Long>()
+
+    /** The firing each group last rang for, read without this runtime's turn ([swiped]). */
+    private val rung = ConcurrentHashMap<AlertGroup, String>()
     private val dismissed = HashSet<AlertGroup>()
 
     /**
@@ -304,13 +308,14 @@ class AlertRuntime(
     /** The rings of this input, the one to be heard first: posted, not yet proven ([settle]). */
     private val due = mutableListOf<Due>()
 
-    /** [what] rang, for the log; to ring again when nobody hears it: [group] whose alert it is, or else its key in [unheard]. */
+    /** [what] rang, for the log; to ring again when nobody hears it: [group] whose alert it is, or else [other], its key in [unheard]. */
     private class Due(
         val ring: DueRing,
         val what: String,
         val group: AlertGroup? = null,
-        val other: String? = null,
-    )
+    ) {
+        val other get() = ring.slot.takeIf { group == null }
+    }
 
     /** The time last wanted of the alarm: an older one that lands late is set right by it. */
     @Volatile
@@ -442,6 +447,7 @@ class AlertRuntime(
     }
 
     override suspend fun mute(kind: String, minutes: Int) {
+        AlertKind.fromWire(kind)?.let { presenter.answered(it.group.wire) }
         logEvent("$kind: muted for ${minutes * 60} s")
         action(kind) { AlertInput.Mute(it, minutes) }
     }
@@ -462,6 +468,7 @@ class AlertRuntime(
     }
 
     override suspend fun muteAll(minutes: Int?) {
+        presenter.answered(null)
         logEvent("all alerts: muted ${minutes?.let { "for ${it * 60} s" } ?: "until turned on"}")
         process(AlertInput.MuteAll(if (minutes == null) Rules.NEVER else now() + minutes * 60L))
     }
@@ -469,6 +476,18 @@ class AlertRuntime(
     override suspend fun unmuteAll() {
         logEvent("all alerts: unmuted")
         process(AlertInput.UnmuteAll)
+    }
+
+    /**
+     * The person swipes [kind]'s alert away, told before [acknowledge] and [dismissed], which wait for their turn: what rings for it
+     * stops. The swipe of an older notification leaves the ring of the one up now.
+     */
+    fun swiped(
+        kind: String,
+        firingId: String?,
+    ) {
+        val group = AlertKind.fromWire(kind)?.group ?: return
+        if (firingId != null && rung[group] == firingId) presenter.answered(group.wire)
     }
 
     /**
@@ -700,10 +719,12 @@ class AlertRuntime(
 
     /** The person swiped a pump alarm away (SPEC §8): it stays away until its next ring. */
     suspend fun pumpSeen(kind: String) {
+        val alarm = PumpAlertKind.fromWire(kind) ?: return
+        presenter.answered(alarm.wire)
         decided {
-            pumpAlerts.seen(PumpAlertKind.fromWire(kind) ?: return@decided)
+            pumpAlerts.seen(alarm)
             unheard.remove(kind)
-            android(Step.Notify) { presenter.pumpSeen() }
+            android(Step.Notify) { presenter.pumpSeen(alarm) }
             saved()
         }
     }
@@ -769,8 +790,8 @@ class AlertRuntime(
                 val posted = android(Step.Notify) { presenter.showSensorEnded(who, sensorEnded.sure, alarm, silent = false) }
                 // no data is off: it shows without sound
                 if (alarm != null) {
-                    val ring = DueRing(AlertGroup.NO_DATA.wire, AlertKind.NO_DATA, alarm, posted, gaveUp(Step.Notify))
-                    due += Due(ring, if (sensorEnded.sure) "sensor ended" else "sensor ended, not sure", other = SENSOR_ENDED)
+                    val ring = DueRing(DueRing.SENSOR_ENDED, AlertKind.NO_DATA, alarm, posted, gaveUp(Step.Notify))
+                    due += Due(ring, if (sensorEnded.sure) "sensor ended" else "sensor ended, not sure")
                 }
             }
 
@@ -810,9 +831,10 @@ class AlertRuntime(
 
     /** The person swiped *Sensor ended* away (SPEC §10): it stays away until it rings again. */
     suspend fun sensorEndedSeen() {
+        presenter.answered(DueRing.SENSOR_ENDED)
         decided {
             sensorEnded.seen()
-            unheard.remove(SENSOR_ENDED)
+            unheard.remove(DueRing.SENSOR_ENDED)
             machine?.let { planSensorEnded(it, now()) }
             android(Step.Notify) { presenter.sensorEndedSeen() }
             saved()
@@ -826,8 +848,8 @@ class AlertRuntime(
                 is PumpAlertEffect.Ring -> {
                     turn()
                     val posted = android(Step.Notify) { presenter.showPump(e.kind, e.cause, who, silent = false) }
-                    val ring = DueRing(DueRing.PUMP, AlertKind.NO_DATA, alarm = false, posted, gaveUp(Step.Notify))
-                    due += Due(ring, "pump alert", other = e.kind.wire)
+                    val ring = DueRing(e.kind.wire, AlertKind.NO_DATA, alarm = false, posted, gaveUp(Step.Notify))
+                    due += Due(ring, "pump alert")
                 }
 
                 is PumpAlertEffect.Show -> {
@@ -1146,6 +1168,7 @@ class AlertRuntime(
         if (!silent) {
             dismissed.remove(group)
             rangAt[group] = now
+            rung[group] = f.id
             // a new notification, judged by the lock at this moment (#248): on the wrist only with the phone locked
             if (calls.runOr(true) { locked() }) onWrist += group else onWrist -= group
         }
@@ -1223,12 +1246,12 @@ class AlertRuntime(
         if (unheard.isEmpty()) return
         val pump = pumpAlerts.resume().filterIsInstance<PumpAlertEffect.Show>().associateBy { it.kind.wire }
         val ended = noDataAlarm() != null && sensorEnded.state?.let { it.visible && it.rang && !it.seen } == true
-        unheard.keys.retainAll { it in pump || (it == SENSOR_ENDED && ended) }
+        unheard.keys.retainAll { it in pump || (it == DueRing.SENSOR_ENDED && ended) }
         // Mute all holds them as it holds the first ring (SPEC §8, §10)
         if (m.uiState(now).muteAllUntil > now) return
         val again = unheard.filter { (key, at) -> now - at !in 0 until TRY_AGAIN_S && due.none { it.other == key } }.keys
         applyPump(again.mapNotNull { pump[it] }.map { PumpAlertEffect.Ring(it.kind, it.cause) })
-        if (SENSOR_ENDED in again) applySensorEnded(SensorEndedEffect.RING)
+        if (DueRing.SENSOR_ENDED in again) applySensorEnded(SensorEndedEffect.RING)
     }
 
     /** Whether something rang that nobody heard and that is still to ring: the alarm is a minute away then. */
@@ -1405,6 +1428,7 @@ class AlertRuntime(
     private fun forgetShown() {
         shownLook.clear()
         rangAt.clear()
+        rung.clear()
         dismissed.clear()
         onWrist.clear()
         postedAt.clear()
@@ -1648,9 +1672,6 @@ class AlertRuntime(
     companion object {
         /** A post this recent (s) is on screen whatever Android lists yet ([showing]). */
         const val GONE_GRACE_S = 5L
-
-        /** [unheard]'s *Sensor ended*. */
-        private const val SENSOR_ENDED = "sensor_ended"
 
         /** A ring that nobody heard isn't tried again for this long (s), whatever comes in: its minute does. */
         private const val TRY_AGAIN_S = 10L

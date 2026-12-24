@@ -307,6 +307,10 @@ class AlertNotifier(
         rings?.stop(group.wire)
     }
 
+    override fun answered(slot: String?) {
+        rings?.stop(slot)
+    }
+
     override fun landed() {
         rings?.landed()
     }
@@ -441,7 +445,7 @@ class AlertNotifier(
                 .setCategory(AlertCategory.of(alarm = false, AlertCategory.Dnd.of(nm)))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(openApp())
-                .setDeleteIntent(pumpSeen(kind))
+                .setDeleteIntent(pumpSeenIntent(kind))
                 .setContentTitle(AlertCopy.pumpHeadline(kind, w))
                 .setContentText(body)
                 .setStyle(Notification.BigTextStyle().bigText(body))
@@ -451,22 +455,20 @@ class AlertNotifier(
                 .setGroup(NotificationGroups.Group.ALERTS.key)
                 .apply { if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
         who?.let(b::setSubText)
-        if (!silent) expect(DueRing.PUMP, Channels.ALERT_PUMP, AlertKind.NO_DATA, alarm = false)
+        if (!silent) expect(kind.wire, Channels.ALERT_PUMP, AlertKind.NO_DATA, alarm = false)
         post(NotificationIds.pumpAlert(kind.ordinal), b.build(), Channels.ALERT_PUMP)
         if (!silent) runCatching { rang() }
     }
 
-    override fun pumpSeen() {
-        rings?.stop(DueRing.PUMP)
-    }
+    override fun pumpSeen(kind: PumpAlertKind) = answered(kind.wire)
 
     override fun clearPump(kind: PumpAlertKind) {
-        pumpSeen()
+        pumpSeen(kind)
         NotificationGroups.cancel(ctx, NotificationIds.pumpAlert(kind.ordinal), NotificationGroups.Group.ALERTS)
     }
 
     /** The swipe of [kind]'s pump alarm: seen, it stays away until its next ring. */
-    private fun pumpSeen(kind: PumpAlertKind): PendingIntent =
+    private fun pumpSeenIntent(kind: PumpAlertKind): PendingIntent =
         PendingIntent.getBroadcast(
             ctx,
             AlertActions.PUMP_SEEN_REQUEST + kind.ordinal,
@@ -504,17 +506,17 @@ class AlertNotifier(
                 .apply { if (quiet) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
         who?.let(b::setSubText)
         if (loud && !quiet && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(null, title), true)
-        if (!quiet) expect(AlertGroup.NO_DATA.wire, channel, AlertKind.NO_DATA, loud)
+        if (!quiet) expect(DueRing.SENSOR_ENDED, channel, AlertKind.NO_DATA, loud)
         post(NotificationIds.SENSOR_ENDED_THERE, b.build(), channel)
         if (!quiet) runCatching { rang() }
     }
 
     override fun clearSensorEnded() {
-        stopSound(AlertGroup.NO_DATA)
+        sensorEndedSeen()
         NotificationGroups.cancel(ctx, NotificationIds.SENSOR_ENDED_THERE, NotificationGroups.Group.ALERTS)
     }
 
-    override fun sensorEndedSeen() = stopSound(AlertGroup.NO_DATA)
+    override fun sensorEndedSeen() = answered(DueRing.SENSOR_ENDED)
 
     /** Its swipe. */
     private fun sensorEndedSeenIntent(): PendingIntent =

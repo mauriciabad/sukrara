@@ -86,6 +86,7 @@ class AlertActionReceiver : BroadcastReceiver() {
                     // the glucose notification that carried it comes back at once without it (silently), a separate
                     // alert's group is tidied up
                     val firing = intent.getStringExtra(FIRING)
+                    runtime.swiped(kind, firing)
                     runtime.acknowledge(kind)
                     runtime.dismissed(kind, firing)
                     if (!intent.getBooleanExtra(GLUCOSE, false)) NotificationGroups.tidy(context, NotificationGroups.Group.ALERTS)

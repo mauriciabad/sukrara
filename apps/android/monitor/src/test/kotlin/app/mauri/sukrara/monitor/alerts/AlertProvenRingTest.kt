@@ -258,12 +258,12 @@ class AlertProvenRingTest {
             val old = rig.reading(120, t0.minusSeconds(3600))
             val state = rig.followerState(old).copy(sensor = SensorState.PastEnd(t0.minusSeconds(4000)))
             runtime.onState(state.copy(monitoringStartedAt = t0.minusSeconds(7200)))
-            assertEquals(listOf("no_data" to AlertKind.NO_DATA), phone.due.map { it.slot to it.kind })
+            assertEquals(listOf(DueRing.SENSOR_ENDED to AlertKind.NO_DATA), phone.due.map { it.slot to it.kind })
             phone.due.clear()
             runtime.onPumpAlarms(
                 PumpAlarmsNow(t0.epochSecond, 3600, listOf(PumpAlarm(AlarmKind.Occlusion, "occlusion", t0.epochSecond))),
             )
-            assertEquals(listOf(DueRing(DueRing.PUMP, AlertKind.NO_DATA, alarm = false)), phone.due)
+            assertEquals(listOf(DueRing("pump_blocked", AlertKind.NO_DATA, alarm = false)), phone.due)
             assertEquals(listOf("sensor ended, not sure: said", "pump alert: said"), rig.said)
             phone.due.clear()
             val again = AlertRig()

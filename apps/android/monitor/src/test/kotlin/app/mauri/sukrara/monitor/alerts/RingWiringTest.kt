@@ -123,6 +123,28 @@ class RingWiringTest {
         assertEquals(listOf(lowChannel), rings)
     }
 
+    /** The pump's occlusion is over as it reports that it stopped: one pass takes the one away and rings the other. */
+    @Test fun `what goes takes only its own ring along`() {
+        val kinds = listOf(PumpAlertKind.STOPPED, PumpAlertKind.BLOCKED)
+        var now = 0L
+        val proof = RingProof(sounds, clock = { now })
+        val notifier = AlertNotifier(ctx, proof)
+        notifier.showPump(kinds[0], PumpAlarm(AlarmKind.DeliveryStopped, "stopped", 1_000), who = null, silent = false)
+        now += 5
+        notifier.clearPump(kinds[1])
+        assertEquals(true, proof.asked(AlertKind.NO_DATA))
+        // no data rings as Sensor ended goes: a new sensor that nobody said is on
+        now += 60_000
+        val noData = Firing(AlertKind.NO_DATA, "n", 1, null, 0.0, 1_000)
+        notifier.show(noData, settings, silent = false, who = null, relaxedMin = 0)
+        now += 5
+        notifier.clearSensorEnded()
+        assertEquals(true, proof.asked(AlertKind.NO_DATA))
+        notifier.clear(AlertGroup.NO_DATA)
+        now += 5
+        assertEquals("it went itself", false, proof.asked(AlertKind.NO_DATA))
+    }
+
     @Test fun `clearing or muting an alert stops Sukrara's own sound`() =
         runTest {
             val due = DueRing(AlertGroup.LEVEL.wire, AlertKind.LOW, alarm = true, posted = false)

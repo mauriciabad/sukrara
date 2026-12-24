@@ -371,6 +371,9 @@ normal notification and says a Focus can hold it back.
   - **A ring is saved as rung only after that.** The followers are told first; the alarm stays a minute away until then. A ring
     nobody could sound is saved as still due (`AlertRecord.unheard`) and rings again a minute later, also in a new process, until it is
     heard, the person answers it (opens the app, swipes it away, mutes it) or it is over.
+  - **An answer comes first:** *Mute*, *Mute all* or a swipe in those seconds is told to `RingProof` before the runtime takes it in
+    (which waits for its turn), so nothing sounds after it, neither Android's sound nor Sukrara's. Each notification has its own
+    ring: as *Sensor ended* or one pump alarm goes, another that rings in the same moment isn't answered.
   - **Android that hangs:** a post, the alarm and Sukrara's player have a time limit (`TimedCalls`: 3, 1 and 2 s). When a post's
     is over Sukrara rings at once; a post that lands late is made silent.
   - **Compared:** always Sukrara's own player (needs channels without sound: everybody's choices lost, and no sound at all when

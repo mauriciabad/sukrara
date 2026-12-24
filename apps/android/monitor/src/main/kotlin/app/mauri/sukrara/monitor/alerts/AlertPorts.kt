@@ -73,6 +73,12 @@ interface AlertPresenter {
     suspend fun prove(due: List<DueRing>): List<Rang> =
         due.map { if (it.posted) Rang(Rang.By.ANDROID, "rang") else Rang(Rang.By.NOBODY, "couldn't be shown") }
 
+    /**
+     * The person has just answered [slot]'s alert ([DueRing.slot], null: all of them): its ring stops, and one still on its way never
+     * sounds. Told before the runtime takes the answer in, which waits while a ring is being proven; from any thread.
+     */
+    fun answered(slot: String?) = Unit
+
     /** Right before a ring, when Android has returned from every earlier post: what lands from now on is new ([RingProof.landed]). */
     fun landed() = Unit
 
@@ -93,8 +99,8 @@ interface AlertPresenter {
 
     fun clearPump(kind: PumpAlertKind) = Unit
 
-    /** One was swiped away: a sound of Sukrara's own stops. */
-    fun pumpSeen() = Unit
+    /** It was swiped away: a sound of Sukrara's own stops. */
+    fun pumpSeen(kind: PumpAlertKind) = Unit
 
     /**
      * *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10), sounding as no data does here, like an

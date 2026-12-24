@@ -99,7 +99,7 @@ class GlucoseAlertPresenter(
 
     override fun clearPump(kind: PumpAlertKind) = separate.clearPump(kind)
 
-    override fun pumpSeen() = separate.pumpSeen()
+    override fun pumpSeen(kind: PumpAlertKind) = separate.pumpSeen(kind)
 
     override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) =
         separate.showSensorEnded(who, sure, alarm, silent)
@@ -168,6 +168,8 @@ class GlucoseAlertPresenter(
     override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) = separate.showProblem(group, kind, silent)
 
     override suspend fun prove(due: List<DueRing>): List<Rang> = separate.prove(due)
+
+    override fun answered(slot: String?) = separate.answered(slot)
 
     override fun landed() = separate.landed()
 

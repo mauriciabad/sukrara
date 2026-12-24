@@ -432,6 +432,39 @@ class RingProofTest {
             assertEquals(emptyList<Any>(), phone.played)
         }
 
+    @Test fun `an answer ends the wait at once, also a post's that was given up, and Android gets no sound for it either`() =
+        runTest {
+            val proof = proof()
+            proof.expect(low)
+            launch {
+                delay(200)
+                proof.stop(null) // Mute all
+                assertFalse(proof.asked(AlertKind.LOW))
+            }
+            assertEquals(By.QUIET, proof.prove(listOf(low)).single().by)
+            assertTrue("$currentTime ms", currentTime < RingProof.SOON_MS)
+            // while Android hangs, answered on the app's own page as Sukrara's starts
+            phone.starting = { proof.stop(low.slot) }
+            assertEquals(By.QUIET, proof.prove(listOf(low.copy(posted = false, late = true))).single().by)
+            assertFalse(phone.sounding)
+            phone.starting = {}
+            phone.played.clear()
+            // the alert's next ring sounds
+            proof.landed()
+            delay(5 * 60_000)
+            assertEquals(By.SUKRARA, proof.ring().by)
+            // Sensor ended has no data's sound: as it goes, no data rings
+            val ended = DueRing(DueRing.SENSOR_ENDED, AlertKind.NO_DATA, alarm = true)
+            val noData = DueRing("no_data", AlertKind.NO_DATA, alarm = true)
+            delay(5 * 60_000)
+            proof.expect(ended)
+            proof.expect(noData)
+            delay(10)
+            proof.stop(ended.slot)
+            assertTrue(proof.asked(AlertKind.NO_DATA))
+            assertEquals(By.ANDROID, proof.prove(listOf(noData)).single().by)
+        }
+
     @Test fun `a ring that nobody can sound says so`() =
         runTest {
             phone.works = false

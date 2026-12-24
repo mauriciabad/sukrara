@@ -73,6 +73,8 @@ class RingJoinedTest {
 
         override suspend fun prove(due: List<DueRing>) = proof.prove(due)
 
+        override fun answered(slot: String?) = proof.stop(slot)
+
         override fun landed() = proof.landed()
 
         override fun late(group: AlertGroup) {
@@ -146,5 +148,41 @@ class RingJoinedTest {
             runtime.onState(rig.wearerState(rig.reading(45)))
             assertEquals(listOf(false, true), asked)
             assertEquals("Android rang", 1, phone.played.size)
+        }
+
+    /** The answer waits for its turn while the ring is being proven, and the ring must not come first. */
+    @Test fun `answered while Android's sound is still waited for, it never sounds`() =
+        runTest {
+            val answers =
+                listOf<suspend (AlertRuntime, String) -> Unit>(
+                    { r, _ -> r.mute("low", 30) },
+                    { r, _ -> r.muteAll(30) },
+                    { r, id ->
+                        r.swiped("low", id)
+                        r.acknowledge("low")
+                        r.dismissed("low", id)
+                    },
+                )
+            answers.forEachIndexed { i, answer ->
+                val rig = AlertRig()
+                val runtime = rig.runtime(presenter = Shade(rig.presenter, proof()))
+                launch { runtime.onState(rig.wearerState(rig.reading(60))) }
+                launch {
+                    delay(500)
+                    val rung = rig.presenter.posts.single()
+                    answer(runtime, rung.id)
+                }
+                advanceUntilIdle()
+                assertEquals("$i", emptyList<Any>(), phone.played)
+            }
+            // the swipe of an older notification leaves the ring alone
+            val runtime = rig.runtime(presenter = Shade(rig.presenter, proof()))
+            launch { runtime.onState(low) }
+            launch {
+                delay(500)
+                runtime.swiped("low", "older")
+            }
+            advanceUntilIdle()
+            assertEquals(1, phone.played.size)
         }
 }
