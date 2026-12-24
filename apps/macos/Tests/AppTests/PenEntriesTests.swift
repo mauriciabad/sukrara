@@ -43,7 +43,7 @@ import Testing
         let model = TreatmentsModel(
             rows: pens.map { .init(treatment: $0, delivery: nil) }, canWrite: true, actions: nil)
         let near = model.penDuplicates(of: [typed(.carbs, at: t0), typed(.rapid, at: t0), typed(.long, at: t0)])
-        #expect(near.map(\.id) == [2400, 600, 300].map { "p\(t0 - $0)" })
+        #expect(near.map(\.id) == [2400, 600, 300].map { (ago: Int64) in "p\(t0 - ago)" })
         // and what the pump gave, in the same question
         let all = AddTreatmentView.twiceQuestion(pens: near, pump: [(t: t0 - 90, units: 1), (t: t0 - 60, units: 3)]) {}
         #expect(all.title == "Already logged by the pen?")
