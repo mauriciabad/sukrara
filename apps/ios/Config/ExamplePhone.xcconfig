@@ -9,4 +9,5 @@ INFOPLIST_KEY_NSSupportsLiveActivities = NO
 // no widget in the app: it isn't embedded, and so not signed either
 EXCLUDED_SOURCE_FILE_NAMES = SukraraWidget.appex
 SIGN_SukraraWidget = NO
-CODE_SIGNING_ALLOWED = $(SIGN_$(TARGET_NAME):default=YES)
+// SIGN_REST=NO on the command line only compiles
+CODE_SIGNING_ALLOWED = $(SIGN_$(TARGET_NAME):default=$(SIGN_REST:default=YES))
