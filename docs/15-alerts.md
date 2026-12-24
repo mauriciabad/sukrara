@@ -401,14 +401,17 @@ normal notification and says a Focus can hold it back.
     one ends before anybody heard it is still due; only the person's own answer, or the alert's end, says otherwise.
   - **An answer is its own alert's only.** *Mute* on a *Low* stops its sound, also when a pump alarm waits for that sound: the pump alarm was
     heard by nobody, so it rings within a minute, by itself. *Mute all* and opening the app answer every alert.
-    *Close* on an alarm's page answers none: it stops the sound, Sukrara's own and Android's, and what nobody had heard yet rings a minute
-    later (`RingProof.close`, `AlertRuntime.closed`). Android's sound counts as rung when System UI asks for it, and there *heard* takes longer:
+    *Close* on an alarm's page answers none: it stops the sound, Sukrara's own and Android's, and what nobody had heard yet rings within a
+    minute: with the next reading, at the soonest 10 s after it rang, else after 60 s (`RingProof.close`, `AlertRuntime.closed`). It stops only the ring that the
+    page was for: another alert, or a new try of the same one, may begin as the touch is on its way. `RingProof` alone says which ring that is
+    (`rangAfterClose`), by a clock that never jumps: a ring begins for it right before its post, and *Close* comes before that or after. Android's sound counts as rung when System UI asks for it, and there *heard* takes longer:
     it plays an alarm only 0.7 s after asking (0.5 s any other alert), so that music can go down first, also when there is none (the bench's
     log: *notification will be delayed by 700ms*;
     [`NotificationPlayer`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/packages/SystemUI/src/com/android/systemui/media/NotificationPlayer.java)). So one closed less than 1.5 s into its sound, 2.25 s after it was asked for, is due again;
     a tone picked in Android's settings never asks, and goes by when it was seen to start. Not known: when a very slow phone's sound begins.
     *Close* before those 0.7 s are over can't take the sound back: Android starts it and stops it at once.
-    A tone that starts over by itself goes on until something stops it: *Close* does, whoever plays it (the car test, 24 December: 7.3 s more
+    A tone that starts over by itself goes on until something stops it (left: with *Separate alert notifications*, for *Sensor ended* like an
+    alarm, and when Android ends the app, nothing of Sukrara's does after 10 s): *Close* does, whoever plays it (the car test, 24 December: 7.3 s more
     of Argon after *Close*, as the page only closed then).
   - **Only the runtime stops a sound, and before it asks Android for anything.** Taking a notification away may run seconds late, on a thread
     that was given up, when the next alert of the same place sounds already: a *Low* that became a *Very low* could silence it (found in

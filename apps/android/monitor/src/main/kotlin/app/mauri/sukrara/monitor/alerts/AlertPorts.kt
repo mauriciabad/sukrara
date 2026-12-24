@@ -88,6 +88,9 @@ interface AlertPresenter {
      */
     fun closed(slot: String): Set<String> = emptySet()
 
+    /** Whether [slot]'s newest ring began only after that: it isn't the closed page's, and stays as it is ([RingProof.rangAfterClose]). */
+    fun rangAfterClose(slot: String): Boolean = false
+
     /** Right before a post, when Android has returned from every earlier one: what lands from now on is new ([RingProof.landed]). */
     fun landed() = Unit
 

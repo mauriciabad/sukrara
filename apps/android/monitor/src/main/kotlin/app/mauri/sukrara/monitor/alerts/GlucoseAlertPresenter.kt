@@ -169,14 +169,16 @@ class GlucoseAlertPresenter(
 
     override fun closed(slot: String) = separate.closed(slot)
 
+    override fun rangAfterClose(slot: String) = separate.rangAfterClose(slot)
+
     override fun landed() = separate.landed()
 
-    /** Its sound stops with a post on the silent channel; the alert itself stays. */
+    /** Its sound stops with a post on the silent channel, unless another group rings by the notification now; the alert itself stays. */
     @Synchronized
     override fun late(group: AlertGroup) {
         separate.late(group)
         fullScreen.remove(group)
-        if (group in parts) glucose.alert(current(), GlucoseAlertSink.Post.QUIET)
+        if (group in parts) glucose.alert(current(), if (front == group) GlucoseAlertSink.Post.QUIET else GlucoseAlertSink.Post.UPDATE)
     }
 
     override suspend fun awake() = separate.awake()

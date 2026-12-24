@@ -186,7 +186,7 @@ other faces use as the barrel:
   (`SukraraFace.amount`).
 - `ring` counts only while `g` is fresh or `ring` says `no_data`: a payload that has aged past fresh rings nothing
   (the phone's next message says what rings).
-- **A ring tried again** (#377): the phone couldn't sound an alert and rings it again a minute later. Its kind is in `ring` all the
+- **A ring tried again** (#377): the phone couldn't sound an alert and rings it again within a minute. Its kind is in `ring` all the
   while, and an app announces only a kind that wasn't in the payload before it. So at each try the phone pushes the payload
   **without that kind** (its `sent` one second older) and, once Garmin Connect says that it has arrived, the whole one. An app that finds
   both waiting keeps the newer, the whole one, and announces nothing: then the alert is there without another buzz. Nor does the fetch

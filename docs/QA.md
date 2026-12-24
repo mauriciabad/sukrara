@@ -403,7 +403,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       closes after 5 s): the phone wakes on the alarm's page, still locked. *Treatment*: the dialog without unlocking;
       *Cancel* is back on the page. *Mute* → a length: *Lows muted*, *Until …*, then the lock screen. *Close*
       while it rings: silent at once, the vibration too, and the lock screen with the alert; it rings again 5 min later, and with a follower
-      *Very low · no response* comes there all the same. *Close* within a second of the first sound: it rings again after a minute. With a tone
+      *Very low · no response* comes there all the same. *Close* within a second of the first sound: it rings again within a minute, with the next reading or by itself. With a tone
       picked in Android's settings that starts over by itself (*Argon*), 3 s into it: silent at once. Back: the lock screen with the alert, and the sound goes on. The same with *Separate alert
       notifications* on. *Open Sukrara*: the PIN, then the app; back from the PIN: the page. Screen off
       and on: the page. The curve back in range (`--ei cycle 0`): *The alert has ended*, then the lock screen. During a call
@@ -446,7 +446,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       Reminders on, alarms off, by the rules with the phone locked: it vibrates three times, a minute apart, then at its repeat, and a
       Garmin watch keeps the alert and buzzes at each of them. A
       swipe, a tap, each button, a watch's *Mute* and opening the app stop the sound at once, and within the first second it never
-      starts. So does *Close* on the alarm's page, but one closed before 1.5 s of it sounded rings a minute later; the same with
+      starts. So does *Close* on the alarm's page, but one closed before 1.5 s of it sounded rings within a minute; the same with
       *Argon*, which would go on for 10 s, connected or not. A slow post (`ALERTS --es kinds low --el slowMs
       3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.
       The emulator under heavy load: each alert sounds once, to its end, however late (`logcat -s Sukrara.alerts`: *own ring … heard*).
