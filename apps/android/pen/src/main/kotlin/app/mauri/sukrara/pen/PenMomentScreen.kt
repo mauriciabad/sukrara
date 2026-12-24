@@ -651,7 +651,8 @@ private fun Answers(
                 }
             }
         }
-        if (fields.isNotEmpty()) AlsoTook(also, fields, onDone, onFocus)
+        // once the read is undone only the button saves: the keyboard's Done just puts the keyboard away
+        if (fields.isNotEmpty()) AlsoTook(also, fields, onDone.takeIf { dose }, onFocus)
     }
 }
 
@@ -716,12 +717,12 @@ private fun Exits(
     }
 }
 
-/** The other two amounts of Add treatment, the same field as its dialog; the keyboard's Done on the last one saves. */
+/** The other two amounts of Add treatment, the same field as its dialog; the keyboard's Done on the last one saves ([onDone]). */
 @Composable
 private fun AlsoTook(
     also: PenAlsoTook,
     fields: List<TreatmentKind>,
-    onDone: () -> Unit,
+    onDone: (() -> Unit)?,
     onFocus: (Boolean) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -746,7 +747,7 @@ private fun AlsoTook(
                             onFocus(focus.value.isNotEmpty())
                         }.testTag("pen-also-${PenAlsoTook.wire(k)}"),
                     imeAction = if (last) ImeAction.Done else ImeAction.Next,
-                    onKeyboardAction = if (last) ({ if (also.entries(fields) != null) onDone() }) else null,
+                    onKeyboardAction = if (last && onDone != null) ({ if (also.entries(fields) != null) onDone() }) else null,
                 )
             }
         }
