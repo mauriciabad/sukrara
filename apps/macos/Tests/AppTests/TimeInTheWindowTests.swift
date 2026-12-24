@@ -385,8 +385,7 @@ import Testing
         #expect(try await becomes { hasCursor(first) })
         let back = try #require(first.firstResponder as? NSTextView)
         #expect(field != nil && back.delegate as? NSView === field)
-        // SwiftUI hears of its cursor a moment later: the amount must not be selected then either
-        for _ in 0..<10 { try await Task.sleep(for: .milliseconds(20)) }
+        // at once: no window of a test is really the key one, so SwiftUI soon gives the cursor to the other window again
         back.insertText("2", replacementRange: NSRange(location: NSNotFound, length: 0))
         #expect(back.string == "12")
     }
@@ -395,7 +394,7 @@ import Testing
     /// Before that the cursor is after the amount as before, never with the whole of it selected: the next key would replace
     /// the dose.
     @Test func aFieldLeftOnPurposeDoesntGetTheCursorBack() throws {
-        _ = NSApplication.shared
+        _ = TestApp.shared
         let windows = AppWindows()
         let w = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered,
