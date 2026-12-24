@@ -82,7 +82,6 @@ class TestWorld(
         time.t = world.t
         time.elapsed = world.elapsed
         begin()
-        told()
         alertsNow()
     }
 
@@ -123,8 +122,7 @@ class TestWorld(
                 }
 
                 is Again -> {
-                    // as in a real start: the hub's state is there as soon as the rules are
-                    begin().also { told() }
+                    begin()
                 }
 
                 is SetSettings -> {
