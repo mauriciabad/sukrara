@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -452,7 +451,7 @@ enum TirRing {
 
 extension TirRing {
     /// The weight of a slot's number (here and `MetricGauge`): the PoC's heavy rounded face (TirRing.NUMBER_WEIGHT).
-    static let numberWeight: NSFont.Weight = .heavy
+    static let numberWeight: FontWeight = .heavy
     /// The ring's `TirMark` (none without data).
     static func mark(_ tir: TimeInRange, _ spec: RingSpec) -> TirMark {
         tir.empty || !spec.marks ? .none : TirMark.of(tir, spec.range)

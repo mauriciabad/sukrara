@@ -17,7 +17,7 @@ let mainActorByDefault: [SwiftSetting] = [
 let package = Package(
     name: "Sukrara",
     defaultLocalization: "en",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v15), .iOS(.v18), .watchOS(.v11)],
     products: [
         // The GitHub version (dmg, GitHub releases, the Homebrew cask): updates itself with Sparkle.
         .executable(name: "Sukrara", targets: ["Sukrara"]),
@@ -26,6 +26,11 @@ let package = Package(
         .executable(name: "SukraraWidget", targets: ["SukraraWidget"]),
         .executable(name: "SukraraRestart", targets: ["SukraraRestart"]),
         .executable(name: "sukrara-snap", targets: ["sukrara-snap"]),
+        // What the iPhone and Apple Watch apps (apps/ios) link.
+        .library(name: "SukraraCore", targets: ["SukraraCore"]),
+        .library(name: "SukraraGraph", targets: ["SukraraGraph"]),
+        .library(name: "SukraraAlerts", targets: ["SukraraAlerts"]),
+        .library(name: "SukraraShare", targets: ["SukraraShare"]),
     ],
     dependencies: [
         // rust-nostr via UniFFI (prebuilt xcframework): keys, NIP-44, event ids and signatures for protocol v2.
@@ -44,7 +49,12 @@ let package = Package(
         // Protocol v2, relays, nearby: every transport behind a protocol so tests use fakes.
         .target(
             name: "SukraraShare",
-            dependencies: ["SukraraCore", .product(name: "NostrSDK", package: "nostr-sdk-swift")]
+            dependencies: [
+                "SukraraCore",
+                // its xcframework has no watchOS slice: on the watch `NostrCrypto` needs another implementation
+                .product(
+                    name: "NostrSDK", package: "nostr-sdk-swift", condition: .when(platforms: [.macOS, .iOS])),
+            ]
         ),
         // Writes down what crashed the app, from its signal handler (C: a handler may not allocate or take a lock).
         .target(name: "SukraraCrash"),
