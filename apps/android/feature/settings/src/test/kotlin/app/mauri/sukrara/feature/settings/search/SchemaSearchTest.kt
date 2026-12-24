@@ -159,6 +159,12 @@ class SchemaSearchTest {
             put("lock.background", R.string.st_lock_background to page(SettingsRoute.LockScreen))
             put("lock.appearance", R.string.st_lock_appearance to page(SettingsRoute.LockScreen))
             put("lock.treatmentTime", R.string.st_lock_time to page(SettingsRoute.LockScreen))
+            put("car.on", R.string.st_car_on to page(SettingsRoute.AndroidAuto))
+            put("car.look", R.string.st_car_look to page(SettingsRoute.AndroidAuto))
+            put("car.size", R.string.st_car_size_any to page(SettingsRoute.AndroidAuto))
+            put("car.axisLabels", R.string.st_car_labels to page(SettingsRoute.AndroidAuto))
+            put("car.metrics", R.string.st_shown to page(SettingsRoute.AndroidAuto))
+            put("car.ownCard", R.string.st_car_own to page(SettingsRoute.AndroidAuto))
             put("pump.shape", R.string.st_shape to page(SettingsRoute.InsulinShape))
             put("pump.rateCorrections", R.string.st_pump_corrections to page(SettingsRoute.InsulinShape))
             put("pump.rateWindow", R.string.st_pump_window to page(SettingsRoute.InsulinShape))
@@ -213,12 +219,6 @@ class SchemaSearchTest {
             "sharing.nostrInterval" to "Settings › Sharing (another feature's page): found as that page",
             "sharing.bleFollowers" to "Settings › Sharing (another feature's page): found as that page",
             "source.miniMedWear" to "Settings › Sensor's row for MiniMed isn't built yet",
-            "car.on" to NO_CAR_PAGE,
-            "car.look" to NO_CAR_PAGE,
-            "car.size" to NO_CAR_PAGE,
-            "car.axisLabels" to NO_CAR_PAGE,
-            "car.metrics" to NO_CAR_PAGE,
-            "car.ownCard" to NO_CAR_PAGE,
         )
 
     /** The pages a schema `section` may be on (the section of the start page row the page is under). */
@@ -232,6 +232,7 @@ class SchemaSearchTest {
             "alerts" to setOf(Section.Alerts, Section.Reliability),
             "statusbar" to setOf(Section.StatusBar),
             "lock" to setOf(Section.LockScreen),
+            "car" to setOf(Section.AndroidAuto),
             "pens" to setOf(Section.Pens),
             // its shape is the metric's look, and active insulin beside the glucose the status bar's (the owner, #315)
             "pump" to setOf(Section.Metrics, Section.StatusBar, Section.Pump, Section.InfusionSet),
@@ -298,5 +299,3 @@ class SchemaSearchTest {
         assertTrue(keywordsOf(SettingsRoute.ImportExport) == R.string.st_files_keywords)
     }
 }
-
-private const val NO_CAR_PAGE = "Settings › Android Auto isn't built yet (#366)"

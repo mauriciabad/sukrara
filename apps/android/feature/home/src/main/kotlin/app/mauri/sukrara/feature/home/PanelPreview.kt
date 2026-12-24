@@ -11,9 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.mauri.sukrara.graph.CardModel
 import app.mauri.sukrara.graph.CardWords
 import app.mauri.sukrara.graph.NotificationCard
 import app.mauri.sukrara.graph.NotificationPicture
@@ -56,6 +58,19 @@ fun PanelPreview(
         pill = pillAction(state, card),
         pillWords = pillWords(state, card, resources),
     )
+}
+
+/** The card's model of what home shows now, made again only when that changes: *Your data* on Settings › Android Auto. */
+@Composable
+fun panelCard(viewModel: HomeViewModel): CardModel {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val pump by viewModel.pump.collectAsStateWithLifecycle()
+    val resources = LocalResources.current
+    return remember(pump, state.glucose, state.history, state.now, state.chartTreatments, state.config, resources) {
+        val card = PumpCard.forCard(pump, state.now.epochSecond, state.chartTreatments, state.config.pumpParams())
+        val history = state.history.map { it.toPoint() }
+        panelModel(state.glucose, history, state.chartTreatments, state.now, CardWords.of(resources), pump = card)
+    }
 }
 
 /**

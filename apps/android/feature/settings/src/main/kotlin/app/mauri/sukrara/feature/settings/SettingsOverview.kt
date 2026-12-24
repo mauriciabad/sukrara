@@ -83,6 +83,8 @@ class OverviewActions(
     val infusionSetPump: Boolean = false,
     /** This build has Settings › Insulin pump (its row and its search rows). */
     val pumpOffered: Boolean = false,
+    /** Android Auto is on this phone; else its row is greyed (its page still opens). */
+    val androidAuto: Boolean = true,
     /** This build has the updater: the GitHub version, not the Google Play one (search shows its rows only then). */
     val updater: Boolean = true,
     /** The sharing profile (name and picture followers see). */
@@ -115,8 +117,8 @@ class OverviewActions(
  * The settings start page: *Share your data with your clinic* until set up, Mute all's state with Unmute, then one row per
  * page in the order of docs/35 (as AOSP Settings' homepage, `top_level_settings.xml`: groups of coloured icons, each
  * row titled as the page it opens): [Alerts · Alert reliability] [Source] [Settings from · Readings · Graph · Metrics] [Status
- * bar · Lock screen] [Sensor · Insulin pens · Insulin pump · Infusion set] [Sharing · Share with apps · Backup · Import and export]
- * [Show closed tips · Advanced · Guides · Help and feedback · About].
+ * bar · Lock screen · Android Auto] [Sensor · Insulin pens · Insulin pump · Infusion set] [Sharing · Share with apps · Backup ·
+ * Import and export] [Show closed tips · Advanced · Guides · Help and feedback · About].
  */
 @Composable
 fun SettingsOverviewContent(
@@ -344,6 +346,13 @@ fun SettingsOverviewContent(
                 { actions.open(SettingsRoute.LockScreen) },
                 summary = stringResource(R.string.st_overview_lock),
                 leading = { SectionIcon(Section.LockScreen) },
+            )
+            NavigationRow(
+                stringResource(R.string.st_car_title),
+                { actions.open(SettingsRoute.AndroidAuto) },
+                summary = stringResource(R.string.st_overview_car),
+                greyed = greyedUnless(actions.androidAuto, stringResource(R.string.st_car_needs)),
+                leading = { SectionIcon(Section.AndroidAuto) },
             )
         }
         // the devices on the body: the sensor (with when it ends inside), the pens, the pump and its set

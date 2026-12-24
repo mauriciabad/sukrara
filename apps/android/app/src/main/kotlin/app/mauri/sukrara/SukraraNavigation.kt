@@ -58,6 +58,7 @@ import app.mauri.sukrara.feature.home.HomeViewModel
 import app.mauri.sukrara.feature.home.PanelPreview
 import app.mauri.sukrara.feature.home.TreatmentHistoryScreen
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
+import app.mauri.sukrara.feature.home.panelCard
 import app.mauri.sukrara.feature.home.panelNotification
 import app.mauri.sukrara.feature.home.pump.PumpPage
 import app.mauri.sukrara.feature.home.pump.PumpViewModel
@@ -377,6 +378,10 @@ data class SettingsKey(
                 SettingsRoute.LockScreen
             }
 
+            "car" -> {
+                SettingsRoute.AndroidAuto
+            }
+
             "pens" -> {
                 SettingsRoute.Pens
             }
@@ -515,6 +520,7 @@ data class SettingsKey(
                 SettingsRoute.GraphMarks -> SettingsKey("marks")
                 is SettingsRoute.PartPage -> SettingsKey("graphpart", route.part.name)
                 SettingsRoute.LockScreen -> SettingsKey("lock")
+                SettingsRoute.AndroidAuto -> SettingsKey("car")
                 SettingsRoute.Pens -> SettingsKey("pens")
                 SettingsRoute.PenDetection -> SettingsKey("pendetection")
                 is SettingsRoute.Pen -> SettingsKey("pen", serial = route.serial)
@@ -1136,6 +1142,7 @@ fun SukraraNavigation(
                             ownNotification = { coloured ->
                                 panelNotification(viewModel(factory = HomeViewModel.factory(graph.home)), coloured)
                             },
+                            ownCard = { panelCard(viewModel(factory = HomeViewModel.factory(graph.home))) },
                             previewChoice = previewChoice,
                             // Import and export's Import history and Export data (`:integrations`' rows and state)
                             dataRows = {
@@ -1563,6 +1570,11 @@ private fun route(
         // the guide tip (#303): Settings › Graph and metrics, Back returns home
         HomeAction.OpenGuide -> {
             backStack.push(SettingsKey.of(SettingsRoute.Guide))
+        }
+
+        // the car tip (#366): the page has the switch, Back returns home
+        HomeAction.OpenAndroidAuto -> {
+            backStack.push(SettingsKey.of(SettingsRoute.AndroidAuto))
         }
 
         // #312: a failed alert step, the last crash
