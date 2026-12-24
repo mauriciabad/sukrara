@@ -40,7 +40,7 @@ jobs:
         run: |
           if dotnet test > out.txt 2>&1; then tail -8 out.txt; exit 0; fi
           cat out.txt
-          text=$(sed 's/\x1b\[[0-9;]*m//g' out.txt | grep -E -A14 '^ *failed |\[FAIL\]|: error ' | head -c 5000)
+          text=$(sed 's/\x1b\[[0-9;]*m//g' out.txt | grep -E -A14 '^ *failed |\[FAIL\]|: error ' | head -c 5000 || true)
           [ -n "$text" ] || text=$(tail -c 3000 out.txt)
           text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
           echo "::error title=tests::$text"
