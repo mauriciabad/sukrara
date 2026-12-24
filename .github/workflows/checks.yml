@@ -362,8 +362,9 @@ jobs:
       - name: The face's memory
         if: steps.sdk.outputs.ready == 'true'
         run: xvfb-run -a -s "-screen 0 1280x1024x24" python3 apps/garmin/aura/tools/face_memory.py
-      # Its pictures in the watch's graphics memory, on every watch of its manifest: room for two looks at once, else the
-      # face stops when it is shown and dimmed right away (#365)
+      # Its pictures in the graphics memory of every watch of its manifest: room for two looks at once, else the face stops
+      # when it is shown and dimmed right away (#365). Measured on one watch of each kind (screen and memory), every watch
+      # held to its own; garmin-all measures each
       - name: Two looks of the face in every watch's graphics memory
         if: steps.sdk.outputs.ready == 'true'
         run: xvfb-run -a -s "-screen 0 1280x1024x24" python3 apps/garmin/aura/tools/face_pool.py
@@ -414,6 +415,9 @@ jobs:
           username: ${{ secrets.GARMIN_CI_USERNAME }}
           password: ${{ secrets.GARMIN_CI_PASSWORD }}
           token: ${{ secrets.GARMIN_CI_TOKEN }}
+      - name: Two looks of the face in this watch's graphics memory (${{ matrix.device }})
+        if: steps.sdk.outputs.ready == 'true'
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" python3 apps/garmin/aura/tools/face_pool.py --device ${{ matrix.device }}
       - name: The face's tests in the simulator (${{ matrix.device }})
         if: steps.sdk.outputs.ready == 'true'
         env:

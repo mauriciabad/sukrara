@@ -98,8 +98,9 @@ So:
   (the time and the value in the watch's fonts); the next frame starts afresh. The face's report says it as `Dp`, and the
   error goes to the face's log on the watch (`GARMIN/Apps/LOGS/<the .PRG's name>.TXT`, when that file exists).
 
-`python3 apps/garmin/aura/tools/face_pool.py` measures every picture and the largest looks on every watch of the manifest,
-and fails when the largest two together leave under 768 KB (`--all`: every case, `--device`: one watch).
+`python3 apps/garmin/aura/tools/face_pool.py` measures every picture and the largest looks on one watch of each kind
+(screen and pool) and fails when the largest two together leave under 768 KB on any watch of the manifest (`--each`:
+measured on every watch, `--all`: every case, `--device`: one watch).
 `face_memory.py`'s second frame is always-on right after the first, and fails when the plain frame shows;
 `tools/face_odd.py` hands the face 260 kinds of data it doesn't expect, from the phone, the watch and the storage. CI's
 `garmin` job runs the three.

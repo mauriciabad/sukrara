@@ -243,6 +243,8 @@ def run(frames, keep):
                     text = open(log, encoding="utf-8", errors="replace").read()
                     if "DONE" in text or "Out Of Memory" in text or "Encountered an app crash" in text:
                         break
+                    if "MEM|" not in text and time.time() - began > 45:
+                        break  # not a frame yet: it won't draw any (CI's first try often), a new simulator does
                 gt.end(proc)
             text = open(log, encoding="utf-8", errors="replace").read()
             lines = [l for l in text.splitlines() if l.startswith("MEM|")]

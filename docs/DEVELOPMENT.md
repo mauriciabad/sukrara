@@ -273,7 +273,7 @@ fixed set of 21 (`AURA_CASES` in checks.yml; 2026-11-17: 3.5 min in the simulato
 muted, sensor ended, phone lost), one case per dial, always-on, private and Spanish. It checks their numbers against
 `expect.json`, the battery label against every row, and each case's picture; it also builds the store package, which
 compiles every watch of the manifest, and holds the face's peak memory to its budget (`face_memory.py`, ~2 min)
-and two looks of it to every watch's graphics memory (`face_pool.py`, a few minutes). `garmin-all` runs only on `gh workflow run checks.yml --ref next -f full=true`,
+and two looks of it to every watch's graphics memory (`face_pool.py`, ~2 min). `garmin-all` runs only on `gh workflow run checks.yml --ref next -f full=true`,
 after `garmin` and outside `gate` (180-minute timeout): a matrix with one job per watch of `apps/garmin/aura/manifest.xml`
 (`garmin-sdk.sh plan`'s `devices-json`), every case on the Descent, the fixed set (`AURA_GATE_CASES`) on the others
 (artifacts `garmin-test-all-<watch>`). Both jobs start from `.github/actions/garmin` (packages, SDK, device files, cache,
