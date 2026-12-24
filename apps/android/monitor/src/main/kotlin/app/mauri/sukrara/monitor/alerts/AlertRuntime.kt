@@ -399,7 +399,10 @@ class AlertRuntime(
         scope.keep("alerts", vital = true) { pumpSet.distinctUntilChanged().collect { safely { onPumpSet(it) } } }
         asked?.let { source ->
             scope.keep("alerts", vital = true) {
-                source.answeredAt.dropWhile { it == null }.distinctUntilChanged().collect { safely { onAnswered(it) } }
+                source.answeredAt
+                    .dropWhile { it == null }
+                    .distinctUntilChanged()
+                    .collect { safely { onAnswered(it) } }
             }
         }
     }
