@@ -16,6 +16,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** The result of reading a stored file. */
 sealed interface FileLoad<out T> {
@@ -144,9 +146,12 @@ class FileStore<T>(
                 out.write(bytes)
                 out.fd.sync()
             }
-            if (!tmp.renameTo(target)) {
+            try {
+                // File.renameTo doesn't replace a file on Windows
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: IOException) {
                 tmp.delete()
-                throw IOException("can't rename ${tmp.name} to ${target.name}")
+                throw IOException("can't rename ${tmp.name} to ${target.name}", e)
             }
         }
     }

@@ -192,12 +192,18 @@ try:
     check(r is not None, "started again on the same files after a kill, %.1f s after the kill" % (time.time() - t))
     s = b.wait("state", lambda m: m.get("readings", 0) > 100, 40)
     check(s is not None, "history, the follow and the source are back: %s" % (s and {k: s[k] for k in ("source", "whose", "mgdl", "readings")}))
+    # live readings and alerts are never kept by a relay (PROTOCOL-v2): what comes before the link is up again is lost
+    t = time.time(); got = None; v = 130
+    while not got and time.time() - t < 60:
+        v += 1; w.send(m="readings", list="%d:%d" % (int(time.time()), v))
+        got = b.wait("state", lambda m: 130 < (m.get("mgdl") or 0) <= v, 1)
+    check(got is not None, "live readings come again %.1f s after it was ready" % (time.time() - t))
     t = time.time()
     w.send(m="readings", list="%d:%d" % (int(t), 45)); w.send(m="alert", id="probe2", kind="very_low", t=str(int(t)), sgv="45")
     ring = b.wait("ring", s=40)
     if not ring:
         why(b)
-    check(ring is not None, "it rings again after the restart, %.1f s after the reading" % (time.time() - t))
+    check(ring is not None, "it rings after the restart, %.1f s after the reading" % (time.time() - t))
 
     # ---- killed right in the middle of writing, ten times: the database must open each time
     ok = 0
@@ -221,6 +227,21 @@ try:
     say("hung: no beat for 12 s (a beat every 5 s) is noticed %.1f s after it hung" % (time.time() - t))
     b.p.kill(); c = logic("--relay", R)
     check(c.wait("ready") is not None, "and started again %.1f s after it hung" % (time.time() - t))
+
+    # ---- the parent hangs: it stops reading; the logic must not wait for it for ever
+    d = subprocess.Popen([java, *FLAGS, "-cp", os.path.join(kit, "lib", "*"), "app.mauri.sukrara.desktop.MainKt", "--dir", os.path.join(tmp, "stuck"), "--res", os.path.join(kit, "res"), "--relay", R],
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    d.stdout.readline(); t = time.time()
+    try:
+        for _ in range(20000):
+            d.stdin.write(b'{"m":"ping"}\n')
+        d.stdin.flush()
+    except OSError:
+        pass
+    try:
+        d.wait(30); check(d.returncode == 76, "a parent that reads nothing: the logic ends by itself (%s) after %.1f s of a full pipe" % (d.returncode, time.time() - t))
+    except subprocess.TimeoutExpired:
+        check(False, "the logic waits for a parent that doesn't read"); d.kill()
 
     # ---- the parent dies: the logic must not stay behind
     c.p.stdin.close(); t = time.time()

@@ -75,7 +75,8 @@ class ToastPresenter(
 
     override suspend fun prove(due: List<DueRing>): List<Rang> =
         due.map { ring ->
-            when (withTimeoutOrNull(ANSWER_MS) { waiting[ring.slot]?.await() }) {
+            // the answer may be here before this asks: it waits in the map until now
+            when (withTimeoutOrNull(ANSWER_MS) { waiting[ring.slot]?.await() }.also { waiting.remove(ring.slot) }) {
                 true -> Rang(Rang.By.SUKRARA, "rang")
                 false -> Rang(Rang.By.NOBODY, "Windows didn't play it")
                 null -> Rang(Rang.By.NOBODY, "the window didn't answer")
@@ -84,7 +85,7 @@ class ToastPresenter(
 
     /** The windows' process says whether the ring of [slot] came out. */
     fun rang(slot: String, ok: Boolean) {
-        waiting.remove(slot)?.complete(ok)
+        waiting[slot]?.complete(ok)
     }
 
     private fun clear(slot: String) {
