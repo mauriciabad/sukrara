@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.StoredSpan
@@ -85,7 +86,7 @@ class LeftOut internal constructor(
  *   minutes, and a trend between one of them and a new reading would say a fall or a rise that never was.
  *
  * Only readings this phone's clock stamped ([stampedHere]): another person's, an online source's or imported ones keep
- * their own. But CareLink's go with the notification's beside it ([BESIDE]): one of an hour ago in a gap of the
+ * their own (but Health Connect's: the apps on this phone stamped them, and one ahead of the clock would hide every new one). But CareLink's go with the notification's beside it ([BESIDE]): one of an hour ago in a gap of the
  * notification would be the newest in the new hour, and its low would ring. Nothing is moved, deleted or sent again: what was uploaded stays as it is. A time zone or daylight saving
  * changes no instant, so nothing here. The alert rules move what they keep by themselves (`AlertEngine.shiftBack`).
  */
@@ -339,9 +340,13 @@ class EarlierClock(
         fun besides(list: List<Reading>): Set<SourceId> =
             BESIDE.filterValues { here -> list.any { it.source in here } }.keys
 
-        /** This phone's clock stamps what [source] reads (a sensor, an app on this phone); any other brings its own times. */
+        /**
+         * This phone's clock stamps what [source] reads (a sensor, an app on this phone, also one whose readings came in from
+         * Health Connect); any other brings its own times.
+         */
         fun stampedHere(source: SourceId): Boolean =
-            source !in SourceId.Online && source !in SourceId.Relayed && source !in SourceId.Imported
+            source == ImportSource.HealthConnect.readings ||
+                (source !in SourceId.Online && source !in SourceId.Relayed && source !in SourceId.Imported)
     }
 }
 

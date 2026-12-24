@@ -340,6 +340,7 @@ public enum SettingsSpec {
         SettingInfo(id: "pump.iobBeside", type: "enum", number: nil, mirror: false, wire: nil, android: "statusbar:barText", mac: "defaults:menubarPumpIob", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "pump.easyViewSecret", type: "secret", number: nil, mirror: false, wire: nil, android: "secure:easyViewPump", mac: "keychain:easyViewPumpSecret", path: nil, only: nil, reason: nil, mirrorExcept: []),
         SettingInfo(id: "healthConnect.on", type: "bool", number: nil, mirror: false, wire: nil, android: "integrations:healthConnect", mac: "", path: nil, only: "android", reason: "Health Connect is an Android platform store; macOS has none for a follower", mirrorExcept: []),
+        SettingInfo(id: "healthConnect.importApps", type: "string", number: nil, mirror: false, wire: nil, android: "integrations:healthConnectApps", mac: "", path: nil, only: "android", reason: "Health Connect is an Android platform store; the Mac can't read Apple Health", mirrorExcept: []),
     ]
 
     /// Every UserDefaults key: app code takes keys only from here (tools/check rule 'settings').

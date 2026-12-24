@@ -23,6 +23,7 @@ import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.MainSwitchRow
+import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
 import app.mauri.sukrara.designsystem.rows.SettingsIntro
@@ -47,6 +48,8 @@ class HcActions(
     /** The switch: on asks for the permission first (the page launches the sheet), off stops writing. */
     val setOn: (Boolean) -> Unit = {},
     val openHealthConnect: () -> Unit = {},
+    /** Import history › Health Connect: the other way. */
+    val openImport: () -> Unit = {},
 )
 
 class HealthConnectViewModel(
@@ -82,6 +85,7 @@ fun HealthConnectPage(
     viewModel: HealthConnectViewModel,
     now: () -> Instant,
     modifier: Modifier = Modifier,
+    openImport: () -> Unit = {},
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -110,6 +114,7 @@ fun HealthConnectPage(
                 openHealthConnect = {
                     context.openPage(*PlatformHealth.managePages(context))
                 },
+                openImport = openImport,
             ),
             modifier,
         )
@@ -119,7 +124,7 @@ fun HealthConnectPage(
 /**
  * Settings › Share with apps › *Health Connect*: the main switch (asks Health Connect's permission sheet when turned on)
  * with what was last written or why nothing is, and the ways out: *Health Connect* opens it, to allow again or to see and
- * delete what was written, and the switch to stop (records already written stay). Greyed for someone else's glucose and
+ * delete what was written, *Import from Health Connect*, and the switch to stop (records already written stay). Greyed for someone else's glucose and
  * without Health Connect.
  */
 @Composable
@@ -164,6 +169,12 @@ fun HealthConnectContent(
                     },
                 ),
             leading = { ServiceIcon(Service.HealthConnect) },
+        )
+        NavigationRow(
+            stringResource(R.string.in_hcim_title),
+            actions.openImport,
+            summary = stringResource(R.string.in_hcim_door),
+            icon = DsR.drawable.ds_ic_download,
         )
     }
     FooterText(stringResource(R.string.in_hc_footer))

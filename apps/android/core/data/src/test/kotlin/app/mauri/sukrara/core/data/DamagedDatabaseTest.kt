@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.model.pump.PumpRank
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpStatus
 import app.mauri.sukrara.core.model.pump.PumpUpdate
+import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
 import kotlinx.coroutines.delay
@@ -198,6 +199,28 @@ class DamagedDatabaseTest {
             delay(LATER)
             assertEquals(null, d.pumpStore.rows("easyview"))
             assertEquals(listOf("nightscout"), d.pumpStore.attached().map { it.id })
+        }
+
+    /** Someone else's readings, deleted while a damaged history's rows were still owed: the sensor's own come back, they don't. */
+    @Test
+    fun `what came from Health Connect and was deleted doesn't come back with the rest`() =
+        runBlocking {
+            val d = data()
+            d.fill()
+            val health = ImportSource.HealthConnect
+            d.historyImport.importReadings((1L..50).map { reading(1_000 + it * 5, 250).copy(source = health.readings) })
+            assertEquals(50, d.historyImport.imported(health).count)
+            d.database.foundDamaged()
+            d.historyImport.deleteImported(health)
+            withTimeout(20_000) { d.historyBroughtBack.first() }
+            delay(LATER)
+            assertEquals(0, d.historyImport.imported(health).count)
+            assertEquals(200, d.all().size)
+            // importing again is the undo here too
+            assertEquals(
+                50,
+                d.historyImport.importReadings((1L..50).map { reading(1_000 + it * 5, 250).copy(source = health.readings) }).added,
+            )
         }
 
     @Test

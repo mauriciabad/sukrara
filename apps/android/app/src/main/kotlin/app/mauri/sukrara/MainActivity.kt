@@ -236,6 +236,8 @@ class MainActivity :
         // opening the app is an allowed foreground-service start: (re)start monitoring if something is set up; not
         // once the app has gone to the background again (Android would refuse and "Monitoring stopped" would show)
         onceOnScreen({ graph.ready.await() }) { graph.startMonitoring(StartReason.App) }
+        // what the source missed comes in from Health Connect (docs/57 D5): only now may Sukrara read other apps' records
+        onceOnScreen({ graph.ready.await() }) { graph.integrations.fillFromHealthConnect() }
     }
 
     /**

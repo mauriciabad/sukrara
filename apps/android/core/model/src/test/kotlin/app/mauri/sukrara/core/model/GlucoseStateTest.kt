@@ -34,8 +34,8 @@ class GlucoseStateTest {
                 .lastOfSource
         assertEquals(own, last(SourceKind.DexcomShare, own, after))
         assertNull(last(SourceKind.DexcomShare, after))
-        assertNull(last(SourceKind.DexcomShare, reading(10, SourceId("import-file"))))
         for (kind in SourceKind.entries) {
+            for (id in SourceId.Imported) assertNull("$kind $id", last(kind, reading(10, id)))
             for (id in kind.readings) {
                 assertEquals("$kind $id", id, last(kind, reading(1, id))?.source)
                 for (other in SourceKind.entries - kind) assertNull("$other $id", last(other, reading(1, id)))

@@ -5,6 +5,7 @@ package app.mauri.sukrara.core.data
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.core.data.db.LiveDao
 import app.mauri.sukrara.core.data.db.RoomHistoryImport
 import app.mauri.sukrara.core.data.db.RoomReadingsRepository
 import app.mauri.sukrara.core.data.db.RoomTreatmentsRepository
@@ -15,10 +16,12 @@ import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
 import app.mauri.sukrara.core.model.storage.HistoryImport
+import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.ImportCount
 import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.PumpReport
+import app.mauri.sukrara.core.model.storage.ThisImport
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -67,6 +70,62 @@ class HistoryImportStoreTest {
             assertEquals(0, store.importReadings(batch).added)
             assertEquals(0, store.importReadings(batch.map { it.copy(source = ImportSource.Tidepool.readings) }).added)
             assertEquals(12, all().size)
+        }
+
+    @Test fun theNewestLiveReadingIsNeverAnImportedOne() =
+        runTest {
+            assertEquals(null, store.newestLive())
+            store.importReadings(listOf(r(0, 100, ImportSource.HealthConnect.readings)))
+            assertEquals(null, store.newestLive())
+            readings.upsert(listOf(r(600, 120, SourceId.DexcomG7)))
+            store.importReadings(listOf(r(3600, 130, ImportSource.HealthConnect.readings), r(7200, 140, lv)))
+            assertEquals(t0.plusSeconds(600), store.newestLive())
+        }
+
+    /** More than one transaction's worth, among readings of a sensor and of another import. */
+    @Test fun deletingWhatOneSourceBroughtLeavesTheRest() =
+        runTest {
+            val health = ImportSource.HealthConnect
+            store.importReadings((0 until 12_000).map { r(it * 300L, 200, health.readings) })
+            val rest = listOf(r(-900, 100, SourceId.DexcomG7), r(12_000 * 300L + 900, 101, lv))
+            readings.upsert(rest.take(1))
+            store.importReadings(rest.drop(1))
+            val span = store.imported(health)
+            assertEquals(12_000, span.count)
+            assertEquals(t0, span.first)
+            assertEquals(12_000, store.deleteImported(health))
+            assertEquals(0, store.imported(health).count)
+            assertEquals(rest, readings.range(t0.minusSeconds(86_400), t0.plusSeconds(100L * 86_400)))
+            assertEquals(0, store.deleteImported(health))
+        }
+
+    @Test fun whatAnImportBroughtItselfIsNotAlreadyHere() =
+        runTest {
+            val minutes = (0 until 30).map { r(it * 60L, 100, ImportSource.HealthConnect.readings) }
+            val ours = ThisImport()
+            // two batches, as two pages: the second one's edge meets the first one's
+            val counts = minutes.chunked(15).reversed().map { store.importReadings(it, ours = ours) }
+            assertEquals(30, counts.sumOf { it.added + it.spare })
+            assertEquals(minutes.size, store.importReadings(minutes, ours = ThisImport()).let { 30 - it.added - it.spare })
+        }
+
+    /** #355: those of the clock from before it was set back aren't the source's last one now. */
+    @Test fun theNewestLiveReadingIsNeverOneAClockSetBackLeavesOut() =
+        runTest {
+            var out = 1200L..4800L
+            val now = t0.plusSeconds(1800)
+            val set =
+                RoomHistoryImport(LiveDao.of(db.readings()), LiveDao.of(db.treatments()), { now }) {
+                    it.t.epochSecond - t0.epochSecond in
+                        out
+                }
+            readings.upsert(listOf(0L, 600L, 1200L, 1500L, 3600L).map { r(it, 100, SourceId.Libre3) })
+            assertEquals(t0.plusSeconds(600), set.newestLive())
+            // ahead of the clock and not listed yet: neither
+            out = 1200L..1500L
+            assertEquals(t0.plusSeconds(600), set.newestLive())
+            out = 0L..4800L
+            assertEquals(HistoryImportStore.LONG_AGO, set.newestLive())
         }
 
     @Test fun theSensorsOwnReadingWinsWhicheverCameFirst() =

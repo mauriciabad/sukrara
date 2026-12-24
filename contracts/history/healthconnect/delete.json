@@ -1,0 +1,8 @@
+{
+ "_about": "*Delete what came from Health Connect*: 'stored' ([seconds, reading id, mg/dL]) -> 'kept', and how many were 'deleted'. After it every app is off, so nothing comes in by itself (fill.json with no apps), and importing again brings back what Health Connect still has. Written by generate.py.",
+ "cases": [
+  {"name": "a child's Dexcom app among one's own readings: only what Health Connect brought goes", "stored": [[0, "libre3", 100], [300, "import-health", 240], [600, "import-health", 260], [900, "libre3", 104]], "kept": [[0, "libre3", 100], [900, "libre3", 104]], "deleted": 2},
+  {"name": "other imports stay: a file's, Tidepool's, LibreView's, CareLink's", "stored": [[0, "import-file", 100], [300, "import-tidepool", 101], [600, "import-health", 102], [900, "import-libreview", 103], [1200, "import-carelink", 104]], "kept": [[0, "import-file", 100], [300, "import-tidepool", 101], [900, "import-libreview", 103], [1200, "import-carelink", 104]], "deleted": 1},
+  {"name": "nothing came from it", "stored": [[0, "dexcom-g7", 100]], "kept": [[0, "dexcom-g7", 100]], "deleted": 0}
+ ]
+}

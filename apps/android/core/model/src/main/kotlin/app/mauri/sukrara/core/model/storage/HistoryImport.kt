@@ -46,6 +46,12 @@ enum class ImportSource(
      * once after a sign-in on Tandem's page; history only, never live.
      */
     Tandem("tandem"),
+
+    /**
+     * Health Connect on this phone (docs/57, contracts/history/healthconnect): the glucose other apps saved there, only
+     * from the apps the person picks, and what Sukrara saved there itself; never live, never a source.
+     */
+    HealthConnect("health"),
     ;
 
     val readings: SourceId get() = SourceId("import-$id")
@@ -93,12 +99,25 @@ data class PumpReport(
 data class ImportCount(
     val added: Int,
     val corrected: Int = 0,
+    /** Not added because of what the same import had brought ([ThisImport]), not of what was here before it. */
+    val spare: Int = 0,
 )
+
+/** What one import has stored so far, for an importer that tells *already here* from its own ([ReadingImport.spare]). */
+class ThisImport {
+    private val times = HashSet<Pair<Long, SourceId>>()
+
+    operator fun contains(r: Reading): Boolean = (r.t.toEpochMilli() to r.source) in times
+
+    fun stored(rs: List<Reading>) = rs.forEach { times += it.t.toEpochMilli() to it.source }
+}
 
 /** The readings to add and the stored ones to remove. */
 data class ReadingImport(
     val add: List<Reading>,
     val remove: List<Reading> = emptyList(),
+    /** How many are left out only because of ones this import brought. */
+    val spare: Int = 0,
 )
 
 /** The entries to add and the new versions of stored ones (moved to their right time, or deleted as a copy). */
@@ -108,7 +127,7 @@ data class EntryImport(
 )
 
 /**
- * THE import path's rules, shared by every importer (LibreView, Tidepool, CareLink, Tandem Source, a file) and pure so
+ * THE import path's rules, shared by every importer (LibreView, Tidepool, CareLink, Tandem Source, Health Connect, a file) and pure so
  * they can be property tested. Nothing is ever counted twice, no real dose is swallowed, and an import run twice changes
  * nothing:
  *
@@ -173,33 +192,63 @@ object HistoryImport {
      * LO / HI normalised, implausible values dropped, each one no stored reading's and no earlier kept one's copy, and in
      * a gap. [report]: they are a pump's own report on a clock known for sure, so CareLink's stored readings between them
      * are put right first: one that none of them confirms goes (never where the report misses one), and so does one the
-     * rank rule wouldn't store today (a second copy of a slot). Oldest first.
+     * rank rule wouldn't store today (a second copy of a slot). [ours]: what this import stored before, so that a reading
+     * left out because of it isn't counted as here already ([ReadingImport.spare]). Oldest first.
      */
     fun readings(
         stored: List<Reading>,
         incoming: List<Reading>,
         report: Boolean = false,
+        ours: ThisImport? = null,
     ): ReadingImport {
         val batch =
             incoming.mapNotNull(GlucoseRange::normalise).sortedWith(compareBy({ it.t }, { it.source.id }, { it.mgdl }))
         val remove = if (report) wrong(stored, batch) else emptyList()
         val gone = remove.toSet()
         val kept = stored.filter { it !in gone }
-        val times = TreeSet(kept.map { it.t.toEpochMilli() })
-        val taken = TreeMap<Long, ArrayList<Reading>>()
-        kept.forEach { taken.getOrPut(it.t.toEpochMilli()) { ArrayList(1) } += it }
+        val taken = Taken(kept)
+        val before = ours?.let { o -> Taken(kept.filterNot { it in o }) }
+        var spare = 0
         val out = ArrayList<Reading>()
         for (r in batch) {
-            val t = r.t.toEpochMilli()
-            val around = taken.subMap(t - ReadingRank.SLOT.toMillis(), true, t + ReadingRank.SLOT.toMillis(), true).values
-            if (around.any { at -> at.any { abs(it.t.toEpochMilli() - t) <= SAME_READING.toMillis() || ReadingRank.same(it, r) } }) continue
-            val before = times.floor(t)
-            val after = times.ceiling(t)
-            if (before != null && after != null && after - before <= ReadingRank.GAP.toMillis()) continue
-            taken.getOrPut(t) { ArrayList(1) } += r
+            if (taken.covers(r)) {
+                if (before != null && !before.covers(r)) spare++
+                continue
+            }
+            taken.add(r)
             out += r
         }
-        return ReadingImport(out, remove)
+        return ReadingImport(out, remove, spare)
+    }
+
+    /**
+     * Readings that are there: a new one [covers] says is the same measurement as one of them or as an [add]ed one, or lies in
+     * no gap between the ones that were there first.
+     */
+    private class Taken(
+        there: List<Reading>,
+    ) {
+        private val times = TreeSet(there.map { it.t.toEpochMilli() })
+        private val at = TreeMap<Long, ArrayList<Reading>>()
+
+        init {
+            there.forEach(::add)
+        }
+
+        fun add(r: Reading) {
+            at.getOrPut(r.t.toEpochMilli()) { ArrayList(1) } += r
+        }
+
+        fun covers(r: Reading): Boolean {
+            val t = r.t.toEpochMilli()
+            val around = at.subMap(t - ReadingRank.SLOT.toMillis(), true, t + ReadingRank.SLOT.toMillis(), true).values
+            if (around.any { rs -> rs.any { abs(it.t.toEpochMilli() - t) <= SAME_READING.toMillis() || ReadingRank.same(it, r) } }) {
+                return true
+            }
+            val before = times.floor(t)
+            val after = times.ceiling(t)
+            return before != null && after != null && after - before <= ReadingRank.GAP.toMillis()
+        }
     }
 
     /**
@@ -481,14 +530,30 @@ object HistoryImport {
  * what is missing).
  */
 interface HistoryImportStore {
+    companion object {
+        /** Before every reading ([newestLive]). */
+        val LONG_AGO: Instant = Instant.ofEpochSecond(1)
+    }
+
     /**
      * Stores [HistoryImport.readings] of [batch] against everything stored around it ([report]: a pump's own report on a
      * clock known for sure, which corrects that pump's stored readings); returns how many were added and corrected.
+     * [ours] keeps what this import stored from one batch to the next ([ImportCount.spare]).
      */
     suspend fun importReadings(
         batch: List<Reading>,
         report: Boolean = false,
+        ours: ThisImport? = null,
     ): ImportCount
+
+    /** The stored readings [source] brought: how many, their first and last time. */
+    suspend fun imported(source: ImportSource): StoredSpan
+
+    /**
+     * Deletes every reading [source] brought and nothing else, a part at a time so that a new reading never waits for all of
+     * it; returns how many. Its treatments stay.
+     */
+    suspend fun deleteImported(source: ImportSource): Int
 
     /**
      * Stores [HistoryImport.treatments] of [batch] against everything stored around it ([report] likewise); returns how
@@ -504,6 +569,13 @@ interface HistoryImportStore {
         from: Instant,
         to: Instant,
     ): List<Reading>
+
+    /**
+     * The newest stored reading that wasn't imported, null when there is none: the source's last word. *No data* counts
+     * from the newest reading, so an import of Health Connect never goes past it (docs/57 D6). Without those a clock set
+     * back leaves out (#355); [LONG_AGO] when that leaves none: nothing may come in before the source reads again.
+     */
+    suspend fun newestLive(): Instant?
 
     /**
      * Per epoch hour of [from, to): how many [GLUCOSE_SLOT_S] stretches hold a reading, any source (hours without one

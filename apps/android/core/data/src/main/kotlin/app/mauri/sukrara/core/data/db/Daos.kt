@@ -90,6 +90,13 @@ interface ReadingDao {
         return ImportCount(add.size, remove.size)
     }
 
+    /** The newest reading up to [until] of any source but [sources] (walked from the newest: a few rows). */
+    @Query("SELECT * FROM readings WHERE source NOT IN (:sources) AND t <= :until ORDER BY t DESC LIMIT 1")
+    suspend fun newestExcept(
+        sources: List<String>,
+        until: Long,
+    ): ReadingEntity?
+
     /** How many readings from [sources], their first and last time. */
     @Query("SELECT COUNT(*) AS count, MIN(t) AS oldest, MAX(t) AS newest FROM readings WHERE source IN (:sources)")
     suspend fun span(sources: List<String>): SpanRow
@@ -117,6 +124,13 @@ interface ReadingDao {
         from: Long,
         to: Long,
     ): List<HourSlots>
+
+    /** At most [limit] of the readings [source] brought go; returns how many did (0 = none is left). */
+    @Query("DELETE FROM readings WHERE rowid IN (SELECT rowid FROM readings WHERE source = :source LIMIT :limit)")
+    suspend fun deleteSome(
+        source: String,
+        limit: Int,
+    ): Int
 
     /** A person change: the previous person's readings go. */
     @Query("DELETE FROM readings")

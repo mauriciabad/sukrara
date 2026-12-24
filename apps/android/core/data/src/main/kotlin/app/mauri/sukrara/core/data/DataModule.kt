@@ -340,7 +340,11 @@ class DataModule(
     }
 
     /** THE import path (Import history): every importer stores through it, deduplicated (`HistoryImport`). */
-    val historyImport: HistoryImportStore by lazy { RoomHistoryImport(history.dao { it.readings() }, history.dao { it.treatments() }) }
+    val historyImport: HistoryImportStore by lazy {
+        RoomHistoryImport(history.dao { it.readings() }, history.dao { it.treatments() }, clock::now, damagedHistory) {
+            earlierClock.leavesOut(it)
+        }
+    }
 
     /** The pen ledger, stored with the treatments of each pen change in one transaction (`:pen`). */
     val penLedger: PenLedgerRepository by lazy { RoomPenLedgerRepository(history.dao { it.penLedger() }) }

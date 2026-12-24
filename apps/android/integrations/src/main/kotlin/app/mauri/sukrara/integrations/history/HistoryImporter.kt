@@ -18,8 +18,14 @@ import app.mauri.sukrara.core.model.storage.HistoryImportStore
 import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.core.model.storage.StoredSpan
+import app.mauri.sukrara.core.model.storage.ThisImport
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.designsystem.errors.UserErrors
+import app.mauri.sukrara.integrations.healthconnect.HcApp
+import app.mauri.sukrara.integrations.healthconnect.HealthConnectHistory
+import app.mauri.sukrara.integrations.healthconnect.HealthConnectImport
+import app.mauri.sukrara.integrations.healthconnect.HealthReadException
 import app.mauri.sukrara.integrations.tidepool.TidepoolClient
 import app.mauri.sukrara.integrations.tidepool.TpFailure
 import app.mauri.sukrara.integrations.tidepool.TpSignedOut
@@ -82,8 +88,12 @@ data class ImportTally(
     val entries: Int = 0,
     /** Readings and entries that were here already (or the same one twice in what was read). */
     val alreadyHere: Int = 0,
+    /** Left out only because this import had brought one close enough (Health Connect: its apps may write one a minute). */
+    val spare: Int = 0,
     /** Newer than [HistoryImport.NEWEST_AGE] (the sensor's), in the future, or (CareLink online) older than its 90 days. */
     val tooNew: Int = 0,
+    /** Health Connect: an app other than Sukrara is on, so what is too new now comes in later by itself. */
+    val later: Boolean = false,
     /** Rows that are nothing Sukrara keeps (finger-sticks, ketones, food in servings). */
     val skipped: Int = 0,
     /** CareLink's rows nothing is kept from: the day's automatic total, the programmed basal, glucose alerts, sensor errors… */
@@ -142,14 +152,14 @@ sealed interface ImportState {
         val source: ImportSource,
         /**
          * Done of [steps]: a file's kilo-characters read (twice: its dates first), CareLink's windows; [steps] 0 = not
-         * known ahead (Tidepool: [reached] says how far back it got).
+         * known ahead (Tidepool: [reached] says how far back it got). Health Connect's readings, counted on its page.
          */
         val step: Int,
         val steps: Int,
         val tally: ImportTally,
         /** CareLink online: the days, CareLink's first day, the window asked for and what it waits on. */
         val online: OnlineProgress? = null,
-        /** Tidepool: the oldest day asked for so far (it reaches back until a year of nothing). */
+        /** Tidepool: the oldest day asked for so far (it reaches back until a year of nothing); Health Connect: the oldest read. */
         val reached: Instant? = null,
     ) : ImportState
 
@@ -181,7 +191,7 @@ sealed interface ImportState {
 
 /**
  * Import history (Settings › Share with apps › Import history, and setup's *Bring your history back*): everything
- * Tidepool's data API, Tandem Source's pump log ([importTandem]), LibreView's file, CareLink's export ([CareLinkCsv]: several files at once, each pump placed on
+ * Tidepool's data API, Tandem Source's pump log ([importTandem]), Health Connect ([importHealthConnect]), LibreView's file, CareLink's export ([CareLinkCsv]: several files at once, each pump placed on
  * its own clock) or a Sukrara export holds (#302), through THE import path ([HistoryImportStore]), one week per
  * transaction. A file is read a record at a time from its spool ([ImportText]), twice for LibreView's layout (its dates
  * first, [HistoryCsv.scan]): years of history never sit in memory. CareLink's boluses and meals are left out (counted) while *Boluses and meals from the pump* is off
@@ -239,12 +249,25 @@ class HistoryImporter(
     private val pump: suspend (PumpSourceInfo, PumpUpdate) -> Unit = { _, _ -> },
     /** Tandem Source (docs/54 I6): the sign-in's code exchanged, then the pump log; null: no Tandem import (tests of other paths). */
     private val tandem: TandemSource? = null,
+    /** Health Connect on this phone (docs/57); null: no such import (tests of other paths). */
+    private val healthConnect: HealthConnectImport? = null,
+    /** When the glucose's source started (the hub's), null: nothing is read. *No data* counts from it until a reading comes. */
+    private val sourceStart: suspend () -> Instant? = { null },
 ) {
+    /** *Delete what came from Health Connect* ([deleteHealthConnect]). */
+    enum class Deletion { None, Running, Failed }
+
     private val mutableState = MutableStateFlow<ImportState>(ImportState.Idle)
     val state: StateFlow<ImportState> = mutableState.asStateFlow()
 
     private var scope: CoroutineScope? = null
     private var job: Job? = null
+
+    /** Health Connect's holes filling by themselves ([fillHealthConnect]): an import that starts ends it. */
+    private var filling: Job? = null
+
+    /** What came from Health Connect being deleted: an import that starts waits for it. */
+    private var deleting: Job? = null
 
     fun start(scope: CoroutineScope) {
         this.scope = scope
@@ -377,6 +400,10 @@ class HistoryImporter(
      */
     suspend fun leavePerson() {
         job?.cancelAndJoin()
+        filling?.cancelAndJoin()
+        deleting?.join()
+        mutableDeletion.value = Deletion.None
+        healthConnect?.forget()
         mutableState.value = ImportState.Idle
         progress.update { CareLinkImportProgress() }
         last.update { LastImport() }
@@ -398,6 +425,8 @@ class HistoryImporter(
         job =
             s.launch {
                 try {
+                    filling?.cancelAndJoin()
+                    deleting?.join()
                     block()
                 } catch (e: CancellationException) {
                     throw e
@@ -570,9 +599,13 @@ class HistoryImporter(
      */
     private inner class Sink(
         var tally: ImportTally,
+        /** The newest reading it stores (Health Connect: [HealthConnectHistory.limit]). */
+        limit: Instant? = null,
+        /** What it stored, to tell its own from what was here before ([ImportTally.spare]); null: not told apart. */
+        private val ours: ThisImport? = null,
     ) {
         private val now = clock.now()
-        private val newest = now - HistoryImport.NEWEST_AGE
+        private val newest = limit ?: (now - HistoryImport.NEWEST_AGE)
         private val weeks = java.util.TreeMap<Long, ArrayList<Reading>>()
         private var waiting = 0
 
@@ -591,11 +624,16 @@ class HistoryImporter(
         suspend fun flush() {
             while (true) {
                 val rs = weeks.firstEntry()?.value ?: break
-                val added = store.importReadings(rs).added
+                val count = store.importReadings(rs, ours = ours)
                 // gone once stored: a *Stop* in between stores only the weeks left
                 weeks.pollFirstEntry()
                 waiting -= rs.size
-                tally = tally.copy(readings = tally.readings + added, alreadyHere = tally.alreadyHere + rs.size - added)
+                tally =
+                    tally.copy(
+                        readings = tally.readings + count.added,
+                        alreadyHere = tally.alreadyHere + rs.size - count.added - count.spare,
+                        spare = tally.spare + count.spare,
+                    )
             }
         }
 
@@ -867,6 +905,186 @@ class HistoryImporter(
                 pause(waitS * 1000)
             }
         }
+    }
+
+    /**
+     * Starts the import from Health Connect of [apps], as its page counted and ordered them, of the ones [shown] there;
+     * ignored while one runs.
+     */
+    fun launchHealthConnect(
+        apps: List<HcApp>,
+        shown: List<HcApp> = apps,
+    ) = launch { importHealthConnect(apps, shown) }
+
+    /**
+     * The glucose [apps] saved in Health Connect (docs/57 D3, D8): one app after another, the fullest first, each a page
+     * at a time from its newest reading back, every page stored as it comes (*Stop* keeps them). Nothing goes past the
+     * source's last reading ([HealthConnectHistory.limit]): what is left out comes with a later [fillHealthConnect].
+     */
+    suspend fun importHealthConnect(
+        apps: List<HcApp>,
+        shown: List<HcApp> = apps,
+    ) {
+        val source = ImportSource.HealthConnect
+        val health = healthConnect ?: return
+        val now = clock.now()
+        val steps = maxOf(1, apps.sumOf { it.readings })
+        var sink = Sink(ImportTally())
+        var read = 0
+        mutableState.value = ImportState.Running(source, 0, steps, sink.tally, reached = now)
+        try {
+            runSteps(source, { sink.tally }) {
+                val live = store.newestLive()
+                val start = sourceStart()
+                val on = apps.map { it.app }.toSet()
+                health.choose(shown.map { it.app }.toSet(), on)
+                // only what fills by itself comes in later
+                val later = health.recheck().read && (on - HealthConnectHistory.OWN).isNotEmpty()
+                sink = Sink(ImportTally(later = later), HealthConnectHistory.limit(now, live, start), ThisImport())
+                for (a in apps) {
+                    health.read(a.app) { records ->
+                        val rs = records.mapNotNull(HealthConnectHistory::reading)
+                        sink.tally = sink.tally.copy(skipped = sink.tally.skipped + records.size - rs.size)
+                        sink.readings(rs)
+                        sink.flush()
+                        read += rs.size
+                        // records saved since the page counted them: the bar waits at its end
+                        mutableState.value =
+                            ImportState.Running(source, minOf(read, steps), steps, sink.tally, reached = records.lastOrNull()?.t ?: now)
+                    }
+                }
+                health.looked(now, HealthConnectHistory.held(now, live, start))
+                health.finished()
+            }
+        } catch (e: HealthReadException) {
+            log("import health connect: error ${e.code}")
+            health.recheck()
+            fail(source, if (e.refused) ImportFailure.Refused else ImportFailure.Unavailable, sink.tally)
+        } catch (e: SecurityException) {
+            log("import health connect: not allowed any more")
+            health.recheck()
+            fail(source, ImportFailure.Refused, sink.tally)
+        }
+        val tally = sink.tally
+        log("import health connect: ${tally.readings} readings from ${apps.size} apps, ${tally.alreadyHere} readings here before")
+    }
+
+    private val mutableChanged = MutableStateFlow(0)
+
+    /** Goes up each time the stored days changed without an import's card: a fill, a deletion (home reads them again). */
+    val changed: StateFlow<Int> = mutableChanged.asStateFlow()
+
+    private val mutableDeletion = MutableStateFlow(Deletion.None)
+
+    /** How *Delete what came from Health Connect* goes. */
+    val deletion: StateFlow<Deletion> = mutableDeletion.asStateFlow()
+
+    /** The readings Health Connect brought that are here now. */
+    suspend fun fromHealthConnect(): StoredSpan = store.imported(ImportSource.HealthConnect)
+
+    /**
+     * *Delete what came from Health Connect* (docs/57 "Taking it out again"): another person's came in. Every app is off
+     * first, so nothing comes back by itself whatever happens after; then its readings go, and no others. In the app's
+     * scope: leaving the page doesn't stop it. Ignored while an import runs (its *Stop* comes first).
+     */
+    fun deleteHealthConnect() {
+        val s = scope ?: return
+        if (job?.isActive == true || deleting?.isActive == true) return
+        mutableDeletion.value = Deletion.Running
+        deleting =
+            s.launch {
+                var how = Deletion.Failed
+                try {
+                    filling?.cancelAndJoin()
+                    healthConnect?.forget()
+                    val n = store.deleteImported(ImportSource.HealthConnect)
+                    log("health connect: deleted $n readings an import brought")
+                    // a card or a last import that says they came in would speak of readings that aren't here
+                    if (mutableState.value.origin == ImportSource.HealthConnect) mutableState.value = ImportState.Idle
+                    last.update { if (it.importSource == ImportSource.HealthConnect) LastImport() else it }
+                    how = Deletion.None
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // the row says so and offers it again; never the process the alerts run in
+                    log("health connect: deleting failed, ${e.javaClass.simpleName}")
+                } finally {
+                    // also after a failure: a part of them may be gone
+                    mutableChanged.value++
+                    mutableDeletion.value = how
+                }
+            }
+    }
+
+    /**
+     * Sukrara came to the front (docs/57 D5): what the source missed comes in from the apps turned on, without a word: no
+     * card, no *Last import*. A moment later, so that a source that reads now brings its own readings first. [own]: this
+     * phone shows the person's own glucose. Ignored while an import or another fill runs; an import that starts ends it.
+     */
+    fun fillHealthConnect(own: suspend () -> Boolean) {
+        val s = scope ?: return
+        if (healthConnect == null || filling?.isActive == true || deleting?.isActive == true) return
+        filling =
+            s.launch {
+                try {
+                    pause(FILL_AFTER_OPEN_MS)
+                    fillFromHealthConnect(own())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // the next time Sukrara opens tries again
+                    log("fill health connect: ${e.javaClass.simpleName}")
+                }
+            }
+    }
+
+    /** Fills now what is due ([HealthConnectHistory.fill]); how many readings it added. */
+    suspend fun fillFromHealthConnect(own: Boolean): Int {
+        val health = healthConnect ?: return 0
+        val allowed = health.recheck()
+        val apps = health.choice.first().apps
+        val memory = health.remembered()
+        val now = clock.now()
+        val live = store.newestLive()
+
+        fun at(s: Long) = s.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
+        val (from, until) =
+            HealthConnectHistory.fill(
+                now,
+                own,
+                allowed.read,
+                apps,
+                importing = job?.isActive == true,
+                last = at(memory.looked),
+                held = at(memory.held),
+                live = live,
+            ) ?: return 0
+        val others = apps - HealthConnectHistory.OWN
+        // the fullest first, as an import does
+        val order =
+            if (others.size == 1) {
+                others.toList()
+            } else {
+                val counter = HealthConnectHistory.Counter()
+                for (a in others) if (!health.read(a, from, until, wait = false) { counter.add(it) }) return 0
+                counter.apps().map { it.app }
+            }
+        val sink = Sink(ImportTally(), until)
+        var whole = true
+        for (a in order) {
+            whole =
+                health.read(a, from, until, wait = false) { records ->
+                    sink.readings(records.mapNotNull(HealthConnectHistory::reading))
+                    sink.flush()
+                }
+            if (!whole) break
+        }
+        // left before the end: not a look, the next time Sukrara opens looks again
+        if (whole) health.looked(now, HealthConnectHistory.held(now, live, start = null))
+        val added = sink.tally.readings
+        log("fill health connect: $added readings, ${sink.tally.alreadyHere} readings here before${if (whole) "" else ", cut short"}")
+        if (added > 0) mutableChanged.value++
+        return added
     }
 
     private fun pumpRows(u: PumpUpdate) =
@@ -1189,6 +1407,9 @@ class HistoryImporter(
         /** A span the live CareLink channel left out this recently means a pump clock changed: no zone guesses. */
         val CLOCK_DOUBT: Duration = Duration.ofHours(26)
         const val RETRIES = 3
+
+        /** After Sukrara opens, how long the fill from Health Connect waits for the source's own readings. */
+        const val FILL_AFTER_OPEN_MS = 10_000L
         const val MAX_WAIT_S = 120L
 
         /** The days the online CareLink import asks for (today and the 89 before: [HistoryImport.RECENT]). */

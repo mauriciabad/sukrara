@@ -22,8 +22,8 @@ import java.io.IOException
  * every row that can still be read comes back into it ([DatabaseSalvage]), also after a restart in between.
  *
  * **Only the same person's rows come back.** A change of whose glucose empties the database, so everything set aside
- * before it goes with it: every delete runs through [emptied] (all of it: the copies are deleted) or [without] (one pump
- * source: the others' rows may still come back). A copy says by its name that its rows are owed ([CorruptionLog.OWED]).
+ * before it goes with it: every delete runs through [emptied] (all of it: the copies are deleted) or [without] (one
+ * source, a pump's or an import's: the others' rows may still come back). A copy says by its name that its rows are owed ([CorruptionLog.OWED]).
  * One without it was left by 0.24.0 or earlier, which set files aside but never touched them at a change of person: nobody
  * knows whose it is, so it stays a file.
  */
@@ -48,7 +48,7 @@ class DamagedDatabase<T : RoomDatabase>(
     private var emptying = 0
     private val leaving = mutableListOf<String>()
 
-    /** Per copy whose rows are owed, the pump sources whose rows aren't; a copy that isn't here any more gets nothing back. */
+    /** Per copy whose rows are owed, the sources whose rows aren't; a copy that isn't here any more gets nothing back. */
     @Volatile
     private var owed = emptyMap<File, Set<String>>()
 
@@ -141,7 +141,7 @@ class DamagedDatabase<T : RoomDatabase>(
         }
     }
 
-    /** [emptied] for the rows of pump source [source] alone. */
+    /** [emptied] for the rows of [source] alone (a pump, or what an import brought). */
     suspend fun <R> without(
         source: String,
         delete: suspend () -> R,

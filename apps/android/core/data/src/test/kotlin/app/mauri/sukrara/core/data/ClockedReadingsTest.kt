@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.TrendSetting
 import app.mauri.sukrara.core.model.TrendUse
+import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
@@ -114,6 +115,28 @@ class ClockedReadingsTest {
             reads(62)
             assertEquals(62, latest())
             assertEquals(listOf(62), shown().map { it.mgdl })
+        }
+
+    /** An app on this phone stamped them: one that filled a hole would be ahead of the clock and hide every new low. */
+    @Test
+    fun `what came in from Health Connect is left out with them, another import's isn't`() =
+        runTest {
+            pass(60)
+            val back = clock.now() - Duration.ofMinutes(20)
+            stored.addImported(
+                listOf(
+                    Reading(back, 200, null, ImportSource.HealthConnect.readings),
+                    Reading(nine - Duration.ofHours(1), 150, null, ImportSource.Tidepool.readings),
+                ),
+            )
+            reads(210)
+            setBack(Duration.ofHours(1))
+            readings.clockChanged()
+            assertEquals(150, latest())
+            pass(5)
+            reads(62)
+            assertEquals(62, latest())
+            assertEquals(listOf(150, 62), shown().map { it.mgdl })
         }
 
     /** The minutes before the new time look as if just taken; they come back once they can't be taken for that. */

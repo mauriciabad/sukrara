@@ -67,10 +67,14 @@ import app.mauri.sukrara.integrations.garmin.GarminWatches
 import app.mauri.sukrara.integrations.garmin.WatchEntries
 import app.mauri.sukrara.integrations.garmin.WatchKey
 import app.mauri.sukrara.integrations.garmin.WatchSettingsStore
+import app.mauri.sukrara.integrations.healthconnect.HcMemory
 import app.mauri.sukrara.integrations.healthconnect.HcState
 import app.mauri.sukrara.integrations.healthconnect.HcStatus
+import app.mauri.sukrara.integrations.healthconnect.HealthConnectImport
+import app.mauri.sukrara.integrations.healthconnect.HealthConnectImportViewModel
 import app.mauri.sukrara.integrations.healthconnect.HealthConnectSync
 import app.mauri.sukrara.integrations.healthconnect.HealthConnectViewModel
+import app.mauri.sukrara.integrations.healthconnect.HealthReader
 import app.mauri.sukrara.integrations.healthconnect.PlatformHealth
 import app.mauri.sukrara.integrations.history.CareLinkAccess
 import app.mauri.sukrara.integrations.history.CareLinkCsv
@@ -148,6 +152,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -208,6 +213,12 @@ class IntegrationsModule(
     careLinkImport: StateStore<CareLinkImportProgress> = InMemoryProgress(),
     /** Import history's last import (typed state file `history-import-last`). */
     lastImport: StateStore<LastImport> = InMemoryLastImport(),
+    /** What the import from Health Connect remembers (typed state file `health-connect-import`). */
+    healthImport: StateStore<HcMemory>,
+    /** This build may read other apps' glucose from Health Connect (the GitHub version: docs/57 Q1). */
+    healthOtherApps: Boolean = true,
+    /** A debug build's made-up Health Connect records (the `HEALTHCONNECT_FAKE` command), null = Health Connect (release: always). */
+    healthFake: HealthReader? = null,
     /** Whether the CareLink channel reads (MiniMed the source), its country and whose glucose (the app's source file). */
     careLinkConfig: CareLinkConfig,
     /**
@@ -616,6 +627,9 @@ class IntegrationsModule(
 
     val healthConnect = HealthConnectSync(settings, healthState, readings, role, health, clock, dispatchers.io, log)
 
+    /** Health Connect as Import history reads it (docs/57). */
+    private val healthHistory = HealthConnectImport(healthFake ?: health, settings, healthImport, healthOtherApps)
+
     /**
      * Import history: the last 90 days from Tidepool (its signed-in account), LibreView's file, CareLink's export or a
      * Sukrara export. CareLink's boluses and meals follow *Boluses and meals from the pump* (on while MiniMed isn't the
@@ -635,6 +649,8 @@ class IntegrationsModule(
             last = lastImport,
             pump = importedPump,
             tandem = tandem,
+            healthConnect = healthHistory,
+            sourceStart = { glucose.firstOrNull()?.monitoringStartedAt },
             leftOut = {
                 careLinkState.data
                     .first()
@@ -664,6 +680,9 @@ class IntegrationsModule(
         combine(careLinkConfig.data.map { it != null }, careLinkAccount.saved, careLinkImport.data) { miniMed, saved, p ->
             CareLinkAccess.of(miniMed, saved, p.refusedIn.isNotEmpty() && p.refusedIn == appVersion)
         }.distinctUntilChanged()
+
+    /** Sukrara came to the front: the holes Health Connect can fill are filled ([HistoryImporter.fillHealthConnect]). */
+    fun fillFromHealthConnect() = history.fillHealthConnect { wearer.first() }
 
     /** An open online CareLink import: how far it got (the row's *Continue*); null = none. */
     private val careLinkLeft: Flow<OnlineProgress?> =
@@ -722,10 +741,10 @@ class IntegrationsModule(
     }
 
     /**
-     * An import ended (done, stopped or failed) having added something, or your site's history read-back brought
-     * readings: home's stored days are read again.
+     * An import ended (done, stopped or failed) having added something, your site's history read-back or Health Connect
+     * filled a hole, or what came from Health Connect was deleted: home's stored days are read again.
      */
-    val historyAdded: Flow<Unit> =
+    val historyChanged: Flow<Unit> =
         merge(
             history.state
                 .map { s ->
@@ -738,6 +757,7 @@ class IntegrationsModule(
                 }.distinctUntilChanged()
                 .filter { it > 0 }
                 .map { },
+            history.changed.drop(1).map { },
             nightscoutSource.historyRead,
         )
 
@@ -882,8 +902,15 @@ class IntegrationsModule(
                         setUp,
                         openedFile,
                         tandem,
+                        healthConnect = healthHistory,
                     )
                 }
+            }
+
+    val healthImportViewModels: ViewModelProvider.Factory
+        get() =
+            viewModelFactory {
+                initializer { HealthConnectImportViewModel(healthHistory, history, wearer, setUp, context, dispatchers.io) }
             }
 
     fun nightscoutViewModels(wearer: Boolean): ViewModelProvider.Factory =

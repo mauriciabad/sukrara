@@ -6,6 +6,7 @@ package app.mauri.sukrara
 import android.content.Context
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.integrations.garmin.ConnectIqPort
+import app.mauri.sukrara.integrations.healthconnect.HealthReader
 
 /**
  * Release builds: readings only ever come from the real sensor, the relays are the public ones and updates come from the
@@ -46,6 +47,10 @@ internal object BuildVariant {
     /** Tandem Source is always Tandem's (https, `*.tandemdiabetes.com`). */
     @Suppress("UNUSED_PARAMETER")
     fun tandemServer(context: Context): Pair<String, String>? = null
+
+    /** Import history reads this phone's own Health Connect. */
+    @Suppress("UNUSED_PARAMETER")
+    fun healthConnect(context: Context): HealthReader? = null
 
     /** Dexcom Share's sign-in and readings always go to Dexcom in a release build. */
     @Suppress("UNUSED_PARAMETER")

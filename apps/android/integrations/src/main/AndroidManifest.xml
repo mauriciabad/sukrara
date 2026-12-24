@@ -14,12 +14,23 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Health Connect blood glucose (opt-in, healthconnect/PlatformHealth: the platform API, no client app to look up) -->
     <uses-permission android:name="android.permission.health.WRITE_BLOOD_GLUCOSE" />
+    <!-- Import history from Health Connect (docs/57): the glucose other apps saved, only from the apps the person picks,
+         asked for on its page; the second one for more than the last 30 days. Google Play's version declares neither
+         (:app's src/play manifest) -->
+    <uses-permission android:name="android.permission.health.READ_BLOOD_GLUCOSE" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
 
     <queries>
         <!-- Sukrara Aura: Garmin Connect's Connect IQ service carries the face's readings (garmin/ConnectIq); Share with apps:
              Garmin Connect / Connect IQ read the xDrip+ server for the watch ("read by …") -->
         <package android:name="com.garmin.android.apps.connectmobile" />
         <package android:name="com.garmin.connectiq" />
+        <!-- Import history from Health Connect (healthconnect/HealthConnectImportPage): the names and icons of the apps that
+             saved glucose there; every app that uses Health Connect answers this one -->
+        <intent>
+            <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+            <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+        </intent>
         <!-- Glucose broadcasts (broadcasts/Broadcaster): the apps that receive one of the formats are listed by name
              for the person to allow (xDrip+, AndroidAPS, GlucoDataHandler… are found through these, not by package) -->
         <intent>

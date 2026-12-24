@@ -30,6 +30,9 @@ internal object Store {
     /** Where a newer Sukrara is, for the page that opens when this one can't (no updater runs there). */
     const val UPDATES_URL = "${ProjectLinks.RELEASES_URL}/latest"
 
+    /** Import history reads the glucose other apps saved in Health Connect (docs/57 Q1). */
+    const val HEALTH_OTHER_APPS = true
+
     /** The updater ([AppGraph.updates] keeps THE one; construction does no I/O, [start] runs it). */
     fun updates(graph: AppGraph): AppUpdates? = UpdateModule(graph.app, ports(graph))
 

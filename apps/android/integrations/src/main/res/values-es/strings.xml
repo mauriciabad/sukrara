@@ -320,6 +320,77 @@
     <string name="in_hc_unavailable">Necesita Health Connect, que está desactivado o no está en este móvil</string>
     <string name="in_hc_unavailable_short">No disponible en este móvil</string>
     <string name="in_hc_footer">Al activarlo, primero entran los últimos 30 días. Cada minuto es un registro, así que nada se escribe dos veces. Las lecturas LO y HI no tienen número y se omiten. Al desactivarlo se deja de escribir; lo escrito se borra en Health Connect.</string>
+    <string name="in_hc_keywords">Dexcom, Stelo, salud, salud conectada, importar, eliminar lo importado</string>
+    <string name="in_hcim_title">Importar de Health Connect</string>
+    <string name="in_hcim_group">En este móvil</string>
+    <string name="in_hcim_row">La glucosa que otras apps guardaron en este móvil, también de antes de Sukrara</string>
+    <string name="in_hcim_row_own">Lo que Sukrara guardó allí antes</string>
+    <plurals name="in_hcim_row_on">
+        <item quantity="one">%d app activada. Las lecturas que faltan entran al abrir Sukrara</item>
+        <item quantity="other">%d apps activadas. Las lecturas que faltan entran al abrir Sukrara</item>
+    </plurals>
+    <string name="in_hcim_door">Lecturas pasadas guardadas allí, para verlas en Sukrara</string>
+    <string name="in_hcim_intro">Solo historial, nunca glucosa en directo: algunas apps la guardan con 3 horas de retraso.</string>
+    <string name="in_hcim_allow">Permitir leer la glucosa</string>
+    <string name="in_hcim_allow_summary">Health Connect pregunta: activa la glucosa en sangre y los datos anteriores</string>
+    <string name="in_hcim_allow_own">Permitir Sukrara en Health Connect</string>
+    <string name="in_hcim_allow_own_summary">Cuando pueda escribir allí la glucosa, Sukrara podrá leer lo que guardó</string>
+    <string name="in_hcim_refused">Health Connect no deja a Sukrara leer la glucosa</string>
+    <string name="in_hcim_refused_own">Health Connect no deja a Sukrara escribir la glucosa, así que no puede leer lo que guardó</string>
+    <string name="in_hcim_past">Permitir datos anteriores</string>
+    <string name="in_hcim_past_summary">Ahora solo pueden entrar los últimos 30 días</string>
+    <string name="in_hcim_past_refused">Permite allí los datos anteriores: ahora solo pueden entrar los últimos 30 días</string>
+    <string name="in_hcim_apps">Apps que guardaron glucosa</string>
+    <string name="in_hcim_looking">Buscando en Health Connect…</string>
+    <string name="in_hcim_look_failed">Health Connect no responde</string>
+    <plurals name="in_hcim_readings">
+        <item quantity="one">%1$s lectura desde el %2$s</item>
+        <item quantity="other">%1$s lecturas desde el %2$s</item>
+    </plurals>
+    <plurals name="in_hcim_own">
+        <item quantity="one">%1$s lectura que Sukrara guardó aquí desde el %2$s. Las LO y HI no están</item>
+        <item quantity="other">%1$s lecturas que Sukrara guardó aquí desde el %2$s. Las LO y HI no están</item>
+    </plurals>
+    <string name="in_hcim_not_sensor">Sin lecturas de un sensor: las glucemias capilares no entran</string>
+    <string name="in_hcim_clipped">Lingo solo guarda de %1$s a %2$s %3$s, así que faltarían tus glucosas bajas</string>
+    <string name="in_hcim_others">Otras apps</string>
+    <string name="in_hcim_play">La versión de Google Play de Sukrara aún no puede leer otras apps</string>
+    <string name="in_hcim_gone">Una app que ya no está en este móvil</string>
+    <string name="in_hcim_none">Ninguna app ha guardado glucosa aquí</string>
+    <string name="in_hcim_none_summary">En la app Dexcom, activa Health Connect en Conexiones: sus lecturas llegan con 3 horas de retraso. Las apps Libre no guardan aquí: importa de LibreView.</string>
+    <string name="in_hcim_none_own">Sukrara no ha guardado glucosa aquí</string>
+    <string name="in_hcim_few">Aún hay muy pocas lecturas para saber si son de un sensor: vuelve a mirar más tarde</string>
+    <string name="in_hcim_yours">Activa solo apps con tu propia glucosa</string>
+    <string name="in_hcim_yours_summary">Sukrara no puede saber de quién es. Este móvil puede tener la de otra persona: la de tu hijo o hija, o la de quien lo usó antes.</string>
+    <string name="in_hcim_unfinished">La última importación no terminó: importa otra vez para traer el resto</string>
+    <string name="in_hcim_delete">Eliminar lo que vino de Health Connect</string>
+    <plurals name="in_hcim_here">
+        <item quantity="one">%1$s lectura, %2$s</item>
+        <item quantity="other">%1$s lecturas, %2$s</item>
+    </plurals>
+    <string name="in_hcim_days">del %1$s al %2$s</string>
+    <string name="in_hcim_day">del %1$s</string>
+    <string name="in_hcim_delete_title">¿Eliminar lo que vino de Health Connect?</string>
+    <string name="in_hcim_delete_text">Esto elimina de Sukrara: %1$s. El resto de tu historial se queda.\n\nAquí se desactivan todas las apps, así que nada vuelve por sí solo. Health Connect conserva lo suyo: puedes importar otra vez.\n\nLos dispositivos de quienes te siguen conservan las lecturas que ya tienen.</string>
+    <string name="in_hcim_delete_none">Nada de lo que hay aquí vino de Health Connect</string>
+    <string name="in_hcim_deleting">Eliminando…</string>
+    <string name="in_hcim_delete_failed">No se ha eliminado todo. Inténtalo otra vez.</string>
+    <string name="in_hcim_import">Importar</string>
+    <string name="in_hcim_pick">Activa una app</string>
+    <string name="in_hcim_running">Importando desde Health Connect…</string>
+    <string name="in_hcim_done">Importado desde Health Connect</string>
+    <string name="in_hcim_added">Añadidas %1$s</string>
+    <plurals name="in_hcim_spare">
+        <item quantity="one">%s sin añadir: Sukrara guarda una lectura cada 3 minutos</item>
+        <item quantity="other">%s sin añadir: Sukrara guarda una lectura cada 3 minutos</item>
+    </plurals>
+    <plurals name="in_hcim_too_new">
+        <item quantity="one">%s más reciente se queda para después: si tu sensor no la trae, entra al abrir Sukrara</item>
+        <item quantity="other">%s más recientes se quedan para después: las que tu sensor no traiga entran al abrir Sukrara</item>
+    </plurals>
+    <string name="in_hcim_err_refused">Health Connect ya no deja a Sukrara leer la glucosa. Lo añadido se queda: permítelo otra vez y vuelve a importar.</string>
+    <string name="in_hcim_err_unavailable">Health Connect no responde. Lo añadido se queda: importa otra vez más tarde.</string>
+    <string name="in_import_keywords">Health Connect, Dexcom, Stelo, Tidepool, Tandem, LibreView, CareLink, CSV, salud, salud conectada, eliminar lo importado</string>
     <string name="in_bc_loop_twice_title">AndroidAPS puede recibir cada lectura dos veces</string>
     <string name="in_bc_loop_twice">xDrip+ y GlucoDataHandler pueden reenviar las lecturas a AndroidAPS. Si uno de ellos lo hace, desactiva AndroidAPS aquí o desactiva su reenvío, para que AndroidAPS reciba cada lectura una sola vez.</string>
     <string name="in_nsapi_also_lan">también en el Wi-Fi %1$s</string>
@@ -364,8 +435,8 @@
     <string name="in_lv_interval">Subir cada</string>
     <!-- Import history (Ajustes › Compartir con apps › Importar historial, y el paso de la configuración) -->
     <string name="in_import_title">Importar historial</string>
-    <string name="in_import_row_summary">Todo desde Tidepool, Tandem Source, LibreView o un archivo; CareLink guarda 90 días</string>
-    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupéralo de donde ya está: todo lo que tienen Tidepool, Tandem Source, LibreView o un archivo, y los últimos 90 días de CareLink. Nada se añade dos veces: importar otra vez solo añade lo que falta, y desde CareLink también corrige lo que una importación anterior puso mal.</string>
+    <string name="in_import_row_summary">Desde Health Connect, Tidepool, Tandem Source, LibreView o un archivo; CareLink guarda 90 días</string>
+    <string name="in_import_intro">Sukrara empieza con el historial vacío. Recupéralo de donde ya está: Health Connect en este móvil, todo lo que tienen Tidepool, Tandem Source, LibreView o un archivo, y los últimos 90 días de CareLink. Nada se añade dos veces: importar otra vez solo añade lo que falta, y desde CareLink también corrige lo que una importación anterior puso mal.</string>
     <string name="in_import_follower">Tu historial es el de la persona a la que sigues: llega desde su móvil, así que aquí no hay nada que importar.</string>
     <string name="in_import_setup_first">Configura Sukrara primero: solo importa el historial de tu propia glucosa.</string>
     <string name="in_import_opened_title">No se importó el archivo</string>
@@ -424,39 +495,39 @@
     <string name="in_import_done_carelink">Importado de CareLink</string>
     <string name="in_import_pump">De la bomba: %1$s</string>
     <plurals name="in_import_pump_doses">
-        <item quantity="one">%d dosis automática</item>
-        <item quantity="other">%d dosis automáticas</item>
+        <item quantity="one">%s dosis automática</item>
+        <item quantity="other">%s dosis automáticas</item>
     </plurals>
     <plurals name="in_import_pump_basal">
-        <item quantity="one">%d tasa basal</item>
-        <item quantity="other">%d tasas basales</item>
+        <item quantity="one">%s tasa basal</item>
+        <item quantity="other">%s tasas basales</item>
     </plurals>
     <plurals name="in_import_pump_parts">
-        <item quantity="one">%d cambio de equipo o reservorio</item>
-        <item quantity="other">%d cambios de equipo y reservorio</item>
+        <item quantity="one">%s cambio de equipo o reservorio</item>
+        <item quantity="other">%s cambios de equipo y reservorio</item>
     </plurals>
     <plurals name="in_import_pump_modes">
-        <item quantity="one">%d suspensión o modo</item>
-        <item quantity="other">%d suspensiones y modos</item>
+        <item quantity="one">%s suspensión o modo</item>
+        <item quantity="other">%s suspensiones y modos</item>
     </plurals>
     <plurals name="in_import_pump_alarms">
-        <item quantity="one">%d alarma</item>
-        <item quantity="other">%d alarmas</item>
+        <item quantity="one">%s alarma</item>
+        <item quantity="other">%s alarmas</item>
     </plurals>
     <plurals name="in_import_pump_iob">
-        <item quantity="one">insulina activa %d vez</item>
-        <item quantity="other">insulina activa %d veces</item>
+        <item quantity="one">insulina activa %s vez</item>
+        <item quantity="other">insulina activa %s veces</item>
     </plurals>
     <string name="in_import_carelink_missing">El historial de CareLink no tiene insulina activa, y la insulina automática solo como un total por día. Las dos llegan en directo, con la sesión de CareLink iniciada.</string>
     <string name="in_import_carelink_missing_iob">El historial de CareLink no tiene insulina activa: llega en directo, con la sesión de CareLink iniciada.</string>
     <string name="in_import_tandem_missing_iob">El historial de Tandem Source no tiene insulina activa.</string>
     <plurals name="in_import_pump_events">
-        <item quantity="one">%d fila más de la bomba sin añadir (basal programada, alertas de glucosa, errores del sensor)</item>
-        <item quantity="other">%d filas más de la bomba sin añadir (basal programada, alertas de glucosa, errores del sensor)</item>
+        <item quantity="one">%s fila más de la bomba sin añadir (basal programada, alertas de glucosa, errores del sensor)</item>
+        <item quantity="other">%s filas más de la bomba sin añadir (basal programada, alertas de glucosa, errores del sensor)</item>
     </plurals>
     <plurals name="in_import_pump_off">
-        <item quantity="one">Los bolos y comidas de la bomba están desactivados: %d sin añadir</item>
-        <item quantity="other">Los bolos y comidas de la bomba están desactivados: %d sin añadir</item>
+        <item quantity="one">Los bolos y comidas de la bomba están desactivados: %s sin añadir</item>
+        <item quantity="other">Los bolos y comidas de la bomba están desactivados: %s sin añadir</item>
     </plurals>
     <string name="in_import_cancel">Cancelar</string>
     <string name="in_import_file">Elegir un archivo</string>
@@ -480,32 +551,32 @@
     <string name="in_import_ok">Vale</string>
     <string name="in_import_added">Añadidas %1$s y %2$s</string>
     <plurals name="in_import_readings">
-        <item quantity="one">%d lectura</item>
-        <item quantity="other">%d lecturas</item>
+        <item quantity="one">%s lectura</item>
+        <item quantity="other">%s lecturas</item>
     </plurals>
     <plurals name="in_import_entries">
-        <item quantity="one">%d tratamiento</item>
-        <item quantity="other">%d tratamientos</item>
+        <item quantity="one">%s tratamiento</item>
+        <item quantity="other">%s tratamientos</item>
     </plurals>
     <plurals name="in_import_already">
-        <item quantity="one">%d ya estaba aquí</item>
-        <item quantity="other">%d ya estaban aquí</item>
+        <item quantity="one">%s ya estaba aquí</item>
+        <item quantity="other">%s ya estaban aquí</item>
     </plurals>
     <plurals name="in_import_corrected">
-        <item quantity="one">%d corregido: estaba a otra hora, o repetido</item>
-        <item quantity="other">%d corregidos: estaban a otra hora, o repetidos</item>
+        <item quantity="one">%s corregido: estaba a otra hora, o repetido</item>
+        <item quantity="other">%s corregidos: estaban a otra hora, o repetidos</item>
     </plurals>
     <plurals name="in_import_no_clock">
-        <item quantity="one">%d sin añadir: Sukrara aún no puede saber la hora de la bomba, y adivinarla podría repetirlo. Vuelve a importar en unas horas.</item>
-        <item quantity="other">%d sin añadir: Sukrara aún no puede saber la hora de la bomba, y adivinarla podría repetirlos. Vuelve a importar en unas horas.</item>
+        <item quantity="one">%s sin añadir: Sukrara aún no puede saber la hora de la bomba, y adivinarla podría repetirlo. Vuelve a importar en unas horas.</item>
+        <item quantity="other">%s sin añadir: Sukrara aún no puede saber la hora de la bomba, y adivinarla podría repetirlos. Vuelve a importar en unas horas.</item>
     </plurals>
     <plurals name="in_import_too_new">
-        <item quantity="one">%d de los últimos 15 minutos o posterior se queda fuera</item>
-        <item quantity="other">%d de los últimos 15 minutos o posteriores se quedan fuera</item>
+        <item quantity="one">%s de los últimos 15 minutos o posterior se queda fuera</item>
+        <item quantity="other">%s de los últimos 15 minutos o posteriores se quedan fuera</item>
     </plurals>
     <plurals name="in_import_skipped">
-        <item quantity="one">%d fila que Sukrara no guarda se queda fuera (glucemias capilares, cetonas)</item>
-        <item quantity="other">%d filas que Sukrara no guarda se quedan fuera (glucemias capilares, cetonas)</item>
+        <item quantity="one">%s fila que Sukrara no guarda se queda fuera (glucemias capilares, cetonas)</item>
+        <item quantity="other">%s filas que Sukrara no guarda se quedan fuera (glucemias capilares, cetonas)</item>
     </plurals>
     <string name="in_import_err_not_glucose">Esto no es un archivo de glucosa. Elige una exportación de Sukrara, el archivo de Descargar datos de glucosa de LibreView o la Exportación de datos (CSV) de CareLink.</string>
     <string name="in_import_err_dates">Sukrara no puede leer las fechas de este archivo (la primera que no pudo leer: «%1$s»), así que no se ha añadido nada. Descarga el archivo otra vez de LibreView y elígelo aquí tal cual: abrirlo y guardarlo en una hoja de cálculo puede cambiar sus fechas. O elige una exportación de Sukrara de la app anterior. Si sigue fallando, toca Informar del problema para que Sukrara aprenda este formato de fecha.</string>

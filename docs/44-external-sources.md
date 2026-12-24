@@ -81,7 +81,7 @@ Full catalogue with every link: Appendix A.
 | **Nightscout** (+ Gluroo, xDrip+ / Juggluco servers) | ✓ | ✓ | push or poll | LAN only | **treatments both ways**, IOB, sensor start | none: open API |
 | **Dexcom Share** (not Stelo) | ✓ | ✓ | 5 min; 24 h back | no | trend | unofficial; failed logins lock the account |
 | **LibreLinkUp** | ✓ | ✓ | 1 min (Libre 3); 12 h back | no | trend, sensor start | unofficial; Abbott moving to an encrypted API; down with LibreView's maintenance (an hour per region, announced; [45](45-libreview-two-uploaders.md)) |
-| Dexcom public API, Health Connect, Tidepool | | | 1–3 h late | | | not live |
+| Dexcom public API, Health Connect, Tidepool | | | 1–3 h late | | | not live; good for the past: Health Connect in [57](57-health-connect.md), Tidepool built |
 
 Unverified and worth a sensor: Aidex X advertising while its app is connected (offline, and direct on a Mac); a Dexcom
 G6 in the receiver slot beside the Dexcom app. Out: Libre 2 EU beside LibreLink (raw values, [02](02-direct-sensor.md)).
@@ -121,6 +121,7 @@ built first on the API that won't move.
 | 4 | Trust and the move | Android | needs the arrival times steps 1–3 record |
 | Later | Medtrum EasyFollow, Aidex X advert, Eversense DMS, Glooko, Tandem, CareLink (#216) | | small base, batch, or unproven |
 | Later | **Root**: the official app's unencrypted stored readings, per app that runs on a rooted phone (Eversense first); taking over a Libre 3 the Libre app started without LibreView | Android | each app needs a rooted tester's check first; adds exact times and backfill to step 3, or moves a sensor (Appendix F) |
+| Later | Health Connect as **history** (Android's *Import history*, with holes filled when Sukrara is opened): [57](57-health-connect.md) | Android | useless live, months of readings already on the phone |
 | Never | Dexcom's API or Health Connect as live; patched vendor apps; lifting LibreLinkUp 5's crypto; borrowed Dexcom certificates; **hooks into an official app (LSPosed), keys lifted from it, Bluetooth or internet interception** | | 1–3 h late, or circumvention ([23](23-sensors.md) rule 2; Data Act 4(11), 11(1)) |
 
 ### Risks
@@ -1484,8 +1485,8 @@ Fresh = from the sensor reading to Sukrara. Net = needs internet. ✚ = besides 
 | Patched vendor apps (BYODA, patched LibreLink, Ottai, Syai, Sibionics, Sinocare) | Android | live | no | — | AAPS receivers above; BYODA "very old… cannot be updated" ([AAPS G7](https://androidaps.readthedocs.io/en/latest/CompatibleCgms/DexcomG7.html)) | modified medical apps: **never** recommended | AAPS, xDrip+ |
 | **DIY broadcasts**: xDrip+ `BgEstimate`, Juggluco `glucodata.Minute`, AAPS, NS_EMULATOR | Android | live (1 min Juggluco) | no | rate, sensor start, `SourceInfo` | payloads in [22](22-ecosystem-outputs.md) §1-2 | stable for years | GDH `XDripBroadcastReceiver.kt`, `GlucoseDataReceiver.kt`, `AAPSReceiver.kt` |
 | **DIY local servers**: Juggluco `:17580`, xDrip+ web service `:17580`, AAPS / xDrip+ Nightscout emulation | Android (loopback), Mac (LAN) | live (Juggluco `/x/live`) | LAN | readings, sensor start, treatments (Nightscout shape) | **exists** for Juggluco on both apps | stable | Sukrara, GDH |
-| Health Connect (read) | Android | **Dexcom 3 h late** ([Dexcom](https://www.dexcom.com/en-ca/faqs/g7/how-do-i-share-my-glucose-data-with-the-apple-health-app)); Libre apps don't write it ([user report](https://eu.community.samsung.com/t5/galaxy-s25-series/samsung-health-amp-glucose-monitors/td-p/11768760), unverified) | no | glucose | background-read permission | useless live | — |
-| HealthKit on the Mac | Mac | | | | macOS 13+: "your app can't read or write HealthKit data" ([Apple](https://developer.apple.com/documentation/healthkit/hkhealthstore/ishealthdataavailable())); a macOS 26 project claims otherwise ([Vitalink](https://github.com/RyanLisse/Vitalink), unverified) | — | — |
+| Health Connect (read) | Android | **Dexcom, Stelo and Lingo 3 h late** ([Dexcom](https://www.dexcom.com/en-ca/faqs/g7/how-do-i-share-my-glucose-data-with-the-apple-health-app)); the Libre apps don't write it (no health permission in their packages); DIY apps write at once | no | glucose, carbs from food apps; no insulin, no arrow | no notice of new data; 30 days back, more with a permission; the background needs another | useless live, **good history**: [57](57-health-connect.md) | — |
+| HealthKit on the Mac | Mac | | | | macOS 13+: "your app can't read or write HealthKit data" ([Apple](https://developer.apple.com/documentation/healthkit/hkhealthstore/ishealthdataavailable())); tried on macOS 27.0.1: *not available* ([57](57-health-connect.md)) | — | — |
 
 ### Channel 3: online
 
@@ -1719,7 +1720,8 @@ Duplicates and loops
     deleted in Sukrara (API v3 history).
 24. Tidepool linked to Dexcom or LibreView (US) + Sukrara's glucose on: glucose off with *Tidepool gets it from Dexcom
     already* (rule 3).
-25. Health Connect: the Dexcom app writes too: Health Connect's priority list settles it; Sukrara says so on its row.
+25. Health Connect: the Dexcom app writes too. Its priority list only sorts totals (steps), so an app that reads glucose gets both
+    copies; Sukrara's import keeps one ([57](57-health-connect.md)).
 26. Juggluco on the phone + Juggluco on the network + the phone sharing to the Mac: the Mac's source is one of them,
     never merged.
 27. Phone and Mac both on LibreLinkUp, no follow: two treatment logs, said on the Mac.

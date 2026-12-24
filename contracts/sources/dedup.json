@@ -36,6 +36,7 @@
     "nightscout": "online", "librelinkup": "online", "carelink": "online", "dexcom-share": "online",
     "librelinkup-graph": "onlineHistory",
     "relay": "sukrara", "nearby": "sukrara",
+    "import-health": "imported",
     "import-libreview": "imported", "import-tidepool": "imported", "import-file": "imported", "import-carelink": "imported",
     "import-tandem": "imported"
   },
@@ -54,6 +55,8 @@
     {"name": "CareLink over its imported copy", "stored": [[0, "import-carelink", 100]], "incoming": [[0, "carelink", 100]], "kept": [[0, "carelink", 100]]},
     {"name": "the notification over imported CareLink", "stored": [[18, "import-carelink", 120]], "incoming": [[0, "minimed", 121]], "kept": [[0, "minimed", 121]]},
     {"name": "imported CareLink never replaces CareLink", "stored": [[0, "carelink", 100]], "incoming": [[0, "import-carelink", 100]], "kept": [[0, "carelink", 100]]},
+    {"name": "Health Connect: the sensor's own reading replaces the copy that was imported (docs/57)", "stored": [[0, "import-health", 100]], "incoming": [[20, "libre3", 100]], "kept": [[20, "libre3", 100]]},
+    {"name": "Health Connect: Dexcom's copy, 3 hours late, never replaces a live online reading", "stored": [[0, "nightscout", 100]], "incoming": [[4, "import-health", 100]], "kept": [[0, "nightscout", 100]]},
     {"name": "a sensor reading removes every lower copy around it", "stored": [[-100, "relay", 98], [0, "import-file", 100], [100, "nearby", 103]], "incoming": [[0, "libre3", 100]], "kept": [[0, "libre3", 100]]},
     {"name": "a batch keeps the higher-ranked of two incoming copies", "stored": [], "incoming": [[0, "relay", 100], [10, "juggluco", 101]], "kept": [[10, "juggluco", 101]]},
     {"name": "Juggluco on the network over the relayed copy (Mac)", "stored": [[0, "relay", 100]], "incoming": [[20, "juggluco-lan", 100]], "kept": [[20, "juggluco-lan", 100]]},
