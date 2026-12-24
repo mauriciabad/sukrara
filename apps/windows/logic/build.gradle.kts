@@ -133,13 +133,14 @@ tasks.test {
     maxHeapSize = "1500m"
     ignoreFailures = true
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.SHORT }
-    workingDir = android.resolve("app")
+    workingDir = android.resolve("monitor")
+    System.getenv("CARD_SANS")?.let { systemProperty("card.sans", it) }
 }
 
 // The probe's made-up wearer (never shipped)
 val demo by sourceSets.creating {
     kotlin.srcDir(android.resolve("core/testing/src/main/kotlin"))
-    kotlin.include("**/Wearer.kt", "**/Fakes.kt", "**/Trended.kt")
+    kotlin.include("**/Wearer.kt", "**/Natives.kt", "**/Fakes.kt", "**/Trended.kt")
 }
 configurations["demoImplementation"].extendsFrom(configurations.implementation.get())
 kotlin.target.compilations.named("demo") { associateWith(kotlin.target.compilations.getByName("main")) }
@@ -171,6 +172,10 @@ val kit by tasks.registering(Sync::class) {
         }
     }
     from(android.resolve("core/graph/src/main/assets")) { into("res/assets") }
+}
+tasks.register<JavaExec>("natives") {
+    classpath = demo.runtimeClasspath + sourceSets.main.get().runtimeClasspath
+    mainClass = "app.mauri.sukrara.desktop.Natives"
 }
 val runtimeImage by tasks.registering(Exec::class) {
     val home = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath.asFile }

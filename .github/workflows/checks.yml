@@ -21,6 +21,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - run: sudo apt-get update -q && sudo apt-get install -qy fonts-roboto-unhinted fonts-roboto | tail -1; fc-list | grep -ic roboto; echo CARD_SANS=Roboto >> "$GITHUB_ENV"
       - name: The kit (jars, words, a Java runtime by jlink)
         shell: bash
         working-directory: apps/windows/logic
@@ -37,7 +38,9 @@ jobs:
         shell: bash
         working-directory: apps/windows/logic
         run: |
-          ./gradlew --no-daemon --continue test 2>&1 | grep -vE '^w:' | tail -30
+          ./gradlew --no-daemon --continue test > test.log 2>&1 || true
+          grep -E '^e:|went wrong|Caused by|^BUILD' test.log | head -40 || true
+          tail -5 test.log
       - name: What passed
         if: always()
         shell: bash
@@ -49,6 +52,16 @@ jobs:
           path: |
             apps/windows/logic/build/card.bgra
             apps/windows/logic/build/test-results
+      - name: Lines as the repository's formatter writes them
+        if: always()
+        shell: bash
+        run: |
+          curl -sSfLo ktlint https://github.com/pinterest/ktlint/releases/download/1.8.0/ktlint && chmod +x ktlint
+          cp apps/android/.editorconfig apps/windows/.editorconfig
+          sed -i 's/@file:Suppress("ktlint"[^)]*)//; s/@Suppress("ktlint", /@Suppress(/' apps/windows/logic/src/*/kotlin/*.kt
+          ./ktlint -F "apps/windows/logic/src/main/kotlin/*.kt" "apps/windows/logic/src/graphics/kotlin/*.kt" > ktlint.log 2>&1 || true
+          tail -3 ktlint.log
+          wc -l apps/windows/logic/src/main/kotlin/*.kt apps/windows/logic/src/graphics/kotlin/*.kt
   logic-windows:
     concurrency:
       group: probe-logic-windows
@@ -77,7 +90,9 @@ jobs:
         shell: bash
         working-directory: apps/windows/logic
         run: |
-          ./gradlew --no-daemon --continue test 2>&1 | grep -vE '^w:' | tail -30
+          ./gradlew --no-daemon --continue test > test.log 2>&1 || true
+          grep -E '^e:|went wrong|Caused by|^BUILD' test.log | head -40 || true
+          tail -5 test.log
       - name: What passed
         if: always()
         shell: bash
@@ -89,6 +104,36 @@ jobs:
           path: |
             apps/windows/logic/build/card.bgra
             apps/windows/logic/build/test-results
+  arm64:
+    concurrency:
+      group: probe-arm64-${{ matrix.java }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [aarch64, x64]
+    runs-on: windows-11-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: ${{ matrix.java }}
+      - name: The natives, one by one
+        shell: bash
+        working-directory: apps/windows/logic
+        run: |
+          ./gradlew --no-daemon natives 2>&1 | grep -E '^(ok|FAILED|Java|e:|BUILD)'
+      - name: The whole process (x64 Java, emulated on this ARM machine)
+        if: matrix.java == 'x64'
+        shell: bash
+        working-directory: apps/windows/logic
+        run: |
+          ./gradlew --no-daemon kit runtimeImage 2>&1 | grep -E '^(e:|BUILD)'
+          python -m pip install -q psutil
+          cd ../../.. && PYTHONUTF8=1 python .github/probe/parent.py .
   android:
     if: contains(github.event.head_commit.message, '[android]')
     runs-on: ubuntu-latest

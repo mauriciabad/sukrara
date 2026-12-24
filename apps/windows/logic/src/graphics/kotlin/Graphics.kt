@@ -102,7 +102,7 @@ class Typeface internal constructor(internal val sk: org.jetbrains.skia.Typeface
         private fun find(family: String?, weight: Int) = found.getOrPut(weight) { make(family, weight) }
         private fun make(family: String?, weight: Int) =
             Typeface(FontMgr.default.matchFamilyStyle(family, FontStyle(FontWeight(weight), FontWidth.NORMAL, FontSlant.UPRIGHT)))
-        private val sans = System.getProperty("card.sans") ?: "Helvetica Neue"
+        private val sans = System.getProperty("card.sans") ?: "Segoe UI"
         @JvmField val DEFAULT = find(sans, 400)
         @JvmField val DEFAULT_BOLD = find(sans, 700)
         fun create(base: Typeface?, weight: Int, italic: Boolean) = find(sans, weight)

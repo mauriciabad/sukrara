@@ -25,10 +25,10 @@ import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.AlertPayload
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.share.crypto.SdkNostrCrypto
-import app.mauri.sukrara.share.owner.OwnerContext
+import app.mauri.sukrara.share.owner.usecase.OwnerContext
 import app.mauri.sukrara.share.owner.OwnerEngine
 import app.mauri.sukrara.share.owner.OwnerIdentityStore
-import app.mauri.sukrara.share.owner.RandomBytes
+import app.mauri.sukrara.share.owner.usecase.RandomBytes
 import app.mauri.sukrara.share.owner.SeenWraps
 import app.mauri.sukrara.share.owner.usecase.WearerSettings
 import app.mauri.sukrara.share.transport.OkHttpWebSockets
@@ -83,7 +83,7 @@ object Wearer {
             )
         engine =
             OwnerEngine(
-                OwnerContext(crypto, RandomBytes { n -> ByteArray(n).also(random::nextBytes) }), OwnerIdentityStore(InMemorySecureStore()), pool, hub,
+                OwnerContext(crypto, RandomBytes { n -> ByteArray(n).also { b -> random.nextBytes(b) } }), OwnerIdentityStore(InMemorySecureStore()), pool, hub,
                 SeenWraps.None, InMemoryTreatmentsRepository(), SystemClock, Dispatchers.Default, settings = { settings },
                 onRequest = { r -> scope.launch { pipe.send("allowed", "result" to engine.approve(r.follower).toString(), "name" to r.name) } },
             )
