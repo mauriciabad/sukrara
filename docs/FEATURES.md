@@ -5022,9 +5022,10 @@ wearer and follower, with or without a pump; no root. Off by default: a passenge
   steps](#freshness-every-glucose-surface). A picture that is due and doesn't come within 30 s closes the card.
 - **Swiped to another card**: Android Auto loads covers only for the card in front, and would show the old picture for a moment when the
   driver swipes back. So once a newer picture has waited there for 10 s, Sukrara's card is replaced by a new one, which holds none
-  (`HeldCover`, docs/58 *A card that was swiped away*). The driver's card stays in front, also when the music pauses and goes on or an alarm
-  sounds; the glucose is one swipe away: the song's cover, then the current value, and a second or two later the *pause* button. The
-  music's buttons and keys work all the time. After a call that had the car's screen, the glucose comes back with the music.
+  (`HeldCover`, docs/58 *A card that was swiped away*). From then on the driver's card stays in front, also when the music pauses and goes on or
+  an alarm sounds; the glucose is one swipe away: the song's cover, then the current value, and a second or two later the *pause* button. The
+  music's buttons and keys work all the time. After a call that had the car's screen, the glucose comes back with the music. Whoever swipes
+  back within about 15 s of the first newer picture still sees the value before for a moment, with its time.
 - **Behind the wheel**: a screen that the car draws itself gets the song's own cover, never the glucose, because Sukrara can't take a picture
   back from there. The page has nothing for it until the parked check exists that could allow it for a car (docs/58).
 - **Home's tip** *Glucose in your car* ([Closed tips](#closed-tips)): the last one, once a car was connected and while none is, only with the

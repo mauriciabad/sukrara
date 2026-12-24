@@ -63,7 +63,7 @@ interface MusicWatch {
      */
     fun wakes(): KeyWay?
 
-    /** The phone rings or is in a call, which has the car's screen. */
+    /** The phone rings, or somebody is on a call, which has the car's screen. */
     fun inCall(): Boolean
 
     interface Listener {

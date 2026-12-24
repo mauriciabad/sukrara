@@ -48,13 +48,13 @@ internal data class HeldCover(
 
     companion object {
         /**
-         * A card in front opened each cover within 1.5 s, on a very busy computer: one that hasn't for so long isn't in front, ms. Counted
+         * A card in front opened each cover within 2.5 s, on a very busy computer: one that hasn't for so long isn't in front, ms. Counted
          * from [behindMs].
          */
         const val AWAY_MS = 10_000L
 
         /** The same where it can't be waited for, ms. */
-        const val START_MS = 3_000L
+        const val START_MS = 5_000L
     }
 }
 

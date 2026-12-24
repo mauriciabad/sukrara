@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -171,7 +172,17 @@ internal class SessionWatch(
         events.forEach(audio::dispatchMediaKeyEvent)
     }
 
-    override fun inCall() = audio.mode != AudioManager.MODE_NORMAL
+    /** As the alerts ask it (`:monitor`'s `AndroidRingPhone.inCall`): some apps leave the phone in that mode without a call. */
+    override fun inCall(): Boolean =
+        when (audio.mode) {
+            AudioManager.MODE_NORMAL -> false
+            AudioManager.MODE_IN_COMMUNICATION -> talking()
+            else -> true
+        }
+
+    private fun talking() =
+        audio.activeRecordingConfigurations.isNotEmpty() ||
+            audio.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_VOICE_COMMUNICATION }
 
     /** Who Android gives a media key to now, or would wake with it; "" = nobody, null = no access. */
     private fun keysPackage(): String? =

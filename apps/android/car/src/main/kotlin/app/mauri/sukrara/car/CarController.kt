@@ -170,6 +170,9 @@ internal class CarController(
     private var drawn: Covers? = null
     private var asking: Job? = null
 
+    /** How often the car opened a cover that only asks ([ask]), but late. */
+    private var lateAnswers = 0
+
     /** What is pressed goes to the music as it came. */
     private val buttons =
         object : MusicRemote {
@@ -494,6 +497,7 @@ internal class CarController(
     private fun back() {
         Log.d(CAR_TAG, "card back in front")
         waits = null
+        lateAnswers = 0
         asking?.cancel()
         music?.takeIf { up && it.session == postedOf }?.let { post(it.session, it.play) }
     }
@@ -514,6 +518,7 @@ internal class CarController(
         unopened.clear()
         held = HeldCover()
         drawn = null
+        lateAnswers = 0
         songDue = null
         deadline = null
         val was = up
@@ -596,7 +601,9 @@ internal class CarController(
                 return@guarded
             }
             if (waits == null || cover.glucose == null) return@guarded
-            if (cover.asks && elapsedMs() - cover.atMs < AT_ONCE_MS) back() else ask()
+            // a car that always takes long would be asked without end: its second late answer counts
+            val there = cover.asks && (elapsedMs() - cover.atMs < AT_ONCE_MS || ++lateAnswers == 2)
+            if (there) back() else ask()
         }
 
     /** A card in front opens a cover long before [HeldCover.AWAY_MS]; until then nothing is known. */
@@ -636,8 +643,11 @@ internal class CarController(
         /** How long a new song's title waits for its picture, ms. */
         const val SONG_WAIT_MS = 300L
 
-        /** How long there is no card of ours after the one that was left ended: it takes its picture with it, ms. */
-        const val FORGET_MS = 1_000L
+        /**
+         * How long there is no card of ours after the one that was left ended, ms. Android Auto keeps an ended session's card for 3 s; a
+         * new session of the same app might take that card over, with the old picture.
+         */
+        const val FORGET_MS = 4_000L
 
         /** How long a new card behind the driver's has no glucose, ms. */
         const val BARE_MS = 2_000L

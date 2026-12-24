@@ -47,10 +47,11 @@ Each has a rule here and a check in [Before it ships](#before-it-ships).
 
 | Question | Answer |
 |---|---|
-| Does Android Auto open Sukrara's covers? | Yes, 0 to 1.5 s after each is posted, while our card is in front; also under Google Maps over the whole screen (4 of 4). Nobody else asks for one |
+| Does Android Auto open Sukrara's covers? | Yes, 0 to 2.5 s after each is posted, while our card is in front; also under Google Maps over the whole screen (4 of 4). Nobody else asks for one |
 | With another card swiped in front | **None is opened** until ours is swiped back; then the newest, within about a second |
 | What does our card show at that moment? | **The picture it held**: 167 of 6:55 PM in full colour at 6:57, for about 5 s, until 162 was there. The title was already the new song's |
 | Coming back from Maps | The song's own cover (the bitmap) first, then the current value. So the bitmap seems to stand in where Android Auto has no picture of a card (seen once) |
+| An ended session's card | **Android Auto keeps it for 3 s** (its log, 3 of 3: "Scheduling removal … in 3000ms"). In that time a new session of the same app may take the card over ("Replaced items", seen once with the test player) instead of getting its own ("Added new items") |
 | Our session, new and "playing" | In front within a second, its cover opened at once (twice) |
 | Closing the card when a cover isn't opened for 30 s (the rule tried first) | It was back 1 s later, "playing", **in front of the card the driver had chosen** (twice) |
 | The buttons | Play / pause, next and previous from the card and from the wheel: all 100 obeyed; so were a double press and presses after off and on within 0.4 to 1.7 s |
@@ -148,12 +149,12 @@ Android Auto opens the covers of the card in front only, and shows a card that c
 there [B]. After forty minutes away that would be a number forty minutes old, in full colour. Nobody can change a picture in the car
 from outside, so **the card goes, and the picture with it**:
 
-1. **Noticed.** The car holds a glucose of ours and hasn't opened the cover that replaces it for 10 s (a card in front takes 1.5 s at
-   most [B]). So another card is in front.
+1. **Noticed.** The car holds a glucose of ours and hasn't opened the cover that replaces it for 10 s (a card in front takes 2.5 s at
+   most [B]). So another card is in front, or something else keeps Android Auto from opening covers (check 13).
 2. **Replaced.** Our session gets the song's own cover and goes on as it was for 2 s: a press in that moment still means what the card says,
    and reaches the music. Should the car open that cover, the driver has just come back: the glucose follows, and nothing is replaced.
-   Else the session ends. A second later a new one stands there, "paused", with the song's own cover; 2 s later it gets the glucose. A new
-   session is a new card, because Android Auto lists sessions, not apps
+   Else the session ends. Android Auto keeps its card for 3 s more [B], so the new session comes 4 s later: any sooner it might take over the
+   old card, with its picture. It is "paused" and has the song's own cover; 2 s later it gets the glucose. A new session is a new card, because Android Auto lists sessions, not apps
    ([media3](https://github.com/androidx/media/blob/release/libraries/session/src/main/java/androidx/media3/session/MediaSession.java)
    [P]), and one that is "paused" from its start stays behind [B, with the test app].
 3. **Swiped back.** The new card holds no number. The car opens the newest cover, and that is the sign. A second later Sukrara posts the
@@ -163,9 +164,10 @@ from outside, so **the card goes, and the picture with it**:
 | The driver | What they see |
 |---|---|
 | Swipes away and back before anything new has come | The current value, at once |
-| Comes back while it is being noticed (about 12 s) | For a moment the value before, whose successor is seconds old |
+| Comes back within about 15 s of the first newer cover (10 to notice, 2 with the song's cover, 3 in which Android Auto keeps the old card) | For a moment the value before, with its time |
+| Comes back in the second or two after that | No card of ours yet, only the music's own |
 | Comes back later, after 2 minutes or 40 | The song's cover, then the current value; the button turns from *play* to *pause* a second or two later |
-| Stays away; the song changes, or the music pauses and goes on, by hand or for an alarm | Their own card, all the time. Ours has the new song |
+| Stays away; the song changes, or the music pauses and goes on, by hand or for an alarm | Once ours waits, their own card, whatever happens. Before that, music that goes on after a pause still brings ours to the front |
 | Is in a call as a reading comes, and Android Auto shows the call | Ours comes back with the music, with the current value |
 | Starts another music app | Ours in front with it, as at each start |
 | Opens Maps over everything | No change: covers are opened there |
@@ -182,7 +184,13 @@ from outside, so **the card goes, and the picture with it**:
   look has answered. Pressed then, it goes to the music, which plays already, and the session says the truth at once: somebody believed it.
   It isn't turned into *pause*: Android Auto may send *play* by itself, and that would stop the music.
 - **Music that goes on, or another app that starts, while it is being noticed** (an alarm pauses the music for some seconds) would bring ours
-  to the front, with the old number. Then 3 s without the cover being opened are enough, and ours doesn't start until it is replaced.
+  to the front, with the old number. Then 5 s without the cover being opened are enough, and ours doesn't start until it is replaced.
+- **For the 4 s without a session** there is no card of ours: nothing of ours can be swiped to, shown or pressed, and after a call or with
+  another music app the glucose comes that much later. The buttons of the driver's own card and the wheel's keys go straight to the music; ours isn't
+  between them.
+- **A car that takes 5 s or more for every cover** would be asked without end whether the driver is still there: its second late answer counts as
+  one.
+- **A call** is one that rings or that somebody is on, as the alerts ask it: some apps leave the phone in that mode without one.
 - **It waits by app, not by session:** some music apps begin a new session for each song.
 - **No session that said goodbye is used again** (the switch off and on within 2 s, a picture that came too late): the car may hold an old
   picture of it.
@@ -486,16 +494,21 @@ On the emulator, in this order. **1 decides the rest.**
     restart of the phone. `adb shell settings get secure media_button_receiver` and `dumpsys media_session` ("Last MediaButtonReceiver") before
     and after each. What passes decides the default of *Sukrara's card*.
 13. **Swiped away** ([the rule](#a-card-that-was-swiped-away)), with `CAR --es away stays`, then `waits`, and `gone` if `waits` fails:
+    - **First, with ours in front and nobody swiping:** does anything else keep covers from being opened? One reading each with the car's own screen
+      over Android Auto (`focus video off` in the head unit, then `focus video on`), the app list, the music app's own page, the assistant. The rule takes
+      "not opened for 10 s" for "swiped away", and only Maps was measured. If one of them does it too, the driver would find the music's card in
+      front after each such visit. **Then notice after 4 minutes instead of 10 s** (`HeldCover.AWAY_MS`): the held number is then at most some
+      5½ minutes old, about where every surface strikes it through.
+    - At the replacement, `adb logcat -s Gh.ComposeMediaSwitcher`: *Item removed after timeout* for our old card, then **`Added new items`** with
+      `app.mauri.sukrara`, never `Replaced items`. The same line, and the first picture, after off and on within 2 s, where the new session comes at once.
     - Away over one reading and 20 s more, then back: what stands in the first pictures? Never the old number. The same after 10 minutes.
     - While away, at the replacement: does the driver's card stay in front? Is a cover of the new session opened before the swipe? Is ours
       one swipe away afterwards?
-    - The wheel's *play / pause* and *next*, 5 each, while ours waits, and in the 3 s of the replacement. The music obeys each. *Play pressed on
+    - The wheel's *play / pause* and *next*, 5 each, while ours waits, and in the 6 s of the replacement. The music obeys each. *Play pressed on
       the waiting card* in the log without a touch on it: Android Auto sends the wheel's keys, or a *play* of its own, to ours.
     - Off, 0.4 / 1.0 / 1.7 s, on, then *next* and *pause* on the card, once more: a new session answers now, not the old one.
     - Back: how long until *pause* stands there? A swipe over ours to the next card: does that one stay?
     - Away, then a pause of 20 s and *play* on the music's card; an own alarm; a call: which card is in front afterwards?
-    - The car's own screen over Android Auto (`focus video off` in the head unit, a reading, `focus video on`), the app list, the assistant:
-      are the covers opened there? If not, ours is replaced too, and the music's card is in front afterwards.
 
 **How to run them** (a debug build with synthetic glucose; `debug` = `adb shell am broadcast -n
 app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.`…): `SYNTHETIC --ez on true`, then
@@ -546,8 +559,8 @@ taken back [B]).
 
 - **[U] The new card behind the driver's** (check 13): that it stays behind and theirs in front, that its cover isn't loaded before the
   swipe, what stands there until then, and who gets the wheel's keys as the old one ends.
-- [U] The car's own screen in front of Android Auto (its radio, the camera for reversing): if no cover is opened there, the music's card is in
-  front afterwards and the glucose one swipe away, although nobody swiped.
+- **[U] The car's own screen in front of Android Auto** (its radio, the camera for reversing), the app list, the music app's page: if no cover is
+  opened there, the music's card is in front afterwards and the glucose one swipe away, although nobody swiped. Check 13 says what to do then.
 - **Two values on one card** [B]: if the app that plays is another glucose app with a silent player, ours stands on the cover and theirs is the
   title ("88 → · 1.2 U" under Sukrara's 173). To decide: whether such an app counts as music.
 - [U] Which picture goes where; everything about real cars.
