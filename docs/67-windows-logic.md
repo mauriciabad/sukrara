@@ -1,6 +1,6 @@
 # 67 — Windows: how the windows and the logic talk
 
-*2026-12-24 · interface, version 1, **accepted by both sides**, nothing built yet: from the Windows app's `AppModel` (what its windows really read and ask) and the
+*2026-12-24 · interface, **version 1, final**: both sides are written to it, and a change from here on is version 2 · from the Windows app's `AppModel` (what its windows really read and ask) and the
 probe's messages (branch `windows-kotlin-probe`, `Main.kt`, `ToastPresenter.kt`) · becomes the schema both sides test*
 
 **Decided 2026-12-24** (the iOS session, whom the owner let decide): the logic of Sukrara for Windows is Android's Kotlin, in a small
@@ -77,13 +77,13 @@ Each once before `ready`, then whenever it changes.
 
 | `m` | What it has | For |
 |---|---|---|
-| `glucose` | `reading` {`t`, `mgdl`, `flag`: lo/hi, `rate`, `band`, `from`}; `whose`; `stale` (s); `start` (when the source began, or the PC woke); `answered` (the source's last answer **in this run**, null = none yet); `awaits`; `ownLog`; `someoneElse`; `pumpArrows` (the readings bring a pump's own arrow, #289) | Tray, glance, panel; whether an update's notice may go (docs/66) |
-| `why` | Why there is no value, as facts, by the names of `contracts/sources`: `state`, `problem`, `since`, `until`, `clockBehind` (min), `update` (this / wearer), `wearer` (which side of theirs is quiet); null while one can be shown. The window's table (`NoDataReason`, `NoDataText`) makes the sentence and what can be done. `onLast` (alerting over the last readings); `maintenance` {`from`, `to`} | The panel's first line, tooltip, Home |
+| `glucose` | `reading` {`t`, `mgdl`, `flag`: lo/hi, `rate`, `band` (-3 … 3, as in `contracts/trend`), `from`}; `whose` (yours / theirs) and `name`; `stale` (s); `start` (when monitoring began); `answered` (the source's last answer **in this run**, null = none yet); `awaits`; `ownLog`; `someoneElse`; `pumpArrows` (the readings bring a pump's own arrow, #289) | Tray, glance, panel; whether an update's notice may go (docs/66) |
+| `why` | Why there is no value, as facts, by the names of `contracts/sources`: `state` (`live` = nothing to say), `problem`, `since`, `until`, `clockBehind` (min), `update` (this / wearer), `wearer` (which side of theirs is quiet). The window's table (`NoDataReason`, `NoDataText`) makes the sentence and what can be done. Alerting over the last readings is `link.keysUnreadable` with readings there | The panel's first line, tooltip, Home |
 | `readings` | `history` (a number that changes when what was sent before no longer holds), `list` [[`t`, `mgdl`, `rate`, `band`]…] oldest first. Before `ready` always the last 14 days, in lines of 2,000; the older ones, up to 90 days, behind it. Older than 31 days `rate` and `band` are null | Chart, report |
 | `sensor` | `kind`, `id`, `start`, `end`, `warmUntil`, `says` (asked / holds), `ended`, `manual` | Card, notices |
 | `pump` | `PumpState` as in `contracts/pump`: source, status, active insulin, doses, slots, intervals, modes, parts, alarms, boluses, `attached` | Card, Pump page |
 | `treatments` | `entries` (contracts/treatments), `deliveries` {id: state}, `canWrite`, `pulled`, `fromPump`, `tokenOnlyReads` | Treatments, card |
-| `alerts` | `active` {group: kind, quiet, firedAt, n}, `quiets`, `muteAllUntil`, `lifted`, `nightUntil`, `mirroring`, `rules` (the settings in force, SPEC §3's JSON) | Panel, pills, menus, Settings › Alerts |
+| `alerts` | `active` {group: `kind`, `firedAt`, `n`}; `quiets`, one a quiet alert or side: **the `kind` it quiets** (an active alert is quiet when its own kind is named here or everything is muted, so a very low that rings beside a quiet low is never taken for quiet), `on`, `reason` (`treatment` + `what`, `at`, `until`; `muted` + `until`; `falling_back` / `rising_back` + `minutes`; null = only *Repeat less*), `relax`, `canRelax`; `muteAllUntil` (0 = off, null = until turned off), `lifted`, `nightUntil`, `mirroring`, `rules` (the settings in force, SPEC §3's JSON) | Panel, pills, menus, Settings › Alerts |
 | `link` | `state` (following, requested + `code` + `pairing`, joining, declined, revoked, broken…), `name`, `me`, `canWrite`, `path` (nearby / internet / offline, `site`), `held`, `heldSince`, `keysUnreadable` | Follow, Settings › Source, leaving |
 | `wearer` | The settings the wearer's phone shares, by schema id | *Settings from*, everything mirrored |
 | `sources` | `chosen` {`person`, `kind`}: whose glucose and where from, as the logic keeps it, null = not answered. One a source: `kind`, `account` (as shown, never the password), `state`, `people` to choose from, `last` | Settings › Source |
@@ -91,13 +91,14 @@ Each once before `ready`, then whenever it changes.
 | `plan` | `noData`: **when *No data* would ring if nothing new came** and nobody answered; null = never (off, muted for good, nothing read) | `LastWord` |
 
 `plan` isn't the rules' next look: it is the engine run ahead on a copy, night, mutes and the time to answer after a sleep included
-(C#: `LastWord.NextNoData`). The window leaves its notice 2 minutes after it.
+(C#: `LastWord.NextNoData`). The window leaves its notice 2 minutes after it, takes it away when
+the PC goes to sleep, and puts it back with the first `plan`, `awake` or minute that it runs on after that.
 
 ## Rings
 
 ```
 logic  → {"m":"ring","q":31,"id":"5f…","slot":"level","kind":"low","side":"low","sound":true,"alarm":false,"escalated":false,"treated":1,
-          "n":2,"at":1798135200,"threshold":70,"reading":{"t":…,"mgdl":62,"rate":-1.2,"band":"down"},"who":null,"relaxed":0,"canRelax":true,"because":null}
+          "n":2,"at":1798135200,"threshold":70,"reading":{"t":…,"mgdl":62,"rate":-1.2,"band":-1},"who":null,"relaxed":0,"canRelax":true,"because":null}
 window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
 ```
 
@@ -107,8 +108,8 @@ window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
 - `sound: false` shows or changes it without a sound: a new value while it is up, a start, an answer. It has no `q` and no `rang`.
 - **Every ring with a sound is a question** (`q`), answered within 3 s, every time: the same `id` rings again when nobody heard it.
   `rang` overtakes everything: it never waits behind an answer, and the logic takes it at once, for a `mute` may wait for the ring.
-  `heard` = `sukrara` (its own sound), `windows` (Windows' instead), or `nobody`
-  with `why` (`notifications_off`, `no_device`, `muted`, `error`). No answer counts as `nobody`. What the rules do then is theirs:
+  `heard` = `sukrara` (its own sound), `windows` (Windows' instead), or `nobody`,
+  which alone has a `why` (`notifications_off`, `no_device`, `muted`, `error`). No answer counts as `nobody`. What the rules do then is theirs:
   they try again every minute for up to 15, until it is heard or a person has `opened` Sukrara. `high_check` is answered like the
   others, but the logic doesn't wait for it or try it again.
 - `{"m":"clear","slot":"level"}`: it is over; the sound stops, the notification goes.
@@ -131,8 +132,8 @@ Every one has `q` and is answered.
 | `muteAll` / `unmuteAll` | `until`, null = until turned off |
 | `seen` | `slot`, `id`: dismissed, clicked away or opened: it stays away until its next ring |
 | `log` | `entry` (contracts/treatments): new, changed or deleted. `ok` = it **is in the log** on the disk |
-| `choose` | `person` (me / theirs), `kind`, `same` (still the same person: the history stays) |
-| `signIn` | `kind`, `account`, `password`, `region`; answered `ok`, or `failed` + `why` (`refused`, `offline`, `terms`, `code`…) |
+| `choose` | `person` (yours / theirs), `kind`, `same` (still the same person: the history stays) |
+| `signIn` | `kind`, `account`, `password`, `region`; answered `ok`, or `failed` + `why`: `refused`, `offline`, `unreachable`, `terms`, `rateLimited`, `noOne` (nobody shares with this account), `stopped`, `maintenance` |
 | `signOut`, `retry` | `kind` |
 | `patient` | `kind`, `id`: whom of the account |
 | `site` | `url`, `token`, `treatments` (both ways / read only) |
@@ -142,7 +143,7 @@ Every one has `q` and is answered.
 | `stored` | `since` → `ok` with `list`: every stored reading, for the export |
 | `set` | `settings` {schema id: value}: changed ones. No answer needed: it can't fail |
 | `opened` | **A person** opened the panel or the window (a click, a key), never when Windows or Sukrara brings it to the front. It only ends the tries of a ring nobody heard, so it doesn't ring for what they are looking at. It answers no alert and quiets nothing: the next repeat rings as set |
-| `sleeps` | Answered when saved, 1 s at most. Rings nothing until `awake` |
+| `sleeps` | Answered when saved, 1 s at most. **It holds nothing back**: a sleep that Windows calls off, or an `awake` that never comes, must not silence anything. What is quiet after waking the rules know by themselves (SPEC §1) |
 | `awake` | `online`: ask the sources, then look (SPEC §1). How long it slept the logic measures by itself, since a timer that was due may run before this comes; `slept` only in `--test` |
 | `clock` | Nothing: the clock was set, look again |
 | `zone` | `id`, an IANA name (Windows' own are translated by the window): night is where the PC is now |
@@ -169,8 +170,13 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 1. **Every message once**: `contracts/windows/logic.json` (to be written from this page): each message as an example. Both sides read
    each one into their own types and write it back equal. A field added on one side alone fails there.
 2. **The timelines through the pipe**: `logic --test` takes the time from `{"m":"time","t":…}` instead of the clock, and the window's
-   side runs every timeline of `contracts/alerts/scenarios` over a real process: what rings, what is heard, and again with the
-   logic ended after each instant. C# has the driver (`Sukrara.Testing/Scenario*.cs`, over its real notifier).
+   side runs the timelines of `contracts/alerts/scenarios` over a real process: what rings, what is heard, and again with the rules
+   started anew after each instant. C# has the driver (`Sukrara.Testing/Scenario*.cs`, over its real notifier). Only with `--test`:
+   - `given` {`device`: computer / mirror / phone} first: whose rules the timeline is about. Then `given` with one of `reading`, `doses`,
+     `sensor`, `source`, `event`: the engine's inputs, one to one.
+   - `again`: the rules start anew from the disk in the same process, so thousands of instants take seconds. A process that really ends
+     is tested now and then too.
+   - `did` {`back`, `events`, `next`} before each `ok`: what a driver needs and no ring tells. `awake` has `slept`.
 3. **Sleep**: the ten proposed timelines, with `sleeps` and `awake`.
 4. **The guard**: a logic that hangs, ends, answers no `quit`, writes half a line, beats without running the rules.
 5. **A night on a real PC** (condition 2), by hand.
@@ -186,6 +192,8 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 ## Open
 
 - **How long the first 14 days take** from the database at a reading a minute: not measured.
+- **LibreView's maintenance a day ahead** (*LibreView maintenance today, 22:00–23:00*, as the Mac says it): version 1 knows only the end of one
+  that has begun.
 - `answered` comes from LibreLinkUp and a followed Sukrara first; null from the others until theirs is written, and null means *No data*
   rings, the safe side.
 - `plan` says nothing of a low that is up and would ring again. If both processes die during one, the notice left with Windows is about
