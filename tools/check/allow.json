@@ -297,8 +297,7 @@
   "greyed_ok": [
     {"path": "apps/macos/Sources/SukraraApp/StatusItem/ContextMenu.swift", "contains": "item.isEnabled = enabled", "reason": "an NSMenuItem: its reason is the item's help tag, set beside it"},
     {"path": "apps/macos/Sources/SukraraApp/Windows/Settings/SettingPages.swift", "contains": ".disabled(page != nil)", "reason": "the pane under another page, invisible there: nothing greyed is seen"},
-    {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentsWindow.swift", "contains": ".disabled(setShown != nil)", "reason": "the amounts keeping their room under the set's side, invisible there: nothing greyed is seen"},
-    {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentRow.swift", "contains": ".disabled(true)", "reason": "a context menu's line that is itself the reason (\"From your pump: Sukrara can't change or delete it\")"}
+    {"path": "apps/macos/Sources/SukraraApp/Windows/Treatments/TreatmentsWindow.swift", "contains": ".disabled(setShown != nil)", "reason": "the amounts keeping their room under the set's side, invisible there: nothing greyed is seen"}
   ],
   "sensor_rate_ok": {
     "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/Reading.kt": "the model: the stored field and LO / HI normalising (a flag has no rate)",

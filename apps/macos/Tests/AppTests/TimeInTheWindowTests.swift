@@ -419,6 +419,41 @@ import Testing
         #expect(!inAmount && w.firstResponder === w)
     }
 
+    /// #337: the Treatments window's list is worked with the keys: the arrows pick a line, ⌫ deletes it and goes on to the
+    /// next, Return edits it; what the phone logged stays.
+    @Test func theTreatmentsListIsWorkedWithTheKeys() async throws {
+        let now = Int64(Date().timeIntervalSince1970)
+        let sender = RecordingSender()
+        let m = TreatmentsModel(
+            rows: [
+                .init(treatment: Treatment(id: "a", k: .rapid, a: 4, t: now - 60, u: 1, o: .mac), delivery: .accepted),
+                .init(treatment: Treatment(id: "b", k: .carbs, a: 30, t: now - 120, u: 1, o: .phone)),
+                .init(
+                    treatment: Treatment(id: "c", k: .carbs, a: 20, t: now - 180, u: 1, o: .mac), delivery: .accepted),
+            ], canWrite: true, actions: sender)
+        let h = try await Host(TreatmentsView(model: m, add: {}))
+        defer { h.close() }
+        #expect(try await h.becomes { h.all(NSTableView.self).first?.numberOfRows ?? 0 > 3 })
+        let table = try #require(h.all(NSTableView.self).first)
+        // the list has the keys from the start: nothing has to be clicked first
+        #expect(
+            try await h.becomes { h.window.firstResponder === table }, "\(String(describing: h.window.firstResponder))")
+        func down() async throws { try await h.key("\u{F701}", 125, [.function, .numericPad]) }
+        func delete() async throws { try await h.key("\u{7F}", 51) }
+        try await down()
+        #expect(try await h.becomes { table.selectedRow >= 0 })
+        try await delete()
+        #expect(try await h.becomes { m.rows.map(\.id) == ["b", "c"] })
+        #expect(sender.sent.map(\.id) == ["a"] && sender.sent[0].del)
+        // the phone's is picked now: neither key does anything to it
+        try await delete()
+        try await h.enter()
+        #expect(m.rows.map(\.id) == ["b", "c"] && h.window.attachedSheet == nil)
+        try await down()
+        try await h.enter()
+        #expect(try await h.becomes { h.window.attachedSheet != nil })
+    }
+
     /// A window that grows keeps its top edge, and goes up only where it would pass the end of its screen.
     @Test func aGrowingWindowStaysWhole() {
         let area = NSRect(x: 0, y: 50, width: 1000, height: 800)

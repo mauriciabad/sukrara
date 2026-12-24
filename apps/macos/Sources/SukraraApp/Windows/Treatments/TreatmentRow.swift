@@ -8,7 +8,7 @@ import SwiftUI
 
 /// One entry of the Treatments window (#207, docs/37-treatment-list.md): the chart's marker for its kind, what it
 /// was and when, a pen for entries read from the pen, the delivery only when it says something, and at the end the
-/// glucose then with its trend. Edit and Delete show on hover; the context menu, VoiceOver's actions and a trackpad
+/// glucose then with its trend. Edit and Delete show on hover; the list's menu and keys, VoiceOver's actions and a trackpad
 /// swipe reach them without it.
 struct TreatmentRow: View {
     /// *My infusion sets*: a custom set's name.
@@ -20,8 +20,6 @@ struct TreatmentRow: View {
     var elsewhere: String? = nil
     /// Its symbol: the globe for a site, a lock for the pump's entries.
     var elsewhereSymbol = "globe"
-    /// Her pump gave it: read-only wherever it came from; the context menu says so instead of Edit / Delete.
-    var fromPump = false
     /// How the pump's bolus reads (*2.1 of 4u*, *3u now + 3u over 2h*); nil = as logged.
     var bolus: BolusText? = nil
     let canChange: Bool
@@ -102,16 +100,6 @@ struct TreatmentRow: View {
             withAnimation(reduceMotion ? nil : .spring(duration: 0.2)) { hovering = h }
         }
         .accessibilityElement(children: .contain)
-        .contextMenu {
-            if canChange {
-                Button(L10n.t("Edit…"), action: edit)
-                Button(L10n.t("Delete"), role: .destructive, action: delete)
-            } else if fromPump {
-                // the pump's record: the menu says why there is no Edit or Delete
-                Button(L10n.t("From your pump: Sukrara can't change or delete it"), systemImage: "lock") {}
-                    .disabled(true)
-            }
-        }
         .swipeActions(edge: .trailing) {
             if canChange {
                 Button(L10n.t("Delete"), role: .destructive, action: delete)
@@ -177,10 +165,6 @@ struct PumpPileRow: View {
             Spacer(minLength: 8)
         }
         .frame(minHeight: 30)
-        .contextMenu {
-            Button(L10n.t("From your pump: Sukrara can't change or delete it"), systemImage: "lock") {}
-                .disabled(true)
-        }
     }
 }
 
@@ -230,10 +214,6 @@ struct PumpRunRow: View {
             Spacer(minLength: 8)
         }
         .frame(minHeight: 30)
-        .contextMenu {
-            Button(L10n.t("From your pump: Sukrara can't change or delete it"), systemImage: "lock") {}
-                .disabled(true)
-        }
     }
 
     /// "Automatic: 9 doses, 2.4u" ("1 dose").

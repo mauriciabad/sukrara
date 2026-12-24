@@ -620,6 +620,25 @@ final class RecordingSender: TreatmentActions {
         #expect(m.rows[0].treatment.u > change.u)
     }
 
+    /// #337: Return and ⌫ in the list act only on an entry this Mac wrote, never on the pump's or another person's; after a
+    /// delete the line under it is picked, over it after the last.
+    @Test func theKeysActOnlyOnThisMacsEntries() {
+        let mine = Treatment(id: "c", k: .carbs, a: 20, t: 800, u: 1, o: .mac)
+        let m = TreatmentsModel(
+            rows: [
+                .init(treatment: Self.mine, delivery: .accepted), .init(treatment: Self.phones),
+                .init(treatment: mine, delivery: .accepted),
+            ], canWrite: true, actions: nil)
+        #expect(m.changeable("a")?.id == "a" && m.changeable("b") == nil && m.changeable(nil) == nil)
+        #expect(m.changeable("pile-1") == nil && m.ofPump("pile-1") && !m.ofPump("b"))
+        m.fromPump = ["a"]
+        #expect(m.changeable("a") == nil && m.ofPump("a"))
+        let days = TreatmentsModel.byDay(m.rows, now: Date(timeIntervalSince1970: 2000))
+        #expect(TreatmentsModel.neighbour(of: "a", in: days) == "b")
+        #expect(TreatmentsModel.neighbour(of: "c", in: days) == "b")
+        #expect(TreatmentsModel.neighbour(of: "x", in: days) == nil)
+    }
+
     @Test func undoEndsAfterTenSeconds() async {
         var clock = Date(timeIntervalSince1970: 2000)
         let sender = RecordingSender()  // the model holds its actions weakly

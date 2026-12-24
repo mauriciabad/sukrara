@@ -449,13 +449,17 @@ private struct OpenSets: ViewModifier {
 /// The Treatments window: the last 31 days grouped by day, newest first, each entry with its kind's marker, time,
 /// time since, the glucose then, its delivery only while it says something (Sending, Not sent with Retry, "On the
 /// phone" for a few seconds), who logged it (tooltip), and for the entries this Mac wrote Edit… and Delete (on hover,
-/// the context menu, VoiceOver's actions, a swipe) with a 10 s undo toast / ⌘Z. Arriving entries slide in.
+/// the context menu, VoiceOver's actions, a swipe) with a 10 s undo toast / ⌘Z. A click or the arrow keys pick a line:
+/// Return or a double-click edits it, ⌫ deletes it. Arriving entries slide in.
 public struct TreatmentsView: View {
     @Bindable var model: TreatmentsModel
     var add: () -> Void
     var now: () -> Date = Date.init
     /// The entry Edit… opened (the sheet over the window).
     @State private var editing: TreatmentsModel.Row?
+    /// The line picked with a click or the arrow keys.
+    @State private var selected: String?
+    @FocusState private var listFocused: Bool
     /// The last delete or Undo this Mac couldn't store, in words.
     @State private var refused: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -476,7 +480,7 @@ public struct TreatmentsView: View {
                     let pump = model.pump()
                     let days = TreatmentsModel.byDay(model.rows, pump: pump, now: context.date)
                     let ofPump = model.pumpEntries(pump)
-                    List {
+                    List(selection: $selected) {
                         ForEach(days, id: \.day) { group in
                             Section(Self.dayTitle(group.day, now: context.date)) {
                                 ForEach(group.rows) { item in
@@ -491,6 +495,7 @@ public struct TreatmentsView: View {
                                         case .run(let run): PumpRunRow(run: run, now: context.date)
                                         }
                                     }
+                                    .tag(item.id)
                                     .transition(.move(edge: .top).combined(with: .opacity))
                                 }
                             }
@@ -499,7 +504,17 @@ public struct TreatmentsView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .listRowSeparator(.hidden)
+                            .selectionDisabled()
                     }
+                    .contextMenu(forSelectionType: String.self) { ids in
+                        menu(ids.first)
+                    } primaryAction: { ids in
+                        // a double-click or Return
+                        if let row = model.changeable(ids.first) { editing = row }
+                    }
+                    .onDeleteCommand { if let row = model.changeable(selected) { delete(row) } }
+                    .focused($listFocused)
+                    .onAppear { listFocused = true }
                     .animation(reduceMotion ? nil : .snappy, value: model.rows.map(\.id))
                 }
                 .id(model.clockStyle)
@@ -584,6 +599,29 @@ public struct TreatmentsView: View {
         Task { if await !write() { refused = problem } }
     }
 
+    /// The pick goes on to the next line. Not stored: the entry is back, picked again.
+    private func delete(_ row: TreatmentsModel.Row) {
+        let next = TreatmentsModel.neighbour(
+            of: row.id, in: TreatmentsModel.byDay(model.rows, pump: model.pump(), now: now()))
+        let picked = selected == row.id
+        if picked { selected = next }
+        change(or: L10n.t("Treatment not deleted. Try again.")) {
+            let deleted = await model.delete(row)
+            if !deleted, picked, selected == next { selected = row.id }
+            return deleted
+        }
+    }
+
+    /// A line's menu: what can be done with it, or why the pump's can't be changed.
+    @ViewBuilder private func menu(_ id: String?) -> some View {
+        if let row = model.changeable(id) {
+            Button(L10n.t("Edit…")) { editing = row }
+            Button(L10n.t("Delete"), role: .destructive) { delete(row) }
+        } else if let id, model.ofPump(id) {
+            Label(L10n.t("From your pump: Sukrara can't change or delete it"), systemImage: "lock")
+        }
+    }
+
     /// One entry (`TreatmentRow`). VoiceOver reads the entry's lines as one element (who logged it as the hint, Edit
     /// and Delete as its actions); the doses, the delivery's Retry and the glucose then stay elements of their own.
     /// `pump` = the pump gave it (read-only, the lock), with how its bolus reads (nil inside: as logged).
@@ -597,11 +635,11 @@ public struct TreatmentsView: View {
             row: row, now: now,
             loggedBy: elsewhere ?? Self.loggedBy(row.treatment, mine: model.isMine(row), wearer: model.wearer),
             elsewhere: elsewhere, elsewhereSymbol: pump != nil ? "lock" : "globe",
-            fromPump: pump != nil, bolus: pump ?? nil,
+            bolus: pump ?? nil,
             canChange: model.canChange(row) && pump == nil, shown: model.shown(row), glucose: model.glucoseThen(row),
             unit: model.unit(), arrows: model.arrows(),
             edit: { editing = row },
-            delete: { change(or: L10n.t("Treatment not deleted. Try again.")) { await model.delete(row) } },
+            delete: { delete(row) },
             retry: { Task { await model.retry(row) } }
         )
         .animation(reduceMotion ? nil : .spring(duration: 0.35), value: model.shown(row))

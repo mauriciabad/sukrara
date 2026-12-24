@@ -347,6 +347,24 @@ public final class TreatmentsModel {
         fromPump.union(state.boluses.compactMap(\.treatment))
     }
 
+    /// The pump gave the line `id`: one of `pumpEntries`, or a line of its own (an unconfirmed bolus, automatic doses).
+    public func ofPump(_ id: String) -> Bool {
+        pumpEntries(pump()).contains(id) || !rows.contains { $0.id == id }
+    }
+
+    /// The entry of the line `id` that this Mac may change (what Return edits and ⌫ deletes); nil for everything else.
+    public func changeable(_ id: String?) -> Row? {
+        guard let row = rows.first(where: { $0.id == id }), canChange(row), !ofPump(row.id) else { return nil }
+        return row
+    }
+
+    /// The line to pick once `id` is gone, so ⌫ again goes on down the list: the one under it, or over the last.
+    static func neighbour(of id: String, in days: [(day: Date, rows: [Item])]) -> String? {
+        let lines = days.flatMap { $0.rows.map(\.id) }
+        guard let i = lines.firstIndex(of: id) else { return nil }
+        return lines.indices.contains(i + 1) ? lines[i + 1] : i > 0 ? lines[i - 1] : nil
+    }
+
     /// The hub's bolus detail of a listed entry (how a pump bolus reads), nil = none.
     public static func bolus(_ t: Treatment, _ state: PumpState) -> BolusText? {
         guard t.k == .rapid, let d = state.boluses.first(where: { $0.treatment == t.id }) else { return nil }
