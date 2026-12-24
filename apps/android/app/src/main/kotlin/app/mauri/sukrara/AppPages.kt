@@ -179,6 +179,12 @@ class AppBackStack(
         keys.addAll(path.drop(same))
     }
 
+    /** The glucose, for an alarm: everything over home closes, but something half-way ([keepsWork]) stays as it is. */
+    fun showHome() {
+        if (routes.any { it.keepsWork() }) return
+        while (keys.size > 1) keys.removeAt(keys.lastIndex)
+    }
+
     /** Only home with [route] over it: the source was cleared, everything open spoke of it. */
     fun restartAt(route: AppRoute) {
         while (keys.size > 1) keys.removeAt(keys.lastIndex)

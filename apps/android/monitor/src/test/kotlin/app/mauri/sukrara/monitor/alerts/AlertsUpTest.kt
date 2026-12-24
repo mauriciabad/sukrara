@@ -68,6 +68,24 @@ class AlertsUpTest {
         assertTrue(runtime.up.value.calm)
     }
 
+    /**
+     * The next reading's kind at once, never *Very low* over 62 (#368). A milder one said again for the same moment changes
+     * nothing: the rules keep the worse, and so does the page.
+     */
+    @Test fun `a very low that rises is a low with its first reading`() {
+        reading(45, 0)
+        assertEquals(listOf(AlertKind.VERY_LOW), up())
+        reading(62, 60)
+        assertEquals(listOf(AlertKind.LOW), up())
+        assertEquals(
+            62,
+            runtime.up.value.alerts
+                .single()
+                .firing.reading
+                ?.mgdl,
+        )
+    }
+
     /** The page would tell somebody still low that it is over. */
     @Test fun `after carbs it is quiet and not calm, told in one go`() {
         reading(50, 0)

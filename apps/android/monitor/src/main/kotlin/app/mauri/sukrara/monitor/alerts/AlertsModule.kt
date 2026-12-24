@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor.alerts
 
 import android.content.Context
+import android.os.PowerManager
 import android.util.Log
 import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.AlertKind
@@ -219,6 +220,8 @@ class AlertsModule(
             glucose ?: NoGlucose,
             // the glucose notification's channel turned off: it can't carry them either
             watch = { glucose == null || separateNow.value || !glucose.canCarry() },
+            // the screen going off just now: the ring lights it again with its full-screen intent
+            onPage = { AlarmPageFront.inFront() && ctx.getSystemService(PowerManager::class.java).isInteractive },
         )
 
     /** The set's reminders, the reservoir prompt and the unexplained-high checklist: one channel, `pump.care`. */

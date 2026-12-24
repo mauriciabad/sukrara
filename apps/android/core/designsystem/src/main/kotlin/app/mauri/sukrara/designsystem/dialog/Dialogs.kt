@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -123,6 +125,7 @@ fun <T> ChoiceDialog(
  * (TalkBack: "radio button, selected"); [trailing] sits at the row's end, outside the selection (a ▶ preview), [below] is
  * the option's picture under its texts. For a
  * choice inside a dialog of its own (SPA's SettingsDialog): put a choice's rows in a `Modifier.selectableGroup()`.
+ * [large]: a 64 dp row with its words in the size of an alarm page's buttons.
  */
 @Suppress("ktlint:compose:lambda-param-event-trailing")
 @Composable
@@ -134,6 +137,7 @@ fun DialogRadio(
     greyed: Greyed? = null,
     trailing: (@Composable () -> Unit)? = null,
     below: (@Composable () -> Unit)? = null,
+    large: Boolean = false,
     onClick: () -> Unit,
 ) {
     val enabled = greyed == null
@@ -143,6 +147,7 @@ fun DialogRadio(
                 .weight(1f)
                 .saysWhy(greyed)
                 .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+                .heightIn(min = if (large) LARGE_ROW else 0.dp)
                 // a trailing control (48 dp) takes the place of the row's vertical padding, so rows with and without
                 // one are as tall
                 .padding(
@@ -157,7 +162,11 @@ fun DialogRadio(
             Spacer(Modifier.width(SettingsDimension.itemPaddingEnd))
             Column(Modifier.weight(1f)) {
                 // SPA greys the item's own text
-                SettingsDialogItem(text = text, enabled = enabled)
+                if (large) {
+                    Text(text, Modifier.alphaForEnabled(enabled), style = MaterialTheme.typography.titleLarge)
+                } else {
+                    SettingsDialogItem(text = text, enabled = enabled)
+                }
                 if (!sub.isNullOrEmpty()) Box(Modifier.alphaForEnabled(enabled)) { SettingsBody(body = sub) }
                 greyed?.let { SettingsBody(it.reason) }
                 below?.let { Box(Modifier.alphaForEnabled(enabled)) { it() } }
@@ -172,6 +181,7 @@ fun DialogRadio(
  * [other]: a third action before them as a text button (*Test*, *Remove*), in the error colour when [otherDanger]; the
  * buttons wrap at a large font. [onConfirm] is last, so a trailing lambda is the confirm (a typed number's OK once
  * went to [onOther] and saved nothing, 2026-11-12). [confirmGreyed], [otherGreyed]: why one can't be pressed yet.
+ * [large]: 56 dp buttons, beside [DialogRadio]'s large rows.
  */
 @Composable
 fun DialogButtons(
@@ -183,6 +193,7 @@ fun DialogButtons(
     other: String? = null,
     otherGreyed: Greyed? = null,
     otherDanger: Boolean = false,
+    large: Boolean = false,
     onOther: () -> Unit = {},
     onConfirm: () -> Unit = {},
 ) {
@@ -198,12 +209,24 @@ fun DialogButtons(
                 }
             }
         }
-        OutlinedButton(onClick = onDismiss) { Text(dismiss) }
+        val size = Modifier.heightIn(min = if (large) LARGE_BUTTON else 0.dp)
+        OutlinedButton(onClick = onDismiss, modifier = size) { ButtonText(dismiss, large) }
         if (confirm != null) {
-            Greyable(confirmGreyed) { usable -> Button(onClick = onConfirm, enabled = usable) { Text(confirm) } }
+            Greyable(confirmGreyed) { usable ->
+                Button(onClick = onConfirm, modifier = size, enabled = usable) { ButtonText(confirm, large) }
+            }
         }
     }
 }
+
+@Composable
+private fun ButtonText(
+    text: String,
+    large: Boolean,
+) = Text(text, style = if (large) MaterialTheme.typography.titleMedium else LocalTextStyle.current)
+
+private val LARGE_ROW = 64.dp
+private val LARGE_BUTTON = 56.dp
 
 /** A number spec's unit as the field's suffix and the range text say it ("h", "días", "mg/dL"). */
 @Composable
@@ -225,7 +248,8 @@ fun unitText(spec: NumberSpec): String =
  * says more under it; [live] says what a valid typed value means, under the field as it changes ("Low: 56–69 mg/dL").
  * [focusField] false keeps the keyboard closed (screenshot tests). [message]: one line on what the number is, over the
  * options. [refuse]: why a value the format takes can't be chosen here (another metric has it), null = it can: its option
- * is greyed with the reason, a typed one can't be saved.
+ * is greyed with the reason, a typed one can't be saved. [large]: rows and *Cancel* for a hand half asleep (an alert's
+ * lengths over the lock screen).
  */
 @Suppress("ktlint:compose:modifier-missing-check")
 @Composable
@@ -240,6 +264,7 @@ fun NumberDialog(
     live: (Double) -> String? = { null },
     message: String? = null,
     refuse: (Double) -> String? = { null },
+    large: Boolean = false,
     onChoose: (Double) -> Unit,
 ) {
     // a glucose format follows the screen's unit (mmol/L: its schema variant), values stay stored ones
@@ -274,14 +299,14 @@ fun NumberDialog(
             }
             for (p in shown.options) {
                 val why = refuse(p)?.let { Greyed(it) }
-                DialogRadio(label(p), sub(p), !custom && shown.same(p, selected), greyed = why) {
+                DialogRadio(label(p), sub(p), !custom && shown.same(p, selected), greyed = why, large = large) {
                     haptics.confirm()
                     onChoose(p)
                     onClose()
                 }
             }
             if (shown.options.isNotEmpty()) {
-                DialogRadio(stringResource(R.string.ds_custom), null, custom) { custom = true }
+                DialogRadio(stringResource(R.string.ds_custom), null, custom, large = large) { custom = true }
             }
             if (custom) {
                 val focus = remember { FocusRequester() }
@@ -320,6 +345,7 @@ fun NumberDialog(
                         check is NumberInput.Check.Ok,
                         (check as? NumberInput.Check.Rejected)?.message ?: rangeText,
                     ),
+                large = large,
                 onConfirm = ::save,
             )
         }

@@ -656,6 +656,8 @@ fun SukraraNavigation(
     onPumpShow: () -> Unit = {},
     openSet: Boolean = false,
     onSetShow: () -> Unit = {},
+    openGlucose: Boolean = false,
+    onGlucoseShow: () -> Unit = {},
     /** A CSV opened with Sukrara (MainActivity's [OpenedFile]), until it is handed to Import history. */
     openFile: Uri? = null,
     onFileShow: () -> Unit = {},
@@ -687,6 +689,13 @@ fun SukraraNavigation(
         if (!openSet) return@LaunchedEffect
         backStack.openFromOutside(SettingsKey.of(SettingsRoute.InfusionSet))
         setShown()
+    }
+    // an alarm's page, *Open Sukrara*: the glucose, not the page the app was left on
+    val glucoseShown by rememberUpdatedState(onGlucoseShow)
+    LaunchedEffect(openGlucose) {
+        if (!openGlucose) return@LaunchedEffect
+        backStack.showHome()
+        glucoseShown()
     }
     // the new-time-zone prompt (its tap): the Pump page
     val pumpShown by rememberUpdatedState(onPumpShow)

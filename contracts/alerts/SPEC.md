@@ -234,7 +234,8 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     (its channel, sound, buttons, full-screen intent) for the 10 s, while the glucose notification shows the alert
     silently and carries it on once that one goes; a Mute, a clear or a swipe of either takes it at once. What opens is the
     alarm's own page over the lock screen, never the app (#368, docs/FEATURES.md "An alarm over the lock screen"): it shows
-    and answers what is up and changes no ring; opening or closing it is no answer (§4), muting or logging on it is. **The swipe**
+    and answers what is up and changes no ring; opening or closing it is no answer (§4), muting or logging on it is. While it
+    is in front an alarm-level ring, its own notification on the kind's channel as ever, doesn't come down over it. **The swipe**
     answers the alert (§4) and hides it until its next ring: the glucose notification comes back at once on the silent
     channel without it (a re-post on the alert's channel would ring again). Two groups at once: the ring that is due is
     shown and takes the channel, the other is a line ("Also: Falling fast") and rings through the same notification on

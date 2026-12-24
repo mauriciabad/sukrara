@@ -156,4 +156,16 @@ class ScreenMotionTest {
             assertEquals(listOf(HomeRoute, overview, draft, PumpRoute), open.routes)
         }
     }
+
+    /** *Open Sukrara* on an alarm's page (#368). */
+    @Test fun `the glucose closes the pages over home, never something half-way`() {
+        val s = stack(HomeRoute, overview, SourceKey)
+        s.showHome()
+        assertEquals(listOf(HomeRoute), s.routes)
+        s.showHome()
+        assertEquals(listOf(HomeRoute), s.routes)
+        val setup = stack(HomeRoute, SetupRoute, NewSensorKey)
+        setup.showHome()
+        assertEquals(listOf(HomeRoute, SetupRoute, NewSensorKey), setup.routes)
+    }
 }

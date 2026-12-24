@@ -98,12 +98,14 @@ class OneNotificationTest {
     private fun presenter(
         watch: Boolean = false,
         fullScreen: Boolean = true,
+        page: Boolean = false,
     ) = GlucoseAlertPresenter(
         AlertNotifier(ctx, canLog = { true }),
         live,
         watch = { watch },
         clock = { elapsed },
         canFullScreen = { fullScreen },
+        onPage = { page },
         later = { _, run -> later += run },
     )
 
@@ -276,6 +278,108 @@ class OneNotificationTest {
         later.toList().forEach { it() }
         assertNull(separate())
         assertHeadline(R.string.alert_headline_low, posted())
+    }
+
+    /**
+     * Whether Android's System UI brings [n] down over what is on screen, by its own rules for a phone in use
+     * (`CommonVisualInterruptionSuppressors`, Android 14 to 17: importance, the group's alerting, the notification's time).
+     */
+    private fun comesDown(n: Notification): Boolean {
+        val high = nm.getNotificationChannel(n.channelId).importance >= NotificationManager.IMPORTANCE_HIGH
+        val quietChild = n.groupAlertBehavior == Notification.GROUP_ALERT_SUMMARY && n.flags and Notification.FLAG_GROUP_SUMMARY == 0
+        // the ongoing one is the monitoring service's: Android marks it so as the service starts
+        val foreground = n.flags and (Notification.FLAG_FOREGROUND_SERVICE or Notification.FLAG_ONGOING_EVENT) != 0
+        val old = n.`when` > 0 && System.currentTimeMillis() - n.`when` >= Duration.ofDays(1).toMillis()
+        return high && !quietChild && ringing(n) && !(old && n.fullScreenIntent == null && !foreground)
+    }
+
+    /** All that Android makes a sound, a vibration or its Do Not Disturb choice from (`NotificationAttentionHelper`). */
+    private fun heard(n: Notification): List<Any?> {
+        val c = nm.getNotificationChannel(n.channelId)
+        return listOf(
+            n.channelId,
+            c.sound,
+            c.audioAttributes.usage,
+            c.vibrationEffect,
+            c.shouldVibrate(),
+            c.importance,
+            c.canBypassDnd(),
+            n.category,
+            n.groupAlertBehavior,
+            n.group,
+            ringing(n),
+            n.flags and Notification.FLAG_INSISTENT,
+        )
+    }
+
+    /** #368: a worse alert's heads-up lay over the page's headline and number for seconds. */
+    @Test fun `with an alarm's page in front an alarm sounds the same and comes down over nothing`() {
+        for (kind in AlertKind.entries) {
+            val group = kind.group
+            val rules = settings.withRule(kind, settings.rule(kind).copy(on = true, alarm = true))
+            presenter().show(fire(kind), rules, silent = false, who = null, relaxedMin = 0, now = now.epochSecond)
+            val before = separate(group)!!
+            nm.cancelAll()
+            val p = presenter(page = true)
+            p.show(fire(kind), rules, silent = false, who = null, relaxedMin = 0, now = now.epochSecond)
+            val onPage = separate(group)!!
+            assertEquals("${kind.wire}: the ear and the hand get the same", heard(before), heard(onPage))
+            assertTrue("${kind.wire} did come down", comesDown(before))
+            assertFalse("${kind.wire} stays up in the shade", comesDown(onPage))
+            assertFalse("no odd time to read", onPage.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))
+            assertEquals("the same words and buttons", title(before) to titles(before), title(onPage) to titles(onPage))
+            // under Android's own limit for a notification too old to post at all (14 days)
+            assertTrue(System.currentTimeMillis() - onPage.`when` < Duration.ofDays(2).toMillis())
+            later.forEach { it() }
+            assertNull("the ring window over, the glucose notification has it", separate(group))
+            later.clear()
+            nm.cancelAll()
+        }
+    }
+
+    /** The page may show it as a line, or be about to close: its route and its heads-up stay what they were. */
+    @Test fun `what doesn't ring like an alarm comes down as ever, page or not`() {
+        serviceShows()
+        val rings =
+            listOf(false, true).map { page ->
+                presenter(
+                    page = page,
+                ).show(fire(AlertKind.NO_DATA), settings, silent = false, who = null, relaxedMin = 0, now = now.epochSecond)
+                assertNull("the glucose notification's, as ever", separate(AlertGroup.NO_DATA))
+                posted().also { assertTrue(comesDown(it)) }
+            }
+        assertEquals(heard(rings[0]), heard(rings[1]))
+        val ended =
+            listOf(false, true).map { page ->
+                presenter(page = page).showSensorEnded("Ana", sure = true, alarm = true, silent = false)
+                nm.activeNotifications.single { it.id == NotificationIds.SENSOR_ENDED_THERE }.notification
+            }
+        assertEquals("the time it was posted at", ended[0].`when`, ended[1].`when`)
+        assertEquals(heard(ended[0]), heard(ended[1]))
+    }
+
+    @Test fun `a watch gets its alerts as ever, and an update is no ring, page or not`() {
+        presenter(watch = true, page = true)
+            .show(fire(AlertKind.LOW), alarmSettings, silent = false, who = null, relaxedMin = 0, now = now.epochSecond)
+        assertEquals("the reading's time", (now.epochSecond - 30) * 1000, separate()!!.`when`)
+        nm.cancelAll()
+        presenter(page = true).show(fire(AlertKind.LOW), alarmSettings, silent = true, who = null, relaxedMin = 0)
+        assertNull(separate())
+    }
+
+    @Test fun `a page that can't be asked leaves the ring as it is`() {
+        val p =
+            GlucoseAlertPresenter(
+                AlertNotifier(ctx),
+                live,
+                watch = { false },
+                clock = { elapsed },
+                canFullScreen = { true },
+                onPage = { error("gone") },
+                later = { _, run -> later += run },
+            )
+        p.show(fire(AlertKind.LOW), alarmSettings, silent = false, who = null, relaxedMin = 0, now = now.epochSecond)
+        assertTrue(comesDown(separate()!!))
     }
 
     @Test fun `without full screen an alarm-level ring is the glucose notification's`() {

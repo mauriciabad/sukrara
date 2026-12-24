@@ -5,8 +5,10 @@ package app.mauri.sukrara.feature.home.alarm
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -15,16 +17,20 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.AlarmUp
 import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.core.model.TrendSetting
 import app.mauri.sukrara.core.testing.trended
+import app.mauri.sukrara.designsystem.dialog.NumberDialog
+import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.settings.SettingsSpec
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -200,6 +206,29 @@ class AlarmGoldenTest {
         compose.onNodeWithTag("alarm-card").assertDoesNotExist()
         compose.onNodeWithText("Ana").assertDoesNotExist()
         press("Treatment", "Mute", "Close", "Open Sukrara")
+    }
+
+    /** The lengths over the page, as `:app`'s MuteSheet asks for them: a row is no harder to hit than the page's buttons. */
+    @Test fun `the lengths of Mute are as large as the page`() {
+        compose.setContent {
+            SukraraTheme(dark = true, dynamic = false) {
+                AlarmScreen(AlarmPage.Up(veryLow()), needsCarbs, actions)
+                NumberDialog(
+                    "Mute lows",
+                    NumberInput(SettingsSpec.ACTION_MUTE),
+                    30.0,
+                    { "For ${it.toInt()} min" },
+                    onClose = { pressed += "closed" },
+                    large = true,
+                ) { pressed += "${it.toInt()}" }
+            }
+        }
+        compose.waitForIdle()
+        val dialog = compose.onNode(isDialog())
+        dialog.captureRoboImage("build/goldens/alarm-lengths-dark.png", RoborazziOptions(taskType = RoborazziTaskType.Record))
+        compose.onNodeWithText("For 30 min").assertHeightIsAtLeast(64.dp).performClick()
+        assertEquals(listOf("30", "closed"), pressed)
+        compose.onNodeWithText("Cancel").assertHeightIsAtLeast(56.dp).assertIsDisplayed()
     }
 
     @Test fun `over, the new value`() {

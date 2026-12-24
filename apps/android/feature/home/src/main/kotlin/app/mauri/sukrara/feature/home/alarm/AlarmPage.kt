@@ -68,6 +68,16 @@ sealed interface AlarmPage {
     }
 }
 
+/** Whether this page is about something more pressing than [was]: a more severe alert, or one of another side. */
+fun AlarmPage.outranks(was: AlarmPage): Boolean {
+    val now = (this as? AlarmPage.Up)?.alarm ?: return false
+    val before = was.alarm ?: return false
+    if (now.kind == before.kind) return false
+    return now.side() != before.side() || severity(now) > severity(before)
+}
+
+private fun severity(a: AlarmUp): Int = AlertKind.fromWire(a.kind)?.severity ?: 0
+
 private fun AlarmUp.side(): Side? = AlertKind.fromWire(kind)?.side
 
 private fun AlertQuietSide.side(): Side? = AlertKind.fromWire(kind)?.side

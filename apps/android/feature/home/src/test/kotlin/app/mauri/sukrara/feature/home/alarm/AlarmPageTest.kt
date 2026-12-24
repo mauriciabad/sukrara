@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.home.alarm
 
+import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.core.model.AlarmUp
 import app.mauri.sukrara.core.model.AlarmsNow
 import app.mauri.sukrara.core.model.AlertQuietReason
@@ -77,6 +78,31 @@ class AlarmPageTest {
         assertEquals(AlarmPage.Up(low, listOf("Sensor ended")), both)
         assertEquals(AlarmPage.Up(ended), both.next(AlarmsNow(listOf(ended), listOf(quiet("low")))))
         assertFalse("nothing to mute", ended.mutes)
+    }
+
+    /** An alarm that rings now has no heads-up over the page (`AlarmPageFront`), so the page must turn to it, whatever it showed. */
+    @Test fun `every alarm that rings is the page's, whatever is up beside it`() {
+        for (kind in AlertKind.entries) {
+            val rang = AlarmUp(kind.wire, kind.wire)
+            for (other in AlertKind.entries.filter { it != kind }) {
+                for (loud in listOf(true, false)) {
+                    val before = AlarmUp(other.wire, other.wire, alarm = loud)
+                    assertEquals(rang, AlarmPage.Up(before).next(up(rang, before)).alarm)
+                    assertEquals("the one before went", AlarmPage.Up(rang), AlarmPage.Up(before).next(up(rang)))
+                }
+            }
+        }
+    }
+
+    /** The lengths of *Mute* are open, and something worse rings: it is seen at once. */
+    @Test fun `only a worse alert or another side's outranks the one before`() {
+        assertTrue(AlarmPage.Up(veryLow).outranks(AlarmPage.Up(low)))
+        assertTrue(AlarmPage.Up(ended).outranks(AlarmPage.Up(low)))
+        assertTrue(AlarmPage.Up(AlarmUp("high", "High")).outranks(AlarmPage.Up(veryLow)))
+        assertFalse("getting better", AlarmPage.Up(low).outranks(AlarmPage.Up(veryLow)))
+        assertFalse("the same again", AlarmPage.Up(low.copy(title = "Low · eat carbs")).outranks(AlarmPage.Up(low)))
+        assertFalse(AlarmPage.Over(low).outranks(AlarmPage.Up(low)))
+        assertFalse("nothing was open yet", AlarmPage.Up(low).outranks(AlarmPage.Opening("Low")))
     }
 
     @Test fun `a new ring takes the page back`() {

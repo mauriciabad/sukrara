@@ -58,7 +58,8 @@ interface GlucoseAlertSink {
  * own turn.
  *
  * With *Separate alert notifications* ([watch]) every alert is a notification of its own instead ([separate]: Wear OS bridges
- * those, never an ongoing notification) and the glucose notification carries no alert. The plain alert and the
+ * those, never an ongoing notification) and the glucose notification carries no alert; their rings stay as they are also
+ * with an alarm's page in front, since what a watch makes of an old time isn't known. The plain alert and the
  * *Monitoring problems* notice stay the separate stand-ins when the alert can't be shown.
  */
 class GlucoseAlertPresenter(
@@ -69,6 +70,8 @@ class GlucoseAlertPresenter(
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     /** Whether Android lets an alarm-level ring open full screen now. */
     private val canFullScreen: () -> Boolean = separate::canFullScreen,
+    /** Whether an alarm's page is in front now ([AlarmPageFront]): it turns to an alarm that rings, which then doesn't come down over it. */
+    private val onPage: () -> Boolean = AlarmPageFront::inFront,
     /** Runs a block after a delay (ms): the end of a full-screen ring's own notification. */
     private val later: (Long, () -> Unit) -> Unit = { ms, run -> Handler(Looper.getMainLooper()).postDelayed(run, ms) },
 ) : AlertPresenter {
@@ -114,6 +117,9 @@ class GlucoseAlertPresenter(
     ) {
         if (onWatch()) return separate.show(firing, settings, silent, who, relaxedMin, now)
         val part = separate.glucoseAlert(firing, settings, who, relaxedMin, now)
+        // only what the page is sure to turn to: an alarm. One that doesn't ring like an alarm may be no more than a line on
+        // it, or find it closing, so it comes down as ever
+        val page = !silent && part.alarm && runCatching(onPage).getOrDefault(false)
         // a stand-in of this group (the plain alert, the problem notice, a full-screen ring's own) goes once the alert
         // itself shows
         separate.clearSlot(part.group)
@@ -125,14 +131,15 @@ class GlucoseAlertPresenter(
             // anyway (one sound per app per second), and taking the front would put "Falling fast" over a very low
             // and move the notification off the alarm's channel (its volume, its Do Not Disturb pass): a line instead
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
-        } else if (!silent && part.alarm && runCatching(canFullScreen).getOrDefault(false)) {
+        } else if (!silent && (page || (part.alarm && runCatching(canFullScreen).getOrDefault(false)))) {
             // an alarm-level ring that opens full screen: Android starts a full-screen intent only for a notification
             // it adds (Android 16 never for an update of the glucose notification, which is always there), so this
             // ring is the alert of its own as before #36, the same channel, sound and buttons, for the ring window; the
-            // glucose notification shows the alert silently and carries it on once that one goes
+            // glucose notification shows the alert silently and carries it on once that one goes. With an alarm's page in
+            // front it goes the same way, without coming down over the page (AlertNotifier.quietForTheEye)
             front = part.group
             frontRangAt = clock()
-            separate.show(firing, settings, silent = false, who = who, relaxedMin = relaxedMin, now = now)
+            separate.show(firing, settings, silent = false, who = who, relaxedMin = relaxedMin, now = now, onPage = page)
             fullScreen[part.group] = firing.id
             later(LiveNotification.RING_WINDOW_MS) { fullScreenEnded(part.group, firing.id) }
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)

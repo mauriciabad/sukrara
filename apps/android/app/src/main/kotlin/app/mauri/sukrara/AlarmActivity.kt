@@ -35,6 +35,9 @@ import app.mauri.sukrara.feature.home.alarm.AlarmActions
 import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
 import app.mauri.sukrara.feature.home.alarm.AlarmPage
 import app.mauri.sukrara.feature.home.alarm.AlarmScreen
+import app.mauri.sukrara.feature.home.alarm.outranks
+import app.mauri.sukrara.monitor.alerts.AlarmPageFront
+import app.mauri.sukrara.monitor.notify.AppActivities
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -46,7 +49,8 @@ import kotlinx.coroutines.launch
  * ([NavTargets.ACTION_ALARM], from `AlertNotifier`), with the phone locked or its screen off. A page of its own
  * ([AlarmScreen]) and never the app: over the keyguard whoever holds the phone could go anywhere in it.
  *
- * It only shows and answers what is up; the ring is the notification's and never waits for it. Over the lock screen, without
+ * It only shows and answers what is up; the ring is the notification's and never waits for it. While it is in front it says
+ * so ([AlarmPageFront]), and what rings then shows here instead of coming down over it. Over the lock screen, without
  * unlocking: the card, *Mute* (the lengths dialog, a second touch) and *Treatment* (the quick dialog with its own countdown).
  * Opening either is no answer yet (#39), only muting or saving is: a pocket's stray touch must not tell the followers that
  * somebody is there. *Close* and back leave the alert on its notification. *Open Sukrara* asks for the unlock.
@@ -118,6 +122,7 @@ open class AlarmActivity : ComponentActivity() {
 
     /** The page was on screen for the person once. */
     private var seen = false
+    private var resumed = false
 
     /** Whether the phone is locked, for what the page may show. */
     private var locked by mutableStateOf(true)
@@ -136,7 +141,7 @@ open class AlarmActivity : ComponentActivity() {
                     glucose,
                     AlarmActions(
                         treatment = ::treatment,
-                        mute = { shown.muting = (shown.page as? AlarmPage.Up)?.alarm?.kind },
+                        mute = { lengths((shown.page as? AlarmPage.Up)?.alarm?.kind) },
                         unmute = ::unmute,
                         close = ::finish,
                         openApp = ::openApp,
@@ -164,9 +169,12 @@ open class AlarmActivity : ComponentActivity() {
         try {
             val alerts = ports.alerts() ?: return finish()
             alerts.collect { now ->
-                show(shown.page.next(now))
+                val was = shown.page
+                show(was.next(now))
+                // a worse alert, or one of another kind of trouble: seen at once, not behind the lengths of the one before
+                if (shown.page.outranks(was)) lengths(null)
                 if (shown.page.done) {
-                    shown.muting = null
+                    lengths(null)
                     if (shown.page is AlarmPage.Gone || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) finish()
                 }
             }
@@ -183,6 +191,7 @@ open class AlarmActivity : ComponentActivity() {
     private fun show(page: AlarmPage) {
         val was = shown.page
         shown.page = page
+        tellFront()
         if (leaving != null && page::class == was::class) return
         leaving?.cancel()
         leaving = null
@@ -223,7 +232,7 @@ open class AlarmActivity : ComponentActivity() {
             LaunchedEffect(kind) {
                 val ms = ports.lockSeconds() * 1000
                 delay(maxOf(ms, readingTime(ms)).toLong())
-                shown.muting = null
+                lengths(null)
             }
         }
         first?.let { min ->
@@ -233,10 +242,10 @@ open class AlarmActivity : ComponentActivity() {
                 label = { MuteText.line(MuteLine.Choice(it), words) },
                 onMute = { m ->
                     haptics.confirm()
-                    shown.muting = null
+                    lengths(null)
                     ports.mute(kind.wire, m)
                 },
-                onCancel = { shown.muting = null },
+                onCancel = { lengths(null) },
             )
         }
     }
@@ -256,9 +265,9 @@ open class AlarmActivity : ComponentActivity() {
         )
     }
 
-    /** The app, after Android's unlock prompt; cancelled, the page stays. */
-    private fun openApp() {
-        val app = packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return finish()
+    /** The app on the glucose, wherever it was left, after Android's unlock prompt; cancelled, the page stays. */
+    internal fun openApp() {
+        val app = AppActivities.launch(this).setAction(NavTargets.ACTION_GLUCOSE)
         if (!keyguard.isKeyguardLocked) return leaveTo(app)
         keyguard.requestDismissKeyguard(
             this,
@@ -276,6 +285,28 @@ open class AlarmActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         locked = keyguard.isKeyguardLocked
+        resumed = true
+        tellFront()
+    }
+
+    override fun onPause() {
+        resumed = false
+        tellFront()
+        super.onPause()
+    }
+
+    /** Opens the lengths of [kind]'s *Mute*, or closes them. */
+    internal fun lengths(kind: String?) {
+        shown.muting = kind
+        tellFront()
+    }
+
+    /** Whether an alarm that rings now is seen here, so that its notification needn't come down ([AlarmPageFront]). */
+    private fun tellFront() = AlarmPageFront.set(resumed && !isFinishing && shown.page is AlarmPage.Up && shown.muting == null)
+
+    override fun finish() {
+        AlarmPageFront.set(false)
+        super.finish()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

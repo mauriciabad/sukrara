@@ -80,7 +80,10 @@ internal suspend fun AppGraph.firstMuteLength(): Int =
             .actions.muteMin
     }.getOrDefault(SettingsSpec.ACTION_MUTE.default.roundToInt())
 
-/** The lengths dialog: [first] selected, each row "For 30 min" ([label]), *Custom* typed; TalkBack reads the radio rows. */
+/**
+ * The lengths dialog: [first] selected, each row "For 30 min" ([label]), *Custom* typed; TalkBack reads the radio rows.
+ * Both places are over the lock screen, for somebody who may have just woken up: large rows.
+ */
 @Composable
 internal fun MuteSheet(
     side: String,
@@ -95,5 +98,6 @@ internal fun MuteSheet(
         first.toDouble(),
         { label(it.roundToInt()) },
         onCancel,
+        large = true,
     ) { onMute(it.roundToInt()) }
 }

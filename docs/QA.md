@@ -400,8 +400,12 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       back: the lock screen with the alert. *Open Sukrara*: the PIN, then the app; back from the PIN: the page. Screen off
       and on: the page. The curve back in range (`--ei cycle 0`): *The alert has ended*, then the lock screen. During a call
       (`adb emu gsm call 5551234`) and a clock alarm on the lock screen: the notification on top, the call can be answered.
+      With the page up for a low, a very low (`--ei level 62`, then `45`; *Low* set to *Like an alarm*): the page turns to it
+      and nothing comes down over it, with the same sound and vibration as without the page. *Open Sukrara* with the app left in Settings:
+      the glucose.
       *Glucose on the lock screen* off (Settings › Status
-      bar): the alert's name and the buttons, no value. *Treatment* saved with carbs: *Lows muted after carbs*, never *The
+      bar): the alert's name and the buttons, no value, and none on the alert's notification behind it (Android's own
+      *Sensitive notifications* hidden). *Treatment* saved with carbs: *Lows muted after carbs*, never *The
       alert has ended* over a low value. *Mute* left alone: its lengths go after *Time to save*. With the screen lock *None*,
       and with a PIN that locks 5 s after the screen goes off: the page opens and stays. *Full-screen alerts* off (`appops set app.mauri.sukrara
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and

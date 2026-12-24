@@ -107,6 +107,17 @@ class AlertNotifier(
         who: String?,
         relaxedMin: Int,
         now: Long,
+    ) = show(firing, settings, silent, who, relaxedMin, now, onPage = false)
+
+    /** [show]; [onPage]: an alarm's ring that the page in front turns to ([quietForTheEye]). */
+    fun show(
+        firing: Firing,
+        settings: AlertSettings,
+        silent: Boolean,
+        who: String?,
+        relaxedMin: Int,
+        now: Long,
+        onPage: Boolean,
     ) {
         val kind = firing.kind
         val words = words()
@@ -125,7 +136,11 @@ class AlertNotifier(
                 .lockScreen(part.channel, part.title)
         part.sub?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        if (part.alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(kind, part.title), true)
+        if (onPage && !silent) {
+            b.quietForTheEye(now)
+        } else if (part.alarm && !silent && nm.canUseFullScreenIntent()) {
+            b.setFullScreenIntent(openAlarm(kind, part.title), true)
+        }
         post(kind.group, b.build(), part.channel)
         // the app's info notifications wait until Android's one-sound-per-second limit can't mute this one
         if (!silent) rang(kind.group, part.channel, part.alarm)
@@ -561,6 +576,19 @@ class AlertNotifier(
         )
     }
 
+    /**
+     * An alarm's ring while an alarm's page is in front (#368): the page itself turns to the alert, so the notification rings
+     * without coming down over the page's headline and number. Everything the ear and the hand get is the channel's and the
+     * category's, untouched here. Android has no API for "sound without a heads-up" on one notification, but its System UI
+     * never brings down one whose own time is over a day old, unless it opens full screen or is a foreground service's
+     * (`PeekOldWhenSuppressor`, Android 14 to 17), while what sounds never looks at that time
+     * (`NotificationAttentionHelper.buzzBeepBlinkLocked`). So it says an old time, and shows none; a phone whose System UI
+     * differs shows the heads-up as before. No full-screen intent: the page it would open is there. It is up for the ring
+     * window only ([GlucoseAlertPresenter]).
+     */
+    private fun Notification.Builder.quietForTheEye(now: Long): Notification.Builder =
+        setWhen((now - TOO_OLD_TO_COME_DOWN_S) * 1000).setShowWhen(false)
+
     private fun clockTime(epochS: Long): String = ClockText.time(epochS)
 
     /** The chips of *Mute* ([AlertActions.muteChoices]). */
@@ -653,6 +681,9 @@ class AlertNotifier(
         fun idOf(group: AlertGroup): Int = NotificationIds.ALERTS_BASE + group.ordinal
 
         const val TEST_TIMEOUT_MS = 2 * 60_000L
+
+        /** Older than the day after which System UI brings no notification down ([quietForTheEye]). */
+        const val TOO_OLD_TO_COME_DOWN_S = 25 * 3600L
 
         /** "Low", "Very high"…: the kind's name (the sound's title in Android's channel settings). */
         fun kindLabel(ctx: Context, kind: AlertKind): String =

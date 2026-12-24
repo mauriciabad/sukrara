@@ -95,6 +95,9 @@ object NavTargets {
     /** Settings › Infusion set (the set's reminder and the reservoir prompt's tap): MainActivity opens it. */
     const val ACTION_INFUSION_SET = "app.mauri.sukrara.action.INFUSION_SET"
 
+    /** The glucose (*Open Sukrara* on an alarm's page, #368), wherever Sukrara was left: MainActivity opens it. */
+    const val ACTION_GLUCOSE = "app.mauri.sukrara.action.GLUCOSE"
+
     /** The Pump page (the new-time-zone prompt's tap): MainActivity opens it. */
     const val ACTION_PUMP_PAGE = "app.mauri.sukrara.action.PUMP_PAGE"
 

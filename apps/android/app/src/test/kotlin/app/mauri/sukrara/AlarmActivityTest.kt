@@ -19,6 +19,7 @@ import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
 import app.mauri.sukrara.feature.home.alarm.AlarmPage
+import app.mauri.sukrara.monitor.alerts.AlarmPageFront
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -115,6 +116,58 @@ class AlarmActivityTest {
             idle(AlarmActivity.GOODBYE_MS + 500L)
             assertTrue(screen.isFinishing)
         }
+
+    /** What rings then shows here, not over it ([AlarmPageFront]): only while the person sees the page. */
+    @Test fun `it says that it is in front only while it is`() {
+        AlarmPageFront.set(false)
+        opened { scenario, screen ->
+            assertTrue(AlarmPageFront.inFront())
+            scenario.moveToState(Lifecycle.State.STARTED)
+            assertFalse("the treatment dialog over it", AlarmPageFront.inFront())
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            assertTrue(AlarmPageFront.inFront())
+            screen.lengths("low")
+            assertFalse("the lengths over it", AlarmPageFront.inFront())
+            screen.lengths(null)
+            assertTrue(AlarmPageFront.inFront())
+            state.value = AlarmsNow(calm = true)
+            idle(100)
+            assertFalse("saying goodbye", AlarmPageFront.inFront())
+            state.value = AlarmsNow(listOf(low))
+            idle(100)
+            assertTrue("another ring", AlarmPageFront.inFront())
+            screen.finish()
+            assertFalse("closing", AlarmPageFront.inFront())
+        }
+        assertFalse(AlarmPageFront.inFront())
+    }
+
+    @Test fun `a worse alert takes the page and closes the lengths of the one before, a milder one doesn't`() =
+        opened { _, screen ->
+            val worse = AlarmUp("very_low", "Very low")
+            screen.shown.muting = "low"
+            state.value = AlarmsNow(listOf(worse))
+            idle(100)
+            assertEquals(AlarmPage.Up(worse), screen.shown.page)
+            assertEquals(null, screen.shown.muting)
+            assertTrue(AlarmPageFront.inFront())
+            screen.shown.muting = "very_low"
+            state.value = AlarmsNow(listOf(low))
+            idle(100)
+            assertEquals("still muting lows", "very_low", screen.shown.muting)
+        }
+
+    /** It opened Settings, where the app had been left. */
+    @Test fun `Open Sukrara asks the app for the glucose`() {
+        keyguard.setKeyguardLocked(false)
+        opened { _, screen ->
+            screen.openApp()
+            val opened = shadowOf(app).nextStartedActivity
+            assertEquals(NavTargets.ACTION_GLUCOSE, opened.action)
+            assertEquals(MainActivity::class.java.name, opened.component?.className)
+            assertTrue(screen.isFinishing)
+        }
+    }
 
     @Test fun `with the screen off it waits, and an alert that ends then takes it away at once`() =
         opened { scenario, screen ->
