@@ -416,6 +416,13 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
       the vibration are the same in each (`logcat -b events -s notification_alert`). Turned, largest text, TalkBack (it says
       the alert, then the card), Spanish, light and dark.
+- [ ] The oldest Android (#371; an emulator with Android 13, then a phone): install and start; setup with the MiniMed fake as the
+      source; the value in the status bar as the notification's icon (a Xiaomi may show Sukrara's logo there) and the card
+      in the shade; each home screen widget; *Very low* (`SYNTHETIC --ei cycle 135`) with the screen off opens the alarm's page and
+      sounds once (`logcat -s SukraraDebug`: `ANDROID`), and on *Silent* or with Do Not Disturb without alarms never; a restart brings the
+      glucose back. *Clear all* with a sensor countdown up: it goes, and home's *Show countdown* brings it back. Settings › Alert
+      reliability has no *Sound while the phone is unlocked*; Advanced › Root, Lock screen and Status bar say *Needs Android 14 or newer*
+      / *16*.
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
       kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
       notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
