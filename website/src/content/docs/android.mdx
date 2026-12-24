@@ -1,6 +1,6 @@
 ---
 title: Sukrara for Android
-description: Your CGM glucose and insulin pump in the status bar, widgets, lock screen and notifications, with discreet alarms, shared end-to-end encrypted. Or follow someone else, with alarms of your own. Android 16+, free.
+description: Your CGM glucose and insulin pump in the status bar, widgets, lock screen and notifications, with discreet alarms, shared end-to-end encrypted. Or follow someone else, with alarms of your own. Android 13+, free.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
@@ -58,7 +58,9 @@ Pages that change how your glucose looks show it at the top, with an example or 
 
 ## Requirements
 
-- Android 16 or newer, 64-bit.
+- Android 13 or newer, 64-bit. The Live Update chip needs Android 16; Health Connect and what uses root, Android 14.
+- Before Android 16, the status bar shows your glucose in the notification's icon. Some phones may show Sukrara's logo
+  there instead; the notification and the widgets still have it.
 - To read a sensor: NFC and Bluetooth. Starting a Libre 3 needs a LibreView account.
 - To read a MiniMed 780G: a CareLink account and internet. Without internet, its glucose comes from MiniMed Mobile on
   the same phone, with notification access for Sukrara.
@@ -70,6 +72,9 @@ Pages that change how your glucose looks show it at the top, with an example or 
 
 The GitHub and the Google Play version are the same app, signed with the same key: either one installs over the other
 and keeps your data. F-Droid and Obtainium install the GitHub version. **Settings › About** shows which one you have.
+
+A new version gets to GitHub first. If Google Play says that Sukrara isn't for your phone (Android 13, 14 or 15), install
+the GitHub version.
 
 | | GitHub version | Google Play version |
 |---|---|---|

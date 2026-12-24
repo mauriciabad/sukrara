@@ -48,11 +48,11 @@ import java.time.Instant
  * manifest in another, and Android found nothing to open.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = Application::class, shadows = [AlarmIntentsTest.FullScreenAllowed::class])
+@Config(sdk = [33, 36], application = Application::class, shadows = [AlarmIntentsTest.FullScreenAllowed::class])
 class AlarmIntentsTest {
     @Implements(NotificationManager::class)
     class FullScreenAllowed : ShadowNotificationManager() {
-        @Implementation
+        @Implementation(minSdk = 34)
         fun canUseFullScreenIntent(): Boolean = true
     }
 

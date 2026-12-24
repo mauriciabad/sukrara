@@ -9,9 +9,11 @@ import android.app.Application
 import android.app.ApplicationExitInfo
 import android.app.ApplicationStartInfo
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
+import androidx.annotation.RequiresApi
 import app.mauri.sukrara.core.data.diag.CrashRecord
 import app.mauri.sukrara.designsystem.opensOneOf
 import app.mauri.sukrara.monitor.service.AndroidAlarms
@@ -193,11 +195,14 @@ internal object StartGuard {
         runCatching { ActivityManager.getMyMemoryState(now) }
         if (resumed > 0 || now.importance == RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return true
         if (opened) return false
+        // Android 15 keeps why a process started; before it, only an activity in front counts
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return false
         val start = context.getSystemService(ActivityManager::class.java)?.getHistoricalProcessStartReasons(1)?.firstOrNull()
-        return start?.reason in OPENED
+        return start?.reason in opened()
     }
 
-    private val OPENED =
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private fun opened() =
         setOf(
             ApplicationStartInfo.START_REASON_LAUNCHER,
             ApplicationStartInfo.START_REASON_LAUNCHER_RECENTS,

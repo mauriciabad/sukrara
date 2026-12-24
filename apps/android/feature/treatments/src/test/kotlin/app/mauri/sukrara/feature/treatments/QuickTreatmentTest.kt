@@ -4,6 +4,8 @@
 package app.mauri.sukrara.feature.treatments
 
 import android.app.Application
+import android.app.Notification
+import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -47,6 +49,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.io.IOException
 import java.time.Duration
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** The app's Application stand-in: gives the quick dialog its module, like `App` does. */
 class TestTreatmentsApp :
@@ -122,7 +125,7 @@ class TestTreatmentsApp :
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = TestTreatmentsApp::class)
+@Config(sdk = [33, 36], application = TestTreatmentsApp::class)
 class QuickTreatmentTest {
     private val app = ApplicationProvider.getApplicationContext<TestTreatmentsApp>()
 
@@ -198,6 +201,9 @@ class QuickTreatmentTest {
                 ).setup()
                 .get()
         assertFalse(activity.isFinishing)
+        // the unlock comes from System UI: on a phone only an exported receiver hears it (Robolectric gives it to any)
+        val unlock = Shadows.shadowOf(app).registeredReceivers.single { it.intentFilter.hasAction(Intent.ACTION_USER_PRESENT) }
+        assertTrue(unlock.flags and Context.RECEIVER_EXPORTED != 0)
     }
 
     /** #194: an alert's *Treatment* opens the dialog on Carbs and answers that alert on this phone, once (#39). */
@@ -233,6 +239,15 @@ class QuickTreatmentTest {
         // any other way in answers nothing
         Robolectric.buildActivity(QuickTreatmentActivity::class.java, QuickTreatmentIntents.open(app, QuickSource.Widget)).setup()
         assertEquals(listOf("very_low"), app.answers)
+    }
+
+    @Test fun aKeptTreatmentsNoticeHasSukrarasDrop() {
+        val posted = mutableListOf<Notification>()
+        val ports = DraftNotificationPorts("drafts", "info", post = { posted += it().build() }, cancel = { })
+        AndroidDraftNotice(app, ports).show("4.5u")
+        val n = posted.single()
+        val drop = DsR.drawable.ds_ic_status_sukrara
+        assertEquals("also on the lock screen", listOf(drop, drop), listOf(n, n.publicVersion).map { it.smallIcon.resId })
     }
 
     @Test fun opensTheAppInsteadWhenThisPhoneCannotAdd() {

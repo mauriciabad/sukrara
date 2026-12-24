@@ -109,6 +109,14 @@ object AlertHaptics {
 
     /** The same rhythm as off/on pulses: each step a 60 ms pulse after its delay (thuds and spins longer). */
     private fun waveform(kind: AlertKind): VibrationEffect {
+        val (timings, amplitudes) = pulses(kind)
+        return VibrationEffect.createWaveform(timings, amplitudes, -1)
+    }
+
+    /** [waveform] without strengths, off / on in ms: what a notification channel takes before Android 15. */
+    fun pattern(kind: AlertKind): LongArray = pulses(kind).first
+
+    private fun pulses(kind: AlertKind): Pair<LongArray, IntArray> {
         val timings = mutableListOf<Long>()
         val amplitudes = mutableListOf<Int>()
         for ((p, scale, delay) in steps(kind)) {
@@ -117,6 +125,6 @@ object AlertHaptics {
             timings += if (p == Composition.PRIMITIVE_THUD || p == Composition.PRIMITIVE_SPIN) 200L else 60L
             amplitudes += (scale * 255).toInt().coerceIn(1, 255)
         }
-        return VibrationEffect.createWaveform(timings.toLongArray(), amplitudes.toIntArray(), -1)
+        return timings.toLongArray() to amplitudes.toIntArray()
     }
 }

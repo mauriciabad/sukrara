@@ -45,9 +45,11 @@ import app.mauri.sukrara.monitor.notify.GlucoseAlert
 import app.mauri.sukrara.monitor.notify.NotificationGroups
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.SoundGap
+import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * The alert notifications ([AlertPresenter]): one slot per [AlertGroup] (level, rate, no data), all in the `alerts`
@@ -146,7 +148,7 @@ class AlertNotifier(
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
         if (onPage && !silent) {
             b.quietForTheEye(now)
-        } else if (part.alarm && !silent && nm.canUseFullScreenIntent()) {
+        } else if (part.alarm && !silent && nm.fullScreenAllowed) {
             b.setFullScreenIntent(openAlarm(kind, part.title), true)
         }
         if (!silent) expect(kind.group.wire, part.channel, kind, part.alarm)
@@ -353,7 +355,7 @@ class AlertNotifier(
                 .lockScreen(channel, title)
         plainValue(firing, unit())?.let(b::setContentText)
         who?.let(b::setSubText)
-        if (alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(kind, title), true)
+        if (alarm && !silent && nm.fullScreenAllowed) b.setFullScreenIntent(openAlarm(kind, title), true)
         if (!silent) expect(kind.group.wire, channel, kind, alarm)
         post(kind.group, b.build(), channel)
         if (!silent) runCatching { rang() }
@@ -371,7 +373,7 @@ class AlertNotifier(
         val n =
             Notification
                 .Builder(ctx, Channels.STATUS)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setContentTitle(ctx.getString(R.string.alert_problem_title))
                 .setContentText(ctx.getString(R.string.alert_problem_text))
                 .setCategory(AlertCategory.of(alarm = false, AlertCategory.Dnd.of(nm)))
@@ -453,7 +455,7 @@ class AlertNotifier(
         val b =
             Notification
                 .Builder(ctx, Channels.ALERT_PUMP)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setCategory(AlertCategory.of(alarm = false, AlertCategory.Dnd.of(nm)))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(openApp())
@@ -505,7 +507,7 @@ class AlertNotifier(
         val b =
             Notification
                 .Builder(ctx, channel)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setCategory(if (alarm == null) Notification.CATEGORY_REMINDER else AlertCategory.of(loud, AlertCategory.Dnd.of(nm)))
                 .lockScreen(channel, title)
                 .setContentIntent(openApp())
@@ -517,7 +519,7 @@ class AlertNotifier(
                 .setGroup(NotificationGroups.Group.ALERTS.key)
                 .apply { if (quiet) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
         who?.let(b::setSubText)
-        if (loud && !quiet && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(null, title), true)
+        if (loud && !quiet && nm.fullScreenAllowed) b.setFullScreenIntent(openAlarm(null, title), true)
         if (!quiet) expect(DueRing.SENSOR_ENDED, channel, AlertKind.NO_DATA, loud)
         post(NotificationIds.SENSOR_ENDED_THERE, b.build(), channel)
         if (!quiet) runCatching { rang() }
@@ -549,7 +551,7 @@ class AlertNotifier(
     }
 
     /** Whether Android lets an alarm-level alert open full screen now (the person can turn it off per app). */
-    fun canFullScreen(): Boolean = runCatching { nm.canUseFullScreenIntent() }.getOrDefault(false)
+    fun canFullScreen(): Boolean = runCatching { nm.fullScreenAllowed }.getOrDefault(false)
 
     /** [group]'s separate notification goes (a stand-in once the alert itself shows); a sound playing goes on. */
     fun clearSlot(group: AlertGroup) {
@@ -580,7 +582,7 @@ class AlertNotifier(
     ): Notification.Builder =
         Notification
             .Builder(ctx, AlertChannels.id(ctx, kind, alarm))
-            .setSmallIcon(ctx.applicationInfo.icon)
+            .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
             // read right before every post: exempt from Android's notification cooldown without changing DND
             .setCategory(AlertCategory.of(alarm, AlertCategory.Dnd.of(nm)))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -606,7 +608,7 @@ class AlertNotifier(
         return setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(
             Notification
                 .Builder(ctx, channel)
-                .setSmallIcon(ctx.applicationInfo.icon)
+                .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                 .setContentTitle(title)
                 .build(),
         )

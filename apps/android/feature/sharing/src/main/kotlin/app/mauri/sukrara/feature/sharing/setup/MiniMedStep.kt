@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.sharing.setup
 
+import android.os.Build
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.ColumnScope
@@ -205,9 +206,11 @@ private fun AccessRows(
         )
         return
     }
+    // Android's refusal, in this phone's words: a dialog of its own from 15 on
+    val oldDialog = Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM
     StepRow(
         stringResource(R.string.sh_setup_minimed_try),
-        stringResource(R.string.sh_setup_minimed_try_text),
+        stringResource(if (oldDialog) R.string.sh_setup_minimed_try_text_13 else R.string.sh_setup_minimed_try_text),
         done = steps.tried,
         action = (stringResource(R.string.sh_setup_allow) to { go(MiniMedScreen.Access) }).takeIf { steps.tryAllow },
     )

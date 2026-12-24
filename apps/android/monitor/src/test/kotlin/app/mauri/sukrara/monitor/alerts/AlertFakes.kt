@@ -166,6 +166,13 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
     val highCheck = FakeHighCheck()
     val treatments = MutableStateFlow<List<Treatment>>(emptyList())
     var published = AlertUiState()
+        set(value) {
+            field = value
+            publishes += value
+        }
+
+    /** Every [published], in order. */
+    val publishes = mutableListOf<AlertUiState>()
 
     /** The last plan the runtime saved for the time before the first unlock (lockedboot). */
     var lockedBoot: LockedBootPlan? = null

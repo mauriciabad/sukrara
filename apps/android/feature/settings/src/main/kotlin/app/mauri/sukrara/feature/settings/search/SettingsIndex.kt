@@ -11,10 +11,12 @@ import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.designsystem.rows.Category
 import app.mauri.sukrara.designsystem.rows.CategoryIcon
 import app.mauri.sukrara.designsystem.rows.nameRes
+import app.mauri.sukrara.designsystem.rows.onThisAndroid
 import app.mauri.sukrara.designsystem.rows.whyRes
 import app.mauri.sukrara.feature.settings.QuietKind
 import app.mauri.sukrara.feature.settings.R
 import app.mauri.sukrara.feature.settings.SettingsRoute
+import app.mauri.sukrara.feature.settings.SwipeTexts
 import app.mauri.sukrara.feature.settings.graph.MetricSlot
 import app.mauri.sukrara.feature.settings.graph.PartWords
 import app.mauri.sukrara.feature.settings.graph.formatName
@@ -804,7 +806,7 @@ object SettingsIndex {
 
             // Settings › Alert reliability: the checklist's items (the setup's), then its test
             val reliability = SettingsRoute.Reliability
-            for (r in AlertRequirement.entries.filter { it.inSetup }) {
+            for (r in AlertRequirement.entries.filter { it.inSetup && it.onThisAndroid }) {
                 add(SearchEntry(r.nameRes(), SearchTarget.Page(reliability), trail(reliability), summary = r.whyRes()))
             }
             rows(reliability, R.string.st_reliability_test_title, R.string.st_send_test to null)
@@ -838,7 +840,7 @@ object SettingsIndex {
                 alerts,
                 R.string.st_escalation_title,
                 R.string.st_escalation_on to R.string.st_escalation_on_summary,
-                R.string.st_escalation_min to R.string.st_escalation_footer,
+                R.string.st_escalation_min to SwipeTexts.escalation,
                 seen = Seen.Wearer,
             )
             rows(

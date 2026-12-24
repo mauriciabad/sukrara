@@ -15,6 +15,7 @@ import app.mauri.sukrara.pen.engine.Ledger
 import app.mauri.sukrara.pen.engine.PenEntry
 import app.mauri.sukrara.pen.engine.Question
 import kotlinx.coroutines.launch
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Where the pen notifications go (`AppGraph` wires the `:monitor` channels and Sukrara's info group). */
 class PenNotificationPorts(
@@ -42,7 +43,7 @@ class PenNotices(
     private fun base(channel: String) =
         Notification
             .Builder(ctx, channel)
-            .setSmallIcon(ctx.applicationInfo.icon)
+            .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
             .setOnlyAlertOnce(true)
             .setGroup(ports.group)
             .setContentIntent(openApp())
@@ -103,7 +104,7 @@ class PenNotices(
                 .setPublicVersion(
                     Notification
                         .Builder(ctx, ports.readsChannel)
-                        .setSmallIcon(ctx.applicationInfo.icon)
+                        .setSmallIcon(DsR.drawable.ds_ic_status_sukrara)
                         .setContentTitle(ctx.getString(R.string.pen_notif_public))
                         .setGroup(ports.group)
                         .build(),

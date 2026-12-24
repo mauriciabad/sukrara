@@ -15,6 +15,7 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -887,7 +888,8 @@ class SystemUiHook : XposedModule() {
                     i: Intent,
                 ) = safe("receive") {
                     // only the app itself (the permission is the app's signature permission; this is the second lock)
-                    if (sentFromPackage != ourPkg) return@safe log("state from ${sentFromPackage ?: "an unknown sender"}: ignored")
+                    val sender = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) sentFromPackage else null
+                    if (sender != ourPkg) return@safe log("state from ${sender ?: "an unknown sender"}: ignored")
                     onState(i)
                     if (i.getBooleanExtra(SystemUi.EXTRA_ASK, false)) {
                         hello(app)

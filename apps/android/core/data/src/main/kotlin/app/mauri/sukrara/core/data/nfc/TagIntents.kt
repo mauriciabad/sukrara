@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.nfc.NfcAdapter
+import android.os.Build
 import android.provider.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -21,11 +22,17 @@ object TagIntents {
 
     fun blocked(context: Context): Boolean =
         fakeBlocked.value ||
-            runCatching { NfcAdapter.getDefaultAdapter(context)?.isTagIntentAllowed == false }.getOrDefault(false)
+            (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+                    runCatching { NfcAdapter.getDefaultAdapter(context)?.isTagIntentAllowed == false }.getOrDefault(false)
+            )
 
     /** Android's tag-intent screen; Sukrara's App info when the phone has none. False when neither opens. */
     fun openAllow(context: Context): Boolean =
-        start(context, Intent(NfcAdapter.ACTION_CHANGE_TAG_INTENT_PREFERENCE)) ||
+        (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+                start(context, Intent(NfcAdapter.ACTION_CHANGE_TAG_INTENT_PREFERENCE))
+        ) ||
             start(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
 
     private fun start(

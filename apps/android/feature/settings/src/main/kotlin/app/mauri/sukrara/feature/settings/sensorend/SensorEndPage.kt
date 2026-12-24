@@ -48,6 +48,7 @@ import app.mauri.sukrara.feature.settings.SeeAlso
 import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.SettingsPreview
+import app.mauri.sukrara.feature.settings.SwipeTexts
 import app.mauri.sukrara.feature.settings.graph.PartRow
 import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.ClockText
@@ -331,7 +332,7 @@ fun SensorEndContent(
             )
         }
         calendar?.let { (state, port) -> SensorCalendarGroup(state, port) }
-        FooterText(stringResource(R.string.st_sensorend_footer))
+        FooterText(stringResource(SwipeTexts.sensorEnd))
         SeeAlso(
             listOf(
                 SeeAlsoLink(

@@ -1,6 +1,6 @@
 ---
 title: Sukrara para Android
-description: La glucosa de tu sensor y tu bomba de insulina en la barra de estado, los widgets, la pantalla de bloqueo y las notificaciones, con alarmas discretas, compartida con cifrado de extremo a extremo. O sigue a otra persona, con tus propias alarmas. Android 16+, gratis.
+description: La glucosa de tu sensor y tu bomba de insulina en la barra de estado, los widgets, la pantalla de bloqueo y las notificaciones, con alarmas discretas, compartida con cifrado de extremo a extremo. O sigue a otra persona, con tus propias alarmas. Android 13+, gratis.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
@@ -58,7 +58,9 @@ Las páginas que cambian cómo se ve tu glucosa la muestran arriba, con un ejemp
 
 ## Requisitos
 
-- Android 16 o posterior, de 64 bits.
+- Android 13 o posterior, de 64 bits. El chip de Live Update necesita Android 16; Health Connect y lo que usa root, Android 14.
+- Antes de Android 16, la barra de estado muestra tu glucosa en el icono de la notificación. Algunos móviles pueden
+  mostrar ahí el logo de Sukrara; la notificación y los widgets la siguen mostrando.
 - Para leer un sensor: NFC y Bluetooth. Iniciar un Libre 3 necesita una cuenta de LibreView.
 - Para leer una MiniMed 780G: una cuenta de CareLink e internet. Sin internet, su glucosa llega de MiniMed Mobile en el
   mismo móvil, con acceso a notificaciones para Sukrara.
@@ -74,6 +76,9 @@ Las páginas que cambian cómo se ve tu glucosa la muestran arriba, con un ejemp
 La versión de GitHub y la de Google Play son la misma app, firmada con la misma clave: cualquiera de las dos se instala
 encima de la otra y conserva tus datos. F-Droid y Obtainium instalan la versión de GitHub. **Ajustes › Acerca de**
 muestra cuál tienes.
+
+Una versión nueva llega antes a GitHub. Si Google Play dice que Sukrara no es para tu móvil (Android 13, 14 o 15), instala
+la versión de GitHub.
 
 Tu móvil, tu reloj y quienes te siguen leen la misma versión de lo que se envían. Si uno se queda atrás (a menudo el
 día después de una nueva versión, mientras una tienda se pone al día), el que miras dice qué app actualizar, con un

@@ -363,6 +363,27 @@ machine (CI's `linux-amd64`) pixel by pixel through the hash, elsewhere by the c
 - **A new golden module:** apply `sukrara.screenshots.goldens` and capture into `build/goldens/<name>.png` with the
   Record task type; both workflows pick it up (`recordGoldens` / `check` run in every module that has them).
 
+## Older Android versions
+
+Sukrara installs from Android 13 on (`Sdk.MIN` in `build-logic`, docs/FEATURES.md › *Older Android versions*). A call that is newer needs
+a second form: lint fails on it (`NewApi`). What lint doesn't see:
+- Java that is newer than the phone in a module without Android (`:core:model`, `:core:alerts`, `:core:protocol`), where a test runs on the
+  JDK's own (`LocalDate.ofInstant` is Android 14's; `tools/android/oldest-android.py`, in CI's `android` job);
+- behaviour that changed without a new call, as a swipe on an ongoing notification (14);
+- SQL that the phone's own SQLite is too old for (3.32 on Android 13: no `RETURNING`, for one; Robolectric brings its own).
+
+Android 16's minor versions: ask `PhoneVersion`. `Build.VERSION.SDK_INT_FULL` is itself a field of Android 16; D8 makes it safe in the
+built app, not in a unit test on 13.
+
+Tests of alerts, notifications, monitoring and MiniMed run on both ends: `@Config(sdk = [33, 36])`. A new one of those does too.
+
+**A receiver registered in code** (`registerReceiver`): with `RECEIVER_NOT_EXPORTED` it hears only the system's own process (uid 1000) and
+Sukrara. What another part of Android sends never comes, on 13 as on 16: the unlock (`ACTION_USER_PRESENT`, System UI), a notification
+channel turned off from its notification (sent in System UI's name), Bluetooth's bonds and links, NFC. Those need `RECEIVER_EXPORTED`, with
+nothing in the filter that another app may send (Android's `core/res/AndroidManifest.xml` lists the `protected-broadcast`s). Bluetooth on and
+off, the screen, Do Not Disturb, the ringer and app updates come from the system's process. Robolectric gives every receiver everything, so a
+test asks for the flag (`PhoneLockTest`).
+
 ## Strings (Android, English + Spain Spanish)
 
 Every user-visible text goes in the owning module's `src/main/res/values/strings.xml` and the same key in

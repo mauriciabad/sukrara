@@ -52,6 +52,8 @@ data class AlertRecord(
      * record says that they rang; they ring again until one is heard, answered or over, or no longer news.
      */
     val unheardSince: Map<String, Long> = emptyMap(),
+    /** How often a ring of an alert that is up has only vibrated (#372), by its firing's id. */
+    val vibrated: Map<String, Int> = emptyMap(),
     /** A follower's pump alarms up (SPEC §8): the same alarm never rings twice, a swiped one stays away. */
     val pump: PumpAlertsState? = null,
     /** The unexplained-high checklist (SPEC §9): asked in this high, up, swiped, and its recent readings. */

@@ -52,6 +52,7 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.notification.GlucoseNotificationRows
 import app.mauri.sukrara.designsystem.openPage
+import app.mauri.sukrara.designsystem.platform.PhoneVersion
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.designsystem.rows.Greyed
@@ -270,7 +271,7 @@ class NotificationPageActions(
 
 /** Whether Android lets Sukrara post Live Updates now (the person can turn them off per app; re-read on resume). */
 fun Context.liveUpdatesAllowed(): Boolean =
-    Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1 &&
+    PhoneVersion.hasLiveUpdates &&
         runCatching { getSystemService(NotificationManager::class.java).canPostPromotedNotifications() }.getOrDefault(false)
 
 /**
@@ -292,6 +293,7 @@ fun Context.androidNotification() =
 
 /** Android's per-app Live Updates switch. */
 fun Context.openLiveUpdateSettings() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
     val intent =
         Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)

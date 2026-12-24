@@ -11,7 +11,6 @@ import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.sensor.pairing.Pairing
 import java.security.SecureRandom
-import java.util.HexFormat
 
 /**
  * The new-sensor flow's one way in ([NavTargets.SENSOR_SETUP_ACTIVITY]): Sukrara's notifications, widgets and the
@@ -46,7 +45,7 @@ object SensorSetupGate {
     private const val EXTRA_TOKEN = "app.mauri.sukrara.extra.SENSOR_SETUP_TOKEN"
     private const val TOKEN_BYTES = 16
 
-    private val token: String = HexFormat.of().formatHex(ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes))
+    private val token: String = ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes).toHexString()
 
     /** [launch] asking for the new-sensor flow, with this process's token. */
     fun sign(

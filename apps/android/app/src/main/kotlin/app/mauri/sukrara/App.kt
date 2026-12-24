@@ -76,6 +76,7 @@ class App :
     /** Before anything else of the process, the providers included: what stops it is recorded, what can go on does. */
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
+        EdgeToEdge.follow(this)
         // the help pages' own process: its crashes aren't Sukrara's, and nothing of Sukrara runs there
         if (HelpProcess.here) return
         val screens = OpenScreens(this)
