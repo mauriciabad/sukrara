@@ -14,7 +14,7 @@
     <Content Include="$(MSBuildThisFileDirectory)tests/xunit.runner.json" Link="xunit.runner.json"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- work that waits for a decision: kept, not built (README.md, "Paused") -->
+  <!-- work that waits for a decision: kept, not built (README.md, "The logic") -->
   <ItemGroup>
     <Compile Remove="_paused/**" />
     <Page Remove="_paused/**" />

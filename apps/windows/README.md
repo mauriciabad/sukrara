@@ -24,14 +24,15 @@ timeline. What is still missing: [`PARITY.md`](PARITY.md).
 | `src/Sukrara.Restart` | `Sukrara.Restart.exe`: opens the app again after a crash | `SukraraRestart` |
 | `tests/Sukrara.Testing` | the contracts locator, fixtures and fakes | `SukraraTesting` |
 
-## Paused
+## The logic
 
-Where the readings come from (the online sources, the wearer's link), what keeps them (the stores) and what runs them
-wait for one decision for every app: whether that logic is written here in C#, as the rest, or is Android's Kotlin core
-behind these windows (2026-12-24). So:
+Where the readings come from, what keeps them, whom this PC follows and when something rings: **Android's Kotlin, in a small Java
+process that this app starts and guards** (decided 2026-12-24; [docs/67](../../docs/67-windows-logic.md) is what crosses between the
+two). It isn't connected yet. So:
 
-- The windows, the tray and the notifications know the logic only as `AppModel` (`src/Sukrara.App`): plain values and
-  tasks, nothing that couldn't come from another process. A debug build puts made-up data behind it, a release build says
-  that this version can't read glucose yet.
-- What was already written stays, with its tests. A file that isn't whole is in its project's `_paused/` folder: kept,
-  not built (`Directory.Build.targets`).
+- The windows, the tray and the notifications know the logic only as `AppModel` (`src/Sukrara.App`): plain values and tasks. A
+  debug build puts made-up data behind it (`FixtureModel`), a release build says that this version can't read glucose yet.
+- The C# logic already written (`Sukrara.Alerts`' engine, the sources' rules in `Sukrara.Core`, `Sukrara.Share`) stays, with its tests, as
+  the way back, until the Kotlin has the rules for a PC that sleeps, a night on a real PC has passed, and the card is settled.
+  **No more of it is ported.**
+- A file that isn't whole is in its project's `_paused/` folder: kept, not built (`Directory.Build.targets`).
