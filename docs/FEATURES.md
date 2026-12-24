@@ -767,7 +767,9 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
   test alert* says what would hold one back: notifications off, Do not disturb, the PC's or Sukrara's volume, no speakers.
 - **Sukrara may have stopped** (`LastWord`, Windows only): one notification always waits in Windows for 2 minutes after *No data* would
   ring, moved on by every reading. If Sukrara dies, hangs or can't start, nobody moves it, and Windows shows it by itself with an
-  alarm's sound and *Open Sukrara*. Taken away on *Quit*, before the PC sleeps, and while *No data* is off or nothing is read. Windows drops
+  alarm's sound, once, or until it is answered where *No data* rings like an alarm, and *Open Sukrara*. Taken away on *Quit*, before the
+  PC sleeps, and while *No data* is off or nothing is read. On from the start, with no switch of its own: the owner's decision
+  (2026-12-24), for a Sukrara that died is silent otherwise and looks as if all were well. Windows drops
   such a notice of an app that has never shown one (tried on Windows 11 26300), so every start shows one that nobody sees.
 - **A PC that sleeps or is off alerts nobody**: said in the setup and in Settings › Alerts. On waking, what was due rings at once,
   except *No data*, which first asks the source ([SPEC](../contracts/alerts/SPEC.md) §1).
