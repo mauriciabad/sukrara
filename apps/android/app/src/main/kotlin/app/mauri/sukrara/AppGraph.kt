@@ -1069,6 +1069,7 @@ class AppGraph(
             // Settings › Metrics' coverage (a metric hidden for want of readings says why)
             stored = { from -> data.readings.window(from) },
             systemAccess = monitor.root.access,
+            car = { car.port },
             distribution = Store.distribution,
             updates = { updates },
             pensAvailable = { pens.available() },
@@ -1961,6 +1962,7 @@ class AppGraph(
                 widgets.presence.placed.value
             },
             widgetPinnable = { widgets.presence.canPin() },
+            car = { car.port.state },
             treatmentLog = { treatments.log },
             sharing = { shareOwner.ownerEngine.state },
             nearbyFollowers = { shareOwner.ownerEngine.nearbyLinks.map { links -> links.mapTo(HashSet()) { it.follower } } },
