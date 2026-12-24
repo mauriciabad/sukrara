@@ -52,6 +52,12 @@ interface ScenarioDevice {
 
     /** The person swiped the alert of [kind] away on the phone (#195): it stays away until the next ring. */
     fun swiped(kind: AlertKind) {}
+
+    /**
+     * Whether the ring of the firing [id] was posted like an alarm (#385); null = the driver works it out from the settings (the
+     * bare machine posts nothing).
+     */
+    fun alarm(id: String): Boolean? = null
 }
 
 /** The machine alone; a restart goes through the saved state's JSON like the runtime's store. */
@@ -630,7 +636,7 @@ object AlertScenarios {
             when {
                 !sc.sound -> ""
                 e.quiet -> " (silent)"
-                s.at(wall(), zone).ring(e.firing.kind) == AlertRing.ALARM -> " (alarm)"
+                wearer.alarm(e.firing.id) ?: (s.at(wall(), zone).ring(e.firing.kind) == AlertRing.ALARM) -> " (alarm)"
                 else -> ""
             }
 

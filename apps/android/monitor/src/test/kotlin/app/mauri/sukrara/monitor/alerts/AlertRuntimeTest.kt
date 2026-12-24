@@ -86,6 +86,12 @@ class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.
         // the runtime's own account of what its watches say (#248), as the watches get it
         override fun wrist(): Set<String> = rig.published.wristKinds
 
+        // as the notifier was asked to post it, by the rules of now and her Alert sources
+        override fun alarm(id: String): Boolean =
+            rig.presenter.posts
+                .last { it.id == id && !it.silent }
+                .alarm
+
         override fun lock(locked: Boolean) =
             runBlocking {
                 rig.locked = locked
