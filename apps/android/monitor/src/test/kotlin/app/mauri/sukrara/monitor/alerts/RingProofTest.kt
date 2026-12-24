@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
 
 /** A phone for [RingProof]: what the person chose, what Android would say, and every sound of Sukrara's own player. */
 class FakeRingPhone : RingPhone {
@@ -48,7 +49,9 @@ class FakeRingPhone : RingPhone {
 
     override fun playing(usage: Int) = sounds
 
-    override fun silencer() = silencer
+    override fun inCall() = silencer == Silencer.CALL
+
+    override fun silencer() = silencer.takeIf { it != Silencer.CALL }
 
     override fun play(
         ring: RingFacts,
@@ -329,6 +332,40 @@ class RingProofTest {
                 proof.expect(low)
                 assertTrue(proof.asked(AlertKind.LOW))
                 assertEquals(By.ANDROID, proof.prove(listOf(low)).single().by)
+            }
+        }
+
+    /** #367's own case: Android hangs, and so do the questions why it was silent. */
+    @Test fun `a question that hangs keeps neither the player nor a call's quiet from the ring`() =
+        runTest {
+            val hang = CountDownLatch(1)
+            try {
+                var carHangs = true
+                val stuck =
+                    object : RingPhone by phone {
+                        override fun inCall(): Boolean {
+                            if (!carHangs) hang.await()
+                            return phone.inCall()
+                        }
+
+                        override fun silencer(): Silencer? {
+                            hang.await()
+                            return Silencer.CAR
+                        }
+                    }
+                val limit = { TimedCalls(50) }
+                val proof = RingProof(stuck, clock = { currentTime }, calls = TimedCalls(5_000), questions = limit(), others = limit())
+                val hung = low.copy(posted = false, late = true)
+                assertEquals(By.SUKRARA, proof.prove(listOf(hung)).single().by)
+                assertEquals(listOf(own()), phone.played)
+                phone.silencer = Silencer.CALL
+                assertEquals(By.SUKRARA, proof.prove(listOf(hung)).single().by)
+                assertEquals("Android Auto is still stuck, the call is known", own(inCall = true), phone.played.last())
+                carHangs = false
+                assertEquals("nothing answers any more", By.SUKRARA, proof.prove(listOf(hung)).single().by)
+                assertEquals(3, phone.played.size)
+            } finally {
+                hang.countDown()
             }
         }
 

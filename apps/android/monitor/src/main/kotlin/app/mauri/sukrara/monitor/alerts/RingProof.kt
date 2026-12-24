@@ -88,6 +88,10 @@ interface RingPhone {
     /** How many sounds of [usage] play on the phone now, whoever plays them. */
     fun playing(usage: Int): Int
 
+    /** Whether somebody is on the phone, or it rings with a call. Apart from [silencer], whose answer may come from a stuck app. */
+    fun inCall(): Boolean
+
+    /** Why else Android may play nothing: a car, or [Silencer.UNLOCKED]. */
     fun silencer(): Silencer?
 
     /** Sounds and vibrates like [ring], with [sound] and [vibrate]; false when it couldn't. [heard]: it played to its end. */
@@ -99,7 +103,7 @@ interface RingPhone {
         heard: () -> Unit,
     ): Boolean
 
-    /** Android lets this app be heard now. */
+    /** Android lets this app be heard now. Asks nobody, so it never hangs. */
     fun audible(): Boolean
 
     fun stop()
@@ -126,8 +130,12 @@ class RingProof(
     private val phone: RingPhone,
     /** A clock in ms that never jumps. */
     private val clock: () -> Long,
-    /** The phone's own calls that could hang: never the ones of the notifications, which may hang already. */
+    /** The player's calls that could hang: never the ones of the notifications, which may hang already. */
     private val calls: AndroidCalls = AndroidCalls.Direct,
+    /** The questions to Android: one that isn't answered is done without, and never costs the player its turn. */
+    private val questions: AndroidCalls = AndroidCalls.Direct,
+    /** The same for [RingPhone.silencer], which asks another app: one that is stuck for minutes doesn't hide a call. */
+    private val others: AndroidCalls = AndroidCalls.Direct,
 ) {
     private class Expected(
         val facts: RingFacts,
@@ -271,7 +279,7 @@ class RingProof(
         // a normal ring ends here, and nothing else is asked. One that wasn't posted in time is never Android's: its sound is cut off
         val watched = facts.sounds && seen != null && ring.due.posted
         if (watched && sounded(seen, from + SOON_MS)) return byAndroid(facts)
-        val why = calls.runOr(null) { phone.silencer() }
+        val why = if (questions.runOr(false) { phone.inCall() }) Silencer.CALL else others.runOr(null) { phone.silencer() }
         if (watched && sounded(seen, from + patience(facts, why))) return byAndroid(facts)
         if (seen != null && synchronized(this) { stoppedAt[ring.due.slot]?.let { it > seen.at } == true }) return ANSWERED
         if (seen != null && sharesTheLast(seen)) return SHARED
@@ -294,7 +302,7 @@ class RingProof(
         }
         val cause = if (ring.due.posted) "Android played nothing" else "Android didn't show it"
         val said = cause + why?.let { ", the phone is ${it.words}" }.orEmpty() + " (${facts.phone})"
-        if (played && calls.runOr(true) { phone.audible() }) {
+        if (played && phone.audible()) {
             heard(facts)
             return Rang(Rang.By.SUKRARA, "rang with Sukrara's own player: $said")
         }
@@ -360,7 +368,7 @@ class RingProof(
             }
         if (byAsking) return false
         val usage = seen.facts.usage ?: return false
-        val now = calls.runOr(seen.playing) { phone.playing(usage) }
+        val now = questions.runOr(seen.playing) { phone.playing(usage) }
         if (now > seen.playing) return true
         seen.playing = now
         return false

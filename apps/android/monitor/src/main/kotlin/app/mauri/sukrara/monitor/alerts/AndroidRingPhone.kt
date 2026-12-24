@@ -99,7 +99,6 @@ class AndroidRingPhone(
 
     override fun silencer(): Silencer? =
         when {
-            inCall() -> Silencer.CALL
             inCar() -> Silencer.CAR
             NotificationCooldown.userPresent(ctx) && runCatching(onlyVibratesUnlocked).getOrDefault(false) -> Silencer.UNLOCKED
             else -> null
@@ -109,7 +108,7 @@ class AndroidRingPhone(
      * A phone call, or an internet call that somebody is on. An app that left the phone in that mode without a call (some do)
      * makes Android quiet too, and an alert must not be quiet for it.
      */
-    private fun inCall(): Boolean =
+    override fun inCall(): Boolean =
         when (audio.mode) {
             AudioManager.MODE_NORMAL -> false
             AudioManager.MODE_IN_COMMUNICATION -> talking()

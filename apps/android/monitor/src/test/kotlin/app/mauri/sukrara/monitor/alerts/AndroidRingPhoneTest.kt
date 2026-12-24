@@ -167,12 +167,13 @@ class AndroidRingPhoneTest {
         assertEquals(UnlockedSound.Unchecked, UnlockedSound.of("app"))
     }
 
-    @Test fun `in a call it is a call, whatever else`() {
+    @Test fun `a call is a call, not an app that left the phone in that mode`() {
         audio.mode = AudioManager.MODE_IN_CALL
-        assertEquals(Silencer.CALL, phone.silencer())
+        assertTrue(phone.inCall())
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
-        assertEquals("an app left it so, nobody talks", null, phone.silencer())
+        assertFalse("nobody talks", phone.inCall())
         audio.mode = AudioManager.MODE_NORMAL
-        assertEquals(null, phone.silencer())
+        assertFalse(phone.inCall())
+        assertEquals("no car, and Sukrara's own answer isn't given", null, phone.silencer())
     }
 }

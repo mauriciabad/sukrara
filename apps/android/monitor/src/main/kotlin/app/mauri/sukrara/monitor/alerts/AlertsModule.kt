@@ -184,6 +184,8 @@ class AlertsModule(
             ),
             clock = android.os.SystemClock::elapsedRealtime,
             calls = TimedCalls(OWN_RING_MS),
+            questions = TimedCalls(QUESTION_MS),
+            others = TimedCalls(QUESTION_MS),
         )
 
     val notifier =
@@ -437,6 +439,9 @@ class AlertsModule(
         private const val POST_MS = 3_000L
         private const val ALARM_MS = 1_000L
         private const val OWN_RING_MS = 2_000L
+
+        /** How long why Android was silent may take to answer (ms): Android waits up to 20 s for an Android Auto that is stuck. */
+        private const val QUESTION_MS = 500L
 
         /** After a check that was cut off, the next one (s). */
         private const val AGAIN_S = 60L
