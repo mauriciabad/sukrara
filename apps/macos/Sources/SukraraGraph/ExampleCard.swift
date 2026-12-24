@@ -189,7 +189,9 @@ public enum ExampleCard {
     private static func style(
         _ p: Picture, surface: CardSurface, config: GraphConfig, data: CardData, unit: GlucoseUnit, words: CardWords
     ) -> CardStyle {
-        var st = surface.style(config, sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
+        var st = surface.style(
+            config, sensor: data.sensor, pause: data.pause, sameNumber: data.sameNumber,
+            pump: data.pump, words: words)
         st.unit = unit
         func one(_ rings: [RingSpec]) {
             st.graph = nil

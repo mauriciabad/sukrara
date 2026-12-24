@@ -40,8 +40,15 @@ public struct WearerStatus: Codable, Sendable, Equatable {
         "monitoringStopped", "clockBehind", "appMissing", "appUnreachable", "appRefused", "noNewReadings", "offline",
         "unreachable", "signedOut", "rateLimited", "actionNeeded", "notShared", "stopped", "maintenance",
         "notificationAccess", "pumpOutOfRange", "pumpAppQuiet", "pumpAppChanged",
-        "dexcomAccess", "dexcomMissing", "dexcomQuiet", "dexcomChanged",
+        "dexcomAccess", "dexcomMissing", "dexcomQuiet", "dexcomChanged", sameNumber, oldNumber, unsureNumber,
     ])
+
+    /// The Dexcom app keeps showing the last reading's number, and it can be a steady one (`SameNumberBelief`).
+    public static let sameNumber = "dexcomSame"
+    /// The same, and it can't be a steady one: LOW, HIGH, a slanted arrow.
+    public static let oldNumber = "dexcomOld"
+    /// It still shows a possible low of unknown age, which came as an alert event.
+    public static let unsureNumber = "dexcomUnsure"
 
     /// The sources a wearer shares from (status.json `sources`).
     public static let sources = [
@@ -231,6 +238,18 @@ public struct StatusWords: Sendable {
             en
                 ? "Sukrara can't read the Dexcom app since its update."
                 : "Sukrara no puede leer la app Dexcom desde su actualización."
+        case WearerStatus.sameNumber:
+            en
+                ? "The Dexcom app on their phone keeps showing the same number: steady, or the sensor is out of range."
+                : "La app Dexcom de su móvil sigue mostrando el mismo número: está estable o el sensor está fuera de alcance."
+        case WearerStatus.oldNumber:
+            en
+                ? "The Dexcom app on their phone keeps showing the same number: it can be old."
+                : "La app Dexcom de su móvil sigue mostrando el mismo número: puede ser antiguo."
+        case WearerStatus.unsureNumber:
+            en
+                ? "The Dexcom app on their phone shows a number of unknown age."
+                : "La app Dexcom de su móvil muestra un número de antigüedad desconocida."
         default: nil
         }
     }

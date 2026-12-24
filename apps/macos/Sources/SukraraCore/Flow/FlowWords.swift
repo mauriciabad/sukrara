@@ -4,8 +4,9 @@
 
 /// The words of the map (contracts/sources/flow.json `words`; Android's `FlowWord`). `%1$s` there = `FlowName.arg`.
 public enum FlowWord: String, CaseIterable, Sendable {
-    case sensor, pump, juggluco, dexcomApp, libreApp, miniMed, omnipod5, aaps, easyPatch, itsApp, itsAccount, careLink,
-        libreLinkUp, dexcomShare, nightscout, easyView, libreView, tidepool, sukrara, thisPhone, thisMac, yourPhone,
+    case sensor, pump, juggluco, dexcomApp, libreApp, miniMed, omnipod5, aaps, easyPatch, itsApp, appHere, itsAccount,
+        careLink, libreLinkUp, dexcomShare, nightscout, easyView, libreView, tidepool, sukrara, thisPhone, thisMac,
+        yourPhone,
         otherPhone,
         theirPhone, namedSukrara, given, yourPumpName, libreOptional, libre2Optional, libreOnly, libre2Only, setUp,
         yourSensor, namedSensor, theSensor, yourPump, namedPump, thePump, anApp, theDexcomApp, theOmnipod5App

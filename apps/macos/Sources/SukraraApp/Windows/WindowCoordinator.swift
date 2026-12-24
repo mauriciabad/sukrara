@@ -60,6 +60,7 @@ final class WindowCoordinator {
         settings.sourceNow = { [weak model] in model?.sourceNow ?? SourceNow() }
         settings.answerPump = { [weak model] asked, same in model?.answerPump(asked, same: same) }
         settings.followsSomeoneElse = { [weak model] in model?.followsSomeoneElse ?? false }
+        settings.wearerSource = { [weak model] in model?.wearerStatus?.src }
         settings.pumpParams = { [weak model] in model?.pumpParams ?? PumpParams() }
         settings.pumpArrows = { [weak model] in model?.pumpArrows ?? false }
         settings.arrowArrives = { [weak model] in

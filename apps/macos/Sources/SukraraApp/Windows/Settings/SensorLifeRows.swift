@@ -20,6 +20,8 @@ public final class SensorLifeModel {
     @ObservationIgnored var latest: () -> TimeInterval? = { nil }
     /// When its source started (`AppModel.sourceStart`): no reading yet doesn't mean that it ended.
     @ObservationIgnored var sourceStart: () -> TimeInterval? = { nil }
+    /// Until when the wearer's Dexcom app still shows the last number (`AppModel.cardSensor`): it hasn't ended for sure either.
+    @ObservationIgnored var shownUntil: () -> TimeInterval? = { nil }
     @ObservationIgnored var now: () -> Date = { Date() }
     /// The start picker shows, with the start being picked.
     var picking = false
@@ -67,6 +69,7 @@ public final class SensorLifeModel {
             return L10n.t("\(day) · \(ago) ago, still gives readings")
         }
         info.sourceStart = sourceStart()
+        info.shownUntil = shownUntil()
         return info.pastEnd(latest: latest(), now: t) == nil ? "\(day) · \(L10n.t("Ended"))" : day
     }
 

@@ -217,6 +217,8 @@ func applySetting(_ s: inout AlertSettings, _ kv: String) throws {
         if k == "night.from" { s.night.from = m } else { s.night.to = m }
     // SPEC §9: the unexplained-high checklist (Settings, or the notification's Turn Off)
     case "highcheck": s.highCheck = v == "on"
+    // SPEC §1 "The same number"
+    case "same.wait": s.waitForSameNumber = v == "on"
     // SPEC §10: *Sensor ended* on a follower's phone and on every Mac
     case "sensor.ended": s.sensorEnded = v == "on"
     // SPEC §2 "Alert sources": where her alarms ring, joined by `+` (`none` = not answered)
@@ -278,7 +280,9 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         trend = v
         return true
     }
-    for kv in sc.settings where try !setTrend(kv) { try applySetting(&s, kv) }
+    // `follower.<key>=<value>`: the follower's own setting where it differs from the wearer's
+    let followerSets = sc.settings.filter { $0.hasPrefix("follower.") && !$0.hasPrefix("follower.escalate=") }
+    for kv in sc.settings where try !followerSets.contains(kv) && !setTrend(kv) { try applySetting(&s, kv) }
     // the scenario's time (the monotonic clock); the wearer's own clock is `clock`, moved by `clock back|forward`
     var clock = Date(timeIntervalSince1970: TimeInterval(t0))
     var real = clock
@@ -290,7 +294,16 @@ func runScenario(_ sc: Scenario) throws -> [String] {
 
     /// The scenarios' own words for a firing ("Low glucose · eat more", "No glucose data"), as Android's driver writes
     /// them: the timelines name alerts in words of their own, apart from the notification's copy (copy.json).
-    func label(_ f: AlertFiring) -> String {
+    func label(_ f: AlertFiring, escalated: Bool = false) -> String {
+        let said = words(f) + (escalated ? " · no response" : "")
+        return switch f.doubt {
+        case .sameNumber: "Same number"
+        case .ageUnknown: said + " · age unknown"
+        case .stillShown: said + " · old number"
+        case nil: said
+        }
+    }
+    func words(_ f: AlertFiring) -> String {
         let base =
             f.kind.group == .level ? "\(f.kind.title) glucose" : (f.kind == .noData ? "No glucose data" : f.kind.title)
         guard f.treated > 0, f.kind.group == .level else { return base }
@@ -349,19 +362,28 @@ func runScenario(_ sc: Scenario) throws -> [String] {
     }
     // the wearer's run for the followers, with its escalation of an unanswered very low (#39)
     var watch = EscalationWatch()
+    /// The time of the number an alert says it can't date, or still shows (what `AlertController` gives the mirror).
+    func doubtedAt(_ f: AlertFiring) -> Date? { f.doubt == nil ? nil : f.reading?.at }
     func publishedEvents(_ events: [EscalationWatch.Event]) {
         for e in events {
+            // no data is always the follower's own (SPEC §3), so the app drops the wearer's; here it isn't run (SPEC §7)
+            let kind =
+                switch e {
+                case .fire(let f, _), .show(let f), .clear(let f): f.kind
+                case .answered(let k, _): k
+                }
+            if kind == .noData { continue }
             switch e {
             case .fire(let f, let esc):
                 published[f.id] = f
                 let escalated = esc != nil && s.escalation.follow
-                if follower.fire(f.kind, id: f.id, at: f.at, escalated: escalated) {
+                if follower.fire(f.kind, id: f.id, at: f.at, escalated: escalated, doubtedAt: doubtedAt(f)) {
                     followerWrist.rang(f.kind)
-                    record("follower \(label(f))" + (escalated ? " · no response" : ""))
+                    record("follower " + label(f, escalated: escalated))
                 }
             case .show(let f):
                 published[f.id] = f
-                if follower.show(f.kind, id: f.id, at: f.at) {
+                if follower.show(f.kind, id: f.id, at: f.at, doubtedAt: doubtedAt(f)) {
                     followerWrist.shown(f.kind)
                     shown(f, "follower ")
                 }
@@ -383,8 +405,14 @@ func runScenario(_ sc: Scenario) throws -> [String] {
     // mirror: the wearer's shared engine (no notification actions: what it publishes), feeding `follower`
     var shared = AlertEngine(context: AlertContext(settings: s, timeZone: utc))
     var mono: TimeInterval { real.timeIntervalSince1970 }
-    // `mirror own`: a follower with its own rules, on what the wearer's phone shares as it is; no `alert` event
-    var ownRules = AlertEngine(context: AlertContext(settings: s, timeZone: utc))
+    // `mirror own`: a follower with its own rules, on what the wearer's phone shares as it is; of its `alert` events only a
+    // number of unknown age (§1, the event `held`)
+    func ownSettings() throws -> AlertSettings {
+        var f = s
+        for kv in followerSets { try applySetting(&f, String(kv.dropFirst("follower.".count))) }
+        return f
+    }
+    var ownRules = AlertEngine(context: AlertContext(settings: try ownSettings(), timeZone: utc))
     func followerOwn(_ input: AlertInput) {
         guard sc.own else { return }
         for e in ownRules.handle(input, at: real, monotonic: mono) {
@@ -425,7 +453,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         guard sc.mirror else { return }
         if sc.own {
             switch input {
-            case .sensor, .treatments, .settings: followerOwn(input)
+            case .sensor, .treatments: followerOwn(input)
             default: break
             }
             return
@@ -492,6 +520,12 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         case .clear: record("follower clear sensor_ended")
         case nil: break
         }
+    }
+    /// As the app: after every input, and before a word of the source changes what is known.
+    func noteSensor(_ t: Int) {
+        let phase = sensorNow?.phase(latest: newestRead, now: Int64(t))
+        wearer.sensorIs(phase)
+        ownRules.sensorIs(phase)
     }
     func pumpHeadline(_ k: PumpAlertKind) -> String {
         switch k {
@@ -615,6 +649,32 @@ func runScenario(_ sc: Scenario) throws -> [String] {
                     sensorOn = w[1] == "on"
                     if sensorOn { nextReading = t }
                 }
+            // `same number <min>|off`: the source still shows the last number, believed for that long (SPEC §1); `still
+            // shown`: the same, and it can't be a steady glucose; `held still`: the newest one of unknown age. A follower with
+            // its own rules hears it from the wearer's status
+            case "same", "still",
+                "held" where w.count > 1 && w[1] == "still":
+                let which: [String: (String, ShownNumber)] = [
+                    "same": ("number", .steady), "still": ("shown", .old), "held": ("still", .held),
+                ]
+                guard w.count > 2, let (word, shown) = which[w[0]], w[1] == word else {
+                    throw ScenarioError.bad("unknown event: \(ev)")
+                }
+                if sc.ended { noteSensor(t) }
+                let length = w[2] == "off" ? nil : try minutes(w, 2).map { TimeInterval($0 * 60) }
+                both(.sameNumber(until: length.map { clock.addingTimeInterval($0) }, shown: shown))
+                followerOwn(.sameNumber(until: length.map { real.addingTimeInterval($0) }, shown: shown))
+            // `held <mg/dL> [age <min>]`: the source shows this number, posted then, of unknown age (SPEC §1)
+            case "held":
+                guard w.count > 1, let v = Double(w[1]), w.count == 2 || w[2] == "age" else {
+                    throw ScenarioError.bad("unknown event: \(ev)")
+                }
+                let posted = clock.addingTimeInterval(-TimeInterval((after("age").flatMap(Int.init) ?? 0) * 60))
+                // the phone tells followers with their own rules of every possible low, whatever its own rules say (SPEC §4)
+                if sc.own, v < 120, clock.timeIntervalSince(posted) <= AlertEngine.freshness {
+                    followerOwn(.held(GlucoseSample(at: posted.addingTimeInterval(-offset), mgdl: v)))
+                }
+                both(.held(GlucoseSample(at: posted, mgdl: v)))
             case "source":
                 guard w.count > 1, w[1] == "started" else { throw ScenarioError.bad("unknown event: \(ev)") }
                 both(.source(since: clock))
@@ -773,6 +833,7 @@ func runScenario(_ sc: Scenario) throws -> [String] {
             case "set" where w.count > 1 && w[1] == "unknown": pumpSet = PumpSetNow(start: nil)
             case "set":
                 for kv in w.dropFirst() where try !setTrend(kv) { try applySetting(&s, kv) }
+                followerOwn(.settings(try ownSettings()))
                 both(.settings(s))
                 pumpEvaluate(t)
             case "restart":
@@ -835,7 +896,11 @@ func runScenario(_ sc: Scenario) throws -> [String] {
         }
         followerExpire()
         highEvaluate()
+        // until when the device's own rules know that the app still shows the number (SPEC §10)
+        let shows = sc.own ? ownRules.shownUntil(at: real) : wearer.shownUntil(at: clock)?.addingTimeInterval(-offset)
+        sensorNow?.shownUntil = shows.map { Int64($0.timeIntervalSince1970) }
         if sc.ended {
+            noteSensor(t)
             endedSaw(
                 sensorEnded.evaluate(
                     sensorNow, latest: newestRead, on: s.on && s.sensorEnded, muteAllUntil: pumpMuteAll, now: Int64(t),

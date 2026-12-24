@@ -185,6 +185,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         windows.settings.sensorLife.sensor = { [weak model] in model?.sourceSensor }
         windows.settings.sensorLife.latest = { [weak model] in model?.readings.last?.t.timeIntervalSince1970 }
         windows.settings.sensorLife.sourceStart = { [weak model] in model?.sourceStart }
+        windows.settings.sensorLife.shownUntil = { [weak model] in model?.cardSensor?.shownUntil }
         model.onSnapshot = { [weak self, weak windows] snapshot in
             windows?.apply(snapshot)
             self?.wearerChanged(WindowCoordinator.wearerSettings(snapshot))

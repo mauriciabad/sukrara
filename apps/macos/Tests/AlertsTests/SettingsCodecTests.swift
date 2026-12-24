@@ -160,7 +160,7 @@ import Testing
                 "v", "on", "alerts", "muteAfterInsulin", "muteFallingHigh", "muteRisingLow", "muteAfterCarbs", "sounds",
                 "notificationActions", "persistence", "night", "escalation", "pump", "sensorEnded", "source",
                 "rings", "ringsPump",
-                "highCheck",
+                "highCheck", "waitForSameNumber",
             ])
         let alerts = try #require(out["alerts"] as? [String: [String: Any]])
         #expect(Set(alerts.keys) == Set(AlertKind.allCases.map(\.rawValue)))
@@ -177,6 +177,7 @@ import Testing
         s.sounds.kinds = ["high": "kart"]
         s.source = .own
         s.notificationActions.relaxMin = 45
+        s.waitForSameNumber = false
         #expect(AlertSettings.decode(s.encoded()) == s)
     }
 

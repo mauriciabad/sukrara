@@ -295,9 +295,10 @@ extension Notice where Actions == EmptyView {
 
 extension Notice {
     init(
-        _ title: String, text: String? = nil, tone: Tone = .warning, @ViewBuilder actions: @escaping () -> Actions
+        _ title: String, text: String? = nil, tone: Tone = .warning, boxed: Bool = false,
+        @ViewBuilder actions: @escaping () -> Actions
     ) {
-        self.init(title: title, text: text, tone: tone, actions: actions)
+        self.init(title: title, text: text, tone: tone, boxed: boxed, actions: actions)
     }
 }
 

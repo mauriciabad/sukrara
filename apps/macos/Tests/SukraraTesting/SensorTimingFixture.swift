@@ -24,6 +24,8 @@ public struct SensorTimingFixture {
         public var said: TimeInterval?
         /// When the source started, nil = long ago.
         public var sourceStart: TimeInterval?
+        /// Until when the Dexcom app is believed to show the last number, nil = it doesn't.
+        public var shown: TimeInterval?
         public var phase: String
     }
 
@@ -59,7 +61,8 @@ public struct SensorTimingFixture {
             return PhaseCase(
                 name: name, start: now + start, warmupEnd: now + warmupEnd, end: now + end,
                 latest: (c["latest"] as? Double).map { now + $0 }, said: (c["said"] as? Double).map { now + $0 },
-                sourceStart: (c["sourceStart"] as? Double).map { now + $0 }, phase: phase)
+                sourceStart: (c["sourceStart"] as? Double).map { now + $0 },
+                shown: (c["shown"] as? Double).map { now + $0 }, phase: phase)
         }
         return SensorTimingFixture(
             warmupGrace: grace, stoppedAfter: stopped, defaultWarmup: warmup * 60, defaultWear: wear * 60, cases: cases,

@@ -216,14 +216,20 @@ public struct AlertPayload: Equatable, Sendable {
     public var shows = false
     /// #39 (`fire` of very low): nobody answered it on the wearer's phone for `esc` minutes; nil = not escalated.
     public var esc: Int?
+    /// `sgv` is a number of unknown age, `t` the time of the post that showed it first (alerts SPEC §1): no reading.
+    public var held = false
+    /// State `held`: such a number the wearer's rules made no alert of, for followers with their own rules.
+    public var alone = false
+    /// The low is over 15 min old and the source still shows it, since `t` (alerts SPEC §1 "A low that lasts").
+    public var still = false
 
     public static func decode(_ json: String) throws(PayloadError) -> AlertPayload {
         let o = try JSONObject(json: json)
         try o.requireVersion(Wire.version)
         guard o.string("type") == "alert" else { throw PayloadError("type must be alert") }
         guard let kind = o.string("k"), kinds.contains(kind) else { throw PayloadError("unknown alert kind") }
-        guard let state = o.string("state"), ["fire", "show", "clear", "answered"].contains(state) else {
-            throw PayloadError("state must be fire|show|clear|answered")
+        guard let state = o.string("state"), ["fire", "show", "clear", "answered", "held"].contains(state) else {
+            throw PayloadError("state must be fire|show|clear|answered|held")
         }
         guard let id = o.string("id"), !id.isEmpty else { throw PayloadError("missing id") }
         var p = AlertPayload(
@@ -233,6 +239,9 @@ public struct AlertPayload: Equatable, Sendable {
         p.answered = state == "answered"
         p.shows = state == "show"
         p.esc = state == "fire" ? try o.optionalInt("esc") : nil
+        p.held = o.raw["held"] as? Bool ?? false
+        p.alone = state == "held"
+        p.still = o.raw["still"] as? Bool ?? false
         return p
     }
 }

@@ -315,7 +315,10 @@ struct MenubarTitle: Equatable {
             value = ""
             text = GlucoseCard.noValueText
             mark = .symbol(GlucoseCard.noReadingsSymbol)
-            if let readAt {
+            if let readAt, data?.sameNumber == true {
+                // the source shows its number still: the sentence is the card's (`spoken`)
+                tooltip = L10n.t("Sukrara · same number since \(readAt)")
+            } else if let readAt {
                 tooltip = L10n.t("Sukrara · no reading since \(readAt)")
                 if reason == nil { label = L10n.t("Glucose: no reading since \(readAt)") }
             }

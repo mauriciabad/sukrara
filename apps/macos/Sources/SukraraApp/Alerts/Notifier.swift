@@ -150,7 +150,8 @@ final class Notifier: AlertNotifying {
                 postPlain(f, sound: sound, escalated: escalated, interruption: content.interruptionLevel)
             }
         }
-        eventLog?.write("alert \(f.kind.rawValue) n=\(f.n) \(sound ? "posted" : "resumed silently")")
+        let doubt = f.doubt.map { " (\($0.rawValue))" } ?? ""
+        eventLog?.write("alert \(f.kind.rawValue)\(doubt) n=\(f.n) \(sound ? "posted" : "resumed silently")")
     }
 
     /// macOS refused the alert (0.14.1 on Android: an alert that failed was dropped silently): the same words again,

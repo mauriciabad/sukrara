@@ -12,6 +12,9 @@ public struct AlertUIState: Equatable, Sendable {
         public var quiet: QuietReason?
         public var firedAt: Date?
         public var n: Int
+        /// The number it alerts on is of unknown age, or an old one the source still shows (SPEC §1): not a reading the card
+        /// shows as now's.
+        public var ageUnknown = false
     }
 
     /// A side the user can act on now: quiet (`quiet` why: Unmute / Alert me anyway) and / or relaxed (`relaxMin` > 0:
@@ -33,6 +36,9 @@ public struct AlertUIState: Equatable, Sendable {
     /// Side → when *Unmute* / *Alert me anyway* lifted its open episode's quiet: the treatments logged up to then no
     /// longer quiet it, so the card's mute lines and last-treatment ring end there too.
     public var lifted: [AlertSide: Date] = [:]
+    /// Until when the wearer's Dexcom app still showing the last number puts off *Sensor ended* (SPEC §10): the card and every
+    /// text wait as the notice does. nil = nothing waits.
+    public var shownUntil: Date?
     /// The night alerts apply until then (SPEC §1 "Night alerts", #38); nil = the day rules.
     public var nightUntil: Date?
 
@@ -54,7 +60,12 @@ extension AlertEngine {
         func canRelax(_ k: AlertKind, _ relax: Int) -> Bool { relax == 0 && s.canRelax(k) }
         for g in AlertGroup.allCases {
             guard let e = episodes[g] else { continue }
-            if e.isOn { active[g] = AlertUIState.Active(kind: e.kind, quiet: e.quiet, firedAt: e.firedAt, n: e.n) }
+            // no data's silent notice while the number repeats is no alert going off (SPEC §1 "The same number")
+            if e.isOn, e.shown?.doubt != .sameNumber {
+                active[g] = AlertUIState.Active(
+                    kind: e.kind, quiet: e.quiet, firedAt: e.firedAt, n: e.n,
+                    ageUnknown: g == .level && doubtedLow(s, at: t) != nil)
+            }
             seen.insert(e.side)
             if let l = e.liftedAt { lifted[e.side] = l }
             let sideMute = snoozes.muteEnd(e.side, at: t)
@@ -91,6 +102,7 @@ extension AlertEngine {
         let nightUntil =
             night.isActive(at: t, in: context.timeZone) ? night.nextSwitch(after: t, in: context.timeZone) : nil
         return AlertUIState(
-            active: active, quiets: quiets, muteAllUntil: muteAllEnd(at: t), lifted: lifted, nightUntil: nightUntil)
+            active: active, quiets: quiets, muteAllUntil: muteAllEnd(at: t), lifted: lifted,
+            shownUntil: shownUntil(at: t), nightUntil: nightUntil)
     }
 }

@@ -111,6 +111,11 @@
                 ("late", CardData(readings: ending(200, 132, -0.5), sensor: sensor, now: now)),
                 ("stale", CardData(readings: ending(600, 141, 2), sensor: sensor, now: now)),
                 ("noreadings", CardData(readings: ending(3600, 118, 0.2), sensor: sensor, now: now)),
+                // the wearer's Dexcom app still shows the last reading's number (contracts/graph README "The same number")
+                (
+                    "samenumber",
+                    CardData(readings: ending(1500, 112, 0), sensor: sensor, now: now, sameUntil: now + 600)
+                ),
                 ("none", CardData(readings: [], now: now)),
                 (
                     "warmup",

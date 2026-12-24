@@ -237,6 +237,9 @@ import Testing
         // a 5-minute source (#216): struck only once its next reading is overdue
         #expect(AppModel.nextWake(latest: now - 200, sensor: nil, now: now) == now + 101)
         #expect(AppModel.nextWake(latest: now - 200, stale: 450, sensor: nil, now: now) == now + 251)
+        // *Same number since* ends when the wearer's phone is no longer believed
+        #expect(AppModel.nextWake(latest: nil, sensor: nil, sameUntil: now + 90, now: now) == now + 90.5)
+        #expect(AppModel.nextWake(latest: nil, sensor: nil, sameUntil: now - 1, now: now) == nil)
     }
 
     /// The card's readings carry when they turn old (#216): a minute source at 5 min, a 5-minute one after its delay.

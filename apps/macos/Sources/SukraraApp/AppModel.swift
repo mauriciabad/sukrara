@@ -235,6 +235,8 @@ public final class AppModel {
     private(set) var keychainUnreadable = false
     /// The wearer's readings are of another version (THE VERSION RULE): which app to update; nil while they match.
     private(set) var followUpdate: FollowerSession.FollowUpdate?
+    /// How long the wearer's phone is believed that its Dexcom app still shows the last reading's number.
+    private(set) var sameNumber = SameNumberBelief()
     /// The wearer's newest source status while following (#265, PROTOCOL-v2 "Source status"); nil before the first.
     private(set) var wearerStatus: WearerStatus? {
         didSet { if wearerStatus?.src != oldValue?.src { syncPumpArrows() } }
@@ -1048,7 +1050,9 @@ public final class AppModel {
             n.latest = newest
             n.otherSource = wearerStatus.flatMap { FlowSource(rawValue: $0.src) }
             if case .following = link {
-                n.glucose = newest == nil ? .waiting : Self.silent(newest, at) ? .broken : .works
+                // a number their Dexcom app repeats or can't date isn't a fault: the words say what is known
+                let shown = sameNumber.isBelieved(at: at)
+                n.glucose = newest == nil ? .waiting : Self.silent(newest, at) && !shown ? .broken : .works
                 // the phone is heard, and its own source gives nothing: that is what stopped
                 if n.glucose != .works, case .source(let s, _) = wearerQuiet, s.problem { n.otherStopped = true }
             }
@@ -1209,7 +1213,9 @@ public final class AppModel {
         syncFollowsSomeoneElse()
         applyTreatments()
         // only a followed wearer's (or, not following, Juggluco's) readings are shown or alerted on
+        hearSameNumber()
         applySource()
+        if followMonitoring, sameNumber.isKnown { alerts?.sameNumber(until: sameNumber.until, shown: sameNumber.shown) }
         // dropped out (the wearer stopped sharing, the follow broke): say so even with the panel shut; the person's
         // own Stop following needs no note
         if wasMonitoring && !monitoring {
@@ -1221,6 +1227,25 @@ public final class AppModel {
         }
         onSnapshot?(snapshot)  // first: it loads the wearer's mirrored card settings the widget draws with
         feedWidget()
+    }
+
+    /// The wearer's Dexcom app still shows a number that brings no reading, or no longer (contracts/alerts/SPEC.md §1). The alerts hear it
+    /// after the readings, or no data would ring between a new one and the word that the number changed. Rules without a
+    /// reading yet (a relaunch, back from another source) hear before it that its number repeats: as old as it is, it would
+    /// ring at once. Until the phone has said anything the alerts keep what they believed before a relaunch.
+    private func hearSameNumber() {
+        guard followMonitoring else {
+            if sameNumber != SameNumberBelief() { sameNumber = SameNumberBelief() }
+            return
+        }
+        var belief = sameNumber
+        belief.hear(wearerStatus, reading: followReadings.last?.t, now: clock.now)
+        let was = sameNumber
+        if belief != was { sameNumber = belief }
+        if belief.until != was.until { restartTicker() }  // the card stops saying it when the belief ends
+        if belief.isBelieved(at: clock.now), let alerts, !alerts.hasReading {
+            alerts.sameNumber(until: belief.until, shown: belief.shown)
+        }
     }
 
     // MARK: one person, one link
@@ -1500,8 +1525,9 @@ public final class AppModel {
         case nil: .holds
         case .libreLinkUp: .asked(libreLinkUpSnapshot.monitoring ? libreLinkUpSnapshot.lastAnswer : nil)
         case .nightscout: .asked(nightscoutSnapshot.monitoring ? nightscoutSnapshot.lastAnswer : nil)
-        case .dexcomShare: .asked(dexcomShareSnapshot.monitoring ? dexcomShareSnapshot.lastAnswer : nil)
         case .miniMed: .asked(careLinkSnapshot.monitoring ? careLinkSnapshot.lastAnswer : nil)
+        // it says nothing of its sensor: the start typed in here, and that nothing newer comes
+        case .dexcomShare: .asked(dexcomShareSnapshot.monitoring ? dexcomShareSnapshot.lastAnswer : nil)
         // its stream is held open: connected, it speaks all the time
         case .lanJuggluco:
             lanConnected
@@ -1625,6 +1651,14 @@ public final class AppModel {
                 start: TimeInterval($0.start), end: TimeInterval($0.end), warmupEnd: TimeInterval($0.warmupEnd),
                 renew: sensorRenew, endedAt: wearerSaidEnded, sourceStart: sourceStart)
         }
+    }
+
+    /// `sensor` as every card has it: the wearer's Dexcom app still showing the last number puts off *Sensor ended*, for as long as
+    /// the alerts' own notice waits (contracts/sensor/life.json `shown`).
+    var cardSensor: SensorInfo? {
+        var info = sensor
+        info?.shownUntil = alerts?.ui.shownUntil?.timeIntervalSince1970
+        return info
     }
 
     /// *Sensor ended* is told once (SPEC §10), and never before the readings had the time to come after a launch.
@@ -2058,13 +2092,16 @@ public final class AppModel {
         let look = self.look  // the menu bar's face: the same value text and state the widget shows
         let reason = noDataReason
         let pumpShown = WidgetReloadPolicy.pump(data.pump)
+        // *Same number since* ends by itself in the widget's timeline: each heartbeat moves the end, as a value would
+        // (a low says it by its sensor alone: without it the timeline says *Sensor ended* in the middle of it)
+        let same = [data.sameUntil, data.sensor?.shownUntil].compactMap { $0 }.max().map { " same \(Int($0))" } ?? ""
         let state =
             "\(monitoring ? "monitoring" : "idle") \(look.state.rawValue) \(data.alerts.status) settings \(widgetSettings)"
             + " reason \(reason.map { String(describing: $0) } ?? "none") \(pumpShown.state)"
         widget.update(
             WidgetSnapshot(
                 writtenAt: clock.now.timeIntervalSince1970, data: data, config: widgetGraph, unit: unit, reason: reason),
-            shown: .init(value: (look.text ?? "—") + pumpShown.value, state: state))
+            shown: .init(value: (look.text ?? "—") + pumpShown.value + same, state: state))
     }
 
     public convenience init(plan: LaunchPlan) { self.init(plan: plan, clock: SystemClock()) }
@@ -2147,7 +2184,7 @@ public final class AppModel {
     var cardData: CardData {
         CardData(
             readings: cardReadings,
-            marks: marks, sensor: sensor,
+            marks: marks, sensor: cardSensor,
             alerts: cardAlerts, now: now.timeIntervalSince1970, slots: slots, pause: cardPause,
             pump: PumpCard.of(
                 pump, now: Int64(now.timeIntervalSince1970), params: pumpParams,
@@ -2155,7 +2192,7 @@ public final class AppModel {
                 boluses: PumpList.given(
                     rapid: marks.filter { $0.k == "rapid" }.map { (t: Int64($0.t), units: $0.a) }, boluses: pump.boluses
                 ),
-                sites: siteEntries))
+                sites: siteEntries), sameUntil: sameNumber.steadyUntil?.timeIntervalSince1970)
     }
 
     /// Her *Set changed* entries (live, synced or this Mac's), the site badge's clock.
@@ -2216,7 +2253,9 @@ public final class AppModel {
     }
 
     private var decidedAlerts: CardAlerts {
-        guard let alerts, alerts.mirroring else {
+        // a low of unknown age, or an old one still shown, isn't what the card shows as now's: its pill goes by the last
+        // reading, as while mirroring
+        guard let alerts, alerts.mirroring || alerts.ui.active[.level]?.ageUnknown == true else {
             return CardAlertsMapping.of(
                 alerts?.ui ?? .idle, settings: alerts?.settings, marks: marks, now: now, shown: graph.lastShown)
         }
@@ -2671,8 +2710,9 @@ public final class AppModel {
         let nowT = clock.now.timeIntervalSince1970
         guard
             let next = Self.nextWake(
-                latest: readings.last?.t.timeIntervalSince1970, stale: cardReadings.last?.stale, sensor: sensor,
-                muteAllUntil: alerts?.ui.muteAllUntil?.timeIntervalSince1970, now: nowT)
+                latest: readings.last?.t.timeIntervalSince1970, stale: cardReadings.last?.stale, sensor: cardSensor,
+                muteAllUntil: alerts?.ui.muteAllUntil?.timeIntervalSince1970,
+                sameUntil: sameNumber.steadyUntil?.timeIntervalSince1970, now: nowT)
         else { return }
         let wait = max(0.5, next - nowT)
         ticker = Task { [weak self] in
@@ -2686,10 +2726,10 @@ public final class AppModel {
 
     /// The next moment the title changes by itself: a freshness step, the sensor's end, the warm-up's next whole
     /// minute (its figure counts down without readings), or the Mute all countdown's next minute (the tooltip's
-    /// "Alerts muted for N min"). nil = nothing more will change.
+    /// "Alerts muted for N min"), or the end of *Same number since*. nil = nothing more will change.
     static func nextWake(
         latest: TimeInterval?, stale: TimeInterval? = nil, sensor: SensorInfo?, muteAllUntil: TimeInterval? = nil,
-        now: TimeInterval
+        sameUntil: TimeInterval? = nil, now: TimeInterval
     ) -> TimeInterval? {
         var times = [Freshness.nextChangeAt(latest, now: now, stale: stale)].compactMap { $0 }
         if let until = muteAllUntil, until > now, until < muteAllForever.timeIntervalSince1970 {
@@ -2698,15 +2738,16 @@ public final class AppModel {
             let step = left.truncatingRemainder(dividingBy: 60)
             times.append(now + (step > 0 ? step : 60) + 0.5)
         }
+        if let sameUntil, sameUntil > now { times.append(sameUntil + 0.5) }
         if let s = sensor {
             if s.end > now {
                 times.append(s.end + 0.5)
-            } else if let heard = s.heard(latest: latest), heard + SensorTiming.stoppedAfter >= now {
+            } else if let stops = s.stopsAt(latest: latest), stops >= now {
                 // past its end (#343): the badge's next minute (hour, day), and the moment its readings have stopped
                 let since = now - s.end
                 let unit: TimeInterval = since >= 86_400 ? 86_400 : since >= 3600 ? 3600 : 60
                 times.append(s.end + ((since / unit).rounded(.down) + 1) * unit + 0.5)
-                times.append(heard + SensorTiming.stoppedAfter + 1)
+                times.append(stops + 1)
             }
             if s.start <= now, s.warmupEnd + 15 * 60 > now, latest.map({ $0 < s.start }) ?? true {
                 // the figure rounds the time left up to whole minutes: it changes as each minute before the end passes

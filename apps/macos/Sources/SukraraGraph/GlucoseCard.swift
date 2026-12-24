@@ -106,8 +106,8 @@ public enum GlucoseCard {
         // a graph-only card without its chart: the value's face alone
         if noChart && !st.value {
             drawValue(
-                ctx, chart, latest, fr, now, bands, pal, d: d, look: nil, sensor: sl, pause: st.pause, unit: st.unit,
-                arrows: st.arrows, words: words, rec: rec)
+                ctx, chart, latest, fr, now, bands, pal, d: d, look: nil, sensor: sl, pause: st.pause,
+                same: st.sameNumber, unit: st.unit, arrows: st.arrows, words: words, rec: rec)
         }
         if st.value && part != .graph {
             let box = CGRect(x: 0, y: 0, width: valueRight, height: sideBySide ? h : headerH)
@@ -121,8 +121,8 @@ public enum GlucoseCard {
             drawValue(
                 ctx, stacked ? chart : CGRect(x: box.minX, y: box.minY, width: box.width - ringsW, height: box.height),
                 latest, fr, now,
-                bands, pal, d: d, look: look, sensor: sl, pause: st.pause, unit: st.unit, arrows: st.arrows,
-                words: words, rec: rec)
+                bands, pal, d: d, look: look, sensor: sl, pause: st.pause, same: st.sameNumber, unit: st.unit,
+                arrows: st.arrows, words: words, rec: rec)
         }
         return rec
     }
@@ -436,8 +436,8 @@ public enum GlucoseCard {
     private static func drawValue(
         _ ctx: CGContext, _ box: CGRect, _ r: GraphReading?, _ fr: Freshness, _ now: TimeInterval,
         _ bands: Bands, _ pal: GraphPalette, d: CGFloat, look: StatusBadge.Look?,
-        sensor: SensorBadge.Look?, pause: CardPause? = nil, unit: GlucoseUnit, arrows: ArrowStyle, words w: CardWords,
-        rec: CardLayout
+        sensor: SensorBadge.Look?, pause: CardPause? = nil, same: Bool = false, unit: GlucoseUnit, arrows: ArrowStyle,
+        words w: CardWords, rec: CardLayout
     ) {
         let small = Ink.font(max(11 * d, box.height * 0.17), .regular)
         let face = face(r, now: now, sensor: sensor, format: { unit.cardText($0) })
@@ -453,7 +453,12 @@ public enum GlucoseCard {
             // wait, in the same soft ink)
             let paused = face.state == .noReadings ? pause?.lines(w) : nil
             let lines =
-                paused ?? r.map { [w.drawn.noReadingSince, Freshness.timeText($0.t, now: now)] }
+                paused
+                ?? r.map { r in
+                    [
+                        same ? w.drawn.sameNumberSince : w.drawn.noReadingSince, Freshness.timeText(r.t, now: now),
+                    ]
+                }
                 ?? [w.drawn.noReadingsYet]
             var size = min(box.height * 0.26, 20 * d)
             let iconW: (CGFloat) -> CGFloat = { r == nil ? 0 : $0 * 2.1 + $0 * 0.35 }
@@ -976,6 +981,11 @@ public struct CardData: Sendable, Equatable, Codable {
     /// LibreView's maintenance while LibreLinkUp is the source (nil = none): the card says it instead of "No reading
     /// since".
     public var pause: CardPause?
+    /// The source still shows the last reading's number and is believed until then (epoch s; contracts/graph README "The
+    /// same number"); nil = no. A time, so a widget stops saying it by itself.
+    public var sameUntil: TimeInterval?
+    /// *Same number since* instead of *No reading since*.
+    public var sameNumber: Bool { sameUntil.map { now < $0 } ?? false }
     public var alerts: CardAlerts
     public var now: TimeInterval
     /// The slots' numbers counted over the stored history (`SlotNumbers.of`), so every surface shows the same 7 / 14 /
@@ -986,9 +996,11 @@ public struct CardData: Sendable, Equatable, Codable {
 
     public init(
         readings: [GraphReading], marks: [GraphMark] = [], sensor: SensorInfo? = nil, alerts: CardAlerts = .none,
-        now: TimeInterval, slots: SlotNumbers? = nil, pause: CardPause? = nil, pump: PumpCard? = nil
+        now: TimeInterval, slots: SlotNumbers? = nil, pause: CardPause? = nil, pump: PumpCard? = nil,
+        sameUntil: TimeInterval? = nil
     ) {
         self.pump = pump
+        self.sameUntil = sameUntil
         self.readings = readings
         self.marks = marks
         self.sensor = sensor
@@ -1098,7 +1110,8 @@ extension GlucoseCard {
             ? Self.palette(surface, dark: true, contrast: contrast).tinted()
             : Self.palette(surface, dark: dark, contrast: contrast)
         var style = surface.style(
-            config, overrides, sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
+            config, overrides, sensor: data.sensor, pause: data.pause, sameNumber: data.sameNumber, pump: data.pump,
+            words: words)
         style.unit = unit
         let img = image(
             size: size, scale: scale, readings: data.readings, marks: data.marks, now: data.now, style, palette,
@@ -1127,7 +1140,8 @@ extension GlucoseCard {
                 dark: dark, tinted: true, scale: scale, overflow: overflow, words: words)
         }
         var style = surface.style(
-            config, overrides, sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
+            config, overrides, sensor: data.sensor, pause: data.pause, sameNumber: data.sameNumber, pump: data.pump,
+            words: words)
         style.unit = unit
         return image(
             size: size, scale: scale, readings: data.readings, marks: data.marks, now: data.now, style,
@@ -1201,7 +1215,8 @@ extension GlucoseCard {
         motion: CardMotion? = nil
     ) -> Picture {
         var style = surface.style(
-            config, PlaceOverrides(), sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
+            config, PlaceOverrides(), sensor: data.sensor, pause: data.pause, sameNumber: data.sameNumber,
+            pump: data.pump, words: words)
         style.unit = unit
         style.motion = motion
         let r = render(
@@ -1245,7 +1260,8 @@ extension GlucoseCard {
         words: CardWords = .current
     ) {
         var style = surface.style(
-            config, overrides, sensor: data.sensor, pause: data.pause, pump: data.pump, words: words)
+            config, overrides, sensor: data.sensor, pause: data.pause, sameNumber: data.sameNumber, pump: data.pump,
+            words: words)
         style.unit = unit
         draw(
             ctx, size: size, readings: data.readings, marks: data.marks, now: data.now, style,
@@ -1277,6 +1293,7 @@ extension GlucoseCard {
         A11y.card(
             data, unit: unit, surface: surface,
             style: surface.style(
-                config, overrides, sensor: data.sensor, pause: data.pause, pump: data.pump, words: words), words: words)
+                config, overrides, sensor: data.sensor, pause: data.pause, sameNumber: data.sameNumber, pump: data.pump,
+                words: words), words: words)
     }
 }

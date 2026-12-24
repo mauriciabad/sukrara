@@ -32,10 +32,12 @@ public enum SensorTiming {
     /// reading's time (one from before `start` is the sensor's before); `endedAt` = when the source said it ended (nil = it
     /// doesn't say), true until a newer reading comes. Without that, from `end` on it is past its end while the newest
     /// reading is at most `stoppedAfter` old. `sourceStart` = when the source started: no reading since is no news of the
-    /// sensor, so its readings get the same time from there to come (nil = it has long been running).
+    /// sensor, so its readings get the same time from there to come (nil = it has long been running). `shownUntil` = until when
+    /// the source's word that its app still shows the last reading's number is believed (nil = none): it only delays the end,
+    /// never a reading (contracts/alerts/SPEC.md §10).
     public static func phase(
         start: TimeInterval, warmupEnd: TimeInterval, end: TimeInterval, latest: TimeInterval?, now: TimeInterval,
-        endedAt: TimeInterval? = nil, sourceStart: TimeInterval? = nil
+        endedAt: TimeInterval? = nil, sourceStart: TimeInterval? = nil, shownUntil: TimeInterval? = nil
     ) -> SensorPhase {
         let newest = latest.flatMap { $0 >= start ? $0 : nil }
         if let endedAt, newest.map({ $0 <= endedAt }) ?? true { return .ended }
@@ -43,6 +45,7 @@ public enum SensorTiming {
             return warming(start: start, warmupEnd: warmupEnd, latest: latest, now: now) ? .warming : .active
         }
         if let heard = [newest, sourceStart].compactMap({ $0 }).max(), now - heard <= stoppedAfter { return .pastEnd }
+        if let shownUntil, now < shownUntil { return .pastEnd }
         return .ended
     }
 }

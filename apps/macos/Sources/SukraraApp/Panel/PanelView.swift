@@ -56,6 +56,11 @@ struct PanelView: View {
                 if model.notMonitoringReason == nil || retrying {
                     PanelCard(model: model, links: links, scroll: scroll)
                 }
+                // a low of unknown age: the card shows the last reading, so the alert's own words come first under
+                // it, before any other notice
+                if let alerts = model.alerts, let low = alerts.heldLow {
+                    HeldLowNotice(alerts: alerts, low: low, unit: model.unit, now: context.date)
+                }
                 // why there's no value and what to do: in the card's place, or under a card whose value is hidden
                 if !retrying, let block { block }
                 // a LibreView maintenance window ahead for LibreLinkUp's region: one quiet line, under the glucose
@@ -856,6 +861,30 @@ private struct NightRow: View {
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                         .accessibilityLabel(L10n.t("Night alerts: Change"))
+                }
+            }
+        }
+    }
+}
+
+/// A low of unknown age in the wearer's Dexcom app, or an old one that app still shows (SPEC §1): the notification's words,
+/// and *Mute* while the low side has no row of its own below (`AlertBlocks`). It leaves with the next reading, or when its
+/// alert ends.
+private struct HeldLowNotice: View {
+    let alerts: AlertController
+    let low: AlertFiring
+    let unit: GlucoseUnit
+    let now: Date
+
+    var body: some View {
+        if let n = low.reading, low.doubt == .stillShown || now.timeIntervalSince(n.at) <= AlertEngine.freshness {
+            let words = AlertText(language: .current, unit: unit)
+            Notice(words.headline(low), text: words.body(low, now: now), tone: .error, boxed: true) {
+                if !alerts.ui.quiets.contains(where: { $0.side == .low }) {
+                    HStack { QuietMenu(alerts: alerts, side: .low, now: now) }
+                        .fixedSize()
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                 }
             }
         }

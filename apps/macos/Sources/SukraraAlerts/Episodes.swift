@@ -118,13 +118,19 @@ extension AlertEngine {
         public var recent: [GlucoseSample]?
         /// The source was being asked (`AlertEngine.asking`): the time waited counts on.
         public var asking: Asking?
+        /// The source still shows the last reading's number, and the numbers of unknown age (SPEC §1); nil = none.
+        public var sameNumber: SameNumber?
+        public var held: [GlucoseSample]?
+        /// The reading's time whose sensor's end was said (`AlertEngine.sensorIs`); nil = none.
+        public var endSaid: Date?
         /// The doses of the last two days and what is known of their ages (#359).
         public var doses: [KnownDose]?
 
         public init(
             episodes: [Episode], snoozes: SideSnoozes, muteAllUntil: Date?, sourceStart: Date? = nil,
             sourceDelivered: Bool? = nil, lastNow: Date? = nil, recent: [GlucoseSample]? = nil,
-            asking: Asking? = nil, doses: [KnownDose]? = nil
+            asking: Asking? = nil, sameNumber: SameNumber? = nil, held: [GlucoseSample]? = nil,
+            endSaid: Date? = nil, doses: [KnownDose]? = nil
         ) {
             self.episodes = episodes
             self.snoozes = snoozes
@@ -134,6 +140,9 @@ extension AlertEngine {
             self.lastNow = lastNow
             self.recent = recent
             self.asking = asking
+            self.sameNumber = sameNumber
+            self.held = held
+            self.endSaid = endSaid
             self.doses = doses
         }
 
@@ -158,7 +167,8 @@ extension AlertEngine {
         return Snapshot(
             episodes: AlertGroup.allCases.compactMap { episodes[$0] }, snoozes: snoozes, muteAllUntil: muteAllUntil,
             sourceStart: context.sourceStart, sourceDelivered: sourceDelivered, lastNow: clock.lastNow,
-            recent: recent.isEmpty ? nil : recent, asking: asking, doses: doses.isEmpty ? nil : doses)
+            recent: recent.isEmpty ? nil : recent, asking: asking, sameNumber: sameNumber,
+            held: held.isEmpty ? nil : held, endSaid: endSaid, doses: doses.isEmpty ? nil : doses)
     }
 
     /// An engine back in the `snapshot` state at `t` (no evaluation, so nothing rings). A clock set back meanwhile moves
@@ -177,6 +187,9 @@ extension AlertEngine {
         e.muteAllUntil = snapshot.muteAllUntil
         e.recent = (snapshot.recent ?? []).sorted { $0.at < $1.at }
         e.asking = snapshot.asking
+        e.sameNumber = snapshot.sameNumber
+        e.held = snapshot.held ?? []
+        e.endSaid = snapshot.endSaid
         var kept: [AlertGroup: Episode] = [:]
         for ep in snapshot.episodes { kept[ep.kind.group] = ep }
         e.episodes = kept
@@ -194,7 +207,7 @@ extension AlertEngine {
         e.inForce = e.settingsInForce(at: t)
         e.resumed = e.recent.last
         // a reading that would still be judged with Sukrara running: the alert up about it goes on, however short its repeat
-        let fresh = e.resumed.map { t.timeIntervalSince($0.at) <= freshness } ?? false
+        let fresh = ([e.resumed].compactMap { $0 } + e.held).contains { t.timeIntervalSince($0.at) <= freshness }
         e.episodes = e.episodes.filter { g, ep in
             ep.lastIn <= t
                 && (t.timeIntervalSince(ep.lastIn) < ep.holdTime(e.inForce)

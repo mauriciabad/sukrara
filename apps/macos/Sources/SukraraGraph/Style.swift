@@ -382,6 +382,9 @@ struct CardStyle {
     /// LibreView's maintenance (`CardData.pause`): the value's place and the age pill say it once no reading has come
     /// for 20 min.
     var pause: CardPause? = nil
+    /// The source still shows the last reading's number (`CardData.sameNumber`): *Same number since*, not *No reading
+    /// since*.
+    var sameNumber = false
     /// The countdown window: the ring shows in the sensor's last N hours (`countdownHours`, 1–24, default 8).
     var countdownHours = SensorLife.defaultCountdownHours
     /// The sensor's time left on this card (`GraphConfig.sensorTime`); warm-up and ended show regardless. No default:

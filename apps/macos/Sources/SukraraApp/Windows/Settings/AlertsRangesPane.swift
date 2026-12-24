@@ -617,6 +617,7 @@ struct AlertDetails: View {
                     }
                 }
                 if kind.group == .rate { TrendSourceSection(model: model) }
+                if kind == .noData { SameNumberSection(model: model) }
                 Section {
                     HStack {
                         Picker(
@@ -654,7 +655,50 @@ struct AlertDetails: View {
             DialogButtons(L10n.t("Done"), cancel: nil, confirm: done)
                 .padding([.horizontal, .bottom], 20)
         }
-        .frame(width: 480, height: kind.group == .rate ? 620 : 520)
+        .frame(width: 480, height: kind.group == .level ? 520 : 620)
+    }
+}
+
+/// No data › *Wait while the number repeats* (contracts/alerts/SPEC.md §1 "The same number"), this Mac's own: for a wearer
+/// whose phone reads the Dexcom app's notification, greyed with its reason for everyone else.
+struct SameNumberSection: View {
+    @Bindable var model: SettingsModel
+
+    var body: some View {
+        let rule = model.shownAlerts[.noData]
+        Section {
+            Toggle(
+                isOn: Binding(
+                    get: { model.alerts.settings.waitForSameNumber },
+                    set: { v in model.alerts.update { $0.waitForSameNumber = v } })
+            ) {
+                Text(L10n.t("Wait while the number repeats"))
+                Text(
+                    Self.explanation(
+                        on: model.alerts.settings.waitForSameNumber, min: Int(rule.threshold),
+                        rings: rule.on && model.alerts.settings.on))
+            }
+            // *Sensor ended* goes by it too, so *No Data* never greys it
+            .greyed(
+                .unless(model.wearerSource() == "dexcomApp", L10n.t("Only for the Dexcom app's notification")),
+                reason: .under)
+        }
+    }
+
+    /// What it does with *No data* at `min` minutes, and with *Sensor ended* (SPEC §10). Off (`rings` false), or from 45 min on,
+    /// *No data* has nothing to wait for.
+    static func explanation(on: Bool, min: Int, rings: Bool = true) -> String {
+        let after = Durations.text(min)
+        guard on || rings else { return L10n.t("Sensor ended doesn't wait") }
+        guard on else {
+            return L10n.t("Rings after \(after), also when their glucose is steady. Sensor ended doesn't wait either")
+        }
+        guard rings, min < 45 else {
+            return L10n.t("Only Sensor ended waits, up to about 45 min after the last reading")
+        }
+        return L10n.t(
+            "If their Dexcom app keeps an old number, No data can come about 45 min after the last reading, or with its next reminder if it rang just before. After \(after) there is a silent notice. Sensor ended waits as long"
+        )
     }
 }
 

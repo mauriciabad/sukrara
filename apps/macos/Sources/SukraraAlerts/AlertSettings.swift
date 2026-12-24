@@ -237,6 +237,9 @@ public struct AlertSettings: Equatable, Sendable {
     public var ringsPump = ""
     /// The unexplained-high checklist (SPEC §9): each device's own, never mirrored.
     public var highCheck = true
+    /// No data waits while the source shows the same number (SPEC §1 "The same number"); off = it rings at its own time.
+    /// Each device's own, never mirrored.
+    public var waitForSameNumber = true
     /// A fact of the device running the rules, never stored: this is the wearer's own phone's run. Only there may carbs
     /// (#2) and a rise back into range (#193) quiet very low (SPEC §2); the wearer's run for the followers, every
     /// follower and this Mac keep alerting on very low.
@@ -340,7 +343,7 @@ extension AlertSettings: Codable {
         case v, on, alerts, muteAfterInsulin, muteFallingHigh, muteRisingLow, muteAfterCarbs, sounds,
             notificationActions
         case persistence
-        case night, escalation, pump, sensorEnded, source, rings, ringsPump, highCheck
+        case night, escalation, pump, sensorEnded, source, rings, ringsPump, highCheck, waitForSameNumber
     }
 
     private struct DynamicKey: CodingKey {
@@ -473,6 +476,7 @@ extension AlertSettings: Codable {
         if let r = root["rings"]?.string { rings = AlertRinger.parse(r) }
         if let p = root["ringsPump"]?.string { ringsPump = p }
         if let h = root["highCheck"]?.bool { highCheck = h }
+        if let w = root["waitForSameNumber"]?.bool { waitForSameNumber = w }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -500,6 +504,7 @@ extension AlertSettings: Codable {
         try c.encode(AlertRinger.wire(rings), forKey: .rings)
         try c.encode(ringsPump, forKey: .ringsPump)
         try c.encode(highCheck, forKey: .highCheck)
+        try c.encode(waitForSameNumber, forKey: .waitForSameNumber)
     }
 
     private func encodeRule(

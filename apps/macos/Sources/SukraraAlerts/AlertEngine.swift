@@ -56,6 +56,12 @@ public enum AlertInput: Equatable, Sendable {
     /// `closed`: for how long Sukrara was closed before this run (nil = the source wasn't read before): it is asked first
     /// (`AlertEngine.asking`).
     case source(since: Date?, last: GlucoseSample? = nil, closed: TimeInterval? = nil)
+    /// The source still shows a number that brings no reading and is believed until then (nil = no more); `shown` = which one
+    /// (SPEC §1 "The same number", "A low that lasts").
+    case sameNumber(until: Date?, shown: ShownNumber = .steady)
+    /// The source shows a number and can't tell how old it is, `at` the time of its post (SPEC §1 "A number of unknown
+    /// age"): judged for a low alone, never a reading.
+    case held(GlucoseSample)
     case settings(AlertSettings)
     case scope(AlertScope)
     /// The timer (`schedule`), a wake from sleep, or anything else that only needs a re-check.
@@ -127,6 +133,13 @@ public struct AlertEngine: Sendable {
     public internal(set) var asking: Asking?
     /// The readings of the last few minutes, ascending: the falling / rising quiet read their trend from them (`Trend`).
     public internal(set) var recent: [GlucoseSample] = []
+    /// The source still shows a number (SPEC §1 "The same number", "A low that lasts"); nil = no, as with every other source:
+    /// then nothing here changes an alert or a check.
+    public internal(set) var sameNumber: SameNumber?
+    /// The last reading's time once its sensor's end was said, nil = it wasn't: `shownUntil` counts no more for it.
+    var endSaid: Date?
+    /// The numbers of the last 15 min whose age the source can't tell (SPEC §1 "A number of unknown age").
+    public internal(set) var held: [GlucoseSample] = []
 
     /// How long the source is waited for, awake, before no data rings.
     public static let asks: TimeInterval = 2 * 60
@@ -219,6 +232,10 @@ public struct AlertEngine: Sendable {
         asking?.from.addTimeInterval(-d)
         asking?.since.addTimeInterval(-d)
         if case .asked(let at?)? = context.sensor?.word { context.sensor?.word = .asked(at.addingTimeInterval(-d)) }
+        sameNumber?.until.addTimeInterval(-d)
+        sameNumber?.of?.at.addTimeInterval(-d)
+        for i in held.indices { held[i].at.addTimeInterval(-d) }
+        endSaid?.addTimeInterval(-d)
     }
 
     /// The newest reading known, from before the opening or since: what no data counts from and names.
@@ -289,7 +306,13 @@ public struct AlertEngine: Sendable {
     /// low `<=`, highs `>=`; a LO
     /// matches every low kind and a HI every high kind, whatever the thresholds (its real value is beyond them all).
     public static func level(of reading: GlucoseSample?, _ s: AlertSettings, at t: Date) -> AlertKind? {
-        guard let r = reading, s.on, t.timeIntervalSince(r.at) <= freshness else { return nil }
+        guard let r = reading, t.timeIntervalSince(r.at) <= freshness else { return nil }
+        return kind(of: r, s)
+    }
+
+    /// `level(of:_:at:)` whatever the reading's age (SPEC §1 "A low that lasts").
+    public static func kind(of r: GlucoseSample, _ s: AlertSettings) -> AlertKind? {
+        guard s.on else { return nil }
         return AlertKind.levelsByPriority.first { k in
             s[k].on && ((k.isLowSide ? r.isLo : r.isHi) || k.reaches(r.mgdl, s[k].threshold))
         }
@@ -312,6 +335,7 @@ public struct AlertEngine: Sendable {
                 r.at > $0.at || (r.at == $0.at && r.mgdl != $0.mgdl && !isMilder(r, than: $0, at: t))
             }) ?? true {
                 context.latest = r
+                endDoubts(by: r)
             }
             resumed = nil
             sourceDelivered = true
@@ -329,8 +353,26 @@ public struct AlertEngine: Sendable {
             guard since != context.sourceStart else { return }
             context.sourceStart = since
             sourceDelivered = false
+            // the same source after a relaunch: what it last said of a number still shown stays, until its own time is over
+            if closed == nil {
+                sameNumber = nil
+                held = []
+            }
             // back in a moment (a crash): the count just goes on
             if let closed { ask(after: closed, until: t, early: closed > 60 ? Self.asks : 0) }
+        case .sameNumber(let until, .held):
+            // the newest one of unknown age; none was ever given: nothing to say of it
+            let newest = held.max { $0.at < $1.at }
+            sameNumber = until.flatMap { u in newest.map { SameNumber(until: u, of: $0, shown: .held) } }
+        case .sameNumber(let until, let shown):
+            sameNumber = until.map { SameNumber(until: $0, of: context.latest, shown: shown) }
+        case .held(let r):
+            // only its number and its post's time: its trend isn't known
+            let h = GlucoseSample(at: min(r.at, t), mgdl: r.mgdl)
+            guard !held.contains(h) else { return }
+            held = held.filter { t.timeIntervalSince($0.at) <= Self.freshness } + [h]
+            // it shows this one now, no longer the one before
+            if let of = sameNumber?.of, of.at < h.at { sameNumber = nil }
         case .settings(let s): context.settings = s
         case .scope(let s): context.scope = s
         case .tick: break
@@ -361,6 +403,18 @@ public struct AlertEngine: Sendable {
         }
     }
 
+    /// The reading `r` counts now: a number of unknown age posted before it has its answer, and the last number is no longer
+    /// the one the source repeats. A relaunch gives the stored reading again: that one ends nothing.
+    private mutating func endDoubts(by r: GlucoseSample) {
+        held.removeAll { $0.at < r.at }
+        guard let of = sameNumber?.of else {
+            sameNumber?.of = r
+            return
+        }
+        // a held number isn't a reading's: only one newer than it is its answer
+        if r.at > of.at || (r.at == of.at && r.mgdl != of.mgdl && sameNumber?.shown != .held) { sameNumber = nil }
+    }
+
     /// `r` would alert less than `was`, taken at the same time: no level kind, or a milder one of the same side.
     private func isMilder(_ r: GlucoseSample, than was: GlucoseSample, at t: Date) -> Bool {
         guard let had = Self.level(of: was, inForce, at: t) else { return false }
@@ -373,6 +427,77 @@ public struct AlertEngine: Sendable {
     /// No reading is expected now: the sensor has ended for sure, or warms up.
     private func expectsNoReading(at t: Date) -> Bool {
         sensor?.expectsNoReading(at: t, latestReading: lastKnown?.at) ?? false
+    }
+
+    /// How long the same number keeps no data from ringing, in s since the last reading (`min` = no data's own time),
+    /// and the time more the next number gets to arrive while it is repeated (SPEC §1 "The same number").
+    static let sameNumberGrace: TimeInterval = 60
+    static func sameNumberRings(_ min: Double) -> TimeInterval { max(min, 45) * 60 + sameNumberGrace }
+
+    /// A repeated number that can be a steady glucose: from 80 mg/dL (or the low threshold + 10) to below 250 (or the
+    /// very high threshold), whatever is switched on. A LO / HI never.
+    static func canStaySame(_ r: GlucoseSample, _ s: AlertSettings) -> Bool {
+        !r.isLo && !r.isHi && r.mgdl >= max(80, s[.low].threshold + 10) && r.mgdl < min(250, s[.veryHigh].threshold)
+    }
+
+    /// What the sensor is doing, as this Mac says it: once it has *ended* with the last reading as its newest, only a newer one
+    /// takes that back, never the word that its number shows (again). Told before each word, so an end is never missed between two.
+    public mutating func sensorIs(_ phase: SensorPhase?) {
+        switch phase {
+        case .ended: endSaid = lastKnown?.at
+        case .active, .warming: endSaid = nil
+        case .pastEnd, nil: break
+        }
+    }
+
+    /// Until when *Sensor ended* waits because the source still shows the last reading's number (SPEC §10 "While the app still
+    /// shows the number"), as no data waits before the end: for as long as the source is believed, and no longer after the
+    /// reading than no data; nil = nothing waits, also once the end was said (`sensorIs`). A low that lasts waits as long: its own alert rings. Never a reading, and
+    /// nothing here judges by it.
+    public func shownUntil(at t: Date) -> Date? {
+        guard let same = sameNumber, same.shown != .held, let r = same.of ?? lastKnown, r.at != endSaid
+        else { return nil }
+        let s = settingsInForce(at: t)
+        let low = Self.kind(of: r, s)?.isLowSide == true
+        let steady = same.shown == .steady
+        if s.waitForSameNumber, low || (steady && Self.canStaySame(r, s)) {
+            return min(same.until, r.at.addingTimeInterval(Self.sameNumberRings(0)))
+        }
+        return steady ? min(same.until, r.at.addingTimeInterval(Self.freshness + Self.sameNumberGrace)) : nil
+    }
+
+    /// The low this device alerts on at `t` that isn't the last reading as now's: a number of unknown age, or one the source
+    /// still shows after its 15 min; with what isn't known of it. nil = none.
+    public func doubtedLow(at t: Date) -> (number: GlucoseSample, doubt: AlertDoubt)? {
+        doubtedLow(settingsInForce(at: t), at: t)
+    }
+
+    func doubtedLow(_ s: AlertSettings, at t: Date) -> (number: GlucoseSample, doubt: AlertDoubt)? {
+        if let old = lastingLow(s, at: t) { return (old, .stillShown) }
+        return heldLow(s, at: t).map { ($0, .ageUnknown) }
+    }
+
+    /// The low the source still shows though it is as old as a reading may be (SPEC §1 "A low that lasts"): its alert goes
+    /// on. Nothing newer is known then: a newer reading or held number ends what the source said of it.
+    private func lastingLow(_ s: AlertSettings, at t: Date) -> GlucoseSample? {
+        // (no reading of this run yet: the last one known, which the source says it still shows)
+        guard context.scope == .all, let same = sameNumber, t < same.until, let n = same.of ?? lastKnown,
+            t.timeIntervalSince(n.at) >= Self.freshness, Self.kind(of: n, s)?.isLowSide == true
+        else { return nil }
+        return n
+    }
+
+    /// The held number the level rules judge instead of the last reading: the lowest one that is a low, posted in the last
+    /// 15 min and not before the last reading; nil = none, or the last reading is fresh and as low (a held number never makes
+    /// its alert milder).
+    func heldLow(_ s: AlertSettings, at t: Date) -> GlucoseSample? {
+        guard context.scope == .all, !held.isEmpty else { return nil }
+        let last = lastKnown?.at ?? .distantPast
+        let lowest = held.filter { $0.at >= last && Self.level(of: $0, s, at: t)?.isLowSide == true }
+            .min { $0.mgdl < $1.mgdl }
+        guard let lowest else { return nil }
+        if let r = lastKnown, t.timeIntervalSince(r.at) <= Self.freshness, r.mgdl <= lowest.mgdl { return nil }
+        return lowest
     }
 
     private mutating func evaluate(at t: Date, rng: inout some RandomNumberGenerator, out: inout [AlertEffect]) {
@@ -389,14 +514,26 @@ public struct AlertEngine: Sendable {
         let r = context.latest ?? resumed
         let fresh = r.map { t.timeIntervalSince($0.at) <= Self.freshness } ?? false
         let nd = s[.noData]
+        // the same number (SPEC §1): a minute for the next one to arrive, and no sound yet. Without it: as ever
+        let same = sameNumber.map { $0.shown == .steady && t < $0.until } ?? false
+        let grace = same && episodes[.noData]?.isOn != true ? Self.sameNumberGrace : 0
         let since = silentSince(at: t)
-        let silent = since.map { t.timeIntervalSince($0) >= nd.threshold * 60 } ?? false
+        let silence = since.map { t.timeIntervalSince($0) } ?? -.infinity
+        let silent = silence >= nd.threshold * 60 + grace
         // it answered: the next time nobody can hear it starts anew
         if let a = asking, !silent, let since, since > a.since { asking = nil }
-        let held = askedUntil(at: t).map { t < $0 } ?? false
-        // one that is up stays up; only its next ring waits (`step`)
-        let noData =
-            nd.on && silent && !expectsNoReading(at: t) && (!held || noDataUp(at: t))
+        let asked = askedUntil(at: t).map { t < $0 } ?? false
+        // one that is up stays up, the same number's silent notice too; only its next ring waits (`step`)
+        let overdue =
+            nd.on && silent && !expectsNoReading(at: t)
+            && (!asked || noDataUp(at: t) || episodes[.noData]?.shown != nil)
+        // it only says so without sound for now
+        let waiting =
+            overdue && same && s.waitForSameNumber && episodes[.noData]?.firedAt == nil
+            && silence < Self.sameNumberRings(nd.threshold) && (lastKnown.map { Self.canStaySame($0, s) } ?? false)
+        let noData = overdue && !waiting
+        // a low the source still shows, however old, or a number of unknown age that is one: judged instead of the reading
+        let low = doubtedLow(s, at: t)
         // once no data holds, the last reading is no longer now: the level and rate alerts go (no data's own alert
         // says the last value and its time; SPEC §1 "Showing an alert")
         let rules = context.scope == .all && !noData
@@ -417,17 +554,21 @@ public struct AlertEngine: Sendable {
         }
         let backSides = snoozes.advance(at: t, backMin: s.notificationActions.backMin) { side -> Bool? in
             switch side {
-            case .noData: return !noData
+            case .noData: return !overdue
             case _ where !fresh || opening: return nil
+            case .low where low != nil: return false
             case .low, .high: return r.flatMap { isBackByMargin(side, $0, s) } ?? false
             case .fallingFast, .risingFast: return r?.held == nil ? nil : rate?.side != side  // not held: can't tell
             }
         }
         out += backSides.map(AlertEffect.back)
-        let level = rules ? Self.level(of: r, s, at: t) : nil
+        let level = low.map { Self.kind(of: $0.number, s) } ?? (rules ? Self.level(of: r, s, at: t) : nil)
         // back over the threshold but not yet by the margin: the level episode holds (SPEC §1 #37)
         let holding = level == nil && !noData && (episodes[.level].map { isOutOfRange($0.side, r, s, at: t) } ?? false)
-        step(.level, level, holding: holding, opening: opening, at: t, rng: &rng, out: &out)
+        // (a low of unknown age, or one the source still shows, was heard in this run: it isn't one from before the opening)
+        step(
+            .level, level, holding: holding, opening: opening && low == nil, number: low?.number, doubt: low?.doubt,
+            at: t, rng: &rng, out: &out)
         // a fresh reading without a held rate is no sign the fast change stopped: the rate episode stays (its repeat
         // due, its hold not running down, a Mute holds); one without any trend (a LO / HI has none) also takes its
         // notification away: at a LO the very low is the message, a "falling 3 mg/dL/min" left up beside it misleads
@@ -438,7 +579,7 @@ public struct AlertEngine: Sendable {
             hide(&e, at: t, out: &out)
             episodes[.rate] = e
         }
-        step(.noData, noData ? .noData : nil, at: t, rng: &rng, out: &out)
+        step(.noData, overdue ? .noData : nil, waiting: waiting, at: t, rng: &rng, out: &out)
     }
 
     private func hide(_ e: inout Episode, at t: Date, out: inout [AlertEffect]) {
@@ -452,8 +593,9 @@ public struct AlertEngine: Sendable {
     /// `opening`: no reading has come since Sukrara opened. What was up stays up without a sound, and still goes when it is
     /// muted, answered by a treatment, turned off or too old; nothing rings or shows that wasn't up.
     private mutating func step(
-        _ g: AlertGroup, _ want: AlertKind?, holding: Bool = false, opening: Bool = false, at t: Date,
-        rng: inout some RandomNumberGenerator, out: inout [AlertEffect]
+        _ g: AlertGroup, _ want: AlertKind?, holding: Bool = false, opening: Bool = false, number: GlucoseSample? = nil,
+        doubt: AlertDoubt? = nil, waiting: Bool = false, at t: Date, rng: inout some RandomNumberGenerator,
+        out: inout [AlertEffect]
     ) {
         let s = inForce
         guard let want else {
@@ -500,14 +642,15 @@ public struct AlertEngine: Sendable {
             e.next = until
             return
         }
-        if e.liftedAt == nil, let minutes = fallingBackMinutes(want, at: t) {
+        // (never for a number judged instead of the last reading: its trend isn't known)
+        if number == nil, e.liftedAt == nil, let minutes = fallingBackMinutes(want, at: t) {
             hide(&e, at: t, out: &out)
             e.quiet = .fallingBack(inMinutes: minutes)
             // the trend quiets have no end of their own: re-judged on every reading and when it goes stale
             e.next = nil
             return
         }
-        if e.liftedAt == nil, let minutes = risingBackMinutes(want, e, at: t) {
+        if number == nil, e.liftedAt == nil, let minutes = risingBackMinutes(want, e, at: t) {
             hide(&e, at: t, out: &out)
             e.quiet = .risingBack(inMinutes: minutes)
             e.next = nil
@@ -527,21 +670,37 @@ public struct AlertEngine: Sendable {
             return
         }
         // the episode's first alert waits until the side has been out of range long enough (never very low, #37)
-        let wait = TimeInterval(s.persistence.waitMin(want, context.latest) * 60)
+        let wait = TimeInterval(s.persistence.waitMin(want, number ?? context.latest) * 60)
         let waitUntil = (e.outSince ?? t).addingTimeInterval(wait)
         if e.firedAt == nil, t < waitUntil {
             e.next = waitUntil
+            return
+        }
+        func firing(n: Int, _ doubt: AlertDoubt?) -> AlertFiring {
+            AlertFiring(
+                id: AlertFiring.newID(using: &rng), kind: want, at: t, reading: number ?? reading(for: want),
+                threshold: s[want].threshold, n: n, treated: treated(e, want, at: t), doubt: doubt)
+        }
+        if waiting {
+            // said once without sound; it rings when the wait ends (its first alert)
+            e.next = nil
+            if e.shown == nil {
+                let f = firing(n: 0, .sameNumber)
+                e.shown = f
+                out.append(.show(f))
+            }
             return
         }
         e.next = due(e, want, at: t)
         if g == .noData, let until = askedUntil(at: t), let next = e.next, next < until { e.next = until }
         guard let next = e.next, t >= next else {
             // between its alerts the episode's alert stays on screen: after a reading back in range for a moment or a
-            // change to a milder kind it is shown again at once, without sound (its sound waits for the repeat)
-            if e.shown == nil, e.firedAt != nil {
-                let f = AlertFiring(
-                    id: AlertFiring.newID(using: &rng), kind: want, at: t, reading: reading(for: want),
-                    threshold: s[want].threshold, n: e.n, treated: treated(e, want, at: t))
+            // change to a milder kind it is shown again at once, without sound (its sound waits for the repeat), and so it
+            // is when its number turns too old to be said as now's, or a new one comes after such a one
+            let old = doubt == .stillShown
+            let otherWords = e.shown.map { ($0.doubt == .stillShown) != old } ?? false
+            if (e.shown == nil && e.firedAt != nil) || otherWords {
+                let f = firing(n: e.n, doubt)
                 e.shown = f
                 out.append(.show(f))
             }
@@ -553,10 +712,7 @@ public struct AlertEngine: Sendable {
         e.liftPending = false
         // what waited has rung: the next sleep waits for the source again
         if g == .noData { asking = nil }
-        let f = AlertFiring(
-            id: AlertFiring.newID(using: &rng), kind: want, at: t, reading: reading(for: want),
-            threshold: s[want].threshold,
-            n: e.n, treated: treated(e, want, at: t))
+        let f = firing(n: e.n, doubt)
         e.shown = f
         e.next = due(e, want, at: t)
         out.append(.fire(f))
@@ -656,6 +812,17 @@ public struct AlertEngine: Sendable {
         }
         // the time awake is counted as it goes: it can end (a sleep, a crash) without a word
         if let until = askedUntil(at: now), until > now { c.append(now.addingTimeInterval(30)) }
+        // the same number: the minute more, the end of the wait and of what the source is believed for
+        if let same = sameNumber, same.until > now {
+            if same.shown == .steady, let since = silentSince(at: now), nd.on {
+                c.append(since.addingTimeInterval(nd.threshold * 60 + Self.sameNumberGrace))
+                c.append(since.addingTimeInterval(Self.sameNumberRings(nd.threshold)))
+            }
+            c.append(same.until)
+            // a low it still shows is said as an old number from then on
+            if let of = same.of ?? lastKnown { c.append(of.at.addingTimeInterval(Self.freshness)) }
+        }
+        c += held.map { $0.at.addingTimeInterval(Self.freshness + 1) }
         if let r = context.latest ?? resumed { c.append(r.at.addingTimeInterval(Self.freshness + 1)) }
         if let w = context.sensor, w.isWarmingUp(at: now, latestReading: lastKnown?.at) {
             c.append(w.warmupEnd.addingTimeInterval(SensorWindow.warmupGrace))

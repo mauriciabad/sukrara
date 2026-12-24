@@ -109,6 +109,10 @@
             let day = RealisticSynthetic.readings(until: now.timeIntervalSince1970 - 60, days: 1).map {
                 Reading(t: Date(timeIntervalSince1970: $0.t), mgdl: Int($0.v.rounded()), sensorRate: $0.rate)
             }
+            // a wearer whose phone reads the Dexcom app's notification, heard a minute ago
+            let heard = Int(now.timeIntervalSince1970) - 60
+            let dexcomSame = WearerStatus(src: "dexcomApp", st: WearerStatus.sameNumber, at: heard)
+            let dexcomLive = WearerStatus(src: "dexcomApp", st: "live", at: heard)
             func ending(_ mgdl: Int, rate: Double, age: TimeInterval = 60) -> [Reading] {
                 day.filter { $0.t < now.addingTimeInterval(-age - 240) }
                     + [Reading(t: now.addingTimeInterval(-age), mgdl: mgdl, sensorRate: rate)]
@@ -132,7 +136,8 @@
                 keychainUnreadable: Bool = false, update: Updates.Reminder = .none, nearby: NearbyState? = nil,
                 relays: Int? = 3, nightscout: NightscoutSnapshot? = nil, libreLinkUp: LibreLinkUpSnapshot? = nil,
                 dexcomShare: DexcomShareSnapshot? = nil, careLink: CareLinkSnapshot? = nil,
-                followUpdate: FollowerSession.FollowUpdate? = nil, firstUse: Date? = nil, pump: String? = nil,
+                followUpdate: FollowerSession.FollowUpdate? = nil, wearerStatus: WearerStatus? = nil,
+                firstUse: Date? = nil, pump: String? = nil,
                 stopped: StopNews? = nil,
                 sensorEnds: TimeInterval = 8 * 86400,
                 act: (AlertController) -> Void = { _ in }
@@ -188,6 +193,7 @@
                 snapshot.nearby = nearby
                 snapshot.relaysConnected = relays
                 snapshot.update = followUpdate
+                snapshot.wearerStatus = wearerStatus
                 let start = Int(now.timeIntervalSince1970 + sensorEnds) - 14 * 86400
                 snapshot.sensor = WearerSensor(start: start, end: start + 14 * 86400, warmupEnd: start + 3600)
                 if nightscout == nil && libreLinkUp == nil && dexcomShare == nil && careLink == nil {
@@ -564,6 +570,36 @@
                 ("panel-declined", scene(link: .declined, readings: [])),
                 ("panel-broken", scene(link: .broken(.stateDamaged), readings: [])),
                 ("panel-wearer-silent", scene(readings: ending(131, rate: 0, age: 45 * 60))),
+                // the wearer's phone reads the Dexcom app, whose number repeats: late, then the reason; a low of unknown age
+                (
+                    "panel-dexcom-same-late",
+                    scene(readings: ending(112, rate: 0, age: 12 * 60), wearerStatus: dexcomSame)
+                ),
+                (
+                    "panel-dexcom-same",
+                    scene(readings: ending(112, rate: 0, age: 27 * 60), wearerStatus: dexcomSame)
+                ),
+                (
+                    "panel-dexcom-held-low",
+                    scene(readings: ending(84, rate: 0, age: 4 * 60), wearerStatus: dexcomLive) { c in
+                        let at = Int(now.timeIntervalSince1970) - 60
+                        let json =
+                            #"{"v":\#(Wire.version),"type":"alert","id":"h1","k":"very_low","state":"fire","at":\#(at),"t":\#(at),"sgv":52,"th":55,"n":1,"tr":0,"held":true}"#
+                        if let alert = try? AlertPayload.decode(json) { c.wearerAlert(alert) }
+                    }
+                ),
+                (
+                    "panel-dexcom-low-lasts",
+                    scene(
+                        readings: ending(39, rate: 0, age: 40 * 60),
+                        wearerStatus: WearerStatus(src: "dexcomApp", st: WearerStatus.oldNumber, at: heard)
+                    ) { c in
+                        let at = Int(now.timeIntervalSince1970) - 60
+                        let json =
+                            #"{"v":\#(Wire.version),"type":"alert","id":"h2","k":"very_low","state":"fire","at":\#(at),"t":\#(at - 2_340),"sgv":39,"th":55,"n":8,"tr":0,"still":true}"#
+                        if let alert = try? AlertPayload.decode(json) { c.wearerAlert(alert) }
+                    }
+                ),
                 // THE VERSION RULE: the wearer's readings of another version (this Mac's older / the wearer's)
                 ("panel-follow-update", scene(readings: ending(131, rate: 0, age: 3 * 60), followUpdate: .thisApp)),
                 (

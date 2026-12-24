@@ -53,6 +53,17 @@ import Testing
         #expect(faces == ["insulin", "old", "missing"])
     }
 
+    /// *Same number since* (contracts/graph README) ends by itself in the widget, when the wearer's phone is no longer
+    /// believed: an entry then, and *No reading since* from it on.
+    @Test func theSameNumberEndsWithoutTheApp() {
+        var snap = snapshot(readingAge: 1500)
+        snap.data.sameUntil = now + 400
+        #expect(offsets(WidgetTimeline.dates(snap, now: nowDate)).contains(400))
+        #expect(snap.data(at: nowDate).sameNumber)
+        #expect(!snap.data(at: nowDate.addingTimeInterval(400)).sameNumber)
+        #expect(WidgetSnapshot.decode((try? snap.encoded()) ?? Data())?.data.sameUntil == now + 400)
+    }
+
     @Test func eachEntryAgesTheSameSnapshot() {
         let snap = snapshot(readingAge: 30)
         let dates = WidgetTimeline.dates(snap, now: nowDate)

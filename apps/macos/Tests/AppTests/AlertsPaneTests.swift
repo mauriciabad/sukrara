@@ -35,6 +35,22 @@ import Testing
         #expect(QuietRuleKind.allCases.map { $0.minutesLabel }.filter { $0 == "Back in range within" }.count == 2)
     }
 
+    /// *Wait while the number repeats* says what it does with this Mac's own *No data* time; from 45 min on
+    /// *Sensor ended* alone waits (SPEC §10).
+    @Test func theSameNumberSwitchSaysWhatItDoes() {
+        let on = SameNumberSection.explanation(on: true, min: 20)
+        #expect(
+            on.contains("about 45 min")
+                && on.hasSuffix("After 20 min there is a silent notice. Sensor ended waits as long")
+        )
+        let off = "Rings after 20 min, also when their glucose is steady. Sensor ended doesn't wait either"
+        #expect(SameNumberSection.explanation(on: false, min: 20) == off)
+        let ended = "Only Sensor ended waits, up to about 45 min after the last reading"
+        #expect(SameNumberSection.explanation(on: true, min: 45) == ended)
+        #expect(SameNumberSection.explanation(on: true, min: 20, rings: false) == ended)
+        #expect(SameNumberSection.explanation(on: false, min: 20, rings: false) == "Sensor ended doesn't wait")
+    }
+
     /// The test alert goes through the notifier as its own notification; the engine and its mutes don't see it.
     @Test func sendTestAlertPostsATestOnly() {
         let notifier = RecordingNotifier()

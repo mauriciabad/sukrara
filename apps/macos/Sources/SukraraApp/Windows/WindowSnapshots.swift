@@ -467,6 +467,16 @@
                     "alerts-details-falling-fast",
                     AnyView(AlertDetails(model: own, kind: .fallingFast, controller: nil, readOnly: false) {})
                 ))
+            // No data's Details…: *Wait while the number repeats* with a wearer who uses the Dexcom app, off, and greyed
+            for (name, source, wait) in [
+                ("alerts-details-no-data-dexcom", "dexcomApp", true),
+                ("alerts-details-no-data-dexcom-off", "dexcomApp", false), ("alerts-details-no-data", "sensor", true),
+            ] {
+                let m = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
+                m.wearerSource = { source }
+                m.alerts.update { $0.waitForSameNumber = wait }
+                out.append((name, AnyView(AlertDetails(model: m, kind: .noData, controller: nil, readOnly: false) {})))
+            }
             // the test alert just sent, with sounds off in System Settings and with this Mac muted
             func testAlert(_ change: (SettingsModel) -> Void) -> AnyView {
                 let m = SettingsModel(store: scratch(), follow: following, version: "0.12.0")

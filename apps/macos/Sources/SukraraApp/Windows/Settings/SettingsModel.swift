@@ -300,6 +300,9 @@ public final class SettingsModel {
     /// The glucose this Mac shows is someone else's (`AppModel.followsSomeoneElse`): Settings › Alerts doesn't show
     /// *Where should your alerts ring?* nor the unexplained-high checklist then (contracts/alerts/SPEC.md §2, §9).
     @ObservationIgnored public var followsSomeoneElse: () -> Bool = { false }
+    /// Where the wearer's phone gets the glucose this Mac follows (`WearerStatus.src`); nil = it hasn't said, or this Mac
+    /// follows nobody. *Wait while the number repeats* is for its Dexcom app alone.
+    @ObservationIgnored public var wearerSource: () -> String? = { nil }
     /// The pump as the card has it: its states, its parts with their time left; nil = nothing heard of one.
     func pumpCard() -> PumpCard? {
         cardData()?.pump ?? PumpCard.of(pumpState(), now: Int64(Date().timeIntervalSince1970), params: pumpParams())

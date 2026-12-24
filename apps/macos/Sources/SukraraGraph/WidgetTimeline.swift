@@ -9,7 +9,7 @@ import SukraraCore
 /// the card honestly: the time appears at 90 s, the value is struck through at 5 min, hidden at 20 min, the graph goes
 /// at 3 h, the time gains its day at 12 h (`Freshness`, contracts/graph/freshness), a mute's countdown ticks and ends,
 /// a sensor's warm-up or life ends, a pump card's data turns old or lost or one of its states ends
-/// (`PumpCard.nextChangeAt`).
+/// (`PumpCard.nextChangeAt`), and the wearer's phone is no longer believed that its number repeats (`CardData.sameUntil`).
 /// Each entry redraws the same snapshot with `now` = the entry's date (`WidgetSnapshot.data(at:)`).
 public enum WidgetTimeline {
     /// No timeline reaches further than this or holds more entries. Every entry is a full picture of the card, and
@@ -40,6 +40,7 @@ public enum WidgetTimeline {
             changes.append(next)
             at = next
         }
+        if let until = data.sameUntil { changes.append(until) }
         // mute ends, each with its countdown
         for end in muteEnds(data.alerts) where end > t0 && end <= t0 + horizon {
             changes.append(end)
@@ -54,9 +55,9 @@ public enum WidgetTimeline {
                 changes.append(sensor.warmupEnd + SensorTiming.warmupGrace)
             }
             // past its end without a new reading (#343): the badge's minutes (each of the first 15, then every 5), then ended
-            if let heard = sensor.heard(latest: latest), heard + SensorTiming.stoppedAfter >= sensor.end {
+            if let stops = sensor.stopsAt(latest: latest), stops >= sensor.end {
                 for k in countdownTicks(through: 60) { changes.append(sensor.end + TimeInterval(k * 60)) }
-                changes.append(heard + SensorTiming.stoppedAfter + 1)
+                changes.append(stops + 1)
             }
         }
 

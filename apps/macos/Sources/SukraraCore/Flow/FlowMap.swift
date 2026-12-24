@@ -547,8 +547,11 @@ private struct Drawing {
             say(.listSensor)
             listClinic(.libreOptional, .libreOnly, "Libre")
         case .app:
-            way(.sensor, .juggluco, .bluetooth)
-            way(.juggluco, .sukrara, mac ? .network : .phone)
+            // on a phone two apps can be here (Juggluco, the Dexcom app); a Mac reads Juggluco alone
+            let app: FlowPlace = mac ? .juggluco : .app
+            if !mac { stop(.app, FlowName(.appHere)) }
+            way(.sensor, app, .bluetooth)
+            way(app, .sukrara, mac ? .network : .phone)
             say(mac ? .listNetwork : .listPhone)
             listClinic(.libre2Optional, .libre2Only, "Libre\u{A0}2")
         case .online:

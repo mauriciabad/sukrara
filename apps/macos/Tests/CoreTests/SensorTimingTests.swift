@@ -34,7 +34,7 @@ import Testing
         for c in f.phases {
             let phase = SensorTiming.phase(
                 start: c.start, warmupEnd: c.warmupEnd, end: c.end, latest: c.latest, now: now, endedAt: c.said,
-                sourceStart: c.sourceStart)
+                sourceStart: c.sourceStart, shownUntil: c.shown)
             #expect(phase.rawValue == c.phase, "\(c.name)")
         }
     }

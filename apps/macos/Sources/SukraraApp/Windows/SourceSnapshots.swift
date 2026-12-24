@@ -141,6 +141,22 @@
                         ("choose-\(what)-\(name)", AnyView(ChooserSheet(model: sheet).frame(height: height))))
                 }
             }
+            // the wearer's phone reads the Dexcom app, whose number repeats (contracts/alerts SPEC §1): *Their source* says it
+            for st in [WearerStatus.sameNumber, WearerStatus.oldNumber, WearerStatus.unsureNumber] {
+                let marta = FollowModel(
+                    status: .following(wearer: "Marta", lastReading: at.addingTimeInterval(-24 * 60), canWrite: true),
+                    actions: nil)
+                marta.wearerStatus = WearerStatus(src: "dexcomApp", st: st, at: Int(at.timeIntervalSince1970) - 60)
+                let quiet = SourceNow(
+                    kind: .sukrara, name: "Marta", latest: at.addingTimeInterval(-24 * 60), glucose: .works,
+                    otherSource: .dexcomApp)
+                let page = model(quiet, follow: marta)
+                page.pages = [.service(.sukrara)]
+                out += [
+                    ("settings-source-\(st)", window(model(quiet, follow: marta), 760)),
+                    ("settings-source-\(st)-page", window(page, 640)),
+                ]
+            }
             // the pump that brought the glucose is taken off: the source first
             let leaving = model(states()[0].1, follow: follow)
             leaving.pickPump(nil)

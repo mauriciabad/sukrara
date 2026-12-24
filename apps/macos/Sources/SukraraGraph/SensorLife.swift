@@ -21,9 +21,12 @@ public struct SensorInfo: Codable, Equatable, Sendable {
     public var endedAt: TimeInterval?
     /// When its source last started: too soon after it to say that the readings stopped (nil = not known).
     public var sourceStart: TimeInterval?
+    /// Until when the wearer's Dexcom app is believed to show the last reading's number, which puts off *Sensor ended* (nil = it
+    /// doesn't).
+    public var shownUntil: TimeInterval?
     public init(
         start: TimeInterval, end: TimeInterval, warmupEnd: TimeInterval, renew: SensorRenew? = nil,
-        endedAt: TimeInterval? = nil, sourceStart: TimeInterval? = nil
+        endedAt: TimeInterval? = nil, sourceStart: TimeInterval? = nil, shownUntil: TimeInterval? = nil
     ) {
         self.start = start
         self.end = end
@@ -31,6 +34,7 @@ public struct SensorInfo: Codable, Equatable, Sendable {
         self.renew = renew
         self.endedAt = endedAt
         self.sourceStart = sourceStart
+        self.shownUntil = shownUntil
     }
 }
 
@@ -53,7 +57,7 @@ enum SensorLife {
     static func phase(_ s: SensorInfo, latest: TimeInterval?, now: TimeInterval) -> SensorPhase {
         SensorTiming.phase(
             start: s.start, warmupEnd: s.warmupEnd, end: s.end, latest: latest, now: now, endedAt: s.endedAt,
-            sourceStart: s.sourceStart)
+            sourceStart: s.sourceStart, shownUntil: s.shownUntil)
     }
 
     /// ≥ 24 h left → whole days ("13d"), ≥ 1 h → hours ("20h"), else minutes ("45m"); floor. Past the end the time since
@@ -102,6 +106,12 @@ extension SensorInfo {
     /// `SensorTiming.stoppedAfter` later. nil = none.
     public func heard(latest: TimeInterval?) -> TimeInterval? {
         [latest.flatMap { $0 >= start ? $0 : nil }, sourceStart].compactMap { $0 }.max()
+    }
+
+    /// Until when, past its end, its readings aren't known to have stopped: `SensorTiming.stoppedAfter` after the last sign of
+    /// it, or longer while the wearer's Dexcom app still shows the last number. nil = no sign of it.
+    public func stopsAt(latest: TimeInterval?) -> TimeInterval? {
+        [heard(latest: latest).map { $0 + SensorTiming.stoppedAfter }, shownUntil].compactMap { $0 }.max()
     }
 
     /// How long it is past its end while its readings still come (#343): "9 min", "2 days", for the texts beside a card

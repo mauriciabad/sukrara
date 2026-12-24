@@ -106,6 +106,18 @@ public struct SensorWindow: Codable, Equatable, Sendable {
     }
 }
 
+/// What an alert can't be sure of, said in its words: only with a source that shows a glucose without saying when it was
+/// measured (the Dexcom app's notification, SPEC §1 "The same number", "A number of unknown age", "A low that lasts").
+public enum AlertDoubt: String, Codable, Sendable {
+    /// No data waits: the source still shows the last reading's number. A silent notice, not the alarm.
+    case sameNumber
+    /// The firing's `reading` is a number of unknown age (its time is the post's), not a reading.
+    case ageUnknown
+    /// The firing's `reading`, a reading's number or one of unknown age, is over 15 min old and the source still shows it
+    /// (SPEC §1 "A low that lasts"): said as an old number.
+    case stillShown
+}
+
 /// One firing of an alert (SPEC §4 fields): `id` random per firing; a clear repeats the id of the firing it ends.
 public struct AlertFiring: Codable, Equatable, Sendable {
     public var id: String
@@ -119,9 +131,13 @@ public struct AlertFiring: Codable, Equatable, Sendable {
     public var n: Int
     /// Answering treatments acknowledged in the headline: 0, 1, or 2 for two or more.
     public var treated: Int
+    /// What its words say isn't known; nil = nothing (every other source).
+    public var doubt: AlertDoubt?
 
-    public init(id: String, kind: AlertKind, at: Date, reading: GlucoseSample?, threshold: Double, n: Int, treated: Int)
-    {
+    public init(
+        id: String, kind: AlertKind, at: Date, reading: GlucoseSample?, threshold: Double, n: Int, treated: Int,
+        doubt: AlertDoubt? = nil
+    ) {
         self.id = id
         self.kind = kind
         self.at = at
@@ -129,6 +145,7 @@ public struct AlertFiring: Codable, Equatable, Sendable {
         self.threshold = threshold
         self.n = n
         self.treated = treated
+        self.doubt = doubt
     }
 
     public var headline: String { kind.headline(treated: treated) }
@@ -138,6 +155,21 @@ public struct AlertFiring: Codable, Equatable, Sendable {
         let v = UInt64.random(in: .min ... .max, using: &rng)
         let hex = String(v, radix: 16)
         return String(repeating: "0", count: 16 - hex.count) + hex
+    }
+}
+
+/// The source still shows a number (SPEC §1 "The same number", "A low that lasts").
+public struct SameNumber: Codable, Equatable, Sendable {
+    /// Believed until then.
+    public var until: Date
+    /// The reading, or the held number, it is; nil = none known when the source said it.
+    public var of: GlucoseSample?
+    public var shown: ShownNumber
+
+    public init(until: Date, of: GlucoseSample?, shown: ShownNumber = .steady) {
+        self.until = until
+        self.of = of
+        self.shown = shown
     }
 }
 

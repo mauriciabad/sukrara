@@ -86,7 +86,7 @@ extension CardSurface {
     /// `words` = the language the card draws in (the app and the widget: the person's; the tests: each case's).
     func style(
         _ cfg: GraphConfig, _ overrides: PlaceOverrides = PlaceOverrides(), sensor: SensorInfo?,
-        pause: CardPause? = nil, pump: PumpCard? = nil, words: CardWords = .en
+        pause: CardPause? = nil, sameNumber: Bool = false, pump: PumpCard? = nil, words: CardWords = .en
     ) -> CardStyle {
         var g = cfg.graphStyle(hours: overrides.hours)
         g.side = overrides.side ?? cfg.side
@@ -105,6 +105,7 @@ extension CardSurface {
         if let n = overrides.slots { st.maxSlots = Swift.max(0, Swift.min(Slots.maxCount, n)) }
         st.sensor = sensor
         st.pause = pause
+        st.sameNumber = sameNumber
         st.pump = pump
         st.arrows = cfg.drawnArrows
         return st.speaking(words)

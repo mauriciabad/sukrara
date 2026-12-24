@@ -148,15 +148,11 @@ public final class JugglucoModel {
     }
 
     static func question(_ host: String, answer: @escaping (LanAnswer, String) -> Void) -> Question {
-        Question(
-            title: L10n.t("Is it the same person?"),
-            text: L10n.t(
+        Question.whose(
+            L10n.t(
                 "Another Juggluco answers at \(host), and it has none of the sensors this Mac has read. If it's the same person's, on a new phone for example, the history on this Mac goes on with it. If it's someone else's, the history stays apart."
-            ),
-            answers: [
-                .init(title: L10n.t("Same Person")) { answer(.samePerson, host) },
-                .init(title: L10n.t("Someone Else")) { answer(.someoneElse, host) },
-            ], cancelled: { answer(.cancel, host) })
+            ), same: { answer(.samePerson, host) }, another: { answer(.someoneElse, host) },
+            cancelled: { answer(.cancel, host) })
     }
 
     /// Two sensors never read quite the same, and a change by hand leaves no gap between them.

@@ -53,6 +53,7 @@ import Testing
         case "slot_cv_short": d.cv
         case "card_no_readings_yet": d.noReadingsYet
         case "card_no_reading_since": d.noReadingSince
+        case "card_same_number_since": d.sameNumberSince
         case "card_sensor_ended": d.sensorEnded
         case "card_warming_up": d.warmingUp
         case "card_ready_at": d.readyAt("X")

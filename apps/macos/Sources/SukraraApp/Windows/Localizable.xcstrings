@@ -27684,6 +27684,118 @@
           }
         }
       }
+    },
+    "Sukrara · same number since %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara · same number since %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sukrara · mismo número desde las %@"
+          }
+        }
+      }
+    },
+    "Wait while the number repeats" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait while the number repeats"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperar mientras el número se repite"
+          }
+        }
+      }
+    },
+    "Only for the Dexcom app's notification" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only for the Dexcom app's notification"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo para la notificación de la app Dexcom"
+          }
+        }
+      }
+    },
+    "If their Dexcom app keeps an old number, No data can come about 45 min after the last reading, or with its next reminder if it rang just before. After %@ there is a silent notice. Sensor ended waits as long" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If their Dexcom app keeps an old number, No data can come about 45 min after the last reading, or with its next reminder if it rang just before. After %@ there is a silent notice. Sensor ended waits as long"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si su app Dexcom se queda con un número antiguo, el aviso de sin datos puede llegar unos 45 min después de la última lectura, o con el próximo recordatorio si acaba de sonar. A los %@ hay un aviso sin sonido. El de sensor finalizado espera lo mismo"
+          }
+        }
+      }
+    },
+    "Sensor ended doesn't wait" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor ended doesn't wait"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El aviso de sensor finalizado no espera"
+          }
+        }
+      }
+    },
+    "Only Sensor ended waits, up to about 45 min after the last reading" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only Sensor ended waits, up to about 45 min after the last reading"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo espera el aviso de sensor finalizado, hasta unos 45 min después de la última lectura"
+          }
+        }
+      }
+    },
+    "Rings after %@, also when their glucose is steady. Sensor ended doesn't wait either" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rings after %@, also when their glucose is steady. Sensor ended doesn't wait either"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suena a los %@, también con la glucosa estable. El aviso de sensor finalizado tampoco espera"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -80,9 +80,17 @@ import Testing
         func firing() -> AlertFiring? {
             guard let kind = c.kind.flatMap(AlertKind.init(rawValue:)) else { return nil }
             let reading = c.mgdl.map { GlucoseSample(at: readingAt(c), mgdl: $0, rate: c.rate) }
+            // SPEC §1: the notice while no data waits, and a number of unknown age (a Mac's are always the wearer's)
+            let doubt: AlertDoubt? =
+                switch c.why {
+                case "wearer_same_number_waits": .sameNumber
+                case "wearer_held": .ageUnknown
+                case "wearer_still": .stillShown
+                default: nil
+                }
             return AlertFiring(
                 id: "e1", kind: kind, at: at, reading: reading, threshold: kind == .noData ? 20 : 70, n: 1,
-                treated: c.treated ?? 0)
+                treated: c.treated ?? 0, doubt: doubt)
         }
         let why: AlertText.Why? =
             switch c.why {
@@ -90,6 +98,7 @@ import Testing
             case "update": .update(thisApp: true)
             case "update_wearer": .update(thisApp: false)
             // #265: which side of a follow is quiet (`wearer_phone`, `wearer_<src>`)
+            case "wearer_same_number_waits", "wearer_held", "wearer_still": .wearer(from: "dexcomApp")
             case let w? where w.hasPrefix("wearer_"): .wearer(from: String(w.dropFirst("wearer_".count)))
             default: nil
             }

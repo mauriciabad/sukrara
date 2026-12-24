@@ -43,6 +43,9 @@ final class AlertController {
     /// The alert posts macOS refused on their last try (`Show:level UNErrorDomain 1`; the notifier's): the panel's
     /// "An alert couldn't be shown" with *Copy Report*, until an alert of that group is posted.
     var failedSteps: Set<String> = []
+    /// The low of unknown age, or the old one the wearer's Dexcom app still shows, that alerts here (SPEC §1), this Mac's rules'
+    /// or the wearer's mirrored one: the card shows the last reading, or none any more, so the panel says this one. nil = none.
+    private(set) var heldLow: AlertFiring?
     /// `ui` changed (an alert came up or ended, a mute started or ran out): the widgets redraw the card's badge.
     @ObservationIgnored var onUIChange: (() -> Void)?
     /// Whether this Mac can add treatments now (following with *Can add treatments*): the notifications then offer *Treatment*
@@ -116,6 +119,9 @@ final class AlertController {
     /// The glucose this Mac alerts on is someone else's (`AppModel.followsSomeoneElse`): her *Alert sources* and the
     /// unexplained-high checklist are her own glucose's only (SPEC §2 "Alert sources", §9).
     @ObservationIgnored private(set) var followsSomeoneElse = false
+    /// What the wearer's phone last said about a number it still shows (`sameNumber`; `until` nil = none; nil = nothing said
+    /// yet): said to the rules once, since a clock set back moves what they keep.
+    @ObservationIgnored private var sameSaid: (until: Date?, shown: ShownNumber)?
     /// Whether her *Alert sources* answer still holds (`PumpRings`): while its pump isn't the one in use or its data stopped,
     /// every alert rings as set.
     @ObservationIgnored var ringsHold: (AlertSettings) -> Bool = { _ in true }
@@ -214,10 +220,30 @@ final class AlertController {
         // one dated after now counts as taken now (SPEC §1 "The clock")
         newest = max(newest ?? .distantPast, min(sample.at, clock.now))
         if mirroring {
-            for side in mirror.reading(sample, settings, at: clock.now) { notifier.removeMuted(side) }
+            for side in mirror.reading(sample, settings, at: clock.now) {
+                notifier.removeMuted(side)
+            }
         }
         handle(.reading(sample))
         refreshValues()
+    }
+
+    /// The rules have a reading to count from (none after a launch or a reset, until the source gives its newest).
+    var hasReading: Bool { engine.context.latest != nil }
+
+    /// The wearer's phone says its source still shows a number that brings no reading (`shown`: which), believed until then;
+    /// nil = it doesn't any more (SPEC §1 "The same number", "A low that lasts"). Give the newest reading first; only rules
+    /// without one (`hasReading`) hear before it that its number repeats.
+    func sameNumber(until: Date?, shown: ShownNumber = .steady) {
+        // of unknown age, and this Mac's rules were never given one: mirrored, it is the wearer's alert
+        if shown == .held, until != nil, engine.held.isEmpty { return }
+        // a reading (or a held number) that came after the word it belongs to took it away: said again
+        let lost = until.map { $0 > clock.now } == true && engine.sameNumber == nil
+        guard sameSaid.map({ $0 != (until, shown) }) ?? true || lost else { return }
+        sameSaid = (until, shown)
+        // every other source: nothing to take back, so the rules don't even hear of it
+        guard until != nil || engine.sameNumber != nil else { return }
+        handle(.sameNumber(until: until, shown: shown))
     }
 
     /// `r` is no news to the rules: not newer than the last reading from before Sukrara opened, nor that one corrected. By
@@ -349,15 +375,28 @@ final class AlertController {
 
     /// With every input (a reading, Mute all, the settings, the timer) and every word of the source.
     private func evaluateSensorEnded() {
+        noteSensor()
         let was = sensorEnded.state
         let on = settings.on && settings.sensorEnded
         presentSensorEnded(
             sensorEnded.evaluate(
-                sensorEnd, latest: newestRead, on: on, muteAllUntil: pumpMuteAll,
+                sensorEndNow, latest: newestRead, on: on, muteAllUntil: pumpMuteAll,
                 now: Int64(clock.now.timeIntervalSince1970), quietUntil: noDataOffUntil))
         if sensorEnd != nil || was != nil { scheduleWake() }
         if sensorEnded.state != was { save() }
         if let judged, judged.disproved != sensorEnded.disproves(sensorEnd, latest: newestRead) { judge() }
+    }
+
+    /// The rules hear what the sensor is doing by all that is known now, before anything changes it (`AlertEngine.sensorIs`).
+    private func noteSensor() {
+        engine.sensorIs(sensorEndNow?.phase(latest: newestRead, now: Int64(clock.now.timeIntervalSince1970)))
+    }
+
+    /// `sensorEnd`, and until when the wearer's Dexcom app still shows the last number: that puts the notice off.
+    private var sensorEndNow: SensorEndNow? {
+        var end = sensorEnd
+        end?.shownUntil = engine.shownUntil(at: clock.now).map { Int64($0.timeIntervalSince1970) }
+        return end
     }
 
     /// Also the last one from before Sukrara opened (`AlertEngine.kept`): this Mac has read that sensor.
@@ -426,10 +465,23 @@ final class AlertController {
     }
 
     /// An alert event of the wearer's phone (PROTOCOL-v2 "Alerts"). No data is always this Mac's own.
+    /// With this Mac's own rules only a number of unknown age counts (SPEC §1): these rules judge it, it comes no other way.
     func wearerAlert(_ p: AlertPayload) {
-        guard mirroring, settings.on, let kind = AlertKind(rawValue: p.kind), kind != .noData else { return }
+        guard settings.on, let kind = AlertKind(rawValue: p.kind), kind != .noData else { return }
+        guard mirroring else {
+            guard p.held, p.fires || p.shows || p.alone, let sgv = p.sgv, let t = p.t else { return }
+            let at = Date(timeIntervalSince1970: TimeInterval(t))
+            // still on its way from a follow that ended, as a reading (#128)
+            if let fence, at <= fence { return }
+            handle(.held(GlucoseSample(at: at, mgdl: Double(sgv))))
+            return
+        }
+        // a number the wearer's rules made no alert of is nothing to mirror
+        guard !p.alone else { return }
         noteClock()
         defer { expireMirror() }
+        let doubt: AlertDoubt? = p.still ? .stillShown : p.held ? .ageUnknown : nil
+        let doubtedAt = doubt == nil ? nil : p.t.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         let at = Date(timeIntervalSince1970: TimeInterval(p.at))
         if p.fires {
             let firing = AlertFiring(
@@ -438,11 +490,12 @@ final class AlertController {
                     GlucoseSample(
                         at: Date(timeIntervalSince1970: TimeInterval(p.t ?? p.at)), mgdl: Double(sgv), rate: p.rate)
                 },
-                threshold: p.threshold ?? settings[kind].threshold, n: p.count, treated: p.treatments)
+                threshold: p.threshold ?? settings[kind].threshold, n: p.count, treated: p.treatments,
+                doubt: doubt)
             mirrored[kind.group] = firing
             // #39: the wearer's very low nobody answered there, when this Mac takes escalations
             let escalated = p.esc != nil && settings.escalation.follow
-            if mirror.fire(kind, id: p.id, at: at, escalated: escalated) {
+            if mirror.fire(kind, id: p.id, at: at, escalated: escalated, doubtedAt: doubtedAt) {
                 if escalated { notifier.log(AlertLog.escalated(kind)) }
                 present(
                     firing, sound: true, category: category(kind),
@@ -456,9 +509,12 @@ final class AlertController {
                     GlucoseSample(
                         at: Date(timeIntervalSince1970: TimeInterval(p.t ?? p.at)), mgdl: Double(sgv), rate: p.rate)
                 },
-                threshold: p.threshold ?? settings[kind].threshold, n: p.count, treated: p.treatments)
+                threshold: p.threshold ?? settings[kind].threshold, n: p.count, treated: p.treatments,
+                doubt: doubt)
             mirrored[kind.group] = firing
-            if mirror.show(kind, id: p.id, at: at) { present(firing, sound: false, category: category(kind)) }
+            if mirror.show(kind, id: p.id, at: at, doubtedAt: doubtedAt) {
+                present(firing, sound: false, category: category(kind))
+            }
         } else if p.answered {
             // answered on the wearer's phone: shown again plain, without sound
             if let id = mirror.answered(kind), let f = mirrored[kind.group], f.id == id {
@@ -468,6 +524,7 @@ final class AlertController {
         } else if mirror.clear(kind, id: p.id) {
             remove(kind.group)
         }
+        refreshUI()
         save()
     }
 
@@ -604,6 +661,7 @@ final class AlertController {
         mirror = AlertMirror()
         mirrored = [:]
         muteAllSeen = nil
+        sameSaid = nil
         // what is still on its way from the old source can't arm no data again (#128); the next source's start clears it
         fence = clock.now
         run(effects)
@@ -628,6 +686,7 @@ final class AlertController {
     @discardableResult
     private func handle(_ input: AlertInput) -> [AlertEffect] {
         noteClock()
+        noteSensor()
         let effects = engine.handle(input, at: clock.now, monotonic: clock.monotonic)
         if case .reading(let r) = input { highCheck.reading(r) }
         run(effects)
@@ -681,7 +740,10 @@ final class AlertController {
             case .fire(let f): present(f, sound: true, category: category(f.kind))
             case .resume(let f): present(f, sound: false, category: category(f.kind))
             // the episode's alert on screen again without sound, unless the person dismissed it (then the next ring)
-            case .show(let f): present(f, sound: false, category: category(f.kind))
+            case .show(let f):
+                // no data's silent notice is news, not an alert back on screen: a dismissal hid the one before it
+                if f.doubt == .sameNumber { dismissed.remove(f.kind.group) }
+                present(f, sound: false, category: category(f.kind))
             case .clear(let f): remove(f.kind.group)
             case .back(let side):
                 notifier.log(AlertLog.back(side))
@@ -709,7 +771,8 @@ final class AlertController {
         let ended =
             settings.on && settings.sensorEnded
             ? sensorEnded.nextCheckAt(
-                sensorEnd, latest: newestRead, muteAllUntil: pumpMuteAll, now: Int64(clock.now.timeIntervalSince1970),
+                sensorEndNow, latest: newestRead, muteAllUntil: pumpMuteAll,
+                now: Int64(clock.now.timeIntervalSince1970),
                 quietUntil: noDataOffUntil
             ).map { Date(timeIntervalSince1970: TimeInterval($0)) } : nil
         let at = [engineWake, step, held, pump, ended].compactMap { $0 }.min()
@@ -731,7 +794,10 @@ final class AlertController {
             rangAt[g] = clock.now
         }
         var shown = f
-        if g != .noData, let r = latest, f.reading.map({ $0.at < r.at }) ?? true { shown.reading = r }
+        if g != .noData, let r = latest, f.reading.map({ $0.at < r.at }) ?? true {
+            shown.reading = r
+            shown.doubt = nil  // a reading, whatever the number before it was
+        }
         notifier.post(shown, sound: sound, category: category, escalated: escalated)
         shownLook[g] = shown.reading.map { AlertLiveValue.look($0, now: clock.now, stale: stale) }
     }
@@ -758,7 +824,7 @@ final class AlertController {
         deferredAt = nil
         for g in [AlertGroup.level, .rate] where !dismissed.contains(g) {
             guard let f = onScreen(g), let shown = shownLook[g] else { continue }
-            if let fr = f.reading, fr.at > r.at { continue }
+            if let fr = f.reading, fr.at > r.at || (fr.at == r.at && f.doubt != nil) { continue }
             let next = AlertLiveValue.look(r, now: now, stale: stale)
             guard AlertLiveValue.changed(shown, next) else { continue }
             guard AlertLiveValue.due(shown, next, rangAt: rangAt[g], now: now) else {
@@ -771,6 +837,7 @@ final class AlertController {
             }
             var u = f
             u.reading = r
+            u.doubt = nil
             notifier.post(
                 u, sound: false, category: category(f.kind), escalated: mirroring && mirror.isEscalated(g))
             shownLook[g] = next
@@ -807,9 +874,26 @@ final class AlertController {
     func refreshUI() {
         var state = engine.uiState(at: clock.now)
         if mirroring, state.muteAllUntil == nil { state.muteAllUntil = mirror.muteAllEnd(at: clock.now) }
+        let low = doubtedLow()
+        if low != heldLow { heldLow = low }
         guard state != ui else { return }
         ui = state
         onUIChange?()
+    }
+
+    private func doubtedLow() -> AlertFiring? {
+        if mirroring {
+            guard let f = mirrored[.level], f.doubt == .ageUnknown || f.doubt == .stillShown, let n = f.reading,
+                mirror.isUp(.level),
+                latest.map({ $0.at <= n.at }) ?? true
+            else { return nil }
+            return f
+        }
+        let now = clock.now
+        guard let (n, doubt) = engine.doubtedLow(at: now),
+            let kind = AlertEngine.kind(of: n, engine.settingsInForce(at: now))
+        else { return nil }
+        return AlertFiring(id: "", kind: kind, at: n.at, reading: n, threshold: 0, n: 0, treated: 0, doubt: doubt)
     }
 
     private func category(_ kind: AlertKind) -> String {

@@ -9,6 +9,8 @@ import SukraraCore
 /// say) and `sourceStart` = when the source started (nil = long ago). `id`: the source's identity of the sensor (nil = none).
 /// `saidAt`: when the source last answered without knowing another sensor (nil = not since the end, `.max` = it says so now;
 /// `SensorWindow.Word`). `dated`: its dates are the sensor's own; false = someone typed the start in (a Nightscout site's).
+/// `shownUntil`: until when the source's app still shows the last reading's number (`AlertEngine.shownUntil`; nil = it doesn't):
+/// that only puts the notice off.
 public struct SensorEndNow: Equatable, Sendable {
     public var end: Int64?
     public var endedAt: Int64?
@@ -17,10 +19,11 @@ public struct SensorEndNow: Equatable, Sendable {
     public var id: String?
     public var saidAt: Int64?
     public var dated: Bool
+    public var shownUntil: Int64?
 
     public init(
         end: Int64?, endedAt: Int64? = nil, sourceStart: Int64? = nil, start: Int64 = 0, id: String? = nil,
-        saidAt: Int64? = .max, dated: Bool = true
+        saidAt: Int64? = .max, dated: Bool = true, shownUntil: Int64? = nil
     ) {
         self.end = end
         self.endedAt = endedAt
@@ -29,6 +32,7 @@ public struct SensorEndNow: Equatable, Sendable {
         self.id = id
         self.saidAt = saidAt
         self.dated = dated
+        self.shownUntil = shownUntil
     }
 
     /// The source itself stands behind the end, its `latest` reading being the last: it answered after the readings had
@@ -49,7 +53,7 @@ public struct SensorEndNow: Equatable, Sendable {
         SensorTiming.phase(
             start: TimeInterval(start), warmupEnd: TimeInterval(start), end: end.map(TimeInterval.init) ?? .infinity,
             latest: latest.map(TimeInterval.init), now: TimeInterval(now), endedAt: endedAt.map(TimeInterval.init),
-            sourceStart: started(now).map(TimeInterval.init))
+            sourceStart: started(now).map(TimeInterval.init), shownUntil: shownUntil.map(TimeInterval.init))
     }
 }
 
@@ -258,7 +262,9 @@ public struct SensorEndedNotice: Sendable {
     public func nextCheckAt(
         _ sensor: SensorEndNow?, latest: Int64?, muteAllUntil: Int64, now: Int64, quietUntil: Int64 = 0
     ) -> Int64? {
-        let stopped = sensor.flatMap { heard($0, latest: latest, now: now) }.map { $0 + Self.stopped + 1 } ?? 0
+        let silent = sensor.flatMap { heard($0, latest: latest, now: now) }.map { $0 + Self.stopped + 1 } ?? 0
+        // a word of the source that it ended goes before the number it still shows
+        let stopped = max(silent, sensor?.endedAt == nil ? sensor?.shownUntil ?? 0 : 0)
         if let up {
             // told, and nothing has come back since
             guard !up.rang || up.stoppedAgain(latest) else { return nil }

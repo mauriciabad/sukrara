@@ -31,7 +31,7 @@ public struct CardWords: Sendable {
         /// A slot's window: "1d", "12h" / "1 d", "12 h".
         let periodDays, periodHours: @Sendable (Int) -> String
         let average, gmi, cv: String
-        let noReadingsYet, noReadingSince, sensorEnded, warmingUp, almostReady, waitingReading: String
+        let noReadingsYet, noReadingSince, sameNumberSince, sensorEnded, warmingUp, almostReady, waitingReading: String
         let readyAt: @Sendable (String) -> String
         /// LibreView's maintenance in the value's place (`CardPause`): "LibreView maintenance", "until 23:00".
         let maintenance: String
@@ -111,6 +111,8 @@ public struct CardWords: Sendable {
     let range: (veryLow: String, low: String, high: String, veryHigh: String, extremelyHigh: String)
     let noReadings: String
     let noReadingSince: @Sendable (String) -> String
+    /// The source still shows the last reading's number (`CardData.sameNumber`).
+    let sameNumberSince: @Sendable (String) -> String
     /// LibreView's maintenance after "no reading since": with its end, or without one.
     let maintenanceUntil: @Sendable (String) -> String
     let maintenance: String
@@ -159,7 +161,8 @@ public struct CardWords: Sendable {
             sensorEndedPill: "Ended · Replace sensor", sensorEndedPillShort: "Ended", backToNow: "Now", now: "now",
             mutedFor: { "Muted · \($0)" }, timeLeft: { left, _ in "\(left) left" },
             periodDays: { "\($0)d" }, periodHours: { "\($0)h" }, average: "avg", gmi: "GMI", cv: "CV",
-            noReadingsYet: "No readings yet", noReadingSince: "No reading since", sensorEnded: "Sensor ended",
+            noReadingsYet: "No readings yet", noReadingSince: "No reading since",
+            sameNumberSince: "Same number since", sensorEnded: "Sensor ended",
             warmingUp: "Warming up", almostReady: "Almost ready", waitingReading: "Waiting for the first reading",
             readyAt: { "Ready at \($0)" }, maintenance: "LibreView maintenance", until: { "until \($0)" },
             replaceInApp: { "Replace in \($0)" },
@@ -196,6 +199,7 @@ public struct CardWords: Sendable {
         ),
         range: ("very low", "low", "high", "very high", "extremely high"),
         noReadings: "Glucose: no readings yet", noReadingSince: { "Glucose: no reading since \($0)" },
+        sameNumberSince: { "Glucose: the same number since \($0). It can be old" },
         maintenanceUntil: { "LibreView maintenance until \($0)" }, maintenance: "LibreView maintenance",
         lastReading: { "Glucose: last reading \($0)" },
         warmingUp: { left, _ in "Sensor warming up, \(left) left" },
@@ -230,7 +234,8 @@ public struct CardWords: Sendable {
             backToNow: "Ahora", now: "ahora", mutedFor: { "Silenciadas · \($0)" },
             timeLeft: { "\(queda($1)) \($0)" }, periodDays: { "\($0) d" }, periodHours: { "\($0) h" },
             average: "media", gmi: "GMI", cv: "CV", noReadingsYet: "Aún no hay lecturas",
-            noReadingSince: "Sin lecturas desde", sensorEnded: "Sensor terminado", warmingUp: "Calentando",
+            noReadingSince: "Sin lecturas desde", sameNumberSince: "Mismo número desde",
+            sensorEnded: "Sensor terminado", warmingUp: "Calentando",
             almostReady: "Casi listo", waitingReading: "Esperando la primera lectura", readyAt: { "Listo a las \($0)" },
             maintenance: "Mantenimiento de LibreView", until: { "hasta las \($0)" },
             replaceInApp: { "Cambiar en \($0)" }, sensorEndedInApp: { "Terminado · Cambiar en \($0)" },
@@ -266,6 +271,7 @@ public struct CardWords: Sendable {
         ),
         range: ("muy baja", "baja", "alta", "muy alta", "extremadamente alta"),
         noReadings: "Glucosa: aún no hay lecturas", noReadingSince: { "Glucosa: sin lecturas desde \($0)" },
+        sameNumberSince: { "Glucosa: el mismo número desde \($0). Puede ser antiguo" },
         maintenanceUntil: { "mantenimiento de LibreView hasta las \($0)" }, maintenance: "mantenimiento de LibreView",
         lastReading: { "Glucosa: última lectura \($0)" },
         warmingUp: { "Sensor calentando, \(queda($1)) \($0)" },
@@ -433,7 +439,7 @@ enum A11y {
         case .none: glucose = w.noReadings
         case .noReadings:
             glucose =
-                w.noReadingSince(data.latest.map { Freshness.timeText($0.t, now: data.now) } ?? "")
+                since(data, words: w)(data.latest.map { Freshness.timeText($0.t, now: data.now) } ?? "")
                 + (data.pause.map { ", " + w.paused($0) } ?? "")
         case .value:
             guard let r = data.latest else { return w.noReadings }
@@ -530,8 +536,13 @@ enum A11y {
         case .none: return nil
         case .time: return w.lastReading(time)
         case .dimmed: return "\(w.lastReading(time)), \(w.old)"
-        case .noReadings, .face: return w.noReadingSince(time) + (data.pause.map { ", " + w.paused($0) } ?? "")
+        case .noReadings, .face: return since(data, words: w)(time) + (data.pause.map { ", " + w.paused($0) } ?? "")
         }
+    }
+
+    /// "No reading since 9:50", or while the source shows its number still "the same number since 9:50. It can be old".
+    private static func since(_ data: CardData, words w: CardWords) -> @Sendable (String) -> String {
+        data.sameNumber ? w.sameNumberSince : w.noReadingSince
     }
 
     /// What the status pill says, in full words: the action an alert asks for, or the mute and its time left. Nothing

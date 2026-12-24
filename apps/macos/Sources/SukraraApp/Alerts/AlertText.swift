@@ -46,6 +46,10 @@ struct AlertText: Equatable {
 
     /// The title with why no data comes: "No data · LibreView maintenance", "No data · update Sukrara".
     func title(_ f: AlertFiring, escalated: Bool, why: Why?) -> String {
+        // no data waits (SPEC §1 "The same number"): only the wearer's phone reads the Dexcom app
+        if f.doubt == .sameNumber {
+            return language == .en ? "Same number, it can be old" : "Mismo número, puede ser antiguo"
+        }
         guard f.kind == .noData, let why else { return title(f, escalated: escalated) }
         let en = language == .en
         let context =
@@ -91,9 +95,26 @@ struct AlertText: Equatable {
             guard let r = f.reading else { return en ? "No reading yet" : "Aún no hay lecturas" }
             // when it came, not "for 20 min": a time never goes out of date on a notification left up
             let at = Freshness.timeText(r.at.timeIntervalSince1970, now: now.timeIntervalSince1970)
+            if f.doubt == .sameNumber {
+                return en
+                    ? "Since \(at) · \(value(r)) in their Dexcom app" : "Desde las \(at) · \(value(r)) en su app Dexcom"
+            }
             return en ? "Last reading \(at) · \(value(r))" : "Última lectura \(at) · \(value(r))"
         }
         guard let r = f.reading else { return en ? "No recent reading" : "Sin lectura reciente" }
+        // a low the Dexcom app still shows after its 15 min: an old number, so since when, and what to do
+        if f.doubt == .stillShown {
+            let since = Freshness.timeText(r.at.timeIntervalSince1970, now: now.timeIntervalSince1970)
+            return en
+                ? "\(value(r)) · check with a meter · their Dexcom app, since \(since)"
+                : "\(value(r)) · que use un glucómetro · su Dexcom, desde las \(since)"
+        }
+        // no arrow and no time: neither is known
+        if f.doubt == .ageUnknown {
+            return en
+                ? "\(value(r)) · check with a meter · their Dexcom app, age unknown"
+                : "\(value(r)) · que use un glucómetro · su Dexcom, antigüedad desconocida"
+        }
         let look = Self.look(r, now: now, stale: stale)
         let shown = "\(value(r)) \(look.arrowText ?? "")"
         var text = shown

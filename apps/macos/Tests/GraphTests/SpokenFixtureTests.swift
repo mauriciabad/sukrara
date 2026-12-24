@@ -57,7 +57,8 @@ import Testing
         style.pump = pump
         let data = CardData(
             readings: (history ?? []) + [latest].compactMap { $0 }, sensor: sensor,
-            alerts: CardAlerts(status: status(c.string("status"))), now: now, pump: pump)
+            alerts: CardAlerts(status: status(c.string("status"))), now: now, pump: pump,
+            sameUntil: c.bool("sameNumber") == true ? now + 600 : nil)
         // the reading's time as the clock writes it here (another test's 12 / 24-hour switch is its task's own)
         let time = latest.map { Freshness.timeText($0.t, now: now) } ?? ""
         for (lang, words) in Self.languages {

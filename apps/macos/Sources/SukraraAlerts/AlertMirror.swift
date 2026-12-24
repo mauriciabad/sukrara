@@ -24,6 +24,8 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     private struct Newest: Codable, Equatable, Sendable {
         var id: String
         var kind: AlertKind
+        /// The time of its number when that one is of unknown age, or old and still shown: newer than the readings here.
+        var doubtedAt: Date?
     }
 
     public private(set) var snoozes = SideSnoozes()
@@ -44,18 +46,23 @@ public struct AlertMirror: Codable, Equatable, Sendable {
 
     public func muteAllEnd(at t: Date) -> Date? { muteAllUntil.flatMap { $0 > t ? $0 : nil } }
     public func isShowing(_ group: AlertGroup) -> Bool { shown[group] != nil }
+    /// The wearer's newest firing of `group` is still up on the wearer's side, shown here or not.
+    public func isUp(_ group: AlertGroup) -> Bool { newest[group] != nil && !newestCleared.contains(group) }
     /// #39: the wearer's very low of `group` shows here escalated (nobody answered it on the wearer's phone).
     public func isEscalated(_ group: AlertGroup) -> Bool { escalated.contains(group) }
 
     /// The wearer fired `kind` (firing `id`) at `at`: true = show it here. `escalated` (#39: nobody answered the very low
     /// on the wearer's phone and this device takes escalations): its first escalation shows whatever this device's Mute,
-    /// Remind less or Mute all say; the escalated repeats after it follow them again.
-    public mutating func fire(_ kind: AlertKind, id: String, at: Date, escalated esc: Bool = false) -> Bool {
+    /// Remind less or Mute all say; the escalated repeats after it follow them again. `doubtedAt`: the time of its number when
+    /// that one is of unknown age or still shown after its 15 min (SPEC §1).
+    public mutating func fire(
+        _ kind: AlertKind, id: String, at: Date, escalated esc: Bool = false, doubtedAt: Date? = nil
+    ) -> Bool {
         let side = kind.side
         let g = kind.group
         let breaks = esc && !escalated.contains(g)
         if newest[g]?.id == id && !breaks { return false }  // the same firing again (BLE and several relays)
-        newest[g] = Newest(id: id, kind: kind)
+        newest[g] = Newest(id: id, kind: kind, doubtedAt: doubtedAt)
         newestCleared.remove(g)
         if breaks {
             escalated.insert(g)
@@ -82,10 +89,10 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     /// The wearer shows its firing `id` of `kind` again without sound (`show`, SPEC §4): true = show it here silently.
     /// Not when it is the same one again or this device's Mute / Mute all quiets the side; it isn't a ring, so Remind
     /// less doesn't space it.
-    public mutating func show(_ kind: AlertKind, id: String, at: Date) -> Bool {
+    public mutating func show(_ kind: AlertKind, id: String, at: Date, doubtedAt: Date? = nil) -> Bool {
         let g = kind.group
         if newest[g]?.id == id { return false }
-        newest[g] = Newest(id: id, kind: kind)
+        newest[g] = Newest(id: id, kind: kind, doubtedAt: doubtedAt)
         newestCleared.remove(g)
         if (snoozes[kind.side]?.isMuted(at: at) ?? false) || muteAllEnd(at: at) != nil { return false }
         shown[g] = Newest(id: id, kind: kind)
@@ -116,8 +123,11 @@ public struct AlertMirror: Codable, Equatable, Sendable {
 
     /// A reading this device got at `t` (nil = none recent): ends a side's Mute / Remind less back by the margin.
     public mutating func reading(_ r: GlucoseSample?, _ s: AlertSettings, at t: Date) -> [AlertSide] {
-        snoozes.advance(at: t, backMin: s.notificationActions.backMin) { side in
+        // the wearer's low of unknown age is newer than this reading, which says nothing of being back in range then (SPEC §1)
+        let low = newestCleared.contains(.level) ? nil : newest[.level]?.doubtedAt
+        return snoozes.advance(at: t, backMin: s.notificationActions.backMin) { side in
             guard let r, t.timeIntervalSince(r.at) <= AlertEngine.freshness else { return nil }
+            if side == .low, let low, low >= r.at { return false }
             return isBackByMargin(side, r, s)
         }
     }
