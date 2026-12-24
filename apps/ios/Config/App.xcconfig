@@ -1,0 +1,7 @@
+#include "Shared.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = app.mauri.sukrara
+CODE_SIGN_ENTITLEMENTS = Config/Sukrara.entitlements
+INFOPLIST_KEY_CFBundleDisplayName = Sukrara
+INFOPLIST_KEY_NSSupportsLiveActivities = YES
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait

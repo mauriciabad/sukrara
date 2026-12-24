@@ -1,0 +1,113 @@
+{
+  "default-configuration": "Debug",
+  "configurations": [
+    "Debug",
+    "Release",
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+    ],
+  },
+  "packages": [
+    {
+      "kind": "local",
+      "path": "../macos",
+    },
+  ],
+  "files": [
+    { "kind": "folder", "path": "App", "target-membership": [ "Sukrara" ] },
+    {
+      "kind": "group",
+      "path": "Config",
+      "children": [
+        { "path": "App.xcconfig" },
+        { "path": "Shared.xcconfig" },
+        { "path": "Sukrara.entitlements" },
+        { "path": "Widget.xcconfig" },
+        { "path": "Widget-Info.plist" },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Packages",
+      "children": [
+        { "path": "<PROJECT>/../macos" },
+      ],
+    },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "Sukrara", "SukraraWidget" ] },
+    { "kind": "folder", "path": "Widget", "target-membership": [ "SukraraWidget" ] },
+    {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/Sukrara.app", "id": "00E622539BEBB1992D936114", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/SukraraWidget.appex", "id": "DE5AD8BC178B79FAD4285DAA", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Sukrara/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "Sukrara",
+      "id": "15F170C316CC8F77BC134BF1",
+      "product": "Products/Sukrara.app",
+      "product-type": "application",
+      "specialized-configurations": [
+        { "name": "Debug", "file": "Config/App.xcconfig" },
+        { "name": "Release", "file": "Config/App.xcconfig" },
+      ],
+      "dependencies": [
+        "SukraraWidget",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "resources",
+        "frameworks",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
+      ],
+      "package-product-members": [
+        {
+          "product-name": "SukraraAlerts",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "SukraraCore",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "SukraraGraph",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "SukraraShare",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+    }, {
+      "name": "SukraraWidget",
+      "id": "C9EB53A2A4206D32194E31BC",
+      "product": "Products/SukraraWidget.appex",
+      "product-type": "app-extension",
+      "specialized-configurations": [
+        { "name": "Debug", "file": "Config/Widget.xcconfig" },
+        { "name": "Release", "file": "Config/Widget.xcconfig" },
+      ],
+      "build-phases": [
+        "compile-sources",
+        "resources",
+        "frameworks",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "SukraraCore",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "SukraraGraph",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+    },
+  ],
+  "last-upgrade": "27.3",
+}
