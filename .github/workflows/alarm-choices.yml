@@ -1,0 +1,63 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Only for the branch `alarm-choices` (#377), while the Mac is measured on. Never lands: this commit is dropped before the branch does.
+name: Alarm choices
+on:
+  push:
+    branches: [alarm-choices]
+permissions:
+  contents: read
+concurrency:
+  group: alarm-choices
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: monitor
+            tasks: ":monitor:testDebugUnitTest"
+          - name: others
+            tasks: ":pen:testDebugUnitTest"
+          - name: format
+            tasks: "spotlessApply"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: Gradle
+        working-directory: apps/android
+        run: |
+          set -f
+          ./gradlew --no-daemon --continue ${{ matrix.tasks }}
+      - name: What the formatter changed
+        if: always()
+        run: git diff | tee "$RUNNER_TEMP/spotless.diff"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/spotless.diff
+            apps/android/**/build/test-results/**/*.xml
+            apps/android/app/build/outputs/apk/full/debug/*.apk
+          retention-days: 7
+  # each part taken out once: a test must notice it
+  cuts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - run: python3 .github/alarm_mutate.py ${{ matrix.part }} 1 "/pen/"
