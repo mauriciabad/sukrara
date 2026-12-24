@@ -833,6 +833,7 @@ class SetupViewModel(
                     it()
                 }
             } else {
+                followNext = null
                 storeSource(spec)
             }
         }
@@ -864,17 +865,16 @@ class SetupViewModel(
         val was = (m.follower.state.value as? FollowState.Following)?.takeIf { it.beside != null }
         val spec =
             connecting.value?.let(::specOf)?.takeIf { it.stream }
-                ?: was?.beside?.let(::askedSource)?.also { connecting.value = idOf(it) }
-                ?: return Waits(null)
+                ?: (was?.beside?.let(::askedSource) ?: SourceSpec.TheirSukrara).also { connecting.value = idOf(it) }
         val shown = m.sources.shown()
         if (stored.person != spec.person) return Waits(AskedBeside(spec.person.id, shown, same = false))
-        if (said.value || was == null) {
+        if (said.value) {
             val same = !leaving.value && (spec.person == Person.Yours || samePerson.value)
             return Waits(AskedBeside(spec.person.id, shown, same))
         }
-        val before = was.beside?.takeIf { was.identity == wearer && it.shown == shown && it.person == spec.person.id }
+        val before = was?.beside?.takeIf { was.identity == wearer && it.shown == shown && it.person == spec.person.id }
         if (before != null) return Waits(before)
-        val held = m.sources.held() ?: return Waits(AskedBeside(spec.person.id, shown, same = false))
+        val held = m.sources.held() ?: return Waits(AskedBeside(spec.person.id, shown, same = spec.person == Person.Yours))
         return Waits(null, first = SourceChange(spec, loss = null, replaces = stored, whose = held, waits = true))
     }
 
@@ -899,7 +899,11 @@ class SetupViewModel(
     /** *Cancel request* (the other person is told), or closing one that ended: the source in use goes on as it was. */
     fun cancelRequest() =
         act {
-            if (m.follower.cancelRequest()) connecting.value = null
+            val was = (m.follower.state.value as? FollowState.Following)?.beside
+            if (!m.follower.cancelRequest()) return@act
+            // the page stays: another link pasted here is asked beside the source too, never in its place
+            said.value = false
+            connecting.value = was?.let { idOf(askedSource(it)) }
         }
 
     /** [spec]'s account or site is saved and answering already: picking it is connecting it. */

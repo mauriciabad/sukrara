@@ -615,6 +615,13 @@ class SetupViewModelTest {
             vm.ui.first { it?.follow == FollowState.NotFollowing }
             assertEquals(listOf("cancel"), events)
             assertEquals(site, roles.role.value)
+            // another link on the page that stays is asked beside the source too, never in its place
+            vm.lookUp(LINK)
+            vm.ui.first { it?.join is JoinUi.Confirm }
+            vm.join("")
+            vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }
+            assertEquals(AskedBeside("yours", "person-1", same = true), sent())
+            assertEquals(site, roles.role.value)
         }
 
     /** #392: *Same person* was said of whoever sent the first link. */
