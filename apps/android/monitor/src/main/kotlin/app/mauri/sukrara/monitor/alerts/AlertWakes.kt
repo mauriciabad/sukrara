@@ -29,7 +29,7 @@ interface WakeDevice {
 
     suspend fun pause(ms: Long)
 
-    /** false: the system took it not, so nobody hears it. */
+    /** One whose [Ring.id] has rung already, by the plan of a second ago, isn't rung again. false: the system refused it, so nobody hears it. */
     suspend fun ring(ring: Ring): Boolean
 
     /** Ends the sound of these, if it still goes on. */
@@ -39,7 +39,7 @@ interface WakeDevice {
 
     /**
      * [rings] is all that is planned from now on: what is there already stays untouched, the new ones are added, and only then the
-     * others go, so the system is never without a plan. How many, from the first on, the system took.
+     * others go, so the system is never without a plan. One whose time has come since the look rings at once. How many, from the first on, the system took.
      */
     suspend fun plan(rings: List<Ring>): Int
 }

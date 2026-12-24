@@ -429,7 +429,8 @@ private class Look(
         feed?.let { runtime.onFeed(it) }
         part = Part.PLANNED
         while (true) {
-            if (!step(minOf(saved.planned, clockNow()))) break
+            // what is due in this very second waits for what is new: its ring has the same id, so it rings once whoever is first
+            if (!step(minOf(saved.planned, clockNow() - 1))) break
         }
         part = Part.NOW
         arrive()

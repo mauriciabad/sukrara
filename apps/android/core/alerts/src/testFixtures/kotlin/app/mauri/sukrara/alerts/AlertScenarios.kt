@@ -148,6 +148,9 @@ object AlertScenarios {
     /** Midnight (UTC) of [T0]'s day: `at HH:MM` counts from it. */
     private const val DAY0 = T0 - T0 % 86_400
 
+    /** Minute 0 of [sc] (epoch s). */
+    fun startOf(sc: Scenario): Long = sc.at?.let { DAY0 + it * 60L } ?: T0
+
     /** "22:05" → minutes after midnight. */
     fun clockMinutes(text: String): Int =
         requireNotNull(Regex("(\\d{1,2}):(\\d{2})").matchEntire(text.trim())) { "not a time: $text" }
@@ -441,7 +444,7 @@ object AlertScenarios {
         var pump = sc.settings.lastOrNull { it.startsWith("source=") }?.let(::pumpOf) ?: false
         var s = sc.settings.filterNot(::annotates).fold(AlertSettings()) { acc, kv -> set(acc, kv) }
         val got = HashMap<Int, MutableList<String>>()
-        val t0 = sc.at?.let { DAY0 + it * 60L } ?: T0
+        val t0 = startOf(sc)
         // the scenario's time (the monotonic clock); the wearer's own clock is `wall()`, moved by `clock back|forward`
         var t = t0
         var offset = 0L
