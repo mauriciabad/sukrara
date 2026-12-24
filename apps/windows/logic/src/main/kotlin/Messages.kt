@@ -250,7 +250,25 @@ data class Alerts(
 data class Active(val kind: String, val firedAt: Long, val n: Int)
 
 @Serializable
-data class Quiet(val kind: String, val matching: Boolean, val reason: String?, val until: Long?, val relaxed: Int, val canRelax: Boolean)
+data class Quiet(
+    /** Exactly what is quiet: a very low beside a low quieted by carbs isn't in it. */
+    val kind: String,
+    val matching: Boolean,
+    /** Null = only *Remind less*. */
+    val reason: QuietSo?,
+    val relaxed: Int,
+    val canRelax: Boolean,
+)
+
+/** `treatment` ([what], logged [at], [until]), `muted` ([until]), `falling_back` | `rising_back` ([minutes], null = not known). */
+@Serializable
+data class QuietSo(
+    val why: String,
+    @EncodeDefault(NEVER) val what: String? = null,
+    @EncodeDefault(NEVER) val at: Long? = null,
+    @EncodeDefault(NEVER) val until: Long? = null,
+    @EncodeDefault(NEVER) val minutes: Int? = null,
+)
 
 @Serializable @SerialName("link")
 data class Link(

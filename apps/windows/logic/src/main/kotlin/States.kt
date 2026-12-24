@@ -5,10 +5,13 @@ package app.mauri.sukrara.desktop
 
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
+import app.mauri.sukrara.core.model.AlertQuietReason
+import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceStatus
+import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.graph.stats.toPoint
 import app.mauri.sukrara.monitor.alerts.AlertsUp
 import app.mauri.sukrara.share.follower.FollowState
@@ -122,13 +125,33 @@ class States(
             val a = s.alerts
             return Alerts(
                 active = up.alerts.associate { it.firing.kind.group.wire to Active(it.firing.kind.wire, it.firing.at, it.firing.n) },
-                quiets = a.quiet.map { Quiet(it.kind, it.matching, it.reason?.name?.id(), it.until?.epochSecond, it.relaxMin, it.canRemindLess) },
+                quiets = a.quiet.map { Quiet(it.kind, it.matching, quietSo(it, a.treatmentQuiet), it.relaxMin, it.canRemindLess) },
                 muteAllUntil = if (a.mutedUntilTurnedOff) null else a.mutedUntil?.epochSecond ?: 0,
                 lifted = mapOf("rapid" to a.treatmentQuiet.rapidLiftedAt, "carbs" to a.treatmentQuiet.carbsLiftedAt).filterValues { it > 0 },
                 nightUntil = a.nightUntil?.epochSecond,
                 mirroring = inUse != null,
                 rules = inUse?.let(AlertSettingsCodec::toJson),
             )
+        }
+
+        fun quietSo(
+            q: AlertQuietSide,
+            by: TreatmentQuiet,
+        ): QuietSo? {
+            val until = q.until?.epochSecond
+
+            fun treatment(
+                what: String,
+                window: Long?,
+            ) = QuietSo("treatment", what, at = window?.let { until?.minus(it) }, until = until)
+            return when (q.reason) {
+                null -> null
+                AlertQuietReason.Muted -> QuietSo("muted", until = until)
+                AlertQuietReason.AfterCarbs -> treatment("carbs", by.carbsS)
+                AlertQuietReason.AfterInsulin -> treatment("rapid", by.rapidS)
+                AlertQuietReason.FallingBack -> QuietSo("falling_back")
+                AlertQuietReason.RisingBack -> QuietSo("rising_back")
+            }
         }
 
         fun linkOf(
