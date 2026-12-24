@@ -26,6 +26,7 @@ Files named without a folder are in `~/sukrara-backups/ios-foundation/` (they jo
 | Design language | **Apple's**: its Human Interface Guidelines and system components, nothing of Android's carried over unnoticed. `design/IOS-NATIVE.md` is the table every agent follows | owner |
 | No test app first | The checks on real alarms are part of the app (debug builds) and of steps 0 and 1 | owner |
 | Test iPhone | iPhone 17, iOS 27.3.1, ready; may ring at night | owner |
+| Quiet first | Nothing makes Sukrara ring more, longer or again than today, except as an option that starts off | owner |
 | Oldest system | iOS 26.1, watchOS 26: alarms through silent mode need AlarmKit | this plan |
 | Windows | C# windows, Android's Kotlin as logic (`DECISION-WINDOWS.md`) | this session, delegated |
 
@@ -124,7 +125,7 @@ From `contracts/features/features.json`. None is missing: a script compared this
 
 ## Timelines and contracts to add
 
-New expectations need the owner's yes; they describe today's rules. Details: `CONTRACT-GAPS.md`, `SLEEP-TIMELINES.md`.
+**Approved by the owner, 24 December**: they describe today's rules and change none. Not taken: an alarm that goes on after a crash (it stays silent, as today; Sukrara must not annoy). Details: `CONTRACT-GAPS.md`, `SLEEP-TIMELINES.md`.
 
 | | What | Found by |
 |---|---|---|
@@ -151,7 +152,6 @@ New expectations need the owner's yes; they describe today's rules. Details: `CO
 
 | When | What |
 |---|---|
-| Now | T1 to T6: yes to the new timelines |
 | Before step 0 on the phone | Sign in to Apple once (ids, App Group), with the Mac's profiles renewed in the same go |
 | Step 1 | A free Cloudflare account; the push key; the text to Apple for Critical Alerts, read before it is sent; the iPhone where it may ring for three nights |
 | Step 2 | Abbott's certificate and key: keep it as a written exception (recommended) or not; legal advice; a sensor for the iPhone |
