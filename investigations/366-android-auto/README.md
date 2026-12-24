@@ -96,6 +96,7 @@ lab --es ring vibrate --es use alarm         # its own vibration; ring music --e
 lab --es ring alarm --ez insist true         # repeats until ring stop; --ez again true posts the last one again
 lab --ez caronly false                       # the icon carries the value without a car too
 lab --es source sukrara                      # real readings
+lab --ez mutehint true                       # the mute Android Auto asks for (#372), without a car: mListenerHints says 2; false ends it
 lab --ez stop true                           # everything off
 adb -s $S shell am start -n dev.spike.auto.player/.PlayerActivity                   # plays; --ez play false, --ez next true
 adb -s $S logcat -s AutoLab                  # what the lab did, and which car component asked for it

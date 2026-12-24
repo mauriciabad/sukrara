@@ -41,6 +41,7 @@ class Mirror : NotificationListenerService() {
         sessions = getSystemService(MediaSessionManager::class.java)
         sessions.addOnActiveSessionsChangedListener(changed, me, main)
         watch(null)
+        live = this
         Log.i(TAG, "mirror: connected")
     }
 
@@ -61,6 +62,7 @@ class Mirror : NotificationListenerService() {
     private val heard = HashMap<String, Long>()
 
     override fun onListenerDisconnected() {
+        if (live === this) live = null
         if (!::sessions.isInitialized) return
         sessions.removeOnActiveSessionsChangedListener(changed)
         controllers.forEach { it.unregisterCallback(callback) }
@@ -148,5 +150,20 @@ class Mirror : NotificationListenerService() {
             }
 
         override fun queue(id: Long) = t.skipToQueueItem(id)
+    }
+
+    companion object {
+        private var live: Mirror? = null
+
+        /**
+         * Asks Android for the mute that Android Auto asks for while a car is connected (#372): no sound and no vibration
+         * for any notification but a call. For emulators that can't run the real Android Auto (an image with root, Android
+         * 17). It ends with [on] = false, or when this listener is gone.
+         */
+        fun muteAsAndroidAuto(on: Boolean) {
+            val listener = live ?: return Log.w(TAG, "mute: no notification access, nothing asked").let { }
+            listener.requestListenerHints(if (on) HINT_HOST_DISABLE_NOTIFICATION_EFFECTS else 0)
+            Log.i(TAG, "mute: asked, on=$on")
+        }
     }
 }

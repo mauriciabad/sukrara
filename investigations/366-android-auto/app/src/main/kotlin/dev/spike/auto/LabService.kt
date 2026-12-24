@@ -114,6 +114,7 @@ class LabService : Service() {
                 "stop" -> Ring.clear(this)
             }
         }
+        if (i.hasExtra("mutehint")) Mirror.muteAsAndroidAuto(i.getBooleanExtra("mutehint", false))
         if (i.hasExtra("quiet")) Lab.quiet = i.getBooleanExtra("quiet", false)
         if (i.hasExtra("samemessage")) Lab.sameMessage = i.getBooleanExtra("samemessage", false)
         if (i.hasExtra("caronly")) Lab.carOnly = i.getBooleanExtra("caronly", true)
