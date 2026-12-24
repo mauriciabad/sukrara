@@ -12,7 +12,7 @@ final class Opening: NSObject, OpeningCrypto {
 
     func decrypt(secret: String, sender: String, payload: String) -> String? {
         try? nip44Decrypt(
-            secretKey: SecretKey.parse(secretKey: secret), publicKey: PublicKey.parse(publicKey: sender), payload: payload)
+            secretKey: NostrSDK.SecretKey.parse(secretKey: secret), publicKey: NostrSDK.PublicKey.parse(publicKey: sender), payload: payload)
     }
 
     func unwrap(secret: String, wrapJson: String) -> [String]? {
@@ -22,6 +22,10 @@ final class Opening: NSObject, OpeningCrypto {
         let r = gift.rumor()
         return [gift.sender().toHex(), String(r.kind().asU16()), r.content(), String(r.createdAt().asSecs())]
     }
+
+    func secretOf(nsec: String) -> String? { try? Keys.parse(secretKey: nsec).secretKey().toHex() }
+
+    func publicOf(secret: String) -> String? { try? Keys.parse(secretKey: secret).publicKey().toHex() }
 }
 
 say("start")
@@ -34,13 +38,15 @@ for e in p.before { precondition(judge.open(eventJson: e, now: now).hasPrefix("a
 say("key and roster known")
 precondition(judge.open(eventJson: p.live, now: now) == "accepted:live")
 say("event opened: \(judge.newest.value)")
-var effects = try judge.judge(mgdl: 80, rate: nil, now: now)
-effects += try judge.judge(mgdl: 48, rate: -2, now: now + 60)
-for case let fire as AlertEffectFire in effects { say("rings: \(fire.firing.kind)") }
+let rings = judge.rings(mgdl: 80, rate: nil, now: now) + judge.rings(mgdl: 48, rate: KotlinDouble(value: -2), now: now + 60)
+say("rings: \(rings)")
 
-for i in 2...Int64(env["PROBE_ROUNDS"] ?? "500")! {
+Thread.sleep(forTimeInterval: 2)
+say("settled after one event")
+
+for i in Int64(2)...500 {
     _ = judge.open(eventJson: p.live, now: now)
-    _ = try judge.judge(mgdl: Int32(50 + i % 200), rate: 0.5, now: now + i * 60)
+    _ = judge.rings(mgdl: Int32(50 + i % 200), rate: KotlinDouble(value: 0.5), now: now + i * 60)
 }
 say("after many rounds")
 Thread.sleep(forTimeInterval: 2)

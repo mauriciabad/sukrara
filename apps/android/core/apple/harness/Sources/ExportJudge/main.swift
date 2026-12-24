@@ -14,7 +14,7 @@ final class Opening: KotlinBase, OpeningCrypto {
 
     func decrypt(secret: String, sender: String, payload: String) -> String? {
         try? nip44Decrypt(
-            secretKey: SecretKey.parse(secretKey: secret), publicKey: PublicKey.parse(publicKey: sender), payload: payload)
+            secretKey: NostrSDK.SecretKey.parse(secretKey: secret), publicKey: NostrSDK.PublicKey.parse(publicKey: sender), payload: payload)
     }
 
     func unwrap(secret: String, wrapJson: String) -> [String]? {
@@ -24,6 +24,10 @@ final class Opening: KotlinBase, OpeningCrypto {
         let r = gift.rumor()
         return [gift.sender().toHex(), String(r.kind().asU16()), r.content(), String(r.createdAt().asSecs())]
     }
+
+    func secretOf(nsec: String) -> String? { try? Keys.parse(secretKey: nsec).secretKey().toHex() }
+
+    func publicOf(secret: String) -> String? { try? Keys.parse(secretKey: secret).publicKey().toHex() }
 }
 
 say("start")

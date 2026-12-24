@@ -28,9 +28,12 @@ var effects = engine.handle(.reading(GlucoseSample(at: now, mgdl: Double(value))
 effects += engine.handle(.reading(GlucoseSample(at: now + 60, mgdl: 48, rate: -2)), at: now + 60)
 for case .fire(let f) in effects { say("rings: \(f.kind)") }
 
-for i in 2...Int(ProcessInfo.processInfo.environment["PROBE_ROUNDS"] ?? "500")! {
+Thread.sleep(forTimeInterval: 2)
+say("settled after one event")
+
+for i in 2...500 {
     let at = now + TimeInterval(i * 60)
-    _ = SukraraShare.SignedEvent.decode(json: p.live).map { NostrSDKCrypto().verify($0) }
+    _ = session.receive(SignedEvent.decode(json: p.live)!, now: p.now)
     _ = engine.handle(.reading(GlucoseSample(at: at, mgdl: Double(50 + i % 200), rate: 0.5)), at: at)
 }
 say("after many rounds")

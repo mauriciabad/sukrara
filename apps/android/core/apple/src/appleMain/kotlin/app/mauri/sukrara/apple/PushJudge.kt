@@ -44,6 +44,11 @@ interface OpeningCrypto {
         secret: String,
         wrapJson: String,
     ): List<String>?
+
+    /** The hex key of an nsec, or null. */
+    fun secretOf(nsec: String): String?
+
+    fun publicOf(secret: String): String?
 }
 
 private class Opening(private val c: OpeningCrypto) : NostrCrypto {
@@ -58,7 +63,7 @@ private class Opening(private val c: OpeningCrypto) : NostrCrypto {
 
     override fun generate(): KeyPair = no()
 
-    override fun keyPair(secret: SecretKey): KeyPair? = no()
+    override fun keyPair(secret: SecretKey): KeyPair? = c.publicOf(secret.revealHex())?.let { KeyPair(secret, PublicKeyHex(it)) }
 
     override fun sign(signer: KeyPair, event: UnsignedEvent): SignedEvent = no()
 
@@ -68,7 +73,7 @@ private class Opening(private val c: OpeningCrypto) : NostrCrypto {
 
     override fun nsec(secret: SecretKey): String = no()
 
-    override fun parseNsec(nsec: String): SecretKey? = no()
+    override fun parseNsec(nsec: String): SecretKey? = c.secretOf(nsec)?.let(SecretKey::ofHex)
 
     override fun npub(key: PublicKeyHex): String = no()
 
@@ -112,6 +117,13 @@ class PushJudge(
         require(mgdl > 0) { "not a glucose value" }
         return machine.handle(AlertInput.Reading(AlertReading(now, mgdl, rate)), now)
     }
+
+    /** The same, as the kinds that ring: for a framework that shows Swift nothing of the engine. */
+    fun rings(
+        mgdl: Int,
+        rate: Double?,
+        now: Long,
+    ): List<String> = judge(mgdl, rate, now).filterIsInstance<AlertEffect.Fire>().map { it.firing.kind.wire }
 
     suspend fun judgeLater(
         mgdl: Int,
