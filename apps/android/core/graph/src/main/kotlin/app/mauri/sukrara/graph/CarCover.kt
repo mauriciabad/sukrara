@@ -21,7 +21,7 @@ val CoverLook.wholeOnly: Boolean get() = this == CoverLook.HALF || this == Cover
 /**
  * THE one reading of Settings › Android Auto's choices: the car and the page's preview both draw this, so they can't differ.
  * A choice that the others leave no room for waits: with *Fits any car*, a [wholeOnly] look shows as the default one
- * and the axis labels stay off.
+ * and the axis labels stay off, as they do on every look but the mini graph.
  */
 fun CarChoices.cover(config: GraphConfig): CarCover {
     val whole = size == CoverSize.WHOLE
@@ -31,7 +31,8 @@ fun CarChoices.cover(config: GraphConfig): CarCover {
         CoverOptions(
             look = shown,
             metrics = (metrics ?: config.appMetrics).coerceIn(0, shown.metrics),
-            labels = axisLabels && whole,
+            // the other looks' mini graph is too low for them, and the page says so
+            labels = axisLabels && whole && shown == CoverLook.MINI,
         ),
         if (whole) CoverShape.WHOLE else ANY_CAR,
     )

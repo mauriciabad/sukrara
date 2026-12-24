@@ -43,10 +43,14 @@ class CarCoverTest {
         assertEquals(0, CarChoices(look = CoverLook.CORNER.key, size = CoverSize.WHOLE, metrics = 2).cover(config).options.metrics)
     }
 
-    @Test fun `axis labels only on the whole cover`() {
+    @Test fun `axis labels only on the whole cover, on the mini graph look`() {
         assertEquals(false, CarChoices(axisLabels = true).cover(config).options.labels)
         assertEquals(CoverShape.WHOLE, CarChoices(size = CoverSize.WHOLE).cover(config).shape)
         assertEquals(true, CarChoices(axisLabels = true, size = CoverSize.WHOLE).cover(config).options.labels)
+        // the page greys the switch on the other looks: a stored "on" draws nothing there
+        for (look in CoverLook.entries - CoverLook.MINI) {
+            assertEquals("$look", false, CarChoices(axisLabels = true, look = look.key, size = CoverSize.WHOLE).cover(config).options.labels)
+        }
     }
 
     @Test fun `the default look is one of the renderer's`() = assertEquals(CoverLook.MINI.key, CarChoices.LOOK)
