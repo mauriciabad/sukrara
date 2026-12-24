@@ -4928,15 +4928,17 @@ wearer and follower, with or without a pump; no root. Off by default: a passenge
 - **The cover** (`GlucoseCover`, surface `music-cover`, [One card on every surface](#one-card-on-every-surface)): the value, its arrow, its
   freshness and the metrics as on every card, and the reading's time at every age. Left out, because it can't be read or acted on while
   driving: treatments, lines, the pills, the range in words, the sensor's time left, the insulin rate. Drawn again at each reading and
-  song, when a setting changes and when the value gets old.
+  song, when a setting changes and when the value gets old. Sukrara loads no cover from the internet: where the music app gives only an
+  address, the ground is dark.
 - **Settings › Android Auto** (start page, after *Lock screen*; the choices are this phone's own, never mirrored), with the cover on top
   as *Example* or *Yours*:
   - *Glucose in the car*: the main switch, off.
   - *Look*: *Mini graph* (recommended: the number, its arrow and the last 3 hours), *Big number*, *Graph* (the app's, with its own
-    *Time shown*), *Lower half* (the cover's upper half stays), *Corner* (the number, its arrow and the time).
-  - *Size on the cover*: *Fits any car* (the default: in the middle, whatever the look, where Android Auto's older card neither cuts it
-    nor writes over it; the number white and the range's colour on the play button, because that card greys the cover) or *Whole cover*
-    (larger, each look in its place, for a car that shows the cover square and whole). Sukrara can't find out which one a car needs.
+    *Time shown*), *Lower half* (the cover's upper half stays), *Corner* (the number, its arrow and the time). The last two need
+    *Whole cover*: with *Fits any car* they show as *Mini graph*.
+  - *Size on the cover*: *Fits any car* (the default: in the middle, where Android Auto's older card neither cuts it nor writes over it;
+    the number white and the range's colour on the play button, because that card greys the cover) or *Whole cover* (larger, for a car that
+    shows the cover square and whole). Sukrara can't find out which one a car needs.
   - *Axis labels*, off: the range and how long ago. Only with *Whole cover*: this switch for *Mini graph*; *Graph* always has them there.
   - *Metrics shown*: *Same as the app*, *None*, *Only 1*, *Up to 2*. *Lower half* has room for one, *Corner* for none.
   - *Sukrara's card*, on: for when no music app is open.
