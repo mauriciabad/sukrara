@@ -73,6 +73,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import app.mauri.sukrara.alerts.AlertUiState as EngineUiState
 import app.mauri.sukrara.alerts.TreatmentKind as EngineTreatmentKind
 
@@ -1278,13 +1279,30 @@ class AlertRuntime(
         }
     }
 
-    /** [attempt] for a call that shows something on this phone: it is given up when Android doesn't return from it (#367). */
+    /**
+     * [attempt] for a call that shows something on this phone: it is given up when Android doesn't return from it (#367). One that
+     * gets to run in time finds no earlier one inside Android, and says so at that very moment ([AlertPresenter.landed]): asked any
+     * sooner, Android may return in between, and the new alert's sound would be taken for the late one's.
+     */
     private suspend fun android(
         step: Step,
         group: AlertGroup? = null,
         late: () -> Unit = {},
         block: () -> Unit,
-    ): Boolean = attempt(step, group) { calls.run(late, block) }
+    ): Boolean {
+        val over = AtomicBoolean()
+        return attempt(step, group) {
+            try {
+                calls.run(late) {
+                    if (!over.get()) presenter.landed()
+                    block()
+                }
+            } catch (e: AndroidHangs) {
+                over.set(true)
+                throw e
+            }
+        }
+    }
 
     /** [step] was given up the last time ([AndroidHangs]): what it shows may still land. */
     private fun gaveUp(
@@ -1482,7 +1500,6 @@ class AlertRuntime(
         ringing = now() + RING_AGAIN_S
         presenter.awake()
         attempt(Step.Alarm) { setAlarm(alarmAt) }
-        if (!calls.stuck) presenter.landed()
         presenter.beforeRing()
     }
 

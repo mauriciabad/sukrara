@@ -150,6 +150,30 @@ class RingJoinedTest {
             assertEquals("Android rang", 1, phone.played.size)
         }
 
+    /** The next alert waits for its turn while Android still hangs, and Android returns in that second. */
+    @Test fun `an alert that is posted just as Android returns has a sound of its own`() =
+        runTest {
+            val proof = proof()
+            val shade = Shade(rig.presenter, proof)
+            shade.slow = true
+            // the first post is given up at 3 s and lands at 8
+            val runtime = rig.runtime(presenter = shade, calls = Slowly(this, shade, lands = 5_000) {})
+            runtime.onState(low)
+            assertEquals(listOf("low"), phone.played.map { it.kind.wire })
+            delay(7_500 - currentTime)
+            later(1)
+            rig.presenter.turn = 1_000
+            var asked: Boolean? = null
+            launch {
+                delay(1_200)
+                asked = proof.asked(AlertKind.VERY_LOW)
+            }
+            runtime.onState(rig.wearerState(rig.reading(45)))
+            assertEquals("System UI asked, and got it", true, asked)
+            assertEquals("Android rang", 1, phone.played.size)
+            assertEquals("very_low: rang (volume unknown)", rig.said.last())
+        }
+
     /** The answer waits for its turn while the ring is being proven, and the ring must not come first. */
     @Test fun `answered while Android's sound is still waited for, it never sounds`() =
         runTest {

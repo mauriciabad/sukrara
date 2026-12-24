@@ -82,7 +82,7 @@ interface AlertPresenter {
      */
     fun answered(slot: String?) = Unit
 
-    /** Right before a ring, when Android has returned from every earlier post: what lands from now on is new ([RingProof.landed]). */
+    /** Right before a post, when Android has returned from every earlier one: what lands from now on is new ([RingProof.landed]). */
     fun landed() = Unit
 
     /** A loud post of [group] that had been given up returned after all: it rang another way, so its sound stops. */

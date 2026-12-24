@@ -820,10 +820,10 @@ object DebugFakes {
                             .build()
                     context.getSystemService(android.app.NotificationManager::class.java).notify(9100 + i, n)
                 } else {
-                    if (!calls.stuck) notifier.landed()
                     val posted =
                         runCatching {
                             calls.run(late = { notifier.late(kind.group) }) {
+                                notifier.landed()
                                 if (slow > 0) Thread.sleep(slow)
                                 notifier.show(
                                     Firing(kind, "debug-$now-$i", 1, reading, 70.0, now),
