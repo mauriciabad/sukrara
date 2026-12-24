@@ -638,6 +638,10 @@
               }
             }
           ]
+        },
+        "same": {
+          "description": "The source still shows the last reading's number and can't tell its age: say 'Same number since' instead of 'No reading since'. Absent = no.",
+          "const": true
         }
       }
     },
@@ -1197,6 +1201,10 @@
             14,
             30
           ]
+        },
+        "same": {
+          "description": "The source still shows the last reading's number and can't tell its age: say 'Same number since' instead of 'No reading since'. Absent = no.",
+          "const": true
         }
       }
     },
@@ -1363,6 +1371,10 @@
         },
         "ring": {
           "$ref": "#/$defs/ring"
+        },
+        "same": {
+          "description": "The source still shows the last reading's number and can't tell its age: say 'Same number since' instead of 'No reading since'. Absent = no.",
+          "const": true
         }
       }
     }

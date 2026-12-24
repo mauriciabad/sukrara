@@ -29,6 +29,7 @@
     "slot_cv_short": {"en": "CV", "es": "CV"},
     "card_no_readings_yet": {"en": "No readings yet", "es": "Aún no hay lecturas"},
     "card_no_reading_since": {"en": "No reading since", "es": "Sin lecturas desde"},
+    "card_same_number_since": {"en": "Same number since", "es": "Mismo número desde"},
     "card_maintenance": {"en": "LibreView maintenance", "es": "Mantenimiento de LibreView"},
     "card_maintenance_until": {"en": "until %1$s", "es": "hasta las %1$s"},
     "pump_stopped": {"en": "stopped", "es": "parada"},

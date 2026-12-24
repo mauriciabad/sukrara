@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Our own words under the resource names the Dexcom apps use; the fake_* ones are only ours. -->
+<resources>
+    <string name="callout_high_egv">MUY ALTO</string>
+    <string name="high_no_trend">MUY ALTO</string>
+    <string name="callout_low_egv">MUY BAJO</string>
+    <string name="low_no_trend">MUY BAJO</string>
+    <string name="high">Muy alto</string>
+    <string name="low">Muy bajo</string>
+    <string name="quick_glance_glucose_empty">- - -</string>
+    <string name="dex_common_triple_dashes">- - -</string>
+    <string name="mgdl_unit_of_measurement">mg/\u2060dL</string>
+    <string name="mmol_unit_of_measurement">mmol/\u2060l</string>
+    <string name="signal_loss">Falso: no se oye el sensor</string>
+    <string name="brief_sensor_issue">Falso: hipo del sensor</string>
+    <string name="sensor_expired">Falso: el sensor terminó</string>
+    <string name="sensor_failed">Falso: sensor roto</string>
+    <string name="sensor_warmup">Falso: sensor preparándose</string>
+    <string name="quick_glance_no_readings">Falso: nada que mostrar</string>
+    <string name="no_readings">Falso: nada</string>
+    <string name="quick_glance">Vistazo falso</string>
+    <string name="dex_settings_persistent_notifications_title">Vistazo falso</string>
+    <string name="dexcom_app_is_running">El falso está en marcha</string>
+    <string name="app_is_running">El falso está en marcha</string>
+    <string name="fake_soon">%1$s %2$s pronto (un límite, no una lectura)</string>
+    <string name="fake_alert_title">Alerta falsa</string>
+    <string name="fake_alert_text">Menos de 70 mg/dL (un límite, no una lectura)</string>
+</resources>

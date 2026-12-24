@@ -1,0 +1,245 @@
+{
+ "_about": [
+  "The Dexcom apps whose always-on notification (Quick Glance) Sukrara for Android reads, and their names for things",
+  "(resource names, from Dexcom G7 2.16.0's, Dexcom ONE+ 1.9.0's and Dexcom G6 1.17.1.336's resources). 'apps':",
+  "'certs' = the SHA-256 of the signing certificate the package must have (PackageManager.hasSigningCertificate),",
+  "'seen' = the version whose resources were looked at. Another version is read once the self-check on the phone",
+  "passes ('selfCheck'). 'layouts': the custom layout by name, the one view the glucose is read from, the one its",
+  "unit is read from, 'status' = the views whose text says why there is no glucose, 'arrows' = per view its",
+  "pictures and the trend band each means (contracts/trend/bands.json; 'rates' = that band as mg/dL/min),",
+  "'strings' = the string names loaded from the installed app in every language it has. 'notRead' = packages never",
+  "read, and why: noGlucose (the app posts no glucose), unitAndPersonUnproven (its text says neither the unit nor,",
+  "for certain, whose glucose it is), notSeen. 'trust' = cases: a package with a certificate, read or not. A debug",
+  "build may add its stand-in's package without a certificate (tools/dexcom-fake); a release never."
+ ],
+ "apps": [
+  {
+   "package": "com.dexcom.g7",
+   "name": "Dexcom G7",
+   "layout": "quickGlance",
+   "certs": [
+    "795f017f66c00a98c62356354df45edad92cdae2db9ac8739208ffe6c04dfc61"
+   ],
+   "seen": "2.16.0"
+  },
+  {
+   "package": "com.dexcom.d1plus",
+   "name": "Dexcom ONE+",
+   "layout": "quickGlance",
+   "certs": [
+    "8a99ddc484b886788f377034f6eef58b6365134ac801ea13f6c2924c44f6c8a3"
+   ],
+   "seen": "1.9.0"
+  },
+  {
+   "package": "com.dexcom.g6",
+   "name": "Dexcom G6",
+   "layout": "persistent",
+   "certs": [
+    "2c5aa799006136a39e7ca2d6d3460856e51470e52ea21c0535ab0c127f2a4da6"
+   ],
+   "seen": "1.17.1.336"
+  }
+ ],
+ "layouts": {
+  "quickGlance": {
+   "layouts": [
+    "notification_quick_glance"
+   ],
+   "value": "glucose_value_text",
+   "unit": "glucose_unit_of_measure_text",
+   "status": [
+    "warning_info_label_text"
+   ],
+   "arrows": {
+    "arrow_icon": {
+     "ic_trend_arrow_flat": 0,
+     "ic_trend_arrow_rising_slowly": 1,
+     "ic_trend_arrow_rising": 2,
+     "ic_trend_arrow_falling_slowly": -1,
+     "ic_trend_arrow_falling": -2
+    },
+    "arrow_icon_double": {
+     "ic_trend_arrow_rising_rapidly": 3,
+     "ic_trend_arrow_falling_rapidly": -3
+    }
+   },
+   "strings": {
+    "high": [
+     "callout_high_egv",
+     "high_no_trend"
+    ],
+    "low": [
+     "callout_low_egv",
+     "low_no_trend"
+    ],
+    "empty": [
+     "quick_glance_glucose_empty"
+    ],
+    "mgdl": [
+     "mgdl_unit_of_measurement"
+    ],
+    "mmol": [
+     "mmol_unit_of_measurement"
+    ],
+    "reasons": {
+     "signalLoss": [
+      "signal_loss"
+     ],
+     "sensorIssue": [
+      "brief_sensor_issue"
+     ],
+     "sensorEnded": [
+      "sensor_expired"
+     ],
+     "sensorFailed": [
+      "sensor_failed"
+     ],
+     "warmingUp": [
+      "sensor_warmup"
+     ],
+     "noReadings": [
+      "quick_glance_no_readings",
+      "no_readings"
+     ]
+    },
+    "settingName": "quick_glance",
+    "appRunning": "dexcom_app_is_running"
+   }
+  },
+  "persistent": {
+   "layouts": [
+    "persistent_notification",
+    "persistent_notification_collapsed"
+   ],
+   "value": "glucose_value",
+   "unit": "glucose_units",
+   "status": [],
+   "arrows": {
+    "trend_arrow": {
+     "arrow_flat_notif": 0,
+     "arrow_up_forty_five_notif": 1,
+     "arrow_up_one_notif": 2,
+     "arrow_up_two_notif": 3,
+     "arrow_down_forty_five_notif": -1,
+     "arrow_down_one_notif": -2,
+     "arrow_down_two_notif": -3
+    }
+   },
+   "strings": {
+    "high": [
+     "high"
+    ],
+    "low": [
+     "low"
+    ],
+    "empty": [
+     "dex_common_triple_dashes"
+    ],
+    "mgdl": [
+     "mgdl_unit_of_measurement"
+    ],
+    "mmol": [
+     "mmol_unit_of_measurement"
+    ],
+    "reasons": {},
+    "settingName": "dex_settings_persistent_notifications_title",
+    "appRunning": "app_is_running"
+   }
+  }
+ },
+ "rates": {
+  "-3": -3.5,
+  "-2": -2.5,
+  "-1": -1.5,
+  "0": 0.0,
+  "1": 1.5,
+  "2": 2.5,
+  "3": 3.5
+ },
+ "selfCheck": [
+  "every layout of 'layouts' exists by name, inflates, and has the value and unit views (TextView) and the arrow views (ImageView)",
+  "'high', 'low', 'empty', 'mgdl' and 'mmol' load in every language of the app, none blank",
+  "no word means two things: 'high', 'low', 'empty', every reason, across all languages",
+  "each arrow picture loads, isn't blank, and no two have the same 48 x 48 alpha mask",
+  "round trip: the app's own layout filled with each unit x language x arrow, HIGH and LOW reads back as it was filled"
+ ],
+ "notRead": [
+  {
+   "package": "com.dexcom.dexcomone",
+   "name": "Dexcom ONE",
+   "why": "noGlucose"
+  },
+  {
+   "package": "com.dexcom.stelo",
+   "name": "Stelo",
+   "why": "noGlucose"
+  },
+  {
+   "package": "com.dexcom.followglobal",
+   "name": "Dexcom Follow",
+   "why": "unitAndPersonUnproven"
+  },
+  {
+   "package": "com.dexcom.g6.region*",
+   "name": "Dexcom G6 (regional)",
+   "why": "notSeen"
+  }
+ ],
+ "trust": [
+  {
+   "name": "Dexcom G7",
+   "package": "com.dexcom.g7",
+   "cert": "795f017f66c00a98c62356354df45edad92cdae2db9ac8739208ffe6c04dfc61",
+   "read": true
+  },
+  {
+   "name": "Dexcom ONE+",
+   "package": "com.dexcom.d1plus",
+   "cert": "8a99ddc484b886788f377034f6eef58b6365134ac801ea13f6c2924c44f6c8a3",
+   "read": true
+  },
+  {
+   "name": "Dexcom G6",
+   "package": "com.dexcom.g6",
+   "cert": "2c5aa799006136a39e7ca2d6d3460856e51470e52ea21c0535ab0c127f2a4da6",
+   "read": true
+  },
+  {
+   "name": "the G7 app rebuilt by somebody (another key)",
+   "package": "com.dexcom.g7",
+   "cert": "0000000000000000000000000000000000000000000000000000000000000000",
+   "read": false
+  },
+  {
+   "name": "ONE+'s package with the G7 app's key",
+   "package": "com.dexcom.d1plus",
+   "cert": "795f017f66c00a98c62356354df45edad92cdae2db9ac8739208ffe6c04dfc61",
+   "read": false
+  },
+  {
+   "name": "Dexcom ONE is signed with the G7 app's key: still not read",
+   "package": "com.dexcom.dexcomone",
+   "cert": "795f017f66c00a98c62356354df45edad92cdae2db9ac8739208ffe6c04dfc61",
+   "read": false
+  },
+  {
+   "name": "a regional G6 with Dexcom's own key: not until its resources are seen",
+   "package": "com.dexcom.g6.region1.mmol",
+   "cert": "2c5aa799006136a39e7ca2d6d3460856e51470e52ea21c0535ab0c127f2a4da6",
+   "read": false
+  },
+  {
+   "name": "Dexcom Follow",
+   "package": "com.dexcom.followglobal",
+   "cert": "f9d4c1533e0d6a24fe750ddc17c70f7335ab120713ed906b78ea08d0aa1b8557",
+   "read": false
+  },
+  {
+   "name": "Stelo",
+   "package": "com.dexcom.stelo",
+   "cert": "c467de89aa00245a1c2e2d1904d03d27005ef877e8c486072479b5a9ffca03d7",
+   "read": false
+  }
+ ]
+}

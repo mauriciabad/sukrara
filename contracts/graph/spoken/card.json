@@ -38,6 +38,8 @@
    "expect": {"en": "Glucose: no readings yet", "es": "Glucosa: aún no hay lecturas"}},
   {"name": "no reading for 20 min", "reading": {"age": 1500, "sgv": 120, "rate": 0},
    "expect": {"en": "Glucose: no reading since {time}", "es": "Glucosa: sin lecturas desde {time}"}},
+  {"name": "the source shows the same number for 25 min", "sameNumber": true, "reading": {"age": 1500, "sgv": 120, "rate": 0},
+   "expect": {"en": "Glucose: the same number since {time}. It can be old", "es": "Glucosa: el mismo número desde {time}. Puede ser antiguo"}},
   {"name": "eat carbs", "status": "needed:low", "reading": {"age": 60, "sgv": 64, "rate": -1},
    "expect": {"en": "64 milligrams per decilitre, falling, low, 1 min ago. Eat carbs", "es": "64 miligramos por decilitro, bajando, baja, hace 1 min. Come hidratos"}},
   {"name": "take insulin", "status": "needed:high", "reading": {"age": 60, "sgv": 210, "rate": 0},

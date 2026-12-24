@@ -1,0 +1,9158 @@
+{
+ "_about": [
+  "One post of a Dexcom app's notification -> what it says (apps.json has the names). Run by Android DexcomReadTest.",
+  "'post': 'layout' = apps.json's, 'collapsed' / 'expanded' = the views of the post's contentView / bigContentView by",
+  "name (null = the post has none): 'shown' = visible up to the root, 'text', or 'drawable' = the picture by its name,",
+  "recognised by its alpha mask ('other' = none of them, null = no picture). Title, text, ongoing and channel are",
+  "there to show they decide nothing: the glucose has come ongoing and not, and on the alerts' own channel.",
+  "'expect': state VALUE | HIGH | LOW | NO_VALUE | NOT_RECOGNISED | IGNORED (a post that isn't the glucose), 'mgdl',",
+  "'unit' as shown, 'trend' = band -3..3 (null = none), 'reason' = why there's no glucose, 'why' = what was refused,",
+  "'note' = a line for the report, the reading still counts. HIGH = 401 (HI) and LOW = 39 (LO), as every source.",
+  "The rules (generate.py 'decide'): the number only from the value's view and the unit only from the unit's, both",
+  "showing; no other text, description, title or number form is ever used. A number is whole mg/dL in 40-400 or",
+  "mmol/L with one decimal in 2.2-22.2, in any digits; anything else is refused. A known reason beside a number wins.",
+  "Both layouts, when both have the value, say the same or the post is refused. The arrow is a picture of its own",
+  "view, exactly one showing; one that isn't known only takes the trend away. 'norm' of every text and word: format",
+  "characters (Unicode Cf: word joiner, direction marks) and U+FE00-FE0F removed, every space one space, trimmed,",
+  "lower case (no locale). 'vocabulary' = these cases' words; a phone's come from the installed app."
+ ],
+ "vocabulary": {
+  "quickGlance": {
+   "high": [
+    "alto",
+    "high",
+    "hoch",
+    "hoog",
+    "högt",
+    "korkea",
+    "nível alto",
+    "wysoki",
+    "yüksek",
+    "élevé",
+    "élevée",
+    "مرتفع",
+    "高値",
+    "높음"
+   ],
+   "low": [
+    "baixo",
+    "bajo",
+    "bas",
+    "basse",
+    "basso",
+    "düşük",
+    "laag",
+    "low",
+    "lågt",
+    "matala",
+    "niedrig",
+    "niski",
+    "nível baixo",
+    "منخفض",
+    "低値",
+    "낮음"
+   ],
+   "empty": [
+    "---"
+   ],
+   "mgdl": [
+    "mg/dl"
+   ],
+   "mmol": [
+    "mmol/l"
+   ],
+   "reasons": {
+    "signal loss": "signalLoss",
+    "brief sensor issue": "sensorIssue",
+    "sensor expired": "sensorEnded",
+    "sensor failed": "sensorFailed",
+    "sensor warmup": "warmingUp",
+    "no readings or glucose alerts": "noReadings",
+    "pérdida de señal": "signalLoss",
+    "problema temporal del sensor": "sensorIssue",
+    "sensor caducado": "sensorEnded",
+    "error en el sensor": "sensorFailed",
+    "adaptación del sensor": "warmingUp",
+    "no hay mediciones ni alertas de glucosa": "noReadings"
+   }
+  },
+  "persistent": {
+   "high": [
+    "alto",
+    "high"
+   ],
+   "low": [
+    "bajo",
+    "low"
+   ],
+   "empty": [
+    "---"
+   ],
+   "mgdl": [
+    "mg/dl"
+   ],
+   "mmol": [
+    "mmol/l"
+   ],
+   "reasons": {}
+  }
+ },
+ "cases": [
+  {
+   "name": "G7: 137 mg/dL, trend -3",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_falling_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_falling_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": -3,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: 7,6 mmol/L, trend -3",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_down_two_notif"
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_down_two_notif"
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "trend": -3,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 137 mg/dL, trend -2",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_falling"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_falling"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": -2,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: 7,6 mmol/L, trend -2",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_down_one_notif"
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_down_one_notif"
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "trend": -2,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 137 mg/dL, trend -1",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_falling_slowly"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_falling_slowly"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": -1,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: 7,6 mmol/L, trend -1",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_down_forty_five_notif"
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_down_forty_five_notif"
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "trend": -1,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 137 mg/dL, trend 0",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 0,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: 7,6 mmol/L, trend 0",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_flat_notif"
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_flat_notif"
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "trend": 0,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 137 mg/dL, trend 1",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising_slowly"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising_slowly"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 1,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: 7,6 mmol/L, trend 1",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_up_forty_five_notif"
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_up_forty_five_notif"
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "trend": 1,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 137 mg/dL, trend 2",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 2,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: 7,6 mmol/L, trend 2",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_up_one_notif"
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_up_one_notif"
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "trend": 2,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 137 mg/dL, trend 3",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 3,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: 7,6 mmol/L, trend 3",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_up_two_notif"
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_up_two_notif"
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "trend": 3,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 7.6 mmol/L",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "7.6"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "7.6"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "trend": 0,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: a decimal comma",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "7,6"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "trend": 0,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: a unit without the word joiner",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 0,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: no-break space and direction marks around it",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "‏137 "
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "‎mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "‏137 "
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "‎mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: Arabic digits",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "١٣٧"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "١٣٧"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 0,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: Arabic digits with their decimal mark",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "٧٫٦"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "٧٫٦"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mmol/L",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: no arrow showing: no trend, whatever picture its hidden view holds",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: only the expanded layout",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": null,
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising_slowly"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 1,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: not ongoing (newer versions): the same",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": false,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 0,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: the lowest and highest numbers: 40",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "40"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "40"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 40,
+    "unit": "mg/dL",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 400",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "400"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "400"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 400,
+    "unit": "mg/dL",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 2.2 mmol/L",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "2.2"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "2.2"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 40,
+    "unit": "mmol/L",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 22.2 mmol/L",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "22.2"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "22.2"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 400,
+    "unit": "mmol/L",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in en",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "HIGH"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "HIGH"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in en",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "LOW"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "LOW"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in ar",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "مرتفع"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "مرتفع"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in ar",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "منخفض"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "منخفض"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in de",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "HOCH"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "HOCH"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in de",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "NIEDRIG"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "NIEDRIG"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in es",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "ALTO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "ALTO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in es",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "BAJO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "BAJO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in fi",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "KORKEA"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "KORKEA"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in fi",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "MATALA"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "MATALA"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in fr-CA",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "ÉLEVÉ"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "ÉLEVÉ"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in fr-CA",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "BAS"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "BAS"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in fr-FR",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "ÉLEVÉE"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "ÉLEVÉE"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in fr-FR",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "BASSE"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "BASSE"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in it",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "ALTO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "ALTO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in it",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "BASSO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "BASSO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in ja",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "高値"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "高値"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in ja",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "低値"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "低値"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in ko",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "높음"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "높음"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in ko",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "낮음"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "낮음"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in nl",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "HOOG"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "HOOG"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in nl",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "LAAG"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "LAAG"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in pl",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "WYSOKI"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "WYSOKI"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in pl",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "NISKI"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "NISKI"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in pt",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "ALTO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "ALTO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in pt",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "BAIXO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "BAIXO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in sv",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "HÖGT"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "HÖGT"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in sv",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "LÅGT"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "LÅGT"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in tr",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "YÜKSEK"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "YÜKSEK"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in tr",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "DÜŞÜK"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "DÜŞÜK"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH in pt, the other string",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "NÍVEL ALTO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "NÍVEL ALTO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: LOW in pt, the other string",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "NÍVEL BAIXO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "NÍVEL BAIXO"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: High in en",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "High"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "High"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: Low in en",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "Low"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "Low"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: High in es",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "Alto"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "Alto"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: Low in es",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "Bajo"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "Bajo"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "LOW",
+    "mgdl": 39,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: HIGH without its unit is still HIGH",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "HIGH"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": false,
+      "text": ""
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "HIGH"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": false,
+      "text": ""
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "HIGH",
+    "mgdl": 401,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: ---",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: ---",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: the value's view empty",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": ""
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": ""
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and signalLoss in en",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Signal Loss"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Signal Loss"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "signalLoss",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and sensorIssue in en",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Brief Sensor Issue"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Brief Sensor Issue"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "sensorIssue",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and sensorEnded in en",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Sensor expired"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Sensor expired"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "sensorEnded",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and sensorFailed in en",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Sensor Failed"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Sensor Failed"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "sensorFailed",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and warmingUp in en",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Sensor warmup"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Sensor warmup"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "warmingUp",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and noReadings in en",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "No readings or glucose alerts"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "No readings or glucose alerts"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "noReadings",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and signalLoss in es",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Pérdida de señal"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Pérdida de señal"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "signalLoss",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and sensorIssue in es",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Problema temporal del sensor"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Problema temporal del sensor"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "sensorIssue",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and sensorEnded in es",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Sensor caducado"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Sensor caducado"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "sensorEnded",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and sensorFailed in es",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Error en el sensor"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Error en el sensor"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "sensorFailed",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and warmingUp in es",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Adaptación del sensor"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Adaptación del sensor"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "warmingUp",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- and noReadings in es",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "No hay mediciones ni alertas de glucosa"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "No hay mediciones ni alertas de glucosa"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "noReadings",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: the last number left beside Signal Loss is not a reading",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Signal Loss"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Signal Loss"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "signalLoss",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: a warning Sukrara doesn't know beside a number: the number counts, the warning goes to the report",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Lorem ipsum"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Lorem ipsum"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 0,
+    "reason": null,
+    "why": null,
+    "note": "unknownStatus"
+   }
+  },
+  {
+   "name": "G7: urgent low soon: the banner's 55 is never the glucose",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "83"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_falling_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": true,
+      "text": "55 mg/dL within 20 minutes"
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "83"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_falling_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": true,
+      "text": "55 mg/dL within 20 minutes"
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 83,
+    "unit": "mg/dL",
+    "trend": -3,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: urgent low soon: the banner's 3,1 is never the glucose",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "4,8"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_down_two_notif"
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "4,8"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mmol/l"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": "arrow_down_two_notif"
+     },
+     "notification_uls_banner": {
+      "shown": true,
+      "text": "3,1 mmol/l within 20 minutes"
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 86,
+    "unit": "mmol/L",
+    "trend": -3,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- with a banner that has a number",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": true,
+      "text": "55 mg/dL within 10 minutes"
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": true,
+      "text": "55 mg/dL within 10 minutes"
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: the count of phone setting conflicts is never the glucose",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": true,
+      "text": "2"
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": true,
+      "text": "2"
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 0,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: --- with 2 phone setting conflicts",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": true,
+      "text": "2"
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "---"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": true,
+      "text": "2"
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: silenced",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": true,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": true,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 0,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: the layout's own mg/dL left over a mmol/L number: refused",
+   "post": {
+    "layout": "persistent",
+    "ongoing": true,
+    "channel": null,
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7.6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value": {
+      "shown": true,
+      "text": "7.6"
+     },
+     "glucose_units": {
+      "shown": true,
+      "text": "mg/dL"
+     },
+     "trend_arrow": {
+      "shown": true,
+      "drawable": null
+     },
+     "notification_uls_banner": {
+      "shown": false,
+      "text": ""
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "range",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: a mg/dL number said to be mmol/L",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "range",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: a whole number of mmol/L (12: never shown so)",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "12"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "12"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "range",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: two decimals",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "7.61"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "7.61"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mmol/⁠L"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "range",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: no unit",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": false,
+      "text": ""
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": false,
+      "text": ""
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "unit",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: a unit Sukrara doesn't know",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/l"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/l"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "unit",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 39 is below what a Dexcom shows as a number",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "39"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "39"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "range",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 401",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "401"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "401"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "range",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: 0",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "0"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "0"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "range",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: a sign",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "+12"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "+12"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "value",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: < 40",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "<40"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "<40"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "value",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: a time",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "10:35"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "10:35"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "value",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: two numbers",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137 140"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137 140"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "value",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: number and unit in one text",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137 mg/dL"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "value",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: a word Sukrara doesn't know",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "Lorem"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "Lorem"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "value",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: an arrow picture Sukrara doesn't know: the glucose without a trend",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "other"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "other"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": "arrow"
+   }
+  },
+  {
+   "name": "G7: both arrow views showing: no trend",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": "arrow"
+   }
+  },
+  {
+   "name": "G7: the double arrow in the single one's view: no trend",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_falling_rapidly"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_falling_rapidly"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": "arrow"
+   }
+  },
+  {
+   "name": "G7: the small and the big layout say different numbers",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "142"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NOT_RECOGNISED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": "layoutsDisagree",
+    "note": null
+   }
+  },
+  {
+   "name": "G7: the big layout says Signal Loss, the small one still a number",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": true,
+      "text": "Signal Loss"
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "NO_VALUE",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": "signalLoss",
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: the arrow only in the big layout",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": 2,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: different arrows in the two layouts",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_flat"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    },
+    "expanded": {
+     "glucose_value_text": {
+      "shown": true,
+      "text": "137"
+     },
+     "glucose_unit_of_measure_text": {
+      "shown": true,
+      "text": "mg/⁠dL"
+     },
+     "arrow_icon": {
+      "shown": true,
+      "drawable": "ic_trend_arrow_rising"
+     },
+     "arrow_icon_double": {
+      "shown": false,
+      "drawable": "ic_trend_arrow_rising_rapidly"
+     },
+     "warning_info_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "urgent_label_text": {
+      "shown": false,
+      "text": ""
+     },
+     "settings_conflict_count": {
+      "shown": false,
+      "text": ""
+     },
+     "silence_icon": {
+      "shown": false,
+      "drawable": null
+     }
+    }
+   },
+   "expect": {
+    "state": "VALUE",
+    "mgdl": 137,
+    "unit": "mg/dL",
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": "arrow"
+   }
+  },
+  {
+   "name": "G7: Dexcom app is running (no layout of its own)",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "foreground",
+    "title": "Dexcom app is running",
+    "text": null,
+    "collapsed": null,
+    "expanded": null
+   },
+   "expect": {
+    "state": "IGNORED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: an alert as text, with a limit in it, on the glucose's own channel",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": false,
+    "channel": "channel_alerts",
+    "title": "Lorem ipsum",
+    "text": "Below 70 mg/dL",
+    "collapsed": null,
+    "expanded": null
+   },
+   "expect": {
+    "state": "IGNORED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: the empty group Android 16 puts over an app's notifications, in the app's name and with the glucose's id",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": null,
+    "expanded": null
+   },
+   "expect": {
+    "state": "IGNORED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G7: a layout without the glucose's view",
+   "post": {
+    "layout": "quickGlance",
+    "ongoing": true,
+    "channel": "channel_alerts",
+    "title": null,
+    "text": null,
+    "collapsed": {
+     "title": {
+      "shown": true,
+      "text": "137"
+     }
+    },
+    "expanded": null
+   },
+   "expect": {
+    "state": "IGNORED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  },
+  {
+   "name": "G6: an alert as text",
+   "post": {
+    "layout": "persistent",
+    "ongoing": false,
+    "channel": null,
+    "title": "Lorem ipsum",
+    "text": "55 mg/dL",
+    "collapsed": null,
+    "expanded": null
+   },
+   "expect": {
+    "state": "IGNORED",
+    "mgdl": null,
+    "unit": null,
+    "trend": null,
+    "reason": null,
+    "why": null,
+    "note": null
+   }
+  }
+ ]
+}

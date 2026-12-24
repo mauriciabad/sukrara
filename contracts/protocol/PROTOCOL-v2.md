@@ -232,7 +232,7 @@ settings: [`spikes/alerts/SPEC.md`](../alerts/SPEC.md); report: [docs/15](../../
 
 | Event | kind | signed by | tags | content (decrypted) |
 |---|---|---|---|---|
-| **alert** | 21079 (ephemeral) | `D` | `["gk", gk_n]`, exp now+1 h | `{"v":5,"type":"alert","id","k","state":"fire"\|"show"\|"clear"\|"answered","at","t","sgv","r","th","n","tr","esc"}` → `G_n` |
+| **alert** | 21079 (ephemeral) | `D` | `["gk", gk_n]`, exp now+1 h | `{"v":5,"type":"alert","id","k","state":"fire"\|"show"\|"clear"\|"answered"\|"held","at","t","sgv","r","th","n","tr","held","still","esc"}` → `G_n` |
 
 - `k` ∈ `very_low|low|high|very_high|extremely_high|falling_fast|rising_fast|no_data`; `id` is random per firing and a `clear`
   repeats it; `n` counts the episode's alerts; `tr` = treatments the headline acknowledges (0, 1, 2 = two or more:
@@ -354,14 +354,14 @@ working phone means the child's phone shows the problem too (and often its fix),
   no-data reasons (`noReadings`, `bluetoothOff`, `twoApps`, `scanNeeded`, `pairAgain`, `needsThem`, `ended`,
   `noSensor`, `monitoringStopped`, `clockBehind`, `appMissing`, `appUnreachable`, `appRefused`; MiniMed's
   `notificationAccess`, `pumpOutOfRange`, `pumpAppQuiet`, `pumpAppChanged`; the Dexcom app's `dexcomAccess`,
-  `dexcomMissing`, `dexcomQuiet`, `dexcomChanged`). Which wearer state
+  `dexcomMissing`, `dexcomQuiet`, `dexcomChanged`, `dexcomSame`, `dexcomOld`, `dexcomUnsure`). Which wearer state
   gives which: status.json `wearer` (Android `WearerStatus`, `WearerStatusTest`).
 - `sensor`: the sensor family when the phone reads the sensor itself (`src` `sensor`: `libre3`, `dexcom-g7`,
   `dexcom-g6`, `accu-chek-smartguide`, `aidex-x`, the reading ids of sources.json). Left out when the source doesn't
   say it (LibreLinkUp, Nightscout, Juggluco, the Dexcom app, Dexcom Share). Never a serial: the family is all a follower shows.
 - `until`: LibreView's maintenance end, with `st` `maintenance`, when Abbott's status page gives one.
 - `every`: the most seconds until the phone's next sign of life (its next status or reading): 300, or the
-  *Upload interval* when longer (60–3600; a receiver clamps it, missing = 300).
+  *Upload interval* when longer (60–3600; a receiver clamps it, missing = 300). With `dexcomSame`, `dexcomOld` and `dexcomUnsure` always 300.
 
 **When**: at every start and on a new epoch (rotation), at once (debounced 3 s) when `src`, `st`, `sensor` or `until`
 change, and as a **heartbeat** at the 5-minute chunk tick whenever neither a status nor a reading newer than `every`
@@ -371,6 +371,19 @@ event). Relays keep only the newest, so a follower that connects (a Mac waking a
 Bluetooth it is pushed like any event and rides in the backlog (its `d` slot); with *Over the internet* off it goes
 over Bluetooth only. Not sent: battery, the phone's model, the source's account or address, the sensor's serial.
 Followers already see the glucose; this only says where it stopped.
+
+**`dexcomSame` holds an alert back** (alerts SPEC §1 "The same number"), so it follows the clock, not the *Upload interval*
+(which can be 1 min to 4 h): the readings not sent yet go out first, whatever the interval, so that a follower judges the
+number the status is about; it is sent 6 min after the last reading (a follower's *No data* may be set to 10 min), then a
+heartbeat every 5 min. A follower believes it for **12 min after its `created_at`** and
+never longer: two heartbeats and 2 min, so one may be lost. The status after it goes out the same way, the readings first. A
+reading newer than the status ends the belief; so does any other `st` at once, but `live`: it says that the number changed and
+its reading may still be on its way, so the belief ends one minute after it was heard, or before if it was to end sooner.
+
+**`dexcomOld` and `dexcomUnsure` keep an alert up** (alerts SPEC §1 "A low that lasts"): the source still shows the newest reading's
+number and it can't be a steady one, or a possible low of unknown age, whose number followers have from the `alert` event with
+`held`. Everything above holds for them (6 min after the reading, or after the held number's post; the readings first; a heartbeat every
+5 min; believed for 12), but No data waits for neither. `dexcomSame` keeps a low up as well.
 
 **Followers** (Android `StreamFollower` / `FollowerEngine`, Mac `FollowerSession` / `FollowerRuntime`):
 - `REQ {"kinds":[30078], "#d":[H("cgm2:settings:"+sid), H("cgm2:status:"+sid)], "authors": roster.devices}` (the

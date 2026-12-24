@@ -102,6 +102,7 @@ Every profile:
 | `g` | the newest reading, or null (none, or not monitoring): `t` its time, `v` mg/dL (39 = LO, 401 = HI), `rate` mg/dL/min, `band` THE trend's band −3…3 (±3 = the doubled arrow), `deg` the arrow's rotation (negative = up); `rate` / `band` / `deg` null without a trend (and always for LO / HI) |
 | `hist` | the profile's number of readings before `g` (above) as one string, oldest first (below, *hist*); `""` without `g` |
 | `st` | the pill's status (Sukrara's alert runtime), null = none: `{k: needed, side}`, `{k: taken, side, until}` (quiet after a treatment), `{k: paused, side, until}` (a side muted), `{k: muted, until}` (Mute all); `side` `low` / `high`; `until` −1 = no end |
+| `same` | only `true`, else absent: the source still shows `g`'s number and can't tell its age (the Dexcom app's notification, contracts/alerts SPEC §1 "The same number"). From the step without a value the watch says *Same number since* and `g`'s time, not *No reading since*. A watch app that doesn't know the key says *No reading since*, true as well |
 
 ### `hist`
 

@@ -303,6 +303,10 @@ inside the ring, at every font scale) pin instead.
   (`CardPause`, docs/45): `until` s from now, none = no end known; once the value's place has no value it says
   *LibreView maintenance* / *until 23:00* (`value.pause.text`) and a graph-only card's pill the same (`graph.age`
   `pause`).
+- **The same number** (contracts/alerts SPEC §1; the Dexcom app's notification, docs/56): while the source's health says
+  `shown` `steady`, the words *No reading since* + time are *Same number since* + that time (`card_same_number_since`), at the same
+  steps and in the same place: home, widgets, the lock screen's notification, a follower's and the Mac's cards. An ended sensor
+  goes before it. Nothing else changes: the value is struck, then gone, as with any old reading.
 - The renderer reports what it laid out (`CardLayout`: element, box, what it shows; `(no room)` = decided but left out
   for room, `[...]` = how it was placed). `CardLayoutTest` (Android) and `LayoutSelfTest` (Mac, in `-graphselftest`)
   render every registered surface through its real entry path at each size, for every scene and settings variant.

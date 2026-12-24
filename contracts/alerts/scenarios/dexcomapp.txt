@@ -1,0 +1,893 @@
+# The Dexcom app's notification as a source (docs/56): it doesn't say when its glucose was measured, so a number that
+# repeats is no reading, and a steady glucose looks like a sensor out of range. While that app is alive and keeps showing the
+# last reading's number with a flat arrow (`same number`), No data first says so without sound at the person's own time and
+# rings 45 min after the last reading, each with a minute more for the next number to arrive (§1 "The same number"). A
+# number it can't date (`held`) is judged for a low alone (§1 "A number of unknown age"). A low that app still shows goes on
+# past its 15 min (§1 "A low that lasts"): `same number`, `still shown` (the last reading's number, not a steady one: LOW, a
+# slanted arrow) and `held still` (the held one) say so. (format: SPEC.md §7)
+
+scenario A steady night: the same number for 40 min, a silent notice and no alarm
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 12                 # what repeats is no reading
+10  same number 12
+20  same number 12
+21                          => show Same number
+30  same number 12
+40  sensor on, glucose 110  => clear no_data
+41
+
+scenario The same number for 45 min: No data rings, whatever the app shows
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 90
+21                          => show Same number
+46                          => No glucose data
+50  sensor on, glucose 108  => clear no_data
+51
+
+scenario Dexcom's app says why there is no glucose, or shows ---: No data rings on time
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 12
+12  same number off
+20                          => No glucose data
+21
+
+scenario It says so later: No data rings at once
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 40
+31  same number off         => No glucose data
+32
+
+scenario Dexcom's app dies with its notification up: its last post counts 12 min, then No data rings
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 12
+10  same number 12
+14  same number 12
+26                          => No glucose data
+27
+
+scenario The review: 72 and flat, then the signal is lost. So near a low nothing waits
+ 0  readings every 5, glucose 72
+ 1  sensor off, same number 90
+21                          => No glucose data
+22
+
+scenario 79 doesn't wait
+ 0  readings every 5, glucose 79
+ 1  sensor off, same number 90
+21                          => No glucose data
+22
+
+scenario 80 waits
+ 0  readings every 5, glucose 80
+ 1  sensor off, same number 90
+46                          => No glucose data
+47
+
+scenario 249 waits: a high has rung already
+settings very_high=250
+ 0  readings every 5, glucose 249  => High glucose
+ 1  sensor off, same number 90
+15                          => High glucose; clear high   # a second later the reading is too old for a level alert (§1)
+46                          => No glucose data
+47
+
+scenario 250 doesn't wait
+ 0  readings every 5, glucose 250  => Very high glucose
+ 1  sensor off, same number 90
+10                          => Very high glucose
+15                          => clear very_high
+21                          => No glucose data
+22
+
+scenario A low that repeats goes on ringing, and No data never waits for it
+ 0  readings every 5, glucose 64   => Low glucose
+ 1  sensor off, same number 90
+ 5                          => Low glucose
+10                          => Low glucose
+15                          => Low glucose · old number   # past the 15 min of a reading: as old as it is, the app shows it
+20                          => Low glucose · old number
+21                          => No glucose data
+25                          => Low glucose · old number
+26
+
+scenario LO never waits, with both low alerts off too
+settings low=off very_low=off
+ 0  readings every 5, glucose 39
+ 1  sensor off, same number 90
+21                          => No glucose data
+22
+
+scenario HI never waits, with every high alert off too
+settings high=off very_high=off extremely_high=off
+ 0  readings every 5, glucose 401
+ 1  sensor off, same number 90
+21                          => No glucose data
+22
+
+scenario The review: with the low alert off, a 60 that repeats doesn't wait either
+settings low=off
+ 0  readings every 5, glucose 60
+ 1  sensor off, same number 90
+21                          => No glucose data
+22
+
+scenario A person whose lows start higher: 10 mg/dL above them is where the wait starts
+settings low=90
+ 0  readings every 5, glucose 99
+ 1  sensor off, same number 90
+21                          => No glucose data
+22
+
+scenario A person whose very highs start lower: the wait ends there
+settings very_high=220
+ 0  readings every 5, glucose 220  => Very high glucose
+ 1  sensor off, same number 90
+10                          => Very high glucose
+15                          => clear very_high
+21                          => No glucose data
+22
+
+scenario No data after 10 min: the notice comes at the person's time, the alarm still at 45
+settings no_data=10
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 90
+11                          => show Same number
+46                          => No glucose data
+47
+
+scenario The person wants it at their own time always
+settings no_data=10 same.wait=off
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 90
+11                          => No glucose data
+12
+
+scenario They turn the wait off while it waits: No data rings at once
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 90
+25  set same.wait=off       => No glucose data
+26
+
+scenario No data after 60 min: the person's time counts when it is the longer one, with no notice before
+settings no_data=60
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 90
+61                          => No glucose data
+62
+
+scenario Muted while it waits: the notice goes, and the alarm comes when the Mute ends
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 90
+21                          => show Same number
+22  mute no_data 60         => clear no_data
+82                          => No glucose data
+83
+
+scenario No data that already rang isn't taken back by the same number: only a reading clears it
+ 0  readings every 5, glucose 112
+ 1  sensor off
+20                          => No glucose data
+22  same number 30
+30  sensor on, glucose 115  => clear no_data
+31
+
+scenario The new reading goes first, then the word that the number changed: nothing rings in between
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 90
+30  sensor on, glucose 115
+31  same number off
+32
+
+scenario Another source chosen while it waits: what the old one said counts no more
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 90
+10  source started
+30                          => No glucose data
+31
+
+scenario The clock is set back while it waits: the wait stays as long as it was
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 90
+15  clock back 1h
+46                          => No glucose data
+47
+
+scenario Sukrara restarts while it waits: it goes on waiting, and rings at 45 min
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 30
+21                          => show Same number
+25  restart                 => resume no_data
+26  same number 30
+46                          => No glucose data
+47
+
+scenario A follower: the wearer's phone says the same number, then dies. Believed 12 min from what it sent last
+ 0  readings every 5, glucose 112
+ 1  sensor off
+10  same number 12          # the status dexcomSame
+15  same number 12          # its heartbeat, every 5 min whatever the upload interval
+27                          => No glucose data
+28
+
+scenario The review: Sukrara lost sight of the app at 84, and it shows 52 now. A possible low is said at once
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 52     => Very low glucose · age unknown
+ 6                          => Very low glucose · age unknown
+11                          => Very low glucose · age unknown
+16                          => Very low glucose · age unknown; clear very_low   # as old as a reading may be (§1)
+20                          => No glucose data
+21
+
+scenario The first number after choosing the source is a low: said at once, and No data on time
+ 0  source started, held 64 => Low glucose · age unknown
+ 5                          => Low glucose · age unknown
+10                          => Low glucose · age unknown
+15                          => Low glucose · age unknown; clear low
+20                          => No glucose data
+21
+
+scenario The first number after choosing the source is in range, or high: it waits for one that differs, and No data doesn't
+ 0  source started, held 190
+20                          => No glucose data
+21
+
+scenario After a low of unknown age a reading decides: still very low is the same alert
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 52     => Very low glucose · age unknown
+ 5  sensor on, glucose 50
+ 6                          => Very low glucose
+10  glucose 84              => clear very_low
+11
+
+scenario A number of unknown age that is a low, while No data is up: both are true
+ 0  readings every 5, glucose 112
+ 1  sensor off
+20                          => No glucose data
+40  held 60                 => Low glucose · age unknown
+43  sensor on, glucose 95   => clear low; clear no_data
+44
+
+scenario A number of unknown age in range takes nothing back
+ 0  readings every 5, glucose 64  => Low glucose
+ 1  sensor off, held 100
+ 5                          => Low glucose
+ 6  sensor on, glucose 100  => clear low
+ 7
+
+scenario A number of unknown age that was posted hours ago isn't said as news: the app stopped with it on
+ 0  source started, held 52 age 300
+20                          => No glucose data
+21
+
+scenario The review: a held 90 after a held 52 takes nothing back, only a reading does
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 52     => Very low glucose · age unknown
+ 3  held 90
+ 6                          => Very low glucose · age unknown
+ 7  sensor on, glucose 88   => clear very_low
+ 8
+
+scenario A held 64 after a held 52: the lower one counts for its 15 min, then the other
+shows
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 52     => Very low glucose · age unknown
+ 3  held 64
+ 6                          => Very low glucose · age unknown
+11                          => Very low glucose · age unknown
+16                          => Very low glucose · age unknown; clear very_low; show Low glucose · age unknown
+18                          => clear low
+20                          => No glucose data
+21
+
+scenario A held 64 after a reading of 50 takes nothing back: the lower one goes on, a reading's
+ 0  readings every 5, glucose 50  => Very low glucose
+ 1  sensor off, held 64
+ 5                          => Very low glucose
+ 6  sensor on, glucose 84   => clear very_low
+ 7
+
+scenario A held low beside a very high: the low is the message
+ 0  readings every 5, glucose 260  => Very high glucose
+ 1  sensor off, held 52     => clear very_high; Very low glucose · age unknown
+ 5  sensor on, glucose 58   => clear very_low      # a milder low, shown without sound until the repeat (§1)
+ 6                          => Low glucose
+ 7
+
+scenario Lows wait 15 min before the first alert: a held low rings once, as it gets too old
+settings persist.low=15
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 64
+16                          => Low glucose · age unknown; clear low
+20                          => No glucose data
+21
+
+scenario Followers with the wearer's rules get a held low as any alert
+mirror
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 52     => Very low glucose · age unknown; follower Very low glucose · age unknown
+ 5  sensor on, glucose 84   => clear very_low; follower clear very_low
+ 6
+
+scenario The review: followers with their own rules get it too, and judge it by them
+mirror own
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 52     => Very low glucose · age unknown; follower Very low glucose · age unknown
+ 5  sensor on, glucose 84   => clear very_low; follower clear very_low
+ 6
+
+scenario A late reading from before the held low says nothing of it: only one newer than the held number ends it
+ 0  readings every 5, glucose 84
+ 1  sensor off
+ 4  held 52                 => Very low glucose · age unknown
+ 6  sensor on, glucose 90 age 4                     # taken at 2, before the 52 was shown
+ 9                          => Very low glucose · age unknown
+11  glucose 88              => clear very_low
+12
+
+scenario A reading of the same second as the held low doesn't end it either
+ 0  readings every 5, glucose 84
+ 1  sensor off
+ 5  sensor on, held 52      => Very low glucose · age unknown
+10                          => clear very_low
+11
+
+scenario A follower hears that the number changed before the reading is here: a minute more, and nothing rings
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off
+ 6  same number 12          # the status dexcomSame, then its heartbeats
+11  same number 12
+16  same number 12
+21  same number 12          => show Same number
+25:45  same number 1        # the status live
+26:15  sensor on, glucose 118  => clear no_data
+27
+
+scenario The number changed and its reading never comes: No data rings a minute after
+ 0  readings every 5, glucose 112
+ 1  sensor off
+11  same number 12
+21  same number 12
+26  same number 1
+27                          => No glucose data
+28
+
+scenario Followers with their own rules still take no other alert from the wearer
+mirror own
+ 0  readings every 5, glucose 65  => Low glucose; follower Low glucose
+ 5  glucose 84              => clear low; follower clear low
+ 6
+
+scenario The next number comes a second after the person's time: no notice
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 30
+20:01  sensor on, glucose 113
+21
+
+scenario And a second after 45 min: the notice, no alarm
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 60
+21                          => show Same number
+45:01  sensor on, glucose 113  => clear no_data
+46
+
+scenario The review: a follower with No data after 10 min hears of it in time, 6 min after the last reading
+settings no_data=10
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off
+ 6  same number 12          # the status dexcomSame
+11  same number 12          => show Same number
+16  same number 12
+18
+
+scenario No data has just rung: the minute more takes nothing back
+ 0  readings every 5, glucose 112
+ 1  sensor off
+20:30  same number 30       => No glucose data     # rung at 20:00
+30  sensor on, glucose 115  => clear no_data
+31
+
+scenario The review: it rang at 46 and a reading came: the same number again is silent, and rings as No data repeats
+shows
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 60
+21                          => show Same number
+46                          => No glucose data
+50  sensor on, glucose 114  => clear no_data
+51  sensor off, same number 90
+71                          => show No glucose data
+106                         => No glucose data       # its repeat, 60 min after it rang
+107
+
+scenario The review of the pull request: LOW for 40 min. It rings as long as the Dexcom app shows it
+shows
+ 0  readings every 5, glucose 39  => Very low glucose
+ 5                          => Very low glucose
+ 6  sensor off, still shown 12
+10                          => Very low glucose
+12  still shown 12
+15                          => Very low glucose
+18  still shown 12
+20                          => Very low glucose · old number   # past the 15 min of its last reading, at 5
+24  still shown 12
+25                          => Very low glucose · old number; No glucose data
+30  still shown 12          => Very low glucose · old number
+35                          => Very low glucose · old number
+36  still shown 12
+40  sensor on, glucose 48   => Very low glucose; clear no_data
+41
+
+scenario The readings stop at LOW and the Dexcom app goes on showing it: the same from its last reading
+shows
+ 0  readings every 5, glucose 39  => Very low glucose
+ 1  sensor off, still shown 90
+ 5                          => Very low glucose
+10                          => Very low glucose
+15                          => Very low glucose · old number
+20                          => Very low glucose · old number; No glucose data
+25                          => Very low glucose · old number
+26
+
+scenario 84, Sukrara reconnects, 52 of unknown age and it stays: the same, whatever it is called
+shows
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 52     => Very low glucose · age unknown
+ 2  held still 90
+ 6                          => Very low glucose · age unknown
+11                          => Very low glucose · age unknown
+16                          => Very low glucose · old number
+20                          => No glucose data
+21                          => Very low glucose · old number
+26                          => Very low glucose · old number
+30  sensor on, glucose 90   => clear very_low; clear no_data
+31
+
+scenario A low between two rings when it turns 15 min old: only its words change, without sound
+shows
+settings low.repeat=20
+ 0  readings every 5, glucose 64  => Low glucose
+ 1  sensor off, still shown 90
+15                          => show Low glucose · old number
+20                          => Low glucose · old number; No glucose data
+21
+
+scenario The Dexcom app says Signal Loss or --- at last: the low goes, No data is up already
+ 0  readings every 5, glucose 52  => Very low glucose
+ 1  sensor off, same number 90
+ 5                          => Very low glucose
+10                          => Very low glucose
+15                          => Very low glucose · old number
+20                          => Very low glucose · old number
+21                          => No glucose data
+23  same number off         => clear very_low
+24
+
+scenario It says so before the low is 15 min old: as any low without readings
+ 0  readings every 5, glucose 39  => Very low glucose
+ 1  sensor off, still shown 90
+ 5                          => Very low glucose
+ 8  same number off
+10                          => Very low glucose
+15                          => Very low glucose; clear very_low
+20                          => No glucose data
+21
+
+scenario The Dexcom app is killed and its LOW stays up: believed 12 min after its last post, never longer
+ 0  readings every 5, glucose 39  => Very low glucose
+ 5                          => Very low glucose
+ 6  sensor off, still shown 12
+10                          => Very low glucose
+12  still shown 12
+15                          => Very low glucose
+20                          => Very low glucose · old number
+24                          => clear very_low
+25  => No glucose data
+26
+
+scenario The person mutes the lasting low: when the Mute ends it rings at once
+ 0  readings every 5, glucose 39  => Very low glucose
+ 1  sensor off, still shown 90
+ 5                          => Very low glucose
+ 6  mute very_low 30        => clear very_low
+20                          => No glucose data
+36                          => Very low glucose · old number
+41                          => Very low glucose · old number
+42
+
+scenario Remind less on a lasting low: its repeats slow down, and it is never taken for back in range
+ 0  readings every 5, glucose 39  => Very low glucose
+ 1  sensor off, still shown 90, relax very_low
+20                          => No glucose data
+30                          => Very low glucose · old number
+31
+
+scenario LOW, 45, LOW: one alert all along, counted from the last number
+ 0  readings every 5, glucose 39  => Very low glucose
+ 5  glucose 45              => Very low glucose
+10  glucose 39              => Very low glucose
+11  sensor off, still shown 90
+15                          => Very low glucose
+20                          => Very low glucose
+25                          => Very low glucose · old number
+30                          => Very low glucose · old number; No glucose data
+31
+
+scenario A low that ends at 70, and the 70 repeats: no low any more, and near a low No data doesn't wait
+ 0  readings every 5, glucose 52  => Very low glucose
+ 5                          => Very low glucose
+10  glucose 70              => clear very_low
+11  sensor off, same number 90
+31                          => No glucose data
+32
+
+scenario Both low alerts off: a LOW that lasts turns none on
+settings low=off very_low=off
+ 0  readings every 5, glucose 39
+ 1  sensor off, still shown 90
+20                          => No glucose data
+40
+
+scenario HIGH that stays: a high goes at 15 min as ever
+ 0  readings every 5, glucose 401  => Extremely high glucose
+ 1  sensor off, still shown 90
+ 5                          => Extremely high glucose
+10                          => Extremely high glucose
+15                          => Extremely high glucose; clear extremely_high
+20                          => No glucose data
+21
+
+scenario Another number of unknown age after 40 min of a held 52: the app shows that one now, so the low is over
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 52     => Very low glucose · age unknown
+ 2  held still 90
+ 6                          => Very low glucose · age unknown
+11                          => Very low glucose · age unknown
+16                          => Very low glucose · old number
+20                          => No glucose data
+21                          => Very low glucose · old number
+23  held 90                 => clear very_low
+24  held still 90
+40
+
+scenario A milder one instead: the low goes on as that one, without a new ring
+shows
+ 0  readings every 5, glucose 39  => Very low glucose
+ 1  sensor off, still shown 90
+ 5                          => Very low glucose
+10                          => Very low glucose
+15                          => Very low glucose · old number
+17  held 64                 => clear very_low; show Low glucose · age unknown
+18  held still 90
+20                          => Low glucose · age unknown; No glucose data
+21
+
+scenario Sukrara restarts during a lasting low: it goes on, nothing rings twice
+shows
+ 0  readings every 5, glucose 39  => Very low glucose
+ 1  sensor off, still shown 26
+ 5                          => Very low glucose
+10                          => Very low glucose
+15                          => Very low glucose · old number
+17  restart                 => resume very_low
+19  still shown 12
+20                          => Very low glucose · old number; No glucose data
+25                          => Very low glucose · old number
+26
+
+scenario After a restart the Dexcom app needs some minutes to show it again: gone, and back at once
+shows
+ 0  readings every 5, glucose 39  => Very low glucose
+ 1  sensor off, still shown 90
+ 5                          => Very low glucose
+10                          => Very low glucose
+15                          => Very low glucose · old number
+16  still shown off         => clear very_low
+18  still shown 12          => show Very low glucose · old number
+20                          => Very low glucose · old number; No glucose data
+21
+
+scenario The clock is set back during a lasting low: nothing moves
+ 0  readings every 5, glucose 39  => Very low glucose
+ 1  sensor off, still shown 40
+ 5                          => Very low glucose
+10                          => Very low glucose
+15                          => Very low glucose · old number
+17  clock back 1h
+20                          => Very low glucose · old number; No glucose data
+25                          => Very low glucose · old number
+30                          => Very low glucose · old number
+35                          => Very low glucose · old number
+40                          => Very low glucose · old number
+41                          => clear very_low
+42
+
+# Insulin and carbs are as old as they are for these lows too (§1 "Insulin and carbs when the clock changes")
+scenario The clock set back an hour after carbs: a low nobody can date, an hour later, isn't quiet for them
+ 0  readings every 5, glucose 100
+ 5  carbs 10
+10  clock back 1h
+66  held 65                 => Low glucose · age unknown   # a minute after the carbs' time comes again
+67
+
+scenario Lows wait 15 min before the first alert: one that lasts rings then, and goes on
+settings persist.low=15
+ 0  readings every 5, glucose 64
+ 1  sensor off, still shown 90
+15                          => Low glucose · old number
+20                          => Low glucose · old number; No glucose data
+21
+
+scenario Another source chosen during a lasting low: what the old one said counts no more
+ 0  readings every 5, glucose 39  => Very low glucose
+ 1  sensor off, still shown 90
+ 5                          => Very low glucose
+10                          => Very low glucose
+15                          => Very low glucose · old number
+17  source started          => clear very_low
+37                          => No glucose data
+38
+
+scenario A follower hears that the number changed before the reading is here: the low has a minute more too
+ 0  readings every 5, glucose 39  => Very low glucose
+ 1  sensor off
+ 5                          => Very low glucose
+ 6  still shown 12          # the status dexcomOld, then its heartbeats
+10                          => Very low glucose
+11  still shown 12
+15                          => Very low glucose · old number
+16  still shown 12
+20                          => Very low glucose · old number; No glucose data
+21:45  still shown 1        # the status live
+22:15  sensor on, glucose 71  => clear very_low; clear no_data
+23
+
+scenario Followers with the wearer's rules get a lasting low, and hear that nobody answers after 20 min
+mirror
+settings escalate=20
+ 0  readings every 5, glucose 39  => Very low glucose; follower Very low glucose
+ 1  sensor off, still shown 90
+ 5                          => Very low glucose; follower Very low glucose
+10                          => Very low glucose; follower Very low glucose
+15                          => Very low glucose · old number; follower Very low glucose · old number
+20                          => Very low glucose · old number; No glucose data; follower Very low glucose · no response · old number
+25                          => Very low glucose · old number; follower Very low glucose · no response · old number
+30  sensor on, glucose 84   => clear very_low; clear no_data; follower clear very_low
+31
+
+scenario The wearer's Mute and carbs quiet a lasting very low on the wearer's phone alone
+mirror
+settings escalate=off
+ 0  readings every 5, glucose 39  => Very low glucose; follower Very low glucose
+ 1  sensor off, still shown 90
+ 5                          => Very low glucose; follower Very low glucose
+ 6  carbs 15                => clear very_low
+10                          => follower Very low glucose · eat more
+15                          => follower Very low glucose · eat more · old number
+20                          => No glucose data; follower Very low glucose · eat more · old number
+21                          => Very low glucose · eat more · old number
+25                          => follower Very low glucose · eat more · old number
+26                          => Very low glucose · eat more · old number
+27
+
+scenario Followers with their own rules: their own low goes on too, on the phone's word that it still shows the number
+mirror own
+settings alerts=off follower.alerts=on
+ 0  readings every 5, glucose 52  => follower Very low glucose
+ 5                          => follower Very low glucose
+ 6  sensor off, still shown 12
+10                          => follower Very low glucose
+11  still shown 12
+15                          => follower Very low glucose
+16  still shown 12
+20                          => follower Very low glucose · old number
+25                          => follower Very low glucose · old number; follower No glucose data   # its last reading was at 5
+28                          => follower clear very_low
+29
+
+scenario Their own rules start their lows higher: a held 75 is a low there and none for the wearer
+mirror own
+settings follower.low=80
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 75     => follower Low glucose · age unknown
+ 2  held still 90
+ 6                          => follower Low glucose · age unknown
+11                          => follower Low glucose · age unknown
+16                          => follower Low glucose · old number
+20                          => No glucose data; follower No glucose data
+21                          => follower Low glucose · old number
+22
+
+scenario The wearer's alerts are off: a follower with their own rules hears of a held 45 all the same
+mirror own
+settings alerts=off follower.alerts=on
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 45     => follower Very low glucose · age unknown
+ 5  sensor on, glucose 84   => follower clear very_low
+ 6
+
+scenario The wearer's alerts are off: a follower with the wearer's rules hears nothing, as of any alert
+mirror
+settings alerts=off follower.alerts=on
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 45
+ 5  sensor on, glucose 84
+ 6
+
+scenario The review of the pull request: a follower's Mute on a held low isn't ended by the older reading in range
+mirror
+settings escalate=off very_low.repeat=2
+ 0  readings every 5, glucose 84
+ 1  sensor off, held 52     => Very low glucose · age unknown; follower Very low glucose · age unknown
+ 2  follower mute very_low 30  => follower clear very_low
+ 3                          => Very low glucose · age unknown
+ 5                          => Very low glucose · age unknown
+ 7                          => Very low glucose · age unknown
+ 9                          => Very low glucose · age unknown
+11                          => Very low glucose · age unknown
+13                          => Very low glucose · age unknown   # the 84, 13 min old, would be back for 10 min here
+15                          => Very low glucose · age unknown
+16                          => clear very_low
+20                          => No glucose data
+21
+
+# *Sensor ended* past an end somebody typed in, while the Dexcom app still shows the last number (§10)
+
+scenario Past a typed end a new number every 20 min is a sensor that still sends: Sensor ended never comes
+ended
+ 0  readings every 20, glucose 112
+ 1  sensor ended, sensor on
+ 7  same number 12
+12  same number 12
+17  same number 12
+21  glucose 114
+27  same number 12
+32  same number 12
+37  same number 12
+41  glucose 112
+47  same number 12
+52  same number 12
+57  same number 12
+61  glucose 113
+62
+
+scenario The same number past a typed end: Sensor ended comes when No data would ring, once
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, same number 12
+11  same number 12
+21  same number 12
+31  same number 12
+41  same number 12
+46                          => follower Sensor ended
+51  same number 90          # the word that it still shows takes nothing back
+99
+
+scenario Past the end the Dexcom app says that the sensor ended, or shows ---: Sensor ended at once
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, same number 40
+30  same number off         => follower Sensor ended
+60
+
+scenario It says so before the readings would have stopped: 15 min after the last one, as ever
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, same number 40
+10  same number off
+15                          => follower Sensor ended
+60
+
+scenario The phone's word that the sensor ended goes before the number
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, same number 40
+25  sensor said             => follower Sensor ended
+60
+
+scenario Past the end the Dexcom app dies with its number up: 12 min after its last post
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, same number 12
+10  same number 12
+20  same number 12
+32                          => follower Sensor ended
+60
+
+scenario Past the end 72 and flat: near a low only the minute for the next number
+ended
+ 0  readings every 5, glucose 72
+ 1  sensor ended, sensor off, same number 90
+16                          => follower Sensor ended
+60
+
+scenario Past the end a number that can't be steady: 15 min, as from any source
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, still shown 90
+15                          => follower Sensor ended
+60
+
+scenario Past the end a LOW that lasts rings by itself: Sensor ended doesn't come into the middle of it
+ended
+ 0  readings every 5, glucose 39 => Very low glucose
+ 1  sensor ended, sensor off, still shown 90
+ 5                          => Very low glucose
+10                          => Very low glucose
+15                          => Very low glucose · old number
+20                          => Very low glucose · old number
+25                          => Very low glucose · old number
+30                          => Very low glucose · old number
+35                          => Very low glucose · old number
+40                          => Very low glucose · old number
+45                          => Very low glucose · old number
+46                          => follower Sensor ended
+49
+
+scenario Past the end with the wait switched off: only the minute for the next number
+settings same.wait=off
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, same number 90
+16                          => follower Sensor ended
+60
+
+scenario The number repeats from before the end: it counts from the last reading, never from the end
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor off, same number 90
+11  sensor ended
+46                          => follower Sensor ended
+60
+
+scenario It rang, a new number comes and repeats: gone, and another stop without sound as after any reading back for a moment
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, same number 90
+46                          => follower Sensor ended
+50  glucose 118, sensor on  => follower clear sensor_ended
+51  sensor off, same number 90
+96                          => follower resume sensor_ended
+99
+
+scenario Once Sensor ended was told, the number that shows again takes nothing back, and a real end needs no other ring
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, same number 40
+20  same number off         => follower Sensor ended
+25  same number 90
+99
+
+scenario The phone says ended before the readings would have stopped, a number still shows: 15 min after the last reading
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, same number 40
+10  sensor said
+15                          => follower Sensor ended
+60
+
+scenario After a low the app shows another number that nobody can date: Sensor ended doesn't wait for that one
+ended
+ 0  readings every 5, glucose 60 => Low glucose
+ 1  sensor ended, sensor off
+ 4  held 95, held still 90
+ 5                          => Low glucose
+10                          => Low glucose
+15                          => Low glucose; clear low; follower Sensor ended
+60
+
+scenario The clock is set back an hour while the number repeats: still 46 min after the last reading
+ended
+ 0  readings every 5, glucose 112
+ 1  sensor ended, sensor off, same number 90
+20  clock back 1h, same number 90
+46                          => No glucose data; follower Sensor ended   # by that clock the end is still ahead
+99

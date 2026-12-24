@@ -36,7 +36,7 @@
     "reading turns old by until its own readings show it (fewer than every_n reading times, contracts/graph/freshness",
     "'stale'), so a 5-minute source right after setup isn't struck at 5 min. MiniMed's channels and both Dexcom sources: 300.",
     "'dexcomApp' = what the Dexcom app on this phone shows in its always-on notification (*Quick Glance*), so your own",
-    "glucose only (not built yet, its contract comes with it; Dexcom Follow's isn't read, docs/56 D2). 'dexcomShare' = the account the",
+    "glucose only (contracts/sources/dexcom-app; Dexcom Follow's isn't read, docs/56 D2). 'dexcomShare' = the account the",
     "Dexcom app uploads to, read with the wearer's own sign-in (contracts/sources/dexcomshare). A Dexcom that Sukrara reads",
     "by Bluetooth beside its app is the source 'sensor'. Three sources, not channels of one: each brings the same glucose by",
     "itself, so nobody needs two (docs/56 D1).",

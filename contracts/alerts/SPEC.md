@@ -4,7 +4,7 @@ One rule set for **Sukrara for Android** (wearer + follower) and **Sukrara for M
 
 ## 1. Alert kinds
 
-| `k` | Fires when (reading ≤ 15 min old) | Default on | Default threshold | Default re-alert | Sound mood |
+| `k` | Fires when (reading ≤ 15 min old, but for *A low that lasts*, below) | Default on | Default threshold | Default re-alert | Sound mood |
 |---|---|---|---|---|---|
 | `very_low` | `sgv ≤ mgdl` | on | 55 mg/dL | 5 min, alarm volume | *game over*: longer (~3–4 s), unmistakable, not harsh |
 | `low` | `sgv < mgdl` (and not very low) | on | 70 mg/dL | 5 min | *lost a life*: short, descending |
@@ -63,6 +63,85 @@ another Sukrara. Two rules of its own follow, not in the scenarios, whose sensor
   brings nothing newer, the followed phone's *ended* or *no sensor*) counts as a reading does: no data stays quiet while
   it keeps saying so, and rings `min` minutes after its last answer. After a wake or an opening the source has `min` minutes
   awake to say it. So a new sensor put on while the Mac was off, or while the service is down, never passes for "no sensor".
+
+**The same number.** A source that shows a glucose without saying when it was measured (the Dexcom app's notification,
+docs/56) can't tell a steady glucose from an old one, so a number that repeats is no reading and the last one gets older
+on every surface. Steady nights are common, though, and *No data* must not wake a person who is fine. So while the source
+says *still the last reading's number, and it can be a steady one* (`sources/dexcom-app/health.json` `shown`: `steady`), no data
+at `min` is a **silent notice** that says so (`show`, never on the wrist), and it **rings 45 min after the last reading**
+(scenarios `dexcomapp.txt`):
+
+- **Only between 80 and 250 mg/dL**, whatever is switched on: from 80, or the low threshold + 10 when that is higher, to below
+  250, or the very high threshold when that is lower. A LO / HI never waits. A glucose that stood at 70–79 all of a sudden
+  matters most: it reaches 55 within 45 min three times as often as one at 80–89 (docs/56).
+- **One minute more**, on `min` and on the 45, while the source says it and no data isn't up yet: with a reading each 5 min the
+  next number is due on those very minutes and comes a few seconds later. So 21 and 46 at the defaults, also at 70–79 and with
+  the wait switched off.
+- `waitForSameNumber` (§3, a switch beside *No data*; on) off = it rings at `min`, as from any source. A `min` of 45 or more:
+  it rings then, with no notice before.
+- **45 min is for its first ring.** When no data rang less than `max(repeatMin, 5)` min before the number began to repeat again (a
+  reading came in between), it is the same episode: shown without sound at `min`, it rings when its repeat is due
+  (60 min after it rang, by default), as from any source.
+- The source is believed only until the time it gives, **12 min after its last sign**: the wearer's phone from the
+  notification's last post, a follower from the newest status `dexcomSame` (its `created_at`), whatever the upload interval is
+  (PROTOCOL-v2 "Source status"). When that passes, or the source takes it back, no data rings at once if `min` is over. The time
+  is kept over a restart and moves with a clock set back.
+- A newer reading or another source (`source started`) ends it. Give the engine the reading first, then the end of the sameness. Rules
+  that start with a reading already old (after a change that failed, back from another source) get it together with the word that its
+  number repeats: alone it would ring at once. When the source says that it has a new number and the reading isn't there yet (a
+  follower that hears `live` first), it is believed **one minute more**, never longer than before: a reading on its way must not ring no
+  data, and one that never comes costs a minute.
+- Until it rings, no data doesn't clear the level alerts. The notice is no data's own alert: Mute quiets it and the ring, a swipe
+  takes it away until the ring. Once it has rung, only a reading clears it.
+- **On a Mac after a sleep or an opening** ("A source that must be asked"): the silent notice and the ring wait for the 2 minutes too. A
+  notice that is up stays up, without sound; what the phone last said is kept over a relaunch, until its 12 min are over. A Mac that has
+  no reading of its own yet judges the last one it knew, once the phone says that its number still shows.
+- **An imported reading** ("Imported readings") is no other number: it ends neither the sameness nor a low that lasts.
+- **Past the sensor's end** ("Past the sensor's end") no data is quiet, and *Sensor ended*, which takes its place, waits as it does here
+  (§10 "While the app still shows the number"). A low that lasts goes on: the phone's status says the number before the end.
+- **Any other source: nothing of this exists.** Without a `same number` in force every alert and every timer is as before.
+
+**A number of unknown age.** The same source can show another number without Sukrara having seen it change: the first one after
+it was chosen, or after Sukrara lost sight of the app for a moment. It is **held**: no reading, not graphed, stored, uploaded or
+sent as one, and *No data* goes on counting from the last reading. But a possible low is said at once. A held number has **the time of
+the post** that showed it first, never the time Sukrara saw it: a 52 the Dexcom app left up at 2:00 isn't news at 7:00. For 15 min from
+then, unless a newer reading comes, a held number that very low or low reaches is that alert (after them: *A low that lasts*), with its repeats, its Mute and its
+waits (with a wait of 15 min it rings once, as it goes), and the trend quiets don't apply: its trend isn't known. Its words say
+what isn't known and what to do (*52 mg/dL · check with a meter · Dexcom app, age unknown*).
+
+- **The lowest one counts.** Of the held numbers of the last 15 min the lowest is judged, so a held 90 takes nothing back from a held
+  52. Only a reading newer than the held number itself, the 15 min or another source does: a follower can get one from before it later (the
+  *Upload interval*), and that one says nothing of the low. The last reading counts with them while it is at most 15 min old: a held 64
+  after a reading of 50 leaves the very low as it is.
+- It takes the level alert's place (a held low after a very high reading is the message) and stands beside no data.
+- High, in range, a rate: nothing, the next number tells within minutes.
+- **Followers** get it as an `alert` event with `held` (§4). One that mirrors the wearer shows it as any alert. One with its own
+  rules, which takes no other `alert` event, gives the number to its own engine as a held number: it would hear of it no other way.
+  So the wearer's phone sends every held number that a low threshold can be above (**below 120**), also when its own rules make no
+  alert of it (their lows start higher than the wearer's, the wearer's alerts are off): state `held`, which a mirroring one ignores.
+- On a follower the reading from before the held number says nothing of being back in range (§2): it ends no Mute there either.
+- Why at once: another number than the last reading's can only have been measured after it, so 52 after 84 is news whatever its
+  exact age. Being wrong costs a fingerstick; silence could cost a low. The Dexcom app may also post an old number again and
+  again, which nobody has seen yet: that is why the words ask for a meter.
+
+**A low that lasts.** With any other source readings go on through a long low, and so do its alerts. The Dexcom app's notification
+shows one word for everything below 40, and Sukrara counts no repeat as a reading, so at 15 min the alert of a severe low would go
+while the app still shows it. So **the alert of a very low or a low goes on past the 15 min, with its repeats, its Mute, its waits
+and its escalation to followers, while the source says that it still shows that very number**, the last reading's or a held one, and
+never longer than 12 min after its last sign (as *The same number*).
+
+- **It ends as any low does**: a newer reading out of it. Or when the source shows another number or a reason instead (`---`, *Signal
+  Loss*), shows nothing for a minute, or gave no sign for 12 min: then the low is over at once if it is 15 min old, else at its 15 min.
+- From its 15th minute on it is **said as an old number**, on every surface that says it: since when, and what to do (*LO · below 40
+  mg/dL · check with a meter · Dexcom app, since 3:00*). Between two rings the words change without sound (`show`).
+- *No data* comes beside it at its own time, as for any low: LOW and a number below 80 never wait. It doesn't clear this low.
+- The lows alone: a high, however high, goes at 15 min as from any source. A rate alert has no rate here.
+- The source says which number it still shows (scenario events §7): the last reading's and it can be steady (`same number`), the last
+  reading's and it can't (`still shown`: LOW, HIGH, a slanted arrow), a held one (`held still`). Only the first makes *No data* wait.
+- **Followers**: one that mirrors the wearer gets the wearer's events (`still`, §4). One with its own rules hears from the wearer's
+  source status that the number is still shown (`dexcomSame`, `dexcomOld`, `dexcomUnsure`; PROTOCOL-v2 "Source status") and goes on by its
+  own thresholds, believing each for 12 min. The number is there already: the readings go out before that status, a held one as an event.
+- **Any other source: nothing of this exists.**
 
 **The clock.** A device clock set back (by more than a minute: NTP corrections are ignored) moves every time the rules
 keep back with it: a repeat, a treatment or mute window, Mute all, the last reading's age and the source's start stay
@@ -639,7 +718,8 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
   "source": "wearer",
   "rings": "",
   "ringsPump": "",
-  "highCheck": true
+  "highCheck": true,
+  "waitForSameNumber": true
 }
 ```
 
@@ -658,6 +738,7 @@ at once: no after-treatment pill, and the mute line and ring of the entries logg
   wearer's run for the followers uses them and a follower in *Wearer* mode shows them): `lowMin` (0–15) for low,
   `highMin` (0–240) for high and very high, `marginMgdl` (0–20, both sides).
 
+- `waitForSameNumber` (each device's, never mirrored; §1 "The same number"): on = no data waits, off = it rings at `min` (and its minute more).
 - `alarm` (per kind, local like the sound, also on a follower that mirrors the wearer): ring **like an alarm** instead
   of as a notification. Android: alarm volume (`USAGE_ALARM`, through "Alarms" in Do Not Disturb);
   Mac: Time Sensitive (breaks through Focus) when the build is entitled to it, else a normal notification.
@@ -702,12 +783,14 @@ expiration now + 1 h, content NIP-44 `D → G_n`:
 |---|---|
 | `id` | random per firing; a `clear` repeats the `id` of the firing it ends |
 | `k` | alert kind (§1) |
-| `state` | `fire` (the rules alert, including re-alerts; the wearer's own notification actions don't change it, §2), `show` (#195: the episode's alert on screen again without sound between its alerts, §1 "Showing an alert"; a new `id`, the fields of `fire`), `clear` (condition left: remove it) or `answered` (#39: the very low `id` escalated with `esc` was answered on the wearer's phone) |
+| `state` | `held` (a number of unknown age no rule of the wearer's alerted on, §1: `t` and `sgv`, `k` always `low`; only a follower with its own rules reads it), `fire` (the rules alert, including re-alerts; the wearer's own notification actions don't change it, §2), `show` (#195: the episode's alert on screen again without sound between its alerts, §1 "Showing an alert"; a new `id`, the fields of `fire`), `clear` (condition left: remove it) or `answered` (#39: the very low `id` escalated with `esc` was answered on the wearer's phone) |
 | `at` | when the wearer fired/cleared (unix s) |
 | `t`, `sgv`, `r` | the reading that triggered it (`no_data`: the last reading, may be null); `r` = its trend's rate (contracts/trend, the wearer's setting), null without one |
 | `th` | the threshold that matched (mg/dL, mg/dL/min, or minutes for `no_data`) |
 | `n` | 1 for the first firing of the episode, 2… for the next ones |
 | `tr` | treatments acknowledged in the headline (§1): 0, 1, or 2 for two or more; 0 for rate and no-data alerts |
+| `held` | (only `true`, else absent) the number is one of unknown age (§1): `t` is the time of the post that showed it first; followers use its words, and don't take it for a reading. The one event a follower with its own rules takes |
+| `still` | (only `true`, else absent) the low is over 15 min old and the source still shows it (§1 "A low that lasts"): followers say it as an old number, since `t` |
 | `esc` | (#39, `fire` of `very_low` only; absent = not escalated) nobody has answered this very low on the wearer's phone for `esc` minutes |
 
 - Published on **relays** (Lane LIVE, follows the "Nostr" switch, ignores the batching interval: alerts are always
@@ -719,7 +802,7 @@ expiration now + 1 h, content NIP-44 `D → G_n`:
   actions quiet it, §2); `show` posts it without sound (unless its own Mute or Mute all quiets the side; Remind less
   doesn't space it: it isn't a ring); `clear` removes it. The value shown follows the follower's own readings (§1
   "Showing an alert").
-  In `"own"` mode `alert` events are ignored.
+  In `"own"` mode `alert` events are ignored, but for a `held` number (§1): it goes to the follower's own engine.
 - Followers subscribe with `{"kinds":[21078,21079], "authors": roster.devices, "since": now − 120}`.
 
 **No answer to a very low** (#39, `escalation`; scenarios `escalation.txt`). The followers already get every very low at
@@ -799,10 +882,14 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   `sensor ended` (the sensor reaches its end now; readings stop), `sensor started` (a new sensor starts now, 60 min
   warm-up; readings stay off until `sensor on`), `sensor warming` (the source says now that a sensor warms up, not until when,
   §1 "A warm-up without its end"; readings stay off until `sensor on`), `source started` (the reading source starts now: no data counts from
-  it, §1), `clock back <length>` / `clock forward <length>` (the wearer's clock is changed: from then on it gets the
+  it, §1), `same number <min>` / `same number off` (the source still shows the last reading's number and is believed for
+  `<min>` minutes more, or no longer, §1), `still shown <min>` / `still shown off` (the same, and it can't be a steady one: LOW, a slanted
+  arrow), `held still <min>` / `held still off` (the same of the newest held number; a follower with its own rules hears all three, as the
+  status brings them), `held <mg/dL> [age <min>]` (the source shows this number, posted `<min>` minutes ago, and can't tell its age, §1),
+  `clock back <length>` / `clock forward <length>` (the wearer's clock is changed: from then on it gets the
   scenario's time minus / plus the length and stamps readings and treatments with it, and it is ticked at once, as the
-  system's clock-change notice
-  does; expectations stay on the scenario's minutes, which are also the monotonic clock the driver passes),
+  system's clock-change notice does; expectations stay on the scenario's minutes, which are also the monotonic clock the
+  driver passes),
   `carbs <g>`, `insulin <u>` (rapid, logged now), `pump <u> <source> [<field>=<value> …]` (an insulin record from a
   pump or a loop, in the source's own marks, `_` for a space: `pump 0.6 carelink activationType=AUTOCORRECTION`,
   `pump 0.3 nightscout isSMB=true`, `pump 0.075 hub`; the driver asks the automatic-dose guard, §2: a bolus she gave is
@@ -853,9 +940,11 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   `carbs.mute|insulin.mute|falling.mute|rising.mute=off|<min>`, `mute.min=<min>`, `relax.min=<min>`, `back.mgdl=<mg/dL>`,
   `back.min=<min>`, `persist.low=<min>`, `persist.high=<min>`, `persist.margin=<mg/dL>`, `night=on|off`,
   `night.from=HH:MM`, `night.to=HH:MM`, `night.<kind>=on|off|<threshold>`, `night.<kind>.repeat=<min>`,
-  `escalate=off|<min>` (the wearer's), `follower.escalate=on|off` (the follower's opt-in), `<kind>.alarm=on|off`
-  (like an alarm), `rings=<words joined by +>|none` (§2 "Alert sources": `rings=pump+sukrara`).
-- Expectations: the fired headline (§1; a follower's escalated very low is `Very low glucose · no response`, #39; the timelines keep their own words,
+  `escalate=off|<min>` (the wearer's), `follower.escalate=on|off` (the follower's opt-in), `follower.<key>=…` (any other key: the
+  follower's own setting where it differs from the wearer's; in the `settings` line only), `<kind>.alarm=on|off`
+  (like an alarm), `same.wait=on|off` (`waitForSameNumber`), `rings=<words joined by +>|none` (§2 "Alert sources": `rings=pump+sukrara`).
+- Expectations: the fired headline (§1; no data's silent notice while it waits is `show Same number`; a held number's alert ends
+  in ` · age unknown`, one the source still shows after its 15 min in ` · old number`; a follower's escalated very low is `Very low glucose · no response`, #39; the timelines keep their own words,
   `Low glucose`, `No glucose data`, apart from the notification's copy),
   `clear <kind>`, `back <side>` (the side's Mute / Remind less ended: back by the margin), `follower answered <kind>`
   (the escalation answered on the wearer's phone: shown again plain, without sound), or `resume <kind>` (a `restart` shows that alert again without sound), in the order they happen; `nothing` (or none) = no
@@ -1007,6 +1096,24 @@ Scenarios `sensor-ended.txt`.
   phone says so, also before the planned end) **and its newest reading is over 15 min old, whoever says so**: Sukrara 0.26.0 on the
   wearer's phone says *ended* at the planned end, the sensor still sending. After a start of the app or the source the readings
   get those 15 min to come first.
+- **While the app still shows the number** (the Dexcom app's notification alone, §1 "The same number"; the wearer's own Android phone too).
+  A Dexcom goes on for up to 12 h past its end, and a steady number brings no reading: it would ring in every steady stretch of the night.
+  So the word that the last reading's number still shows **delays** it, until the source stops being believed (12 min after its last
+  sign) and no later than no data would ring (45 min after the last reading, and the minute for the next number):
+  - for the numbers no data waits for, and for **a low that lasts**: that one rings by itself, and *Sensor ended* in the middle of it
+    would make it look like a sensor's fault. Another steady number, or `waitForSameNumber` off: only the minute. Not steady and no low (HIGH, a
+    slanted arrow), or one of unknown age: nothing.
+  - It is **a time of its own, never a reading**: it takes no notice down, brings no readings back, disproves no end and shows nowhere
+    as a time. It is saved, and its end is the next alarm. A device clock set back moves it back.
+  - **Once *Sensor ended* was told for a reading, the word counts no more**, on any surface: only a newer reading takes it back (or another
+    sensor, source or end). An app that shows `---` for a moment and then the same number again changes nothing.
+  - **After a start the readings have their 15 min here too** (*When*, above): on a follower's phone that starts, and on a Mac that starts or
+    wakes, it comes 15 min after that if it is later than the 46: at 61 at most for a start within them. **The wearer's own phone keeps the
+    46 over a restart**: once the Dexcom app has shown the number since, no reading is on its way back.
+  - It is over at once when the source says that the sensor ended or warms up, shows another number, none or a reason. So a sensor that
+    ends for sure is told as soon as the Dexcom app says so; one whose last number that app leaves standing, 46 min after it instead of 15.
+  - **Every surface has the same answer** (contracts/sensor/life.json `shown`): until then the card says *Same number since* (a
+    low that lasts: *No reading since*, beside its alert), nothing *Sensor ended*.
 - **Once per stop.** It rings one time and never repeats: whoever follows can't start the new sensor, and the wearer's own
   phone repeats it there. A sensor past its end with a poor signal, or a site whose start nobody updated, stops many times:
   - **readings back for less than 15 min**, from the first one back since the last ring to the newest, gaps or not: the notice comes
