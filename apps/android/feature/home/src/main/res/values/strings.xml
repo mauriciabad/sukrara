@@ -212,7 +212,7 @@
     <!-- Treatments -->
     <string name="home_treatments">Last 24 hours</string>
     <string name="home_treatment_rapid">%1$s rapid insulin</string>
-    <string name="home_treatment_long">%1$s long insulin</string>
+    <string name="home_treatment_long">%1$s long-acting insulin</string>
     <string name="home_treatment_carbs">%1$s carbs</string>
     <string name="home_pump_open">Pump</string>
     <string name="home_treatment_note">Note</string>
