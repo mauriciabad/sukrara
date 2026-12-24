@@ -499,6 +499,9 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       as the clock.
 - [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertTimelineTests`: the scenarios) and compare the
       headline and timing with Android.
+- [ ] Android following with *Their settings*, a low up there and here (#399): *Force stop*, then open Sukrara: the alert is on
+      the glucose notification again without a sound, and takes each new reading. The followed phone in airplane mode: it turns old;
+      stopped and opened again over 15 min after the last reading, it is gone. Swiped away, it stays away.
 - [ ] Mac following the emulator, a low up there (#385): *Mute* 10 min on the Mac's notification, then the Mac's clock an hour back
       (*Set time automatically* off). *Lows muted* in Notification Center says the new end, the panel counts the same minutes down, no
       low rings until then; at the end the note is gone and the next one rings, with the emulator's value. Clock right again: the

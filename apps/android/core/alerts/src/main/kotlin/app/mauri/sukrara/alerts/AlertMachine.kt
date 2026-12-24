@@ -174,7 +174,8 @@ class AlertMachine(
     /**
      * Restores [saved] (ignored when it belongs to another role) and seeds the newest stored reading [seed], sensor
      * [sensor], then evaluates once (whatever came due while the process was down; a stale reading never alerts).
-     * Returns the notifications to show again silently, what alerts now, and the timer.
+     * Returns the notifications to show again silently (on a mirroring follower the wearer's too, unless their glucose is too old:
+     * those go), what alerts now, and the timer.
      */
     fun start(
         saved: AlertState?,
@@ -200,7 +201,12 @@ class AlertMachine(
         // what came due while the process was down (no data, a repeat, a mute's end) alerts now; stale readings can't
         // (an alert up shows again with its reading as old as it was, so the newer ones replace its value)
         val again = shown.map { AlertEffect.Fire(it.shiftedBack(movedBack), silent = true) }
-        return withAllDue(again.toMutableList(), AlertInput.Tick, now)
+        val gone = mirror?.let { if (settings.on) it.dropOld(local.last, now) else it.hideAll() }.orEmpty()
+        val did = withAllDue((again + gone.map { AlertEffect.Clear(it.kind, it.id) }).toMutableList(), AlertInput.Tick, now)
+        // the wearer's alerts that are up here show again as this phone's own do (#399), but for one that rings now, as a Mute all ended
+        val rings = did.filterIsInstance<AlertEffect.Fire>().map { it.firing }
+        val theirs = mirror?.up.orEmpty() - rings.toSet()
+        return theirs.map { AlertEffect.Fire(it, silent = true) } + did
     }
 
     /**
