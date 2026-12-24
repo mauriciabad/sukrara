@@ -206,6 +206,143 @@ import Testing
         }
     }
 
+    // MARK: - a wrong clock, or a dose dated ahead, at the first answer
+
+    /// The hours this Mac's clock is ahead when the new address answers first: some or all of the day's doses aren't in its day.
+    static let hoursAhead = [30.0, 22, -1, -12]
+
+    /// Put right, the clock has them in its day again: they go to the new site, and none counts as deleted there.
+    @Test(arguments: hoursAhead) func aWrongClockAtTheFirstAnswerLosesNoDose(_ hours: Double) async throws {
+        try await NightscoutWorld.run(new: Site()) { w in
+            var doses: [Treatment] = []
+            for units in [1.0, 2, 3, 4] {
+                w.clock.advance(by: 3600)
+                doses.append(try await w.dose(units))
+            }
+            w.old.add(6, at: w.now)
+            try await w.later()
+            w.jump(hours * 3600)
+            try await w.move()
+            try await w.later(on: [w.new])
+            #expect(await w.amounts() == [1, 2, 3, 4, 6])
+            w.jump(-hours * 3600)
+            for _ in 0..<2 {
+                try await w.later(on: [w.new])
+                #expect(await w.amounts() == [1, 2, 3, 4, 6])
+                #expect(doses.map { w.new.units($0.id) } == [[1], [2], [3], [4]])
+                #expect(w.new.treatments.count == 4)
+            }
+            #expect(await w.snapshot()?.unsent == 0)
+        }
+    }
+
+    /// The same site at another address, and what someone corrected and deleted there stays so.
+    @Test(arguments: hoursAhead) func aWrongClockAtTheFirstAnswerUndoesNothing(_ hours: Double) async throws {
+        try await NightscoutWorld.run { w in
+            let corrected = try await w.dose(8)
+            let changed = try await w.dose(5)
+            let deletedHere = try await w.dose(7)
+            try await w.dose(1)
+            try await w.later()
+            w.old.correct(corrected.id, ["insulin": 4])
+            w.silent.insert(NightscoutWorld.first)
+            try await w.change(changed) { $0.a = 2.5 }
+            try await w.change(deletedHere) { $0.del = true }
+            w.jump(hours * 3600)
+            try await w.move()
+            w.jump(-hours * 3600)
+            for _ in 0..<2 {
+                try await w.later()
+                #expect(await w.amounts() == [1, 2.5, 4])
+                #expect(w.old.units(corrected.id) == [4])
+                #expect(w.old.units(changed.id) == [2.5])
+                #expect(w.old.units(deletedHere.id) == [])
+            }
+        }
+    }
+
+    /// An older copy: what was changed and deleted here since goes there once the clock is right.
+    @Test(arguments: hoursAhead) func aWrongClockAtAnOlderCopyForgetsNothing(_ hours: Double) async throws {
+        try await NightscoutWorld.run(new: Site()) { w in
+            let changed = try await w.dose(8)
+            let deleted = try await w.dose(7)
+            try await w.dose(1)
+            try await w.later()
+            w.new.copy(w.old)
+            try await w.change(changed) { $0.a = 2.5 }
+            try await w.change(deleted) { $0.del = true }
+            try await w.later()
+            w.jump(hours * 3600)
+            try await w.move()
+            w.jump(-hours * 3600)
+            for _ in 0..<2 {
+                try await w.later(on: [w.new])
+                #expect(await w.amounts() == [1, 2.5])
+                #expect(w.new.units(changed.id) == [2.5])
+                #expect(w.new.units(deleted.id) == [])
+            }
+        }
+    }
+
+    /// Another app sends its dose to both sites, each with its own id: it counts once here, whatever the clock says.
+    @Test(arguments: hoursAhead) func aWrongClockCountsAnotherAppsDoseOnce(_ hours: Double) async throws {
+        try await NightscoutWorld.run(new: Site()) { w in
+            let at = w.now
+            w.old.add(2, at: at)
+            try await w.later()
+            w.new.add(2, at: at)
+            w.jump(hours * 3600)
+            try await w.move()
+            #expect(await w.amounts() == [2])
+            w.jump(-hours * 3600)
+            for _ in 0..<2 {
+                try await w.later(on: [w.new])
+                #expect(await w.amounts() == [2])
+            }
+            #expect(w.new.treatments.count == 1)
+        }
+    }
+
+    /// A dose given a later time on the first site (AM for PM), and another app's carbs for later: when their time comes, the new
+    /// site that never had them hasn't deleted them.
+    @Test func whatIsDatedAheadStaysWhenItsTimeComes() async throws {
+        try await NightscoutWorld.run(new: Site()) { w in
+            let dose = try await w.dose(8)
+            try await w.later()
+            let ahead = w.now + 4 * 3600
+            w.old.correct(dose.id, ["created_at": Self.iso(ahead)])
+            w.old.add(2, at: w.now + 1800)
+            try await w.later()
+            #expect(await w.here(dose.id)?.t == ahead)
+            try await w.move()
+            #expect(await w.amounts() == [2, 8])
+            for seconds in [1800, 4 * 3600.0, 300] {
+                try await w.later(seconds, on: [w.new])
+                #expect(await w.amounts() == [2, 8])
+            }
+            #expect(w.new.units(dose.id) == [8] && w.new.times(dose.id) == [Self.iso(ahead)])
+            #expect(w.new.treatments.count == 1)
+        }
+    }
+
+    /// Dated ahead by mistake, and then put on its right day on the site, of a week ago, before the address changed.
+    @Test func aDoseDatedAheadAndPutRightStaysRight() async throws {
+        try await NightscoutWorld.run { w in
+            let dose = try await w.dose(8)
+            try await w.later()
+            w.old.correct(dose.id, ["created_at": Self.iso(w.now + 4 * 3600)])
+            try await w.later()
+            let right = w.now - 7 * 86_400
+            w.old.correct(dose.id, ["created_at": Self.iso(right)])
+            try await w.move()
+            for _ in 0..<2 {
+                #expect(await w.here(dose.id)?.t == right)
+                #expect(w.old.times(dose.id) == [Self.iso(right)])
+                try await w.later()
+            }
+        }
+    }
+
     // MARK: - a new site, or a copy
 
     /// A new site with nothing of the earlier one: what was logged here goes up, sent before or not; what came from the
