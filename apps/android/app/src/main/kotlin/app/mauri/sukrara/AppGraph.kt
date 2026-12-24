@@ -200,7 +200,9 @@ import app.mauri.sukrara.sensor.source.SensorStatus
 import app.mauri.sukrara.settings.SettingsSpec
 import app.mauri.sukrara.share.FollowerModule
 import app.mauri.sukrara.share.ShareOwnerModule
+import app.mauri.sukrara.share.ble.AndroidNearbyCentral
 import app.mauri.sukrara.share.ble.NearbyStatus
+import app.mauri.sukrara.share.crypto.SdkNostrCrypto
 import app.mauri.sukrara.share.follower.FollowState
 import app.mauri.sukrara.share.follower.FollowerNotifications
 import app.mauri.sukrara.share.follower.LeaveNotifications
@@ -212,6 +214,7 @@ import app.mauri.sukrara.share.owner.OwnerShareState
 import app.mauri.sukrara.share.owner.SeenWraps
 import app.mauri.sukrara.share.owner.followSource
 import app.mauri.sukrara.share.owner.requests.AndroidRequestNotifications
+import app.mauri.sukrara.share.transport.AndroidNetworkWatch
 import app.mauri.sukrara.widgets.WidgetPlacements
 import app.mauri.sukrara.widgets.WidgetsModule
 import kotlinx.coroutines.CancellationException
@@ -1679,7 +1682,8 @@ class AppGraph(
                 NotificationGroups.post(app, NotificationIds.FOLLOWING, Channels.REQUESTS, it)
             }
         FollowerModule(
-            context = app,
+            network = AndroidNetworkWatch(app),
+            nearby = { identity -> AndroidNearbyCentral(app, SdkNostrCrypto(), identity) },
             secure = data.secureStore,
             http = data.http,
             // the database first: before the unlock it refuses, and this block runs again at the next use (the typed
