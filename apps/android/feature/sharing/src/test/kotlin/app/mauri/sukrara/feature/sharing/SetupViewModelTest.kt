@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
+import app.mauri.sukrara.feature.sharing.setup.AskedAbout
 import app.mauri.sukrara.feature.sharing.setup.AlertSettingsAccess
 import app.mauri.sukrara.feature.sharing.setup.DexcomConnectOutcome
 import app.mauri.sukrara.feature.sharing.setup.DexcomConnection
@@ -479,7 +480,7 @@ class SetupViewModelTest {
 
             vm.reviewSource(SourceSpec.YourSensor)
             assertEquals(
-                SourceChange(SourceSpec.YourSensor, loss, replaces = SourceSpec.TheirSukrara),
+                SourceChange(SourceSpec.YourSensor, loss, replaces = SourceSpec.TheirSukrara, about = AskedAbout("person-1", "theirs/sukrara")),
                 vm.ui.first { it?.sourceChange != null }!!.sourceChange,
             )
             vm.cancelSource()
@@ -1519,7 +1520,8 @@ class SetupViewModelTest {
             val vm = vm(startAt = SetupStep.Source, saved = saved, review = SourceSpec.YourSensor)
             vm.ui.launchIn(backgroundScope)
             val asked = vm.ui.first { it?.sourceChange != null }!!
-            assertEquals(SourceChange(SourceSpec.YourSensor, loss, replaces = theirs), asked.sourceChange)
+            val about = AskedAbout("person-1", "${theirs.person.id}/${theirs.kind.id}")
+            assertEquals(SourceChange(SourceSpec.YourSensor, loss, replaces = theirs, about = about), asked.sourceChange)
             assertEquals(Person.Yours, asked.person)
             // Cancel: still theirs, nothing deleted; a rotation doesn't ask again by itself
             vm.cancelSource()
