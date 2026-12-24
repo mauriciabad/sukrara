@@ -78,6 +78,7 @@ object DebugFakes {
             PREFIX + "PUMP" to ::pump,
             PREFIX + "AAPS" to ::aaps,
             PREFIX + "OMNIPOD" to ::omnipod,
+            PREFIX + "CAR" to DebugCar::set,
         )
 
     /** Runs [action] when it is a known fake; false otherwise. */

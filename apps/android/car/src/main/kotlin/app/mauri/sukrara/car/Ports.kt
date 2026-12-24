@@ -9,17 +9,23 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.view.KeyEvent
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.pump.PumpState
-import app.mauri.sukrara.graph.CoverOptions
-import app.mauri.sukrara.graph.CoverShape
+import app.mauri.sukrara.graph.CarCover
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.stats.GlucosePoint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Whether Android Auto shows on a car's screen now (`content://androidx.car.app.connection`, 2 = projection). */
 interface CarLink {
+    /** From the first answer on, then at each change. */
     val connected: Flow<Boolean>
+
+    /** Asks again: an Android Auto that ended without a word never says that the car is gone. */
+    fun look()
 }
 
 /**
@@ -31,6 +37,15 @@ interface MusicAccess {
     val listener: ComponentName
 
     fun granted(): Boolean
+
+    /** Whether Android refuses it for how Sukrara was installed. */
+    fun restriction(): AccessRestriction
+
+    /** Android's page of it. */
+    fun openPage()
+
+    /** Sukrara's App info. */
+    fun openAppInfo()
 }
 
 /**
@@ -38,7 +53,8 @@ interface MusicAccess {
  * would swallow a short pause, and ours would not start after the music's.
  */
 interface MusicWatch {
-    fun start(listener: Listener)
+    /** Says the music there is now ([Listener.music]) before it returns; false = Android refuses: no access. */
+    fun start(listener: Listener): Boolean
 
     fun stop()
 
@@ -46,6 +62,7 @@ interface MusicWatch {
         /** Other music, or none for [LINGER_MS]. */
         fun music(now: Music?)
 
+        /** Also "paused" for a music app that ended while it played: it can't say it any more. */
         fun play(now: Play)
 
         fun song(now: Song)
@@ -100,7 +117,10 @@ interface MusicRemote {
 
 /** Our media session. No sound, no audio focus, no notification, no browser service, no media button receiver. */
 interface CardSession {
-    /** Makes it if there is none. [tap] = what a tap on the card opens on the phone: the music app's own page, else ours. */
+    /**
+     * Makes it if there is none; one that is saying goodbye stays. The car sees it once it has a state and a song. [tap] = what a
+     * tap on the card opens on the phone: the music app's own page, else ours.
+     */
     fun open(
         tap: PendingIntent?,
         remote: MusicRemote,
@@ -112,10 +132,9 @@ interface CardSession {
     fun post(
         song: Song,
         pictures: CarPictures,
-        buttons: List<MusicButton>,
     )
 
-    /** Takes the glucose off first ([Face.Plain] twice), and ends the session [GOODBYE_MS] later. */
+    /** Says "paused" and takes the glucose off ([Face.Plain] twice) at once, and ends the session [GOODBYE_MS] later. */
     fun close()
 
     companion object {
@@ -130,28 +149,44 @@ data class CarPictures(
     val accent: Int?,
 )
 
-/** Draws, off the car thread; the newest request wins. */
+/** A [CoverRequest], drawn: the picture for the address and the one for the bitmap ([Faces]). Nobody draws on them again. */
+class Covers(
+    val address: Bitmap,
+    val bitmap: Bitmap,
+    val accent: Int?,
+)
+
+/** Draws, off the car thread, one at a time. */
 interface CoverPainter {
     /** Null = it couldn't: the glucose is taken off the card. */
-    suspend fun paint(request: CoverRequest): CarPictures?
+    suspend fun paint(request: CoverRequest): Covers?
 }
 
-/** Equal requests draw the same pictures. */
+/** Everything a cover is drawn from: equal requests draw the same pictures. */
 data class CoverRequest(
-    /** Only what a card draws of it, as the widgets' `DrawKey` cuts it: a heartbeat isn't a new picture. */
+    /** Only what a card draws of it ([drawn]): a heartbeat isn't a new picture. */
     val glucose: GlucoseState,
     val treatments: List<Treatment>,
     val pump: PumpState,
     val config: GraphConfig,
-    val options: CoverOptions,
+    /** The stored days before the live window, and before those: a metric over days counts them. */
+    val stored: List<Reading>,
+    val older: List<GlucosePoint>,
+    /** The look, what stands on it, and the form of the address's picture. */
+    val cover: CarCover,
     /** Null = Sukrara's own card. */
     val song: Song?,
     val faces: Faces,
-    val shape: CoverShape,
-    /** The step of its age that the value is in (`nextCardChangeAt`), and how times and words are written. */
+    /** When the picture changes next by its age alone, s: the same all through one step of it. */
     val step: Long?,
+    /** How times and words are written. */
     val written: String,
-)
+    /** The parked check: this letter on both pictures instead of anything else. */
+    val letter: Char? = null,
+) {
+    /** A glucose value may stand on one of the pictures. */
+    val hasGlucose: Boolean get() = letter == null && (faces.address == Face.Glucose || faces.bitmap == Face.Glucose)
+}
 
 /** Serves the pictures by address: only the newest two, only while a car is connected, only to Android Auto. */
 interface CoverShelf {

@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.car
 
+import app.mauri.sukrara.graph.CoverShape
+
 /** What a picture carries. */
 enum class Face {
     /** The cover with the glucose on it (`GlucoseCover`). */
@@ -46,6 +48,19 @@ enum class WheelCheck {
 
     /** This car shows no cover there. */
     NoCover,
+}
+
+/**
+ * What is known of Android Auto and of the car connected now. The defaults are the strict ones, and a release build has no other
+ * way to them than this file; a debug build's `CAR` command tries the rest on the bench.
+ */
+data class CarFacts(
+    val way: PictureWay = PictureWay.Together,
+    val wheel: WheelCheck = WheelCheck.Unchecked,
+    /** Another form of the address's picture than the settings make of it; null = theirs. */
+    val shape: CoverShape? = null,
+) {
+    val faces: Faces get() = CarFaces.of(way, wheel)
 }
 
 /** Where a glucose value may go. Pure: the one place that decides it. */

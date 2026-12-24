@@ -355,7 +355,8 @@
           ]
         ],
         "files": [
-          "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/GlucoseCover.kt"
+          "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/GlucoseCover.kt",
+          "apps/android/car/src/main/kotlin/app/mauri/sukrara/car/GlucosePainter.kt"
         ]
       },
       {

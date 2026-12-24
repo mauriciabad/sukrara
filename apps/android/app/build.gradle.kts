@@ -27,6 +27,7 @@ dependencies {
     implementation(project(":integrations"))
     implementation(project(":pen"))
     implementation(project(":widgets"))
+    implementation(project(":car"))
     implementation(project(":feature:home"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:sharing"))

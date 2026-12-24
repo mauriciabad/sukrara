@@ -4,7 +4,9 @@
 package app.mauri.sukrara
 
 import android.content.Context
+import app.mauri.sukrara.car.CarFacts
 import app.mauri.sukrara.core.model.ReadingSource
+import app.mauri.sukrara.debug.DebugCar
 import app.mauri.sukrara.debug.DebugFakes
 import app.mauri.sukrara.debug.DebugFault
 import app.mauri.sukrara.debug.DebugRelays
@@ -13,6 +15,7 @@ import app.mauri.sukrara.debug.SimulatorConnectIq
 import app.mauri.sukrara.debug.SyntheticPump
 import app.mauri.sukrara.debug.SyntheticSource
 import app.mauri.sukrara.integrations.garmin.ConnectIqPort
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
 /**
@@ -62,6 +65,9 @@ internal object BuildVariant {
 
     /** The `OMNIPOD` command's stand-in for Omnipod 5: this build's own posts on its fake channel. */
     fun omnipod5Fake(context: Context): String? = context.packageName
+
+    /** What the `CAR` command says of Android Auto and the car (the bench); nothing said = as in a release build. */
+    fun carFacts(context: Context): Flow<CarFacts> = DebugCar.facts(context)
 
     /** The `PUMP` command's made-up pump shows with anyone's glucose. */
     val madeUpPumps: Set<String> = setOf(SyntheticPump.ID)
