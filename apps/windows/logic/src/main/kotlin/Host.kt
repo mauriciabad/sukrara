@@ -36,8 +36,8 @@ class HostNetwork : NetworkState, NetworkWatch {
     fun set(online: Boolean, again: Boolean = online) {
         up = online
         if (!again) return
-        back.tryEmit(Unit)
         watchers.forEach { it() }
+        back.tryEmit(Unit)
     }
 }
 

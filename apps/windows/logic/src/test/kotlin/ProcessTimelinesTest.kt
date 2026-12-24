@@ -197,7 +197,9 @@ class ProcessTimelinesTest {
         sc.wrist || sc.sound || sc.lines.any { l -> l.events.any { e -> listOf("lock", "unlock", "swipe", "ack", "import").any { e.startsWith(it) } } }
 
     @Test fun everyTimeline() {
-        val here = AlertScenarios.load().filterNot(::ofAPhone)
+        val all = AlertScenarios.load()
+        val here = all.filterNot(::ofAPhone)
+        println("TIMELINES: ${here.size} of ${all.size} over the process, ${all.size - here.size} are a phone's")
         assertTrue("only ${here.size} timelines", here.size > 200)
         run(here, dies = false)
     }

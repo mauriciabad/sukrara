@@ -324,6 +324,8 @@ class Logic(
 
     init {
         data.fence = { fence.data.first().at }
+        // a connection from before a sleep or another network looks open and never answers: the first call after it would time out
+        network.watch { data.http.connectionPool.evictAll() }
     }
 
     fun rang(so: RangSo) = presenter.rang(so)
