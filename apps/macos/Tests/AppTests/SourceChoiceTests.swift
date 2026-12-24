@@ -21,6 +21,14 @@ import Testing
         #expect(!SourceChoiceModel.switchesWhenConnected(picked: .nightscout, running: .nightscout, connected: false))
         #expect(!SourceChoiceModel.switchesWhenConnected(picked: .nightscout, running: nil, connected: false))
         #expect(!SourceChoiceModel.switchesWhenConnected(picked: .lanJuggluco, running: .nightscout, connected: false))
-        #expect(!SourceChoiceModel.switchesWhenConnected(picked: .sukrara, running: .libreLinkUp, connected: false))
+    }
+
+    /// #392: only the other person's answer connects another Sukrara; the source that reads goes on until then.
+    @Test func anotherSukraraWaitsForTheirAnswerWhileASourceReads() {
+        #expect(SourceChoiceModel.switchesWhenConnected(picked: .sukrara, running: .libreLinkUp, connected: false))
+        #expect(
+            !SourceChoiceModel.switchesWhenConnected(
+                picked: .sukrara, running: .libreLinkUp, connected: false, reads: false))
+        #expect(!SourceChoiceModel.switchesWhenConnected(picked: .sukrara, running: .libreLinkUp, connected: true))
     }
 }

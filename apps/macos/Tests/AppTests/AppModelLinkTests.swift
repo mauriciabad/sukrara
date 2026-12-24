@@ -193,6 +193,37 @@ actor LinkLeftovers: FollowerService {
     /// link unasked (a leave is final: it took a new invite). *Keep Following* (and *Cancel* in the leave questions)
     /// reads the link again; *Stop Following* leaves it, the source in use staying. An ended follow behind a source has
     /// no one to keep following: it is left at once, its history kept.
+    /// #392: asking to follow someone stopped the source in use at once, with its glucose and alerts.
+    @MainActor @Test func aFollowAskedForBesideASourceTakesItsPlaceOnceAllowed() {
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock, follower: LinkLeftovers(ana()))
+        model.sourceKind = .libreLinkUp
+        var allowed = 0
+        var asked: [SourceKind] = []
+        model.onFollowBehind = { asked.append($0) }
+        model.onFollowAllowed = { [weak model] in
+            allowed += 1
+            model?.sourceKind = .sukrara
+        }
+        var snapshot = ana()
+        snapshot.beside = true
+        let following = snapshot.link
+        let others: [LinkState] = [
+            .requested(code: "0420", wearer: "Ana", pairing: nil), .declined, .inviteUsed, .inviteExpired,
+        ]
+        for link in others {
+            snapshot.link = link
+            model.apply(snapshot)
+            // nothing changed, and another source can be picked as if nobody were followed
+            #expect(model.sourceKind == .libreLinkUp && allowed == 0 && model.linkState == .none)
+        }
+        #expect(asked.isEmpty)
+        snapshot.link = following
+        model.apply(snapshot)
+        model.apply(snapshot)
+        #expect(allowed == 1 && model.sourceKind == .sukrara)
+    }
+
     @MainActor @Test func theFollowFoundBehindASourceIsAsked() async throws {
         let follower = LinkLeftovers(ana())
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))

@@ -74,9 +74,9 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
     }
 
     func join(invite: Invite) async throws(FollowFailure) {
-        willJoin()
+        let beside = willJoin()
         do {
-            try await follower.join(invite: invite)
+            try await follower.join(invite: invite, beside: beside)
         } catch {
             if let failure = Self.failure(error) { throw failure }
         }
@@ -85,10 +85,10 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
     /// The typed name goes with the request (the runtime keeps the picture it has).
     func joinNearby(name: String) async throws(FollowFailure) {
         guard let offer else { throw .notFound }
-        willJoin()
+        let beside = willJoin()
         await setName(name)
         do {
-            try await follower.joinNearby(offer)
+            try await follower.joinNearby(offer, beside: beside)
         } catch {
             if let failure = Self.failure(error) { throw failure }
         }
@@ -106,8 +106,9 @@ final class FollowerAdapter: FollowActions, TreatmentActions {
 
     /// THE one way out of a link (`AppModel.leaveLink`, set by the coordinator).
     var leave: (_ keepHistory: Bool) async -> Void = { _ in }
-    /// A join begins (a link or nearby): the source becomes another Sukrara first (one person, one link).
-    var willJoin: () -> Void = {}
+    /// A join begins (a link or nearby): true = beside a source that is read here, which goes on until the wearer allows this
+    /// Mac (#392); with none, the source becomes another Sukrara first (one person, one link).
+    var willJoin: () -> Bool = { false }
 
     func send(_ treatment: Treatment) async -> Bool { await follower.send(treatment) == .sending }
 

@@ -1713,6 +1713,12 @@ Every app change (CLAUDE.md *Design from the person's life first*, *Make it juic
 
 docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthetic data only.
 
+- [ ] Asked for beside a source (#392, both apps; a source with made-up readings, a second Sukrara over the local relay): ask
+      to follow it and don't answer: the readings go on, a low rings, *No data* rings when the source is stopped; home and
+      Settings › Source name whose answer is awaited. Restart the app and the phone while it waits: the same. Allow it: one
+      change, the notification, the other person's readings, no gap in *No data*. Then again with Decline, with *Cancel
+      request*, with an invite left to expire, and with codes that differ nearby: the source, its history and its alerts are
+      as they were. Your own other phone: the history stays, no reading twice.
 - [ ] Mac, *No data* of a source that gives nothing (#353; a dev Mac with a fake LibreLinkUp / CareLink on loopback, or
       `NoDataAlarmTests`): with readings on the card, stop the fake, quit and open Sukrara: the panel says *No answer from
       LibreLinkUp* and *No data* rings within 20 min. The same after going to another source and back, and for another

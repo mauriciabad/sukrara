@@ -31,6 +31,40 @@ struct WaitingForWearer: View {
     }
 }
 
+/// A follow asked for beside the source in use (#392), on Settings › Source: whose answer it waits for or why it ended, that
+/// the source goes on, and the way out (*Cancel*; *Not Now* closes one that ended, a new link asks again).
+struct AskedFollowRows: View {
+    @Bindable var follow: FollowModel
+    /// The source in use, as the picker names it.
+    let source: String
+
+    private var wearer: String { Profile.shownName(follow.wearer?.name) ?? L10n.t("the person who invited you") }
+
+    private var waits: Bool {
+        switch follow.status {
+        case .waiting, .joining, .following: true
+        case .notFollowing, .declined, .inviteUsed, .inviteExpired, .revoked, .broken: false
+        }
+    }
+
+    var body: some View {
+        if waits {
+            WaitingForWearer(follow: follow, wearer: wearer)
+        } else {
+            FollowEnded(status: follow.status, wearer: wearer)
+            Button(L10n.t("Not Now")) { Task { await follow.unfollow() } }
+        }
+        Text(
+            waits
+                ? L10n.t(
+                    "Nothing changes until they allow you: the glucose keeps coming from \(source), with its alerts.")
+                : L10n.t("Nothing changed: the glucose keeps coming from \(source), with its alerts.")
+        )
+        .font(.caption).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// The match code a link follower shows while it waits, in Android's words: "If Marta asks for a code: 4821". The
 /// wearer's phone asks for it only when another device also tried the same link (otherwise it shows no code), so it
 /// is a secondary line, not a headline. VoiceOver reads the code digit by digit.

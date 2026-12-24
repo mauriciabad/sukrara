@@ -16,7 +16,8 @@ extension SettingsModel {
         case .nightscout: !nightscout.site.isEmpty
         case .libreLinkUp: !libreLinkUp.patient.isEmpty
         case .dexcomShare: !dexcomShare.account.isEmpty
-        case .sukrara, .lanJuggluco: true
+        case .sukrara: source.following()
+        case .lanJuggluco: true
         case .miniMed: careLink.connected
         }
     }
@@ -48,7 +49,9 @@ extension SettingsModel {
             // nothing changes: the pump that brings this glucose stays too
             source.pendingPump = nil
             pages = [.service(kind)]
-        } else if SourceChoiceModel.switchesWhenConnected(picked: kind, running: running, connected: connected(kind)) {
+        } else if SourceChoiceModel.switchesWhenConnected(
+            picked: kind, running: running, connected: connected(kind), reads: running.map(connected) ?? false)
+        {
             pages = [.connect(kind)]
             source.pending = kind
             source.pendingPump = pump
@@ -64,6 +67,14 @@ extension SettingsModel {
         source.pending = nil
         pages = []
         apply(kind)
+    }
+
+    /// The follow asked for beside the source in use was allowed (`AppModel.takeAllowed`): it takes its place, with *Their
+    /// settings* as any new link. The history of the source before stays under its own name (`KeptHistory`).
+    func followAllowed() {
+        source.pending = nil
+        pages.removeAll { $0 == .connect(.sukrara) }
+        source.follow()
     }
 
     private func apply(_ kind: SourceKind) {

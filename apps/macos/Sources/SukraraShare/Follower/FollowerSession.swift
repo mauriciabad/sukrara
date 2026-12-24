@@ -105,7 +105,7 @@ public struct FollowerSession: Sendable {
     /// (PROTOCOL-v2 "Nearby pairing").
     public static func join(
         invite: Invite, me: Profile, commit: String?, crypto: any NostrCrypto, now: Int,
-        nonce: String = NearbyPairing.nonce()
+        nonce: String = NearbyPairing.nonce(), beside: Bool = false
     ) throws(JoinError) -> FollowerSession {
         guard invite.expiry > now else { throw .expired }
         let secret = crypto.generateSecret()
@@ -117,6 +117,7 @@ public struct FollowerSession: Sendable {
             wearer: invite.profile, relays: invite.relays.isEmpty ? Wire.defaultRelays : invite.relays)
         var withExpiry = state
         withExpiry.inviteExpiry = invite.expiry
+        withExpiry.beside = beside ? true : nil
         guard let session = try? FollowerSession(state: withExpiry, crypto: crypto) else { throw .keyFailed }
         return session
     }
@@ -131,6 +132,9 @@ public struct FollowerSession: Sendable {
         state.status = .inviteExpired
         return true
     }
+
+    /// The link is this Mac's source now: the request waits beside nothing any more.
+    public mutating func taken() { state.beside = nil }
 
     public enum JoinError: Error, Equatable, Sendable {
         case expired

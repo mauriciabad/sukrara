@@ -27748,6 +27748,38 @@
           }
         }
       }
+    },
+    "Nothing changes until they allow you: the glucose keeps coming from %@, with its alerts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes until they allow you: the glucose keeps coming from %@, with its alerts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada cambia hasta que te den acceso: la glucosa sigue llegando de %@, con sus alertas."
+          }
+        }
+      }
+    },
+    "Nothing changed: the glucose keeps coming from %@, with its alerts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changed: the glucose keeps coming from %@, with its alerts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada ha cambiado: la glucosa sigue llegando de %@, con sus alertas."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

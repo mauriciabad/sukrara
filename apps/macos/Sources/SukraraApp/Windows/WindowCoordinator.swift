@@ -98,9 +98,16 @@ final class WindowCoordinator {
         adapter?.leave = { [weak model] keep in await model?.leaveLink(keepHistory: keep) }
         connectSources()
         adapter?.willJoin = { [weak settings] in
-            guard let settings, settings.source.running?.kind != .sukrara else { return }
+            guard let settings, let running = settings.source.running?.kind else {
+                settings?.source.choose(.sukrara)
+                return false
+            }
+            guard running != .sukrara else { return false }
+            if settings.connected(running) { return true }
             settings.source.choose(.sukrara)
+            return false
         }
+        model.onFollowAllowed = { [weak settings] in settings?.followAllowed() }
     }
 
     /// What each source says reaches the windows, and the pump chosen or answered for reaches the model at once.
@@ -141,6 +148,7 @@ final class WindowCoordinator {
         follow.problem = FollowerAdapter.problem(snapshot)
         follow.bluetoothBlocked = snapshot.link.isFollowing && snapshot.nearby == .unauthorized
         follow.untoldLeave = snapshot.untoldLeave
+        follow.beside = snapshot.beside
         follow.nearby = snapshot.nearbyOffer.map {
             NearbyPhone(wearer: $0.wearerName ?? L10n.t("A phone"), avatar: $0.wearerAvatar, update: $0.update)
         }

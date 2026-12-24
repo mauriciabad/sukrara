@@ -42,6 +42,8 @@ public struct FollowerSnapshot: Sendable, Equatable {
     public var update: FollowerSession.FollowUpdate?
     /// The wearer's newest source status (PROTOCOL-v2 "Source status", #265); nil before the first or not following.
     public var wearerStatus: WearerStatus?
+    /// The follow was asked for beside another source, which goes on until the wearer allows it (link.json `asked`, #392).
+    public var beside = false
 
     public static let empty = FollowerSnapshot(
         link: .notFollowing, readings: [], sensor: nil, treatments: [], unsentTreatments: 0, deliveries: [:],
@@ -138,6 +140,11 @@ public protocol FollowerService: Sendable {
     func cancelJoin() async
     /// Follows the wearer whose phone offers nearby pairing (nothing of theirs is used until `confirmNearby(same: true)`).
     func joinNearby(_ offer: NearbyOffer) async throws(FollowerJoinError)
+    /// `join(invite:)`, or `joinNearby`, `beside` a source that is read here and goes on until the wearer allows this Mac: the
+    /// snapshots say so (`beside`, over restarts too) until the app made the link the source and says `taken()`.
+    func join(invite: Invite, beside: Bool) async throws(FollowerJoinError)
+    func joinNearby(_ offer: NearbyOffer, beside: Bool) async throws(FollowerJoinError)
+    func taken() async
     /// The person compared the pairing codes on both devices: `same` lets the wearer's key in (held, or the next one);
     /// a different code ends the join (the follower key goes, nothing is sent). False when there was nothing to confirm.
     func confirmNearby(same: Bool) async -> Bool
@@ -158,6 +165,13 @@ public protocol FollowerService: Sendable {
 extension FollowerService {
     /// Stops following, the history wiped (a request withdrawn, a fake in tests).
     public func unfollow() async { await unfollow(keepHistory: false) }
+
+    /// Fakes that never ask beside a source.
+    public func join(invite: Invite, beside: Bool) async throws(FollowerJoinError) { try await join(invite: invite) }
+    public func joinNearby(_ offer: NearbyOffer, beside: Bool) async throws(FollowerJoinError) {
+        try await joinNearby(offer)
+    }
+    public func taken() async {}
 
     /// No pump (fakes that don't follow one).
     public func pump() async -> AsyncStream<FollowerPump> { AsyncStream { $0.finish() } }

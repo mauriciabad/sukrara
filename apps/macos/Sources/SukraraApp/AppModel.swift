@@ -1182,6 +1182,7 @@ public final class AppModel {
     func apply(_ snapshot: FollowerSnapshot) {
         let wasMonitoring = monitoring
         lastSnapshot = snapshot
+        takeAllowed(snapshot)
         followPumpPerson()
         link = snapshot.link
         keychainUnreadable = followsSource && snapshot.keychainUnreadable
@@ -1226,6 +1227,22 @@ public final class AppModel {
     }
 
     // MARK: one person, one link
+
+    /// The follow asked for beside another source was allowed: the coordinator makes the link the source.
+    @ObservationIgnored var onFollowAllowed: (() -> Void)?
+
+    /// #392: a follow asked for beside the source in use takes its place once, when the wearer allows this Mac; until then, and
+    /// when it ends any other way, that source goes on with its alerts. The request is in the follower's own state until
+    /// `taken()`, so a change cut by a quit is made at the next start.
+    private func takeAllowed(_ snapshot: FollowerSnapshot) {
+        guard snapshot.beside else { return }
+        if !followsSource {
+            guard snapshot.link.isFollowing, let onFollowAllowed else { return }
+            onFollowAllowed()
+            AppLog.app.info("the follow asked for was allowed: it is the source now")
+        }
+        Task { [weak self] in await self?.follower?.taken() }
+    }
 
     /// Leaves the link: THE one place this Mac stops following (the leave sheet's *Stop Following*, a request
     /// withdrawn, a follow left behind another source). `keepHistory`: the readings and treatments received stay as
@@ -1315,7 +1332,8 @@ public final class AppModel {
     /// no one to keep following: it is left at once, its history kept apart (it continues nothing: the source in use may
     /// read someone else), the settings untouched.
     private func leaveBehindIfNeeded(_ snapshot: FollowerSnapshot) {
-        guard !followsSource, !behindHandled, let kind = sourceKind else { return }
+        // asked for beside the source in use: it waits, or says why it ended, until the person closes it
+        guard !followsSource, !snapshot.beside, !behindHandled, let kind = sourceKind else { return }
         switch LinkRules.behind(linked: linkState) {
         case nil: return
         case .keepFollowing:
@@ -1332,7 +1350,9 @@ public final class AppModel {
     /// The link's state as picking a source asks it (`LinkRules.pickAsks`): a follow that runs or waits, one that ended,
     /// or none.
     var linkState: LinkRules.State {
-        switch link {
+        // a request beside the source in use is no link yet: another source is picked as if nobody were followed
+        if !followsSource, lastSnapshot?.beside == true { return .none }
+        return switch link {
         case .notFollowing: .none
         case .joining, .requested, .following: .active
         case .declined, .inviteUsed, .inviteExpired, .revoked, .broken: .ended

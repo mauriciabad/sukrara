@@ -55,9 +55,20 @@ public final class SourceChoiceModel {
     /// Android's `SetupMachine.switchesWhenConnected`): an online source not set up yet (no Nightscout site saved, no
     /// LibreLinkUp person or Dexcom account read). Its Connect has a page of its own meanwhile and the source in use keeps running; leaving
     /// the page drops it.
-    static func switchesWhenConnected(picked: SourceKind, running: SourceKind?, connected: Bool) -> Bool {
+    /// Another Sukrara too, while the source in use `reads`: only the other person's answer connects it (#392, link.json
+    /// `asked`).
+    static func switchesWhenConnected(
+        picked: SourceKind, running: SourceKind?, connected: Bool, reads: Bool = true
+    ) -> Bool {
         guard let running, running != picked, !connected else { return false }
+        if picked == .sukrara { return reads }
         return [.nightscout, .libreLinkUp, .dexcomShare, .miniMed].contains(picked)
+    }
+
+    /// The link becomes the source (a follow asked for beside another one was allowed): a new link starts with *Their settings*.
+    func follow() {
+        store.set(SettingsFrom.wearer.rawValue, for: MacSettings.settingsFrom)
+        choose(.sukrara)
     }
 
     /// No source (*Stop following* alone): the panel's *Pick a Source…*.
@@ -168,6 +179,9 @@ struct SourcePane: View {
             Section {
                 Label(FollowingRows.untoldText(untold), systemImage: "paperplane").foregroundStyle(.secondary)
             }
+        }
+        if let running, !running.stream, model.follow.beside {
+            Section { AskedFollowRows(follow: model.follow, source: SourceChoiceModel.title(running.kind)) }
         }
         if running == nil {
             Section {

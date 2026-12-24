@@ -351,21 +351,36 @@ public actor FollowerRuntime: FollowerService {
         return try result.get()
     }
 
-    public func join(invite: Invite) async throws(FollowerJoinError) {
+    public func join(invite: Invite) async throws(FollowerJoinError) { try await join(invite: invite, beside: false) }
+
+    public func join(invite: Invite, beside: Bool) async throws(FollowerJoinError) {
         guard canJoin else { throw .alreadyFollowing }
-        try await begin(invite: invite, commit: nil)
+        try await begin(invite: invite, commit: nil, beside: beside)
+    }
+
+    /// The app made the link the source: the request waits beside nothing any more.
+    public func taken() async {
+        guard var current = session, current.state.beside == true else { return }
+        current.taken()
+        session = current
+        persist(force: true)
+        await publishSnapshot()
     }
 
     public func cancelJoin() { joinTask?.cancel() }
 
     public func joinNearby(_ offer: NearbyOffer) async throws(FollowerJoinError) {
+        try await joinNearby(offer, beside: false)
+    }
+
+    public func joinNearby(_ offer: NearbyOffer, beside: Bool) async throws(FollowerJoinError) {
         switch offer.update {
         case .thisApp?: throw .updateToJoin
         case .wearer?: throw .inviterUpdates
         case nil: break
         }
         guard canJoin else { throw .alreadyFollowing }
-        try await begin(invite: offer.invite, commit: offer.commit)
+        try await begin(invite: offer.invite, commit: offer.commit, beside: beside)
     }
 
     public func confirmNearby(same: Bool) async -> Bool {
@@ -465,14 +480,15 @@ public actor FollowerRuntime: FollowerService {
         return Task.isCancelled ? .failure(.cancelled) : result
     }
 
-    private func begin(invite: Invite, commit: String?) async throws(FollowerJoinError) {
+    private func begin(invite: Invite, commit: String?, beside: Bool) async throws(FollowerJoinError) {
         guard canJoin, !beginning else { throw .alreadyFollowing }
         beginning = true
         defer { beginning = false }
         endKeychainRetry()  // following someone new: the unreadable item is overwritten
         let joined: FollowerSession
         do {
-            joined = try FollowerSession.join(invite: invite, me: me, commit: commit, crypto: crypto, now: now)
+            joined = try FollowerSession.join(
+                invite: invite, me: me, commit: commit, crypto: crypto, now: now, beside: beside)
         } catch .expired {
             link = .notFollowing
             await publishSnapshot()
@@ -981,6 +997,7 @@ public actor FollowerRuntime: FollowerService {
             untoldLeave: await leaver.outbox().untold.map(\.wearer), identity: session?.state.identity)
         snapshot.update = session?.update
         snapshot.wearerStatus = session?.state.wearerStatus
+        snapshot.beside = session?.state.beside == true
         await tellVersion()
         guard snapshot != current else { return }
         current = snapshot

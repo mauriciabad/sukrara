@@ -98,6 +98,9 @@ public struct FollowerState: Codable, Equatable, Sendable {
     public var requestedAt: Int?
     /// The invite's (or nearby offer's) expiry, epoch s: no answer can come after it.
     public var inviteExpiry: Int?
+    /// Asked for while another source is read here, which goes on until the wearer allows this one (link.json `asked`); nil =
+    /// the link is the source.
+    public var beside: Bool?
     public var sid: String?
     public var epochs: [Epoch] = []
     public var devices: [String] = []

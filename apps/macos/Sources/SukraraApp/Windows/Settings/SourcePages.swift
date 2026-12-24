@@ -96,7 +96,8 @@ struct ConnectPage: View {
                 case .libreLinkUp: LibreLinkUpConnect(model: model.libreLinkUp, place: .settings)
                 case .dexcomShare: DexcomShareConnect(model: model.dexcomShare, place: .settings)
                 case .miniMed: CareLinkConnect(model: model.careLink, place: .settings)
-                case .sukrara, .lanJuggluco: EmptyView()
+                case .sukrara: FollowStep(follow: model.follow)
+                case .lanJuggluco: EmptyView()
                 }
             } header: {
                 PageHeader(title: SourceChoiceModel.title(kind), service: AppService.of(kind), back: model.back)

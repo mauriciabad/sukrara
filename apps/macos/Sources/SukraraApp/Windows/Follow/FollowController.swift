@@ -150,6 +150,8 @@ public final class FollowModel {
     public var bluetoothBlocked = false
     /// This Mac stopped following and the wearer hasn't been told yet (offline): their name ("" = unknown), nil = told.
     public var untoldLeave: String?
+    /// The follow was asked for beside the source in use, which goes on until they allow it (#392).
+    public var beside = false
     @ObservationIgnored private weak var actions: (any FollowActions)?
     /// Look for phones offering nearby pairing (on while a follow step is on screen and not following).
     @ObservationIgnored public var searchNearby: (Bool) -> Void = { _ in }

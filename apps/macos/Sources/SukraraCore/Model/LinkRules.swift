@@ -91,6 +91,29 @@ public enum LinkRules {
         return (questions, result)
     }
 
+    /// How a request to follow stands (link.json `asked.answer`); `cancelled`: the person, or different codes nearby.
+    public enum Answer: String, Sendable, Equatable {
+        case none, allowed, declined, inviteUsed, expired, cancelled
+    }
+
+    /// What shows of a request (link.json `asked.request`): `waits` with a way to cancel it, `told` why it ended until closed
+    /// or asked again, `gone`.
+    public enum Request: String, Sendable, Equatable {
+        case waits, told, gone
+    }
+
+    /// A follow asked for while a source is set up to read here (`reads`) leaves it as it is, readings, alerts and history,
+    /// until the wearer allows it (#392): only then the link is the source. With nothing that reads, it is from the start.
+    public static func asked(reads: Bool, answer: Answer) -> (linkIsSource: Bool, request: Request) {
+        let request: Request =
+            switch answer {
+            case .none: .waits
+            case .allowed, .cancelled: .gone
+            case .declined, .inviteUsed, .expired: .told
+            }
+        return (!reads || answer == .allowed, request)
+    }
+
     /// The answers preselected: nothing the person sees shifts, nothing is lost.
     public static let keepTheirSettings = true
     public static let keepHistory = true
