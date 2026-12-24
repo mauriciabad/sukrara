@@ -583,7 +583,7 @@ sealed class Notifier : AlertNotifying
         var (start, end) = (Clock.Time(w.Start), Clock.Time(w.End));
         Add(
             new NotificationRequest(
-                $"{MaintenanceID}.{w.Start.ToUnixTimeSeconds()}",
+                MaintenanceNote(w),
                 new(
                     L10n.F($"LibreView maintenance at {start}"),
                     L10n.F($"No glucose from LibreLinkUp from {start} to {end}. Readings come back by themselves after."),
@@ -592,6 +592,11 @@ sealed class Notifier : AlertNotifying
             Noted("maintenance heads-up"));
         EventLog?.Invoke("maintenance heads-up scheduled");
     }
+
+    static string MaintenanceNote(MaintenanceWindow w) => $"{MaintenanceID}.{w.Start.ToUnixTimeSeconds()}";
+
+    /// <summary>The heads-up for <paramref name="w"/> doesn't come: it was moved, or its source isn't read any more.</summary>
+    public void CallOffMaintenance(MaintenanceWindow w) => center.RemoveScheduled(MaintenanceNote(w));
 
     // MARK: the pump, the sensor's end, the checklist
 

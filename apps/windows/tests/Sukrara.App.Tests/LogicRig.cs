@@ -159,7 +159,7 @@ sealed class LogicRig
     /// built.</summary>
     static async Task Until(Func<bool> condition)
     {
-        for (var i = 0; i < 6 && !condition(); i++) await MainThread.Until(condition);
+        for (var i = 0; i < 2 && !condition(); i++) await MainThread.Until(condition);
     }
 
     public Task IsReady() => Is(LogicStanding.Ready);

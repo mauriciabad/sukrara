@@ -34,8 +34,12 @@ sealed class LogicRings
     readonly Dictionary<string, FromLogic.Ring> up = [];
     /// <summary>The sides whose note says that they are muted, and until when.</summary>
     readonly Dictionary<AlertSide, DateTimeOffset> muted = [];
-    /// <summary>The slots whose notification the person dismissed or clicked: only a new ring brings it back.</summary>
-    readonly HashSet<string> seen = [];
+    /// <summary>The slots whose notification the person dismissed or clicked, and which ring it was of: only a new one brings it
+    /// back. null = it didn't say, and the logic hasn't either yet.</summary>
+    readonly Dictionary<string, string?> seen = [];
+    /// <summary>The sides whose notification the person answered while the logic can't hear of it: what it says meanwhile of
+    /// the alert or the mute is from before the answer.</summary>
+    readonly HashSet<AlertSide> away = [];
     /// <summary>The rings that wait for their answer, by their slot. <c>Again</c>: it was told as heard, and its turn to sound
     /// never came.</summary>
     readonly Dictionary<string, (FromLogic.Ring Ring, bool Again)> asked = [];
@@ -77,16 +81,27 @@ sealed class LogicRings
 
     public void Ring(FromLogic.Ring r)
     {
-        // this one crossed with the person's answer to it
-        if (!r.Sound && seen.Contains(r.Slot) && up.GetValueOrDefault(r.Slot)?.Id == r.Id) return;
-        seen.Remove(r.Slot);
-        // the wearer answered on their phone what nobody had: what rings here for it is over
-        if (!r.Sound && up.GetValueOrDefault(r.Slot) is { Escalated: true } was && was.Id == r.Id && !r.Escalated)
-            Notifier.Answered(NotificationID(r.Slot));
+        var was = up.GetValueOrDefault(r.Slot);
         up[r.Slot] = r;
         if (r.Slot == AlertGroup.NoData.RawValue) Because = r.Because?.Why;
+        // the logic said it before it heard of the person's answer to it
+        if (!r.Sound && IsAnswered(r)) return;
+        seen.Remove(r.Slot);
+        if (r.Side is { } side) away.Remove(side);
+        // the wearer answered on their phone what nobody had: what rings here for it is over
+        if (!r.Sound && was is { Escalated: true } && was.Id == r.Id && !r.Escalated)
+            Notifier.Answered(NotificationID(r.Slot));
         if (r.Q != null) Expect(r);
         Show(r, r.Sound);
+    }
+
+    bool IsAnswered(FromLogic.Ring r)
+    {
+        if (r.Side is { } side && away.Contains(side)) return true;
+        if (!seen.TryGetValue(r.Slot, out var id)) return false;
+        // one of a Sukrara before this one
+        if (id == null) seen[r.Slot] = r.Id;
+        return id == null || id == r.Id;
     }
 
     public void Clear(string slot)
@@ -124,10 +139,19 @@ sealed class LogicRings
 
     /// <summary>The logic runs, and <paramref name="active"/> are the alerts whose condition holds: one that ended while it was
     /// gone goes, for nobody will say so any more. Also one of a Sukrara that ended before this one, which only Windows still
-    /// knows. (It clears the other slots by itself: docs/67.)</summary>
-    public void Resumed(IEnumerable<AlertGroup> active)
+    /// knows. (It clears the other slots by itself: docs/67.) So does the note of a side that isn't among the
+    /// <paramref name="quiet"/> ones: its Mute ended meanwhile.</summary>
+    public void Resumed(IEnumerable<AlertGroup> active, IEnumerable<AlertSide> quiet)
     {
         foreach (var gone in AlertGroup.AllCases.Except(active)) Clear(gone.RawValue);
+        foreach (var over in AlertSide.AllCases.Except(quiet)) Muted(new(over, null));
+    }
+
+    /// <summary>The PC is in another time zone: the notes say until when in its hours.</summary>
+    public void SayHoursAgain()
+    {
+        foreach (var (side, until) in muted)
+            if (until > clock.Now) ShowMuted(side);
     }
 
     // MARK: showing
@@ -170,8 +194,11 @@ sealed class LogicRings
         r.Id, kind, DateTimeOffset.FromUnixTimeSeconds(r.At), r.Threshold ?? 0, r.N, r.Treated,
         r.Reading is { } reading ? new GlucoseSample(reading.Reading) : null);
 
-    void ShowMuted(AlertSide side) =>
+    void ShowMuted(AlertSide side)
+    {
+        if (away.Contains(side)) return;
         Notifier.PostMuted(side, muted[side], AlertNotificationIDs.MutedCategory(side, model.TreatmentLog.CanWrite));
+    }
 
     // MARK: who was heard
 
@@ -267,6 +294,7 @@ sealed class LogicRings
     /// without sound, its alert or, with none up, the note that it is muted.</summary>
     public void Reshow(AlertSide side)
     {
+        LetCome(side);
         var slot = side.MainKind.Group.RawValue;
         if (up.GetValueOrDefault(slot) is { } r && r.Side == side)
         {
@@ -276,16 +304,32 @@ sealed class LogicRings
         else if (muted.GetValueOrDefault(side) > clock.Now) ShowMuted(side);
     }
 
+    /// <summary>The person answered <paramref name="side"/>'s notification, and the logic doesn't know yet: nothing it says
+    /// without a sound brings it back, until <see cref="LetCome"/> or <see cref="Reshow"/>.</summary>
+    public void KeepAway(AlertSide side) => away.Add(side);
+
+    /// <summary>The logic hears of the answer now: what it says from here on counts.</summary>
+    public void LetCome(AlertSide side) => away.Remove(side);
+
     /// <summary>The person dismissed or clicked the notification of <paramref name="slot"/>.</summary>
-    /// <param name="firing">The one it was of; null = the last.</param>
-    /// <returns>What to tell the logic; null = it was of an alert that has since given way to another.</returns>
-    public ToLogic.Seen? Seen(string slot, string? firing = null)
+    /// <param name="firing">The one it was of; null = it didn't say.</param>
+    /// <returns>Whether it is the one that is up; false = it has since given way to another.</returns>
+    public bool Seen(string slot, string? firing = null)
     {
         var last = up.GetValueOrDefault(slot);
-        if ((firing ?? last?.Id) is not { } id || last != null && last.Id != id) return null;
+        if (firing != null && last != null && last.Id != firing) return false;
         Notifier.Answered(NotificationID(slot));
         Noticed(slot);
-        if (last != null) seen.Add(slot);
-        return new(slot, id);
+        seen[slot] = firing ?? last?.Id;
+        return true;
+    }
+
+    /// <summary>What to tell the logic of a notification that was <see cref="Seen"/>, once it has said all that is up; null =
+    /// nothing: it is over, or rang again since.</summary>
+    public ToLogic.Seen? StillSeen(string slot)
+    {
+        if (seen.GetValueOrDefault(slot) is { } id) return new(slot, id);
+        seen.Remove(slot);
+        return null;
     }
 }

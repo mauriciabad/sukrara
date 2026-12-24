@@ -429,8 +429,25 @@ public sealed class LogicGuardTests
             Assert.NotNull(answer);
             rig.Answers.Respond(answer);
         }
-        else await rig.Model.Perform(new AlertAction.MuteAll(rig.Clock.Now.AddHours(1)));
+        // told once there is a logic: the sound doesn't wait for that
+        else _ = rig.Model.Perform(new AlertAction.MuteAll(rig.Clock.Now.AddHours(1)));
         Assert.Empty(rig.Player.Going);
+    });
+
+    /// <summary><i>Mute all</i> before it was to ring, although there is no logic to ask: it is only shown. Taken back, or over
+    /// by then, it rings.</summary>
+    [Theory]
+    [InlineData(60, false, false)]
+    [InlineData(60, true, true)]
+    [InlineData(0.1, false, true)]
+    public Task MuteAllCountsForItWithoutALogic(double minutes, bool takenBack, bool rings) => With("die 3", async rig =>
+    {
+        await rig.Is(LogicStanding.Stopped);
+        _ = rig.Model.Perform(new AlertAction.MuteAll(rig.Clock.Now.AddMinutes(minutes)));
+        if (takenBack) _ = rig.Model.Perform(new AlertAction.UnmuteAll());
+        await FailsThreeTimes(rig);
+        Assert.Equal(rings ? InterruptionLevel.Active : InterruptionLevel.Passive, Stopped(rig)?.Content.Level);
+        Assert.Equal(rings ? 1 : 0, rig.Player.Rings.Count);
     });
 
     [Fact]

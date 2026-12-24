@@ -42,11 +42,13 @@ abstract partial class AppModel
         var alerts = Alerts;
         if (alerts is not { Mirroring: true })
             return CardAlertsMapping.Of(alerts?.Ui ?? AlertUIState.Idle, alerts?.Settings, marks, now, Graph.LastShown);
-        // who repeats the wearer's alerts runs only no data: the same rules over the newest reading
-        var newest = readings.Count == 0 ? null : readings[^1];
+        // who repeats the wearer's alerts runs only no data: the same rules over the newest readings, more than any source
+        // sends in the 5 min a fall is judged by
         return CardAlertsMapping.Mirrored(
-            newest is null ? null
-                : new(DateTimeOffset.FromTimeIntervalSince1970(newest.T), newest.V, newest.Rate, newest.Band),
+            [
+                .. readings.Skip(readings.Count - 20)
+                    .Select(r => new GlucoseSample(DateTimeOffset.FromTimeIntervalSince1970(r.T), r.V, r.Rate, r.Band)),
+            ],
             alerts.Settings, marks,
             alerts.Ui.Quiets.Where(q => q.Quiet is QuietReason.SideMuted).GroupBy(q => q.Side)
                 .ToValueMap(g => g.Key, g => g.Max(q => ((QuietReason.SideMuted)q.Quiet!).Until)),

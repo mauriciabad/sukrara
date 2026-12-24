@@ -322,6 +322,95 @@ public sealed class LogicModelTests
         Assert.NotEmpty(rig.Center.Scheduled);
     });
 
+    /// <summary>In the last half second of a minute there is less than a second to the next one: the model waits a whole one, and
+    /// goes on.</summary>
+    [Theory, InlineData(0), InlineData(30), InlineData(59.4), InlineData(59.7), InlineData(59.99)]
+    public Task TheNextLookIsNeverTooNearToWaitFor(double second) => With(rig =>
+    {
+        Assert.NotNull(rig.Model.NewestReading);
+        rig.Clock.Advance((second - rig.Clock.Now.TimeIntervalSince1970 % 60 + 60) % 60);
+        rig.Model.SystemTimeChanged();
+        Assert.InRange(rig.Model.NextLook, 1, 60.6);
+        return Task.CompletedTask;
+    });
+
+    // MARK: a fall, a journey, a maintenance
+
+    /// <summary>#388: this PC repeats the wearer's alerts, and the readings stop in the middle of a fall. Its minutes end with
+    /// them, with nothing else to wake the card: a trend is judged by fresh readings alone.</summary>
+    [Fact]
+    public Task AFallsMinutesEndWithTheReadingsWhileThisPCRepeatsTheWearersAlerts()
+    {
+        var at = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var falling = string.Join(",", new[] { 240, 236, 232, 228, 224 }.Select((v, i) => $"[{at - 240 + 60 * i},{v},null,null]"));
+        return With(LogicRig.Works + $$$"""
+
+            on opened
+            say {"m":"alerts","active":{},"quiets":[],"muteAllUntil":0,"lifted":{},"nightUntil":null,"mirroring":true,"rules":{"on":true}}
+            say {"m":"readings","history":2,"list":[{{{falling}}}]}
+            """ + LogicRig.Marks, async rig =>
+        {
+            rig.Model.Opened();
+            await rig.Said();
+            var paused = new AlertStatus.Paused(AlertStatus.Side.High, at + 11 * 60);
+            Assert.Equal(paused, rig.Model.CardData.Alerts.Status);
+            await rig.PassBeating(145);
+            Assert.Equal(paused, rig.Model.CardData.Alerts.Status);
+            await rig.PassBeating(10);
+            Assert.Equal(new AlertStatus.Needed(AlertStatus.Side.High), rig.Model.CardData.Alerts.Status);
+        });
+    }
+
+    static string Sources(string ahead) => $$$"""
+
+        say {"m":"sources","chosen":{"person":"yours","kind":"libreLinkUp"},"list":[{"kind":"libreLinkUp","account":"a","state":"live","people":[],"last":null,"ahead":{{{ahead}}}}]}
+        """;
+
+    /// <summary>LibreView's next maintenance has its one quiet heads-up, an hour before, by Windows itself. In another time zone
+    /// it is there anew, for it names hours; once the account says no more of it, it is called off.</summary>
+    [Fact]
+    public Task AMaintenanceHasItsHeadsUp()
+    {
+        var start = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 5 * 3600;
+        return With(
+            LogicRig.Works + "\non opened" + Sources($$"""{"start":{{start}},"end":{{start + 7200}}}""") + LogicRig.Marks
+                + "on opened" + Sources("null") + LogicRig.Marks, async rig =>
+            {
+                NotificationRequest? Waits() => rig.Center.Scheduled.Values.SingleOrDefault(r => r.Id != LastWord.Id);
+                Assert.Null(Waits());
+                rig.Model.Opened();
+                await rig.Said();
+                Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(start - 3600), Waits()?.At);
+                Assert.Equal((InterruptionLevel.Passive, AlertSound.None), (Waits()!.Content.Level, Waits()!.Content.Sound));
+                var posted = rig.Center.Added.Count(r => r.Id == Waits()!.Id);
+                rig.Model.SystemTimeChanged();
+                Assert.Equal(posted, rig.Center.Added.Count(r => r.Id == Waits()!.Id));
+                rig.Zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo");
+                rig.Model.SystemTimeChanged();
+                Assert.Equal(posted + 1, rig.Center.Added.Count(r => r.Id == Waits()!.Id));
+                rig.Model.Opened();
+                await rig.Said();
+                Assert.Null(Waits());
+            });
+    }
+
+    /// <summary>A muted note says until when: in another time zone, in its hours.</summary>
+    [Fact]
+    public Task AMutedNoteFollowsAJourney() => With(LogicRig.Works + $$"""
+
+        on opened
+        say {"m":"muted","side":"low","until":{{DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 1800}}}
+        """ + LogicRig.Marks, async rig =>
+    {
+        rig.Model.Opened();
+        await rig.Said();
+        int Posts() => rig.Center.Added.Count(r => r.Id == AlertNotificationIDs.MutedNotificationID(AlertSide.Low));
+        Assert.Equal(1, Posts());
+        rig.Zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo");
+        rig.Model.SystemTimeChanged();
+        Assert.Equal(2, Posts());
+    });
+
     // MARK: rings that cross with an answer
 
     const string VeryLow =
@@ -502,11 +591,12 @@ public sealed class LogicModelTests
         });
 
     [Fact]
-    public Task WhileItIsntReadyNothingAskedHappensAndNothingWaits() => With(LogicRig.Works + "\non opened\ndie 1", async rig =>
+    public Task WhileItIsntReadyNothingAskedHappensButAnAnswerToAnAlertWaits() => With(LogicRig.Works + "\non opened\ndie 1", async rig =>
     {
         rig.Model.Opened();
         await rig.Is(LogicStanding.Stopped);
-        Assert.False(await rig.Model.Perform(new AlertAction.Mute(AlertSide.Low, 30)));
+        // LogicAnswersTests has what becomes of it
+        Assert.False(rig.Model.Perform(new AlertAction.Mute(AlertSide.Low, 30)).IsCompleted);
         Assert.False(await rig.Model.SetProfile(new("Test PC", null)));
         // but this PC's own notification can still be tried
         Assert.Null(rig.Model.NoTestAlert);

@@ -103,6 +103,7 @@ sealed partial class LogicModel
                 // the logic keeps it; this copy is what the settings' own rules read (`SettingsStoring.SettingsFrom`)
                 if (SourceSpec.Of(m.Chosen?.Kind) is { } chosen) chosen.Store(Settings);
                 else SourceSpec.Clear(Settings);
+                AnnounceMaintenance();
                 break;
             case FromLogic.Flow m: states = states with { Flow = m }; break;
             case FromLogic.Plan m:
@@ -187,6 +188,21 @@ sealed partial class LogicModel
         lastWord.Follow(ring, alarm: ring is { } at && Rules.At(at, zone())[AlertKind.NoData].Alarm);
     }
 
+    /// <summary>The maintenance its heads-up waits for; null = none does.</summary>
+    MaintenanceWindow? announced;
+
+    /// <summary>LibreView's next maintenance has one quiet heads-up, an hour before (docs/45): it waits in Windows, and goes
+    /// with the source.</summary>
+    void AnnounceMaintenance()
+    {
+        if (!Ready) return;
+        var ahead = Maintenance is { } w && w.Start > clock.Now ? w : null;
+        if (ahead == announced) return;
+        if (announced is { } before && before.Start != ahead?.Start) rings.Notifier.CallOffMaintenance(before);
+        announced = ahead;
+        if (ahead != null) rings.Notifier.ScheduleMaintenance(ahead, clock.Now);
+    }
+
     // MARK: the card
 
     public override DateTimeOffset Now => now;
@@ -260,7 +276,8 @@ sealed partial class LogicModel
     AlertSettings Rules => rules ?? new AlertSettingsStore(Settings).Settings.InUse(Settings.SettingsFrom, Wearer);
 
     public override AlertsNow? Alerts =>
-        Ready && states.Alerts is { } a ? new AlertsNow(LogicAlerts.Ui(a), Rules, a.Mirroring, failedSteps) : null;
+        Ready && states.Alerts is { } a
+            ? new AlertsNow(LogicAlerts.Ui(a, NewestReading?.T), Rules, a.Mirroring, failedSteps) : null;
 
     public override AlertText.Why? AlertWhy => rings.Because;
 

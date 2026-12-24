@@ -7,8 +7,11 @@ import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.CardStatus
 import app.mauri.sukrara.designsystem.alerts.QuietExit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Which quiet states home shows where: the pill's sheet, a chip each for the rest, the runtime action of each exit. */
@@ -56,6 +59,17 @@ class QuietTargetTest {
     @Test fun theSheetListsItsSide() {
         assertEquals(listOf("very_low"), QuietTarget.rows(alerts, Side.LOW).map { it.kind })
         assertEquals(3, QuietTarget.rows(alerts, null).size)
+    }
+
+    /** #388: a follower's phone has no quiet of its own for a high that falls back: nothing says it was muted there. */
+    @Test fun aFallingHighOnAFollowersPhoneIsNoMute() {
+        val high = QuietTarget.of(PillAction.of(CardStatus.Paused(lowSide = false, until = 600), nowS = 0, canAdd = true))!!
+        assertTrue(QuietTarget.falling(high, QuietTarget.rows(AlertUiState(), high.side)))
+        // the wearer's phone lists it, with *Alert me anyway*; a mute here is listed too
+        for (reason in listOf(AlertQuietReason.FallingBack, AlertQuietReason.Muted)) {
+            assertFalse(QuietTarget.falling(high, QuietTarget.rows(AlertUiState(quiet = listOf(q("high", reason))), high.side)))
+        }
+        assertFalse("after a treatment", QuietTarget.falling(QuietTarget(Side.HIGH, QuietExit.AlertAnyway), emptyList()))
     }
 
     @Test fun eachExitIsOneRuntimeAction() {

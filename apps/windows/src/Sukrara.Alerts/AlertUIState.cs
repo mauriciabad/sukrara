@@ -15,7 +15,11 @@ public sealed record AlertUIState(
     DateTimeOffset? MuteAllUntil)
 {
     /// <summary>An episode whose condition holds now (Swift's <c>Active</c>).</summary>
-    public sealed record ActiveAlert(AlertKind Kind, QuietReason? Quiet, DateTimeOffset? FiredAt, int N);
+    public sealed record ActiveAlert(AlertKind Kind, QuietReason? Quiet, DateTimeOffset? FiredAt, int N)
+    {
+        /// <summary>The newest reading's time while a trend keeps it quiet: the trend's minutes count from there.</summary>
+        public DateTimeOffset? TrendAt { get; init; }
+    }
 
     /// <summary>A side the user can act on now (Swift's <c>Quiet</c>): quiet (<c>Quiet</c> why: Unmute / Alert me
     /// anyway) and / or relaxed (<c>RelaxMin</c> > 0: Remind as usual). <c>CanRelax</c>: Remind less would slow it. A
@@ -53,7 +57,12 @@ partial class AlertEngine
         foreach (var g in AlertGroup.AllCases)
         {
             if (Open(g) is not { } e) continue;
-            if (e.IsOn) active = active.With(g, new(e.Kind, e.Quiet, e.FiredAt, e.N));
+            if (e.IsOn)
+                active = active.With(g, new(e.Kind, e.Quiet, e.FiredAt, e.N)
+                {
+                    TrendAt = e.Quiet is QuietReason.FallingBack or QuietReason.RisingBack && Recent.Count > 0
+                        ? Recent[^1].At : null,
+                });
             seen.Add(e.Side);
             if (e.LiftedAt is { } l) lifted = lifted.With(e.Side, l);
             var sideMute = Snoozes.MuteEnd(e.Side, t);

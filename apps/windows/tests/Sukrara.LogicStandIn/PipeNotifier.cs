@@ -9,7 +9,7 @@ using Sukrara.Core;
 namespace Sukrara.LogicStandIn;
 
 /// <summary>What the rules show, as messages to the window (Kotlin's <c>AlertPresenter</c> at the logic's end).</summary>
-sealed class PipeNotifier(Pipe pipe, TimeSource clock, Func<AlertSettings> settings) : AlertNotifying
+sealed class PipeNotifier(Pipe pipe, TimeSource clock, Func<AlertSettings> settings, Func<TimeZoneInfo> zone) : AlertNotifying
 {
     /// <summary>The last ring of each slot that is up.</summary>
     readonly Dictionary<string, FromLogic.Ring> up = [];
@@ -19,7 +19,7 @@ sealed class PipeNotifier(Pipe pipe, TimeSource clock, Func<AlertSettings> setti
     readonly List<AlertSide> back = [];
     int questions, firings;
 
-    AlertSettings Rules => settings().At(clock.Now, TimeZoneInfo.Utc);
+    AlertSettings Rules => settings().At(clock.Now, zone());
 
     public bool Unanswered => asked.Count > 0;
 

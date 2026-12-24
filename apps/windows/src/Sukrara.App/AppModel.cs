@@ -160,7 +160,8 @@ abstract partial class AppModel : TreatmentActions
     /// quiet): the words of <i>No data</i>'s notification; null = nothing known.</summary>
     public abstract AlertText.Why? AlertWhy { get; }
 
-    /// <summary>Mutes, unmutes, reminds less. False = it didn't happen: what was to ring still rings.</summary>
+    /// <summary>Mutes, unmutes, reminds less. False = it didn't happen: what was to ring still rings. Asked
+    /// before anything alerts, it ends only once it was heard, which may be never.</summary>
     public abstract Task<bool> Perform(AlertAction action);
 
     /// <summary>The same from a click, whose answer nobody waits for: <see cref="AskFailed"/> says how the last one

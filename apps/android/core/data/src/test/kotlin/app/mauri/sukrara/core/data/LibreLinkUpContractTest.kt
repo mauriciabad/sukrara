@@ -128,8 +128,10 @@ class LibreLinkUpContractTest {
                         ),
                     ),
                 )
-            val got = LibreLinkUp.pick(people, account, c.str("person") == "yours", c.str("saved"))
             val name = c.str("name")!!
+            assertEquals(name, e.str("state") == "unreadable", people == null)
+            if (people == null) continue
+            val got = LibreLinkUp.pick(people, account, c.str("person") == "yours", c.str("saved"))
             assertEquals(
                 name,
                 e.getValue("choices").jsonArray.map { it.jsonObject.str("id") to it.jsonObject.str("name") },
@@ -147,9 +149,11 @@ class LibreLinkUpContractTest {
     @Test
     fun `every graph answer brings the contract's readings and sensor`() {
         for (c in file("graph.json").cases()) {
-            val e = c.getValue("expect").jsonObject
-            val g = LibreLinkUp.graph(c.getValue("body").jsonObject)
             val name = c.str("name")!!
+            val answer = LibreLinkUp.graph(c.getValue("body").jsonObject)
+            assertEquals(name, c.getValue("expect") == JsonNull, answer == null)
+            val g = answer ?: continue
+            val e = c.getValue("expect").jsonObject
             val want =
                 e.getValue("readings").jsonArray.map {
                     val r = it.jsonArray

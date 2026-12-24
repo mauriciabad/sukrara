@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import okhttp3.OkHttpClient
 import java.time.Instant
 
@@ -150,11 +151,9 @@ class NightscoutAccount(
         val r = NsClient(NsConfig(site.site, auth, NsApi.V1, "Sukrara"), http) { clock.now().toEpochMilli() }.read(PROBE)
         if (r.code !in 200..299) return r.code to null
         // an answer that isn't an entries array: not a Nightscout (a login page, another app at that address)
-        val newest =
-            runCatching { NsEntries.parse(r.body, null).lastOrNull()?.t }.getOrElse {
-                return NOT_ENTRIES to null
-            }
-        return r.code to newest
+        if (runCatching { Json.parseToJsonElement(r.body) as JsonArray }.isFailure) return NOT_ENTRIES to null
+        // one entry that can't be read says nothing about the site
+        return r.code to runCatching { NsEntries.parse(r.body, null).lastOrNull()?.t }.getOrNull()
     }
 
     /** One write: [auth] for [root], and beside it the one [savedRoot] is still read with. */

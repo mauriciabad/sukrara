@@ -9,7 +9,8 @@ namespace Sukrara.App;
 /// <summary>THE one place where the logic's <c>alerts</c> become what the windows show of them.</summary>
 static class LogicAlerts
 {
-    public static AlertUIState Ui(FromLogic.Alerts a)
+    /// <param name="newest">When the newest reading was taken: a trend's minutes count from there (docs/67).</param>
+    public static AlertUIState Ui(FromLogic.Alerts a, DateTimeOffset? newest = null)
     {
         DateTimeOffset? all = a.MuteAllUntil switch
         {
@@ -26,7 +27,10 @@ static class LogicAlerts
             a.Active.ToValueMap(
                 p => p.Key,
                 p => new AlertUIState.ActiveAlert(
-                    p.Value.Kind, Quiet(p.Value.Kind), p.Value.FiredAt is { } t ? Moment(t) : null, p.Value.N)),
+                    p.Value.Kind, Quiet(p.Value.Kind), p.Value.FiredAt is { } t ? Moment(t) : null, p.Value.N)
+                {
+                    TrendAt = newest,
+                }),
             [.. a.Quiets.Select(q => new AlertUIState.QuietSide(q.Kind, q.On, Reason(q.Reason), q.Relax, q.CanRelax))],
             all)
         {

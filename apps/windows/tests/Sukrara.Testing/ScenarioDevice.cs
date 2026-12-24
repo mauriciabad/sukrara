@@ -59,6 +59,8 @@ public interface ScenarioDevice
 {
     /// <summary>The device's clock now, and one that never jumps (s).</summary>
     void Now(DateTimeOffset now, double monotonic);
+    /// <summary>The device is in another time zone; ticked right after.</summary>
+    void Zone(TimeZoneInfo zone);
     void Reads(Reading reading);
     /// <summary>What its source says, its settings, and what the person does on it.</summary>
     void Do(AlertInput input);
@@ -98,6 +100,9 @@ public sealed class MachineDevice : ScenarioDevice
     DateTimeOffset now;
     double monotonic;
 
+    /// <summary>Where the device is: a timeline begins in UTC.</summary>
+    TimeZoneInfo zone = TimeZoneInfo.Utc;
+
     AlertEngine engine;
     readonly AlertMirror mirror = new();
     /// <summary>The wearer's firings heard, by id (Unmute shows one again).</summary>
@@ -119,7 +124,7 @@ public sealed class MachineDevice : ScenarioDevice
         engine = new(new AlertContext
         {
             Settings = s,
-            TimeZone = TimeZoneInfo.Utc,
+            TimeZone = zone,
             WearersOwn = role == ScenarioRole.Wearer,
         });
     }
@@ -128,6 +133,12 @@ public sealed class MachineDevice : ScenarioDevice
     long T => (long)now.TimeIntervalSince1970;
 
     public void Now(DateTimeOffset now, double monotonic) => (this.now, this.monotonic) = (now, monotonic);
+
+    public void Zone(TimeZoneInfo zone)
+    {
+        this.zone = zone;
+        engine.Moved(zone);
+    }
 
     public void Reads(Reading reading)
     {
@@ -172,7 +183,7 @@ public sealed class MachineDevice : ScenarioDevice
             {
                 case AlertEffect.Fire { Firing: var f }:
                     // her own device rings as her Alert sources ask (SPEC §2)
-                    report.Rang(f.Kind, f.Treated, s.At(now, TimeZoneInfo.Utc).Ring(f.Kind));
+                    report.Rang(f.Kind, f.Treated, s.At(now, zone).Ring(f.Kind));
                     break;
                 case AlertEffect.Show { Firing: var f }: report.Shown(f.Kind, f.Treated); break;
                 case AlertEffect.Clear { Firing: var f }: report.Cleared(f.Kind); break;
@@ -256,7 +267,7 @@ public sealed class MachineDevice : ScenarioDevice
     public void SensorEnd(SensorEndNow? now) => sensorNow = now;
 
     long? NewestRead => last is { At: var at } ? (long)at.TimeIntervalSince1970 : null;
-    long QuietUntil => s.NoDataOffUntil(now, TimeZoneInfo.Utc);
+    long QuietUntil => s.NoDataOffUntil(now, zone);
 
     void SensorEndedEvaluate()
     {
@@ -287,7 +298,7 @@ public sealed class MachineDevice : ScenarioDevice
         if (role != ScenarioRole.Wearer) return;
         CheckSaw(check.Evaluate(
             s, set, engine.Context.Treatments.Where(x => x.Kind == TreatmentKind.RapidInsulin).Select(x => x.At),
-            muteAllUntil: engine.MuteAllEnd(now), now, TimeZoneInfo.Utc));
+            muteAllUntil: engine.MuteAllEnd(now), now, zone));
     }
 
     void CheckSaw(IEnumerable<HighCheckEffect> effects)

@@ -40,6 +40,39 @@ import Testing
         #expect(first && !repeatShown && otherSide == nil && sameSide == "l2")
     }
 
+    /// #385: Remind less counts between the moments the wearer's alerts arrive, and the first took 4 s where the next takes 1: the
+    /// repeat 30 min later shows, the ones before it don't.
+    @Test func remindLessAllowsForTheWayHere() {
+        var m = AlertMirror()
+        let first = m.fire(.low, id: "l0", at: at(0).addingTimeInterval(4))
+        m.remindLess(.low, relaxMin: 30)
+        let early = stride(from: 5, through: 25, by: 5).filter {
+            m.fire(.low, id: "l\($0)", at: at($0).addingTimeInterval(1))
+        }
+        let due = m.fire(.low, id: "l30", at: at(30).addingTimeInterval(1))
+        #expect(first && early.isEmpty && due)
+    }
+
+    /// #385: own rules from now on: the end of a Mute all shows nothing of what the wearer had up, and the Mute all holds.
+    @Test func withoutMirroringNothingOfTheWearersShowsAgain() {
+        var m = AlertMirror()
+        _ = m.fire(.veryLow, id: "v", at: at(0), escalated: true)
+        _ = m.muteAll(until: at(10))
+        m.forgetWearer()
+        let held = m.muteAllEnd(at: at(5))
+        let again = m.expire(at: at(10))
+        #expect(held == at(10) && again.isEmpty && !m.isShowing(.level) && !m.isEscalated(.level))
+    }
+
+    /// #385: a Mute of no data kept here by an older version, the engine's alone since: it isn't said twice.
+    @Test func sanitizeDropsNoDatasMute() {
+        var m = AlertMirror()
+        _ = m.mute(.noData, until: at(30))
+        _ = m.mute(.low, until: at(30))
+        m.sanitize(at: at(1))
+        #expect(m.quiets(AlertSettings(), at: at(1)).map(\.side) == [.low])
+    }
+
     @Test func muteSurvivesARelaunch() throws {
         var m = AlertMirror()
         _ = m.fire(.low, id: "l1", at: at(0))

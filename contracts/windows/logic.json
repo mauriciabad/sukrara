@@ -35,6 +35,7 @@
     "- 'same' null = nobody was asked: what would delete somebody's history is then answered 'whose' and changes nothing;",
     "- 'radio', 'send', 'leave', 'nearby', 'frame', 'wrote' = the phone nearby (docs/67): 'frame' is base64, 'phone' the address",
     "  the phone has now, and none of them has a 'q';",
+    "- 'time' has 'elapsed' beside 't': the clock that never jumps (s), which tells a clock that was set from time that passed;",
     "- 'time' only sets the clock: 'clock' is what makes the rules look, so that a reading of the same moment comes first."
   ],
   "v": 1,
@@ -180,7 +181,7 @@
     {"m": "profile", "q": 32, "name": "Test PC", "avatar": null}
   ],
   "test": [
-    {"m": "time", "q": 1, "t": 1798135200},
+    {"m": "time", "q": 1, "t": 1798135200, "elapsed": 86400},
     {"m": "given", "q": 2, "device": "computer", "reading": null, "doses": null, "sensor": null, "source": null, "event": null, "end": null, "pump": null, "pumpSet": null},
     {"m": "given", "q": 3, "device": null, "reading": {"t": 1798135200, "mgdl": 62, "rate": -1.2, "band": -1, "held": null}, "doses": null, "sensor": null, "source": null, "event": null, "end": null, "pump": null, "pumpSet": null},
     {"m": "given", "q": 4, "device": null, "reading": null, "doses": [{"kind": "carbs", "at": 1798134900}, {"kind": "rapid", "at": 1798131000}], "sensor": null, "source": null, "event": null, "end": null, "pump": null, "pumpSet": null},

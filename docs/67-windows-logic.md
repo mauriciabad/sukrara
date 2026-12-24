@@ -88,7 +88,7 @@ Each once before `ready`, then whenever it changes.
 | `sensor` | `kind`, `id`, `start`, `end`, `warmUntil`, `says` (asked / holds), `ended`, `manual` | Card, notices |
 | `pump` | `PumpState` as in `contracts/pump`: source, status, active insulin, doses, slots, intervals, modes, parts, alarms, boluses, `attached` | Card, Pump page |
 | `treatments` | `entries` (contracts/treatments), `deliveries` {id: state}, `canWrite`, `pulled`, `fromPump`, `tokenOnlyReads` | Treatments, card |
-| `alerts` | `active` {group: `kind`, `firedAt`, `n`}; `quiets`, one a quiet alert or side: **the `kind` it quiets** (an active alert is quiet when its own kind is named here or everything is muted, so a very low that rings beside a quiet low is never taken for quiet), `on`, `reason` (`treatment` + `what`, `at`, `until`; `muted` + `until`; `falling_back` / `rising_back` + `minutes`; null = only *Repeat less*), `relax`, `canRelax`; `muteAllUntil` (0 = off, null = until turned off), `lifted`, `nightUntil`, `mirroring`, `rules` (the settings in force, SPEC §3's JSON) | Panel, pills, menus, Settings › Alerts |
+| `alerts` | `active` {group: `kind`, `firedAt`, `n`}; `quiets`, one a quiet alert or side: **the `kind` it quiets** (an active alert is quiet when its own kind is named here or everything is muted, so a very low that rings beside a quiet low is never taken for quiet), `on`, `reason` (`treatment` + `what`, `at`, `until`; `muted` + `until`; `falling_back` / `rising_back` + `minutes`, which count from the newest reading, null = not known: the card says paused without a time, never *Take insulin*; null = only *Repeat less*), `relax`, `canRelax`; `muteAllUntil` (0 = off, null = until turned off), `lifted`, `nightUntil`, `mirroring`, `rules` (the settings in force, SPEC §3's JSON) | Panel, pills, menus, Settings › Alerts |
 | `link` | `state` (following, requested + `code` + `pairing`, joining, declined, revoked, broken…), `name`, `me`, `canWrite`, `path` (nearby / internet / offline, `site`), `held`, `heldSince`, `keysUnreadable`; `avatar`: the wearer's picture; `status`: their source and how it goes, as their phone last said it (contracts/sources/status.json), null = not yet; `untold`: who hasn't been told yet that this PC stopped following them ("" = no name), null = nobody | Follow, Settings › Source, leaving |
 | `offers` | `list` of the phones nearby that offer to be followed (*Pair nearby*): `id`, `name`, `avatar`, `update` (this / wearer: whose Sukrara must update first). Always the whole list, empty unless `searchNearby` is on | Follow |
 | `wearer` | The settings the wearer's phone shares, by schema id | *Settings from*, everything mirrored |
@@ -138,7 +138,7 @@ window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
 - The window puts back by itself what Windows takes away when a button is used: it still has the last `ring` of the slot.
 
 At `ready` the window takes away the glucose alerts that aren't in `alerts.active`, also those of a Sukrara that ended before this one: Windows still
-shows them. After a start the logic sends `clear` for each of a pump's slots, `sensor_ended` and `high_check` that isn't up, before `ready`: for those the
+shows them; and the note of every muted side that isn't in `alerts.quiets`. After a start the logic sends `clear` for each of a pump's slots, `sensor_ended` and `high_check` that isn't up, before `ready`: for those the
 window can't tell by `alerts.active` that they ended meanwhile.
 
 ## The phone nearby
@@ -197,6 +197,20 @@ Every one has `q` and is answered.
 | `network` | `online`, `again` (another network, or back) |
 | `report` | → `ok` with `text`: the logic's part of *Copy report*, without values or names |
 
+### Answered before the logic is `ready`
+
+With the click on a notification that starts Sukrara, or while the logic is started again. The sound stops at once, and `mute`, `unmute`,
+`remindLess`, `remindAsUsual`, `muteAll`, `unmuteAll` and `seen` wait in the window: told in their order right after `ready`, before
+anything else is asked. Everything else asked meanwhile fails at once, as it does with no logic running.
+
+- They wait through as many starts as it takes, in memory only: with the window they are gone. Another version is never `ready`, so with it they
+  didn't happen.
+- A `mute`'s minutes count from the click: told is what is left, in whole minutes, rounded up. Over by then, a `mute` or a `muteAll` isn't told.
+- The states before `ready` don't know of the answer. A `ring` without a sound or a `muted` of that side, and of what was dismissed, is taken and
+  not shown until the answer is on its way. A `ring` **with** a sound is another ring: it sounds, until a `mute`'s `ok`.
+- What is dismissed and doesn't say which ring it was of (a pump's, `sensor_ended`, `high_check`) is the one the logic has up when it is `ready`.
+- *Mute all* holds at once for what the window rings by itself, *Sukrara stopped monitoring*.
+
 ### Whose history an answer is about
 
 What a person says of a history can cross a change of it in the pipe: Ana allows this PC while *Same person* is on its way, about the history before
@@ -245,7 +259,7 @@ version yet*: at first `libreLinkUp` and `sukrara`, then the others one by one. 
 | `account` | As the person sees it, never a password: the email, the username, the site's root. Null = not set up |
 | `state` | contracts/sources/health.json's, also while another source is chosen; null = not set up. `signedOut` = the service refused what is kept |
 | `trouble` | What is wrong with what this PC keeps of it: `unreadable` (it is tried again), `lost` (sign in again); null = nothing |
-| `until`, `ahead` | When a wait ends (maintenance, asked to wait); `ahead` {`start`, `end`}: LibreView's next maintenance |
+| `until`, `ahead` | When a wait ends (maintenance, asked to wait); `ahead` {`start`, `end`}: LibreView's next maintenance. The window leaves its one quiet heads-up with Windows, an hour before, and says it anew in another time zone |
 | `last` | Its newest reading (a pump's: its newest word) |
 | `people`, `reads` | Whom the account can show; whom it reads. `reads` null = nobody yet: several to choose from, nobody shares, no glucose yet. An account that is the wearer's own has no `people` and reads its own id; a site reads itself |
 | `waits` | Another person or account that a `signIn` or a `retry` found, **not read** until `patient` says so: `id`, `name`, `glucose` (false = Dexcom Share has none yet), `other` (there are readings or treatments here, and this may be another person). Null = nobody |
@@ -362,11 +376,14 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 
 1. **Every message once**: `contracts/windows/logic.json` (to be written from this page): each message as an example. Both sides read
    each one into their own types and write it back equal. A field added on one side alone fails there.
-2. **The timelines through the pipe**: `logic --test` takes the time from `{"m":"time","t":…}` instead of the clock, and the window's
+2. **The timelines through the pipe**: `logic --test` takes the time from `{"m":"time","t":…,"elapsed":…}` instead of the clock, and the window's
    side runs the timelines of `contracts/alerts/scenarios` over a real process: what rings, what is heard, and again with the rules
    started anew after each instant. C# has the driver (`Sukrara.Testing/Scenario*.cs`, over its real notifier). Only with `--test`:
    - `given` {`device`: computer / mirror / phone} first: whose rules the timeline is about. Then `given` with one of `reading`, `doses`,
      `sensor`, `source`, `event`: the engine's inputs, one to one.
+   - `elapsed` (s) is the clock that never jumps, as Android's `elapsedRealtime`: **the time asleep counts in it** (of which `awake.slept` says how much it
+     was), a clock that is set doesn't, and it goes on through `again`, a killed process and from one timeline to the next. `t` moves by
+     more or less than `elapsed` only where a timeline sets the clock.
    - `again`: the rules start anew from the disk in the same process, so thousands of instants take seconds. A process that really ends
      is tested now and then too.
    - `did` {`back`, `events`, `next`} before each `ok`: what a driver needs and no ring tells. `awake` has `slept`.

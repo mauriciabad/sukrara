@@ -556,6 +556,8 @@ public final class AppModel {
     @ObservationIgnored let follower: (any FollowerService)?
     /// The widgets' data (nil when the plan doesn't allow the widget feed: dev and snapshot runs).
     @ObservationIgnored let widget: WidgetFeed?
+    /// What the widget was last given counts a trend's minutes, which it goes on counting by itself.
+    @ObservationIgnored private var widgetCountsTrend = false
     /// Counts settings changes, so each one reloads the widgets (`feedWidget`).
     @ObservationIgnored private var widgetSettings = 0
     @ObservationIgnored private let clock: any TimeSource
@@ -1383,6 +1385,14 @@ public final class AppModel {
         if readBack { loadHistory() }
     }
 
+    /// A LibreView maintenance window ahead: its one quiet heads-up an hour before (once per window).
+    private func announceMaintenance() {
+        guard libreLinkUpActive, let w = libreLinkUpSnapshot.upcoming(at: clock.now), w.start != maintenanceScheduled
+        else { return }
+        maintenanceScheduled = w.start
+        alerts?.scheduleMaintenance(w, now: clock.now)
+    }
+
     /// What the LibreLinkUp source said: its readings feed the card and the alerts while it is the source, this Mac's
     /// treatment log the marks, the quiets and the export.
     func apply(libreLinkUp snapshot: LibreLinkUpSnapshot) {
@@ -1391,11 +1401,7 @@ public final class AppModel {
         followPumpPerson()
         monitoringChanged(from: wasMonitoring)
         onLibreLinkUp?(snapshot)
-        // a LibreView maintenance window ahead: its one quiet heads-up an hour before (once per window)
-        if libreLinkUpActive, let w = snapshot.upcoming(at: clock.now), w.start != maintenanceScheduled {
-            maintenanceScheduled = w.start
-            alerts?.scheduleMaintenance(w, now: clock.now)
-        }
+        announceMaintenance()
         guard libreLinkUpActive || wasMonitoring else { return }
         applyTreatments()
         applySource()
@@ -2050,17 +2056,18 @@ public final class AppModel {
 
     /// Hands the card's current input to the widgets: every follower snapshot, every alert badge change, and the unit
     /// or card settings changing (`settingsChanged`: the widget redraws at once, a settings change is rare and
-    /// deliberate). The widget ages the value by itself, so the freshness ticker doesn't feed it.
+    /// deliberate). The widget ages the value by itself, so the freshness ticker feeds it only when a trend's minutes end.
     func feedWidget(settingsChanged: Bool = false) {
         guard let widget else { return }
         if settingsChanged { widgetSettings += 1 }
         let data = cardData
+        widgetCountsTrend = data.alerts.byTrend
         let look = self.look  // the menu bar's face: the same value text and state the widget shows
         let reason = noDataReason
         let pumpShown = WidgetReloadPolicy.pump(data.pump)
         let state =
-            "\(monitoring ? "monitoring" : "idle") \(look.state.rawValue) \(data.alerts.status) settings \(widgetSettings)"
-            + " reason \(reason.map { String(describing: $0) } ?? "none") \(pumpShown.state)"
+            "\(monitoring ? "monitoring" : "idle") \(look.state.rawValue) \(WidgetReloadPolicy.badge(data.alerts))"
+            + " settings \(widgetSettings) reason \(reason.map { String(describing: $0) } ?? "none") \(pumpShown.state)"
         widget.update(
             WidgetSnapshot(
                 writtenAt: clock.now.timeIntervalSince1970, data: data, config: widgetGraph, unit: unit, reason: reason),
@@ -2220,9 +2227,10 @@ public final class AppModel {
             return CardAlertsMapping.of(
                 alerts?.ui ?? .idle, settings: alerts?.settings, marks: marks, now: now, shown: graph.lastShown)
         }
-        let latest = readings.last.map(GlucoseSample.init)
+        // more than any source sends in the 5 min a fall is judged by
+        let recent = readings.suffix(20).map(GlucoseSample.init)
         return CardAlertsMapping.mirrored(
-            latest: latest, settings: alerts.settings, marks: marks, sideMutes: alerts.mirroredSideMutes(at: now),
+            recent: recent, settings: alerts.settings, marks: marks, sideMutes: alerts.mirroredSideMutes(at: now),
             muteAll: alerts.ui.muteAllUntil, now: now, shown: graph.lastShown)
     }
 
@@ -2663,16 +2671,18 @@ public final class AppModel {
 
     // MARK: freshness ticker
 
-    /// Wakes at the next freshness step of the newest reading (fresh → late → stale → old), at the sensor's end and
-    /// at each minute of its warm-up, so the title and card change exactly then. No `Timer`: one task, replaced on
-    /// every new reading.
+    /// Wakes at the next freshness step of the newest reading (fresh → late → stale → old), when a trend's minutes end for want
+    /// of readings, at the sensor's end and at each minute of its warm-up, so the title and card change exactly then. No
+    /// `Timer`: one task, replaced on every new reading.
     private func restartTicker() {
         ticker?.cancel()
+        let byTrend = cardAlerts.byTrend
+        if widgetCountsTrend, !byTrend { feedWidget() }
         let nowT = clock.now.timeIntervalSince1970
         guard
             let next = Self.nextWake(
                 latest: readings.last?.t.timeIntervalSince1970, stale: cardReadings.last?.stale, sensor: sensor,
-                muteAllUntil: alerts?.ui.muteAllUntil?.timeIntervalSince1970, now: nowT)
+                muteAllUntil: alerts?.ui.muteAllUntil?.timeIntervalSince1970, byTrend: byTrend, now: nowT)
         else { return }
         let wait = max(0.5, next - nowT)
         ticker = Task { [weak self] in
@@ -2686,12 +2696,15 @@ public final class AppModel {
 
     /// The next moment the title changes by itself: a freshness step, the sensor's end, the warm-up's next whole
     /// minute (its figure counts down without readings), or the Mute all countdown's next minute (the tooltip's
-    /// "Alerts muted for N min"). nil = nothing more will change.
+    /// "Alerts muted for N min"), or the moment the newest reading is too old for the trend whose minutes the pill counts
+    /// (`byTrend`): this Mac's own rules wake then too, and no rules here do while it mirrors the wearer's alerts (#388). nil =
+    /// nothing more will change.
     static func nextWake(
         latest: TimeInterval?, stale: TimeInterval? = nil, sensor: SensorInfo?, muteAllUntil: TimeInterval? = nil,
-        now: TimeInterval
+        byTrend: Bool = false, now: TimeInterval
     ) -> TimeInterval? {
         var times = [Freshness.nextChangeAt(latest, now: now, stale: stale)].compactMap { $0 }
+        if byTrend, let latest { times += [latest + TrendRate.clearMaxAge + 1].filter { $0 > now } }
         if let until = muteAllUntil, until > now, until < muteAllForever.timeIntervalSince1970 {
             // minutes left round up: the figure drops as each whole minute before the end passes
             let left = until - now
@@ -2750,9 +2763,13 @@ public final class AppModel {
         toDexcomShare { await $0.timeChanged() }
     }
 
-    /// The clock's look changed (24-hour time, time zone): the card's times and the widgets are drawn again.
+    /// The clock's look changed (24-hour time, time zone): the card's times and the widgets are drawn again. In another zone
+    /// the night alerts have other hours from this moment on (#385), and the heads-up that waits names other times.
     func clockStyleChanged() {
         now = clock.now
+        alerts?.tick()
+        maintenanceScheduled = nil
+        announceMaintenance()
         feedWidget(settingsChanged: true)
     }
 

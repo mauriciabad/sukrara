@@ -43,7 +43,7 @@ public sealed record Scenario(
 
     public static string Directory => Contracts.Url("alerts/scenarios");
 
-    /// <summary>Every scenario the C# engine runs, in file order: those of the day its porting stopped.</summary>
+    /// <summary>Every scenario the C# engine runs, in file order: all but <see cref="KotlinsAlone"/>'s.</summary>
     public static IEnumerable<Scenario> All() => InTheContracts().Where(s => !KotlinsAlone.Timelines.Contains(s.Title));
 
     /// <summary>Every scenario of every file.</summary>

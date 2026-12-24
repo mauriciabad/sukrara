@@ -6,12 +6,15 @@ namespace Sukrara.Testing;
 /// <summary>The C# alert engine is only the way back until the Kotlin logic has the rules for a PC that sleeps, has passed a
 /// night on a real PC and the card is settled (docs/67); then it is deleted. <b>Going back to it means catching up with this
 /// list first.</b>
-/// <para>It stopped with the timelines of 670673308 (2026-12-24). Every later one is Android's Kotlin's alone and is named
-/// here: one that isn't fails <c>ScenarioTests</c>, so leaving a rule out is decided each time.</para></summary>
+/// <para>It stopped with the timelines of 670673308 (2026-12-24). A later one that it plays as it is, it plays; every other is
+/// Android's Kotlin's alone and is named here: one that is neither fails <c>ScenarioTests</c>, so leaving a rule out is decided
+/// each time.</para></summary>
 public static class KotlinsAlone
 {
-    /// <summary>How many timelines the C# engine runs: those of the day it stopped.</summary>
-    public const int Before = 308;
+    /// <summary>How many timelines the C# engine runs: the 308 of the day it stopped, and 9 later ones that asked nothing new
+    /// of it (#385: the night's hours by day, by night and after a journey, a clock ahead; #382: a high from before the clock
+    /// was set back).</summary>
+    public const int Runs = 317;
 
     public static readonly IReadOnlySet<string> Timelines = new HashSet<string>
     {
@@ -30,5 +33,29 @@ public static class KotlinsAlone
         "The date set back by a day: yesterday's dinner at about this time doesn't pass for just eaten",
         "The date set back by a day: nor does yesterday's insulin pass for just taken",
         "Alert me anyway while the clock is set back: right again, the same carbs don't quiet the low any more",
+
+        // #385: a follower's Mute counts by its own clock, whatever the wearer's says
+        "The follower's clock set back an hour: its Mute lasts as long as it was set for",
+        "The follower's clock 5 minutes ahead: its Mute ends when it says",
+
+        // #382: what the unexplained-high checklist keeps moves with a clock that was set back
+        "The clock set back two hours: a high that stays is asked about 90 min after the bolus all the same",
     };
+
+    /// <summary>The same for contracts/sources: what a Nightscout site may answer is read by the logic, and the C# of it
+    /// (<c>Sukrara.Core/Nightscout</c>) learns nothing new.</summary>
+    public static readonly IReadOnlySet<string> SourceCases = new HashSet<string>
+    {
+        // #384: an answer that can't be what it says
+        "something else among the entries is skipped",
+        "a glucose, a time or a delta no number can be is none",
+        "an amount or a time no number can be: no treatment",
+        // #384: a note longer than Sukrara keeps, written on the site
+        "a note of 101 bytes arrives cut to 100, never through a character",
+        "a note of 101 bytes that comes back, another app's and one of Sukrara's made longer on the site: the same, nothing is written here or there",
+    };
+
+    /// <summary>The cases of a file under contracts/sources that the C# reads.</summary>
+    public static IEnumerable<Json> KnownCases(Json file) =>
+        file.Array("cases").Where(c => !SourceCases.Contains(c.Name));
 }

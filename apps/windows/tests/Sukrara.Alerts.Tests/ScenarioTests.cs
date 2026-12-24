@@ -42,8 +42,16 @@ public sealed class ScenarioTests
         var names = Scenario.InTheContracts().Select(s => s.Title).ToHashSet();
         Assert.Empty(KotlinsAlone.Timelines.Except(names));
         Assert.True(
-            Scenario.All().Count() == KotlinsAlone.Before,
-            $"{Scenario.All().Count()} timelines, not {KotlinsAlone.Before}: name the new ones in KotlinsAlone (docs/67)");
+            Scenario.All().Count() == KotlinsAlone.Runs,
+            $"{Scenario.All().Count()} timelines, not {KotlinsAlone.Runs}: name the new ones in KotlinsAlone (docs/67)");
+    }
+
+    /// <summary>The driver knows every line of the others too: over the pipe the Kotlin plays them all with it.</summary>
+    [Fact]
+    public void TheDriverPlaysEveryTimelineThereIs()
+    {
+        foreach (var sc in Scenario.InTheContracts().Where(s => KotlinsAlone.Timelines.Contains(s.Title)))
+            Assert.Null(Record.Exception(() => ScenarioRun.Run(sc)));
     }
 
     [Theory, MemberData(nameof(Scenarios), DisableDiscoveryEnumeration = true)]

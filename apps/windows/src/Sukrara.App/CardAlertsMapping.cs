@@ -23,7 +23,29 @@ static class CardAlertsMapping
         LastShown? shown = null)
     {
         var ends = MuteEnds(marks, settings, ui.Lifted);
-        return Card(Status(ui, marks, now), marks, ends, now, shown);
+        var status = Status(ui, marks, now);
+        var level = ui.Active.GetValueOrDefault(AlertGroup.Level);
+        // a treatment and a Mute together: the pill counts the treatment (SPEC §2 "The pill under the value"). This app's own
+        // engine says so by itself; the logic in its own process names only the one that ends later (docs/67)
+        if (settings != null && level is { Quiet: QuietReason.SideMuted or QuietReason.AllMuted })
+            status = Covered(
+                level.Kind, settings with { WearersOwn = false }, marks, m => End(ends, m), now) ?? status;
+        return Card(status, marks, ends, now, shown) with
+        {
+            ByTrend = level != null && status == Trend(level, now),
+        };
+    }
+
+    /// <summary>Taken: the newest logged treatment that quiets an alert of <paramref name="kind"/> now; null = none
+    /// does.</summary>
+    static AlertStatus.Taken? Covered(
+        AlertKind kind, AlertSettings settings, IReadOnlyList<GraphMark> marks, Func<GraphMark, double?> muteEnd,
+        DateTimeOffset now)
+    {
+        if (settings.QuietedBy(kind) is not { } by) return null;
+        var (t, k) = (now.TimeIntervalSince1970, by == TreatmentKind.Carbs ? carbsKind : rapid);
+        return marks.Where(m => m.K == k && m.T <= t && muteEnd(m) > t).MaxBy(m => m.T) is { } cover
+            ? new(SideOf(kind), cover, muteEnd(cover)!.Value) : null;
     }
 
     static CardAlerts Card(
@@ -44,9 +66,9 @@ static class CardAlertsMapping
         return ends.ToValueMap();
     }
 
-    /// <summary>The badge: what quiets the level alert (a treatment → Taken with its time left; falling / rising back
-    /// into range → paused for the minutes it needs; Mute of the side / Mute all → paused), else Needed; Mute all in range
-    /// → muted.</summary>
+    /// <summary>The badge: what quiets the level alert (a treatment → Taken with its time left; Mute of the side / Mute all →
+    /// paused; falling / rising back into range → paused for the minutes it needs), else Needed; Mute all in range →
+    /// muted.</summary>
     public static AlertStatus Status(AlertUIState ui, IReadOnlyList<GraphMark> marks, DateTimeOffset now)
     {
         var all = ui.MuteAllUntil is { } muted ? Until(muted) : (double?)null;
@@ -64,17 +86,37 @@ static class CardAlertsMapping
                     return marks.LastOrDefault(m => m.K == k && Math.Abs(m.T - at) < 1) is { } m
                         ? new AlertStatus.Taken(side, m, until) : new AlertStatus.Paused(side, until);
                 }
-            case QuietReason.FallingBack q: return Back(side, q.InMinutes, now);
-            case QuietReason.RisingBack q: return Back(side, q.InMinutes, now);
             case QuietReason.SideMuted q: return new AlertStatus.Paused(side, q.Until.TimeIntervalSince1970);
             case QuietReason.AllMuted q: return new AlertStatus.Paused(side, Until(q.Until));
-            default: return all is { } u ? new AlertStatus.Paused(side, u) : new AlertStatus.Needed(side);
+            default:
+                // the rules name the trend before a Mute that runs too: the pill counts the Mute, as the line does. Without a
+                // trend only a Mute of that very alert: a very low that rings beside a muted low is never taken for quiet
+                var ends = ui.Quiets.Where(q => q.Side == level.Kind.Side && (level.Quiet != null || q.Kind == level.Kind))
+                    .Select(q => (q.Quiet as QuietReason.SideMuted)?.Until.TimeIntervalSince1970).Append(all).Max();
+                return ends is { } end ? new AlertStatus.Paused(side, end)
+                    : Trend(level, now) ?? new AlertStatus.Needed(side);
         }
     }
 
-    /// <summary>Paused for <paramref name="minutes"/>; without a time when nobody said how long.</summary>
-    static AlertStatus Back(AlertStatus.Side side, int? minutes, DateTimeOffset now) => new AlertStatus.Paused(
-        side, minutes is { } m ? now.TimeIntervalSince1970 + Math.Max(1, m) * 60 : AlertStatus.Never);
+    /// <summary>Paused for the minutes the trend that keeps <paramref name="level"/> quiet still needs, counted from its newest
+    /// reading; null = no trend does.</summary>
+    static AlertStatus? Trend(AlertUIState.ActiveAlert level, DateTimeOffset now) => level.Quiet switch
+    {
+        QuietReason.FallingBack q => Back(SideOf(level.Kind), q.InMinutes, level.TrendAt ?? now),
+        QuietReason.RisingBack q => Back(SideOf(level.Kind), q.InMinutes, level.TrendAt ?? now),
+        _ => null,
+    };
+
+    /// <summary>Without a time when nobody said how long: paused all the same, never <i>Take insulin</i>.</summary>
+    static AlertStatus Back(AlertStatus.Side side, int? minutes, DateTimeOffset reading) => new AlertStatus.Paused(
+        side, minutes is { } m ? reading.TimeIntervalSince1970 + m * 60.0 : AlertStatus.Never);
+
+    /// <summary>Paused for the minutes a high that falls back into range still needs, by the readings alone
+    /// (<see cref="MirroredStatus"/>).</summary>
+    static AlertStatus? Fall(
+        AlertKind kind, IReadOnlyList<GlucoseSample> recent, AlertSettings settings, DateTimeOffset now) =>
+        AlertEngine.FallingBackMinutes(kind, recent, settings, now) is { } minutes
+            ? Back(AlertStatus.Side.High, minutes, recent[^1].At) : null;
 
     /// <summary>A Mute all's end for the card: one until turned off is its <c>Never</c>.</summary>
     static double Until(DateTimeOffset end) => Math.Min(end.TimeIntervalSince1970, AlertStatus.Never);
@@ -83,36 +125,40 @@ static class CardAlertsMapping
         kind.IsLowSide ? AlertStatus.Side.Low : AlertStatus.Side.High;
 
     /// <summary>The card's decision while this PC mirrors the wearer's alerts: <see cref="MirroredStatus"/>, the mute
-    /// lines of the rules in use and the slot from that status.</summary>
+    /// lines of the rules in use and the slot from that status. <paramref name="recent"/> = the readings of the last minutes,
+    /// oldest first.</summary>
     public static CardAlerts Mirrored(
-        GlucoseSample? latest, AlertSettings settings, IReadOnlyList<GraphMark> marks,
+        IReadOnlyList<GlucoseSample> recent, AlertSettings settings, IReadOnlyList<GraphMark> marks,
         ValueMap<AlertSide, DateTimeOffset> sideMutes, DateTimeOffset? muteAll, DateTimeOffset now,
-        LastShown? shown = null) =>
-        Card(
-            MirroredStatus(latest, settings, marks, sideMutes, muteAll, now), marks,
-            MuteEnds(marks, settings, lifted: null), now, shown);
+        LastShown? shown = null)
+    {
+        var status = MirroredStatus(recent, settings, marks, sideMutes, muteAll, now);
+        return Card(status, marks, MuteEnds(marks, settings, lifted: null), now, shown) with
+        {
+            ByTrend = AlertEngine.Level(recent.LastOrDefault(), settings, now) is { } level
+                && status == Fall(level, recent, settings, now),
+        };
+    }
 
     /// <summary>The badge while this PC mirrors the wearer's alerts (its engine then runs only no data, so it has no level
-    /// episode): the same rules over the latest reading and the rules in use (the wearer's): a covering treatment → Taken;
-    /// this PC's Mute of the side or Mute all → paused; else Needed; in range with Mute all → muted.</summary>
+    /// episode): the same rules over the readings and the rules in use (the wearer's): a covering treatment → Taken; this
+    /// PC's Mute of the side or Mute all → paused; a high falling back into range → paused; else Needed; in range with Mute
+    /// all → muted.</summary>
     public static AlertStatus MirroredStatus(
-        GlucoseSample? latest, AlertSettings settings, IReadOnlyList<GraphMark> marks,
+        IReadOnlyList<GlucoseSample> recent, AlertSettings settings, IReadOnlyList<GraphMark> marks,
         ValueMap<AlertSide, DateTimeOffset> sideMutes, DateTimeOffset? muteAll, DateTimeOffset now)
     {
         var t = now.TimeIntervalSince1970;
         var all = muteAll is { } end ? Until(end) : (double?)null;
-        if (AlertEngine.Level(latest, settings, now) is not { } kind)
+        if (AlertEngine.Level(recent.LastOrDefault(), settings, now) is not { } kind)
             return all is { } u ? new AlertStatus.Muted(u) : AlertStatus.None;
         var side = SideOf(kind);
-        if (settings.QuietedBy(kind) is { } by)
-        {
-            var k = by == TreatmentKind.Carbs ? carbsKind : rapid;
-            var cover = marks.Where(m => m.K == k && m.T <= t && MuteEnd(m, settings) > t).MaxBy(m => m.T);
-            if (cover != null) return new AlertStatus.Taken(side, cover, MuteEnd(cover, settings)!.Value);
-        }
+        if (Covered(kind, settings, marks, m => MuteEnd(m, settings), now) is { } taken) return taken;
         var sideMute = sideMutes.TryGetValue(kind.Side, out var s) ? s.TimeIntervalSince1970 : 0;
         var paused = Math.Max(sideMute, all ?? 0);
-        return paused > t ? new AlertStatus.Paused(side, paused) : new AlertStatus.Needed(side);
+        if (paused > t) return new AlertStatus.Paused(side, paused);
+        // never *Take insulin* while a high already falls back (#388): the wearer's alert is quiet then
+        return Fall(kind, recent, settings, now) ?? new AlertStatus.Needed(side);
     }
 
     /// <summary>When <paramref name="m"/>'s quiet window ends, or null when its kind quiets nothing (the rule is off,

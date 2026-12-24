@@ -9,6 +9,7 @@
     <ProjectReference Include="../Sukrara.Core/Sukrara.Core.csproj" />
     <EmbeddedResource Include="Fonts/*.ttf" LogicalName="fonts/%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Sukrara.Graph.Tests" />
+    <InternalsVisibleTo Include="Sukrara.App.Tests" />
     <InternalsVisibleTo Include="Sukrara.Snap" />
   </ItemGroup>
 </Project>

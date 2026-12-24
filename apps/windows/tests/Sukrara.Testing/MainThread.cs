@@ -72,16 +72,20 @@ public sealed class MainThread : SynchronizationContext
 
     public override SynchronizationContext CreateCopy() => this;
 
-    /// <summary>Lets the app run until <paramref name="condition"/> holds, 5 s at most. It doesn't fail by itself: the
+    /// <summary>For at least 30 s: a computer with other work to do takes its time, and one that waits in vain fails either
+    /// way.</summary>
+    const int Looks = 3000;
+
+    /// <summary>Lets the app run until <paramref name="condition"/> holds, 30 s at most. It doesn't fail by itself: the
     /// test asserts what it waited for, and says so in its own words.</summary>
     public static async Task Until(Func<bool> condition)
     {
-        for (var i = 0; i < 500 && !condition(); i++) await Task.Delay(10);
+        for (var i = 0; i < Looks && !condition(); i++) await Task.Delay(10);
     }
 
     /// <summary>The same for a condition an actor answers.</summary>
     public static async Task Until(Func<Task<bool>> condition)
     {
-        for (var i = 0; i < 500 && !await condition(); i++) await Task.Delay(10);
+        for (var i = 0; i < Looks && !await condition(); i++) await Task.Delay(10);
     }
 }

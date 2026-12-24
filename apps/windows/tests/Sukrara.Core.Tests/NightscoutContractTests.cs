@@ -74,7 +74,7 @@ public class NightscoutContractTests
         check.Done(atLeast: 50);
     }
 
-    /// <summary>The Mac takes any host that begins with "127." for itself.</summary>
+    /// <summary>Whoever owns example.org would get it.</summary>
     [Theory]
     [InlineData("http://127.example.org")]
     [InlineData("http://localhost.example.org")]
@@ -89,7 +89,7 @@ public class NightscoutContractTests
     public void EntriesBecomeTheContractsReadings()
     {
         var check = new Check();
-        foreach (var c in File("entries.json").Array("cases"))
+        foreach (var c in KotlinsAlone.KnownCases(File("entries.json")))
         {
             var got = NightscoutEntries.Parse(c["body"] ?? default, c.String("device"));
             var want = c.Array("readings").Select(r => r.Items).ToList();
@@ -106,13 +106,21 @@ public class NightscoutContractTests
     static NightscoutTreatments.Entry Entry(Json e) => new(
         e.Text("id"), e.Enum<Treatment.Kind>("k"), e.Number("a") ?? 0, e.Long("t")!.Value, e.String("n") ?? "");
 
+    /// <summary>The list of what only the Kotlin reads names no case that is gone.</summary>
+    [Fact]
+    public void TheCasesLeftToTheKotlinAreThere()
+    {
+        var names = new[] { "entries.json", "treatments.json" }.SelectMany(f => File(f).Array("cases")).Select(c => c.Name);
+        Assert.Empty(KotlinsAlone.SourceCases.Except(names));
+    }
+
     [Fact]
     public void TheTreatmentSyncPlansWhatTheContractSays()
     {
         var check = new Check();
         var file = File("treatments.json");
         var window = file.Array("window").Select(w => w.Element.GetInt64()).ToList();
-        foreach (var c in file.Array("cases"))
+        foreach (var c in KotlinsAlone.KnownCases(file))
         {
             var local = c.Array("local").Select(Entry).Zip(
                 c.Array("local"), (e, l) => new Treatment(

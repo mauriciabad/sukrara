@@ -70,10 +70,12 @@ public sealed class ScenarioRun
     // settings, they decide the readings' trend
     TrendSetting? trend; // null = nothing chosen
     bool pump;
-    // the timeline's time (the monotonic clock); the wearer's own clock is `clock`, moved by `clock back` and `clock forward`
+    // the timeline's time (the monotonic clock); the wearer's own clock is `clock`, moved by `clock back` and `clock forward`,
+    // the follower's is FollowerClock, moved by `follower clock back` and `follower clock forward`
     DateTimeOffset clock;
     DateTimeOffset real;
-    double offset;
+    double offset, followerOffset;
+    DateTimeOffset FollowerClock => real.AddSeconds(followerOffset);
     readonly List<(TreatmentKind Kind, DateTimeOffset At, bool Deleted)> treatments = [];
     readonly Dictionary<int, List<string>> got = [];
 
@@ -322,6 +324,19 @@ public sealed class ScenarioRun
         w.Length > from && w[from] == "never" ? Mutes.MuteAllForever
         : now.AddMinutes(Minutes(w, from) ?? throw Bad("mute all needs a length"));
 
+    /// <summary>How far (s) <c>back 1h</c> or <c>forward 5</c> moves a clock.</summary>
+    static double ClockChange(string[] w, int from, string ev)
+    {
+        if (w.Length <= from + 1 || w[from] is not ("back" or "forward")) throw Unknown(ev);
+        var by = Minutes(w, from + 1)!.Value * 60.0;
+        return w[from] == "back" ? -by : by;
+    }
+
+    /// <summary>"+02:00", "-01:30".</summary>
+    static TimeZoneInfo? ZoneOf(string text) =>
+        text is ['+' or '-', ..] && Scenario.ClockMinutes(text[1..]) is { } m
+            ? TimeZoneInfo.CreateCustomTimeZone(text, TimeSpan.FromMinutes(text[0] == '-' ? -m : m), text, text) : null;
+
     static AlertSide Side(string name) => (AlertKind.FromRawValue(name) ?? throw Bad($"unknown kind {name}")).Side;
 
     /// <summary>The wearer's pump event reaching the follower now: the alarms the pump had at its <c>t</c>.</summary>
@@ -363,14 +378,19 @@ public sealed class ScenarioRun
                     t - (Scenario.Int(old) ?? throw Unknown(ev)) * 60, Scenario.Number(value) ?? throw Unknown(ev)));
                 break;
             case "clock":
-                if (w is not [_, "back" or "forward", _, ..]) throw Unknown(ev);
-                var by = Minutes(w, 2)!.Value * 60.0;
-                offset += w[1] == "back" ? -by : by;
+                var by = ClockChange(w, 1, ev);
+                offset += by;
                 clock = real.AddSeconds(offset);
                 wearer.Now(clock, Mono);
                 // what is remembered moves back with it; set forward, nothing moves (SPEC §1 "The clock")
-                if (w[1] == "back") watch.ShiftBack(by);
+                if (by < 0) watch.ShiftBack(-by);
                 Both(new AlertInput.Tick()); // the system's clock-change notice (the app ticks the alerts)
+                break;
+            case "zone":
+                var zone = (w is [_, var there] ? ZoneOf(there) : null) ?? throw Unknown(ev);
+                wearer.Zone(zone);
+                shared.Moved(zone);
+                Both(new AlertInput.Tick()); // the system's notice
                 break;
             case "carbs" or "insulin":
                 treatments.Add((w[0] == "carbs" ? TreatmentKind.Carbs : TreatmentKind.RapidInsulin, clock, false));
@@ -545,6 +565,12 @@ public sealed class ScenarioRun
     {
         switch (w[1], w.Length > 2 ? w[2] : "")
         {
+            // its own clock is changed; what comes from the wearer keeps the times her phone gave it
+            case ("clock", _):
+                followerOffset += ClockChange(w, 2, ev);
+                follower.Now(FollowerClock, Mono);
+                follower.Tick();
+                break;
             // its process restarts, and its source starts again too (SPEC §8, §10)
             case ("restart", _):
                 follower.Restart();
@@ -558,7 +584,7 @@ public sealed class ScenarioRun
                 follower.Swipe(swiped);
                 break;
             case ("lock" or "unlock", _): followerTells.Wrist.Lock(w[1] == "lock"); break;
-            default: follower.Do(Action(w[1..], real) ?? throw Unknown(ev)); break;
+            default: follower.Do(Action(w[1..], FollowerClock) ?? throw Unknown(ev)); break;
         }
     }
 
@@ -602,8 +628,8 @@ public sealed class ScenarioRun
             real = DateTimeOffset.FromUnixTimeSeconds(t);
             clock = real.AddSeconds(offset);
             wearer.Now(clock, Mono);
-            // the follower is another device: its clock is the timeline's
-            follower.Now(real, Mono);
+            // the follower is another device
+            follower.Now(FollowerClock, Mono);
             foreach (var ev in byTime.GetValueOrDefault(t)?.Events ?? []) Happens(ev, t);
             if (nextPumpEvent <= t) PumpSend(t);
             if (sensorOn && nextReading <= t)
@@ -632,7 +658,7 @@ public sealed class ScenarioRun
                 wearer.NextCheck, sc.Mirror && !sc.Own ? shared.NextCheck(clock) : null,
                 sc.Mirror && watch.Due(s.Escalation) is { } answer && answer > clock ? answer : null,
             }.Min(), offset);
-            followerTimer = OnTimeline(follower.NextCheck);
+            followerTimer = OnTimeline(follower.NextCheck, followerOffset);
             var next = new[]
             {
                 byTime.Keys.Where(x => x > t).Select(x => (long?)x).Min(), sensorOn ? nextReading : null, timer,

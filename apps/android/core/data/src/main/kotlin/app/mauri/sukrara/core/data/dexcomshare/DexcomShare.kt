@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data.dexcomshare
 
+import app.mauri.sukrara.core.model.AnswerNumber
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import kotlinx.serialization.json.Json
@@ -295,9 +296,12 @@ class DexcomShare(
             if (code == 200) {
                 // a session that is no session answers nothing at all
                 if (text.isBlank()) return DexcomAnswer.Expired
-                (parsed(text) as? JsonArray)?.let { list ->
+                val rows = parsed(text) as? JsonArray
+                val read = rows.orEmpty().mapNotNull(::reading)
+                // rows and none that can be read: an answer nobody knows, never "no readings"
+                if (rows?.isEmpty() == true || read.isNotEmpty()) {
                     val out = ArrayList<Reading>()
-                    for (r in list.mapNotNull(::reading).sortedBy { it.t }) {
+                    for (r in read.filter { (v, _) -> v >= LOWEST }.map { (_, r) -> r }.sortedBy { it.t }) {
                         val last = out.lastOrNull()
                         val double = last != null && r.mgdl == last.mgdl && r.t.epochSecond - last.t.epochSecond <= DOUBLE_S
                         if (!double) out += r
@@ -335,10 +339,10 @@ class DexcomShare(
         }
 
         /**
-         * One of Share's readings: `WT` (UTC) is its time; 39 is below the sensor's range and 401 above it (they travel
-         * as their numbers).
+         * One of Share's readings and the number it came with: `WT` (UTC) is its time; 39 is below the sensor's range and 401
+         * above it (they travel as their numbers). Null = it can't be read.
          */
-        private fun reading(e: JsonElement): Reading? {
+        private fun reading(e: JsonElement): Pair<Double, Reading>? {
             val m = e as? JsonObject ?: return null
             val ms =
                 DATE
@@ -347,9 +351,8 @@ class DexcomShare(
                     ?.get(1)
                     ?.toLongOrNull() ?: return null
             val v =
-                (m["Value"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull?.takeIf { it.isFinite() && it >= LOWEST }
-                    ?: return null
-            return Reading(Instant.ofEpochSecond(ms / 1000), (v + 0.5).toInt(), RATE[trend(m["Trend"])], SourceId.DexcomShare)
+                AnswerNumber.sane((m["Value"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull) ?: return null
+            return v to Reading(Instant.ofEpochSecond(ms / 1000), (v + 0.5).toInt(), RATE[trend(m["Trend"])], SourceId.DexcomShare)
         }
 
         private fun trend(e: JsonElement?): String? {

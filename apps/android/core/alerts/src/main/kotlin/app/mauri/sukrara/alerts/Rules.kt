@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.TrendPoint
 import app.mauri.sukrara.core.model.TrendRate
 import kotlinx.serialization.Serializable
+import kotlin.math.ceil
 
 /**
  * A glucose reading as the rules see it: [t] epoch seconds, [mgdl], [rate] THE trend's rate in mg/dL/min (contracts/trend;
@@ -166,6 +167,24 @@ object Rules {
         if (!s.fallingHigh.on || kind !in AlertKind.FALLING_MUTABLE) return false
         val slope = TrendRate.clear(recent, now, up = false) ?: return false
         return recent.last().mgdl + slope * s.fallingHigh.min < s.rule(AlertKind.HIGH).threshold
+    }
+
+    /**
+     * Until when the pill says a high is paused while its fall keeps it quiet ([fallingBackIntoRange], SPEC §2 "The pill under the
+     * value"): the newest reading's time and the whole minutes it still needs to the high threshold; null = no such quiet.
+     * It counts from the reading, not from [now], so it changes only with the readings.
+     */
+    fun fallingBackUntil(
+        kind: AlertKind,
+        recent: List<AlertReading>,
+        s: AlertSettings,
+        now: Long,
+    ): Long? {
+        if (!fallingBackIntoRange(kind, recent, s, now)) return null
+        val slope = TrendRate.clear(recent, now, up = false) ?: return null
+        val newest = recent.last()
+        val minutes = ceil((s.rule(AlertKind.HIGH).threshold - newest.mgdl) / slope).toLong()
+        return newest.t + minutes.coerceAtLeast(1) * 60
     }
 
     /**

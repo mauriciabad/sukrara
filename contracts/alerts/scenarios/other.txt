@@ -353,6 +353,14 @@ scenario The clock set back an hour: a low minutes after it alerts at once  # #3
  6  glucose 62           => Low glucose
  7
 
+scenario The clock an hour ahead for some minutes, then right: a low minutes after it alerts at once  # #385
+settings no_data=off                   # the last reading looks an hour old for a moment
+ 0  glucose 110
+ 1  clock forward 1h                   # the readings that follow are dated an hour ahead of those after minute 5
+ 5  clock back 1h
+ 8  glucose 62           => Low glucose
+ 9
+
 # Insulin and carbs keep their age for the rules whatever the clock does, back or ahead; the log keeps their times  # #359
 scenario The clock set back an hour after insulin: the highs stay quiet for the rest of its hour
  0  insulin 4, glucose 200

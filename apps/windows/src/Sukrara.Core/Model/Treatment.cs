@@ -60,7 +60,8 @@ public sealed record Treatment(
     /// <summary>Read from an insulin pen, not typed by hand.</summary>
     public bool FromPen => Pen != null;
 
-    /// <summary><paramref name="s"/> cut to whole characters within <paramref name="bytes"/> UTF-8 bytes.</summary>
+    /// <summary><paramref name="s"/> cut to whole characters within <paramref name="bytes"/> UTF-8 bytes: its beginning, never
+    /// with a later character that would still fit.</summary>
     public static string Truncated(string s, int bytes = NoteBytes)
     {
         if (Encoding.UTF8.GetByteCount(s) <= bytes) return s;
@@ -71,7 +72,7 @@ public sealed record Treatment(
         {
             var c = chars.GetTextElement();
             var n = Encoding.UTF8.GetByteCount(c);
-            if (used + n > bytes) continue;
+            if (used + n > bytes) break;
             o.Append(c);
             used += n;
         }

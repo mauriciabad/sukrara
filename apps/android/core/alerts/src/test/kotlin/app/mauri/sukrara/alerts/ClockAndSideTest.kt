@@ -87,6 +87,56 @@ class ClockAndSideTest {
         )
     }
 
+    /** #385: a follower's Mute is by its own clock, also where the wearer's alerts are stamped by another. */
+    @Test fun aFollowersMuteIsByItsOwnClock() {
+        val f = machine(AlertRole.FOLLOWER_MIRROR)
+        f.handle(fire("a", AlertKind.LOW), t0, elapsed = 0)
+        f.handle(AlertInput.Mute(AlertKind.LOW, 30), t0 + 60, elapsed = 60)
+        // set back an hour: the wearer's alerts are dated after the Mute's end
+        f.handle(AlertInput.Tick, t0 + 120 - 3600, elapsed = 120)
+        assertEquals(emptyList<AlertKind>(), f.handle(fire("b", AlertKind.LOW, t0 + 300), t0 + 300 - 3600, elapsed = 300).fires())
+        assertEquals(
+            listOf(AlertKind.LOW),
+            f.handle(fire("c", AlertKind.LOW, t0 + 1861), t0 + 1861 - 3600, elapsed = 1861).fires(),
+        )
+        // five minutes ahead: a Mute that is over holds nothing more, although the wearer's clock hasn't got there
+        val g = machine(AlertRole.FOLLOWER_MIRROR)
+        g.handle(AlertInput.Mute(AlertKind.LOW, 30), t0 + 300, elapsed = 0)
+        assertEquals(listOf(AlertKind.LOW), g.handle(fire("d", AlertKind.LOW, t0 + 1801), t0 + 2101, elapsed = 1801).fires())
+    }
+
+    /**
+     * #385: *Remind less* counts between the moments the wearer's alerts arrive, and the first took 4 s where the next takes 1:
+     * the repeat 30 min later shows, the ones before it don't.
+     */
+    @Test fun remindLessAllowsForTheWayHere() {
+        val f = machine(AlertRole.FOLLOWER_MIRROR)
+        assertEquals(listOf(AlertKind.LOW), f.handle(fire("a", AlertKind.LOW), t0 + 4).fires())
+        f.handle(AlertInput.RemindLess(AlertKind.LOW), t0 + 60)
+        for (min in 5L..25L step 5) {
+            val at = t0 + min * 60
+            assertEquals(emptyList<AlertKind>(), f.handle(fire("b$min", AlertKind.LOW, at), at + 1).fires())
+        }
+        assertEquals(listOf(AlertKind.LOW), f.handle(fire("c", AlertKind.LOW, t0 + 1800), t0 + 1801).fires())
+    }
+
+    /** #385: the wearer's alert held back here, shown at *Unmute* after the clock was set back: its reading is as old as it is. */
+    @Test fun clockSetBackMovesTheWearersAlertHeldBack() {
+        val f = machine(AlertRole.FOLLOWER_MIRROR)
+        f.handle(AlertInput.Mute(AlertKind.LOW, 30), t0, elapsed = 0)
+        f.handle(fire("a", AlertKind.LOW, t0 + 60), t0 + 60, elapsed = 60)
+        f.handle(AlertInput.Tick, t0 + 120 - 3600, elapsed = 120)
+        val again = f.handle(AlertInput.Unmute(AlertKind.LOW), t0 + 180 - 3600, elapsed = 180)
+        assertEquals(
+            t0 + 60 - 3600,
+            again
+                .filterIsInstance<AlertEffect.Fire>()
+                .single()
+                .firing.reading!!
+                .t,
+        )
+    }
+
     /** No data counts from the last reading's age, also across a clock set back while the process was down. */
     @Test fun clockSetBackAcrossARestartKeepsNoDataOnTime() {
         val m = machine()

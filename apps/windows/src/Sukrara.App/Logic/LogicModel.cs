@@ -86,14 +86,19 @@ sealed partial class LogicModel : AppModel
         });
     }
 
-    /// <summary>Until the next minute, or a second after what the newest reading looks like changes.</summary>
-    double NextLook
+    /// <summary>Until the next minute, or a second after what the newest reading looks like changes, or it is too old for the
+    /// trend whose minutes the pill counts: while this PC repeats the wearer's alerts nobody else looks then (#388).</summary>
+    internal double NextLook
     {
         get
         {
             var t = now.TimeIntervalSince1970;
             var minute = 60.5 - t % 60;
-            return Freshness.NextChangeAt(CardData.Latest, t) is { } at ? Math.Clamp(at - t, 1, minute) : minute;
+            var changes = Freshness.NextChangeAt(CardData.Latest, t) ?? double.MaxValue;
+            if (CardData is { Alerts.ByTrend: true, Latest.T: var newest } && newest + TrendRate.ClearMaxAge + 1 is var over
+                && over > t) changes = Math.Min(changes, over);
+            // in a minute's last half second the next one is less than the second it waits at least
+            return Math.Max(1, Math.Min(changes - t, minute));
         }
     }
 
@@ -110,6 +115,7 @@ sealed partial class LogicModel : AppModel
     public override async Task Stop()
     {
         minutes?.Cancel();
+        kept.Clear();
         // without Sukrara nothing alerts, which the person knows who quits it
         lastWord.Closed();
         if (radio != null) await radio.Stop();
@@ -121,6 +127,7 @@ sealed partial class LogicModel : AppModel
     public override void SessionEnds()
     {
         minutes?.Cancel();
+        kept.Clear();
         guard.EndNow(TimeSpan.FromSeconds(EndsWithin));
     }
 
@@ -143,7 +150,14 @@ sealed partial class LogicModel : AppModel
 
     public override void SystemTimeChanged()
     {
-        if (told != null && Zone is var id && id != toldZone) Tell(new ToLogic.Zone(toldZone = id));
+        if (told != null && Zone is var id && id != toldZone)
+        {
+            Tell(new ToLogic.Zone(toldZone = id));
+            // what waits or stays there says an hour of the place before
+            rings.SayHoursAgain();
+            announced = null;
+            AnnounceMaintenance();
+        }
         Tell(new ToLogic.Clock());
         Refresh();
     }
@@ -219,7 +233,7 @@ sealed partial class LogicModel : AppModel
     void RingStopped()
     {
         if (last?.Awaits == false || !Rules.On || !Rules.At(clock.Now, zone())[AlertKind.NoData].On) return;
-        rangStopped = !(last?.MuteAllUntil > clock.Now.ToUnixTimeSeconds());
+        rangStopped = !((hushed ?? Moment(last?.MuteAllUntil)) > clock.Now);
         rings.Notifier.RingStopped(LogicText.Of(Standing).Body!, sound: rangStopped);
         if (rangStopped) lastWord.Remove();
     }
@@ -278,12 +292,18 @@ sealed partial class LogicModel : AppModel
         {
             rangStopped = false;
             rings.Notifier.MonitoringStopped(null);
-            rings.Resumed(states.Alerts?.Active.Keys ?? []);
+            rings.Resumed(states.Alerts?.Active.Keys ?? [], states.Alerts?.Quiets.Select(q => q.Kind.Side) ?? []);
+            // before anything else is asked
+            TellKept();
+            hushed = null;
             KeepLast();
+            AnnounceMaintenance();
             Refresh();
         }
         // a slow start is the same run: each state is said once, before `ready`
         else if (Standing != LogicStanding.Slow) Forget();
+        // nobody will ever hear it: it didn't happen
+        if (Standing == LogicStanding.OtherVersion) TellKept();
         FollowStanding();
         Touch();
     }

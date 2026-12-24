@@ -243,6 +243,16 @@ interface TreatmentsRepository {
     /** Every record changed after [since], tombstones included (sync). */
     suspend fun changedSince(since: Instant): List<TreatmentRecord>
 
+    /**
+     * Every record changed or dated after [since], tombstones included, and whatever [since] is the [newest] last changed and the
+     * [newest] last dated ones: a clock that is wrong now, or was, can't make them all look old. Imported history and a left
+     * link's log don't count towards those.
+     */
+    suspend fun recent(
+        since: Instant,
+        newest: Int,
+    ): List<TreatmentRecord>
+
     /** Stores [record] whatever is stored (the wearer's own entry over a writer's copy, a delivery mark). */
     suspend fun replace(record: TreatmentRecord)
 

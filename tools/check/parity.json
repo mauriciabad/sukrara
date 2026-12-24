@@ -57,7 +57,7 @@
       "sides": {
         "spec": ["contracts/alerts/SPEC.md", "contracts/alerts/copy.json"],
         "android": ["apps/android/core/alerts/*"],
-        "mac": ["apps/macos/Sources/SukraraAlerts/*", "apps/macos/Tests/AlertsTests/*"]
+        "mac": ["apps/macos/Sources/SukraraAlerts/*", "apps/macos/Tests/AlertsTests/*", "apps/macos/Tests/SukraraTesting/Scenario*"]
       }
     },
     {

@@ -254,8 +254,13 @@ class NsClient(
         return Outcome.Ok()
     }
 
-    private fun treatmentsById(identifier: String): Pair<List<JsonObject>?, Outcome> {
-        val (r, o) = call("GET", "/api/v1/treatments.json?find[identifier]=${enc(identifier)}&count=10")
+    /**
+     * The site's documents with our [identifier], whatever day they are of; null = no answer that says so. The date is asked for
+     * because a question without one gets the last four days only.
+     */
+    fun treatmentsById(identifier: String): Pair<List<JsonObject>?, Outcome> {
+        val ever = enc(NsDocs.isoUtc(java.time.Instant.EPOCH))
+        val (r, o) = call("GET", "/api/v1/treatments.json?find[identifier]=${enc(identifier)}&find[created_at][\$gte]=$ever&count=10")
         if (o !is Outcome.Ok) return null to o
         val list =
             runCatching {

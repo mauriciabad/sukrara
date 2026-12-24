@@ -6,7 +6,7 @@ using Sukrara.Core;
 
 namespace Sukrara.App;
 
-/// <summary>What each answer to a notification does (on the Mac a closure in <c>AppServices</c>). Whatever the answer, its
+/// <summary>What each answer to a notification does (the Mac's <c>AlertAnswers</c>). Whatever the answer, its
 /// sound stops first, here: whoever closed an alarm must have silence, also when something goes wrong after.</summary>
 sealed class NotificationResponder
 {

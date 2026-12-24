@@ -112,3 +112,26 @@ mirror
 15               => follower Very low glucose · eat more
 17               => Very low glucose · eat more     # the carbs' window ends on the wearer's phone
 18
+
+scenario The follower's clock set back an hour: its Mute lasts as long as it was set for  # #385
+mirror
+ 0  glucose 65               => Low glucose; follower Low glucose
+ 2  follower mute low        => follower clear low      # 30 min
+ 4  follower clock back 1h                              # by it, the wearer's alerts are dated after the Mute's end
+ 5                           => Low glucose
+10                           => Low glucose
+15                           => Low glucose
+20                           => Low glucose
+25                           => Low glucose
+30                           => Low glucose
+35                           => Low glucose; follower Low glucose
+36
+
+scenario The follower's clock 5 minutes ahead: its Mute ends when it says
+mirror
+ 0  readings every 5, follower clock forward 5, glucose 65   => Low glucose; follower Low glucose
+ 2  follower mute low 10     => follower clear low
+ 5                           => Low glucose
+10                           => Low glucose
+15                           => Low glucose; follower Low glucose   # over at 12
+16

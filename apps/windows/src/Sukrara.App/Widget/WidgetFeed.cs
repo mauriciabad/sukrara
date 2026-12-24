@@ -20,6 +20,12 @@ interface WidgetFeed
 /// a value is isn't in it: the widget ages it by itself.</summary>
 sealed record WidgetShown(string Value, string State)
 {
+    /// <summary>The badge's part of <c>State</c>: what it says and until when, so a changed Mute is drawn at once. A trend's
+    /// end moves with every reading and is left out (a 20-minute fall was some 20 reloads, #388): the widget counts it down, and
+    /// it is corrected with the next value.</summary>
+    public static string Badge(CardAlerts a) =>
+        a is { ByTrend: true, Status: AlertStatus.Paused { Side: var side } } ? $"back {side}" : $"{a.Status}";
+
     /// <summary>What a pump card adds (docs/54 G7): its active insulin to the value, and its flow, states and alarm to
     /// the state. No pump: nothing.</summary>
     public static (string Value, string State) Pump(PumpCard? p)

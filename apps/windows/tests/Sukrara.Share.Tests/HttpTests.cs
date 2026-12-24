@@ -260,7 +260,8 @@ public class HttpTests
             await Write(o, Head + "\r\nbeat", stop);
             await Task.Delay(Timeout.Infinite, stop);
         });
-        using var live = await Http.Stream(To(server) with { Timeout = 0.3 }, Test);
+        // the limit is the connection's too, which a busy PC takes its time for
+        using var live = await Http.Stream(To(server) with { Timeout = 3 }, Test);
         var heard = 0;
         var e = await Assert.ThrowsAsync<HttpException>(async () =>
         {

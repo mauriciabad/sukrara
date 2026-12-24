@@ -105,6 +105,10 @@ public sealed record CardAlerts
     /// <summary>Each treatment's mute end (epoch s) by <c>GraphMark.Id</c>; a treatment missing here mutes nothing (no
     /// mute line).</summary>
     public ValueMap<string, double> MuteEnds { get; init; } = ValueMap<string, double>.Empty;
+    /// <summary><c>Status</c> is paused by a trend (a high falling back into range): its end moves with every reading, unlike a
+    /// Mute's. Only for the app that decides it; a widget's file leaves it out.</summary>
+    [JsonIgnore]
+    public bool ByTrend { get; init; }
 
     public CardAlerts() { }
 

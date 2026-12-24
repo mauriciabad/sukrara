@@ -124,6 +124,7 @@ sealed class SourceWorld : UnconnectedModel
     public async Task WasAsked(int times)
     {
         await Testing.MainThread.Until(() => Asked.Count >= times);
+        Assert.True(Asked.Count >= times, $"asked {Asked.Count} times, not {times}: {string.Join(", ", Asked)}");
         await Rest();
     }
 

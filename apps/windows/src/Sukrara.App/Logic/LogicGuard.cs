@@ -86,7 +86,8 @@ sealed class LogicGuard(LogicCommand command, TimeSource clock, Func<double, Can
     /// <summary>How often it has beaten in all.</summary>
     internal int Beats { get; private set; }
 
-    double Steady => clock.Monotonic ?? clock.Now.TimeIntervalSince1970;
+    /// <summary>The time (s) that a clock change doesn't move.</summary>
+    internal double Steady => clock.Monotonic ?? clock.Now.TimeIntervalSince1970;
 
     // MARK: to it
 

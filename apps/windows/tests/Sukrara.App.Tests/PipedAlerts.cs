@@ -56,6 +56,9 @@ sealed class PipedAlerts : TimelineAlerts, IDisposable
     /// <summary>What nobody had answered on the wearer's phone, by its slot.</summary>
     readonly Dictionary<string, FromLogic.Ring> escalated = [];
     FromLogic.Did did = new([], [], null);
+    TimeZoneInfo zone = TimeZoneInfo.Utc;
+    /// <summary>What the clock that never jumps has to add to a timeline's own (s): it goes on from one to the next.</summary>
+    double before;
     bool behind, catching;
     /// <summary>The logic knows that a source runs, and reads it from its disk when it starts anew.</summary>
     bool sourceRuns;
@@ -93,7 +96,7 @@ sealed class PipedAlerts : TimelineAlerts, IDisposable
             new AlertDelivery(center, player, () => PcSoundState.On, new AlertText(AppLanguage.En)), logics,
             // no time passes but the timeline's: what waits for some, waits. A killed one starts again after its second
             (seconds, stop) => Task.Delay(kills && seconds <= 1 ? 5 : Timeout.Infinite, stop),
-            () => TimeZoneInfo.Utc, (_, body) => body());
+            () => zone, (_, body) => body());
         model.Hear(answers);
         model.Heard = Hear;
         model.Run();
@@ -113,9 +116,12 @@ sealed class PipedAlerts : TimelineAlerts, IDisposable
         sourceRuns = false;
         center.Forget();
         // for the guard, whose clock never jumps, no time passes between two timelines
-        logics.Ran += Clock.Monotonic!.Value - setup.Start.TimeIntervalSince1970;
+        var gone = Clock.Monotonic!.Value - setup.Start.TimeIntervalSince1970;
+        (logics.Ran, before) = (logics.Ran + gone, before + gone);
         (Clock.Now, Clock.Monotonic) = (setup.Start, setup.Start.TimeIntervalSince1970);
         TimeMoved();
+        // the last one may have ended on a journey
+        SetZone(TimeZoneInfo.Utc);
         SetSettings(setup.Settings);
         Give(new(Device: setup.Role switch
         {
@@ -180,7 +186,7 @@ sealed class PipedAlerts : TimelineAlerts, IDisposable
         {
             // what the person did is on its way first
             ui.Turn();
-            if (behind) Say(new ToLogic.Time(Clock.Now.ToUnixTimeSeconds()));
+            if (behind) TimeMoved();
             foreach (var answer in asked)
             {
                 ui.Until(() => answer.IsCompleted, "answer");
@@ -225,7 +231,20 @@ sealed class PipedAlerts : TimelineAlerts, IDisposable
 
     // MARK: what is told
 
-    public void TimeMoved() => Say(new ToLogic.Time(Clock.Now.ToUnixTimeSeconds()));
+    public void TimeMoved() => Say(new ToLogic.Time(
+        Clock.Now.ToUnixTimeSeconds(), (long)(Clock.Monotonic!.Value + before)));
+
+    /// <summary>The page's <c>zone</c>: an IANA name, which there is for whole hours.</summary>
+    public void SetZone(TimeZoneInfo zone)
+    {
+        if (zone.BaseUtcOffset == this.zone.BaseUtcOffset) return;
+        if (zone.BaseUtcOffset.Minutes != 0) throw new NotSupportedException($"no zone's name for {zone.Id}");
+        BeHere();
+        this.zone = zone;
+        model.SystemTimeChanged();
+        ui.Turn();
+        behind = true;
+    }
 
     public void Open(AlertSettings settings)
     {

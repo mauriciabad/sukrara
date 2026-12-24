@@ -489,6 +489,64 @@
    }
   },
   {
+   "name": "numbers nothing can be (a reservoir, a battery, a time left, a temp's length): each as if it weren't sent",
+   "source": "aaps",
+   "devicestatus": [
+    {
+     "app": "AAPS",
+     "date": 1791999940000,
+     "device": "openaps://Google Pixel 8",
+     "uploaderBattery": 74,
+     "isCharging": false,
+     "openaps": {
+      "iob": {
+       "iob": 1.21,
+       "basaliob": 0.18,
+       "activity": 0.011,
+       "time": "2026-10-14T17:45:38.000Z"
+      }
+     },
+     "pump": {
+      "clock": "2026-10-14T17:45:40.000Z",
+      "battery": {},
+      "status": {
+       "status": "Closed Loop",
+       "timestamp": "2026-10-14T17:45:40.000Z"
+      },
+      "extended": {
+       "Version": "4.0.1-9c8787bc00",
+       "ActiveProfile": "Default",
+       "TempBasalRemaining": 1e+300,
+       "BaseBasalRate": 0.9
+      },
+      "reservoir": 1e+300
+     }
+    }
+   ],
+   "treatments": [
+    {
+     "_id": "z1",
+     "created_at": "2026-10-14T17:26:40.000Z",
+     "eventType": "Temp Basal",
+     "absolute": 1.2,
+     "durationInMilliseconds": 1e+300,
+     "duration": 1e+300,
+     "app": "AAPS"
+    }
+   ],
+   "profile": null,
+   "expect": {
+    "uploader": "aaps",
+    "status": {
+     "insulin": null,
+     "delivery": {
+      "kind": "scheduled",
+      "rate": 0.9
+     }
+    }
+   }
+  },
+  {
    "name": "Loop's profile says closed loop (loopSettings.dosingEnabled): automatic since the profile was saved; a Medtronic's reservoir and battery",
    "source": "loop",
    "devicestatus": [

@@ -696,16 +696,18 @@ public sealed class SourceSignInTests
         Assert.Equal("Sign in on Medtronic's page…", w.Row<StatusRow>("busy").Title);
         w.Press("Cancel");
         await w.Rest();
+        // nothing was asked of the service yet, so there is nothing to take back
+        Assert.Equal(2, w.Asked.Count);
         Assert.DoesNotContain(w.Form.Rows, r => r.Id is "busy" or "problem");
         w.SignInPages = new Page(new SignInEnd.Missing());
         w.Press("Sign in to CareLink…");
-        await w.WasAsked(4);
+        await w.WasAsked(3);
         Assert.Contains("it needs Microsoft's WebView2", w.Words);
         w.Press("Get WebView2");
         Assert.Equal([CareLinkModel.WebView2], w.Links);
         w.Answers = _ => SourceRefusal.NoRegion;
         w.Press("Sign in to CareLink…");
-        await w.WasAsked(5);
+        await w.WasAsked(4);
         Assert.Contains("CareLink doesn't serve this region", w.Words);
         Assert.Empty(w.Secrets);
     });

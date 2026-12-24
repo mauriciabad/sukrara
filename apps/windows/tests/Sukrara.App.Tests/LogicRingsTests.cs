@@ -428,10 +428,15 @@ public sealed class LogicRingsTests
         var others = new Rig();
         others.Rings.Ring(rig.Low(1) with { Kind = "very_low", Alarm = true });
         others.Rings.Ring(rig.NoData(2));
+        // and two notes: one of a Mute that has ended since, one of a side that is still quiet
+        foreach (var side in new[] { AlertSide.Low, AlertSide.High })
+            others.Rings.Muted(new(side, rig.Time.Clock.Now.AddMinutes(5).ToUnixTimeSeconds()));
         foreach (var (id, up) in others.Center.Up) rig.Center.Up[id] = up;
-        rig.Rings.Resumed([AlertGroup.NoData]);
+        rig.Rings.Resumed([AlertGroup.NoData], [AlertSide.High]);
         Assert.Null(rig.Up());
         Assert.NotNull(rig.Up(AlertNotificationIDs.NotificationID(AlertGroup.NoData)));
+        Assert.Null(rig.Up(AlertNotificationIDs.MutedNotificationID(AlertSide.Low)));
+        Assert.NotNull(rig.Up(AlertNotificationIDs.MutedNotificationID(AlertSide.High)));
     });
 
     [Fact]
@@ -448,17 +453,43 @@ public sealed class LogicRingsTests
     {
         rig.Rings.Ring(rig.Low(7) with { Alarm = true });
         rig.Center.Up.Remove(Level); // Windows took it away
-        Assert.Equal(new ToLogic.Seen("level", "a"), rig.Rings.Seen("level", "a"));
+        Assert.True(rig.Rings.Seen("level", "a"));
+        Assert.Equal(new ToLogic.Seen("level", "a"), rig.Rings.StillSeen("level"));
         Assert.Empty(rig.Player.Going);
         // a new value that crossed with the answer
         rig.Rings.Ring(rig.Low(null, mgdl: 60));
         Assert.Null(rig.Up());
         rig.Rings.Ring(rig.Low(8));
         Assert.NotNull(rig.Up());
+        Assert.Null(rig.Rings.StillSeen("level"));
         // and one of an alert that has given way says nothing of the one that is up
-        Assert.Null(rig.Rings.Seen("level", "older"));
+        Assert.False(rig.Rings.Seen("level", "older"));
+        Assert.Null(rig.Rings.StillSeen("level"));
         // one Windows kept from before this run is the logic's to know
-        Assert.Equal(new ToLogic.Seen("rate", "last run's"), rig.Rings.Seen("rate", "last run's"));
+        Assert.True(rig.Rings.Seen("rate", "last run's"));
+        Assert.Equal(new ToLogic.Seen("rate", "last run's"), rig.Rings.StillSeen("rate"));
+    });
+
+    /// <summary>A pump's notification of a Sukrara before this one: which alarm it was of, the logic says.</summary>
+    [Fact]
+    public Task DismissedBeforeTheLogicSaidWhatIsUp() => On(rig =>
+    {
+        const string pump = "pump_stopped", sensor = LogicSlot.SensorEnded;
+        var id = AlertNotificationIDs.PumpNotificationID(PumpAlertKind.Stopped);
+        var ring = rig.Low(null) with { Id = "p", Slot = pump, Kind = "delivery_stopped", Side = null };
+        Assert.True(rig.Rings.Seen(pump) && rig.Rings.Seen(sensor));
+        rig.Rings.Ring(ring);
+        rig.Rings.Ring(ring);
+        Assert.Null(rig.Up(id));
+        Assert.Equal(new ToLogic.Seen(pump, "p"), rig.Rings.StillSeen(pump));
+        // over meanwhile: nothing to say, and the next one isn't taken for it
+        Assert.Null(rig.Rings.StillSeen(sensor));
+        rig.Rings.Ring(ring with { Id = "s", Slot = sensor, Kind = "sensor_ended" });
+        Assert.NotNull(rig.Up(AlertNotificationIDs.SensorEndedID));
+        // another alarm than the one dismissed
+        rig.Rings.Ring(ring with { Id = "q" });
+        Assert.NotNull(rig.Up(id));
+        Assert.Null(rig.Rings.StillSeen(pump));
     });
 
     [Fact]
@@ -508,7 +539,7 @@ public sealed class LogicRingsTests
     {
         rig.Rings.Ring(rig.Low(7));
         rig.Rings.Ring(rig.NoData(8));
-        rig.Rings.Resumed([AlertGroup.NoData]);
+        rig.Rings.Resumed([AlertGroup.NoData], []);
         Assert.Null(rig.Up());
         Assert.NotNull(rig.Up(AlertNotificationIDs.NotificationID(AlertGroup.NoData)));
     });

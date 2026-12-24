@@ -113,6 +113,15 @@ public class TreatmentFormModelTests
         Assert.Equal(TreatmentForm.DayChoice.Other, Choice(new Picked.At(today.Adding(-2), 0)));
     }
 
+    /// <summary>A note that is too long is its beginning: not one letter from further on that would still fit.</summary>
+    [Fact]
+    public void ALongNoteIsCutWhereItNoLongerFits()
+    {
+        var beginning = new string('a', Treatment.NoteBytes - 1);
+        Assert.Equal(beginning, Treatment.Truncated(beginning + "\u00e9bc"));
+        Assert.Equal(beginning + "b", Treatment.Truncated(beginning + "bc"));
+    }
+
     [Fact]
     public void SavedEntriesAreAComputers()
     {

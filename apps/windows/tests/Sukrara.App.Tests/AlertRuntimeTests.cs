@@ -81,6 +81,8 @@ interface TimelineAlerts
 
     /// <summary><see cref="Clock"/> has moved on, or back.</summary>
     void TimeMoved();
+    /// <summary>The PC is in another time zone.</summary>
+    void SetZone(TimeZoneInfo zone);
     /// <summary>They end without a goodbye and begin again over what they had saved.</summary>
     void Open(AlertSettings settings);
     void SetMirroring();
@@ -106,12 +108,13 @@ interface TimelineAlerts
 sealed class DirectAlerts : TimelineAlerts
 {
     readonly AlertRig rig;
+    TimeZoneInfo zone = TimeZoneInfo.Utc;
 
     public DirectAlerts(ScenarioSetup setup)
     {
         Clock = new(setup.Start);
         rig = new AlertRig(
-            Clock, setup.Settings, () => TimeZoneInfo.Utc, wearersOwn: setup.Role == ScenarioRole.Wearer);
+            Clock, setup.Settings, () => zone, wearersOwn: setup.Role == ScenarioRole.Wearer);
         rig.Logged += line => Logged?.Invoke(line);
     }
 
@@ -124,6 +127,7 @@ sealed class DirectAlerts : TimelineAlerts
     public IEnumerable<AlertGroup> DismissedGroups => rig.Alerts.DismissedGroups;
 
     public void TimeMoved() { }
+    public void SetZone(TimeZoneInfo zone) => this.zone = zone;
     public void Open(AlertSettings settings) => rig.Open(settings);
     public void SetMirroring() => rig.Alerts.SetMirroring(true);
     public void SetPumpFollowing() => rig.Alerts.SetPumpFollowing(true);
@@ -150,6 +154,7 @@ sealed class RuntimeDevice : ScenarioDevice
     readonly ScenarioReport report;
     readonly TimelineClock clock;
     AlertSettings settings;
+    TimeZoneInfo zone = TimeZoneInfo.Utc;
     TimelineAlerts Alerts { get; }
     readonly DateTimeOffset start;
 
@@ -262,7 +267,7 @@ sealed class RuntimeDevice : ScenarioDevice
         var firing = r.Content.UserInfo[Notifier.FiringKey];
         var known = open.TryGetValue(group, out var was) && was.Firing == firing;
         open[group] = (firing, kind);
-        var rule = settings.At(clock.Now, TimeZoneInfo.Utc);
+        var rule = settings.At(clock.Now, zone);
         if (sounds)
         {
             var alarm = r.Content.Level == InterruptionLevel.Alarm;
@@ -315,6 +320,12 @@ sealed class RuntimeDevice : ScenarioDevice
         if (now < clock.Now && newest is { } r) newest = r with { T = r.T - (clock.Now - now) };
         (clock.Now, clock.Monotonic) = (now, monotonic);
         Alerts.TimeMoved();
+    }
+
+    public void Zone(TimeZoneInfo zone)
+    {
+        this.zone = zone;
+        Alerts.SetZone(zone);
     }
 
     public void Reads(Reading reading)

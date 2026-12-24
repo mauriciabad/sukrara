@@ -606,15 +606,17 @@ public sealed partial class AlertEngine
         return Math.Min(2, Times(tk).Count(x => x >= from && x <= t));
     }
 
-    /// <summary>Minutes until back below the high threshold, if the readings' clear fall (<c>TrendRate.Clear</c>, never
-    /// the sensor's lagging rate) gets there within the falling rule's window: <c>newest + slope × min &lt; high</c>
-    /// (SPEC §2 <c>muteFallingHigh</c>).</summary>
-    int? FallingBackMinutes(AlertKind k, DateTimeOffset t)
+    int? FallingBackMinutes(AlertKind k, DateTimeOffset t) => FallingBackMinutes(k, Recent, inForce, t);
+
+    /// <summary>Minutes until back below the high threshold, if the clear fall of the readings <paramref name="recent"/>,
+    /// oldest first (<c>TrendRate.Clear</c>, never the sensor's lagging rate), gets there within the falling rule's window:
+    /// <c>newest + slope × min &lt; high</c> (SPEC §2 <c>muteFallingHigh</c>).</summary>
+    public static int? FallingBackMinutes(
+        AlertKind k, IReadOnlyList<GlucoseSample> recent, AlertSettings s, DateTimeOffset t)
     {
-        var s = inForce;
         if (!s.MuteFallingHigh.On || k is not (AlertKind.High or AlertKind.VeryHigh)
-            || TrendRate.Clear(Recent, t, up: false) is not { } v) return null;
-        var now = Recent[^1].Mgdl;
+            || TrendRate.Clear(recent, t, up: false) is not { } v) return null;
+        var now = recent[^1].Mgdl;
         var high = s[AlertKind.High].Threshold;
         return now + v * s.MuteFallingHigh.Min < high ? Math.Max(1, (int)Math.Ceiling((now - high) / -v)) : null;
     }

@@ -13,7 +13,9 @@ abstract partial record ToLogic
 {
     /// <summary>What time it is now. Nothing is looked at for it: that is <see cref="Clock"/>'s, so that what comes at the
     /// same moment comes first.</summary>
-    public sealed record Time(long T) : Ask;
+    /// <param name="Elapsed">The clock that never jumps (s): a clock that was set is told from time that passed by it alone. It
+    /// counts the time asleep, and on through <see cref="Again"/> and a process that ended.</param>
+    public sealed record Time(long T, long Elapsed) : Ask;
 
     /// <summary>One of these. <paramref name="Device"/> begins a timeline: rules with nothing saved, on that device.
     ///</summary>

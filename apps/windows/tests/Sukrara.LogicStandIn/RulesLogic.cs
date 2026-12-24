@@ -18,18 +18,14 @@ namespace Sukrara.LogicStandIn;
 /// was. Without it only <c>again</c> does, over the same bytes in memory: thousands of instants take seconds.</remarks>
 sealed class RulesLogic
 {
-    /// <summary>A clock that is told the time. Set back, no time passes.</summary>
+    /// <summary>A clock that is told the time, and how much has really passed.</summary>
     sealed class ToldClock : TimeSource
     {
-        public DateTimeOffset Now { get; private set; }
-        public double? Monotonic { get; private set; }
+        public DateTimeOffset Now { get; private set; } = DateTimeOffset.UnixEpoch;
+        public double? Monotonic { get; private set; } = 0;
         public double? Asleep { get; set; } = 0;
 
-        public void Tell(DateTimeOffset now)
-        {
-            Monotonic = Monotonic is { } m ? m + Math.Max(0, (now - Now).TotalSeconds) : now.ToUnixTimeSeconds();
-            Now = now;
-        }
+        public void Tell(long t, long elapsed) => (Now, Monotonic) = (At(t), elapsed);
     }
 
     sealed class NoTimer : WakeScheduling
@@ -47,7 +43,7 @@ sealed class RulesLogic
     }
 
     /// <summary>What the logic's other files would hold: the time, and the last it was given of each thing.</summary>
-    sealed record World(long T, ToLogic.Given Given);
+    sealed record World(long T, long Elapsed, ToLogic.Given Given);
 
     readonly Pipe pipe;
     readonly bool onDisk;
@@ -58,6 +54,8 @@ sealed class RulesLogic
     AlertController alerts = null!;
     string folder = "";
     AlertSettings settings = new();
+    /// <summary>Where the PC is.</summary>
+    TimeZoneInfo zone = TimeZoneInfo.Utc;
     ToLogic.Given given = new(Device: "computer");
     FromLogic.Alerts? said;
 
@@ -66,7 +64,7 @@ sealed class RulesLogic
         (this.pipe, this.onDisk) = (pipe, onDisk);
         store = new Store(null, _ => { });
         plan = new PlanCenter(pipe);
-        notifier = new PipeNotifier(pipe, clock, () => alerts?.Settings ?? settings);
+        notifier = new PipeNotifier(pipe, clock, () => alerts?.Settings ?? settings, () => zone);
     }
 
     public int Run()
@@ -95,6 +93,7 @@ sealed class RulesLogic
     void Start(ToLogic.Start start)
     {
         folder = start.Data;
+        zone = TimeZoneInfo.FindSystemTimeZoneById(start.Where);
         Take(start.Settings);
         pipe.Say(new FromLogic.Hello(LogicJson.Version, "stand-in, --test"));
         if (onDisk && File.Exists(WorldFile))
@@ -102,15 +101,11 @@ sealed class RulesLogic
             // the process that was ended goes on in the timeline it was in
             var world = JsonSerializer.Deserialize<World>(File.ReadAllBytes(WorldFile), LogicJson.Options)!;
             given = world.Given;
-            clock.Tell(At(world.T));
+            clock.Tell(world.T, world.Elapsed);
             store = Stored(File.Exists(AlertsFile) ? File.ReadAllBytes(AlertsFile) : null);
             Again();
         }
-        else
-        {
-            clock.Tell(DateTimeOffset.UnixEpoch);
-            Open();
-        }
+        else Open();
         foreach (var state in MadeUp.States(0, settings))
             if (state is not FromLogic.Alerts) pipe.Say(state);
         SayAlerts();
@@ -131,7 +126,7 @@ sealed class RulesLogic
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(
             WorldFile, JsonSerializer.SerializeToUtf8Bytes(
-                new World(clock.Now.ToUnixTimeSeconds(), given), LogicJson.Options));
+                new World(clock.Now.ToUnixTimeSeconds(), (long)clock.Monotonic!.Value, given), LogicJson.Options));
     }
 
     void Take(ValueMap<string, JsonElement> told)
@@ -145,7 +140,7 @@ sealed class RulesLogic
     {
         alerts = new AlertController(
             settings, clock, store, notifier, new NoTimer(), new LastWord(plan, clock, later: (_, body) => body()),
-            () => TimeZoneInfo.Utc, wearersOwn: given.Device == "phone");
+            () => zone, wearersOwn: given.Device == "phone");
         if (given.Device == "mirror") alerts.SetMirroring(true);
         if (given.Device != "phone") alerts.SetPumpFollowing(true);
         if (given.PumpSet is { } set) alerts.SetPumpSet(Of(set));
@@ -167,13 +162,13 @@ sealed class RulesLogic
     {
         switch (ask)
         {
-            case ToLogic.Time { T: var t }:
+            case ToLogic.Time { T: var t, Elapsed: var elapsed }:
                 // what rang at another moment must have been answered by now
                 if (At(t) != clock.Now && notifier.Unanswered) return "not_rang";
                 // the clock was set back: what was read is as old as it was
-                var back = Math.Max(0, clock.Now.ToUnixTimeSeconds() - t);
+                var back = Math.Max(0, elapsed - (long)clock.Monotonic!.Value - (t - clock.Now.ToUnixTimeSeconds()));
                 if (given.Reading is { } r) given = given with { Reading = r with { T = r.T - back } };
-                clock.Tell(At(t));
+                clock.Tell(t, elapsed);
                 Keep();
                 pipe.Say(new FromLogic.Beat(null, t));
                 break;
@@ -183,6 +178,8 @@ sealed class RulesLogic
                 break;
             case ToLogic.Again: Again(); break;
             case ToLogic.Clock: alerts.Tick(); break;
+            // the window's `clock` follows it
+            case ToLogic.Zone { Id: var id }: zone = TimeZoneInfo.FindSystemTimeZoneById(id); break;
             case ToLogic.Set { Settings: var told }:
                 Take(told);
                 alerts.SetSettings(settings);
