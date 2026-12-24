@@ -78,6 +78,8 @@ internal class FollowerPhone(
     settings: AlertSettings,
     private val t0: Long,
     private val life: Life,
+    /** The wearer's alert is heard before this phone's own alarm of that second, as when Android is late with it. */
+    private val alarmLate: Boolean = false,
 ) : FollowerWitness {
     enum class Life {
         /** The process never ends. */
@@ -281,6 +283,7 @@ internal class FollowerPhone(
 
     /** The time goes on until [t]: the alarm rings on its time, and what the hub looks at by itself runs. [at]: also what is due at [t]. */
     fun until(t: Long, at: Boolean = false) {
+        hearAlerts()
         var again = 0
         while (true) {
             val due = alarmAt?.takeIf { if (at) it <= t else it < t }
@@ -329,8 +332,32 @@ internal class FollowerPhone(
         die()
     }
 
+    /** The wearer's alerts of a second, which come after its reading: the driver gives them before it. */
+    private val alerts = mutableListOf<Pair<Long, AlertInput.Remote>>()
+
+    private fun hearAlerts() {
+        val now = alerts.toList()
+        alerts.clear()
+        for ((t, alert) in now) {
+            if (!alarmLate) until(t, at = true)
+            takes(alert, t)
+        }
+    }
+
     override fun gets(input: AlertInput, t: Long) {
         if (input is AlertInput.Tick || input is AlertInput.Sensor || input is AlertInput.Source) return
+        if (input is AlertInput.Remote) {
+            alerts += t to input
+            return
+        }
+        // a reading and the alert it set off are one moment, in this order
+        val heard = if (input is AlertInput.Reading) alerts.filter { it.first == t } else emptyList()
+        alerts -= heard.toSet()
+        takes(input, t)
+        alerts += heard
+    }
+
+    private fun takes(input: AlertInput, t: Long) {
         input(t) {
             val alerts = process.runtime
             if (life == Life.PUSHES) return@input process.does { push(input) }

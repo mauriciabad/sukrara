@@ -37,10 +37,10 @@ class FollowerTimelinesTest {
         }
     }
 
-    private fun told(sc: AlertScenarios.Scenario, mirror: Boolean, life: Life): Told {
+    private fun told(sc: AlertScenarios.Scenario, mirror: Boolean, life: Life, alarmLate: Boolean = false): Told {
         lateinit var told: Told
         val all = sc.copy(mirror = true, own = !mirror, ended = true, shows = true, wrist = false)
-        AlertScenarios.run(all, { s, t0 -> Told(FollowerPhone(mirror, s, t0, life), t0).also { told = it } })
+        AlertScenarios.run(all, { s, t0 -> Told(FollowerPhone(mirror, s, t0, life, alarmLate), t0).also { told = it } })
         return told
     }
 
@@ -78,7 +78,7 @@ class FollowerTimelinesTest {
             AlertScenarios.run(sc.copy(mirror = true, own = true, ended = true, shows = true), { s, t0 ->
                 Told(FollowerPhone(false, s, t0, life).also { it.trace = lines }, t0)
             })
-            println("FOLLOWER TRACE $title $life: " + lines.take(60).joinToString(" | "))
+            println("FOLLOWER TRACE $title $life: " + lines.takeLast(40).joinToString(" | "))
         }
     }
 
@@ -115,6 +115,17 @@ class FollowerTimelinesTest {
                 }
             }
         assertEquals(AT_FAULT, wrong.toSet())
+    }
+
+    /**
+     * At fault on Android today: the wearer's alert that comes in the second this phone's own No data is due, before its alarm is
+     * through, takes the alarm away, and No data never rings (AlertMachine.handle, `Remote`). When this fails, it is cured.
+     */
+    @Test fun theWearersNoDataFirst() {
+        val sc = AlertScenarios.load().first { it.title.startsWith("No data after 20 min without a reading, every 60") }
+        val wrong = Life.entries.filter { told(sc, mirror = true, it, alarmLate = true).differs(rings = true).isNotEmpty() }
+        println("FOLLOWER the wearer's No data first: wrong in $wrong")
+        assertEquals(listOf(Life.STAYS, Life.ALARM_ONLY), wrong)
     }
 
     private companion object {

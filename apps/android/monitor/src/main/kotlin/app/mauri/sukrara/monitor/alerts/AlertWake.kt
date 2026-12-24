@@ -460,7 +460,8 @@ private class Look(
         part = Part.NOW
         arrive()
         for (e in events) take(e)
-        if (events.isEmpty() || alarmAt.let { it != null && it <= wall }) runtime.tick()
+        // always: the wearer's alert or an answer looks at no rule, and puts the alarm of what is due this very second out of the way
+        runtime.tick()
         phase()
         val state = state()
         val standing = screen.standing()

@@ -68,6 +68,8 @@ class AlertWakeChaosTest {
         val tied: Int,
         val looks: Int,
         val crashes: Int,
+        /** What came around the first ring that differs. */
+        val around: String,
     )
 
     private fun run(
@@ -100,16 +102,24 @@ class AlertWakeChaosTest {
                     }
                     val tied = b.filter { x -> awake.rang.any { place(it) == place(x) && x.s - it.s in -2..2 } }
                     b -= tied.toSet()
-                    seed to Count(awake.rang.size, a, b, tied.size, asleep.count, asleep.crashes)
+                    seed to Count(awake.rang.size, a, b, tied.size, asleep.count, asleep.crashes, around(sc, (a + b).minOfOrNull { it.s }, awake.rang, asleep.rang()))
                 }.toList()
         println(
             "WAKE $name: $DAYS days, ${all.sumOf { it.second.looks }} looks, ${all.sumOf { it.second.crashes }} crashes, " +
                 "${all.sumOf { it.second.rings }} rings, ${all.sumOf { it.second.lost.size }} lost, ${all.sumOf { it.second.more.size }} more, ${all.sumOf { it.second.tied }} tied",
         )
         all.filter { it.second.lost.isNotEmpty() || it.second.more.isNotEmpty() }.take(12).forEach { (seed, c) ->
-            println("WAKE $name day $seed | lost ${c.lost.take(3)} more ${c.more.take(3)}")
+            println("WAKE $name day $seed | lost ${c.lost.take(2)} more ${c.more.take(2)} | ${c.around}")
         }
         return all
+    }
+
+    private fun around(sc: AlertScenarios.Scenario, s: Long?, a: List<Rang>, b: List<Rang>): String {
+        val near = (s ?: return "").let { it - 3000..it + 400 }
+
+        fun of(l: List<Rang>) = l.filter { it.s in near }.joinToString { "${it.s / 60.0} ${it.what.substringBefore(" glucose")}" }
+        val came = sc.lines.filter { it.at in near || it.minute == 0 }.joinToString { "${it.minute} ${it.events}" }
+        return "${sc.settings} $came | awake ${of(a)} | asleep ${of(b)}"
     }
 
     private fun place(r: Rang) = AlertKind.entries.firstOrNull { r.what.startsWith(Headlines.english(it, 0)) }?.group
