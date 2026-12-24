@@ -22,7 +22,8 @@ jobs:
           cache: windows-logic
       - name: Compile and run Android's tests over the desktop build
         working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue test 2>&1 | grep -vE '^w: ' | tail -150
+        run: |
+          ./gradlew --no-daemon --continue test 2>&1 | grep -vE '^w:' | tail -150
       - name: What passed
         if: always()
         run: python3 .github/probe/summary.py apps/windows/logic/build/test-results
@@ -37,4 +38,5 @@ jobs:
           cache: test
       - name: The Android app as next runs it
         working-directory: apps/android
-        run: ./gradlew --no-daemon --continue check -x lint 2>&1 | tail -80
+        run: |
+          ./gradlew --no-daemon --continue check -x lint 2>&1 | tail -80
