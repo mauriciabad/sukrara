@@ -108,7 +108,9 @@ window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
 - **Every ring with a sound is a question** (`q`), answered within 3 s, every time: the same `id` rings again when nobody heard it.
   `rang` overtakes everything: it never waits behind an answer, and the logic takes it at once, for a `mute` may wait for the ring.
   `heard` = `sukrara` (its own sound), `windows` (Windows' instead), or `nobody`
-  with `why` (`notifications_off`, `no_device`, `muted`, `error`). No answer counts as `nobody`. What the rules do then is theirs.
+  with `why` (`notifications_off`, `no_device`, `muted`, `error`). No answer counts as `nobody`. What the rules do then is theirs:
+  they try again every minute for up to 15, until it is heard or a person has `opened` Sukrara. `high_check` is answered like the
+  others, but the logic doesn't wait for it or try it again.
 - `{"m":"clear","slot":"level"}`: it is over; the sound stops, the notification goes.
 - `{"m":"muted","side":"low","until":…}` / `{"m":"muted","side":"low","until":null}`: the note that says so, and its end. While a wearer's
   alerts are mirrored, only the mirror's own mute ends it (#385).
@@ -139,6 +141,7 @@ Every one has `q` and is answered.
 | `pumpIs` | `asked`, `same`: the answer to *Is this Ana's pump?* |
 | `stored` | `since` → `ok` with `list`: every stored reading, for the export |
 | `set` | `settings` {schema id: value}: changed ones. No answer needed: it can't fail |
+| `opened` | **A person** opened the panel or the window (a click, a key), never when Windows or Sukrara brings it to the front. It only ends the tries of a ring nobody heard, so it doesn't ring for what they are looking at. It answers no alert and quiets nothing: the next repeat rings as set |
 | `sleeps` | Answered when saved, 1 s at most. Rings nothing until `awake` |
 | `awake` | `online`: ask the sources, then look (SPEC §1). How long it slept the logic measures by itself, since a timer that was due may run before this comes; `slept` only in `--test` |
 | `clock` | Nothing: the clock was set, look again |
@@ -177,7 +180,7 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 - **The same, renamed or widened**: `state` → `glucose`, `why`, `alerts`…; `plan`; `ring`, `clear`, `muted`, `rang` (now by `id`, with
   how it was heard); `mute`… by `side`, not by `kind`; `awake` with how long; `set`; `invite`, `join`, `leave`, `signIn`.
 - **New**: `start` over the pipe (the probe: arguments); `q`; `ran` in `beat`; `sleeps`, `clock`, `zone`; `seen` with the ring's `id`;
-  `why`; `readings` for chart and report; `log` and deliveries; `sources`; `flow`; `pumpIs`; `stored`; `report`; `damaged`. No `opened`: every state is there already, and opening the panel answers no alert.
+  `why`; `readings` for chart and report; `log` and deliveries; `sources`; `flow`; `pumpIs`; `stored`; `report`; `damaged`; `opened`, which reads nothing again: every state is there already.
 - **Not in version 1**: `draw` / `frame` (condition 3: they come as version 2 if the card moves), `ping`, `gc` (tests only).
 
 ## Open
@@ -197,6 +200,8 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 - **Juggluco on this network**: not on Windows in version 1. When it comes, it is written in Kotlin, once.
 - **The rule *Windows is the Mac's twin*** (CLAUDE.md) becomes: Windows' logic is Android's Kotlin, what the C# keeps is its windows, and
   the check `twins` guards only what is still ported. It changes in one step with the iPhone's shared files.
+- **"Your glucose" on a PC runs with a PC's rules**, not as the wearer's phone: carbs never quiet a very low there, as on the Mac. In
+  `--test` the driver says which device a timeline is about.
 - **The rules for a computer that sleeps** go into Android's alert module, off for a phone that reads its own sensor; the ten timelines
   stay proposals until the owner has said yes to them.
 
