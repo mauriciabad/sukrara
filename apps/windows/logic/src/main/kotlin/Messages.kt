@@ -121,9 +121,12 @@ data class Zone(override val q: Int, val id: String) : Question
 @Serializable @SerialName("network")
 data class Network(override val q: Int, val online: Boolean, val again: Boolean) : Question
 
-/** `--test`: it is [t] now; [elapsed] (s): the clock that never jumps, when this one was set. The rules look. */
+/**
+ * `--test`: it is [t] now; [elapsed] (s): the clock that never jumps, when this one was set. The rules look, as at their timer; not with
+ * [look] false, when something else happens at this very moment and comes next, nor between `sleeps` and `awake`.
+ */
 @Serializable @SerialName("time")
-data class Time(override val q: Int, val t: Long, @EncodeDefault(NEVER) val elapsed: Long? = null) : Question
+data class Time(override val q: Int, val t: Long, @EncodeDefault(NEVER) val elapsed: Long? = null, @EncodeDefault(NEVER) val look: Boolean? = null) : Question
 
 /** `--test`: the process ended and started again over what it had saved. */
 @Serializable @SerialName("again")

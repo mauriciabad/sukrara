@@ -25,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * The shared timelines over the real process (`--test`), as the windows' process drives it: its messages in, its rings and clears out,
@@ -33,9 +34,9 @@ import java.io.File
  */
 class ProcessTimelinesTest {
     @get:Rule val folder = TemporaryFolder()
-    private var running: Child? = null
+    private val running = ConcurrentLinkedQueue<Child>()
 
-    @After fun end() = running?.kill() ?: Unit
+    @After fun end() = running.forEach { it.kill() }
 
     private class Child(dir: File) {
         private val process =
@@ -91,11 +92,11 @@ class ProcessTimelinesTest {
         /** The rules start anew from the disk after each input. */
         private val dies: Boolean,
     ) : ScenarioDevice {
-        private val child = Child(folder.newFolder()).also { running = it }
+        val child = Child(folder.newFolder()).also { running += it }
         private val up = HashMap<String, Ring>()
 
         init {
-            child.ask { Time(it, t0, t0) }
+            child.ask { Time(it, t0, t0, look = false) }
             child.ask { set(it, settings) }
             child.ask { Given(it, device = if (asks) "computer" else "phone") }
         }
@@ -108,15 +109,20 @@ class ProcessTimelinesTest {
         private fun ended(slot: String?): List<AlertEffect> =
             slot?.let(up::remove)?.let { listOf(AlertEffect.Clear(AlertKind.fromWire(it.kind)!!, it.id)) }.orEmpty()
 
-        private fun effects(got: List<ToWindow>): List<AlertEffect> =
-            got.flatMap { m ->
+        /** [anew]: also what shows again as it was. Else a new value in an alert that is up is no news to the driver. */
+        private fun effects(
+            got: List<ToWindow>,
+            anew: Boolean = false,
+        ): List<AlertEffect> =
+            got.sortedBy { it !is Did }.flatMap { m ->
                 when (m) {
                     is Ring -> {
+                        val same = up[m.slot]?.id == m.id
                         // one alert in another's place: the rules ended that one first, and said so
                         up[m.slot] = m
                         val r = m.reading?.let { AlertReading(it.t, it.mgdl, it.rate) }
                         val f = Firing(AlertKind.fromWire(m.kind)!!, m.id, m.n, r, m.threshold ?: 0.0, m.at, m.treated, m.escalated)
-                        listOf(if (m.sound) AlertEffect.Fire(f) else AlertEffect.Show(f))
+                        listOfNotNull(if (m.sound) AlertEffect.Fire(f) else AlertEffect.Show(f).takeIf { anew || !same })
                     }
 
                     is Clear -> {
@@ -144,8 +150,10 @@ class ProcessTimelinesTest {
             t: Long,
             elapsed: Long,
         ): List<AlertEffect> {
-            val got = child.ask { Time(it, t, elapsed) }.toMutableList()
-            if (input !is AlertInput.Tick) got += child.ask { q -> question(q, input) }
+            if (input is AlertInput.Slept) child.ask { Sleeps(it) }
+            val tick = input is AlertInput.Tick
+            val got = child.ask { Time(it, t, elapsed, look = if (tick) null else false) }.toMutableList()
+            if (!tick) got += child.ask { q -> question(q, input) }
             val did = effects(got)
             return if (dies) did + again().filterNot { it is AlertEffect.Show } else did
         }
@@ -170,7 +178,7 @@ class ProcessTimelinesTest {
                 else -> error("not in the interface: $i")
             }
 
-        private fun again() = effects(child.ask { Again(it) })
+        private fun again() = effects(child.ask { Again(it) }, anew = true)
 
         override fun restart(
             settings: AlertSettings,
@@ -179,7 +187,7 @@ class ProcessTimelinesTest {
             t: Long,
             elapsed: Long,
         ): List<AlertEffect> =
-            effects(child.ask { Time(it, t, elapsed) }) +
+            effects(child.ask { Time(it, t, elapsed, look = false) }) +
                 again().map { if (it is AlertEffect.Show) AlertEffect.Fire(it.firing, silent = true) else it }
     }
 
@@ -188,7 +196,13 @@ class ProcessTimelinesTest {
         dies: Boolean,
     ) = assertEquals(
         emptyMap<String, List<String>>(),
-        all.associate { sc -> sc.title to AlertScenarios.run(sc) { s, t -> Device(s, t, sc.asks, dies) }.also { running?.kill() } }
+        all
+            .parallelStream()
+            .map { sc ->
+                lateinit var device: Device
+                sc.title to AlertScenarios.run(sc) { s, t -> Device(s, t, sc.asks, dies).also { device = it } }.also { device.child.kill() }
+            }.toList()
+            .toMap()
             .filterValues { it.isNotEmpty() },
     )
 

@@ -33,6 +33,9 @@ class TestWorld(
 ) {
     private var device = "computer"
     private var began = 0L
+
+    /** Between `sleeps` and `awake`: no timer runs. */
+    private var asleep = false
     private val treatments = MutableStateFlow<List<Treatment>>(emptyList())
     private val events = mutableListOf<JsonElement>()
 
@@ -52,10 +55,11 @@ class TestWorld(
                     time.elapsed = m.elapsed ?: (time.elapsed + maxOf(0, m.t - time.t))
                     time.t = m.t
                     if (began == 0L) began = m.t
-                    listOf(AlertInput.Tick).filter { logic.loop.at?.let { at -> at <= m.t } == true }
+                    listOf(AlertInput.Tick).filter { m.look != false && !asleep }
                 }
 
                 is Awake -> {
+                    asleep = false
                     time.told = m.slept ?: 0
                     listOf(AlertInput.Tick)
                 }
@@ -85,6 +89,7 @@ class TestWorld(
                 }
 
                 is Sleeps -> {
+                    asleep = true
                     emptyList()
                 }
 
