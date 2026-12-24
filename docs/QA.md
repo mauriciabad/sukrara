@@ -151,7 +151,7 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       closes it and the next one works; a double tap on *Save* still shows it, one entry in the log; *Undo* → *Undone*,
       that entry gone; turned while it shows → the message again, never the form; the same from the notification over
       another app and on the lock screen. Home and *Treatments* (add, edit, delete): the page says it, the graph scrolls
-      and the buttons work meanwhile, the + stands above it, a swipe or × takes it away. TalkBack reads it once on both.
+      and the buttons work meanwhile, it stands above the +, a swipe or × takes it away. TalkBack reads it once on both.
       *Remove animations*: it is there at once.
 - [ ] No other app's notifications in the screenshots.
 

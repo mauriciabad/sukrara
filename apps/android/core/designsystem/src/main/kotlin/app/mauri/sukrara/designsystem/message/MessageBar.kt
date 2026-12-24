@@ -54,12 +54,15 @@ fun MessageBar(
     onAction: () -> Unit = {},
     onClose: (() -> Unit)? = null,
     onSwipe: () -> Unit = { onClose?.invoke() },
+    /** False while it must stay to say how something went. */
+    swipes: Boolean = true,
 ) {
     val reduced = LocalReducedMotion.current
     SwipeToDismissBox(
         state = rememberSwipeToDismissBoxState(),
         modifier = modifier,
         backgroundContent = {},
+        gesturesEnabled = swipes,
         onDismiss = { onSwipe() },
     ) {
         Snackbar(

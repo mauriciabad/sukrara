@@ -57,6 +57,8 @@ internal fun SavedMessage(
     onUndo: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** *Undo* is being stored: nothing takes the message away before it says how that went. */
+    undoing: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val reduced = LocalReducedMotion.current
@@ -94,6 +96,7 @@ internal fun SavedMessage(
                     onUndo()
                 },
                 onClose = onClose,
+                swipes = !undoing,
                 modifier =
                     Modifier
                         .testTag("treatment-saved")

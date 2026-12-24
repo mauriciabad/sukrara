@@ -5,6 +5,8 @@ package app.mauri.sukrara.feature.treatments
 
 import android.content.Intent
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SourceSpec
@@ -160,7 +163,7 @@ class SavedMessageTest {
     /** The second tap of a double tap on *Save* lands as the message appears: it must still be seen. */
     @Test fun aDoubleTapOnSaveLeavesItAndSavesOnce() {
         var closed = 0
-        ActivityScenario.launch(androidx.activity.ComponentActivity::class.java).use { s ->
+        ActivityScenario.launch(ComponentActivity::class.java).use { s ->
             compose.mainClock.autoAdvance = false
             s.onActivity { it.setSaved(onClose = { closed++ }) }
             compose.mainClock.advanceTimeByFrame()
@@ -182,6 +185,41 @@ class SavedMessageTest {
             compose.onNodeWithText("Saved: 15g carbs").assertExists()
             compose.onNodeWithText("Undo").performClick()
             pass(500)
+            assertEquals(listOf(2.0), log())
+        }
+
+    /** The same in the 180 ms the dialog takes to leave, before the message is there. */
+    @Test fun turnedRightAfterSaveItSaysItToo() =
+        ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Widget)).use { s ->
+            compose.waitForIdle()
+            compose.onNodeWithTag("treatment-carbs").performTextInput("15")
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithTag("treatment-save").performScrollTo().performClick()
+            s.recreate()
+            pass(500)
+            compose.onNodeWithTag("treatment-save").assertDoesNotExist()
+            compose.onNodeWithText("Saved: 15g carbs").assertExists()
+            assertEquals(listOf(2.0, 15.0), log())
+        }
+
+    /** The notification tapped while it shows: a new dialog, not nothing. */
+    @Test fun openedAgainWhileItShows() =
+        saved { _, a ->
+            val again = QuickTreatmentIntents.open(app, QuickSource.Notification)
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(a, again)
+            assertTrue(a.isFinishing)
+            val opened = Shadows.shadowOf(a).nextStartedActivity
+            assertEquals(QuickTreatmentActivity::class.java.name, opened.component?.className)
+        }
+
+    /** A full phone: *Undo* cancels the dose kept as *Treatment not saved* too, so it isn't offered again. */
+    @Test fun undoOfASaveThePhoneRefusedCancelsIt() =
+        runBlocking {
+            app.full = true
+            val saved = app.treatments.save(listOf(NewEntry(TreatmentKind.Carbs, 15.0)), null)!!
+            assertNotNull("offered again until then", app.treatments.draft())
+            assertTrue(saved.undo())
+            assertNull(app.treatments.draft())
             assertEquals(listOf(2.0), log())
         }
 
@@ -209,54 +247,55 @@ class SavedMessageTest {
         }
     }
 
+    /** What the app's page is told to say now. */
+    private fun said(): AppMessage = checkNotNull(app.messages.current.value)
+
     private val inApp: Intent.() -> Unit = { putExtra(NavTargets.EXTRA_FROM_APP, true) }
 
     @Test fun insideTheAppThePageSaysItAndThisWindowIsGone() =
         saved(inApp) { _, a ->
             compose.onNodeWithTag("treatment-saved").assertDoesNotExist()
             assertTrue(a.isFinishing)
-            val m: AppMessage = app.messages.current.value!!
+            val m = said()
             assertEquals("Saved: 15g carbs", m.text)
-            m.undo!!()
+            m.undo?.invoke()
             assertEquals("exactly that entry", listOf(2.0), log())
-            assertEquals("Undone", app.messages.current.value!!.text)
-            assertNull(app.messages.current.value!!.undo)
+            val after = said()
+            assertEquals("Undone", after.text)
+            assertNull(after.undo)
         }
 
     /** The phone refuses the *Undo*: it says so, with *Undo* again, and the entry is still there. */
     @Test fun insideTheAppAnUndoThatFailedCanBeTriedAgain() =
         saved(inApp) { _, _ ->
             app.full = true
-            app.messages.current.value!!.undo!!()
-            val failed = app.messages.current.value!!
-            assertEquals("Not undone. Try again.", failed.text)
+            said().undo?.invoke()
+            val failed = said()
+            assertEquals("it may be read later: it names the entry", "Not undone. Try again.\nSaved: 15g carbs", failed.text)
             assertFalse("no check on something that failed", failed.done)
             assertEquals(listOf(2.0, 15.0), log())
             app.full = false
             assertNotNull(failed.undo)
-            failed.undo!!()
+            failed.undo?.invoke()
             assertEquals(listOf(2.0), log())
         }
 
     /** The message over another app, for a look: build/outputs/roborazzi. */
     @Test fun overAnotherApp() =
-        ActivityScenario.launch(androidx.activity.ComponentActivity::class.java).use { s ->
+        ActivityScenario.launch(ComponentActivity::class.java).use { s ->
             s.onActivity { it.setSaved(text = "Saved: 4.5u rapid insulin · 30g carbs") }
             compose.waitForIdle()
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/treatment-saved-outside.png")
         }
 
-    private fun androidx.activity.ComponentActivity.setSaved(
+    private fun ComponentActivity.setSaved(
         text: String = "Saved: 15g carbs",
         onClose: () -> Unit = {},
-    ) = setContentOf {
+    ) = setContent {
         SukraraTheme(dark = false, dynamic = false) {
             Box(Modifier.fillMaxSize().background(Color(0xFFDDE3EA))) {
                 SavedMessage(Confirmation(text, Saved { true }), onUndo = {}, onClose = onClose)
             }
         }
     }
-
-    private fun androidx.activity.ComponentActivity.setContentOf(content: @androidx.compose.runtime.Composable () -> Unit) =
-        setContentView(androidx.compose.ui.platform.ComposeView(this).apply { setContent(content) })
 }

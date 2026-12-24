@@ -110,13 +110,16 @@ fun SwipeToDelete(
 /**
  * The *Undo* snackbar after a delete (or any change *Undo* takes back) on [this]: [message] names what changed
  * ("Deleted: 4.5u rapid insulin"), *Undo* and a close button. It stays 10 s (M3's long snackbar: an action needs time
- * to be read and reached), longer with TalkBack or Android's *Time to take action* (SnackbarHost raises it). True =
- * *Undo* was tapped.
+ * to be read and reached), longer with TalkBack or Android's *Time to take action* (SnackbarHost raises it). It takes
+ * the place of whatever shows at once: the *Undo* on screen is always the last thing done's. True = *Undo* was tapped.
  */
 suspend fun SnackbarHostState.showUndo(
     message: String,
     undo: String,
-): Boolean = showSnackbar(message, undo, withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
+): Boolean {
+    currentSnackbarData?.dismiss()
+    return showSnackbar(message, undo, withDismissAction = true, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
+}
 
 /** How long an *Undo* stays: M3's long snackbar, what [showUndo] shows ([undoMillis] raises it). */
 const val UNDO_MS = 10_000L

@@ -225,6 +225,30 @@ class TreatmentRowTest {
         assertEquals(2, undone)
     }
 
+    /** *Undo* on screen is the last thing done's: never the save's from before while the delete waits its turn. */
+    @Test fun `a delete takes the place of what was just saved`() {
+        val messages = AppMessages()
+        var shown by mutableStateOf(state())
+        val undone = mutableListOf<String>()
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                HomeContent(shown, HomeCallbacks(onUndo = { undone += "delete" }), messages = messages)
+            }
+        }
+        messages.post(AppMessage("Saved: 15g carbs", undo = { undone += "save" }))
+        compose.waitForIdle()
+        shown = state(undo = rapid)
+        compose.waitForIdle()
+        compose.onNodeWithText("Saved: 15g carbs").assertDoesNotExist()
+        compose.onNodeWithText("Deleted: 4.5u rapid insulin").assertExists()
+        // *Undone* of the save arrives now: the delete's *Undo* stays
+        messages.post(AppMessage("Undone"))
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.home_undo)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("delete"), undone)
+    }
+
     @Test fun `the undo snackbar stays 10 s, not 4`() {
         compose.mainClock.autoAdvance = false
         compose.setContent {

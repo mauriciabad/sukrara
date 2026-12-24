@@ -152,6 +152,7 @@ class TreatmentsModule(
     ): Saved? {
         if (!canAdd()) return null
         val now = clock.now()
+        var refused = false
         val added =
             scope.async {
                 try {
@@ -162,6 +163,7 @@ class TreatmentsModule(
                     // a refused write (a full phone) never crashes the app, and never loses the dose quietly: alerts and
                     // followers go by it, and the person saw it saved. *Treatment not saved* offers what isn't stored, and
                     // only that: a dose offered again counts twice (#315)
+                    refused = true
                     val half = e as? TreatmentLog.NotStored
                     Survived.report("treatment save", half?.cause ?: e)
                     runCatching {
@@ -174,7 +176,12 @@ class TreatmentsModule(
                 }
             }
         // a newer deleted version of each, synced like any delete (Undo on home's list works the same way)
-        return undo { takeBack(added.await()) }
+        // what couldn't be stored is cancelled too: *Treatment not saved* must not offer a dose just taken back
+        return undo {
+            val stored = added.await()
+            if (refused) forgetDraft()
+            takeBack(stored)
+        }
     }
 
     /**
@@ -194,6 +201,14 @@ class TreatmentsModule(
         c: Confirmation,
         undone: String,
         notUndone: String,
+    ) = sayInApp(c.text, c, undone, notUndone)
+
+    /** [what] was done: named again when it couldn't be undone, which may be read much later. */
+    private fun sayInApp(
+        what: String,
+        c: Confirmation,
+        undone: String,
+        notUndone: String,
     ) {
         val undo =
             c.undo?.let { saved ->
@@ -202,7 +217,7 @@ class TreatmentsModule(
                         if (saved.undo()) {
                             messages.post(AppMessage(undone))
                         } else {
-                            sayInApp(Confirmation(notUndone, saved, done = false), undone, notUndone)
+                            sayInApp(what, Confirmation("$notUndone\n$what", saved, done = false), undone, notUndone)
                         }
                     }
                     Unit

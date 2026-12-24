@@ -32,7 +32,8 @@ class AppMessage(
 /**
  * The newest message for whichever page of the app is in front ([ShowAppMessages]): one at a time, a newer one takes the
  * place of the last. Saying it is all this does: what it tells was stored before, and closing or missing it changes
- * nothing. One nobody saw within [FRESH_MS] (the app was left) is dropped, never told late as if just done.
+ * nothing. One nobody saw within [FRESH_MS] (the app was left) is dropped, never told late as if just done; one that
+ * says something failed waits until it is seen.
  */
 class AppMessages(
     private val now: () -> Long = SystemClock::elapsedRealtime,
@@ -51,7 +52,7 @@ class AppMessages(
         state.compareAndSet(message, null)
     }
 
-    internal fun fresh() = now() - at < FRESH_MS
+    internal fun due(message: AppMessage) = !message.done || now() - at < FRESH_MS
 
     companion object {
         const val FRESH_MS = 10_000L
@@ -70,7 +71,9 @@ fun ShowAppMessages(
     val message by messages.current.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
     LaunchedEffect(message) {
         val m = message ?: return@LaunchedEffect
-        if (messages.fresh()) {
+        // only *Undone*: never in the place of another entry's *Undo* that came meanwhile
+        val minor = m.done && m.undo == null && snackbar.currentSnackbarData?.visuals?.actionLabel != null
+        if (messages.due(m) && !minor) {
             snackbar.currentSnackbarData?.dismiss()
             // time to read and reach Undo (as [showUndo]); without one, short
             val time = if (m.undo != null) SnackbarDuration.Long else SnackbarDuration.Short

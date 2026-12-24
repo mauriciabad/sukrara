@@ -70,6 +70,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
 import app.mauri.sukrara.core.data.nfc.ReaderMode
 import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.NavTargets
@@ -120,9 +121,27 @@ import java.time.Instant
  * something. A set change logged under 6 h ago shows on *Set* to correct or delete, never as a second one.
  */
 class QuickTreatmentActivity : ComponentActivity() {
-    /** What a turned phone must not lose: the message after Save, with its *Undo*. */
+    /** What a turned phone must not lose: the message after Save, its *Undo*, and one being stored. */
     internal class Kept : ViewModel() {
-        var message: Confirmation? = null
+        var message by mutableStateOf<Confirmation?>(null)
+
+        /** *Undo* was tapped and isn't stored yet: the message stays until it can say how that went. */
+        var undoing by mutableStateOf(false)
+            private set
+
+        fun undo(
+            undone: String,
+            notUndone: String,
+        ) {
+            val back = message?.undo ?: return
+            if (undoing) return
+            undoing = true
+            viewModelScope.launch {
+                val done = back.undo()
+                message = if (done) Confirmation(undone, null) else Confirmation(notUndone, back, long = true, done = false)
+                undoing = false
+            }
+        }
     }
 
     private val module by lazy { treatmentsModule }
@@ -178,12 +197,9 @@ class QuickTreatmentActivity : ComponentActivity() {
     /** Look for a kept draft once the form exists (a fresh dialog only). */
     private var offerDraft = false
 
-    /** After Save: the dialog leaves, then [confirmation] shows the snackbar. */
+    /** After Save: the dialog leaves, then this window says [Kept.message] ([saying]). */
     private var leaving by mutableStateOf(false)
-    private var confirmation by mutableStateOf<Confirmation?>(null)
-
-    /** *Undo* was tapped and isn't stored yet: the message stays until it can say how that went. */
-    private var undoing by mutableStateOf(false)
+    private var saying by mutableStateOf(false)
 
     /** What the message says once the dialog has left. */
     private val kept by viewModels<Kept>()
@@ -265,8 +281,8 @@ class QuickTreatmentActivity : ComponentActivity() {
             return
         }
         setContent {
-            val c = confirmation
-            if (c != null) {
+            val c = kept.message
+            if (saying && c != null) {
                 SukraraTheme { ConfirmationLayer(c) }
                 return@setContent
             }
@@ -509,6 +525,8 @@ class QuickTreatmentActivity : ComponentActivity() {
      */
     @Composable
     private fun ConfirmationLayer(c: Confirmation) {
+        LaunchedEffect(c) { if (!c.done) window.decorView.performHapticFeedback(HapticFeedbackConstants.REJECT) }
+        val undoing = kept.undoing
         LaunchedEffect(c, undoing) {
             if (undoing) return@LaunchedEffect
             val ms =
@@ -525,7 +543,15 @@ class QuickTreatmentActivity : ComponentActivity() {
             delay(maxOf(ms, a11y.getRecommendedTimeoutMillis(ms, flags)).toLong())
             putAway()
         }
-        SavedMessage(c, onUndo = ::undo, onClose = { if (!undoing) putAway() })
+        SavedMessage(c, onUndo = ::undo, onClose = { if (!kept.undoing) putAway() }, undoing = undoing)
+    }
+
+    /** Opened again (the notification, a widget) while the message still shows: a new dialog, never nothing. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (!leaving) return
+        putAway()
+        startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     override fun onResume() {
@@ -811,7 +837,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             module.sayInApp(c, getString(R.string.treatment_undone), getString(R.string.treatment_not_undone))
             putAway()
         } else {
-            confirmation = c
+            saying = true
         }
     }
 
@@ -825,23 +851,7 @@ class QuickTreatmentActivity : ComponentActivity() {
      * *Undo*: what this Save stored is taken back (a newer deleted version of each); the snackbar says so and goes. What the
      * phone couldn't take back is still there, and so is *Undo*.
      */
-    private fun undo() {
-        val back = confirmation?.undo ?: return
-        if (undoing) return
-        undoing = true
-        lifecycleScope.launch {
-            val done = back.undo()
-            undoing = false
-            confirmation =
-                if (done) {
-                    Confirmation(getString(R.string.treatment_undone), null)
-                } else {
-                    window.decorView.performHapticFeedback(HapticFeedbackConstants.REJECT)
-                    Confirmation(getString(R.string.treatment_not_undone), back, long = true, done = false)
-                }
-            kept.message = confirmation
-        }
-    }
+    private fun undo() = kept.undo(getString(R.string.treatment_undone), getString(R.string.treatment_not_undone))
 
     /** *Discard* on the kept draft: the form empties and the draft (and its notification) is dropped. */
     private fun discardDraft() {
@@ -1086,6 +1096,9 @@ class QuickTreatmentActivity : ComponentActivity() {
         const val KEY_RESERVOIR = "quick_reservoir_ms"
         const val KEY_CHANGE = "quick_change"
         const val KEY_SETS_BEFORE = "quick_sets_before"
+
+        /** Saved and leaving: a new activity never shows the form again. */
+        const val KEY_LEFT_SAVED = "quick_left_saved"
 
         /** The longest a pump user's dialog waits to know its side. */
         const val SIDE_MS = 500L

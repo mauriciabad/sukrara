@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -47,7 +48,8 @@ class MessageHostTest {
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
                 val state = remember { SnackbarHostState() }
-                Box(Modifier.fillMaxSize().testTag("page").clickable { page++ }) {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().testTag("page").clickable { page++ })
                     MessageHost(state, Modifier.align(Alignment.BottomCenter))
                 }
                 if (undo) LaunchedEffect(Unit) { answer = state.showUndo("Deleted: 15g carbs", "Undo") }
@@ -108,5 +110,10 @@ class MessageHostTest {
         compose.waitForIdle()
         compose.onNodeWithText("Saved: 15g carbs").assertDoesNotExist()
         assertNull(messages.current.value)
+        // but something that failed is still to be known
+        messages.post(AppMessage("Not undone. Try again.", done = false) {})
+        clock += AppMessages.FRESH_MS
+        compose.waitForIdle()
+        compose.onNodeWithText("Not undone. Try again.").assertExists()
     }
 }
