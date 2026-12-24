@@ -897,6 +897,37 @@ class RingProofTest {
             assertEquals(By.SUKRARA, proof.ring(falling).by)
         }
 
+    /** *Close* means the ring before it, and whoever carries it out later asks here which one that was. */
+    @Test fun `a ring that begins after Close isn't the closed page's`() =
+        runTest {
+            val proof = proof()
+            proof.expect(low)
+            assertFalse("never closed", proof.rangAfterClose(low.slot))
+            delay(1)
+            proof.close(low.slot)
+            assertFalse("the ring before it", proof.rangAfterClose(low.slot))
+            // within the same ms: it isn't stopped, so it isn't the closed one either
+            proof.expect(low)
+            assertTrue(proof.rangAfterClose(low.slot))
+            assertFalse("of its own alert only", proof.rangAfterClose(pump.slot))
+            launch {
+                delay(200)
+                assertTrue(proof.asked(AlertKind.LOW))
+            }
+            assertEquals(By.ANDROID, proof.prove(listOf(low)).single().by)
+            proof.close(low.slot)
+            assertFalse(proof.rangAfterClose(low.slot))
+            delay(1)
+            // Android hangs before the post came as far as its sound: Sukrara rings for it
+            assertEquals(By.SUKRARA, proof.prove(listOf(low.copy(posted = false, late = true))).single().by)
+            assertTrue(proof.rangAfterClose(low.slot))
+            delay(1)
+            proof.close(low.slot)
+            delay(1)
+            proof.expect(low)
+            assertFalse("the given-up post lands, which is no ring", proof.rangAfterClose(low.slot))
+        }
+
     /** Nothing asks for a tone picked in Android's settings: its player is seen to start. */
     @Test fun `Close on a tone picked in Android's settings goes by when that was seen to start`() =
         runTest {

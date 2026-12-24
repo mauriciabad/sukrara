@@ -610,6 +610,22 @@ class AndroidRingPhoneTest {
         assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
     }
 
+    /** An alert at a low notification volume is below a call's eighth of the alarm volume already. */
+    @Test fun `a quiet alert doesn't get louder as somebody picks up, only short`() {
+        audio.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 3, 0)
+        audio.mode = AudioManager.MODE_RINGTONE
+        play(length = 60_000, alarm = false)
+        after(1_000)
+        val before = players.last().leftVolume
+        assertTrue("$before", before < AndroidRingPhone.IN_CALL_VOLUME)
+        audio.mode = AudioManager.MODE_IN_CALL
+        after(200)
+        assertEquals(before, players.last().leftVolume, 0f)
+        assertTrue(players.last().isReallyPlaying)
+        after(AndroidRingPhone.IN_CALL_MS)
+        assertFalse(players.last().isReallyPlaying)
+    }
+
     /** Calls that Android doesn't know as one, by the app that has them: its voices as they are heard ([audible]) or its microphone. */
     private fun internetCall(
         on: Boolean,

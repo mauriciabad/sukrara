@@ -22,6 +22,7 @@ import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.trended
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -105,6 +106,8 @@ class RingJoinedTest {
         override fun answered(slot: String?) = proof.stop(slot)
 
         override fun closed(slot: String) = proof.close(slot)
+
+        override fun rangAfterClose(slot: String) = proof.rangAfterClose(slot)
 
         override fun landed() = proof.landed()
 
@@ -384,6 +387,72 @@ class RingJoinedTest {
             assertEquals(listOf("show very_low"), rig.presenter.log)
         }
 
+    /**
+     * The very low is decided and not posted yet as the low's page is closed: *Close* waits for the very low's turn to end, and by then
+     * that one counts as heard. Cut off, it would be silent until its repeat.
+     */
+    @Test fun `Close tapped right before a ring is posted leaves that ring alone, whatever the clocks say`() =
+        runTest {
+            // the ms between the two on the clock that never jumps, and how far the phone's own goes back meanwhile (s)
+            for ((ms, back) in listOf(0L to 0L, 5L to 0L, 5L to 3_600L)) {
+                val rig = AlertRig()
+                var passed = 0L
+                val proof = RingProof(phone, clock = { currentTime + passed })
+                val runtime = rig.runtime(presenter = Shade(rig.presenter, proof))
+                val asked = mutableListOf<Boolean>()
+
+                suspend fun rings(
+                    mgdl: Int,
+                    kind: AlertKind,
+                ) {
+                    launch {
+                        delay(200)
+                        asked += proof.asked(kind)
+                    }
+                    runtime.onState(rig.wearerState(rig.reading(mgdl)))
+                }
+                rings(60, AlertKind.LOW)
+                delay(5_000)
+                rig.clock.instant = rig.clock.now().plusSeconds(60)
+                rig.asksLocked = {
+                    rig.asksLocked = {}
+                    launch(start = CoroutineStart.UNDISPATCHED) { runtime.closed() }
+                    passed += ms
+                    rig.clock.instant = rig.clock.now().minusSeconds(back)
+                }
+                rings(45, AlertKind.VERY_LOW)
+                advanceUntilIdle()
+                val what = "$ms ms, back $back s"
+                assertEquals(what, listOf("an alarm's page: closed", "very_low: rang (volume unknown)"), rig.said.takeLast(2))
+                assertEquals(what, listOf(true, true), asked)
+                assertEquals(what, "show very_low", rig.presenter.log.last())
+                assertEquals(what, false, "late level" in rig.presenter.log)
+                assertEquals(what, emptyList<Any>(), phone.played)
+                // its own page's does stop it
+                runtime.closed()
+                assertEquals(what, listOf("late level", "resume very_low"), rig.presenter.log.takeLast(2))
+            }
+        }
+
+    /** A try has its alert's number, so that doesn't tell the two rings apart. */
+    @Test fun `Close leaves a try that begins after it alone too`() =
+        runTest {
+            phone.works = false
+            val runtime = rig.runtime(presenter = Shade(rig.presenter, proof()))
+            runtime.onState(low)
+            phone.works = true
+            later(1)
+            rig.presenter.turn = 1_000
+            launch { runtime.tick() }
+            delay(500)
+            rig.presenter.log.clear()
+            // the page of the ring that nobody could hear, as the try waits for its turn
+            runtime.closed()
+            assertEquals(1, phone.played.size)
+            assertTrue(phone.sounding)
+            assertEquals(listOf("show low"), rig.presenter.log)
+        }
+
     @Test fun `an alert that is over stops Sukrara's own sound at once, whatever Android does`() =
         runTest {
             val shade = Shade(rig.presenter, proof())
@@ -471,6 +540,39 @@ class RingJoinedTest {
                 runtime.tick()
             }
             assertEquals("heard", 2, rings())
+            assertEquals(emptyList<Any>(), phone.played)
+        }
+
+    /** It rings once for each stop: cut off by a *Close* that was meant for the ring before, it would never ring again. */
+    @Test fun `Close leaves a try of Sensor ended that begins after it alone`() =
+        runTest {
+            val proof = proof()
+            val runtime = rig.runtime(presenter = Shade(rig.presenter, proof))
+
+            suspend fun rings() {
+                launch {
+                    delay(rig.presenter.turn + 200)
+                    proof.asked(AlertKind.NO_DATA)
+                }
+                runtime.tick()
+            }
+            runtime.onState(ended())
+            rig.clock.instant = rig.clock.now().plusSeconds(901)
+            rings()
+            // due again, as nobody has heard it
+            runtime.closed()
+            later(1)
+            rig.presenter.endedLog.clear()
+            rig.presenter.turn = 1_000
+            launch { rings() }
+            delay(500)
+            runtime.closed()
+            assertEquals(listOf("ring Ana"), rig.presenter.endedLog)
+            for (i in 1..3) {
+                later(1)
+                runtime.tick()
+            }
+            assertEquals("heard", listOf("ring Ana"), rig.presenter.endedLog)
             assertEquals(emptyList<Any>(), phone.played)
         }
 

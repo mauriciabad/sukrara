@@ -106,6 +106,20 @@ class AnswerOutlivesScreenTest {
 
     @Test fun `a tap on the alert`() = turnedAtOnce(MainActivity::class.java, Intent(app, MainActivity::class.java))
 
+    /** The page's own way to the alerts. An answer there would keep the followers from being told (#377). */
+    @Test fun `Close on the alarm's page is none`() {
+        val alerts = app.graph.alerts.runtime
+        AlarmActivity.Ports.of(app.graph).close()
+        val log = app.graph.data.diagLog
+        assertTrue("it has come to the alerts", until { "an alarm's page: closed" in runBlocking { log.snapshot() } })
+        // they do one thing at a time: by then *Close* is done
+        var up: Boolean? = null
+        running.launch { up = alerts.alertUp() }
+        assertTrue(until { up != null })
+        assertTrue("the very low stays", up == true)
+        assertFalse("nobody has answered", answered())
+    }
+
     @Test fun `the lengths of Mute`() =
         turnedAtOnce(
             MuteAlertActivity::class.java,

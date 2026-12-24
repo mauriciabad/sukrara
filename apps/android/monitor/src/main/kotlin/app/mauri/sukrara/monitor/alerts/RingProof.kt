@@ -262,6 +262,9 @@ class RingProof(
     private val answeredAt = HashMap<String?, Long>()
     private val closedAt = HashMap<String?, Long>()
 
+    /** When each slot's newest ring began: right before its post, or for one that Android didn't take as [prove] turned to it. */
+    private val beganAt = HashMap<String, Long>()
+
     private val askedAt = HashMap<AlertKind, Long>()
 
     /** System UI does ask on this phone: then a sound that merely plays isn't taken for the alert's. */
@@ -294,12 +297,15 @@ class RingProof(
         val facts = runCatching { phone.facts(channelId, kind, alarm) }.getOrDefault(RingFacts(kind, alarm))
         val playing = facts.usage?.let { runCatching { phone.playing(it) }.getOrNull() } ?: 0
         synchronized(this) {
+            // one time for all: an answer or *Close* comes before the ring or after it, never in between
+            val now = clock()
             known[kind to alarm] = facts
-            posts[kind] = Post(slot, clock(), late = slot in hanging)
+            posts[kind] = Post(slot, now, late = slot in hanging)
             // one that was given up before it came this far has had its ring
             if (slot in hanging) return
-            expected[slot] = Expected(facts, clock(), playing)
-            if (own?.let { it.endedAt != null && !it.cameFor(clock()) } == true) own = null
+            expected[slot] = Expected(facts, now, playing)
+            beganAt[slot] = now
+            if (own?.let { it.endedAt != null && !it.cameFor(now) } == true) own = null
         }
     }
 
@@ -361,6 +367,16 @@ class RingProof(
         return sound.slots
     }
 
+    /**
+     * Whether [slot]'s newest ring began after its page was last closed ([close]). *Close* meant the ring before it, so whoever carries it
+     * out leaves this one alone. Decided here, where both come in one after the other: [stopped] says the same of the same two times.
+     */
+    @Synchronized
+    fun rangAfterClose(slot: String): Boolean {
+        val closed = closedAt[slot] ?: return false
+        return beganAt[slot].let { it != null && it >= closed }
+    }
+
     private fun stop(
         slot: String?,
         at: MutableMap<String?, Long>,
@@ -401,15 +417,17 @@ class RingProof(
     suspend fun prove(due: List<DueRing>): List<Rang> {
         val rings =
             due.map { d ->
-                val seen =
-                    synchronized(this) {
-                        if (d.late) {
-                            hanging += d.slot
-                            posts[d.kind]?.takeIf { it.slot == d.slot }?.late = true
-                        }
-                        expected.remove(d.slot)
+                synchronized(this) {
+                    if (d.late) {
+                        hanging += d.slot
+                        posts[d.kind]?.takeIf { it.slot == d.slot }?.late = true
                     }
-                Ring(d, seen?.facts ?: if (d.posted) null else unread(d), seen, since = seen?.at ?: clock())
+                    val seen = expected.remove(d.slot)
+                    val since = seen?.at ?: clock()
+                    // Sukrara rings for a post that never came that far
+                    if (seen == null && !d.posted) beganAt[d.slot] = since
+                    Ring(d, seen?.facts ?: if (d.posted) null else unread(d), seen, since)
+                }
             }
         val inOrder = rings.sortedBy { it.due.rank }
         val first = inOrder.firstOrNull { it.facts?.sounds == true } ?: inOrder.firstOrNull { it.facts?.vibrates == true }

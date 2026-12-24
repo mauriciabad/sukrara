@@ -17,7 +17,10 @@ import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.PumpAlarm
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.GlucoseAlert
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -173,25 +176,31 @@ class RingWiringTest {
             }
         }
 
+    /** The glucose notification: whose alert each post shows, and how. */
+    private class Glucose : GlucoseAlertSink {
+        val posts = mutableListOf<Pair<AlertKind?, GlucoseAlertSink.Post>>()
+
+        override fun alert(
+            alert: GlucoseAlert?,
+            how: GlucoseAlertSink.Post,
+        ) {
+            posts += alert?.kind to how
+        }
+
+        override fun showing() = true
+    }
+
     /** Android plays an alert for as long as the notification it rings by is up: a tone that starts over never ends by itself. */
     @Test fun `Close takes the notification away that Android rings by, and the alert stays`() =
         runTest {
             for (separate in listOf(false, true)) {
                 nm.cancelAll()
-                val posts = mutableListOf<Pair<AlertKind?, GlucoseAlertSink.Post>>()
+                val glucose = Glucose()
+                val posts = glucose.posts
                 val presenter =
                     GlucoseAlertPresenter(
-                        notifier,
-                        object : GlucoseAlertSink {
-                            override fun alert(
-                                alert: GlucoseAlert?,
-                                how: GlucoseAlertSink.Post,
-                            ) {
-                                posts += alert?.kind to how
-                            }
-
-                            override fun showing() = true
-                        },
+                        AlertNotifier(ctx, RingProof(sounds, clock = { currentTime })),
+                        glucose,
                         watch = { separate },
                         canFullScreen = { true },
                         onPage = { false },
@@ -215,6 +224,7 @@ class RingWiringTest {
                 val ring = listOf(AlertChannels.id(ctx, AlertKind.VERY_LOW, alarm = true))
                 assertEquals(ring, up())
                 posts.clear()
+                delay(3_000)
                 runtime.closed()
                 assertEquals("it goes, and its sound with it", emptyList<String>(), stopped)
                 assertEquals(if (separate) ring else emptyList<String>(), up())
@@ -222,6 +232,96 @@ class RingWiringTest {
                 assertEquals(if (separate) emptyList<Any>() else still, posts)
             }
         }
+
+    /** The same down to the notifications: the low's page is closed as the very low is decided and not posted yet. */
+    @Test fun `Close tapped right before a ring is posted takes none of its notification`() =
+        runTest {
+            for (separate in listOf(false, true)) {
+                nm.cancelAll()
+                val proof = RingProof(sounds, clock = { currentTime })
+                val presenter =
+                    GlucoseAlertPresenter(
+                        AlertNotifier(ctx, proof),
+                        Glucose(),
+                        watch = { separate },
+                        canFullScreen = { true },
+                        onPage = { false },
+                        later = { _, _ -> },
+                    )
+                val stopped = mutableListOf<AlertGroup>()
+                val shade =
+                    object : AlertPresenter by presenter {
+                        override fun late(group: AlertGroup) {
+                            stopped += group
+                            presenter.late(group)
+                        }
+                    }
+                val rig = AlertRig()
+                val runtime = rig.runtime(presenter = shade)
+
+                suspend fun rings(
+                    mgdl: Int,
+                    kind: AlertKind,
+                ) {
+                    launch {
+                        delay(200)
+                        proof.asked(kind)
+                    }
+                    runtime.onState(rig.wearerState(rig.reading(mgdl)))
+                }
+                rings(60, AlertKind.LOW)
+                delay(5_000)
+                rig.clock.instant = rig.clock.now().plusSeconds(60)
+                rig.asksLocked = {
+                    rig.asksLocked = {}
+                    launch(start = CoroutineStart.UNDISPATCHED) { runtime.closed() }
+                }
+                rings(45, AlertKind.VERY_LOW)
+                advanceUntilIdle()
+                assertEquals(emptyList<AlertGroup>(), stopped)
+                runtime.closed()
+                assertEquals("its own page's does", listOf(AlertGroup.LEVEL), stopped)
+            }
+        }
+
+    /**
+     * A follower's *No data* begins to ring by the glucose notification as the page of the wearer's *Very low* is closed. That is a post
+     * on the silent channel for the one, and must not be one for the other: Android stops the sound, and it counts as rung.
+     */
+    @Test fun `Close leaves the ring of another alert that has the glucose notification by then`() {
+        val glucose = Glucose()
+        val posts = glucose.posts
+        var now = 0L
+        val presenter =
+            GlucoseAlertPresenter(
+                notifier,
+                glucose,
+                watch = { false },
+                clock = { now },
+                canFullScreen = { true },
+                onPage = { false },
+                later = { _, _ -> },
+            )
+        val quietly = settings.withRule(AlertKind.NO_DATA, settings.rule(AlertKind.NO_DATA).copy(on = true, alarm = false))
+        val noData = Firing(AlertKind.NO_DATA, "n", 1, null, 0.0, 1_000)
+
+        fun show(
+            firing: Firing,
+            silent: Boolean,
+        ) = presenter.show(firing, quietly, silent, who = null, relaxedMin = 0, now = 1_000)
+        show(low, silent = false)
+        now += 60_000
+        posts.clear()
+        show(noData, silent = false)
+        // what the runtime does for the closed page's alert
+        presenter.late(AlertGroup.LEVEL)
+        show(low, silent = true)
+        val rings = listOf(GlucoseAlertSink.Post.RING, GlucoseAlertSink.Post.UPDATE, GlucoseAlertSink.Post.UPDATE)
+        assertEquals(rings.map { AlertKind.NO_DATA to it }, posts)
+        posts.clear()
+        presenter.late(AlertGroup.NO_DATA)
+        assertEquals("its own ring stops", listOf(AlertKind.NO_DATA to GlucoseAlertSink.Post.QUIET), posts)
+    }
 
     /** Found in the car test's log: the thread that takes the *Low* away had waited over 3 s to begin, and then stopped the *Very low*. */
     @Test fun `a clear that begins late leaves the sound of the next alert alone`() =

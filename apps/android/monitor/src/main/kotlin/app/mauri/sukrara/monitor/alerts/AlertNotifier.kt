@@ -318,6 +318,8 @@ class AlertNotifier(
 
     override fun closed(slot: String) = rings?.close(slot).orEmpty()
 
+    override fun rangAfterClose(slot: String) = rings?.rangAfterClose(slot) == true
+
     override fun landed() {
         rings?.landed()
     }

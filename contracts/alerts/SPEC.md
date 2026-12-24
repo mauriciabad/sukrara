@@ -300,7 +300,7 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     and answers what is up; opening or closing it is no answer (§4), muting or logging on it is. Its *Close* stops the sound
     and the vibration of the alerts it can show, and nothing else (the owner, 24 December 2026, #377): each alert stays on its
     notification and rings again at its repeat, and one that nobody had heard yet, of which less than
-    1.5 s of sound came out, rings a minute later. While it
+    1.5 s of sound came out, rings within a minute (with the next reading, at the soonest 10 s after it rang, else after 60 s). While it
     is in front an alarm-level ring, its own notification on the kind's channel as ever, doesn't come down over it. **The swipe**
     answers the alert (§4) and hides it until its next ring: the glucose notification comes back at once on the silent
     channel without it (a re-post on the alert's channel would ring again). Two groups at once: the ring that is due is
@@ -334,7 +334,7 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
   stays off the wrist, also once the phone is locked again. An unlock is the person seeing it: off the wrist, and a
   lock brings back nothing until the next ring. A silent show (§1 "Showing an alert") puts nothing on the wrist; a
   swipe, a Mute, a treatment that ends it or a clear takes it off. **A ring that nobody heard on the phone** (a phone that
-  couldn't sound, #372) stays on the wrist as any other, and each time the phone rings it again, a minute later or at its
+  couldn't sound, #372) stays on the wrist as any other, and each time the phone rings it again, within a minute or at its
   repeat, it is a new alert there and buzzes (the owner, 24 December 2026, #377: the watch may be all there is). A restart is no ring: what the wrist said stays (the
   record keeps it; an unlock while the process was dead counts at the start). Accepted gap: a locked phone in view on a
   table rings the wrist too (nothing tells it from a pocket). An unlock, a swipe, a Mute or a clear reaches the watch
