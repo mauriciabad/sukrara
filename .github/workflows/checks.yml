@@ -9,6 +9,31 @@ on:
 permissions:
   contents: read
 jobs:
+  restart:
+    if: contains(github.event.head_commit.message, '[restart]')
+    concurrency:
+      group: probe-restart
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: windows-logic
+      - name: Every timeline with the process dying after every input
+        working-directory: apps/windows/logic
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon test --tests '*AlertRestartEveryStepTest' > test.log 2>&1 || { grep -E '^e:|went wrong|FAILED' test.log | head -30; exit 1; }
+          python3 ../../../.github/probe/output.py build/test-results > restart.txt
+          grep -E '^(TESTS|SUMMARY|BASE|CONTRACT)' restart.txt || true
+          wc -l restart.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: restart
+          path: apps/windows/logic/restart.txt
   logic-linux:
     if: contains(github.event.head_commit.message, '[logic]')
     concurrency:
