@@ -5,6 +5,6 @@
 import glob, sys
 import xml.etree.ElementTree as ET
 
-for f in glob.glob(sys.argv[1] + "/**/*ProcessTest.xml", recursive=True):
+for f in glob.glob(sys.argv[1] + "/**/*Process*Test.xml", recursive=True):
     for o in ET.parse(f).getroot().iter("system-out"):
         print(o.text or "")
