@@ -6,6 +6,7 @@ package dev.spike.auto.root
 import android.annotation.SuppressLint
 import android.app.Presentation
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
@@ -27,7 +28,7 @@ import kotlin.math.roundToInt
  * anything); a display without a window of this process gets a small window of ours. All on the main thread.
  */
 class Places(
-    private val snap: () -> Snap,
+    private val snap: () -> Snap?,
     private val draw: () -> Draw,
     private val moved: (Float, Float) -> Unit,
     private val say: (String) -> Unit,
@@ -47,18 +48,18 @@ class Places(
         displays: List<Display>,
         windows: List<View>,
     ) {
-        fillBar(setup, displays, windows)
-        fillCard(context, setup, displays, windows)
+        runCatching { fillBar(setup, displays, windows) }.onFailure { say("taskbar failed: $it") }
+        runCatching { fillCard(context, setup, displays, windows) }.onFailure { say("card failed: $it") }
     }
 
+    /** Each on its own: one that fails must not keep the other's old value on the screen. */
     fun redraw() {
-        bar?.view?.invalidate()
-        card?.view?.invalidate()
+        for (view in listOfNotNull(bar?.view, card?.view)) runCatching { view.invalidate() }.onFailure { say("drawing again failed: $it") }
     }
 
     fun clear() {
-        bar?.remove()
-        card?.remove()
+        runCatching { bar?.remove() }.onFailure { say("taskbar: taking ours away failed: $it") }
+        runCatching { card?.remove() }.onFailure { say("card: taking ours away failed: $it") }
         bar = null
         card = null
         refused.clear()
@@ -115,8 +116,8 @@ class Places(
     ): Bar {
         val wide = root.width > root.height
         val thick = min(root.width, root.height)
-        // in a bar along the bottom number and arrow side by side, else the arrow below
-        val long = (thick * if (wide) 1.7f else 1f).roundToInt()
+        // in a bar along the bottom number and arrow side by side, else the arrow below; the time under them in both
+        val long = (thick * if (wide) 1.7f else 1.3f).roundToInt()
         val gravity =
             when {
                 wide -> if (other) Gravity.LEFT else Gravity.RIGHT
@@ -126,20 +127,28 @@ class Places(
         // Android Auto's content covers its window's own ground, white by default: ours must too where the content gave way
         @Suppress("DEPRECATION")
         if (root.background?.opacity == PixelFormat.OPAQUE) view.setBackgroundColor(Color.BLACK)
-        root.addView(view, FrameLayout.LayoutParams(if (wide) long else thick, if (wide) thick else long, gravity))
         // Android's own frame around a window's content: narrower, so that nothing of the bar is covered
         val content = root.findViewById<View>(android.R.id.content)
         val was = content?.run { intArrayOf(paddingLeft, paddingTop, paddingRight, paddingBottom) }
-        if (was != null) {
-            content.setPadding(
-                was[0] + if (gravity == Gravity.LEFT) long else 0,
-                was[1] + if (gravity == Gravity.TOP) long else 0,
-                was[2] + if (gravity == Gravity.RIGHT) long else 0,
-                was[3] + if (gravity == Gravity.BOTTOM) long else 0,
-            )
+        val undo = { if (was != null) content.setPadding(was[0], was[1], was[2], was[3]) }
+        try {
+            root.addView(view, FrameLayout.LayoutParams(if (wide) long else thick, if (wide) thick else long, gravity))
+            if (was != null) {
+                content.setPadding(
+                    was[0] + if (gravity == Gravity.LEFT) long else 0,
+                    was[1] + if (gravity == Gravity.TOP) long else 0,
+                    was[2] + if (gravity == Gravity.RIGHT) long else 0,
+                    was[3] + if (gravity == Gravity.BOTTOM) long else 0,
+                )
+            }
+        } catch (t: Throwable) {
+            // nothing half done may stay: nobody would take it away
+            root.removeView(view)
+            undo()
+            throw t
         }
         say("taskbar: shown, ${if (wide) "wide" else "tall"} bar of $thick px, ${if (was != null) "beside" else "over"} its content")
-        return Bar(root, view, other, thick) { if (was != null) content.setPadding(was[0], was[1], was[2], was[3]) }
+        return Bar(root, view, other, thick, undo)
     }
 
     // --- the floating card --------------------------------------------------------------------------------------------
@@ -299,24 +308,21 @@ class Places(
             say("card: shown in its own window on ${d.name}, $w x $h px")
             Card(d.displayId, null, card, shown, dp) { x, y -> put((x * roomX).roundToInt(), (y * roomY).roundToInt()) }
         } catch (t: Throwable) {
+            runCatching { shown.dismiss() }
             refused += d.displayId
             say("card: ${d.name} takes no window of ours: $t")
             null
         }
     }
 
-    /** The card, moved by a finger. */
+    /** The card, moved by a finger: the one place that takes touches. */
     @SuppressLint("ViewConstructor")
     private class Dragged(
         context: Context,
-        snap: () -> Snap,
-        paint: (android.graphics.Canvas, Float, Float, Snap, Long) -> Unit,
+        snap: () -> Snap?,
+        paint: (Canvas, Float, Float, Snap, Long) -> Unit,
         private val drag: (MotionEvent) -> Unit,
-    ) : View(context) {
-        private val inner = Painter(snap, paint)
-
-        override fun onDraw(canvas: android.graphics.Canvas) = inner.draw(canvas, width, height)
-
+    ) : GlucoseView(context, snap, paint) {
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
             runCatching { drag(event) }

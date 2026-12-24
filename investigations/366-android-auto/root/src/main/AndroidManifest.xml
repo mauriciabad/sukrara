@@ -32,10 +32,13 @@
             </intent-filter>
         </activity>
 
-        <!-- Real readings from the installed Sukrara, once this app is allowed in it (docs/22). -->
+        <!-- Real readings from the installed Sukrara, once this app is allowed in it (docs/22). Its broadcast doesn't name
+             the sender, so the sender has to hold Sukrara's own signature permission (declared in its monitor module's
+             manifest, for its System UI module). Only Sukrara does, and Android checks it before it delivers anything. -->
         <receiver
             android:name=".SukraraReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="app.mauri.sukrara.permission.SYSTEMUI_STATE">
             <intent-filter>
                 <action android:name="glucodata.Minute" />
             </intent-filter>

@@ -7,6 +7,7 @@ import android.app.BroadcastOptions
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -21,11 +22,11 @@ object Wire {
     const val READINGS = "$LAB.READINGS"
     const val PERMISSION = "$LAB.permission.CAR"
 
-    /** Module → app: a part starts (send me the readings); it still runs a minute later; what it found; the card was dragged. */
+    /** Module → app: a part starts (send me the readings); what it found; the card was dragged; [Brake] stopped it. */
     const val HELLO = "$LAB.HELLO"
-    const val ALIVE = "$LAB.ALIVE"
     const val REPORT = "$LAB.REPORT"
     const val MOVED = "$LAB.MOVED"
+    const val BRAKED = "$LAB.BRAKED"
 
     /** To the other side only, with the sender's name in it (`sentFromPackage`). */
     fun send(
@@ -41,10 +42,18 @@ object Wire {
     }
 }
 
-enum class CoverLook { FULL, BAND }
-
 /** What the made-up value does. OLD: the same value, 12 minutes old. */
-enum class DemoKind { MOVING, LOW, HIGH, OLD }
+enum class DemoKind {
+    MOVING,
+    LOW,
+    HIGH,
+    OLD,
+    ;
+
+    companion object {
+        fun of(name: String?) = entries.find { it.name.equals(name, ignoreCase = true) }
+    }
+}
 
 /**
  * Every switch, read from the app's preferences: the app's own copy, or LSPosed's copy of it inside Android Auto. With
@@ -54,6 +63,9 @@ class Setup(
     p: SharedPreferences?,
 ) {
     val on = p?.getBoolean(ON, false) ?: false
+
+    /** When the main switch was last turned on: [Brake] counts from there. */
+    val since = p?.getLong(SINCE, 0L) ?: 0L
     val cover = on && p?.getBoolean(COVER, false) ?: false
     val bar = on && p?.getBoolean(BAR, false) ?: false
     val card = on && p?.getBoolean(CARD, false) ?: false
@@ -64,8 +76,8 @@ class Setup(
     val inCar = cover || bar || card
 
     val real = p?.getBoolean(REAL, false) ?: false
-    val demo = named(p?.getString(DEMO, null), DemoKind.MOVING)
-    val coverLook = named(p?.getString(COVER_LOOK, null), CoverLook.FULL)
+    val demo = DemoKind.of(p?.getString(DEMO, null)) ?: DemoKind.MOVING
+    val demoUntil = p?.getLong(DEMO_UNTIL, 0L) ?: 0L
 
     /** The bar's other end: left instead of right, bottom instead of top. */
     val barOther = p?.getBoolean(BAR_OTHER, false) ?: false
@@ -79,9 +91,22 @@ class Setup(
     val flagClasses = p?.getString(FLAG_CLASSES, null).orEmpty().split(';').filter { it.isNotBlank() }
     val flagBuild = p?.getString(FLAG_BUILD, null).orEmpty()
 
+    /** The made-up value to show at [at]; null when none was chosen in the last hour, or real readings are on. */
+    fun demoAt(at: Long) = demo.takeIf { !real && demoUntil - at in 1L..DEMO_MS }
+
+    /** What every place shows at [at]. Null: nobody chose where the values come from, and nothing of ours is shown. */
+    fun snap(
+        at: Long,
+        readings: () -> Snap,
+    ): Snap? = if (real) readings() else demoAt(at)?.let { Demo.at(at, it) }
+
     companion object {
+        /** How long made-up values last: a switch forgotten after a trial must not invent a number on the next drive. */
+        const val DEMO_MS = 3_600_000L
+
         const val PREFS = "car"
         const val ON = "on"
+        const val SINCE = "since"
         const val COVER = "cover"
         const val BAR = "bar"
         const val CARD = "card"
@@ -89,7 +114,7 @@ class Setup(
         const val WIDGETS_MORE = "widgetsMore"
         const val REAL = "real"
         const val DEMO = "demo"
-        const val COVER_LOOK = "coverLook"
+        const val DEMO_UNTIL = "demoUntil"
         const val BAR_OTHER = "barOther"
         const val CARD_DISPLAY = "cardDisplay"
         const val CARD_X = "cardX"
@@ -98,11 +123,6 @@ class Setup(
         const val CARD_WINDOW = "cardWindow"
         const val FLAG_CLASSES = "flagClasses"
         const val FLAG_BUILD = "flagBuild"
-
-        private inline fun <reified T : Enum<T>> named(
-            s: String?,
-            fallback: T,
-        ): T = enumValues<T>().find { it.name.equals(s, ignoreCase = true) } ?: fallback
     }
 }
 
@@ -143,13 +163,29 @@ data class Snap(
     val now get() = points.lastOrNull()
 
     /**
-     * More than 10 minutes old, none at all, or from the future (a clock was changed: its age isn't known). Then it is
-     * grey and struck through, without an arrow and with its time: it never looks current.
+     * Sukrara's steps (core/graph Freshness.kt), counted from the reading's own time. Old: more than 5 minutes, none at
+     * all, or from the future (a clock was changed: its age isn't known). Then it is grey and struck through, without an
+     * arrow: it never looks current.
      */
     fun old(at: Long) = now.let { it == null || at - it.t !in -FUTURE_MS..OLD_MS }
 
+    /** More than 20 minutes away: no number at all. */
+    fun gone(at: Long) = now.let { it == null || abs(at - it.t) > GONE_MS }
+
+    /** The number as Sukrara writes it: LO and HI outside the sensor's 40 to 400 mg/dL. */
+    fun number(at: Long) =
+        now?.takeIf { !gone(at) }?.mgdl.let {
+            when {
+                it == null -> "–"
+                it < 40 -> "LO"
+                it > 400 -> "HI"
+                else -> "$it"
+            }
+        }
+
     companion object {
-        const val OLD_MS = 10 * 60_000L
+        const val OLD_MS = 5 * 60_000L
+        const val GONE_MS = 20 * 60_000L
         const val FUTURE_MS = 60_000L
         const val KEEP_MS = 3 * 3_600_000L
     }
@@ -164,7 +200,7 @@ object Demo {
         now: Long,
         kind: DemoKind,
     ): Snap {
-        val end = if (kind == DemoKind.OLD) now - 12 * 60_000L else now - now % EVERY_MS
+        val end = now - now % EVERY_MS - if (kind == DemoKind.OLD) 12 * 60_000L else 0L
         val tick = (now / EVERY_MS % 100_000).toInt()
         return when (kind) {
             DemoKind.MOVING -> Snap(series(end) { wave(tick - it) }, Trend.of((wave(tick) - wave(tick - 1)) / 5.0), true)

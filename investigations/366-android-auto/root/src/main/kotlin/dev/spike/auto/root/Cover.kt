@@ -43,7 +43,6 @@ class Cover(
     class Look(
         val draw: Draw,
         val snap: Snap,
-        val kind: CoverLook,
     )
 
     fun install(hooks: Hooks) {
@@ -119,7 +118,7 @@ class Cover(
                     if (synchronized(listeners) { l !in listeners }) return@post
                     controller.metadata?.let(callback::onMetadataChanged)
                 } catch (t: Throwable) {
-                    say("cover: not told again: $t")
+                    say("cover: telling it again failed: $t")
                 }
             }
         }
@@ -136,8 +135,8 @@ class Cover(
         val base = ART.firstNotNullOfOrNull(md::getBitmap)
         if (base == null && md.getText(MediaMetadata.METADATA_KEY_TITLE).isNullOrEmpty()) return md
         val at = System.currentTimeMillis()
-        val key = listOf(base?.let { System.identityHashCode(it) to it.generationId }, look.snap, look.snap.old(at), look.kind)
-        val art = synchronized(cache) { cache[key] } ?: look.draw.cover(base, look.snap, at, look.kind).also { synchronized(cache) { cache[key] = it } }
+        val key = listOf(base?.let { System.identityHashCode(it) to it.generationId }, look.snap, look.snap.old(at), look.snap.gone(at))
+        val art = synchronized(cache) { cache[key] } ?: look.draw.cover(base, look.snap, at).also { synchronized(cache) { cache[key] = it } }
         val out = MediaMetadata.Builder(md)
         for (k in ART) out.putBitmap(k, art)
         // or the car would load the player's own picture from its address

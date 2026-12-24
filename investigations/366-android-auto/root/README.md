@@ -2,22 +2,33 @@
 
 The root half of [investigation 366](../README.md) ([#366](https://github.com/mauriciabad/sukrara/issues/366)): an LSPosed
 module for Android Auto and nothing else, for the owner's own rooted phone. Not part of Sukrara; nothing in `apps/`
-depends on it, and it never touches Sukrara, System UI or Google Play services. **Never run in Android Auto yet**: what
-is proven is what the tests cover, in a stand-in.
+depends on it, and it never touches Sukrara, System UI or Google Play services. **Never run in Android Auto yet.** The
+first version's tests passed in a stand-in; what a safety review changed since is **not compiled yet**.
 
 | Part | How | What it depends on |
 |---|---|---|
 | Glucose on the cover of whatever plays | Android's public `MediaController`: what `getMetadata` returns and what a registered `Callback` hears gets a copy with the glucose drawn on it. The phone, the watch and the player keep the real cover | Android Auto drawing the picture it is given |
-| Value and arrow in the taskbar | No hook: every 5 s it looks at this process's windows (`WindowInspector`) for the one on the display called `GhFacetBar`, narrows its content and puts a view in the space | The display's name |
+| Value, arrow and time in the taskbar (**the one to start with**) | No hook: every 5 s it looks at this process's windows (`WindowInspector`) for the one on the display called `GhFacetBar`, narrows its content and puts a view in the space | The display's name |
 | Floating card | No hook: a small view inside the window on any car display (dragged there with a finger, or placed on the phone); a display without a window of this process gets a small `Presentation` | The display's name, chosen from the list the module reports |
 | Android Auto's unreleased car widgets | The getters of Google's switches answer *on* for four names (`CieloFeature__cielo_status`, `cielo_focus_enabled`, `earth_enabled`, `earth_status`) | One class, found on the phone by the text *Invalid Phenotype flag value for flag* |
 
-- Everything is off after installing. The main switch off = nothing is hooked at Android Auto's next start.
+- Everything is off after installing. The main switch off = nothing is hooked at Android Auto's next start. On, the module
+  loads whenever a process of Android Auto starts, also at boot and at a Bluetooth connection: off when nobody is testing.
 - Cover, taskbar and card do nothing until a car display exists, and take everything back when the last one goes.
-- A reading older than 10 minutes (or from the future) is grey, struck through, without an arrow and with its time.
-- Values are made up until *Real readings* is on; every picture with a made-up value says *demo*. mg/dL only.
-- A failing hook gives Android Auto its own answer. Three starts of Android Auto in five minutes without a minute's life
-  after any of them turn the main switch off.
+- **Age**, as in Sukrara, except that the reading's time is on every picture, a fresh one too (a car may keep a picture).
+  After 5 minutes, or from the future: grey, struck through, no arrow. After 20: no number. Each place draws itself again
+  every 5 seconds, whatever else of ours fails.
+- **Made-up values** have to be chosen, are violet (no real value is), say *demo* and leave the car after an hour. Choosing
+  them ends the real ones and the other way round. mg/dL only; LO and HI outside 40 to 400.
+- **The cover** keeps everything in its middle 54 % and upper two thirds: the dashboard's card cuts the rest away (the bench:
+  "124" read as "24"). Its number is white, because the card leaves about 27 % of a cover's strength.
+- **The brake**: a failing hook gives Android Auto its own answer. After three crashes or hangs of Android Auto in two hours,
+  in any of its processes, ours stays out and turns the main switch off. It reads Android's own list of how those processes
+  ended (`getHistoricalProcessExitReasons`), so `am force-stop` doesn't count, and it works without this app.
+- **Readings only from Sukrara**: `SukraraReceiver` asks the sender for `app.mauri.sukrara.permission.SYSTEMUI_STATE`, which
+  Sukrara declares and holds and Android gives to its signature only. `getSentFromPackage` can't do it: it is empty unless
+  the sender shares its name, and Sukrara's broadcasts don't. A debug build of Sukrara has another name and isn't accepted.
+- Left open: LSPosed's own provider in this APK lets any app ask for the lab's switches. They hold no glucose.
 - The class for the widgets is searched in this app, on the phone, never inside Android Auto: no native code and no
   reading of its files there. After an update of Android Auto that part stays off until the app was opened once.
 - The drawing is a small redraw. In Sukrara the one renderer (`:core:graph`) would do it.
@@ -30,20 +41,20 @@ apps/android/gradlew -p investigations/366-android-auto/root testDebugUnitTest a
 ```
 
 The tests run the whole drive in a stand-in Android Auto (`SessionTest`: Robolectric with Android 17's own framework,
-displays with the car's names and a window on each), the switches on classes of the shape other projects describe
-(`FlagsTest`) and the search on a made-up APK (`FinderTest`). They leave their pictures in `build/pictures`.
+displays with the car's names and a window on each), its start, brake and sender check (`CarModuleTest`), the switches on
+classes of the shape other projects describe (`FlagsTest`) and the search on a made-up APK (`FinderTest`). They leave their pictures in `build/pictures`.
 
 ## Commands
 
 ```sh
 lab() { adb -s $S shell am broadcast -n dev.spike.auto.root/.CommandReceiver "$@"; }
-lab --ez on true --ez bar true                      # main switch and parts: bar, card, cover, widgets, widgetsMore
-lab --es demo low                                   # moving, low, high, old; --ez real true: Sukrara's readings
-lab --es coverLook band                             # full, band
+lab --ez bar true --es demo moving --ez on true     # parts: bar, card, cover, widgets, widgetsMore; the main switch
+lab --es demo low                                   # made up, for an hour: moving, low, high, old
+lab --ez real true                                  # Sukrara's readings instead
 lab --ez barOther true                              # the bar's other end
 lab --es cardDisplay TemplateCarFragment --ef cardX 0.9 --ef cardY 0.1 --ei cardDp 280 --ez cardWindow true
 lab --ez find true                                  # search Android Auto's class again
-adb -s $S logcat -s AutoRoot                        # what it found and did
+adb -s $S logcat -s AutoRoot                        # what it found and did; wait for "LSPosed has the settings"
 adb -s $S shell setprop debug.sukrara.car_off 1     # off before anything is hooked, until the phone restarts
 ```
 

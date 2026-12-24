@@ -40,7 +40,13 @@ class MainActivity : Activity() {
         )
         val draw = Draw.of(this)
 
-        text(18f) { if (it.real) "Real readings from Sukrara" else "MADE-UP VALUES" }
+        text(18f) { s ->
+            when {
+                s.real -> "Real readings from Sukrara"
+                s.demoAt(System.currentTimeMillis()) != null -> "MADE-UP VALUES, until ${Draw.clock(s.demoUntil)}"
+                else -> "No values chosen: nothing is shown in the car"
+            }
+        }
         text { s ->
             val lsposed = Lab.service
             when {
@@ -49,21 +55,20 @@ class MainActivity : Activity() {
                 else -> "LSPosed: on, for Android Auto"
             } + (Lab.why?.takeIf { !s.on }?.let { "\n$it" } ?: "")
         }
-        switch("Use in Android Auto", "The main switch. Off: Android Auto is left alone from its next start.", Setup.ON) { if (it) Lab.turnedOn() }
+        switch("Use in Android Auto", "The main switch. Off: Android Auto is left alone from its next start.", Setup.ON, Lab::turn)
 
         heading("Where the values come from")
-        switch("Real readings from Sukrara", "First allow \"Auto root lab\" in Sukrara: Share with apps, Broadcasts.", Setup.REAL) { if (!it) Lab.forget() }
-        cycle("Made-up value", Setup.DEMO, { it.demo }, DemoKind.entries)
+        switch("Real readings from Sukrara", "First allow \"Auto root lab\" in Sukrara: Share with apps, Broadcasts.", Setup.REAL, Lab::real)
+        madeUp()
 
         heading("On the cover of whatever plays")
         switch("Glucose on the cover", "Only in the car. The phone keeps the real cover.", Setup.COVER)
-        cycle("Look", Setup.COVER_LOOK, { it.coverLook }, CoverLook.entries)
-        picture(180, 180) { s, snap, at -> draw.cover(null, snap, at, s.coverLook) }
+        picture(180, 180) { snap, at -> draw.cover(null, snap, at) }
 
         heading("In the taskbar")
-        switch("Value and arrow", "Always visible, at one end of the bar.", Setup.BAR)
+        switch("Value, arrow and time", "Always visible, at one end of the bar.", Setup.BAR)
         switch("At the other end", "Left instead of right, bottom instead of top.", Setup.BAR_OTHER)
-        picture(80, 80) { _, snap, at -> draw(160, 160) { draw.bar(it, 160f, 160f, snap, at) } }
+        picture(80, 104) { snap, at -> draw(160, 208) { draw.bar(it, 160f, 208f, snap, at) } }
 
         heading("Floating card")
         switch("Small card", "Drag it on the car's screen, or place it here.", Setup.CARD)
@@ -73,7 +78,7 @@ class MainActivity : Activity() {
         slider("Top to bottom", Setup.CARD_Y) { it.cardY }
         button("Size") { set -> Lab.set { putInt(Setup.CARD_DP, SIZES[(SIZES.indexOf(set.cardDp) + 1) % SIZES.size]) } }
         switch("In a window of its own", "Off: inside the window Android Auto has there.", Setup.CARD_WINDOW)
-        picture(200, 120) { _, snap, at -> draw(600, 360) { draw.card(it, 600f, 360f, snap, at) } }
+        picture(200, 120) { snap, at -> draw(600, 360) { draw.card(it, 600f, 360f, snap, at) } }
 
         heading("Android Auto's car widgets")
         switch("Car widgets and the new look", "Google hasn't released them. From Android Auto's next start; its settings then have Car widgets.", Setup.WIDGETS)
@@ -104,7 +109,8 @@ class MainActivity : Activity() {
         updating = false
     }
 
-    private fun snap(s: Setup) = if (s.real) Lab.readings() else Demo.at(System.currentTimeMillis(), s.demo)
+    /** What the car would show; with nothing chosen, how a missing reading looks. */
+    private fun snap(s: Setup) = s.snap(System.currentTimeMillis(), Lab::readings) ?: Snap(emptyList(), null, demo = false)
 
     private fun px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
 
@@ -137,14 +143,12 @@ class MainActivity : Activity() {
         title: String,
         does: String,
         key: String,
-        also: (Boolean) -> Unit = {},
+        save: (Boolean) -> Unit = { on -> Lab.set { putBoolean(key, on) } },
     ) {
         val v = Switch(this)
         v.text = "$title\n$does"
         v.setOnCheckedChangeListener { _, on ->
-            if (updating) return@setOnCheckedChangeListener
-            also(on)
-            Lab.set { putBoolean(key, on) }
+            if (!updating) save(on)
         }
         updates += { v.isChecked = Lab.settings.getBoolean(key, false) }
         add(v)
@@ -159,14 +163,13 @@ class MainActivity : Activity() {
         add(it, WRAP_CONTENT)
     }
 
-    private fun <T : Enum<T>> cycle(
-        title: String,
-        key: String,
-        now: (Setup) -> T,
-        all: List<T>,
-    ) {
-        val b = button(title) { s -> Lab.set { putString(key, all[(all.indexOf(now(s)) + 1) % all.size].name) } }
-        updates += { b.text = "$title: ${now(it).name.lowercase()}" }
+    /** The first tap chooses made-up values, for an hour; each further one the next kind. */
+    private fun madeUp() {
+        val all = DemoKind.entries
+
+        fun now(s: Setup) = s.demoAt(System.currentTimeMillis())
+        val b = button("") { s -> Lab.demo(now(s)?.let { all[(it.ordinal + 1) % all.size] } ?: s.demo) }
+        updates += { b.text = "Made-up value, for an hour: ${now(it)?.name?.lowercase() ?: "none"}" }
     }
 
     private fun slider(
@@ -226,10 +229,10 @@ class MainActivity : Activity() {
     private fun picture(
         w: Int,
         h: Int,
-        paint: (Setup, Snap, Long) -> Bitmap,
+        paint: (Snap, Long) -> Bitmap,
     ) {
         val v = ImageView(this)
-        updates += { v.setImageBitmap(paint(it, snap(it), System.currentTimeMillis())) }
+        updates += { v.setImageBitmap(paint(snap(it), System.currentTimeMillis())) }
         add(v, px(w), px(h))
     }
 

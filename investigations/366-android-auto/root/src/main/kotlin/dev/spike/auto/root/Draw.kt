@@ -7,12 +7,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.view.View
 import java.text.DateFormat
@@ -22,8 +20,11 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * A small redraw of Sukrara's card for this lab: the rounded number in its range's colour, the turned arrow, the line
- * on a logarithmic scale. In Sukrara the one renderer (SukraraGraph) draws every place.
+ * A small redraw of Sukrara's card for this lab: the rounded number in its range's colour, the turned arrow, the mini
+ * graph. In Sukrara the one renderer (SukraraGraph) draws every place.
+ *
+ * Every picture carries the reading's time, a fresh one too: the car may keep a picture for longer than we know. A
+ * made-up value has a colour that no real one has, and says *demo*.
  */
 class Draw(
     private val face: Typeface,
@@ -45,19 +46,20 @@ class Draw(
         s: Snap,
         at: Long,
         center: Boolean = false,
+        color: Int = ink(s, at),
     ): Float {
         val old = s.old(at)
-        val p = text(ink(s, at), 100f)
-        // as wide as a three-digit value with its arrow, so that the size doesn't jump
-        val wide = p.measureText("388") + 100 * (GAP + MARK)
+        val p = text(color, 100f)
+        // as wide as the widest value with its arrow, so that the size doesn't jump and nothing leaves the box
+        val wide = p.measureText(WIDEST) + 100 * (GAP + MARK)
         p.textSize = min(box.height() / CAP, box.width() / wide * 100)
         val px = p.textSize
-        val number = s.now?.mgdl?.toString() ?: "–"
+        val number = s.number(at)
         val arrow = s.trend.takeIf { !old }
         val w = p.measureText(number) + if (arrow != null) px * (GAP + MARK) else 0f
         val x = if (center) box.centerX() - w / 2 else box.left
         val base = box.centerY() + px * CAP / 2
-        number(cv, number, x, base, p, old && s.now != null)
+        number(cv, number, x, base, p, old && !s.gone(at))
         if (arrow != null) arrow(cv, x + p.measureText(number) + px * (GAP + MARK / 2), base - px * CAP / 2, px * MARK * 1.05f, arrow, p)
         return x + w
     }
@@ -100,14 +102,8 @@ class Draw(
         cv.restore()
     }
 
-    /** What goes under or beside the value: the time of an old reading, "demo" for a made-up one, else nothing. */
-    private fun note(
-        s: Snap,
-        at: Long,
-    ) = listOfNotNull(
-        if (s.old(at)) s.now?.let { clock(it.t) } ?: "no reading" else null,
-        "demo".takeIf { s.demo },
-    ).joinToString(" · ")
+    /** The lines under or beside the value: when its reading was taken, always, and "demo" for a made-up one. */
+    fun notes(s: Snap) = listOfNotNull(s.now?.let { clock(it.t) } ?: "no reading", "demo".takeIf { s.demo })
 
     /** The taskbar's own piece of the bar: one line in a bar along the bottom, number over arrow in one at the side. */
     fun bar(
@@ -117,28 +113,41 @@ class Draw(
         s: Snap,
         at: Long,
     ) {
-        val m = min(w, h) * .06f
+        val thick = min(w, h)
+        val m = thick * .06f
         val r = RectF(m, m, w - m, h - m)
-        cv.drawRoundRect(r, min(w, h) * .2f, min(w, h) * .2f, paint(GROUND))
-        val note = note(s, at)
-        val small = min(w, h) * .15f
-        val below = if (note.isEmpty()) 0f else small * 1.15f
-        val pad = min(w, h) * .12f
-        if (w > h * 1.25f) {
+        cv.drawRoundRect(r, thick * .2f, thick * .2f, paint(GROUND))
+        val wide = w > h * 1.25f
+        val notes = if (wide) listOf(notes(s).joinToString(" · ")) else notes(s)
+        val small = thick * .19f
+        val below = notes.size * small * LINE
+        val pad = thick * .12f
+        if (wide) {
             value(cv, RectF(r.left + pad, r.top + pad, r.right - pad, r.bottom - pad - below), s, at, center = true)
         } else {
             val p = text(ink(s, at), 100f)
-            val number = s.now?.mgdl?.toString() ?: "–"
+            val number = s.number(at)
             val rows = r.height() - 2 * pad - below
-            p.textSize = min((r.width() - pad) / p.measureText("388") * 100, rows * .58f / CAP)
+            p.textSize = min((r.width() - pad) / p.measureText(WIDEST) * 100, rows * .58f / CAP)
             val px = p.textSize
             val arrow = s.trend.takeIf { !s.old(at) }
             val base = r.top + pad + px * CAP + if (arrow == null) (rows - px * CAP) / 2 else 0f
-            number(cv, number, w / 2 - p.measureText(number) / 2, base, p, s.old(at) && s.now != null)
+            number(cv, number, w / 2 - p.measureText(number) / 2, base, p, s.old(at) && !s.gone(at))
             if (arrow != null) arrow(cv, w / 2, (base + r.top + pad + rows) / 2 + px * .04f, min(px * .8f, rows * .42f), arrow, p)
         }
-        if (note.isNotEmpty()) small(cv, note, w / 2, r.bottom - pad * .7f, small, r.width() - pad, Paint.Align.CENTER)
+        lines(cv, notes, w / 2, r.bottom - pad * .7f - below, small, r.width() - pad, Paint.Align.CENTER)
     }
+
+    /** [of] one under the other, from [top] down. */
+    private fun lines(
+        cv: Canvas,
+        of: List<String>,
+        x: Float,
+        top: Float,
+        px: Float,
+        room: Float,
+        align: Paint.Align,
+    ) = of.forEachIndexed { i, line -> small(cv, line, x, top + px * (.9f + i * LINE), px, room, align) }
 
     private fun small(
         cv: Canvas,
@@ -148,14 +157,15 @@ class Draw(
         px: Float,
         room: Float,
         align: Paint.Align,
+        color: Int = SOFT,
     ) {
-        val p = text(SOFT, px).apply { textAlign = align }
+        val p = text(color, px).apply { textAlign = align }
         val w = p.measureText(text)
         if (w > room) p.textSize = px * room / w
         cv.drawText(text, x, base, p)
     }
 
-    /** The floating card: value and note above, the last three hours below. */
+    /** The floating card: value, time and "demo" above, the mini graph below. */
     fun card(
         cv: Canvas,
         w: Float,
@@ -167,12 +177,14 @@ class Draw(
         val m = h * .11f
         val head = h * .40f
         val end = value(cv, RectF(m, m, w * .66f, m + head), s, at)
-        val note = note(s, at)
-        if (note.isNotEmpty()) small(cv, note, w - m, m + h * .12f, h * .11f, w - m - end - m * .5f, Paint.Align.RIGHT)
+        lines(cv, notes(s), w - m, m, h * .13f, w - m - end - m * .5f, Paint.Align.RIGHT)
         chart(cv, RectF(m, m + head + h * .08f, w - m, h - m), s, at)
     }
 
-    /** The line, logarithmic, with 70 and 180 as dashed lines. */
+    /**
+     * Sukrara's mini graph, redrawn: the last three hours in white on a logarithmic time axis that ends now (the last
+     * hour takes two thirds of it), 70 to 180 behind it, the newest reading as a dot in its colour.
+     */
     private fun chart(
         cv: Canvas,
         box: RectF,
@@ -182,73 +194,72 @@ class Draw(
         val pts = s.points
         if (pts.isEmpty() || box.width() <= 0 || box.height() <= 0) return
         val stroke = max(2f, box.height() * .06f)
+        // the line's round ends and the dot stay inside the box
+        val left = box.left + stroke * .5f
         val right = box.right - stroke * 1.4f
         val hi = ln(max(200, pts.maxOf { it.mgdl } + 10).toFloat())
         val lo = ln(min(60, pts.minOf { it.mgdl } - 4).toFloat())
         val from = at - Snap.KEEP_MS
+
+        fun y(v: Float) = box.bottom - (ln(v) - lo) / (hi - lo) * box.height()
+
+        fun x(t: Long) = right - ln(1 + max(0L, at - t) / 600_000f) / ln(19f) * (right - left)
+        cv.drawRect(left, y(180f), right, y(70f), paint(BAND))
         val dash =
             paint(SOFT).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = max(1f, stroke * .3f)
                 pathEffect = DashPathEffect(floatArrayOf(strokeWidth * 3, strokeWidth * 3), 0f)
             }
-
-        fun y(v: Float) = box.bottom - (ln(v) - lo) / (hi - lo) * box.height()
-
-        fun x(t: Long) = box.left + (t - from).toFloat() / Snap.KEEP_MS * (right - box.left)
-        for (v in listOf(70f, 180f)) cv.drawLine(box.left, y(v), right, y(v), dash)
+        for (v in listOf(70f, 180f)) cv.drawLine(left, y(v), right, y(v), dash)
+        val old = s.old(at)
         val line =
-            paint(0).apply {
+            paint(if (old) SOFT else WHITE).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = stroke
                 strokeCap = Paint.Cap.ROUND
             }
-        val old = s.old(at)
         for (i in 1 until pts.size) {
             val a = pts[i - 1]
             val b = pts[i]
             if (a.t < from || b.t - a.t > 20 * 60_000L) continue
-            line.color = if (old) SOFT else range((a.mgdl + b.mgdl) / 2)
             cv.drawLine(x(a.t), y(a.mgdl.toFloat()), x(b.t), y(b.mgdl.toFloat()), line)
         }
         val last = pts.last()
-        if (last.t >= from) cv.drawCircle(x(last.t), y(last.mgdl.toFloat()), stroke * 1.3f, paint(if (old) SOFT else range(last.mgdl)))
+        if (last.t >= from) cv.drawCircle(x(last.t), y(last.mgdl.toFloat()), stroke * 1.3f, paint(ink(s, at)))
     }
 
     /**
-     * A player's cover with the glucose on it. The car crops, rounds and dims covers, so everything that matters stays
-     * off the outer 8 %. No [cover] (not loaded, or the song has none): the same on a dark ground.
+     * A player's cover with the glucose on it: the owner's look B, the mini graph under the number. All of it stays in
+     * [SAFE] and in the upper two thirds, because of what the bench measured on the dashboard's music card
+     * (bench/RESULTS.md): it shows only the middle 59 % of a square cover, with its own title and buttons over the lowest
+     * quarter. A number cut there is a wrong number.
+     *
+     * The card also lays a veil over the cover that leaves about 27 % of it. The dark red of a very low value would come
+     * out at 1.3 to 1 (layout/LAYOUT.md), so here the number and the time are white; the dot of the mini graph keeps the colour.
+     *
+     * No [cover] (not loaded, or the song has none): the same on a dark ground.
      */
     fun cover(
         cover: Bitmap?,
         s: Snap,
         at: Long,
-        look: CoverLook,
         size: Int = 600,
     ): Bitmap {
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val cv = Canvas(out)
         val k = size.toFloat()
-        val m = k * .08f
+        val left = k * (1 - SAFE) / 2
+        val right = k - left
         cv.drawColor(OPAQUE)
-        if (cover != null) picture(cv, cover, k)
-        val note = note(s, at)
-        when (look) {
-            CoverLook.FULL -> {
-                if (cover != null) cv.drawColor(DIM)
-                value(cv, RectF(m, m, k - m, k * .46f), s, at, center = true)
-                if (note.isNotEmpty()) small(cv, note, k / 2, k * .555f, k * .07f, k - 2 * m, Paint.Align.CENTER)
-                chart(cv, RectF(m, k * .60f, k - m, k - m), s, at)
-            }
-
-            CoverLook.BAND -> {
-                val shade = LinearGradient(0f, k * .40f, 0f, k * .62f, 0x00101012, GROUND, Shader.TileMode.CLAMP)
-                cv.drawRect(RectF(0f, k * .40f, k, k), Paint().apply { shader = shade })
-                val end = value(cv, RectF(m, k * .56f, k * .70f, k * .78f), s, at)
-                if (note.isNotEmpty()) small(cv, note, k - m, k * .70f, k * .055f, k - m - end - k * .02f, Paint.Align.RIGHT)
-                chart(cv, RectF(m, k * .81f, k - m, k - m), s, at)
-            }
+        if (cover != null) {
+            picture(cv, cover, k)
+            cv.drawColor(DIM)
         }
+        val color = if (s.demo || s.old(at)) ink(s, at) else WHITE
+        value(cv, RectF(left, k * .11f, right, k * .31f), s, at, center = true, color = color)
+        small(cv, notes(s).joinToString(" · "), k / 2, k * .405f, k * .07f, right - left, Paint.Align.CENTER, WHITE)
+        chart(cv, RectF(left, k * .45f, right, k * .64f), s, at)
         return out
     }
 
@@ -267,13 +278,31 @@ class Draw(
     private fun ink(
         s: Snap,
         at: Long,
-    ) = if (s.old(at)) SOFT else range(s.now!!.mgdl)
+    ) = when {
+        s.demo -> DEMO
+        s.old(at) -> SOFT
+        else -> range(s.now!!.mgdl)
+    }
 
     companion object {
         private const val GROUND = 0xE6101012.toInt()
         private const val OPAQUE = 0xFF1C1C1E.toInt()
         private const val DIM = 0xB8101012.toInt()
         private const val SOFT = 0xFFA3A3A8.toInt()
+        private const val WHITE = 0xFFFFFFFF.toInt()
+        private const val BAND = 0x293DD47A
+
+        /** Made-up values, and nothing else in Sukrara: violet. */
+        const val DEMO = 0xFFC9A0FF.toInt()
+
+        /** How much of a cover's width the glucose may use, in its middle. */
+        const val SAFE = .54f
+
+        /** The widest number of Sukrara's font from 40 to 400. */
+        private const val WIDEST = "400"
+
+        /** From one small line to the next. */
+        private const val LINE = 1.15f
 
         /** ValueGlyphs' measures, in the number's text size. */
         private const val CAP = .72f
@@ -305,27 +334,27 @@ class Draw(
     }
 }
 
-/** Fills a place with the reading of now. Whatever goes wrong here goes wrong in Android Auto's own drawing: better nothing drawn. */
-class Painter(
-    private val snap: () -> Snap,
-    private val paint: (Canvas, Float, Float, Snap, Long) -> Unit,
-) {
-    fun draw(
-        canvas: Canvas,
-        w: Int,
-        h: Int,
-    ) {
-        runCatching { paint(canvas, w.toFloat(), h.toFloat(), snap(), System.currentTimeMillis()) }
-    }
-}
-
-/** A place on the screen that takes no touches: they go to what is behind it. */
-class GlucoseView(
+/**
+ * A place on the car's screen, with the reading of now; nothing when there is nothing to show ([snap] null). It draws
+ * itself again every few seconds for as long as it is on the screen: whatever else of ours fails, a value turns old by
+ * itself. A failure here would be one in Android Auto's own drawing, so it ends here. It takes no touches: they go to
+ * what is behind it.
+ */
+open class GlucoseView(
     context: Context,
-    snap: () -> Snap,
-    paint: (Canvas, Float, Float, Snap, Long) -> Unit,
+    private val snap: () -> Snap?,
+    private val paint: (Canvas, Float, Float, Snap, Long) -> Unit,
 ) : View(context) {
-    private val painter = Painter(snap, paint)
+    private val again = Runnable { invalidate() }
 
-    override fun onDraw(canvas: Canvas) = painter.draw(canvas, width, height)
+    override fun onDraw(canvas: Canvas) {
+        removeCallbacks(again)
+        postDelayed(again, Session.TICK_MS)
+        runCatching { snap()?.let { paint(canvas, width.toFloat(), height.toFloat(), it, System.currentTimeMillis()) } }
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(again)
+        super.onDetachedFromWindow()
+    }
 }

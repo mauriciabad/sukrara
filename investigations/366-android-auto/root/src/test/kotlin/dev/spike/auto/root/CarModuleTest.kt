@@ -3,9 +3,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.spike.auto.root
 
+import android.app.ActivityManager
 import android.app.Application
+import android.app.ApplicationExitInfo
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.media.session.MediaController
 import android.os.Looper
 import android.provider.Settings
@@ -15,6 +19,8 @@ import io.github.libxposed.api.XposedInterface.Hooker
 import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -22,7 +28,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowActivityManager
 import org.robolectric.shadows.ShadowDisplayManager
+import java.io.File
 import java.lang.reflect.Executable
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
@@ -84,20 +92,43 @@ class CarModuleTest {
         return self
     }
 
-    /** Android Auto's Application comes up: the module's hook after it runs. */
-    private fun appStarts() {
-        val (method, hook) = hooked.entries.single { it.key.name == "onCreate" }
-        hook.intercept(
+    /** Android Auto calls [method], and ours is around it: [own] is what Android Auto itself would answer. */
+    private fun call(
+        method: String,
+        self: Any?,
+        args: List<Any?> = emptyList(),
+        own: Any? = null,
+    ): Any? =
+        hooked.entries.single { it.key.name == method }.value.intercept(
             stub<XposedInterface.Chain> { m, _ ->
                 when (m.name) {
-                    "getThisObject" -> app
-                    "getArgs" -> emptyList<Any?>()
-                    "getExecutable" -> method
+                    "getThisObject" -> self
+                    "getArgs" -> args
+                    "proceed" -> own
                     else -> null
                 }
             },
         )
+
+    /** Android Auto's Application comes up: the module's hook after it runs. */
+    private fun appStarts() {
+        call("onCreate", app)
         pass(1_000)
+    }
+
+    /** Android's list of how Android Auto's processes ended. */
+    private fun crashed(times: Int) {
+        val list = shadowOf(app.getSystemService(ActivityManager::class.java))
+        repeat(times) {
+            list.addApplicationExitInfo(
+                ShadowActivityManager.ApplicationExitInfoBuilder
+                    .newBuilder()
+                    .setProcessName("$GEARHEAD:shared")
+                    .setReason(ApplicationExitInfo.REASON_CRASH)
+                    .setTimestamp(System.currentTimeMillis())
+                    .build(),
+            )
+        }
     }
 
     private fun pass(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
@@ -131,27 +162,67 @@ class CarModuleTest {
         assertTrue(hooked.keys.all { it.declaringClass == MediaController::class.java || it.declaringClass.name.startsWith("android.app.") })
     }
 
-    @Test fun `the app hears of a car, once as a start, and that Android Auto still runs a minute later`() {
-        on(Setup.CARD)
+    @Test fun `the app hears of a car, and what was found in it`() {
+        on(Setup.CARD, Setup.REAL)
         module("$GEARHEAD:projection")
         appStarts()
         assertEquals(emptyList<Any>(), told(Wire.HELLO))
         car()
-        assertEquals(listOf(true), told(Wire.HELLO).map { it.getBooleanExtra("first", false) })
+        assertEquals(1, told(Wire.HELLO).size)
         assertEquals("$LAB.CarReceiver", told(Wire.HELLO)[0].component!!.className)
         assertTrue(told(Wire.REPORT).last().getStringExtra("text")!!.contains("display: Dashboard · 410x700"))
-        assertEquals(0, told(Wire.ALIVE).size)
-        pass(61_000)
-        assertEquals(1, told(Wire.ALIVE).size)
+        assertEquals(0, told(Wire.BRAKED).size)
     }
 
     @Test fun `the setting that adb can write turns it off`() {
-        on(Setup.CARD)
+        on(Setup.CARD, Setup.REAL)
         Settings.Global.putInt(app.contentResolver, "sukrara_car_off", 1)
         module("$GEARHEAD:projection")
         appStarts()
         car()
         assertEquals(emptyList<Any>(), told(Wire.HELLO))
+    }
+
+    @Test fun `after three crashes ours stays out, and the app is told`() {
+        on(Setup.CARD, Setup.REAL)
+        crashed(3)
+        module("$GEARHEAD:projection")
+        appStarts()
+        car()
+        assertEquals(emptyList<Any>(), told(Wire.HELLO))
+        assertTrue(told(Wire.BRAKED).single().getStringExtra("why")!!.startsWith("Android Auto crashed or hung 3 times"))
+    }
+
+    /** The widgets' switches, with stand-ins for the classes that the search finds. */
+    private fun widgets() {
+        on(Setup.WIDGETS)
+        val classes = listOf(StandInFlag::class.java, StandInYesNo::class.java).joinToString(";") { it.name }
+        prefs.edit().putString(Setup.FLAG_CLASSES, classes).putString(Setup.FLAG_BUILD, buildOf("/no/such.apk")).commit()
+    }
+
+    private val earth = StandInYesNo("CieloFeature__earth_enabled", false)
+
+    @Test fun `a crash loop of the widgets is braked before Android Auto starts, in a process that draws nothing`() {
+        widgets()
+        crashed(3)
+        module("$GEARHEAD:shared")
+        call("attachBaseContext", app, listOf(app.baseContext))
+        assertEquals(false, call("ev", earth, own = false))
+        assertEquals(1, told(Wire.BRAKED).size)
+        // asked once per process
+        appStarts()
+        assertEquals(1, told(Wire.BRAKED).size)
+    }
+
+    @Test fun `without crashes the widgets' switches answer in every process`() {
+        widgets()
+        crashed(2)
+        module("$GEARHEAD:shared")
+        assertEquals(true, call("ev", earth, own = false))
+        call("attachBaseContext", app, listOf(app.baseContext))
+        appStarts()
+        assertEquals(true, call("ev", earth, own = false))
+        assertEquals(emptyList<Any>(), told(Wire.HELLO) + told(Wire.BRAKED))
     }
 
     @Test fun `the widgets' switches without a class found change nothing`() {
@@ -163,55 +234,124 @@ class CarModuleTest {
     @Test fun `an exception of ours never leaves a hook`() {
         on(Setup.COVER)
         module("$GEARHEAD:projection")
-        val get = hooked.entries.single { it.key.name == "getMetadata" }.value
         // not a MediaController: our part fails, Android Auto gets its own answer
-        val result =
-            get.intercept(
-                stub<XposedInterface.Chain> { m, _ ->
-                    when (m.name) {
-                        "getThisObject" -> "nonsense"
-                        "getArgs" -> emptyList<Any?>()
-                        "proceed" -> "its own"
-                        else -> null
-                    }
-                },
-            )
-        assertEquals("its own", result)
+        assertEquals("its own", call("getMetadata", "nonsense", own = "its own"))
     }
 }
 
-/** The app's own brake: a start of Android Auto that repeats turns everything off. */
-@RunWith(RobolectricTestRunner::class)
+/** When Android Auto crashes again and again, ours stays out of it. */
 class BrakeTest {
     private val now = 1_790_000_000_000L
 
-    @Before fun app() {
-        Lab.init(RuntimeEnvironment.getApplication())
-        Lab.turnedOn()
-        Lab.set { putBoolean(Setup.ON, true) }
+    private fun exits(
+        n: Int,
+        reason: Int = ApplicationExitInfo.REASON_CRASH,
+        ago: Long = 60_000,
+    ) = List(n) { Exit(now - ago - it, reason) }
+
+    private fun stops(
+        exits: List<Exit>,
+        since: Long = 0,
+    ) = Brake.why(exits, since, now) != null
+
+    @Test fun `three crashes or hangs, however long after the start`() {
+        assertFalse(stops(exits(2)))
+        assertTrue(stops(exits(3)))
+        assertTrue(stops(exits(1) + exits(1, ApplicationExitInfo.REASON_ANR, 40 * 60_000L) + exits(1, ApplicationExitInfo.REASON_CRASH_NATIVE, 90 * 60_000L)))
+        assertTrue(stops(exits(3, ApplicationExitInfo.REASON_SIGNALED)))
     }
 
-    private val on get() = Setup(Lab.settings).on
+    @Test fun `closing Android Auto on purpose, an update or a lack of memory never count`() {
+        assertFalse(
+            stops(
+                exits(9, ApplicationExitInfo.REASON_USER_REQUESTED) + exits(9, ApplicationExitInfo.REASON_PACKAGE_UPDATED) +
+                    exits(9, ApplicationExitInfo.REASON_LOW_MEMORY) + exits(9, ApplicationExitInfo.REASON_EXIT_SELF) + exits(2),
+            ),
+        )
+    }
 
-    @Test fun `the third start in five minutes`() {
-        Lab.started(now)
-        Lab.started(now + 20_000)
-        assertTrue(on)
-        Lab.started(now + 40_000)
-        assertEquals(false, on)
+    @Test fun `old ones, and those from before it was turned on again, don't count`() {
+        assertFalse(stops(exits(9, ago = Brake.WITHIN_MS)))
+        assertFalse(stops(exits(9), since = now - 30_000))
+        assertTrue(stops(exits(9), since = now - 90_000))
+    }
+}
+
+/** What the module says: everything once, and a failure always. */
+class SaidTest {
+    @Test fun `many lines can't silence a failure`() {
+        val said = Said()
+        repeat(500) { said.add("line $it") }
+        assertFalse(said.add("one more line"))
+        assertTrue(said.add("card failed: java.lang.IllegalStateException: no"))
+        assertTrue(said.toString().startsWith("card failed"))
+    }
+
+    @Test fun `each line once, the same failure of another object too`() {
+        val said = Said()
+        assertTrue(said.add("car: connected"))
+        assertFalse(said.add("car: connected"))
+        assertTrue(said.add("look failed: View@1a2b3c4 is gone"))
+        assertFalse(said.add("look failed: View@99ffee0 is gone"))
+    }
+}
+
+/** The app's side: the main switch, where the values come from, and who may send readings. */
+@RunWith(RobolectricTestRunner::class)
+class LabTest {
+    private val app = RuntimeEnvironment.getApplication()
+
+    @Before fun fresh() {
+        Lab.init(app)
+        Lab.real(false)
+        Lab.turn(true)
+    }
+
+    private val setup get() = Setup(Lab.settings)
+
+    @Test fun `the brake turns the main switch off, and turning it on starts the count again`() {
+        Lab.braked("Android Auto crashed or hung 3 times in two hours")
+        assertFalse(setup.on)
         assertTrue(Lab.why!!.startsWith("Turned itself off"))
+        val before = System.currentTimeMillis()
+        Lab.turn(true)
+        assertTrue(setup.on)
+        assertNull(Lab.why)
+        assertTrue(setup.since >= before)
     }
 
-    @Test fun `a minute of life, or time between them, starts the count again`() {
-        Lab.started(now)
-        Lab.started(now + 20_000)
-        Lab.alive()
-        pass()
-        Lab.started(now + 90_000)
-        Lab.started(now + 90_000 + 6 * 60_000)
-        Lab.started(now + 90_000 + 12 * 60_000)
-        assertTrue(on)
+    @Test fun `made-up values are chosen, last an hour, and never mix with real ones`() {
+        val now = System.currentTimeMillis()
+        assertNull(setup.snap(now) { error("not asked") })
+        Lab.demo(DemoKind.LOW)
+        assertTrue(setup.snap(System.currentTimeMillis()) { error("not asked") }!!.demo)
+        assertNull(setup.demoAt(setup.demoUntil))
+        // the clock put back doesn't give them more time
+        assertNull(setup.demoAt(setup.demoUntil - Setup.DEMO_MS - 1))
+        Lab.real(true)
+        assertNull(setup.demoAt(System.currentTimeMillis()))
+        Lab.add(Point(now, 99), 0f)
+        assertEquals(listOf(Point(now, 99)), Lab.readings().points)
+        Lab.demo(DemoKind.MOVING)
+        assertFalse(setup.real)
+        assertEquals(emptyList<Point>(), Lab.readings().points)
     }
 
-    private fun pass() = shadowOf(Looper.getMainLooper()).idle()
+    @Test fun `a reading from before the clock was put back doesn't hold off new ones`() {
+        Lab.real(true)
+        val now = System.currentTimeMillis()
+        app.getSharedPreferences("kept", Context.MODE_PRIVATE).edit().putString("points", "[[${now + 600_000},150]]").commit()
+        Lab.add(Point(now, 99), 0f)
+        assertEquals(listOf(Point(now, 99)), Lab.readings().points)
+    }
+
+    @Test fun `only Sukrara may send readings`() {
+        val receiver = app.packageManager.getReceiverInfo(ComponentName(app, SukraraReceiver::class.java), PackageManager.ComponentInfoFlags.of(0))
+        assertEquals("app.mauri.sukrara.permission.SYSTEMUI_STATE", receiver.permission)
+        // and that is still a permission only Sukrara's signature gets
+        val sukrara = File("../../../apps/android/monitor/src/main/AndroidManifest.xml").readText()
+        val name = "android:name=\"\${applicationId}.permission.SYSTEMUI_STATE\""
+        assertTrue(Regex("<permission\\s+${Regex.escape(name)}\\s+android:protectionLevel=\"signature\"").containsMatchIn(sukrara))
+        assertTrue("<uses-permission $name" in sukrara)
+    }
 }

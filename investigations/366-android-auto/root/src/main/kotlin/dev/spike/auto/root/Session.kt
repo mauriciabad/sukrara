@@ -28,9 +28,9 @@ class Session(
 ) {
     private val manager = app.getSystemService(DisplayManager::class.java)
     private val draw by lazy { Draw.of(app) }
-    private var running = false
+    @Volatile private var running = false
     @Volatile private var real = Snap(emptyList(), null, demo = false)
-    private val places = Places({ snap() }, { draw }, ::moved, say)
+    private val places = Places(::snap, { draw }, ::moved, say)
     private var shown: Any? = null
 
     /** Waits for a car. Until then this is one listener. */
@@ -49,19 +49,25 @@ class Session(
     }
 
     fun settingsChanged() {
-        main.post { guarded("settings") { look() } }
+        main.post { step() }
     }
 
     /** A display comes before its window: now, and twice again. */
     private fun soon() {
-        for (wait in listOf(0L, 700L, 2_500L)) main.postDelayed({ guarded("look") { look() } }, wait)
+        for (wait in listOf(0L, 700L, 2_500L)) main.postDelayed(::step, wait)
+    }
+
+    /** What is on the screen first: whatever fails while looking for places, no value of ours stays current by mistake. */
+    private fun step() {
+        guarded("drawing again") { redraw() }
+        guarded("look") { look() }
     }
 
     private fun look() {
         val displays = manager.displays.filter(::ofTheCar)
-        val car = displays.isNotEmpty() && setup().inCar
-        if (car && !running) begin()
-        if (!car && running) end()
+        val wanted = setup().inCar && setup().snap(System.currentTimeMillis()) { real } != null
+        if (displays.isNotEmpty() && wanted && !running) begin()
+        if (running && !(displays.isNotEmpty() && wanted)) end(if (wanted) "car: gone" else "car: nothing to show (no part on, or no values chosen)")
         if (!running) return
         val windows = WindowInspector.getGlobalWindowViews().filter { !places.owns(it) }
         for (d in displays) {
@@ -69,7 +75,6 @@ class Session(
             say("display: ${d.name} · ${size(d)} · ${roots.joinToString { "${it.javaClass.simpleName} ${it.width}x${it.height}" }.ifEmpty { "no window of this process" }}")
         }
         places.fill(app, setup(), displays, windows)
-        redraw()
     }
 
     @Suppress("DEPRECATION") // the display's own size is what's wanted, whatever window asks
@@ -82,27 +87,28 @@ class Session(
         object : Runnable {
             override fun run() {
                 if (!running) return
-                guarded("tick") { look() }
+                step()
                 main.postDelayed(this, TICK_MS)
             }
         }
 
     private fun begin() {
         running = true
+        // first of all: with it every failure below is looked at again, and what is shown goes on ageing
+        main.postDelayed(tick, TICK_MS)
         say("car: connected")
         app.registerReceiver(feed, IntentFilter(Wire.READINGS), Wire.PERMISSION, main, Context.RECEIVER_EXPORTED)
         hello()
-        cover.start { if (setup().cover) Cover.Look(draw, snap(), setup().coverLook) else null }
-        main.postDelayed(tick, TICK_MS)
+        cover.start { snap()?.takeIf { setup().cover }?.let { Cover.Look(draw, it) } }
     }
 
-    private fun end() {
+    private fun end(why: String) {
         running = false
-        say("car: gone")
+        say(why)
         main.removeCallbacks(tick)
         runCatching { app.unregisterReceiver(feed) }
         places.clear()
-        cover.stop()
+        guarded("the real cover") { cover.stop() }
         shown = null
         real = Snap(emptyList(), null, demo = false)
     }
@@ -120,16 +126,21 @@ class Session(
             }
         }
 
-    private fun snap() = setup().let { if (it.real) real else Demo.at(System.currentTimeMillis(), it.demo) }
+    /** What every place shows now. Null: nothing, and that is also what a place left behind by mistake draws after the drive. */
+    private fun snap(): Snap? = if (running) setup().snap(System.currentTimeMillis()) { real } else null
 
-    /** Draws again when what a place shows changed: a new reading, or the last one became old. */
+    /**
+     * Our own views at every look: they are small, and it costs nothing. The cover only when what it shows changed (a new
+     * reading, or the last one became old): Android Auto takes each one for the player's news.
+     */
     private fun redraw() {
-        val s = snap()
-        val now = listOf(s.points.lastOrNull(), s.trend, s.old(System.currentTimeMillis()), s.demo, setup().cover, setup().coverLook)
-        if (now == shown) return
-        shown = now
+        if (!running) return
         places.redraw()
+        val at = System.currentTimeMillis()
+        val now = snap()?.let { listOf(it.now, it.trend, it.old(at), it.gone(at), it.demo, setup().cover) }
+        if (now == shown) return
         cover.refresh()
+        shown = now
     }
 
     /** The card was dragged on the car's screen: the app keeps where. */

@@ -63,9 +63,43 @@ object Lab {
         onChange()
     }
 
-    /** LSPosed's copy: the only thing the module reads, also when this app isn't running. */
+    /** The main switch. On, Android Auto's crashes are counted from now ([Brake]). */
+    fun turn(on: Boolean) {
+        if (on) kept.edit().remove("why").apply()
+        set {
+            putBoolean(Setup.ON, on)
+            if (on) putLong(Setup.SINCE, System.currentTimeMillis())
+        }
+    }
+
+    /** Where the values come from: Sukrara, or one made-up series for an hour. Choosing one ends the other: they never mix. */
+    fun real(on: Boolean) {
+        if (!on) forget()
+        set {
+            putBoolean(Setup.REAL, on)
+            putLong(Setup.DEMO_UNTIL, 0L)
+        }
+    }
+
+    fun demo(kind: DemoKind) {
+        forget()
+        set {
+            putBoolean(Setup.REAL, false)
+            putString(Setup.DEMO, kind.name)
+            putLong(Setup.DEMO_UNTIL, System.currentTimeMillis() + Setup.DEMO_MS)
+        }
+    }
+
+    /**
+     * LSPosed's copy: the only thing the module reads, also when this app isn't running. Right after the app starts
+     * LSPosed isn't there yet, and Android Auto would still start with the old switches: the log says when it has them.
+     */
     private fun share() {
-        val to = service ?: return
+        val to = service
+        if (to == null) {
+            Log.i(TAG, "LSPosed isn't here yet: the settings wait")
+            return
+        }
         runCatching {
             val e = to.getRemotePreferences(Setup.PREFS).edit()
             for ((k, v) in settings.all) {
@@ -74,10 +108,13 @@ object Lab {
                     is String -> e.putString(k, v)
                     is Float -> e.putFloat(k, v)
                     is Int -> e.putInt(k, v)
+                    is Long -> e.putLong(k, v)
                 }
             }
-            e.apply()
-        }.onFailure { Log.w(TAG, "settings not shared with LSPosed", it) }
+            // apply() wouldn't say whether it arrived
+            check(e.commit()) { "LSPosed didn't take them" }
+            Log.i(TAG, "LSPosed has the settings: ${if (Setup(settings).on) "on" else "off"}")
+        }.onFailure { Log.w(TAG, "sharing the settings with LSPosed failed", it) }
     }
 
     // --- Android Auto's class for the widgets' switches ------------------------------------------------------------
@@ -125,7 +162,8 @@ object Lab {
         rate: Float,
     ) {
         val now = System.currentTimeMillis()
-        val had = readings().points
+        // one from the future was taken before the clock was put back: it must not hold off those that come now
+        val had = readings().points.filter { it.t <= now + Snap.FUTURE_MS }
         if (p.mgdl !in 20..600 || p.t > now + Snap.FUTURE_MS || now - p.t > Snap.KEEP_MS || had.lastOrNull().let { it != null && p.t <= it.t }) return
         val points = (had + p).filter { now - it.t <= Snap.KEEP_MS }
         kept
@@ -138,7 +176,7 @@ object Lab {
     }
 
     /** Real readings don't outlive the switch. */
-    fun forget() = kept.edit().remove("points").remove("rate").apply()
+    private fun forget() = kept.edit().remove("points").remove("rate").apply()
 
     /** To Android Auto, if the module listens there; otherwise nobody gets it. */
     fun send() {
@@ -157,29 +195,19 @@ object Lab {
         onChange()
     }
 
-    /**
-     * Android Auto started with a part of ours on. The third start in five minutes without a minute's life after any of
-     * them looks like a crash that repeats: everything off, so that the next start is Android Auto's own.
-     */
-    fun started(now: Long = System.currentTimeMillis()) {
-        val starts = kept.getString("starts", null).orEmpty().split(',').mapNotNull { it.toLongOrNull() }.filter { now - it in 0..5 * 60_000L } + now
-        if (starts.size < 3) {
-            kept.edit().putString("starts", starts.joinToString(",")).commit()
-            return
-        }
-        kept.edit().remove("starts").putString("why", "Turned itself off: Android Auto started three times in five minutes.").commit()
-        Log.w(TAG, "three starts without a minute's life: off")
-        set { putBoolean(Setup.ON, false) }
+    /** The module stopped itself inside Android Auto ([Brake]): the main switch off, so that it stays so. */
+    fun braked(reason: String) {
+        if (!Setup(settings).on) return
+        Log.w(TAG, "off: $reason")
+        kept.edit().putString("why", "Turned itself off: $reason.").apply()
+        turn(false)
     }
-
-    fun alive() = kept.edit().remove("starts").apply()
-
-    fun turnedOn() = kept.edit().remove("why").remove("starts").apply()
 }
 
 /**
  * Real readings from the installed Sukrara (docs/22-ecosystem-outputs.md: `glucodata.Minute`), once this app is allowed
- * in it. Another app could send these too; one that Android names and that isn't Sukrara is ignored.
+ * in it. That broadcast doesn't name its sender, so the manifest asks the sender for a permission that only Sukrara can
+ * hold (its own, for apps with its signature): Android itself drops everybody else's before it gets here.
  */
 class SukraraReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -187,7 +215,6 @@ class SukraraReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         if (intent.action != "glucodata.Minute" || !Setup(Lab.settings).real) return
-        if (sentFromPackage.let { it != null && !it.startsWith("app.mauri.sukrara") }) return
         Lab.add(
             Point(intent.getLongExtra("glucodata.Minute.Time", 0), intent.getIntExtra("glucodata.Minute.mgdl", 0)),
             intent.getFloatExtra("glucodata.Minute.Rate", Float.NaN),
@@ -202,12 +229,8 @@ class CarReceiver : BroadcastReceiver() {
     ) {
         if (sentFromPackage != GEARHEAD) return
         when (intent.action) {
-            Wire.HELLO -> {
-                if (intent.getBooleanExtra("first", false)) Lab.started()
-                Lab.send()
-            }
-
-            Wire.ALIVE -> Lab.alive()
+            Wire.HELLO -> Lab.send()
+            Wire.BRAKED -> Lab.braked(intent.getStringExtra("why").orEmpty())
             Wire.REPORT -> Lab.report(intent.getStringExtra("text").orEmpty())
             Wire.MOVED ->
                 Lab.set {
@@ -225,17 +248,19 @@ class CommandReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         val extras = intent.extras ?: return
-        if (extras.getBoolean(Setup.ON)) Lab.turnedOn()
-        if (extras.containsKey(Setup.REAL) && !extras.getBoolean(Setup.REAL)) Lab.forget()
         if (extras.getBoolean("find")) Lab.find(again = true)
+        if (extras.containsKey(Setup.REAL)) Lab.real(extras.getBoolean(Setup.REAL))
+        DemoKind.of(extras.getString(Setup.DEMO))?.let(Lab::demo)
         Lab.set {
-            for (k in listOf(Setup.ON, Setup.COVER, Setup.BAR, Setup.CARD, Setup.WIDGETS, Setup.WIDGETS_MORE, Setup.REAL, Setup.BAR_OTHER, Setup.CARD_WINDOW)) {
+            for (k in listOf(Setup.COVER, Setup.BAR, Setup.CARD, Setup.WIDGETS, Setup.WIDGETS_MORE, Setup.BAR_OTHER, Setup.CARD_WINDOW)) {
                 if (extras.containsKey(k)) putBoolean(k, extras.getBoolean(k))
             }
-            for (k in listOf(Setup.DEMO, Setup.COVER_LOOK, Setup.CARD_DISPLAY)) extras.getString(k)?.let { putString(k, it) }
+            extras.getString(Setup.CARD_DISPLAY)?.let { putString(Setup.CARD_DISPLAY, it) }
             for (k in listOf(Setup.CARD_X, Setup.CARD_Y)) if (extras.containsKey(k)) putFloat(k, extras.getFloat(k))
             if (extras.containsKey(Setup.CARD_DP)) putInt(Setup.CARD_DP, extras.getInt(Setup.CARD_DP))
         }
+        // last: whoever turns it on finds the rest already chosen
+        if (extras.containsKey(Setup.ON)) Lab.turn(extras.getBoolean(Setup.ON))
         Log.i(TAG, "set: ${Lab.settings.all.filterKeys { it != Setup.FLAG_CLASSES }}; LSPosed ${if (Lab.service == null) "not there" else "there"}; finder: ${Lab.found}")
     }
 }

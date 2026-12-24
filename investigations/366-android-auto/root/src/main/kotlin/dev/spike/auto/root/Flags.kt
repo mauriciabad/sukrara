@@ -49,7 +49,7 @@ class Flags(
         for (g in getters) {
             runCatching { hooks.after(g) { self, _, was -> answer(self, was) } }
                 .onSuccess { count++ }
-                .onFailure { say("widgets: ${g.declaringClass.name}.${g.name} can't be hooked: $it") }
+                .onFailure { say("widgets: hooking ${g.declaringClass.name}.${g.name} failed: $it") }
         }
         installed = count > 0
         say("widgets: $count getters in ${classes.size} classes")
