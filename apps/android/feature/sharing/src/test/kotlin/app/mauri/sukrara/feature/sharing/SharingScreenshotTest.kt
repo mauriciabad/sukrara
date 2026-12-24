@@ -106,6 +106,7 @@ import app.mauri.sukrara.protocol.follow.FollowUpdate
 import app.mauri.sukrara.protocol.owner.IdentityCheck
 import app.mauri.sukrara.share.ble.NearbyServerCore
 import app.mauri.sukrara.share.ble.NearbyStatus
+import app.mauri.sukrara.share.follower.AskedBeside
 import app.mauri.sukrara.share.follower.FollowState
 import app.mauri.sukrara.share.follower.JoinResult
 import app.mauri.sukrara.share.follower.NearbyOffer
@@ -265,6 +266,18 @@ class SharingScreenshotTest {
                     relays = emptyMap(),
                 ),
         )
+
+    /** #392: asked beside LibreLinkUp, which goes on: opened from Settings › Source. */
+    private fun besideUi(status: FollowStatus) =
+        linkUi(status).let { u ->
+            u.copy(
+                facts = facts.copy(spec = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)),
+                index = 0,
+                count = 0,
+                single = true,
+                follow = (u.follow as FollowState.Following).copy(beside = AskedBeside(Person.Theirs.id, another = true)),
+            )
+        }
 
     /** The join step while a *Pair nearby* join waits on [check]. */
     private fun pairingUi(check: PairingCheck) =
@@ -657,6 +670,8 @@ class SharingScreenshotTest {
             },
             // a link join waiting: the match code as one quiet line (the wearer asks for it only for a leaked link)
             "setup-join-waiting" to { SetupContent(linkUi(FollowStatus.Requested), a) },
+            "setup-join-waiting-beside" to { SetupContent(besideUi(FollowStatus.Requested), a) },
+            "setup-join-declined-beside" to { SetupContent(besideUi(FollowStatus.Declined), a) },
             "setup-join-allowed" to { SetupContent(linkUi(FollowStatus.Active), a) },
             "following-waiting" to {
                 FollowingContent(linkUi(FollowStatus.Requested).follow, failed = false, onStop = {}, onJoinAgain = {})

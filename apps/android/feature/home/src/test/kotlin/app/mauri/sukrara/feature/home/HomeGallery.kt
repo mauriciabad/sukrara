@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.ClockBehind
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.LinkUpdate
@@ -46,6 +47,7 @@ import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.feature.home.Samples.from
+import app.mauri.sukrara.feature.home.banners.AskedFollowTip
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.CrashNews
 import app.mauri.sukrara.feature.home.banners.GarminUpdateTip
@@ -260,6 +262,9 @@ class HomeGallery {
             // docs/45: the Libre app stopped uploading right after Sukrara's LibreView sign-in beside it
             "libreview-libre-app-stopped" to
                 ui(Samples.wearer(), banner = BannerKind.LibreAppStopped).copy(libreAppStopped = NOW.minus(Duration.ofMinutes(12))),
+            // #392: a follow asked for while a source reads, which goes on
+            "asked-follow" to
+                ui(Samples.wearer(), banner = BannerKind.AskedFollow).copy(askedFollow = AskedFollowTip("Ana", "0420", Link.Answer.None)),
         )
     }
 
