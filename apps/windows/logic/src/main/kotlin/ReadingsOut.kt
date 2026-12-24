@@ -32,7 +32,10 @@ class ReadingsOut(
     private val clock: Clock,
     private val send: (ToWindow) -> Unit,
 ) {
-    private var history = 0
+    @Volatile private var history = 0
+
+    /** The number of the history that is going out; null = none has yet. */
+    val sentHistory: Int? get() = history.takeIf { it > 0 }
 
     /** What was sent since [edge], by its time; of what is older only its [olderCount] is known. */
     private val sent = HashMap<Long, JsonArray>()

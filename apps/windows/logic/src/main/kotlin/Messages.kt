@@ -101,9 +101,12 @@ data class Seen(override val q: Int, val slot: String, val id: String) : Questio
 @Serializable @SerialName("opened")
 data class Opened(override val q: Int) : Question
 
-/** [same], here and below: the person said that it is (true) or isn't (false) the same person as before; null = nobody was asked. */
+/**
+ * [same], here and below: the person said that it is (true) or isn't (false) the same person as before; null = nobody was asked. [history]: that of the last
+ * [Readings] the window had when the person answered; another one is here by now: `changed`, and nothing is done.
+ */
 @Serializable @SerialName("choose")
-data class Choose(override val q: Int, val person: String, val kind: String, val same: Boolean? = null) : Question
+data class Choose(override val q: Int, val person: String, val kind: String, val same: Boolean? = null, val history: Int? = null) : Question
 
 /** With an account and its password, or with where the source's own page ended ([redirectedTo], after [SignInPage]). No data class: its text would hold the password. */
 @Serializable @SerialName("signIn")
@@ -132,7 +135,7 @@ data class Retry(override val q: Int, val kind: String) : Question
 
 /** [id] null: the one that waits is forgotten. */
 @Serializable @SerialName("patient")
-data class Patient(override val q: Int, val kind: String, val id: String? = null, val same: Boolean? = null) : Question
+data class Patient(override val q: Int, val kind: String, val id: String? = null, val same: Boolean? = null, val history: Int? = null) : Question
 
 /** *Bring back your history*, and its *Stop*. */
 @Serializable @SerialName("bringBack")
@@ -150,6 +153,7 @@ class Site(
     val token: String? = null,
     val treatments: Boolean,
     val same: Boolean? = null,
+    val history: Int? = null,
 ) : Question
 
 /** Looks for what can be read on this network: [SourceSetUp.found]. */
@@ -161,7 +165,7 @@ data class LookFor(override val q: Int, val kind: String) : Question
 class Invite(override val q: Int, val link: String) : Question
 
 @Serializable @SerialName("join")
-data class Join(override val q: Int, val name: String, val avatar: JsonObject? = null, val same: Boolean? = null) : Question
+data class Join(override val q: Int, val name: String, val avatar: JsonObject? = null, val same: Boolean? = null, val history: Int? = null) : Question
 
 @Serializable @SerialName("cancelJoin")
 data class CancelJoin(override val q: Int) : Question
@@ -171,7 +175,7 @@ data class SearchNearby(override val q: Int, val on: Boolean) : Question
 
 /** [id]: of an [Offer]. */
 @Serializable @SerialName("joinNearby")
-data class JoinNearby(override val q: Int, val id: String, val name: String, val avatar: JsonObject? = null, val same: Boolean? = null) : Question
+data class JoinNearby(override val q: Int, val id: String, val name: String, val avatar: JsonObject? = null, val same: Boolean? = null, val history: Int? = null) : Question
 
 /** Whether both phones show [code]. */
 @Serializable @SerialName("sameCode")

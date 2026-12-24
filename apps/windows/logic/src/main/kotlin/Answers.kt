@@ -70,6 +70,7 @@ class Answers(
     /** Null = done, else why not. */
     @Suppress("CyclomaticComplexMethod")
     private suspend fun act(m: Question): String? {
+        if (answersAnother(m)) return "changed"
         inputOf(m, logic.moment.clock.now().epochSecond)?.let { input ->
             logic.log("alerts", "the person: ${m.javaClass.simpleName}")
             logic.alerts.process(input)
@@ -122,6 +123,20 @@ class Answers(
             else -> return "unknown"
         }
         return null
+    }
+
+    /** The person answered about readings that have given way to others since. */
+    private fun answersAnother(m: Question): Boolean {
+        val about =
+            when (m) {
+                is Choose -> m.history
+                is Patient -> m.history
+                is Site -> m.history
+                is Join -> m.history
+                is JoinNearby -> m.history
+                else -> return false
+            }
+        return about != logic.sentHistory()
     }
 
     private suspend fun lookAgain() {

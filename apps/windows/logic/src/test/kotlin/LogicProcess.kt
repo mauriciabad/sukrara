@@ -88,6 +88,9 @@ class LogicProcess(
         }
     }
 
+    /** The number of the last readings, as the window sends it with an answer about them. */
+    val history: Int? get() = got.mapNotNull { (it.m as? Readings)?.history }.lastOrNull()
+
     fun ready(s: Long = 60) = await("ready", s) { it == Ready }
 
     /** A question, and its answer: null = ok, else why not. */

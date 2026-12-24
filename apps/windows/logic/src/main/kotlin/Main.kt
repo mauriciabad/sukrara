@@ -136,6 +136,7 @@ private suspend fun begin(
     val states = States(logic, pipe::send)
     states.once()
     val readings = ReadingsOut(logic.readings, logic.rawReadings, logic.moment.clock, pipe::send)
+    logic.sentHistory = { readings.sentHistory.takeIf { logic.histories.value != null } }
     readings.first { step("readings") }
     states.follow(logic.scope)
     logic.follow()

@@ -35,7 +35,7 @@ class ProcessTest {
     ) = LogicProcess(dir, "--llu", server.url, hears = hears)
 
     private fun LogicProcess.signIn() {
-        assertNull(ask { Choose(it, "theirs", "libreLinkUp", same = false) })
+        assertNull(ask { Choose(it, "theirs", "libreLinkUp", same = false, history = history) })
         assertNull(ask { SignIn(it, "libreLinkUp", "ana@example.com", "right") })
     }
 
@@ -79,7 +79,7 @@ class ProcessTest {
         val temporary = folder.newFolder("temporary")
         LogicProcess(dir, "--relay", "ws://127.0.0.1:9", temporary = temporary).use { p ->
             p.ready()
-            assertNull(p.ask { Choose(it, "theirs", "sukrara") })
+            assertNull(p.ask { Choose(it, "theirs", "sukrara", history = p.history) })
             p.await("beat") { it is Beat && it.ran != null }
         }
         assertEquals(emptyList<String>(), temporary.list().orEmpty().toList())
@@ -135,7 +135,7 @@ class ProcessTest {
             }
             theirs(server).use { p ->
                 p.ready()
-                assertNull(p.ask { Choose(it, "yours", "libreLinkUp", same = false) })
+                assertNull(p.ask { Choose(it, "yours", "libreLinkUp", same = false, history = p.history) })
                 val first = p.rows()
                 Thread.sleep(8_000)
                 val sent = p.got.mapNotNull { it.m as? Readings }
@@ -152,12 +152,32 @@ class ProcessTest {
             }
         }
 
+    /** An answer about readings that have given way to others meanwhile does nothing, nor does one that names none. */
+    @Test fun anAnswerAboutTheReadingsBefore() =
+        FakeLibreLinkUp().use { server ->
+            theirs(server).use { p ->
+                p.ready()
+                p.signIn()
+                p.await("a reading") { it is Glucose && it.reading != null }
+                val old = p.history!!
+                assertNull(p.ask { Choose(it, "yours", "libreLinkUp", same = false, history = old) })
+                p.await("another history") { it is Readings && it.history > old }
+
+                fun chosen() = p.got.mapNotNull { it.m as? Sources }.last().chosen
+                assertEquals("changed", p.ask { Choose(it, "theirs", "libreLinkUp", same = false, history = old) })
+                assertEquals("changed", p.ask { Choose(it, "theirs", "libreLinkUp", same = false) })
+                assertEquals("changed", p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = old) })
+                Thread.sleep(1_000)
+                assertEquals(Chosen("yours", "libreLinkUp"), chosen())
+            }
+        }
+
     /** The account that was there, or none, is there again, whether the sign-in was on its way or had just succeeded. */
     @Test fun aSignInCalledOff() =
         FakeLibreLinkUp().use { server ->
             theirs(server).use { p ->
                 p.ready()
-                assertNull(p.ask { Choose(it, "theirs", "libreLinkUp", same = false) })
+                assertNull(p.ask { Choose(it, "theirs", "libreLinkUp", same = false, history = p.history) })
                 server.slow = 2_000
                 p.send(SignIn(700, "libreLinkUp", "ana@example.com", "right"))
                 Thread.sleep(500)
@@ -177,7 +197,7 @@ class ProcessTest {
                 assertNull(account().account)
                 // the one before is back
                 assertNull(p.ask { SignIn(it, "libreLinkUp", "ana@example.com", "right") })
-                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT) })
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history) })
                 server.slow = 1_000
                 p.send(SignIn(701, "libreLinkUp", "bea@example.com", "right"))
                 Thread.sleep(300)

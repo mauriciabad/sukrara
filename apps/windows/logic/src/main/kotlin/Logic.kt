@@ -268,6 +268,9 @@ class Logic(
     val histories = MutableStateFlow<Int?>(0)
     private var history = 0
 
+    /** The number the window knows the readings by ([Readings.history]); null before the first, and while they are being deleted. */
+    var sentHistory: () -> Int? = { null }
+
     /** The loop that runs the rules by the time. */
     val loop = RulesLoop(clock, { alerts }, send) { log("alerts", it) }
 
