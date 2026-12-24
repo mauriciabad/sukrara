@@ -23,6 +23,7 @@ import app.mauri.sukrara.alerts.AlertKind
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -184,9 +185,21 @@ class DndRingTest {
             assertEquals(Rang.By.SUKRARA, ring().by)
             assertTrue(player.played.single().run { sound && vibrate })
             // Android lets no sound of Sukrara's own out: nobody has heard it, which isn't the person's choice
-            player.works = false
+            player.comesOut = { false }
+            player.starting = { player.says(OwnRing.VIBRATES) }
             dnd(INTERRUPTION_FILTER_PRIORITY, lets = REMINDERS)
-            assertEquals(Rang.By.NOBODY, ring().by)
+            val only = ring()
+            assertEquals(Rang.By.NOBODY, only.by)
+            assertTrue(only.words, only.vibrated && only.words.startsWith("only vibrated"))
+            player.starting = { player.says(OwnRing.NONE) }
+            assertFalse("its player failed", ring().vibrated)
+            // it only vibrates, as the phone is set: that is all of it, and it didn't ring
+            player.starting = {}
+            player.comesOut = { true }
+            dnd(INTERRUPTION_FILTER_PRIORITY, lets = ALARMS or REMINDERS, ringer = RINGER_MODE_VIBRATE)
+            val buzz = ring()
+            assertEquals(Rang.By.SUKRARA, buzz.by)
+            assertTrue(buzz.words, buzz.words.startsWith("vibrated by Sukrara, without sound"))
         }
 
     /** Android drops an app's vibration of an alarm while no alarm gets through, whoever lets the alert itself through. */
@@ -205,7 +218,10 @@ class DndRingTest {
         said.clear()
         dnd(INTERRUPTION_FILTER_PRIORITY, lets = REMINDERS)
         assertEquals(VibrationAttributes.USAGE_COMMUNICATION_REQUEST, usage(sound = true))
-        assertEquals("its sound can't come out, and it says so", listOf(OwnRing.NONE), said)
+        assertEquals("its sound can't come out, and it says so", listOf(OwnRing.VIBRATES), said)
+        said.clear()
+        phone.play(facts(alarm = false), sound = true, vibrate = false, inCall = false) { said += it }
+        assertEquals("nor does it vibrate", listOf(OwnRing.NONE), said)
         // turned on since the alert was posted: that one is to stay silent
         dnd(INTERRUPTION_FILTER_NONE)
         assertEquals(VibrationAttributes.USAGE_ALARM, usage())

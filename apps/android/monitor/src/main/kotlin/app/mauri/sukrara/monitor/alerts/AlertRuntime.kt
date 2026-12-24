@@ -192,6 +192,12 @@ class AlertRuntime(
      */
     private val unheard = HashMap<String, Unheard>()
 
+    /**
+     * How often each alert's ring has only vibrated ([Rang.vibrated]), by its firing's id: [VIBRATES_MOST] times, and then its repeat is
+     * next, a firing of its own. As the phone is set nothing more comes out, and a high can last for hours. Saved.
+     */
+    private val vibrated = HashMap<String, Int>()
+
     private class Unheard(
         val first: Long,
         val last: Long,
@@ -219,6 +225,9 @@ class AlertRuntime(
      * away; a restart keeps it (saved: a resume is no ring).
      */
     private val onWrist = HashSet<AlertGroup>()
+
+    /** The groups whose alert is on this phone's screen, by itself or a stand-in, heard or not: the wrist says no other (#248). */
+    private val onScreen = HashSet<AlertGroup>()
 
     /** When each group's alert was last posted (a notification Android hasn't listed yet isn't gone). */
     private val postedAt = HashMap<AlertGroup, Long>()
@@ -997,6 +1006,8 @@ class AlertRuntime(
             val group = AlertGroup.entries.find { it.wire == key }
             if (group != null) unposted[group] = false else unheard[key] = Unheard(first, last = 0)
         }
+        vibrated.clear()
+        vibrated += record.vibrated
         onWrist.clear()
         // unlocked meanwhile (the process was dead): seen
         if (calls.runOr(true) { locked() }) onWrist += record.wrist
@@ -1173,6 +1184,7 @@ class AlertRuntime(
                         if (unposted[group] != false) unposted.remove(group)
                         shownLook.remove(group)
                         onWrist.remove(group)
+                        onScreen.remove(group)
                         android(Step.Notify, group) { presenter.clear(group) }
                     }
                 }
@@ -1274,6 +1286,7 @@ class AlertRuntime(
         }
         if (android(Step.Show, group, landed) { presenter.show(shown, settings, silent, who, relax, now) }) {
             postedAt[group] = now
+            onScreen += group
             shown.reading?.let { shownLook[group] = AlertLiveValue.look(it, now, staleS) } ?: shownLook.remove(group)
             // shown, not heard: the ring is still due
             if (!silent || unposted[group] != false) unposted.remove(group)
@@ -1293,6 +1306,7 @@ class AlertRuntime(
             } else {
                 android(Step.Problem, group, landed) { presenter.showProblem(group, f.kind, silent) }
             }
+        if (standIn) onScreen += group
         val standInLate = !standIn && (gaveUp(Step.Plain, group) || gaveUp(Step.Problem, group))
         ring(standIn, if (standIn) ", as a plain notification" else "", late || standInLate)
         unposted[group] = standIn || (silent && unposted[group] != false) // nothing rang: a loud post stays loud
@@ -1594,6 +1608,7 @@ class AlertRuntime(
         rung.clear()
         dismissed.clear()
         onWrist.clear()
+        onScreen.clear()
         postedAt.clear()
     }
 
@@ -1665,8 +1680,8 @@ class AlertRuntime(
 
     /**
      * Waits until everything that is to be heard has sounded, and Sukrara plays what Android didn't ([AlertPresenter.prove]);
-     * what nobody heard stays due ([unposted], [unheard]). On a normal ring Android's sound starts at once. Until this is over
-     * nothing is saved as rung, so an app that ends here rings again when it is back.
+     * what nobody heard stays due ([unposted], [unheard]), an alert that only vibrates not for good ([vibrated]). On a normal ring
+     * Android's sound starts at once. Until this is over nothing is saved as rung, so an app that ends here rings again when it is back.
      */
     private suspend fun settle() {
         if (due.isEmpty()) return
@@ -1691,12 +1706,19 @@ class AlertRuntime(
             }
             val group = r.group?.takeIf { it in firing } ?: return@forEachIndexed
             // not heard: again, with its sound; heard but not shown: it still has to show, without a second one
-            if (rang.by == Rang.By.NOBODY) {
+            if (rang.by == Rang.By.NOBODY && !(rang.vibrated && vibratedEnough(group))) {
                 unposted[group] = false
             } else if (!r.ring.posted) {
                 unposted[group] = true
             }
         }
+    }
+
+    /** [group]'s ring has only vibrated once more; whether that was the last of its [vibrated] tries. */
+    private fun vibratedEnough(group: AlertGroup): Boolean {
+        val id = firing[group]?.id ?: return false
+        vibrated.keys.retainAll(firing.values.map { it.id }.toSet())
+        return vibrated.merge(id, 1, Int::plus)!! >= VIBRATES_MOST
     }
 
     /**
@@ -1737,6 +1759,7 @@ class AlertRuntime(
                 unheardSince =
                     unheard.mapValues { (_, rang) -> rang.first } +
                         unposted.filterValues { silent -> !silent }.keys.associate { it.wire to (rangAt[it] ?: 0) },
+                vibrated = vibrated.toMap(),
                 pump = pumpAlerts.snapshot(),
                 highCheck = highCheck.snapshot(),
                 sensorEnded = sensorEnded.state,
@@ -1781,18 +1804,14 @@ class AlertRuntime(
         val m = machine
         val ui = m?.uiState(now) ?: EngineUiState()
         saidSure = endSure()
+        // what the wrist says (#248): an alert whose notification is up, its own or a stand-in, heard or not, and whose ring found the
+        // phone locked, with no unlock since
+        val wrist = firing.filterKeys { it in onWrist && it !in dismissed && it in onScreen }
         val state =
             AlertUiState(
                 sensorEndSure = saidSure,
                 firingKinds = firing.values.map { it.kind.wire }.toSet(),
-                // what the wrist says (#248): an alert whose notification is up, its own or a stand-in that rang, and
-                // whose ring found the phone locked, with no unlock since
-                wristKinds =
-                    firing
-                        .filter { (g, _) -> g in onWrist && g !in dismissed && unposted[g] != false }
-                        .values
-                        .map { it.kind.wire }
-                        .toSet(),
+                wristKinds = wrist.values.map { it.kind.wire }.toSet(),
                 status = m?.status(now)?.let(::cardStatusOf) ?: CardStatus.None,
                 treatmentQuiet = m?.let { treatmentQuietOf(it.settings, ui) } ?: TreatmentQuiet(),
                 mutedUntil = instantOf(ui.muteAllUntil),
@@ -1871,6 +1890,9 @@ class AlertRuntime(
 
         /** The alarm while a ring is on its way, or after a start that was cut off (s from now). */
         private const val RING_AGAIN_S = 60L
+
+        /** How often a ring that only vibrates is tried in all, a minute apart, before its alert's own repeat is next. */
+        const val VIBRATES_MOST = 3
 
         /** How long after a [reset] the hub's state is taken as it is (s): longer than a change of source takes. */
         private const val RESUME_AFTER_S = 60L

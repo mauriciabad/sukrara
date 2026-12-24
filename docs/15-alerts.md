@@ -411,8 +411,13 @@ normal notification and says a Focus can hold it back.
     A mode that takes no overrides (Android 15) says so only in the text of its policy (`AlertCategory.Dnd`).
   - **A mode that lets reminders through, or an override, but no alarms:** Android drops an app's own `USAGE_ALARM` sound and vibration then
     (`applyRestrictions`), and its notification sounds always. The vibration goes as a call's (`USAGE_COMMUNICATION_REQUEST`), which gets
-    through; the sound can't come out. The other kinds that could (a call's tones, accessibility's) have a volume of their own, may play in the
-    car, and Android 17 blocks them from the background.
+    through; Sukrara's own player can't sound. The other kinds that could (a call's tones, accessibility's) have a volume of their own, may
+    play in the car, and Android 17 blocks them from the background. Android Auto spares notifications on a channel of the ringtone's kind, so
+    one of those might sound there: not measured (#377).
+  - **Where only the vibration comes out** (that mode, or alarm volume 0; `OwnRing.VIBRATES`) an alert is tried three times in all, a minute
+    apart, and then its own repeat is next: a high can last for hours, and each try would vibrate again. When the car disconnects or the
+    alarm volume goes up after that, it rings at that repeat and not within a minute. *Recent activity* says *only vibrated*. A pump
+    alarm and *Sensor ended* have no repeat, so they go on as below.
   - **Nobody has rung** either where Android lets no alarm be heard (alarm volume 0, Do Not Disturb without alarms) while the alert itself is
     set to notification volume; or, from Android 17, without a foreground service or a screen of Sukrara in front: that sound is stopped,
     so that nothing sounds on that no answer reaches. Where no sound could start the vibration is all there is, and it goes on until it
@@ -424,7 +429,7 @@ normal notification and says a Focus can hold it back.
     nobody could sound is saved as still due (`AlertRecord.unheard`) and rings again a minute later, also in a new process, until it is
     heard, the person answers it (opens the app, swipes it away, *Mute*, *Remind less*) or it is over. What the person does never
     makes one ring, not even another alert's: that one waits for its minute.
-  - **How long it stays due.** A glucose alert: until the newest reading is 15 min old. The rules end it then, but the wearer's alerts on a
+  - **How long it stays due.** A glucose alert, unless it only vibrates (above): until the newest reading is 15 min old. The rules end it then, but the wearer's alerts on a
     follower's phone end only by the wearer's word, which never comes while that phone is offline: there it only stops ringing, 15 min
     after the reading it rang for, and newer readings don't bring it back (the wearer's repeat does, and rings by itself). *No data*
     goes on, being still true. A follower's pump alarm: as long as fresh pump data has it (`PumpAlarmsNow.fresh`), at once as

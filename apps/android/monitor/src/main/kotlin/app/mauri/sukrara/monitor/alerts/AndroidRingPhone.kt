@@ -445,7 +445,7 @@ class AndroidRingPhone(
                 runCatching { player?.release() }
                 letMusicOn()
             }
-            say(OwnRing.NONE)
+            say(if (vibrate && why == NO_ALARMS) OwnRing.VIBRATES else OwnRing.NONE)
             ends(LiveNotification.RING_WINDOW_MS)
         }
 
