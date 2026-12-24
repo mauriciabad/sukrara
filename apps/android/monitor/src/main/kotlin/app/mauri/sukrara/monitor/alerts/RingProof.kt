@@ -11,13 +11,15 @@ import kotlinx.coroutines.delay
 
 /**
  * A ring the rules decided, once its notification was [posted] (false: Android refused it or didn't answer in time). [slot]:
- * whose sound it is, an alert group's wire name, [PUMP] or [TEST]; an answer stops the sound of its slot.
+ * whose sound it is, an alert group's wire name, [PUMP] or [TEST]; an answer stops the sound of its slot. [late]: the post was
+ * given up, so it may still land.
  */
 data class DueRing(
     val slot: String,
     val kind: AlertKind,
     val alarm: Boolean,
     val posted: Boolean = true,
+    val late: Boolean = false,
 ) {
     companion object {
         const val PUMP = "pump"
@@ -142,6 +144,18 @@ class RingProof(
         var heardAt: Long? = null
     }
 
+    /** A post that rings, by the kind whose sound it asks for: the newest. */
+    private class Post(
+        val slot: String,
+        /** It was given up, and Sukrara rang for it: it gets no sound when it lands after all. */
+        var late: Boolean,
+    )
+
+    private val posts = HashMap<AlertKind, Post>()
+
+    /** The slots whose post was given up and may still land ([landed]). */
+    private val hanging = HashSet<String>()
+
     private val expected = HashMap<String, Expected>()
     private val known = HashMap<Pair<AlertKind, Boolean>, RingFacts>()
     private val stoppedAt = HashMap<String, Long>()
@@ -166,19 +180,29 @@ class RingProof(
         val playing = facts.usage?.let { runCatching { phone.playing(it) }.getOrNull() } ?: 0
         synchronized(this) {
             known[kind to alarm] = facts
+            posts[kind] = Post(slot, late = slot in hanging)
+            // one that was given up before it came this far has had its ring
+            if (slot in hanging) return
             expected[slot] = Expected(facts, clock(), playing)
             if (own?.heardAt != null) own = null
         }
     }
 
+    /** Android has returned from every post: what is posted from now on is a new ring. */
+    @Synchronized
+    fun landed() = hanging.clear()
+
     /**
      * System UI asks for [kind]'s sound; false = give it none. Of two sounds the second yields: Sukrara's own stops when Android's
-     * comes while it plays, and Android's doesn't play when Sukrara's was just heard to its end.
+     * comes while it plays, and Android's doesn't play when Sukrara's was just heard to its end. A post that was given up and lands
+     * after all gets none: the runtime takes it away at once ([AlertPresenter.late]), so of its sound only the first moment would be
+     * heard, and Sukrara's, which plays by then, not even to its end.
      */
     fun asked(kind: AlertKind): Boolean {
         synchronized(this) {
-            askedAt[kind] = clock()
             asks = true
+            if (posts[kind]?.late == true) return false
+            askedAt[kind] = clock()
             val ours = own ?: return true
             val heard = ours.heardAt
             if (heard != null) return ours.kind != kind || clock() - heard >= LATE_MS
@@ -209,7 +233,14 @@ class RingProof(
     suspend fun prove(due: List<DueRing>): List<Rang> {
         val rings =
             due.map { d ->
-                val seen = synchronized(this) { expected.remove(d.slot) }
+                val seen =
+                    synchronized(this) {
+                        if (d.late) {
+                            hanging += d.slot
+                            posts[d.kind]?.takeIf { it.slot == d.slot }?.late = true
+                        }
+                        expected.remove(d.slot)
+                    }
                 Ring(d, seen?.facts ?: if (d.posted) null else unread(d), seen)
             }
         val first = rings.firstOrNull { it.facts?.sounds == true } ?: rings.firstOrNull { it.facts?.vibrates == true }
@@ -237,11 +268,11 @@ class RingProof(
     ): Rang {
         val seen = ring.seen
         val from = clock()
-        // a normal ring ends here, and nothing else is asked
-        val watched = facts.sounds && seen != null
-        if (watched && sounded(ring, seen, if (ring.due.posted) from + SOON_MS else from)) return byAndroid(facts)
+        // a normal ring ends here, and nothing else is asked. One that wasn't posted in time is never Android's: its sound is cut off
+        val watched = facts.sounds && seen != null && ring.due.posted
+        if (watched && sounded(seen, from + SOON_MS)) return byAndroid(facts)
         val why = calls.runOr(null) { phone.silencer() }
-        if (watched && ring.due.posted && sounded(ring, seen, from + patience(facts, why))) return byAndroid(facts)
+        if (watched && sounded(seen, from + patience(facts, why))) return byAndroid(facts)
         if (seen != null && synchronized(this) { stoppedAt[ring.due.slot]?.let { it > seen.at } == true }) return ANSWERED
         if (seen != null && sharesTheLast(seen)) return SHARED
         if (!facts.sounds && ring.due.posted && why != Silencer.CALL && why != Silencer.CAR) {
@@ -259,7 +290,7 @@ class RingProof(
             }
         // while it started: Android's own came after all, or the person answered
         if (gone(mine)) {
-            return if (seen != null && signOf(ring, seen)) Rang(Rang.By.ANDROID, "rang late (${facts.phone})") else ANSWERED
+            return if (watched && signOf(seen)) Rang(Rang.By.ANDROID, "rang late (${facts.phone})") else ANSWERED
         }
         val cause = if (ring.due.posted) "Android played nothing" else "Android didn't show it"
         val said = cause + why?.let { ", the phone is ${it.words}" }.orEmpty() + " (${facts.phone})"
@@ -309,30 +340,25 @@ class RingProof(
             else -> PLAYS_MS
         }
 
-    /** Whether there is a sign that Android plays [ring], looked for [until] then (at least once). */
+    /** Whether there is a sign that Android plays the ring [seen] being posted, looked for [until] then (at least once). */
     private suspend fun sounded(
-        ring: Ring,
         seen: Expected,
         until: Long,
     ): Boolean {
         while (true) {
-            if (signOf(ring, seen)) return true
+            if (signOf(seen)) return true
             if (clock() >= until) return false
             delay(STEP_MS)
         }
     }
 
-    private suspend fun signOf(
-        ring: Ring,
-        seen: Expected,
-    ): Boolean {
+    private suspend fun signOf(seen: Expected): Boolean {
         val byAsking =
             synchronized(this) {
                 if (askedAt[seen.facts.kind]?.let { it >= seen.at } == true) return true
                 seen.facts.asksUs && asks
             }
-        // Android hangs: no more questions
-        if (byAsking || !ring.due.posted) return false
+        if (byAsking) return false
         val usage = seen.facts.usage ?: return false
         val now = calls.runOr(seen.playing) { phone.playing(usage) }
         if (now > seen.playing) return true

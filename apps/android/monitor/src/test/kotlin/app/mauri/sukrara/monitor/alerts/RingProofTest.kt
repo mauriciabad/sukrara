@@ -307,6 +307,31 @@ class RingProofTest {
             assertEquals(listOf(own(), own(vibrate = false)), phone.played)
         }
 
+    /** The runtime takes such a post away as it lands, with its sound: half a second of it is all that would be heard. */
+    @Test fun `a post that was given up and lands late never silences Sukrara's own ring`() =
+        runTest {
+            val hung = low.copy(posted = false, late = true)
+            // it hung after its choices were read, and before
+            for (readFirst in listOf(true, false)) {
+                val proof = proof()
+                if (readFirst) proof.expect(low)
+                assertEquals(By.SUKRARA, proof.prove(listOf(hung)).single().by)
+                delay(400)
+                if (!readFirst) proof.expect(low)
+                assertFalse("while Sukrara's plays", proof.asked(AlertKind.LOW))
+                assertTrue(phone.sounding)
+                phone.heard!!()
+                delay(60_000)
+                assertFalse("however late", proof.asked(AlertKind.LOW))
+                assertTrue("another alert's does play", proof.asked(AlertKind.HIGH))
+                // the next ring of the same alert is Android's as ever
+                proof.landed()
+                proof.expect(low)
+                assertTrue(proof.asked(AlertKind.LOW))
+                assertEquals(By.ANDROID, proof.prove(listOf(low)).single().by)
+            }
+        }
+
     @Test fun `a phone that can't say its settings still gets its alert`() =
         runTest {
             phone.chosen = { _, _ -> throw SecurityException("refused") }

@@ -755,7 +755,7 @@ class AlertRuntime(
                 val posted = android(Step.Notify) { presenter.showSensorEnded(who, sensorEnded.sure, alarm, silent = false) }
                 // no data is off: it shows without sound
                 if (alarm != null) {
-                    val ring = DueRing(AlertGroup.NO_DATA.wire, AlertKind.NO_DATA, alarm, posted)
+                    val ring = DueRing(AlertGroup.NO_DATA.wire, AlertKind.NO_DATA, alarm, posted, gaveUp(Step.Notify))
                     due += Due(ring, if (sensorEnded.sure) "sensor ended" else "sensor ended, not sure")
                 }
             }
@@ -811,7 +811,7 @@ class AlertRuntime(
                 is PumpAlertEffect.Ring -> {
                     turn()
                     val posted = android(Step.Notify) { presenter.showPump(e.kind, e.cause, who, silent = false) }
-                    due += Due(DueRing(DueRing.PUMP, AlertKind.NO_DATA, alarm = false, posted), "pump alert")
+                    due += Due(DueRing(DueRing.PUMP, AlertKind.NO_DATA, alarm = false, posted, gaveUp(Step.Notify)), "pump alert")
                 }
 
                 is PumpAlertEffect.Show -> {
@@ -1126,17 +1126,18 @@ class AlertRuntime(
         val settings = m.settingsAt(now)
         val who = whoFor(m)
         val shown = withLatest(f)
-        val late = { if (!silent) presenter.late(group) }
+        val landed = { if (!silent) presenter.late(group) }
 
         /** Rings from here on, until it has sounded ([settle]). */
         fun ring(
             posted: Boolean,
             how: String = "",
+            late: Boolean = false,
         ) {
             if (silent) return
-            due += Due(DueRing(group.wire, f.kind, settings.rule(f.kind).alarm || f.escalated, posted), f.kind.wire + how, group)
+            due += Due(DueRing(group.wire, f.kind, settings.rule(f.kind).alarm || f.escalated, posted, late), f.kind.wire + how, group)
         }
-        if (android(Step.Show, group, late) { presenter.show(shown, settings, silent, who, relax, now) }) {
+        if (android(Step.Show, group, landed) { presenter.show(shown, settings, silent, who, relax, now) }) {
             postedAt[group] = now
             shown.reading?.let { shownLook[group] = AlertLiveValue.look(it, now, staleS) } ?: shownLook.remove(group)
             unposted.remove(group)
@@ -1145,17 +1146,19 @@ class AlertRuntime(
             ring(posted = true)
             return
         }
-        // while Android hangs, its stand-ins wouldn't show either
+        // given up: it may still land, and while Android hangs its stand-ins wouldn't show either
+        val late = gaveUp(Step.Show, group)
         val standIn =
-            if (calls.stuck) {
+            if (late) {
                 false
-            } else if (android(Step.Plain, group, late) { presenter.showPlain(f, settings, silent, who) }) {
+            } else if (android(Step.Plain, group, landed) { presenter.showPlain(f, settings, silent, who) }) {
                 forget(Step.Problem, group)
                 true
             } else {
-                android(Step.Problem, group, late) { presenter.showProblem(group, f.kind, silent) }
+                android(Step.Problem, group, landed) { presenter.showProblem(group, f.kind, silent) }
             }
-        ring(standIn, if (standIn) ", as a plain notification" else "")
+        val standInLate = !standIn && (gaveUp(Step.Plain, group) || gaveUp(Step.Problem, group))
+        ring(standIn, if (standIn) ", as a plain notification" else "", late || standInLate)
         unposted[group] = standIn || (silent && unposted[group] != false) // nothing rang: a loud post stays loud
     }
 
@@ -1198,6 +1201,12 @@ class AlertRuntime(
         late: () -> Unit = {},
         block: () -> Unit,
     ): Boolean = attempt(step, group) { calls.run(late, block) }
+
+    /** [step] was given up the last time ([AndroidHangs]): what it shows may still land. */
+    private fun gaveUp(
+        step: Step,
+        group: AlertGroup? = null,
+    ) = failed[key(step, group)] == AndroidHangs::class.java.simpleName
 
     private fun key(step: Step, group: AlertGroup?) = if (group == null) step.name else "${step.name}:${group.wire}"
 
@@ -1383,6 +1392,7 @@ class AlertRuntime(
     private suspend fun turn() {
         ringing = now() + RING_AGAIN_S
         attempt(Step.Alarm) { setAlarm(alarmAt) }
+        if (!calls.stuck) presenter.landed()
         presenter.beforeRing()
     }
 

@@ -307,6 +307,10 @@ class AlertNotifier(
         rings?.stop(group.wire)
     }
 
+    override fun landed() {
+        rings?.landed()
+    }
+
     /** It rang by Sukrara's own player meanwhile: this one goes, and its alert shows again without sound. */
     override fun late(group: AlertGroup) = clearSlot(group)
 

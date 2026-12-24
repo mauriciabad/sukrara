@@ -73,6 +73,9 @@ interface AlertPresenter {
     suspend fun prove(due: List<DueRing>): List<Rang> =
         due.map { if (it.posted) Rang(Rang.By.ANDROID, "rang") else Rang(Rang.By.NOBODY, "couldn't be shown") }
 
+    /** Right before a ring, when Android has returned from every earlier post: what lands from now on is new ([RingProof.landed]). */
+    fun landed() = Unit
+
     /** A loud post of [group] that had been given up returned after all: it rang another way, so its sound stops. */
     fun late(group: AlertGroup) = Unit
 

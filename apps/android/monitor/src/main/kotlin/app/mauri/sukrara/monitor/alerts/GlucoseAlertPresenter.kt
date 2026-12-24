@@ -169,6 +169,8 @@ class GlucoseAlertPresenter(
 
     override suspend fun prove(due: List<DueRing>): List<Rang> = separate.prove(due)
 
+    override fun landed() = separate.landed()
+
     /** Its sound stops with a post on the silent channel; the alert itself stays. */
     @Synchronized
     override fun late(group: AlertGroup) {
