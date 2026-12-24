@@ -52,6 +52,7 @@ import Testing
             let stops: [String: [Double]]
             let texts: [Line]
             let ways: [[Double]]
+            let runs: [[Double]]
         }
         struct Line: Decodable {
             let text: String
@@ -113,6 +114,7 @@ import Testing
                 }
                 near(want, got, "\(t.way.from) > \(t.way.to)")
             }
+            near(r.expect.runs.flatMap { $0 }, plan.runs().flatMap { [Double($0.track), $0.start, $0.end] }, "drops")
         }
     }
 

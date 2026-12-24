@@ -156,26 +156,34 @@ class FlowLineTest {
         }
     }
 
-    /** Over 18 s on the test's clock: the drops leave at once and every 8 s, and TalkBack's item never changes. */
+    /** On the test's clock: the drops leave at once and every 9 s, and TalkBack's item never changes. */
     @Test
     fun theDropsLeaveAgainAfterARest() {
-        val moving = movingSeconds("MiniMed 780G")
-        assertEquals("$moving", listOf(0, 1, 2, 8, 9, 10, 16, 17), moving)
+        val moving = movingIn("MiniMed 780G")
+        val (stops, leaves) = theRest(moving)
+        assertTrue("$moving", moving.first() < 0.3f)
+        assertEquals("$moving", 9f, leaves, 0.3f)
+        assertTrue("$moving", leaves - stops > 4f)
     }
 
-    /** The comparisons keep the same rest after their longer run. */
+    /** The comparisons keep the same rest after their own run. */
     @Test
     fun aComparisonRestsToo() {
         compose.mainClock.autoAdvance = false
         compose.setContent { SukraraTheme(dark = false, dynamic = false) { MiniMedLanes() } }
-        val moving = moving(0.3f, 1.6f, 3.8f, 5.5f, 6.5f, 8f, 8.9f, 10.2f)
-        assertEquals("$moving", listOf(0.3f, 1.6f, 3.8f, 8.9f, 10.2f), moving)
+        val moving = moving(12f)
+        val (stops, leaves) = theRest(moving)
+        assertTrue("$moving", moving.first() < 0.3f)
+        assertTrue("$moving", leaves - stops > 3.9f && leaves < 11f)
     }
 
     @Test
     fun reducedMotionNeverMoves() {
-        assertEquals(emptyList<Int>(), movingSeconds("MiniMed 780G", reduced = true))
+        assertEquals(emptyList<Float>(), movingIn("MiniMed 780G", reduced = true))
     }
+
+    /** The longest time without a drop: when the last one was seen, and when the next one is (s). */
+    private fun theRest(moving: List<Float>) = moving.zipWithNext().maxBy { (a, b) -> b - a }
 
     @Test
     fun aMapOffTheScreenStaysStillAndStartsWhenItComes() {
@@ -195,7 +203,7 @@ class FlowLineTest {
         assertFalse(seen)
         compose.runOnIdle { scroll.dispatchRawDelta(100_000f) }
         settle()
-        compose.mainClock.advanceTimeBy(500)
+        compose.mainClock.advanceTimeBy(100)
         compose.waitForIdle()
         assertTrue(seen)
         assertEquals(0, still)
@@ -204,11 +212,11 @@ class FlowLineTest {
 
     private var seen = false
 
-    /** The whole seconds (+ 0.1 s) of the first 18 at which a drop can be seen. */
-    private fun movingSeconds(
+    /** The times of the first 12 s at which a drop can be seen. */
+    private fun movingIn(
         case: String,
         reduced: Boolean = false,
-    ): List<Int> {
+    ): List<Float> {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
@@ -216,17 +224,17 @@ class FlowLineTest {
             }
         }
         val says = FlowTexts.says(ctx.resources, FlowCases[case])
-        return moving(*FloatArray(18) { it + 0.1f }).map { it.toInt() }.also {
+        return moving(12f).also {
             compose.onNodeWithContentDescription(says).assertExists()
         }
     }
 
-    /** Which of these [seconds] have a drop on the screen. */
-    private fun moving(vararg seconds: Float): List<Float> {
+    /** The times, every 0.1 s for so many [seconds], with a drop on the screen. */
+    private fun moving(seconds: Float): List<Float> {
         settle()
         val start = compose.mainClock.currentTime
         val seen =
-            seconds.map {
+            List((seconds * 10).toInt()) { it / 10f + 0.1f }.map {
                 compose.mainClock.advanceTimeBy(start + (it * 1000).toLong() - compose.mainClock.currentTime)
                 compose.waitForIdle()
                 it to drops()

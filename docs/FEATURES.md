@@ -1172,8 +1172,8 @@ lane's colours, the drop waiting where the data waits).
 - **Drawn** by `FlowLine` (Android `:core:designsystem` `source/flow`, Mac `Windows/Flow`): light, dark, high contrast.
   On opening a drop leaves each device and stops where nothing goes on; when a way breaks the red runs up to the
   break, a repair goes on from it, a new way is drawn from its start, and a drop follows. Reduced motion: none of it.
-- **The drops repeat** (#363, both apps; `FlowBeat`, `beat` in `contracts/sources/flow.json`): every 8 s from start to start,
-  so a page's maps move together (4 s at most) and rest together. The rest is never under 4 s: time to read a row's
+- **The drops repeat** (#363, both apps; `FlowBeat`, `beat` in `contracts/sources/flow.json`): every 9 s from start to start,
+  so a page's maps move together (5 s at most) and rest together; the longest map on a page of its own takes a little more. The rest is never under 4 s: time to read a row's
   title and its line, about 15 words at [238 a minute](https://doi.org/10.1016/j.jml.2019.104047), with nothing moving
   beside them. The two comparisons go at the same speeds, wait where the data
   waits, and rest 4 s after the slower lane. A map scrolled away, or in a window or an app out of
@@ -1181,6 +1181,9 @@ lane's colours, the drop waiting where the data waits).
 - **A drop's speed says how it goes** (#363, `pace` in `contracts/sources/flow.json`): 4 ms a dp from app to app on one
   phone, 8 nearby (Bluetooth, Wi-Fi: straight to the next device, no server between), 16 over the internet and where it
   may go over it (dashed lines). By distance, so it shows on short and long ways; a way takes 0.12 to 1.8 s.
+- **One reading goes the whole way** (#363): the next way's dot leaves only when the one before has arrived and crossed the
+  stop between them, half at the speed it came with and half at the one it leaves with (their mean where the ways fork,
+  which start together). It keeps one speed along a way. In the comparisons it also waits where the data waits.
 - Tests `FlowLineTest` / `FlowLineTests`; sheets `FlowGallery`, `sukrara-snap flow`.
 - TalkBack and VoiceOver read the whole map as one item, in sentences; *Set up LibreView* is a button of its own.
 

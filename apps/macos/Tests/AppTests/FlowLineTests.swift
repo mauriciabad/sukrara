@@ -81,29 +81,29 @@ import Testing
         #expect(FlowRuns.end(of: broken, since: works) == 0)
         #expect(FlowRuns.end(of: works, since: broken) > FlowRuns.pop)
         #expect(FlowRuns.end(of: plan("Nothing connected yet"), since: nil) == 0)
-        // every map fits the beat, so the maps of one page leave together
-        for c in FlowCases.file.cases {
+        // the maps that share a page, the sections of the lists, fit the beat, so they leave together
+        for c in FlowCases.file.cases where c.name.hasPrefix("Choose ") {
             #expect(FlowRuns.end(of: plan(c.name), since: nil) <= FlowBeat.every - FlowBeat.rest, "\(c.name)")
         }
     }
 
     @Test func theDropsLeaveAgainAfterARest() async {
-        let clock = StepClock(until: 17_500)
+        let clock = StepClock(until: 19_500)
         var seen: [String] = []
         await FlowRuns.loop(new: nil, all: { 1500 }, clock: clock) { seen.append("\($0) \(clock.ms)") }
-        #expect(seen == ["all 0", "rest 1500", "all 8000", "rest 9500", "all 16000", "rest 17500"])
+        #expect(seen == ["all 0", "rest 1500", "all 9000", "rest 10500", "all 18000", "rest 19500"])
     }
 
     @Test func afterAChangeWhatIsNewGoesFirst() async {
         let clock = StepClock(until: 9000)
         var seen: [String] = []
         await FlowRuns.loop(new: 500, all: { 1500 }, clock: clock) { seen.append("\($0) \(clock.ms)") }
-        #expect(seen == ["new 0", "rest 500", "all 8000"])
+        #expect(seen == ["new 0", "rest 500", "all 9000"])
         // a break has nothing new: it rests, then every drop runs
         let later = StepClock(until: 9000)
         seen = []
         await FlowRuns.loop(new: 0, all: { 1500 }, clock: later) { seen.append("\($0) \(later.ms)") }
-        #expect(seen == ["all 8000"])
+        #expect(seen == ["all 9000"])
     }
 
     @Test func aMapWithNothingToMoveNeverStarts() async {

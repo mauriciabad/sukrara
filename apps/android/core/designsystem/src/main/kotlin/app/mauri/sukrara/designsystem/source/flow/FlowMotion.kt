@@ -170,13 +170,13 @@ internal class FlowMotion(
         }
     }
 
-    /** The place [part] of the way to the point [until], slower at its ends. */
+    /** The place [part] of the way to the point [until]: at one speed, as it goes on through the stops. */
     private fun along(
         p: List<FlowPoint>,
         part: Float,
         until: Int,
     ): FlowPoint {
-        val at = part * part * (3 - 2 * part) * until.toDouble()
+        val at = part * until.toDouble()
         val i = at.toInt().coerceAtMost(p.lastIndex - 1)
         return p[i] + (p[i + 1] - p[i]) * (at - i)
     }

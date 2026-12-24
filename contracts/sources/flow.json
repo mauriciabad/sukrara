@@ -15,6 +15,8 @@
   "sends nothing anywhere.",
   "'beat': the drops leave every 'every' ms, and never less than 'rest' ms after the last one stopped (#363).",
   "'pace': the ms a drop takes for each dp of a way, by how it goes; no way takes less than 'shortest' or more than 'longest' ms.",
+  "One reading goes the whole way: it crosses each stop, from the tip of the way in to as far on the other side, half at the",
+  "pace it came with and half at the pace it leaves with (their mean at a fork, whose ways all start together).",
   "FLOW_WRITE=1 with FlowContractTest writes 'stops', 'ways' and 'says' (and flow-layout.json) again: read the difference,",
   "every line of it is a drawing someone trusts."
  ],
@@ -124,7 +126,7 @@
   "listLibreViewOn": {"en": "If it is a %1$s, Sukrara also sends it to LibreView, for your clinic.", "es": "Si es un %1$s, Sukrara también la envía a LibreView, para tu clínica."},
   "listTidepool": {"en": "Sukrara also sends it to Tidepool, for your clinic.", "es": "Sukrara también la envía a Tidepool, para tu clínica."}
  },
- "beat": {"every": 8000, "rest": 4000},
+ "beat": {"every": 9000, "rest": 4000},
  "pace": {"phone": 4, "bluetooth": 8, "network": 8, "internet": 16, "either": 16, "shortest": 120, "longest": 1800},
  "cases": [
   {"name": "MiniMed 780G", "state": {"source": "miniMed", "pump": "miniMed"},

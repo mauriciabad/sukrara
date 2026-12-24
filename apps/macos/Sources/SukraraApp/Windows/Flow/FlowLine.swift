@@ -337,7 +337,8 @@ private struct FlowCanvas: View, Animatable {
         for r in runs where clock >= r.start && clock < r.end {
             let x = (clock - r.start) / (r.end - r.start)
             let p = to.tracks[r.track].points
-            let at = x * x * (3 - 2 * x) * Double(r.until)
+            // at one speed, as it goes on through the stops
+            let at = x * Double(r.until)
             let i = min(Int(at), p.count - 2)
             let c = p[i] + (p[i + 1] - p[i]) * (at - Double(i))
             g.fill(Path(ellipseIn: CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8)), with: .color(.accentColor))

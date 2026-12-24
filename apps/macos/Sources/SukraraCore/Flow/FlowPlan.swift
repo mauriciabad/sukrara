@@ -75,7 +75,7 @@ public struct FlowRun: Equatable, Sendable {
 /// Within one phone a drop is fastest, over the internet slowest, and over the air nearby (Bluetooth, Wi-Fi) in between: a
 /// hop to the next device, with no server in it. What may go over the internet is dashed as it, and as slow.
 public enum FlowBeat {
-    public static let every = 8000.0
+    public static let every = 9000.0
     public static let rest = 4000.0
 
     /// The still time after drops that ran for `ran` ms.
@@ -111,17 +111,19 @@ public struct FlowPlan: Equatable, Sendable {
     public let texts: [FlowText]
     public let tracks: [FlowTrack]
 
-    /// One drop leaves each device, splits where the ways fork, waits for nobody and stops where nothing goes on, each
-    /// way at its own pace (`FlowBeat.took`).
+    /// One reading leaves each device and goes the whole way as one drop, each way at its own pace (`FlowBeat.took`): it
+    /// goes into a stop and comes out of it after the time it takes to cross it (`crossing`), splits where the ways fork,
+    /// waits for no other and stops where nothing goes on.
     public func runs() -> [FlowRun] {
-        var at: [FlowPlace: Double] = [:]
+        // when it leaves each stop
+        var leaves: [FlowPlace: Double] = [:]
         for s in spots where s.stop.place.kind == .device && !s.stop.grey {
-            if !tracks.contains(where: { $0.way.to == s.stop.place }) { at[s.stop.place] = 0 }
+            if !tracks.contains(where: { $0.way.to == s.stop.place }) { leaves[s.stop.place] = 0 }
         }
         var out: [FlowRun] = []
         var left = tracks.indices.filter { !tracks[$0].faint }
         while true {
-            let ready = left.compactMap { i in at[tracks[i].way.from].map { (i, $0) } }
+            let ready = left.compactMap { i in leaves[tracks[i].way.from].map { (i, $0) } }
             guard let (next, start) = ready.min(by: { $0.1 < $1.1 }) else { break }
             left.removeAll { $0 == next }
             let t = tracks[next]
@@ -130,9 +132,18 @@ public struct FlowPlan: Equatable, Sendable {
             let until = through ? last : t.cut
             let end = start + FlowBeat.took(t.way.via, t.length * Double(until) / Double(last))
             out.append(FlowRun(track: next, start: start, end: end, until: until))
-            if through { at[t.way.to] = min(at[t.way.to] ?? .infinity, end) }
+            if through { leaves[t.way.to] = min(leaves[t.way.to] ?? .infinity, end + crossing(t)) }
         }
         return out
+    }
+
+    /// The time inside the stop `into` leads to (ms): from its tip to as far on the other side, half at the pace it came
+    /// with and half at the pace it leaves with. A fork has one time, at its ways' mean pace, so that they start together.
+    private func crossing(_ into: FlowTrack) -> Double {
+        let on = tracks.filter { !$0.faint && $0.way.from == into.way.to }.map { FlowBeat.pace($0.way.via) }
+        guard !on.isEmpty, let spot = spots.first(where: { $0.stop.place == into.way.to }), let tip = into.points.last
+        else { return 0 }
+        return (spot.at - tip).length * (FlowBeat.pace(into.way.via) + on.reduce(0, +) / Double(on.count))
     }
 }
 

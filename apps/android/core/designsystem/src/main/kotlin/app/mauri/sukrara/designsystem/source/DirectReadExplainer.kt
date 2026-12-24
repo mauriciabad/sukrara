@@ -299,11 +299,11 @@ private fun Point(
     }
 }
 
-/** How long a drop stays in a stop (ms), so that each wait reads as one: Sukrara's pop ends before its upload leaves. */
-private val DIRECT_WAITS = mapOf(FlowPlace.Sukrara to 600.0)
+/** How much longer than to cross it a drop stays in a stop (ms), so that each wait of the data reads as one. */
+private val DIRECT_WAITS = emptyMap<FlowPlace, Double>()
 private val LLU_WAITS = listOf(FlowPlace.LibreApp, FlowPlace.LibreView, FlowPlace.LibreLinkUp).associateWith { WAIT_MS }
 private val NOTIFICATION_WAITS = mapOf(FlowPlace.MiniMed to WAIT_MS)
 
 /** CareLink's drop waits longest in the cloud. */
 private val CARELINK_WAITS = mapOf(FlowPlace.MiniMed to WAIT_MS, FlowPlace.CareLink to 2 * WAIT_MS)
-private const val WAIT_MS = 600.0
+private const val WAIT_MS = 400.0

@@ -207,12 +207,15 @@ class FlowContractTest {
         assertEquals(pace.getValue("shortest").jsonPrimitive.double, FlowBeat.SHORTEST_MS, 0.0)
         assertEquals(pace.getValue("longest").jsonPrimitive.double, FlowBeat.LONGEST_MS, 0.0)
         var longest = 0.0 to ""
+        var together = 0.0 to ""
         for (c in cases) {
             for (width in listOf(272.0, 312.0, 344.0, 552.0, 900.0)) {
                 val plan = FlowLayout.of(picture(c), width, ink(1.0)) { word("en", it) }
                 val runs = plan.runs()
                 val where = "${c.text("name")} $width"
                 runs.maxOfOrNull { it.end }?.let { if (it > longest.first) longest = it to where }
+                // the maps that share a page: the sections of the lists
+                if (c["list"] != null) runs.maxOfOrNull { it.end }?.let { if (it > together.first) together = it to where }
 
                 fun speeds(vararg via: FlowVia) =
                     runs.filter { plan.tracks[it.track].way.via in via }.map {
@@ -229,8 +232,55 @@ class FlowContractTest {
                 assertTrue(said, (slow.maxOrNull() ?: 0.0) * 2 < (fast.minOrNull() ?: 1.0))
             }
         }
-        // every map fits the beat with its rest, so the maps of one page leave together
-        assertTrue("$longest", longest.first + 320 <= FlowBeat.EVERY_MS - FlowBeat.REST_MS)
+        // the maps of one page fit the beat with its rest, so they leave together; the longest of all takes little more
+        assertTrue("$together", together.first + 320 <= FlowBeat.EVERY_MS - FlowBeat.REST_MS)
+        assertTrue("$longest", longest.first + 320 <= 6_500)
+    }
+
+    /** One reading goes the whole way: no way starts before it has come out of the stop it goes into, and a fork's start together. */
+    @Test
+    fun `the drop goes through every stop`() {
+        for (c in cases) {
+            for (width in listOf(272.0, 344.0, 552.0)) {
+                val plan = FlowLayout.of(picture(c), width, ink(1.0)) { word("en", it) }
+                val runs = plan.runs()
+
+                fun way(r: FlowRun) = plan.tracks[r.track].way
+                for ((from, out) in runs.groupBy { way(it).from }) {
+                    val where = "${c.text("name")} $width: ${from.id}"
+                    assertEquals(where, 1, out.map { it.start }.distinct().size)
+                    val into = runs.filter { way(it).to == from && way(it).now == FlowNow.Works }
+                    if (into.isEmpty()) {
+                        assertEquals(where, 0.0, out[0].start, 0.0)
+                        continue
+                    }
+                    val spot = plan.spots.first { it.stop.place == from }
+                    val paces = out.map { FlowBeat.pace(way(it).via) }.average()
+                    val first =
+                        into.minOf {
+                            val t = plan.tracks[it.track]
+                            it.end + (spot.at - t.points.last()).length * (FlowBeat.pace(t.way.via) + paces)
+                        }
+                    assertEquals(where, first, out[0].start, 0.001)
+                    // seen as a passage: neither a jump nor a stop
+                    assertTrue("$where: ${out[0].start - into.minOf { it.end }}", out[0].start - into.minOf { it.end } in 100.0..900.0)
+                }
+            }
+        }
+        // MiniMed 780G: Bluetooth to Bluetooth is crossed at 8 ms a dp, Bluetooth to a phone's app and the internet at 9
+        val plan = FlowLayout.of(picture(cases.first { it.text("name") == "MiniMed 780G" }), 312.0, ink(1.0)) { word("en", it) }
+        val runs = plan.runs().associateBy { plan.tracks[it.track].way.let { w -> w.from to w.to } }
+        val pump = runs.getValue(FlowPlace.Sensor to FlowPlace.Pump)
+        val phone = runs.getValue(FlowPlace.Pump to FlowPlace.MiniMed)
+        assertEquals(8 * 38.6, phone.start - pump.end, 3.0)
+        for (to in listOf(FlowPlace.Sukrara, FlowPlace.CareLink)) {
+            assertEquals(9 * 38.7, runs.getValue(FlowPlace.MiniMed to to).start - phone.end, 4.0)
+        }
+        // the notification's reading is there long before CareLink's
+        assertTrue(
+            runs.getValue(FlowPlace.MiniMed to FlowPlace.Sukrara).end + 1_000 <
+                runs.getValue(FlowPlace.CareLink to FlowPlace.Sukrara).end,
+        )
     }
 
     @Test
@@ -474,6 +524,7 @@ class FlowContractTest {
                             }
                         },
                     ),
+                "runs" to JsonArray(plan.runs().map { JsonArray(listOf(JsonPrimitive(it.track), n(it.start), n(it.end))) }),
             ),
         )
     }
@@ -599,7 +650,8 @@ class FlowContractTest {
                 "'expect': 'scale' = how much of its size the text has; 'stops' = the middle of each circle; 'texts' = each line with",
                 "its middle (its start when turned or beside a circle) and its top; 'ways' = in flow.json's order, the points at 0,",
                 "1/4, 1/2, 3/4 and the end, then the sign's middle when there is room for one, then the broken or held disc's middle",
-                "and width. Within 0.15. Written by FlowContractTest with FLOW_WRITE=1.",
+                "and width; 'runs' = the drops: the way (counted from 0), when it starts and",
+                "when it ends (ms). Within 0.15. Written by FlowContractTest with FLOW_WRITE=1.",
             )
     }
 }
