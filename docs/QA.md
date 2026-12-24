@@ -528,6 +528,9 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       Sukrara's page) and *Don't Let Sukrara Through*. A build without the profile (`--no-profile`): *This build of
       Sukrara can't send Time Sensitive alerts…* with *Open Focus Settings*. The panel says nothing about a Focus.
       VoiceOver reads statement, meaning, button. In Spanish too.
+- [ ] Mac, the same build (#385): *Night Alerts* on with hours that include now, *Low* there *Like an alarm* and by day not; Sukrara let
+      through a Focus, Do Not Disturb on, and a low on the emulator followed: it shows and plays. The other way round, *Like an alarm* only by
+      day: the Focus holds it back.
 - [ ] Mac test alert (#364; Settings › Alerts › Details… › *Send Test Alert*): *Sent*. *Play sound* off in System Settings
       → nothing new until it is pressed; then *Alert sounds are off…* with *Open Notification Settings* in place of *Sent*,
       also with the panel's warning hidden; back on → *Sent*. *No sound* chosen → *No sound is chosen*. Mac muted → *This
