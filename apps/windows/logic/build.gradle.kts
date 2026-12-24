@@ -162,7 +162,8 @@ val kit by tasks.registering(Sync::class) {
         exclude("nostr-sdk-jvm-*.jar")
     }
     from(slimNostr) { into("lib") }
-    from(demo.output, configurations["demoRuntimeClasspath"].filter { "coroutines-test" in it.name }) { into("demo") }
+    from(demo.output) { into("demo") }
+    from(configurations["demoRuntimeClasspath"].filter { "coroutines-test" in it.name }) { into("demo") }
     for (m in listOf("core/graph", "core/designsystem", "monitor")) {
         from(android.resolve("$m/src/main/res")) {
             include("values/strings.xml", "values-es/strings.xml")

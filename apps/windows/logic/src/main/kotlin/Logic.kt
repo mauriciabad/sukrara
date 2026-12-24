@@ -72,6 +72,18 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import java.io.File
+import app.mauri.sukrara.integrations.nightscout.site.NightscoutAccount
+import app.mauri.sukrara.integrations.nightscout.site.NightscoutSource
+import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
+import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
+import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
+import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
+import app.mauri.sukrara.core.model.pump.PumpSourcing
+import kotlinx.coroutines.coroutineScope
 import java.util.Locale
 
 /** What one start of the process is given ([main]). */
@@ -191,6 +203,51 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
         )
     }
 
+    private val nightscoutConfig =
+        object : NsSourceConfig {
+            override val data = source.data.map { NsSourceSettings(it.nightscoutUrl, it.nightscoutTreatments) }.distinctUntilChanged()
+
+            override suspend fun set(settings: NsSourceSettings) =
+                source.update { it.copy(nightscoutUrl = settings.url, nightscoutTreatments = settings.treatments) }
+        }
+    val nightscout by lazy {
+        NightscoutSource(
+            nightscoutConfig,
+            NightscoutAccount(data.secureStore, data.http, clock, dispatchers.io, network::online),
+            data.typedStore("nightscout-source", NsSourceState.serializer(), NsSourceState(), NsSourceState()),
+            data.treatments,
+            { null },
+            network,
+            data.http,
+            clock,
+            dispatchers.io,
+            combine(spec, source.data) { s, r -> r.lifeOf(SourceKind.Nightscout, s) },
+            { log("nightscout", it) },
+            own = spec.map { it?.owner == true },
+            slots = data.historyImport::slotsPerHour,
+            wakes = wakes,
+        )
+    }
+    private val dexcomConfig =
+        object : DexcomShareConfig {
+            override val account = source.data.map { it.dexcomShareAccount }.distinctUntilChanged()
+
+            override suspend fun set(account: String, samePerson: Boolean) = source.update { it.copy(dexcomShareAccount = account) }
+        }
+    val dexcom by lazy {
+        DexcomShareSource(
+            dexcomConfig,
+            DexcomShareAccount(data.secureStore, DexcomShare(data.http), clock) { log("dexcom", it) },
+            data.typedStore("dexcomshare-source", DexcomShareState.serializer(), DexcomShareState(), DexcomShareState()),
+            network,
+            clock,
+            dispatchers.io,
+            combine(spec, source.data) { s, r -> r.lifeOf(SourceKind.DexcomShare, s) },
+            { log("dexcom", it) },
+            wakes,
+        )
+    }
+
     val config =
         flow { emitAll(GraphSettings.config(settings.settings, pumpArrows)) }
             .keptReading("graph settings") { GraphConfig() }
@@ -252,15 +309,22 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
             pumpAlarms = follower.engine.pumpAlarms,
         )
         scope.keep("source", vital = true) {
-            combine(spec, sourceChanges.onStart { emit(Unit) }) { s, _ -> s }.collectLatest { s -> s?.let { read(it) }?.let { hub.attach(it) } }
+            combine(spec, sourceChanges.onStart { emit(Unit) }) { s, _ -> s }.collectLatest { s -> s?.let { read(it) }?.let { attach(it) } }
         }
     }
+
+    private suspend fun attach(s: ReadingSource) =
+        coroutineScope {
+            (s as? PumpSourcing)?.let { p -> keep("source pump") { p.pumps.collectLatest { it?.let { pump -> pumpHub.attach(pump) } } } }
+            hub.attach(s)
+        }
 
     private suspend fun read(s: SourceSpec): ReadingSource? =
         when (s.kind) {
             SourceKind.Sukrara -> follower.engine.takeIf { it.isFollowing() }
             SourceKind.LibreLinkUp -> libreLinkUp
-            // Nightscout, Dexcom Share and CareLink: the same few lines each
+            SourceKind.Nightscout -> nightscout
+            SourceKind.DexcomShare -> dexcom
             else -> null
         }
 
