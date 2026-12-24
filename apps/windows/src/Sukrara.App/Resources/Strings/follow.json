@@ -1,9 +1,11 @@
 {
+  "Reading the picture…": "Leyendo la imagen…",
+  "That picture took too long to read. Cut it down to the QR code and try again, or paste the link.": "Se ha tardado demasiado en leer esa imagen. Recórtala hasta el código QR y vuelve a intentarlo, o pega el enlace.",
   "Until %@ answers, %@ goes on, with its alerts.": "Hasta que %1$@ responda, %2$@ sigue, con sus alertas.",
   "%@ goes on until %@ allows this PC. Then the glucose, the alerts and the settings come from their Sukrara.": "%1$@ sigue hasta que %2$@ dé acceso a este PC. Después la glucosa, las alertas y los ajustes vienen de su Sukrara.",
   "%@ goes on as before.": "%@ sigue como antes.",
   "This PC has a history of glucose and treatments. If %@ is the same person, it goes on with theirs. If it is someone else, it is deleted once %@ allows this PC: two people's glucose never mix.": "Este PC tiene un historial de glucosa y tratamientos. Si %1$@ es la misma persona, continúa con el suyo. Si es otra persona, se borra en cuanto %2$@ dé acceso a este PC: la glucosa de dos personas nunca se mezcla.",
-  "This PC has somebody's history. Choose again to follow, and say whether it is the same person's.": "Este PC tiene el historial de alguien. Vuelve a elegir seguir y di si es de la misma persona.",
+  "Something here changed meanwhile, and nothing was sent. Choose again.": "Algo ha cambiado aquí mientras tanto y no se ha enviado nada. Vuelve a elegir.",
   "How %@ will see this PC": "Cómo verá %@ este PC",
   "This PC already follows someone. Stop following in Settings › Source first, then open the link again.": "Este PC ya sigue a alguien. Primero deja de seguir en Ajustes › Fuente y luego vuelve a abrir el enlace.",
   "Sukrara couldn't save the key to follow them on this PC. Try again.": "Sukrara no ha podido guardar en este PC la clave para seguirle. Vuelve a intentarlo.",

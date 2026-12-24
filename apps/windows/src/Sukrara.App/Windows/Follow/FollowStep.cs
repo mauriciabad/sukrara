@@ -70,10 +70,11 @@ static class FollowStep
                 // it was never this PC's source: there is nothing to stop, only to have read
                 Buttons = app.GoesOn is null ? [] : [new Act(L10n.T("OK"), () => MainActor.Start(follow.Cancel))],
             }));
-        if (follow.LookingUp || follow.Asking || follow.Link is LinkState.Joining)
+        if (follow.Reading || follow.LookingUp || follow.Asking || follow.Link is LinkState.Joining)
             yield return Alone(
                 "looking", new WaitRow(
-                    follow.Asking ? L10n.T("Asking to follow…") : L10n.T("Looking up the invite…"),
+                    follow.Reading ? L10n.T("Reading the picture…")
+                        : follow.Asking ? L10n.T("Asking to follow…") : L10n.T("Looking up the invite…"),
                     new Act(L10n.T("Cancel"), () => MainActor.Start(follow.Cancel))));
         yield return ByLink(follow, host);
         // last: one that comes by itself moves nothing that somebody is typing in or about to press
@@ -83,7 +84,7 @@ static class FollowStep
     static SettingsSection ByLink(FollowModel follow, SettingsHost host)
     {
         var cant = follow.CantFollow is { } why ? new Greyed(why)
-            : Greyed.During(follow.LookingUp || follow.Asking || follow.Link is LinkState.Joining);
+            : Greyed.During(follow.Reading || follow.LookingUp || follow.Asking || follow.Link is LinkState.Joining);
         return new SettingsSection(
         [
             new LinkRow(
@@ -119,7 +120,7 @@ static class FollowStep
         { Id = "link" };
     }
 
-    static async Task Picture(FollowModel follow, string file) => await follow.Read(await QRImport.Invite(file));
+    static Task Picture(FollowModel follow, string file) => follow.ReadPicture(() => QRImport.Read(file));
 
     /// <summary>How a phone nearby comes to be shown here, and why none can.</summary>
     static TextRow Search(AppModel app, FollowModel follow) => new(L10n.T("Phone nearby"))
@@ -146,16 +147,36 @@ static class FollowStep
         : [];
 
     /// <summary>Asks first whether it is the same person whose history this PC holds, where another person's would delete it.
-    /// Closing the question asks nobody anything.</summary>
-    static void SayWhose(FollowModel follow, AppModel app, SettingsHost host, string who, Func<bool?, Task> go)
+    /// Closing the question asks nobody anything. It is about one invite or one phone: once another one is there it closes,
+    /// and its answer is nobody's; and about the history that is here: with another one by then it is asked anew
+    /// (<see cref="StillSo"/>).</summary>
+    /// <param name="stands">What it is about is still the one on the page.</param>
+    /// <param name="go">Asks them to be followed; true = what was answered counts no more.</param>
+    /// <param name="anew">It was answered, or sent, once: with nothing left to ask it isn't sent again by itself.</param>
+    static void SayWhose(
+        FollowModel follow, AppModel app, SettingsHost host, string who, Func<bool> stands, Func<bool?, Task<bool>> go,
+        bool anew = false)
     {
-        void Go(bool? same) => MainActor.Start(() => go(same));
-        if (!follow.MustSayWhose && (app.KeepsApart || !app.HoldsHistory)) Go(null);
-        else
-            host.Ask(Question.Whose(
-                L10n.F(
-                    $"This PC has a history of glucose and treatments. If {who} is the same person, it goes on with theirs. If it is someone else, it is deleted once {who} allows this PC: two people's glucose never mix."),
-                same: () => Go(true), another: () => Go(false)).DeletesTheOther());
+        void Anew()
+        {
+            if (stands()) SayWhose(follow, app, host, who, stands, go, anew: true);
+        }
+        async Task Go(bool? same)
+        {
+            if (stands() && await go(same)) Anew();
+        }
+        if (!follow.MustSayWhose && (app.KeepsApart || !app.HoldsHistory))
+        {
+            if (anew) follow.SayChanged();
+            else MainActor.Start(() => Go(null));
+            return;
+        }
+        Action Said(bool same) => StillSo.Answer(() => host.Sources?.Here, () => Go(same), again: Anew);
+        host.Ask(Question.Whose(
+            L10n.F(
+                $"This PC has a history of glucose and treatments. If {who} is the same person, it goes on with theirs. If it is someone else, it is deleted once {who} allows this PC: two people's glucose never mix."),
+            same: Said(true), another: Said(false)).DeletesTheOther() with
+        { Until = follow.While(stands) });
     }
 
     /// <summary>The invite was found: who invites (the name and picture in it) and to what, how this PC will appear to them,
@@ -180,7 +201,8 @@ static class FollowStep
             Me = follow.Draft,
             Buttons =
             [
-                new Act(L10n.T("Follow"), () => SayWhose(follow, app, host, who, follow.ConfirmInvite)) { Greyed = follow.Draft.Greyed },
+                new Act(L10n.T("Follow"), () => SayWhose(
+                    follow, app, host, who, () => ReferenceEquals(follow.Invite, invite), same => follow.ConfirmInvite(invite, same))) { Greyed = follow.Draft.Greyed },
                 cancel,
             ],
             Escape = cancel,
@@ -201,7 +223,8 @@ static class FollowStep
                 Me = follow.Draft,
                 Buttons =
                 [
-                    new Act(L10n.T("Ask to follow"), () => SayWhose(follow, app, host, who, follow.AskNearby)) { Greyed = follow.Draft.Greyed },
+                    new Act(L10n.T("Ask to follow"), () => SayWhose(
+                        follow, app, host, who, () => follow.Nearby?.Id == phone.Id, same => follow.AskNearby(phone, same))) { Greyed = follow.Draft.Greyed },
                     later,
                 ],
             },

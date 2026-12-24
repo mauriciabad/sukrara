@@ -35,7 +35,7 @@ public abstract class LogicTimelineTests(PipedPCs pcs) : IClassFixture<PipedPCs>
     /// <summary>In how many parts they are played at once.</summary>
     const int Parts = 3;
 
-    protected static TheoryData<Scenario> Part(int part) => [.. Scenario.All().Where((_, i) => i % Parts == part)];
+    protected static TheoryData<Scenario> Part(int part) => [.. PipedAlerts.Timelines.Where((_, i) => i % Parts == part)];
 
     protected void Holds(Scenario sc) => AlertRuntimeTests.Holds(sc, crashes: false, setup => pcs.Of(setup));
 }
@@ -67,7 +67,7 @@ public sealed class LogicTimelineTests2(PipedPCs pcs) : LogicTimelineTests(pcs)
 /// <summary>A sample of them with the rules started anew after every instant, in the same process.</summary>
 public sealed class LogicTimelineAgainTests(PipedPCs pcs) : IClassFixture<PipedPCs>
 {
-    public static TheoryData<Scenario> Sample => [.. Scenario.All().Where((_, i) => i % 8 == 3)];
+    public static TheoryData<Scenario> Sample => [.. PipedAlerts.Timelines.Where((_, i) => i % 8 == 3)];
 
     [Theory, MemberData(nameof(Sample), DisableDiscoveryEnumeration = true)]
     public void WithTheRulesStartedAnewAfterEveryInstant(Scenario sc) =>
@@ -78,7 +78,7 @@ public sealed class LogicTimelineAgainTests(PipedPCs pcs) : IClassFixture<PipedP
 /// and every alert still comes, once, at its time.</summary>
 public sealed class LogicTimelineKilledTests(PipedPCs pcs) : IClassFixture<PipedPCs>
 {
-    public static TheoryData<Scenario> Sample => [.. Scenario.All().Where(sc => sc.End is > 3 and <= 6).Where((_, i) => i % 13 == 0)];
+    public static TheoryData<Scenario> Sample => [.. PipedAlerts.Timelines.Where(sc => sc.End is > 3 and <= 6).Where((_, i) => i % 13 == 0)];
 
     [Theory, MemberData(nameof(Sample), DisableDiscoveryEnumeration = true)]
     public void WithTheProcessKilledAfterEveryInstant(Scenario sc) =>

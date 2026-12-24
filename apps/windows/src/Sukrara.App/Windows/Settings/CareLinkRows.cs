@@ -231,10 +231,9 @@ static class CareLinkRows
         ])
         { Id = "account", Footer = Note };
         if (a.SignedIn)
-            yield return model.SignOutSection(L10n.T("Sign out of CareLink…"), new Question(
-                L10n.T("Sign out of CareLink?"),
+            yield return model.SignOutSection(L10n.T("Sign out of CareLink…"), L10n.T("Sign out of CareLink?"),
                 L10n.T("Sukrara ends its CareLink session and gets no glucose until you sign in again or choose another source. The readings already here stay."),
-                [new(L10n.T("Sign out"), () => MainActor.Start(model.SignOut))]));
+                L10n.T("Sign out"));
     }
 
     /// <summary>The region, <i>Sign in to CareLink…</i>, which opens Medtronic's page, and who should use which login here (D8):

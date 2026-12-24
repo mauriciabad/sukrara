@@ -53,13 +53,13 @@ sealed partial class LogicModel
     public override Task<FollowFailure?> Join(Profile me, bool? same)
     {
         var profile = LogicProfile.Of(me);
-        return Following(new ToLogic.Join(profile.Name, profile.Avatar, same));
+        return Following(new ToLogic.Join(profile.Name, profile.Avatar, same, HistoryNow));
     }
 
     public override Task<FollowFailure?> JoinNearby(NearbyOffer phone, Profile me, bool? same)
     {
         var profile = LogicProfile.Of(me);
-        return Following(new ToLogic.JoinNearby(phone.Id, profile.Name, profile.Avatar, same));
+        return Following(new ToLogic.JoinNearby(phone.Id, profile.Name, profile.Avatar, same, HistoryNow));
     }
 
     public override Task<FollowFailure?> ConfirmNearby(string code, bool same) =>
@@ -84,6 +84,7 @@ sealed partial class LogicModel
             "updateWearer" => FollowFailure.InviterUpdates,
             "key" => FollowFailure.Keychain,
             "whose" => FollowFailure.Whose,
+            "changed" => FollowFailure.Changed,
             // also "noInvite": it started anew since, and the link is still in the field
             _ => FollowFailure.Unanswered,
         },

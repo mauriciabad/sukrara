@@ -26,8 +26,9 @@ abstract record LeaveAsk
 /// source or none. Settings › Source and the setup share it. Used on the UI thread.</summary>
 sealed class LeaveLinkModel(AppModel app, SettingsModel settings)
 {
-    /// <summary>Takes the source chosen, the same person's history going on or not.</summary>
-    public Action<SourceKind, bool> Take { get; set; } = (_, _) => { };
+    /// <summary>Reads the source chosen from now on: true = the history that stayed goes on with it; null = nobody was asked
+    /// whose it is.</summary>
+    public Action<SourceKind, bool?> Take { get; set; } = (_, _) => { };
 
     /// <summary>There is something to ask, or what is asked changed.</summary>
     public event Action? Changed;
@@ -45,6 +46,8 @@ sealed class LeaveLinkModel(AppModel app, SettingsModel settings)
     public bool Failed { get; private set; }
 
     LinkRules.SettingsResult? result;
+    /// <summary>The wearer's settings as they last were: they go with the link.</summary>
+    WearerSettings? theirs;
     DateTimeOffset? since;
     LeaveOrigin origin;
     LeaveAsk? asked;
@@ -90,7 +93,7 @@ sealed class LeaveLinkModel(AppModel app, SettingsModel settings)
     {
         var held = app.LinkHistory;
         (Questions, result) = LinkRules.Leave(settings.SettingsFrom, Theirs, held.Held);
-        since = held.Since;
+        (since, theirs) = (held.Since, settings.Wearer);
         (KeepSettings, KeepHistory) = (LinkRules.KeepTheirSettings, LinkRules.KeepHistory);
         Failed = false;
         asked = new LeaveAsk.Leave();
@@ -123,25 +126,31 @@ sealed class LeaveLinkModel(AppModel app, SettingsModel settings)
         if (Leaving) return false;
         (Leaving, Failed) = (true, false);
         Changed?.Invoke();
-        var from = settings.SettingsFrom;
-        // before the link: their settings go with it, and the alerts must never run on others in between
+        theirs = settings.Wearer ?? theirs;
+        // what nobody was asked about stays: readings may have come since the dialog opened
+        bool? keep = Questions.Contains(LinkRules.LeaveQuestion.History) ? KeepHistory : null;
+        var left = await app.LeaveLink(keep ?? true);
+        // only once it is done: until then the wearer's decide, and one that failed must not have cost this PC its own. The
+        // next source is read after it, so no alert ever runs on others
+        if (left) KeepSettingsOf(theirs);
+        (Leaving, Failed) = (false, !left);
+        // kept, it was "for when it reads the same person"; deleted, there may still be what was here before the link
+        if (left && Picked is { } kind) Take(kind, keep == true ? true : null);
+        if (left) Picked = null;
+        Changed?.Invoke();
+        return left;
+    }
+
+    void KeepSettingsOf(WearerSettings? wearer)
+    {
         switch (Questions.Contains(LinkRules.LeaveQuestion.Settings)
             ? KeepSettings ? LinkRules.SettingsResult.Theirs : LinkRules.SettingsResult.Defaults
             : result ?? LinkRules.SettingsResult.Own)
         {
-            case LinkRules.SettingsResult.Theirs when settings.Wearer != null: settings.CopyWearer(); break;
+            case LinkRules.SettingsResult.Theirs when wearer != null: settings.CopyWearer(wearer); break;
             case LinkRules.SettingsResult.Own: settings.UseOwn(); break;
             default: settings.UseDefaultsAsOwn(); break;
         }
-        var keep = Questions.Contains(LinkRules.LeaveQuestion.History) && KeepHistory;
-        var left = await app.LeaveLink(keep);
-        // whoever is still followed goes on deciding as before
-        if (!left && app.Linked == LinkRules.State.Active) settings.SettingsFrom = from;
-        (Leaving, Failed) = (false, !left);
-        if (left && Picked is { } kind) Take(kind, keep);
-        if (left) Picked = null;
-        Changed?.Invoke();
-        return left;
     }
 
     // MARK: words

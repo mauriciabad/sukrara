@@ -110,8 +110,9 @@ sealed class SingleInstance : IDisposable
     /// <summary>Speaks to the running one; true = it is gone, and this one is it now.</summary>
     bool TakeOver(string? opens, Func<bool> endIt, Patience patience, Action<Process> end)
     {
-        // two launches at once: the other one is already asking, and this one has nothing to add
-        if (!Has(asking, (int)(patience.Answer * 1000))) return false;
+        // two launches at once: the other one is already asking, and this one has nothing to add, unless it has a link: that one
+        // waits for its turn, however long a Sukrara that is still starting takes, or an invite would be lost without a word
+        if (!Has(asking, opens is null ? (int)(patience.Answer * 1000) : Timeout.Infinite)) return false;
         try
         {
             heard.Reset(); // an answer that came too late for the last one who asked

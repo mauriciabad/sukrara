@@ -70,7 +70,7 @@ public sealed class ScenarioRun
     // settings, they decide the readings' trend
     TrendSetting? trend; // null = nothing chosen
     bool pump;
-    // the timeline's time (the monotonic clock); the wearer's own clock is `clock`, moved by `clock back`
+    // the timeline's time (the monotonic clock); the wearer's own clock is `clock`, moved by `clock back` and `clock forward`
     DateTimeOffset clock;
     DateTimeOffset real;
     double offset;
@@ -363,12 +363,13 @@ public sealed class ScenarioRun
                     t - (Scenario.Int(old) ?? throw Unknown(ev)) * 60, Scenario.Number(value) ?? throw Unknown(ev)));
                 break;
             case "clock":
-                if (w is not [_, "back", _, ..]) throw Unknown(ev);
-                var back = Minutes(w, 2)!.Value * 60.0;
-                offset -= back;
+                if (w is not [_, "back" or "forward", _, ..]) throw Unknown(ev);
+                var by = Minutes(w, 2)!.Value * 60.0;
+                offset += w[1] == "back" ? -by : by;
                 clock = real.AddSeconds(offset);
                 wearer.Now(clock, Mono);
-                watch.ShiftBack(back);
+                // what is remembered moves back with it; set forward, nothing moves (SPEC §1 "The clock")
+                if (w[1] == "back") watch.ShiftBack(by);
                 Both(new AlertInput.Tick()); // the system's clock-change notice (the app ticks the alerts)
                 break;
             case "carbs" or "insulin":

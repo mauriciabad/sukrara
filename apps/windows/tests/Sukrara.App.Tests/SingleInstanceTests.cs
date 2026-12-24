@@ -241,6 +241,27 @@ public class SingleInstanceTests
         first.Quit();
     }
 
+    /// <summary>An invite opened while another launch already waits for a Sukrara that is still starting isn't lost: it is
+    /// handed on once that launch has been heard.</summary>
+    [Fact]
+    public async Task ALinkIsntLostBehindAnotherLaunch()
+    {
+        var first = new Running(data);
+        _ = first.Claim;
+        var second = Launch();
+        await Task.Delay(300, Stop);
+        var third = Launch(link: "sukrara:join#made-up");
+        // longer than a launch without a link would wait
+        await Task.Delay(1000, Stop);
+        List<string?> opened = [];
+        first.Claim.WhenAsked(turn => turn(), opened.Add);
+        Assert.False(await second);
+        Assert.False(await third);
+        Assert.Equal([null, "sukrara:join#made-up"], opened);
+        Assert.Equal(0, questions);
+        first.Quit();
+    }
+
     /// <summary>A person who clicks twice reads one message, and one Sukrara opens.</summary>
     [Fact]
     public async Task TwoLaunchesAtOnceAskOnce()

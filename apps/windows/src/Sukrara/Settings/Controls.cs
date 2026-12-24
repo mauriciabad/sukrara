@@ -511,6 +511,12 @@ static class QuestionDialog
             DefaultButton = ContentDialogButton.Close,
         };
         dialog.IgnoreHeldEnter();
+        // what it asks about is over, while it is open or waits for another dialog to close
+        using var over = question.Until.Register(dialog.Hide);
+        dialog.Opened += (_, _) =>
+        {
+            if (question.Until.IsCancellationRequested) dialog.Hide();
+        };
         var act = question.Cancelled;
         foreach (var answer in question.Answers)
         {
@@ -530,6 +536,6 @@ static class QuestionDialog
             answers.Children.Add(button);
         }
         // the one already asked answers for the same one asked again
-        if (await dialog.ShowInTurn($"{question.Title}\n{question.Text}")) act();
+        if (await dialog.ShowInTurn($"{question.Title}\n{question.Text}") && !question.Until.IsCancellationRequested) act();
     }
 }

@@ -104,7 +104,7 @@ sealed class JugglucoModel(SourceSettings all)
     /// <summary><i>Connect</i>, and Enter: an address outside the home network is never asked anything.</summary>
     public void Connect()
     {
-        if (HomeAddress.Of(Address) is { } home) MainActor.Start(() => Take(home, Secret.IsEmpty ? null : Secret.Text));
+        if (HomeAddress.Of(Address) is { } home) MainActor.Start(() => Take(home, Secret.IsEmpty ? null : Secret.Text, same: null));
         else
         {
             Refused = SourceRefusal.NotHome;
@@ -115,16 +115,17 @@ sealed class JugglucoModel(SourceSettings all)
     /// <summary>The phone needs no secret any more.</summary>
     public void RemoveSecret()
     {
-        if (Account.Name is { } phone) MainActor.Start(() => Take(phone, ""));
+        if (Account.Name is { } phone) MainActor.Start(() => Take(phone, "", same: null));
     }
 
-    async Task Take(string phone, string? secret)
+    async Task Take(string phone, string? secret, bool? same)
     {
         if (Busy) return;
         (Busy, Refused) = (true, null);
         all.Change();
-        var went = await all.App.UseSite(kind, phone, secret, treatments: false, same: null);
-        (Busy, Refused) = (false, went.Why);
+        var went = await all.App.UseSite(kind, phone, secret, treatments: false, same);
+        (Busy, Refused) = (
+            false, went.Why == SourceRefusal.Whose && same is null || went.Why == SourceRefusal.Changed ? null : went.Why);
         if (went.Done)
         {
             address = null;
@@ -134,7 +135,25 @@ sealed class JugglucoModel(SourceSettings all)
         else if (went.Why == SourceRefusal.Refused) SecretAsked++;
         all.Change();
         if (went.Done) AskOnce();
+        // the logic knows of a history that nobody was asked about
+        else if (went.Why == SourceRefusal.Whose && same is null) AskWhose(phone, secret);
+        // what was answered is asked anew while a history is here
+        else all.Overtaken(went, same is null || !all.App.HoldsHistory ? null : () => AskWhose(phone, secret));
     }
+
+    /// <summary>The same question before a phone is read at all, for the history of whoever was read before, here or from another
+    /// source. <i>Cancel</i> leaves what was typed.</summary>
+    void AskWhose(string phone, string? secret)
+    {
+        Action Answer(bool same) => StillSo.Answer(() => (all.Here, Account.Name), () => Take(phone, secret, same), Connect);
+        var question = Question.Whose(
+            Account.Held is null ? SourceSettings.WhoseText : AnotherText(phone), same: Answer(true), another: Answer(false));
+        all.Ask(all.App.KeepsApart ? question : question.DeletesTheOther());
+    }
+
+    string AnotherText(string phone) => all.App.KeepsApart
+        ? L10n.F($"Another Juggluco answers at {phone}, and it has none of the sensors this PC has read. If it's the same person's, on a new phone for example, the history on this PC goes on with it. If it's someone else's, the history stays apart.")
+        : L10n.F($"Another Juggluco answers at {phone}, and it has none of the sensors this PC has read. If it's the same person's, on a new phone for example, the history on this PC goes on with it. If it's someone else's, the history is deleted first: two people's glucose never mix.");
 
     /// <summary>The page was left.</summary>
     public void Forget()
@@ -164,11 +183,10 @@ sealed class JugglucoModel(SourceSettings all)
         if (Account.Waits is not { } waits) return;
         askedOf = waits.Id;
         var question = Question.Whose(
-            all.App.KeepsApart
-                ? L10n.F($"Another Juggluco answers at {waits.Name}, and it has none of the sensors this PC has read. If it's the same person's, on a new phone for example, the history on this PC goes on with it. If it's someone else's, the history stays apart.")
-                : L10n.F($"Another Juggluco answers at {waits.Name}, and it has none of the sensors this PC has read. If it's the same person's, on a new phone for example, the history on this PC goes on with it. If it's someone else's, the history is deleted first: two people's glucose never mix."),
-            same: () => all.Pick(kind, waits.Id, same: true), another: () => all.Pick(kind, waits.Id, same: false),
-            cancelled: () => all.Pick(kind, null, null));
+            AnotherText(waits.Name),
+            same: all.AboutWaiting(kind, () => all.Pick(kind, waits.Id, same: true, again: AskWhose), AskWhose),
+            another: all.AboutWaiting(kind, () => all.Pick(kind, waits.Id, same: false, again: AskWhose), AskWhose),
+            cancelled: all.AboutWaiting(kind, () => all.Pick(kind, null, null), null));
         all.Ask(all.App.KeepsApart ? question : question.DeletesTheOther());
     }
 
@@ -179,10 +197,19 @@ sealed class JugglucoModel(SourceSettings all)
         && a.People.Any(p => p.Id == counts) ? (counts, a.People.First(p => p.Id != counts).Id) : null;
 
     /// <summary>Two sensors never read quite the same, and a change by hand leaves no gap between them.</summary>
-    public void AskForTheOther(string other) => all.Ask(new Question(
+    public void AskForTheOther(string other)
+    {
+        void Again()
+        {
+            // it may count already, or have stopped
+            if (Two?.Other == other) AskForTheOther(other);
+        }
+        all.Ask(new Question(
         L10n.F($"Use {other} now?"),
         L10n.T("Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling fast and Rising fast."),
-        [new(L10n.T("Use it now"), () => all.Pick(kind, other, same: true))]));
+            [new(L10n.T("Use it now"), StillSo.Answer(
+                () => Two, () => all.Pick(kind, other, same: true, again: Again), Again))]));
+    }
 
     // MARK: words
 
@@ -264,10 +291,10 @@ static class JugglucoRows
             Id = "sign-out",
             Buttons =
             [
-                new Act(L10n.T("Forget this phone…"), () => all.Ask(new Question(
-                    L10n.T("Forget this phone?"),
+                new Act(L10n.T("Forget this phone…"), () => all.AskToForget(
+                    SourceKind.LanJuggluco, L10n.T("Forget this phone?"),
                     L10n.T("Sukrara forgets its address and Juggluco's API secret, and gets no glucose until you choose a phone or another source. The readings already here stay."),
-                    [new(L10n.T("Forget"), () => MainActor.Start(() => all.Do(all.App.SignOut(SourceKind.LanJuggluco))))]))),
+                    L10n.T("Forget"), () => all.Do(all.App.SignOut(SourceKind.LanJuggluco)))),
             ],
         };
     }

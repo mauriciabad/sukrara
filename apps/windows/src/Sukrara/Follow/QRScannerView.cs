@@ -56,7 +56,9 @@ sealed partial class ScannerRowView : RowView
     XamlRoot? root;
     InputActivationListener? activation;
     ScannerRow? row;
-    bool showing;
+    /// <summary><see cref="showing"/>: the controls are being written, that isn't the person. <see cref="seen"/>: the scanner was
+    /// told that this window shows it.</summary>
+    bool showing, seen;
 
     public ScannerRowView(ScannerRow first)
     {
@@ -120,7 +122,7 @@ sealed partial class ScannerRowView : RowView
         // back from Windows' settings: the camera may be allowed now
         activation = InputActivationListener.GetForWindowId(root.ContentIslandEnvironment.AppWindowId);
         activation.InputActivationChanged += Activated;
-        scanner.Appear();
+        Seen(root.IsHostVisible);
     }
 
     void End()
@@ -129,11 +131,20 @@ sealed partial class ScannerRowView : RowView
         if (root is { } was) was.Changed -= RootChanged;
         if (activation is { } listened) listened.InputActivationChanged -= Activated;
         (root, activation, picture, image.Source) = (null, null, null, null);
-        scanner.Disappear();
+        Seen(false);
     }
 
-    /// <summary>Minimized: the camera goes off until the window shows again.</summary>
-    void RootChanged(XamlRoot now, XamlRootChangedEventArgs e) => scanner.WindowVisible(now.IsHostVisible);
+    /// <summary>Minimized or hidden: the camera goes off until the window shows again.</summary>
+    void RootChanged(XamlRoot now, XamlRootChangedEventArgs e) => Seen(now.IsHostVisible);
+
+    /// <summary>Another window may show the same scanner: each says it once.</summary>
+    void Seen(bool now)
+    {
+        if (now == seen) return;
+        seen = now;
+        if (now) scanner.Appear();
+        else scanner.Disappear();
+    }
 
     void Activated(InputActivationListener sender, InputActivationListenerActivationChangedEventArgs e)
     {

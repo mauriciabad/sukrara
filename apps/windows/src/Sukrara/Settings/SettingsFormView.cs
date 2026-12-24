@@ -14,35 +14,29 @@ namespace Sukrara.Desktop;
 sealed partial class SettingsFormView : UserControl
 {
     readonly StackPanel sections = new() { Spacing = 24 };
-    /// <summary>Who wants to know that the page is on screen, and who was told so.</summary>
-    Action<bool>? onScreen, told;
+    readonly PageOnScreen onScreen = new();
 
     public SettingsFormView()
     {
         IsTabStop = false;
         Content = sections;
-        Loaded += (_, _) => Tell();
-        Unloaded += (_, _) => Tell();
+        Loaded += (_, _) => onScreen.Loaded(true);
+        // put somewhere else, that place's Loaded may come before this one's end
+        Unloaded += (_, _) => onScreen.Loaded(IsLoaded);
     }
 
     public void Show(SettingsForm form)
     {
         Reconcile.Fill(
             sections, form.Sections, s => s.Id, _ => new SectionView(), (view, section) => view.Show(section));
-        onScreen = form.OnScreen;
-        Tell();
+        onScreen.Shows(form);
     }
 
-    /// <summary>What it is told may change the page, which comes here again: whom to tell is settled before.</summary>
-    void Tell()
-    {
-        var (before, now) = (told, IsLoaded ? onScreen : null);
-        // the same page made anew is told once
-        if (before == now) return;
-        told = now;
-        before?.Invoke(false);
-        now?.Invoke(true);
-    }
+    /// <summary>Its window closes, or hides: nothing on it works any more. WinUI doesn't say it of every element.</summary>
+    public void Gone() => onScreen.Loaded(false);
+
+    /// <summary>Its window shows again.</summary>
+    public void Back() => onScreen.Loaded(IsLoaded);
 
     /// <summary>Puts the cursor in the first number that isn't right; false = they all are.</summary>
     public bool FocusWrong() => sections.Children.Cast<SectionView>().Any(s => s.FocusWrong());

@@ -48,6 +48,7 @@ sealed partial class SettingsView : Page, IShown
         // told again where to go while it is on screen
         if (!shown) settings.Changed += Update;
         shown = true;
+        form.Back();
         settings.CheckNotifications();
         if (where != null) settings.Go(where);
         else Update();
@@ -57,6 +58,8 @@ sealed partial class SettingsView : Page, IShown
     {
         if (shown) settings.Changed -= Update;
         shown = false;
+        // the window may only hide: then WinUI says nothing of the page
+        form.Gone();
         if (host.Sources is { } left && left.Shown == host) left.Shown = null;
     }
 

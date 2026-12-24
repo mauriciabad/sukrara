@@ -82,7 +82,7 @@ sealed partial class LogicModel
     static string PersonOf(SourceKind kind) => (kind == Core.SourceKind.Sukrara ? Person.Theirs : Person.Yours).RawValue;
 
     public override Task<SourceAnswer> Choose(SourceKind kind, bool? same) =>
-        Asked(new ToLogic.Choose(PersonOf(kind), kind, same), LongAnswerWithin);
+        Asked(new ToLogic.Choose(PersonOf(kind), kind, same, HistoryNow), LongAnswerWithin);
 
     public override Task<SourceAnswer> SignIn(AccountKind kind, SignInWith with) => Asked(
         with.RedirectedTo is { } ended ? new ToLogic.SignIn(kind, null, null, null, ended)
@@ -106,11 +106,11 @@ sealed partial class LogicModel
     public override Task<SourceAnswer> Retry(AccountKind kind) => Asked(new ToLogic.Retry(kind), LongAnswerWithin);
 
     public override Task<SourceAnswer> Pick(AccountKind kind, string? id, bool? same) =>
-        Asked(new ToLogic.Patient(kind, id, same), LongAnswerWithin);
+        Asked(new ToLogic.Patient(kind, id, same, HistoryNow), LongAnswerWithin);
 
     public override Task<SourceAnswer> UseSite(
         AccountKind kind, string url, string? token, bool treatments, bool? same) =>
-        Asked(new ToLogic.Site(kind, url, token, treatments, same), LongAnswerWithin);
+        Asked(new ToLogic.Site(kind, url, token, treatments, same, HistoryNow), LongAnswerWithin);
 
     public override Task<SourceAnswer> LookAround(AccountKind kind) => Asked(new ToLogic.Look(kind), LongAnswerWithin);
 

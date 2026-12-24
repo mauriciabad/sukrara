@@ -58,8 +58,8 @@ enum ScanPhase
 }
 
 /// <summary>The follow step's QR scanner (QRScanner.swift): the camera's state for the view, and what it read. The camera runs
-/// only while the scanner is on screen (<see cref="Appear"/>, <see cref="Disappear"/>) in a window that isn't minimized, may be
-/// used and exists. The first QR code that is a Sukrara invite ends the scan; any other says so, and the scan goes on. Used on
+/// only while the scanner is on screen (<see cref="Appear"/>, <see cref="Disappear"/>; two windows can show it) in a window that
+/// isn't minimized, may be used and exists. The first QR code that is a Sukrara invite ends the scan; any other says so, and the scan goes on. Used on
 /// the UI thread.</summary>
 sealed class QRScanner
 {
@@ -69,7 +69,9 @@ sealed class QRScanner
     readonly QRCamera? camera;
     readonly Action<string> onInvite;
     readonly Func<double, CancellationToken, Task> sleep;
-    bool visible, windowShown = true, running;
+    /// <summary>In how many windows it is seen.</summary>
+    int seen;
+    bool closed, running;
     MainTask? wrong;
 
     /// <param name="camera">null = this run uses none.</param>
@@ -103,31 +105,33 @@ sealed class QRScanner
         };
     }
 
-    /// <summary>It is on screen: the camera starts when it may.</summary>
+    /// <summary>A window shows it: the camera starts when it may.</summary>
     public void Appear()
     {
-        if (visible) return;
-        visible = true;
+        if (closed || ++seen > 1) return;
         if (camera != null) camera.Changed = Refresh;
         Refresh();
     }
 
-    /// <summary>Off screen (cancelled, the window closed, another step): the camera goes off.</summary>
+    /// <summary>A window shows it no more (closed, minimized, another step). With the last one the camera goes off.</summary>
     public void Disappear()
     {
-        visible = false;
+        if (seen > 0 && --seen == 0) Rest();
+    }
+
+    /// <summary>Cancelled, or done: for good, in every window.</summary>
+    public void Close()
+    {
+        (closed, seen) = (true, 0);
+        Rest();
+    }
+
+    void Rest()
+    {
         if (camera != null) camera.Changed = null;
         StopCamera();
         wrong?.Cancel();
         (wrong, WrongCode) = (null, false);
-    }
-
-    /// <summary>Its window is on the screen, or minimized: the camera follows.</summary>
-    public void WindowVisible(bool shown)
-    {
-        if (shown == windowShown) return;
-        windowShown = shown;
-        Refresh();
     }
 
     /// <summary>Looks again at what Windows allows and at the cameras (one came or went, the person comes back from Windows'
@@ -137,7 +141,7 @@ sealed class QRScanner
         if (Phase == ScanPhase.Found || camera is null) return;
         var before = (Phase, Current);
         Look();
-        if (Phase == ScanPhase.Scanning && visible && windowShown)
+        if (Phase == ScanPhase.Scanning && seen > 0)
         {
             // one that runs as it should isn't started again
             if (!running || before.Current != Current) StartCamera();

@@ -33,6 +33,10 @@ sealed partial class LogicModel
 
     States states = new();
     readonly LogicHistory history = new();
+
+    /// <summary>Whose history an answer given now is about, for the questions that change person.</summary>
+    int? HistoryNow => history.Number;
+
     WearerSettings? wearer;
     AlertSettings? rules;
     ValueSet<string> failedSteps = [];

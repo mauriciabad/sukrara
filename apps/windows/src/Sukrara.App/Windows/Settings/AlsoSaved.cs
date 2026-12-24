@@ -97,7 +97,12 @@ static class AlsoSaved
     /// <summary>What is asked before a removal. Signing out loses nothing; forgetting and deleting do.</summary>
     public static Question Confirmation(SourceSettings all, Item item)
     {
-        void Do(Func<Task<SourceAnswer>> asked) => MainActor.Start(() => all.Do(asked()));
+        // one that is read again by then, or has gone, isn't "also saved" any more
+        Action Do(Func<Task<SourceAnswer>> asked) => StillSo.Answer(
+            () => (Items(all).Contains(item), all.App.KeepsApart), () => all.Do(asked()), () =>
+            {
+                if (Items(all).Contains(item)) all.Ask(Confirmation(all, item));
+            });
         switch (item)
         {
             case Item.Account a:
@@ -110,19 +115,19 @@ static class AlsoSaved
                         L10n.T("Sukrara ends its CareLink session and forgets the sign-in on this PC. The account stays as it is in CareLink."))
                     : (L10n.T("Sign out of EasyView?"),
                         L10n.T("Sukrara forgets this account's sign-in on this PC. The account and whom it follows stay as they are in EasyView."));
-                return new(title, text, [new(L10n.T("Sign out"), () => Do(() => all.App.SignOut(a.Kind)))]);
+                return new(title, text, [new(L10n.T("Sign out"), Do(() => all.App.SignOut(a.Kind)))]);
             case Item.Site { Kind: SourceKind.LanJuggluco }:
                 return new(
                     L10n.T("Forget Juggluco on this network?"),
                     L10n.T("Sukrara forgets the phone's address and Juggluco's API secret on this PC."),
-                    [new(L10n.T("Forget"), () => Do(() => all.App.SignOut(SourceKind.LanJuggluco)), Destructive: true)]);
+                    [new(L10n.T("Forget"), Do(() => all.App.SignOut(SourceKind.LanJuggluco)), Destructive: true)]);
             case Item.Site:
                 return new(
                     L10n.T("Forget this Nightscout site?"),
                     all.App.KeepsApart
                         ? L10n.T("Sukrara forgets the site's address and token on this PC. The site itself stays as it is, and the glucose and treatments it brought stay here as a kept history.")
                         : L10n.T("Sukrara forgets the site's address and token on this PC. The site itself stays as it is."),
-                    [new(L10n.T("Forget"), () => Do(() => all.App.SignOut(SourceKind.Nightscout)), Destructive: true)]);
+                    [new(L10n.T("Forget"), Do(() => all.App.SignOut(SourceKind.Nightscout)), Destructive: true)]);
             case Item.Kept { Person: var person }:
                 var name = Name(person);
                 return new(
@@ -130,7 +135,7 @@ static class AlsoSaved
                     person.Kind == SourceKind.Nightscout
                         ? L10n.F($"Delete the history of {name}?") : L10n.F($"Delete {name}'s history?"),
                     L10n.T("The glucose and treatments kept on this PC are deleted. This can't be undone."),
-                    [new(L10n.T("Delete"), () => Do(() => all.App.DeleteKept(person.Id)), Destructive: true)]);
+                    [new(L10n.T("Delete"), Do(() => all.App.DeleteKept(person.Id)), Destructive: true)]);
             default: throw new ArgumentOutOfRangeException(nameof(item), item, "has no question");
         }
     }

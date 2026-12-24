@@ -64,6 +64,12 @@ sealed class SourceSettings
     /// <summary>Asks. With nobody there to answer nothing happens, and the page says what waits.</summary>
     public void Ask(Question question) => Shown?.Ask(question);
 
+    /// <summary>The source in use, whom this PC follows and whose history is here: what every question about a source is about
+    /// (<see cref="StillSo"/>).</summary>
+    public (SourceKind?, LinkRules.State, string?, bool, bool, ValueList<(AccountKind, string?)>) Here =>
+        (App.SourceKind, App.Linked, App.FollowsSource ? App.LinkName : null, App.KeepsApart, App.HoldsHistory,
+            App.Sources.Select(a => (a.Kind, a.Held)).ToValueList());
+
     /// <summary>Whether another source may be read at once. False = <i>Keep following?</i> is being asked (one person, one
     /// link), and leaving then chooses it (<see cref="Take"/>).</summary>
     public Func<SourceKind, bool> MayRead { get; set; } = _ => true;
@@ -82,10 +88,33 @@ sealed class SourceSettings
     public async Task<SourceAnswer> Do(Task<SourceAnswer> asked)
     {
         var went = await asked;
-        NotDone = went.Done ? null : went.Why == SourceRefusal.Offline ? L10n.T("No internet. Connect and try again.")
+        Went(went);
+        return went;
+    }
+
+    void Went(SourceAnswer went)
+    {
+        // that is no failure: what is so now is on the page
+        NotDone = went.Done || went.Why == SourceRefusal.Changed ? null : went.Why == SourceRefusal.Offline ? L10n.T("No internet. Connect and try again.")
             : L10n.T("That wasn't done: nothing has changed. Try again.");
         Change();
-        return went;
+    }
+
+    /// <summary>What follows an answer that crossed a change on its way (<see cref="SourceRefusal.Changed"/>) only asks: nobody has
+    /// answered for what is so now, so nothing is sent.</summary>
+    public bool OnlyAsks { get; private set; }
+
+    /// <summary>Whether <paramref name="went"/> says so. Then what is so now is asked, if anything is to be; else the page shows
+    /// it.</summary>
+    /// <param name="again">The same from the start; null = nothing is to be asked.</param>
+    public bool Overtaken(SourceAnswer went, Action? again)
+    {
+        if (went.Why != SourceRefusal.Changed) return false;
+        (NotDone, OnlyAsks) = (null, true);
+        try { again?.Invoke(); }
+        finally { OnlyAsks = false; }
+        Change();
+        return true;
     }
 
     // MARK: the pages
@@ -97,6 +126,10 @@ sealed class SourceSettings
     public void TakenBack(AccountKind kind) => takenBack.Add(kind);
     /// <summary>What the person asked of <paramref name="kind"/> was done.</summary>
     public void Wanted(AccountKind kind) => takenBack.Remove(kind);
+
+    /// <summary><paramref name="kind"/> has connected, so that it can take the place of the one in use, and not by a try that was
+    /// cancelled.</summary>
+    public bool Ready(SourceKind kind) => App.Connected(kind) && !takenBack.Contains(kind);
 
     SourceKind? running;
     SettingsPage? page;
@@ -147,7 +180,7 @@ sealed class SourceSettings
                 running = Running;
                 ForgetTyped();
             }
-            if (Pending is { } kind && Shown != null && App.Connected(kind) && !takenBack.Contains(kind)) PendingConnected(kind);
+            if (Pending is { } kind && Shown != null && Ready(kind)) PendingConnected(kind);
             AskWhosePump();
             AskWhosePhone();
         }
@@ -225,37 +258,67 @@ sealed class SourceSettings
         if (MayRead(kind)) Apply(kind);
     }
 
-    /// <summary>Reads <paramref name="kind"/>, once <i>Is it the same person?</i> is answered where it has to be asked. Setup
-    /// comes here too, after its own <i>Keep following?</i>.</summary>
-    public void Apply(SourceKind kind) => AskWhose(same => Take(kind, same));
-
-    /// <summary>Another source is about to be read. Where the histories stay apart nothing is lost and nothing is asked; else
-    /// what this PC holds goes on with the same person's, or is deleted.</summary>
-    void AskWhose(Action<bool?> go)
+    /// <summary>Reads <paramref name="kind"/>, once <i>Is it the same person?</i> is answered where it has to be asked: where the
+    /// histories stay apart nothing is lost and nothing is asked; else what this PC holds goes on with the same person's, or is
+    /// deleted. Setup comes here too, after its own <i>Keep following?</i>.</summary>
+    /// <param name="again">Chooses it from the start, when what is asked about isn't so any more; null = as in the list.</param>
+    public void Apply(SourceKind kind, Action? again = null)
     {
-        if (App.KeepsApart || !App.HoldsHistory)
-        {
-            go(null);
-            return;
-        }
-        Ask(Question.Whose(
-            L10n.T("The history on this PC stays if the new source reads the same person. If it reads someone else, the history is deleted first: two people's glucose never mix."),
-            same: () => go(true), another: () => go(false))
-            .DeletesTheOther());
+        var pump = PumpWith(kind);
+        again ??= Anew(kind, pump);
+        if (!App.KeepsApart && App.HoldsHistory) AskWhose(kind, pump, again);
+        else if (!OnlyAsks) Counts(kind, () => Take(kind, null, pump, again), again)();
+    }
+
+    void AskWhose(SourceKind kind, string? pump, Action again) => Ask(Question.Whose(
+        WhoseText, same: Counts(kind, () => Take(kind, true, pump, again), again),
+        another: Counts(kind, () => Take(kind, false, pump, again), again)).DeletesTheOther());
+
+    /// <summary>What the logic does with the history of whoever was read, when it keeps none apart.</summary>
+    public static string WhoseText => L10n.T(
+        "The history on this PC stays if the new source reads the same person. If it reads someone else, the history is deleted first: two people's glucose never mix.");
+
+    /// <summary>Choosing <paramref name="kind"/> counts while nothing of <see cref="Here"/> changes and it can still be
+    /// read.</summary>
+    Action Counts(SourceKind kind, Func<Task> act, Action again) =>
+        StillSo.Answer(() => (Here, App.Connected(kind), App.Account(kind)?.Name), act, again);
+
+    Action Anew(SourceKind kind, string? pump) => () =>
+    {
+        PendingPump = pump;
+        PickSource(kind);
+    };
+
+    /// <summary>The pump picked with <paramref name="kind"/>, once.</summary>
+    string? PumpWith(SourceKind kind)
+    {
+        var pump = decided?.Kind == kind ? decided?.Pump : null;
+        decided = null;
+        return pump;
     }
 
     /// <summary>Reads <paramref name="kind"/> from now on, with the pump chosen with it.</summary>
     /// <param name="same">It is the same person's as what this PC holds; null = nobody was asked.</param>
     public void Take(SourceKind kind, bool? same)
     {
-        var pump = decided?.Kind == kind ? decided?.Pump : null;
-        decided = null;
-        MainActor.Start(() => Take(kind, same, pump));
+        var pump = PumpWith(kind);
+        MainActor.Start(() => Take(kind, same, pump, Anew(kind, pump)));
     }
 
-    async Task Take(SourceKind kind, bool? same, string? pump)
+    async Task Take(SourceKind kind, bool? same, string? pump, Action again)
     {
-        if (!(await Do(App.Choose(kind, same))).Done) return;
+        var here = Here;
+        var went = await App.Choose(kind, same);
+        // the logic knows of a history that nobody was asked about
+        if (same is null && went.Why == SourceRefusal.Whose)
+        {
+            if (Here == here) AskWhose(kind, pump, again);
+            else again();
+            return;
+        }
+        if (Overtaken(went, again)) return;
+        Went(went);
+        if (!went.Done) return;
         if (pump != null) settings.UsePump(PumpSystem.FromRawValue(pump));
         // nothing there to read yet: its page has what it needs
         var empty = !App.Connected(kind) || kind == SourceKind.Sukrara && !settings.Following();
@@ -342,9 +405,13 @@ sealed class SourceSettings
     {
         askedOf = (pump.Id, pump.Shown);
         var words = new PumpQuestion(pump);
-        void Answer(bool same) => MainActor.Start(() => Do(Answered(pump, same)));
-        Ask(new Question(words.Title, words.Text,
-            [new(words.Same, () => Answer(true)), new(words.Another, () => Answer(false))]));
+        Action Answer(bool same) => StillSo.Answer(
+            () => App.SourceNow.Account is { } now ? (now.Id, now.Shown, now.ShownName) : default,
+            () => Do(Answered(pump, same)), () =>
+            {
+                if (App.SourceNow is { Pump: PumpSystem.Medtrum, Account: { Shown: not null } now }) AskWhosePump(now);
+            });
+        Ask(new Question(words.Title, words.Text, [new(words.Same, Answer(true)), new(words.Another, Answer(false))]));
     }
 
     async Task<SourceAnswer> Answered(AccountPump pump, bool same) =>
@@ -356,24 +423,62 @@ sealed class SourceSettings
     /// is asked about first.</summary>
     public void Read(AccountKind kind, string id, string name)
     {
-        var a = App.Account(kind);
-        if (a?.Held is { } held && held != id)
-        {
-            Ask(AnotherPerson(name, a.People.FirstOrDefault(p => p.Id == held)?.Name, () => Pick(kind, id, same: false)));
-            return;
-        }
-        Pick(kind, id, same: null);
+        if (App.Account(kind)?.Held is { } held && held != id) AskToRead(kind, id, name);
+        else if (!OnlyAsks)
+            MainActor.Start(() => Pick(
+                kind, id, same: null, whose: () => AskToRead(kind, id, name), again: () => ReadAnew(kind, id)));
+    }
+
+    /// <summary>The same person, if the account still shows them.</summary>
+    void ReadAnew(AccountKind kind, string id)
+    {
+        if (App.Account(kind)?.People.FirstOrDefault(p => p.Id == id) is { } still) Read(kind, id, still.Name);
+    }
+
+    void AskToRead(AccountKind kind, string id, string name)
+    {
+        string? Held() => App.Account(kind) is { Held: { } held } a ? a.People.FirstOrDefault(p => p.Id == held)?.Name : null;
+        Ask(AnotherPerson(name, Held(), StillSo.Answer(
+            () => (Here, Held(), App.Account(kind)?.Name, App.Account(kind)?.People),
+            () => Pick(kind, id, same: false, again: () => ReadAnew(kind, id)), () => ReadAnew(kind, id))));
     }
 
     /// <param name="done">What follows once it is so.</param>
-    public void Pick(AccountKind kind, string? id, bool? same, Action? done = null) => MainActor.Start(async () =>
+    /// <param name="whose">Asks, when the logic knows of a history that nobody was asked about.</param>
+    /// <param name="again">Asks anew, when another history is here by the time the logic hears it.</param>
+    public async Task Pick(
+        AccountKind kind, string? id, bool? same, Action? done = null, Action? whose = null, Action? again = null)
     {
-        if (!(await Do(App.Pick(kind, id, same))).Done) return;
+        var went = await App.Pick(kind, id, same);
+        if (went.Why == SourceRefusal.Whose && whose != null)
+        {
+            whose();
+            return;
+        }
+        if (Overtaken(went, again)) return;
+        Went(went);
+        if (!went.Done) return;
         done?.Invoke();
         if (id is null) return;
         Wanted(kind);
         Change();
-    });
+    }
+
+    /// <summary>What an answer about whoever waits in <paramref name="kind"/> does: nothing for another who waits by
+    /// then.</summary>
+    /// <param name="again">Null = nothing: a <i>Cancel</i> leaves everything as it is.</param>
+    public Action AboutWaiting(AccountKind kind, Func<Task> act, Action? again) =>
+        StillSo.Answer(() => (Here, App.Account(kind)?.Waits?.Id, App.Account(kind)?.Name), act, again ?? (() => { }));
+
+    /// <summary>Asks before the account of <paramref name="kind"/>, on its own page, goes. Another account by then is asked about;
+    /// one that isn't the source any more, or has gone, isn't touched.</summary>
+    public void AskToForget(AccountKind kind, string title, string text, string answer, Func<Task> forget, bool destructive = false) =>
+        Ask(new Question(title, text,
+            [new(answer, StillSo.Answer(() => (App.SourceKind, App.Account(kind)?.Name), forget, () =>
+            {
+                if (App.Account(kind) is { SignedIn: true } && (kind.Source is null || kind.Source == App.SourceKind))
+                    AskToForget(kind, title, text, answer, forget, destructive);
+            }), destructive)]));
 
     /// <summary>The question before another person's glucose replaces the one this PC reads: the alerts change person, so it
     /// asks.</summary>
@@ -579,16 +684,22 @@ abstract class SourceSignIn(AccountKind kind, SourceSettings all)
     /// once somebody says so. Asked at once, and by the page's <i>Answer…</i> for as long as they wait.</summary>
     public virtual void AskAboutWaiting()
     {
-        if (Account is not { Waits: { } waits } a) return;
-        if (!waits.Other)
+        if (Account.Waits is not { } waits) return;
+        if (waits.Other) AskWhose(waits);
+        else if (!All.OnlyAsks)
+            MainActor.Start(() => All.Pick(
+                Kind, waits.Id, same: null, whose: () => AskWhose(waits), again: AskAboutWaiting));
+    }
+
+    /// <summary>The question about <paramref name="waits"/>, in the service's words.</summary>
+    protected virtual void AskWhose(SourceWaits waits)
+    {
+        var held = Account.People.FirstOrDefault(p => p.Id == Account.Held)?.Name;
+        All.Ask(All.AnotherPerson(
+            waits.Name, held, All.AboutWaiting(
+                Kind, () => All.Pick(Kind, waits.Id, same: false, again: AskAboutWaiting), AskAboutWaiting)) with
         {
-            All.Pick(Kind, waits.Id, same: null);
-            return;
-        }
-        var held = a.People.FirstOrDefault(p => p.Id == a.Held)?.Name;
-        All.Ask(All.AnotherPerson(waits.Name, held, () => All.Pick(Kind, waits.Id, same: false)) with
-        {
-            Cancelled = () => All.Pick(Kind, null, null),
+            Cancelled = All.AboutWaiting(Kind, () => All.Pick(Kind, null, null), null),
         });
     }
 
@@ -613,10 +724,11 @@ abstract class SourceSignIn(AccountKind kind, SourceSettings all)
     { Greyed = Greyed.During(Busy) };
 
     /// <summary><i>Sign out of …</i>, asked first.</summary>
-    /// <param name="service">Its name in the button.</param>
-    public SettingsSection SignOutSection(string button, Question question) => new([])
-    {
-        Id = "sign-out",
-        Buttons = [new Act(button, () => All.Ask(question))],
-    };
+    /// <param name="answer">What does it.</param>
+    public SettingsSection SignOutSection(string button, string title, string text, string answer, bool destructive = false) =>
+        new([])
+        {
+            Id = "sign-out",
+            Buttons = [new Act(button, () => All.AskToForget(Kind, title, text, answer, SignOut, destructive))],
+        };
 }

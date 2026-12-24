@@ -151,6 +151,8 @@ enum SourceRefusal
     NoRegion,
     /// <summary>It isn't an address of a home network: nothing was asked of it.</summary>
     NotHome,
+    /// <summary>Another history was here by the time the answer came: it counts for nothing, and nothing changed.</summary>
+    Changed,
     /// <summary>Something else than Juggluco answers there.</summary>
     NotJuggluco,
     /// <summary>It would be another person's, and nobody was asked: nothing changed.</summary>

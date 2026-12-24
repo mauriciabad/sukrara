@@ -47,6 +47,8 @@ public sealed partial class SetupWindow : Window
         Closed += (_, _) =>
         {
             model.Changed -= Update;
+            step?.Gone();
+            Place.Content = null;
             model.Closed();
             if (host.Sources is { } left && left.Shown == host) left.Shown = null;
         };
@@ -142,6 +144,9 @@ sealed partial class StepView : UserControl
 
     /// <summary>Puts the cursor in the first number that isn't right; false = they all are.</summary>
     public bool FocusWrong() => form.FocusWrong();
+
+    /// <summary>The window closes.</summary>
+    public void Gone() => form.Gone();
 
     public void Show(SetupPage page)
     {

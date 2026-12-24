@@ -218,10 +218,9 @@ static class LibreLinkUpRows
         }
         else yield return new SettingsSection([.. Rows(host, model, a, mode)]) { Id = "account", Footer = Note };
         if (a.SignedIn)
-            yield return model.SignOutSection(L10n.T("Sign out of LibreLinkUp…"), new Question(
-                L10n.T("Sign out of LibreLinkUp?"),
+            yield return model.SignOutSection(L10n.T("Sign out of LibreLinkUp…"), L10n.T("Sign out of LibreLinkUp?"),
                 L10n.T("Sukrara gets no glucose until you sign in again or choose another source. The readings already here stay."),
-                [new(L10n.T("Sign out"), () => MainActor.Start(model.SignOut))]));
+                L10n.T("Sign out"));
     }
 
     static IEnumerable<SettingsRow> Rows(

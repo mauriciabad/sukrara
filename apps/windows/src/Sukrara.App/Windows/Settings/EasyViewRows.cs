@@ -127,9 +127,8 @@ static class MedtrumPage
             L10n.T("Sign in with an EasyView follower account (the one EasyFollow uses). Sukrara shows the pump's state, active insulin, insulin left and the patch's time.")
             + "\n\n" + L10n.T("Read the way EasyFollow reads it. Boluses aren't shown: EasyView doesn't say which were automatic."));
         if (a.SignedIn)
-            yield return model.SignOutSection(L10n.T("Sign out of EasyView…"), new Question(
-                L10n.T("Sign out of EasyView?"),
+            yield return model.SignOutSection(L10n.T("Sign out of EasyView…"), L10n.T("Sign out of EasyView?"),
                 L10n.T("The pump isn't shown until you sign in again. What it showed stays in the history."),
-                [new(L10n.T("Sign out"), () => MainActor.Start(model.SignOut), Destructive: true)]));
+                L10n.T("Sign out"), destructive: true);
     }
 }

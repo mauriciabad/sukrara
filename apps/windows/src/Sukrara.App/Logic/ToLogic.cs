@@ -97,9 +97,12 @@ abstract partial record ToLogic
 
     // MARK: the source
 
+    // A question that somebody answers has `History`: the number of the last `readings` taken when they answered, null before
+    // the first. Another one by now, and the logic changes nothing (`changed`).
+
     /// <param name="Person"><c>yours</c> / <c>theirs</c>.</param>
     /// <param name="Same">The same person: the history goes on. False = someone else; null = nobody was asked.</param>
-    public sealed record Choose(string Person, SourceKind Kind, bool? Same) : Ask;
+    public sealed record Choose(string Person, SourceKind Kind, bool? Same, int? History = null) : Ask;
     /// <summary>Not done, it says why by <see cref="SourceRefusal"/>'s names.</summary>
     /// <param name="Account">null, like the two after it: signed in on the source's own page.</param>
     /// <param name="RedirectedTo">The address that page ended at (<see cref="SignInPage"/>); null = by account.</param>
@@ -121,12 +124,13 @@ abstract partial record ToLogic
     /// <summary>Whom to read: one of the account's, or the one that waits (<see cref="LogicSource.Waits"/>).</summary>
     /// <param name="Id">null = the one that waits is forgotten.</param>
     /// <param name="Same">The same person as before; null = nobody was asked.</param>
-    public sealed record Patient(AccountKind Kind, string? Id, bool? Same) : Ask;
+    public sealed record Patient(AccountKind Kind, string? Id, bool? Same, int? History = null) : Ask;
     /// <summary>Where a source is read: a Nightscout site, or a phone with Juggluco on this network.</summary>
     /// <param name="Token">null = the one it has stays; empty = none from now on.</param>
     /// <param name="Treatments">Both ways; false = only read.</param>
     /// <param name="Same">As in <see cref="Patient"/>: the site moved, or it is someone else's.</param>
-    public sealed record Site(AccountKind Kind, string Url, string? Token, bool Treatments, bool? Same) : Ask
+    public sealed record Site(
+        AccountKind Kind, string Url, string? Token, bool Treatments, bool? Same, int? History = null) : Ask
     {
         public override string ToString() => Hidden;
     }
@@ -153,7 +157,7 @@ abstract partial record ToLogic
     /// use goes on until <see cref="FromLogic.Link"/> says <c>following</c>.</summary>
     /// <param name="Same">They are the person whose history is here: it goes on. False = someone else: it goes at the change of
     /// the source, never before. null = nobody was asked.</param>
-    public sealed record Join(string Name, JsonElement? Avatar, bool? Same) : Ask;
+    public sealed record Join(string Name, JsonElement? Avatar, bool? Same, int? History = null) : Ask;
     /// <summary>Takes back what <see cref="Invite"/>, <see cref="Join"/> or <see cref="JoinNearby"/> began, also while the
     /// wearer hasn't answered, and forgets one that ended before anybody was followed. What the PC reads goes on.</summary>
     public sealed record CancelJoin : Ask;
@@ -163,7 +167,8 @@ abstract partial record ToLogic
     /// <summary>Asks the phone of <see cref="LogicOffer"/> <paramref name="Id"/> to be followed; the code to compare comes in
     /// <see cref="FromLogic.Link"/>. Not done, it says what <see cref="Join"/> does.</summary>
     /// <param name="Same">As in <see cref="Join"/>.</param>
-    public sealed record JoinNearby(string Id, string Name, JsonElement? Avatar, bool? Same) : Ask;
+    public sealed record JoinNearby(
+        string Id, string Name, JsonElement? Avatar, bool? Same, int? History = null) : Ask;
     /// <summary>What the person said of the two codes. <paramref name="Code"/>: the one they saw here; another by now isn't
     /// confirmed (<c>changed</c>). Not the <paramref name="Same"/> = the join ends, and nothing is shared.</summary>
     public sealed record SameCode(string Code, bool Same) : Ask;

@@ -22,13 +22,15 @@ sealed class FakeFollow : FollowActions
     /// <summary>What a lookup waits for; null = nothing.</summary>
     public TaskCompletionSource? Hold { get; set; }
     public FollowFailure? Fails { get; set; }
+    /// <summary>Whose invite a link is; null = Marta's, every one.</summary>
+    public Func<string, InviteFound>? Invites { get; set; }
     public bool Cancels { get; set; } = true;
 
     public async Task<(InviteFound? Found, FollowFailure? Why)> LookUp(string link)
     {
         Did.Add($"look up {link}");
         if (Hold is { } hold) await hold.Task;
-        return Fails is { } why ? (null, why) : (Marta, null);
+        return Fails is { } why ? (null, why) : (Invites?.Invoke(link) ?? Marta, null);
     }
 
     async Task<FollowFailure?> Asked(string what)
@@ -75,7 +77,7 @@ public class FollowModelTests
         // Cancel: nothing was sent, and the opened link leaves the field
         m.CancelInvite();
         Assert.Equal((null, ""), (m.Invite, m.LinkText));
-        await m.ConfirmInvite();
+        await m.ConfirmInvite(m.Invite ?? FakeFollow.Marta, null);
         Assert.Single(app.Did);
     });
 
@@ -89,10 +91,10 @@ public class FollowModelTests
         Assert.Equal("Test PC", m.Draft.Name);
         // without a name nobody is asked
         m.Draft.Type("  ");
-        await m.ConfirmInvite();
+        await m.ConfirmInvite(m.Invite ?? FakeFollow.Marta, null);
         Assert.NotNull(m.Invite);
         m.Draft.Type("Kitchen PC");
-        await m.ConfirmInvite();
+        await m.ConfirmInvite(m.Invite ?? FakeFollow.Marta, null);
         Assert.Equal([$"look up {FakeFollow.Link32}", "join as Kitchen PC"], app.Did);
         // the link is used: it doesn't stay in sight
         Assert.Equal((null, ""), (m.Invite, m.LinkText));
@@ -107,10 +109,10 @@ public class FollowModelTests
         var m = Model(app);
         await m.Open(FakeFollow.Link32);
         app.Fails = FollowFailure.Whose;
-        await m.ConfirmInvite();
+        await m.ConfirmInvite(m.Invite ?? FakeFollow.Marta, null);
         Assert.Equal((FakeFollow.Marta, true, FakeFollow.Link32), (m.Invite, m.MustSayWhose, m.LinkText));
         app.Fails = null;
-        await m.ConfirmInvite(same: false);
+        await m.ConfirmInvite(m.Invite!, same: false);
         Assert.Equal((null, false, null), (m.Invite, m.MustSayWhose, m.Failure));
         Assert.Equal(["join as Test PC", "join as Test PC, someone else"], app.Did.Skip(1));
     });
@@ -260,11 +262,11 @@ public class FollowModelTests
         m.Update();
         Assert.Equal("Joan", m.Nearby?.Wearer);
         // of another version: there is nothing to ask
-        await m.AskNearby();
+        await m.AskNearby(m.Nearby!, null);
         Assert.Equal(["search"], app.Did);
         app.Nearby = [new("3", "Marta", null, null)];
         m.Update();
-        await m.AskNearby();
+        await m.AskNearby(m.Nearby!, null);
         app.Link = new LinkState.Requested("", "Marta", new LinkState.PairingCheck("482913", false));
         m.Update();
         Assert.Equal(["search", "join 3 as Test PC", "search no more"], app.Did);

@@ -56,7 +56,7 @@ public class LogicFollowTests
         await follow.Open(FakeFollow.Link32);
         Assert.Equal(new InviteFound("Marta", Avatar.V1(6, "dots", 45, 11), CanWrite: true), follow.Invite);
         Assert.IsType<LinkState.NotFollowing>(rig.Model.Link);
-        await follow.ConfirmInvite();
+        await follow.ConfirmInvite(follow.Invite!, null);
         Assert.Null(follow.Failure);
         await MainThread.Until(() => rig.Model.Link is LinkState.Requested);
         Assert.Equal(new LinkState.Requested("4821", "Marta", null), rig.Model.Link);
@@ -101,7 +101,7 @@ public class LogicFollowTests
         Assert.Equal("LibreLinkUp", rig.Model.GoesOn);
         Assert.NotNull(rig.Model.Alerts);
         await follow.Open(FakeFollow.Link32);
-        await follow.ConfirmInvite();
+        await follow.ConfirmInvite(follow.Invite!, null);
         await MainThread.Until(() => rig.Model.Link is LinkState.Requested);
         await Task.Delay(50);
         Assert.Equal(before, Reads(rig));
@@ -118,7 +118,7 @@ public class LogicFollowTests
     /// decides, until the person says otherwise.</summary>
     [Fact]
     public Task TheirYesChangesTheSourceOnce() => With(
-        $"reply invite {MadeUpInvite}\non join {{\"same\":false}}\nfollow requested\non mute\nfollow following",
+        $"reply invite {MadeUpInvite}\non join {{\"same\":false,\"history\":1}}\nfollow requested\non mute\nfollow following",
         async (rig, follow) =>
     {
         rig.Settings.Set(SettingsFrom.Custom.RawValue, WindowsSettings.SettingsFrom);
@@ -129,7 +129,7 @@ public class LogicFollowTests
             if (rig.Model.SourceKind != read[^1]) read.Add(rig.Model.SourceKind);
         };
         await follow.Open(FakeFollow.Link32);
-        await follow.ConfirmInvite(same: false);
+        await follow.ConfirmInvite(follow.Invite!, same: false);
         await MainThread.Until(() => rig.Model.Link is LinkState.Requested);
         await Task.Delay(50);
         Assert.Equal(SettingsFrom.Custom, rig.Settings.StoredSettingsFrom);
@@ -144,6 +144,48 @@ public class LogicFollowTests
         rig.Model.SettingsTouched();
         await Task.Delay(50);
         Assert.Equal(SettingsFrom.Custom, rig.Settings.StoredSettingsFrom);
+    });
+
+    /// <summary>LibreLinkUp's history and a site that is connected, one of them or a followed phone the source.</summary>
+    static string Sources(string person, string kind) =>
+        $$$"""say {"m":"sources","chosen":{"person":"{{{person}}}","kind":"{{{kind}}}"},"list":[{"kind":"libreLinkUp","account":"made-up","state":"live","people":[],"last":null,"reads":"p1","held":"p1"},{"kind":"nightscout","account":"https://made-up.example.com","state":"live","people":[],"last":null,"reads":"https://made-up.example.com"}],"pumps":[],"kept":[],"keepsApart":false}""";
+
+    /// <summary>Nightscout is picked and <i>Is it the same person?</i> is open, and Marta allows this PC: the answer is about
+    /// something else by then. Nothing is chosen, and <i>Keep following?</i> is asked, over the window it was picked in.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task AnAnswerAfterTheirYesChoosesNothing(bool inSetup) => LogicRig.Run(
+        $"{LogicRig.Works}\n{Sources("yours", "libreLinkUp")}\nfollow requested\non mute\n{Sources("theirs", "sukrara")}\n"
+        + $"{Said("following")}\non choose{LogicRig.Marks}", async rig =>
+    {
+        await rig.IsReady();
+        var windows = new WindowCoordinator(rig.Model, new Quiet(), pcName: "Test PC");
+        var asked = new List<Question>();
+        var host = new SettingsHost(windows.Settings)
+        {
+            App = rig.Model,
+            Follow = windows.Following,
+            Leave = windows.Leave,
+            Sources = windows.Sources,
+            Ask = asked.Add,
+        };
+        windows.Sources.Shown = host;
+        await MainThread.Until(() => rig.Model.Link is LinkState.Requested && rig.Model.Connected(SourceKind.Nightscout));
+        if (inSetup) new SetupModel(windows.Settings, login: null).ChooseSource(host, SourceKind.Nightscout);
+        else windows.Sources.PickSource(SourceKind.Nightscout);
+        await MainThread.Until(() => asked.Count == 1);
+        rig.Model.Ask(new AlertAction.Mute(AlertSide.Low, 30));
+        await MainThread.Until(() => rig.Model.Link.IsFollowing);
+        asked[0].Answers[0].Act();
+        var origin = inSetup ? LeaveOrigin.Setup : LeaveOrigin.Settings;
+        LeaveAsk? next = null;
+        await MainThread.Until(() => (next ??= windows.Leave.Next(origin)) != null);
+        Assert.Equal("Keep following Marta?", Assert.IsType<LeaveAsk.Keep>(next).Question.Title);
+        await Task.Delay(100);
+        Assert.Equal((null, SourceKind.Sukrara), (rig.Model.Damaged, rig.Model.SourceKind));
+        Assert.Single(asked);
     });
 
     /// <summary>Every word for why has its sentence; one that this version doesn't know is said too, never taken for done.
@@ -185,7 +227,7 @@ public class LogicFollowTests
         Assert.Equal((null, FollowFailure.Unanswered), (follow.Invite, follow.Failure));
         for (var i = 0; i < 100 && follow.Invite is null; i++) await follow.LookUp();
         Assert.Equal(new InviteFound(null, null, CanWrite: false), follow.Invite);
-        await follow.ConfirmInvite();
+        await follow.ConfirmInvite(follow.Invite!, null);
         Assert.Equal((FollowFailure.Unanswered, FakeFollow.Link32), (follow.Failure, follow.LinkText));
     });
 
@@ -208,7 +250,7 @@ public class LogicFollowTests
         await MainThread.Until(() => follow.Nearby != null);
         Assert.Equal(new NearbyOffer("o1", "Marta", null, null), follow.Nearby);
         Assert.Equal(NearbyUpdate.ThisApp, rig.Model.Nearby[1].Update);
-        await follow.AskNearby();
+        await follow.AskNearby(follow.Nearby!, null);
         await MainThread.Until(() => rig.Model.Link is LinkState.Requested { Pairing.Code: not null });
         await follow.ConfirmNearby("482913", same: false);
         Assert.Equal(FollowFailure.CodesDiffered, follow.Failure);

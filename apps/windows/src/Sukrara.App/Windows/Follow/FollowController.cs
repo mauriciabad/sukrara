@@ -16,6 +16,8 @@ enum FollowFailure
     /// <summary>The key to follow couldn't be stored on this PC.</summary>
     Keychain,
     NoQRCode,
+    /// <summary>A picture that took too long to read: it was given up on.</summary>
+    PictureTooLong,
     /// <summary>A join nearby that the person ended because the two devices showed different codes.</summary>
     CodesDiffered,
     /// <summary>The invite is of a newer version (docs/48 "When versions differ"): this PC updates.</summary>
@@ -25,6 +27,9 @@ enum FollowFailure
     /// <summary>This PC holds somebody's history, and nobody was asked whether it is the same person's: nothing was sent.
     /// </summary>
     Whose,
+    /// <summary>What was answered is about something that has changed by now, the history here or the code: nothing was sent.
+    /// </summary>
+    Changed,
     /// <summary>A request that couldn't be taken back: the wearer can still allow it.</summary>
     NotCancelled,
     /// <summary>The logic isn't there now, or didn't answer.</summary>
@@ -50,6 +55,8 @@ static class FollowFailures
                 L10n.T("They need to update Sukrara"),
                 L10n.T("Their Sukrara is older than this one. Open the invite again once they update it."),
                 NoticeTone.Update),
+            // nothing failed: it is to be chosen once more
+            FollowFailure.Whose or FollowFailure.Changed => new(why.Message, Tone: NoticeTone.Note),
             _ => new(why.Message, Tone: NoticeTone.Error),
         };
 
@@ -68,10 +75,12 @@ static class FollowFailures
                 "This PC already follows someone. Stop following in Settings › Source first, then open the link again."),
             FollowFailure.Keychain => L10n.T("Sukrara couldn't save the key to follow them on this PC. Try again."),
             FollowFailure.NoQRCode => L10n.T("No Sukrara invite QR code found in that image."),
+            FollowFailure.PictureTooLong => L10n.T(
+                "That picture took too long to read. Cut it down to the QR code and try again, or paste the link."),
             FollowFailure.CodesDiffered =>
                 L10n.T("The codes didn't match, so nothing was shared. Try again next to their phone."),
-            FollowFailure.Whose =>
-                L10n.T("This PC has somebody's history. Choose again to follow, and say whether it is the same person's."),
+            FollowFailure.Whose or FollowFailure.Changed =>
+                L10n.T("Something here changed meanwhile, and nothing was sent. Choose again."),
             FollowFailure.NotCancelled => L10n.T("The request wasn't cancelled: they can still allow it. Try again."),
             _ => L10n.T("Sukrara couldn't do it now. Try again in a moment."),
         };
@@ -149,7 +158,28 @@ sealed class FollowModel
     /// <summary>Something the follow step shows changed.</summary>
     public event Action? Changed;
 
-    void Change() => Changed?.Invoke();
+    void Change()
+    {
+        foreach (var (stands, over) in asked.ToList())
+            if (!stands())
+            {
+                asked.RemoveAll(a => a.Over == over);
+                over.Cancel();
+            }
+        Changed?.Invoke();
+    }
+
+    readonly List<(Func<bool> Stands, CancellationTokenSource Over)> asked = [];
+
+    /// <summary>Until what a question is about is over (<see cref="Question.Until"/>): another invite, a phone that went.
+    /// </summary>
+    /// <param name="stands">It is still so.</param>
+    public CancellationToken While(Func<bool> stands)
+    {
+        var over = new CancellationTokenSource();
+        asked.Add((stands, over));
+        return over.Token;
+    }
 
     public LinkState Link => actions.Link;
     public string? CantFollow => actions.CantFollow;
@@ -163,16 +193,21 @@ sealed class FollowModel
     public IdentityDraft Draft { get; private set; }
     /// <summary>The invite is being looked up.</summary>
     public bool LookingUp { get; private set; }
+    /// <summary>A picture is being looked through for its QR code.</summary>
+    public bool Reading { get; private set; }
     /// <summary>The request is on its way, or an answer to the codes.</summary>
     public bool Asking { get; private set; }
 
     /// <summary>Nobody is followed and nothing is on its way: where a link, a picture or a phone nearby can start it. A lookup
     /// is no follow: another link takes its place.</summary>
-    public bool CanFollow => !Asking && (LookingUp || !actions.Link.IsActive);
+    public bool CanFollow => !Asking && !Taken && (LookingUp || actions.Link is not LinkState.Joining);
+
+    /// <summary>Somebody is followed, or asked and hasn't answered: nobody else is.</summary>
+    bool Taken => actions.Link is LinkState.Following or LinkState.Requested;
 
     /// <summary>The first phone nearby that wasn't put off.</summary>
     public NearbyOffer? Nearby =>
-        CanFollow && !LookingUp && Invite is null ? actions.Nearby.FirstOrDefault(p => !putOff.Contains(p.Id)) : null;
+        CanFollow && !LookingUp && !Reading && Invite is null ? actions.Nearby.FirstOrDefault(p => !putOff.Contains(p.Id)) : null;
 
     // MARK: how this PC appears
 
@@ -212,8 +247,21 @@ sealed class FollowModel
     public void Type(string text)
     {
         if (text == LinkText) return;
+        // what is being looked up is another text by now
+        End();
         (LinkText, opened) = (text, false);
         Change();
+    }
+
+    /// <summary>The newest input counts: whatever was begun before it is nobody's any more.</summary>
+    /// <param name="replaced">Another lookup follows at once, which ends the one before.</param>
+    int End(bool replaced = false)
+    {
+        // never over a request that waits, or a follow: that would take it back
+        var looks = LookingUp && !waiting && !replaced && !Taken;
+        (LookingUp, Reading, waiting) = (false, false, false);
+        if (looks) _ = actions.CancelJoin();
+        return ++turn;
     }
 
     /// <summary>The link in the field: looks up whose invite it is. A text that is no invite stays on this PC.</summary>
@@ -221,9 +269,10 @@ sealed class FollowModel
     {
         // a lookup under way is no follow, though the link says `joining`
         var can = CanFollow;
-        (Failure, Invite, waiting, LookingUp) = (null, null, false, false);
-        StopScanning();
         var link = InviteLink.Of(LinkText);
+        var mine = End(replaced: link != null && can);
+        (Failure, Invite) = (null, null);
+        StopScanning();
         // following or waiting: another link changes nothing of that
         if (link is null || !can)
         {
@@ -231,15 +280,14 @@ sealed class FollowModel
             Change();
             return;
         }
-        var mine = ++turn;
         LookingUp = true;
         waiting = CantFollow != null;
         Change();
         if (waiting) return;
         var (found, why) = await actions.LookUp(link);
         if (mine != turn) return;
-        (LookingUp, Invite, Failure) = (false, found, why);
-        if (found != null) CardIs($"invite {mine}");
+        (LookingUp, Invite, Failure) = Taken ? (false, null, FollowFailure.AlreadyFollowing) : (false, found, why);
+        if (Invite != null) CardIs($"invite {mine}");
         Change();
     }
 
@@ -256,7 +304,8 @@ sealed class FollowModel
     {
         if (link is null)
         {
-            Failure = FollowFailure.NoQRCode;
+            End();
+            (Failure, Invite) = (FollowFailure.NoQRCode, null);
             Change();
             return Task.CompletedTask;
         }
@@ -264,16 +313,57 @@ sealed class FollowModel
         return LookUp();
     }
 
-    /// <summary><i>Follow</i>: this PC asks whoever invites, with the name and picture chosen.</summary>
-    /// <param name="same">What was answered about the history this PC holds; null = nobody was asked.</param>
-    public async Task ConfirmInvite(bool? same = null)
+    /// <summary>A picture chosen or dropped: its QR code goes the way of a pasted link.</summary>
+    /// <param name="read">Looks through it (<see cref="QRImport.Read(string)"/>).</param>
+    public async Task ReadPicture(Func<Task<PictureRead>> read)
     {
-        if (Invite is not { } invite || Draft.Greyed != null || Asking) return;
+        var mine = End();
+        (Failure, Invite, Reading) = (null, null, true);
+        Change();
+        var picture = await read();
+        if (mine != turn) return;
+        Reading = false;
+        if (!picture.TooLong)
+        {
+            await Read(picture.Link);
+            return;
+        }
+        Failure = FollowFailure.PictureTooLong;
+        Change();
+    }
+
+    /// <summary><i>Follow</i>: this PC asks whoever invites, with the name and picture chosen.</summary>
+    /// <param name="invite">The one whose card it was pressed on: another by now isn't meant.</param>
+    /// <param name="same">What was answered about the history this PC holds; null = nobody was asked.</param>
+    /// <returns>Whether that has to be asked anew: nobody heard of it, and the card is there again.</returns>
+    public async Task<bool> ConfirmInvite(InviteFound invite, bool? same)
+    {
+        if (!ReferenceEquals(Invite, invite) || Draft.Greyed != null || Asking) return false;
         (Invite, opened) = (null, false);
+        if (Taken)
+        {
+            Failure = FollowFailure.AlreadyFollowing;
+            Change();
+            return false;
+        }
         await Ask(() => actions.Join(Mine, same));
-        // the card is there again, and its *Follow* asks first
-        if (Failure != FollowFailure.Whose) return;
-        (Invite, MustSayWhose) = (invite, true);
+        if (Failure is not (FollowFailure.Whose or FollowFailure.Changed)) return false;
+        Invite = invite;
+        return AskAnew();
+    }
+
+    bool AskAnew()
+    {
+        (MustSayWhose, Failure) = (Failure == FollowFailure.Whose, null);
+        Change();
+        return true;
+    }
+
+    /// <summary>What was to be asked anew needs no question any more. It isn't sent by itself: the person chooses again.
+    /// </summary>
+    public void SayChanged()
+    {
+        Failure = FollowFailure.Changed;
         Change();
     }
 
@@ -306,8 +396,9 @@ sealed class FollowModel
     public async Task Cancel()
     {
         var mine = ++turn;
-        var began = !waiting;
-        (LookingUp, Asking, waiting, Failure) = (false, false, false, null);
+        // a picture, and a link that waits for the logic, are this PC's alone
+        var began = !waiting && !Reading;
+        (LookingUp, Reading, Asking, waiting, Failure) = (false, false, false, false, null);
         Change();
         if (!began || await actions.CancelJoin() || mine != turn) return;
         // only what is still there matters: a lookup sent nothing
@@ -318,14 +409,14 @@ sealed class FollowModel
     // MARK: a phone nearby
 
     /// <summary><i>Ask to follow</i>.</summary>
+    /// <param name="phone">The one whose card it was pressed on: another by now isn't meant.</param>
     /// <param name="same">As in <see cref="ConfirmInvite"/>.</param>
-    public async Task AskNearby(bool? same = null)
+    /// <returns>As <see cref="ConfirmInvite"/>'s.</returns>
+    public async Task<bool> AskNearby(NearbyOffer phone, bool? same)
     {
-        if (Nearby is not { Update: null } phone || Draft.Greyed != null) return;
+        if (Nearby is not { Update: null } now || now.Id != phone.Id || Draft.Greyed != null) return false;
         await Ask(() => actions.JoinNearby(phone, Mine, same));
-        if (Failure != FollowFailure.Whose) return;
-        MustSayWhose = true;
-        Change();
+        return Failure is FollowFailure.Whose or FollowFailure.Changed && AskAnew();
     }
 
     /// <summary><i>Not now</i>: this offer isn't shown again.</summary>
@@ -384,15 +475,16 @@ sealed class FollowModel
     public void Update()
     {
         // somebody is followed now, or asked: what stood here is over
-        if (Link is LinkState.Following or LinkState.Requested && !LookingUp)
+        if (Taken && !waiting)
         {
+            if (LookingUp || Reading) End();
             StopScanning();
             Invite = null;
             if (Link.IsFollowing) Failure = null;
         }
         if (waiting && CantFollow is null)
         {
-            waiting = false;
+            (waiting, LookingUp) = (false, false);
             MainActor.Start(LookUp);
         }
         if (Nearby is { } phone) CardIs($"nearby {phone.Id}");
@@ -419,7 +511,7 @@ sealed class FollowModel
     /// <summary><i>Scan QR code…</i>: opens the scanner; its camera starts once it is on screen.</summary>
     public void StartScanning()
     {
-        if (Scanner != null || !CanFollow || LookingUp || Invite != null) return;
+        if (Scanner != null || !CanFollow || LookingUp || Reading || Invite != null) return;
         Failure = null;
         Scanner = new QRScanner(MakeCamera?.Invoke(), link => MainActor.Start(() => Scanned(link)), sleep);
         Scanner.Changed += Change;
@@ -432,7 +524,7 @@ sealed class FollowModel
         if (Scanner is not { } scanner) return;
         Scanner = null;
         scanner.Changed -= Change;
-        scanner.Disappear();
+        scanner.Close();
         Change();
     }
 

@@ -31,7 +31,8 @@ namespace Sukrara.LogicStandIn;
 /// <c>die 3</c> (its exit code).</item>
 /// <item><c>first 2 die 3</c>: only the first two times it is started.</item>
 /// </list>
-/// After the last line it goes on beating and answering until it is told to quit.</summary>
+/// It answers <c>failed</c>, <c>changed</c>, before anything else, whatever a person said of another history than the last one it
+/// sent (<c>history</c>). After the last line it goes on beating and answering until it is told to quit.</summary>
 /// <param name="starts">How many times it was started, this one too.</param>
 sealed class ScriptedLogic(Pipe pipe, string script, int starts = 1)
 {
@@ -60,12 +61,18 @@ sealed class ScriptedLogic(Pipe pipe, string script, int starts = 1)
     volatile bool ready;
     readonly long began = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     long beat;
+    /// <summary>The number of the last readings it sent; null = none yet.</summary>
+    volatile object? sent;
+    /// <summary>How many messages it has heard, and how many of them the script had taken when it began to wait for
+    /// another.</summary>
+    volatile int given, waitsAfter = -1;
 
     public int Run()
     {
         new Thread(Hear) { IsBackground = true }.Start();
         foreach (var line in script.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             if (Do(line) is { } code) return code;
+        waitsAfter = int.MaxValue;
         Thread.Sleep(Timeout.Infinite);
         return 0;
     }
@@ -83,24 +90,28 @@ sealed class ScriptedLogic(Pipe pipe, string script, int starts = 1)
                 return rest.Split(' ', 2) is [var times, var what] && starts <= Seconds(times) ? Do(what) : null;
             case "flood": pipe.Say(Encoding.UTF8.GetBytes(new string('x', (int)(Seconds(rest) * 1024 * 1024)) + "\n")); break;
             case "on":
-                while (!Is(heard.Take(), rest.Split(' ', 2))) { }
+                while (!Is(Next(), rest.Split(' ', 2))) { }
                 break;
             case "say":
+                // a line with a number nobody can read isn't taken
+                if (rest.Contains("\"readings\"", StringComparison.Ordinal) && JsonNode.Parse(rest) is JsonObject said
+                    && (string?)said["m"] == "readings" && said["history"] is JsonValue number && number.TryGetValue(out int one))
+                    sent = one;
                 pipe.Say(Encoding.UTF8.GetBytes(rest + "\n"));
                 ready |= rest.Contains("\"ready\"", StringComparison.Ordinal);
                 break;
             case "half": pipe.Say(Encoding.UTF8.GetBytes(rest)); break;
             case "states":
-                foreach (var state in MadeUp.States(began)) pipe.Say(state);
+                foreach (var state in MadeUp.States(began)) Say(state);
                 break;
             case "follow":
-                foreach (var state in MadeUp.Follow(rest, began)) pipe.Say(state);
+                foreach (var state in MadeUp.Follow(rest, began)) Say(state);
                 break;
             case "plan":
                 pipe.Say(new FromLogic.Plan(rest == "never" ? null : began + (long)(Seconds(rest) * 60)));
                 break;
             case "readings":
-                foreach (var some in MadeUp.Readings(began, (int)Seconds(rest))) pipe.Say(some);
+                foreach (var some in MadeUp.Readings(began, (int)Seconds(rest))) Say(some);
                 break;
             case "beat":
                 stuck = rest.EndsWith("stuck", StringComparison.Ordinal);
@@ -126,6 +137,39 @@ sealed class ScriptedLogic(Pipe pipe, string script, int starts = 1)
         return null;
     }
 
+    void Say(FromLogic state)
+    {
+        if (state is FromLogic.Readings { History: var number }) sent = number;
+        pipe.Say(state);
+    }
+
+    int taken;
+
+    ToLogic Next()
+    {
+        waitsAfter = taken;
+        var message = heard.Take();
+        taken++;
+        return message;
+    }
+
+    /// <summary>What the script says because of the messages before this one is said before it is looked at.</summary>
+    void Settle()
+    {
+        for (var i = 0; i < 2000 && waitsAfter < given; i++) Thread.Sleep(1);
+    }
+
+    /// <summary>What the person said is about another history than the one that is here.</summary>
+    bool Overtaken(ToLogic ask) => ask switch
+    {
+        ToLogic.Choose { History: var of } => !Equals(of, sent),
+        ToLogic.Patient { History: var of } => !Equals(of, sent),
+        ToLogic.Site { History: var of } => !Equals(of, sent),
+        ToLogic.Join { History: var of } => !Equals(of, sent),
+        ToLogic.JoinNearby { History: var of } => !Equals(of, sent),
+        _ => false,
+    };
+
     static JsonObject Merged(JsonObject one, JsonObject other)
     {
         foreach (var (name, value) in other) one[name] = value?.DeepClone();
@@ -146,8 +190,10 @@ sealed class ScriptedLogic(Pipe pipe, string script, int starts = 1)
     {
         foreach (var message in pipe.Heard())
         {
+            if (message is ToLogic.Choose or ToLogic.Patient or ToLogic.Site or ToLogic.Join or ToLogic.JoinNearby) Settle();
             // as the script has it now: its next lines, which wait for this one, are about the next
             var reply = replies.GetValueOrDefault(Name(message));
+            given++;
             heard.Add(message);
             if (message is ToLogic.Ask ask) Answer(ask, reply);
             while (deaf) Thread.Sleep(10);
@@ -158,6 +204,11 @@ sealed class ScriptedLogic(Pipe pipe, string script, int starts = 1)
 
     void Answer(ToLogic.Ask ask, JsonObject? reply)
     {
+        if (Overtaken(ask))
+        {
+            pipe.Say(new FromLogic.Failed(ask.Q, "changed"));
+            return;
+        }
         if (reply != null)
         {
             pipe.Say(Encoding.UTF8.GetBytes(

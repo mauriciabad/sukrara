@@ -326,6 +326,40 @@ sealed record SettingsForm(ValueList<SettingsSection> Sections)
     public IEnumerable<SettingsRow> Rows => Sections.SelectMany(s => s.Rows);
 }
 
+/// <summary>Tells a page that wants to know (<see cref="SettingsForm.OnScreen"/>) when it comes on screen and when it goes: once
+/// each, whatever WinUI says and in whichever order, for a window that closes doesn't say of everything in it that it is
+/// unloaded.</summary>
+sealed class PageOnScreen
+{
+    Action<bool>? wants, told;
+    bool loaded;
+
+    /// <summary>What is shown now.</summary>
+    public void Shows(SettingsForm form)
+    {
+        wants = form.OnScreen;
+        Tell();
+    }
+
+    /// <summary>It is in a window that shows it, or not.</summary>
+    public void Loaded(bool now)
+    {
+        loaded = now;
+        Tell();
+    }
+
+    /// <summary>What it is told may change the page, which comes here again: whom to tell is settled before.</summary>
+    void Tell()
+    {
+        var (before, now) = (told, loaded ? wants : null);
+        // the same page made anew is told once
+        if (before == now) return;
+        told = now;
+        before?.Invoke(false);
+        now?.Invoke(true);
+    }
+}
+
 /// <summary>A group of rows under its title.</summary>
 sealed record SettingsSection(ValueList<SettingsRow> Rows)
 {

@@ -63,23 +63,41 @@ sealed class NightscoutModel(SourceSettings all)
         }
         var (root, token, a) = (parsed.Root, Token.Text.Trim(), Account);
         if (token.Length == 0) token = parsed.Token ?? "";
-        void Use(bool? same) => MainActor.Start(async () =>
-        {
-            // another site is another source: the start set by hand was for the old one's sensor. Only once the new one is read
-            if (await Take(root, token.Length > 0 ? token : null, same) && same != true && a.Name is { } before
-                && !NightscoutSite.Same(before, root)) all.Store.Set(0.0, WindowsSettings.ManualStart);
-        });
         if (a.Held is not { } held || NightscoutSite.Same(held, root) || a.Name is null && all.App.KeepsApart)
         {
-            Use(null);
-            return;
+            if (!all.OnlyAsks) MainActor.Start(() => Use(root, token, same: null));
         }
-        var (reads, next) = (NightscoutSite.Parse(a.Name ?? held).Host, parsed.Host);
+        else AskWhose(root, token);
+    }
+
+    async Task Use(string root, string token, bool? same)
+    {
+        var before = Account.Name;
+        // another site is another source: the start set by hand was for the old one's sensor. Only once the new one is read
+        if (await Take(root, token.Length > 0 ? token : null, same) && same != true && before != null
+            && !NightscoutSite.Same(before, root)) all.Store.Set(0.0, WindowsSettings.ManualStart);
+        // the logic knows of a history that nobody was asked about
+        else if (same is null && Refused == SourceRefusal.Whose)
+        {
+            Edited();
+            AskWhose(root, token);
+        }
+        else if (Refused == SourceRefusal.Changed)
+        {
+            Refused = null;
+            all.Overtaken(SourceRefusal.Changed, Connect);
+        }
+    }
+
+    void AskWhose(string root, string token)
+    {
+        Action Answer(bool same) => StillSo.Answer(() => (all.Here, Account.Name), () => Use(root, token, same), Connect);
+        var (reads, next) = ((Account.Name ?? Account.Held) is { } now ? NightscoutSite.Parse(now).Host : null, NightscoutSite.Parse(root).Host);
         var question = Question.Whose(
-            all.App.KeepsApart
+            reads is null ? SourceSettings.WhoseText : all.App.KeepsApart
                 ? L10n.F($"This PC reads {reads} now. If {next} is the same person's, the history on this PC goes on with it. If it's someone else's, the history stays apart, and comes back if the first site is read again.")
                 : L10n.F($"Sukrara reads {reads} now. If {next} is the same person's, the history on this PC stays. If it's someone else's, the history is deleted first: two people's glucose never mix."),
-            same: () => Use(true), another: () => Use(false), cancelled: () =>
+            same: Answer(true), another: Answer(false), cancelled: () =>
             {
                 Forget();
                 all.Change();

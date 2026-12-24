@@ -48,7 +48,7 @@ public class LeaveLinkTests
     static readonly WearerSettings theirs =
         WearerSettings.Of("""{"alerts":{"alerts":{"low":{"on":true,"mgdl":80}}}}""", "Ana")!;
 
-    sealed record Rig(LinkedModel App, SettingsModel Settings, LeaveLinkModel Leave, List<(SourceKind, bool)> Taken)
+    internal sealed record Rig(LinkedModel App, SettingsModel Settings, LeaveLinkModel Leave, List<(SourceKind, bool?)> Taken)
     {
         public static Rig New(WearerSettings? wearer)
         {
@@ -58,7 +58,7 @@ public class LeaveLinkTests
             app.Is(new LinkState.Following("Ana", CanWrite: true));
             var settings = new SettingsModel(store, wearer, version: "0") { Following = () => app.Link.IsFollowing };
             settings.SettingsFrom = SettingsFrom.Wearer;
-            List<(SourceKind, bool)> taken = [];
+            List<(SourceKind, bool?)> taken = [];
             return new Rig(app, settings, new LeaveLinkModel(app, settings) { Take = (k, same) => taken.Add((k, same)) }, taken);
         }
     }
@@ -345,7 +345,7 @@ public class SetupFollowTests
         var (model, host, app) = New(SetupFlow.Step.Welcome);
         new SourceSpec(SourceKind.LibreLinkUp).Store(app.Settings);
         Assert.Equal(1, Cards(Page(model, host)).Selected);
-        model.ChoosePhone(true);
+        model.ChoosePhone(host, yes: true);
         Assert.Equal(SourceKind.LibreLinkUp, app.SourceKind);
         Assert.Equal("Follow someone", Page(model, host).Title);
         // asked, and closed before the answer: the next start shows who is waited for, not the source that goes on
@@ -361,7 +361,7 @@ public class SetupFollowTests
     public Task NoGoesToThePumpAndTheSources() => MainThread.Run(() =>
     {
         var (model, host, app) = New(SetupFlow.Step.Welcome);
-        model.ChoosePhone(false);
+        model.ChoosePhone(host, yes: false);
         Assert.Equal(SetupFlow.Step.Pump, model.Flow.Current);
         model.AnswerPump(host, PumpSystem.Tandem);
         Assert.Equal((true, "Where should your alerts ring?"), (model.Ringing, Page(model, host).Title));
@@ -386,7 +386,7 @@ public class SetupFollowTests
     {
         var (model, host, app) = New(SetupFlow.Step.Welcome);
         new SourceSpec(SourceKind.LibreLinkUp).Store(app.Settings);
-        model.ChoosePhone(false);
+        model.ChoosePhone(host, yes: false);
         model.AnswerPump(host, null);
         model.ChooseSource(host, SourceKind.Nightscout);
         Assert.Equal((SetupFlow.Step.Follow, SourceKind.Nightscout), (model.Flow.Current, model.RunningKind));
@@ -404,7 +404,7 @@ public class SetupFollowTests
         var (model, host, app) = New(SetupFlow.Step.Welcome);
         SourceSpec.Sukrara.Store(app.Settings);
         app.Is(new LinkState.Following("Ana", true));
-        model.ChoosePhone(false);
+        model.ChoosePhone(host, yes: false);
         model.AnswerPump(host, null);
         model.ChooseSource(host, SourceKind.Nightscout);
         Assert.Equal(SetupFlow.Step.Source, model.Flow.Current);
@@ -432,8 +432,8 @@ public class SetupFollowTests
     [Fact]
     public Task ItGoesOnWhereItWasLeft() => MainThread.Run(() =>
     {
-        var (model, _, app) = New(SetupFlow.Step.Welcome);
-        model.ChoosePhone(true);
+        var (model, host, app) = New(SetupFlow.Step.Welcome);
+        model.ChoosePhone(host, yes: true);
         var again = new SetupModel(new SettingsModel(app.Settings, version: "0"), login: null);
         Assert.Equal(SetupFlow.Step.Follow, again.Flow.Current);
         Assert.True(again.Flow.NeedsFinishing);

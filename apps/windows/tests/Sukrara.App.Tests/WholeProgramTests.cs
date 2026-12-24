@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.ComponentModel;
 using System.Diagnostics;
 
 namespace Sukrara.App.Tests;
@@ -37,8 +38,7 @@ public sealed class WholeProgramTests : IDisposable
         while (true)
         {
             foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ping)))
-                if (p.StartTime >= app.StartTime
-                    && string.Equals(p.MainModule?.FileName, ping, StringComparison.OrdinalIgnoreCase))
+                if (Is(p, ping) && p.StartTime >= app.StartTime)
                 {
                     found.Add(p);
                     return (app, p);
@@ -46,6 +46,14 @@ public sealed class WholeProgramTests : IDisposable
                 else p.Dispose();
             await Task.Delay(50, TestContext.Current.CancellationToken);
         }
+    }
+
+    /// <summary>Whether <paramref name="p"/> runs <paramref name="file"/>; not yet, while Windows is still starting it, and no
+    /// more once it has ended.</summary>
+    static bool Is(Process p, string file)
+    {
+        try { return string.Equals(p.MainModule?.FileName, file, StringComparison.OrdinalIgnoreCase); }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException) { return false; }
     }
 
     [Fact]

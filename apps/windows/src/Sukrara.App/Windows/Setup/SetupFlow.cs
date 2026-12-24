@@ -109,6 +109,9 @@ sealed class SetupFlow
         foreach (var step in answered) States = States.With(step, StepState.Done);
     }
 
+    /// <summary>What was done there isn't so any more (another answer was given before it): it is asked again.</summary>
+    public void Reask(Step step) => States = States.Without(step);
+
     void Record(Step step, StepState state)
     {
         // skipping never undoes a step already done (Follow done earlier, then walked past again)

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Sukrara.Core;
 using Sukrara.Graph;
+using Sukrara.Share;
 
 namespace Sukrara.App.Tests;
 
@@ -56,6 +57,8 @@ sealed class SourceWorld : UnconnectedModel
     public bool Apart { get; set; } = true;
     public ValueList<KeptPerson> KeptNow { get; set; } = [];
     public SensorLives.Sensor? Sensor { get; set; }
+    /// <summary>Whom it follows.</summary>
+    public LinkState LinkNow { get; set; } = new LinkState.NotFollowing();
     /// <summary>What the followed phone says of its own source.</summary>
     public WearerStatus? Theirs { get; set; }
 
@@ -142,6 +145,7 @@ sealed class SourceWorld : UnconnectedModel
     public override Reading? NewestReading => Newest;
     public override PumpState Pump => PumpNow;
     public override WearerStatus? TheirStatus => Theirs;
+    public override LinkState Link => LinkNow;
 
     public override SourceNow SourceNow => World with
     {

@@ -60,12 +60,18 @@ sealed class PipedAlerts : TimelineAlerts, IDisposable
     /// <summary>The logic knows that a source runs, and reads it from its disk when it starts anew.</summary>
     bool sourceRuns;
 
+    static string? OtherLogic =>
+        Environment.GetEnvironmentVariable("SUKRARA_TEST_LOGIC") is { Length: > 0 } other ? other : null;
+
+    /// <summary>The timelines the logic can play: over the stand-in those the C# rules know, over another one every one there
+    /// is (<see cref="KotlinsAlone"/>).</summary>
+    public static IEnumerable<Scenario> Timelines => OtherLogic == null ? Scenario.All() : Scenario.InTheContracts();
+
     /// <summary>What plays the rules: the stand-in, or what <c>SUKRARA_TEST_LOGIC</c> names: a program, or the folder that has
     /// <c>logic\</c> in it as beside an installed Sukrara.exe (the Kotlin's own run on GitHub).</summary>
     static LogicCommand Command(string test)
     {
-        if (Environment.GetEnvironmentVariable("SUKRARA_TEST_LOGIC") is not { Length: > 0 } other)
-            return LogicCommand.Of(LogicRig.Program, test);
+        if (OtherLogic is not { } other) return LogicCommand.Of(LogicRig.Program, test);
         other = Path.GetFullPath(other);
         if (!Directory.Exists(other)) return LogicCommand.Of(other, test);
         var installed = LogicCommand.Installed(other) ?? throw new DirectoryNotFoundException($"no logic in {other}");
@@ -317,7 +323,14 @@ sealed class PipedAlerts : TimelineAlerts, IDisposable
     {
         BeHere();
         model.SessionEnds();
-        Directory.Delete(folder, recursive: true);
+        // a process that was just ended holds its files a moment longer
+        for (var wait = 0; ; wait++)
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+                return;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && wait < 100) { Thread.Sleep(100); }
     }
 }
 #endif

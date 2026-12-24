@@ -169,20 +169,20 @@ Every one has `q` and is answered.
 | `muteAll` / `unmuteAll` | `until`, null = until turned off |
 | `seen` | `slot`, `id`: dismissed, clicked away or opened: it stays away until its next ring |
 | `log` | `entry` (contracts/treatments): new, changed or deleted. `ok` = it **is in the log** on the disk |
-| `choose` | `person` ([below](#the-sources)), `kind`, `same` (the same person: the history goes on with the new source) |
+| `choose` | `person` ([below](#the-sources)), `kind`, `same` (the same person: the history goes on with the new source), `history` ([below](#whose-history-an-answer-is-about)) |
 | `signIn` | `kind`, `account`, `password`, `region`; answered `ok`, or `failed` + `why`: `refused`, `locked`, `offline`, `unreachable`, `terms`, `rateLimited`, `noOne` (nobody shares with this account), `stopped`, `maintenance`. One message = one try |
 | `signInPage` | `kind`, `region` → `ok` with `url`, `redirect`: for a source that signs in on its own web page (MiniMed); `failed` + `why`, also `noRegion`. The logic makes the address and keeps the secret part of it (PKCE); the window opens the page and catches the address it ends at. Then `signIn` with `kind` and `redirectedTo`, nothing else. The person closed the page: no second message |
 | `cancelSignIn` | `kind`: the person takes back the `signIn` on its way (or the `signInPage` before it). It ends, nothing of it is kept, and **the account is as it was before it, also when it had just succeeded**. The `signIn` is answered `failed`, `cancelled`, then this one `ok`; with nothing to take back, `ok` too |
 | `signOut`, `retry` | `kind`. `retry` of `sukrara` is *Reconnect now*: the internet and the phone nearby, from the start |
-| `patient` | `kind`, `id`, `same`: reads one of `people`, or the one that `waits`. `id` null: the one that waits is forgotten, whoever was read stays |
-| `site` | `kind`, `url` (Nightscout: its root; Juggluco: the phone's [address](#juggluco-on-this-network)), `token` (null = the one it has stays, empty = none from now on), `treatments` (both ways / read only), `same`. Answered once the site has answered: `refused`, `offline`, `unreachable`; a phone also `notHome`, `notJuggluco` |
+| `patient` | `kind`, `id`, `same`, `history`: reads one of `people`, or the one that `waits`. `id` null: the one that waits is forgotten, whoever was read stays |
+| `site` | `kind`, `url` (Nightscout: its root; Juggluco: the phone's [address](#juggluco-on-this-network)), `token` (null = the one it has stays, empty = none from now on), `treatments` (both ways / read only), `same`, `history`. Answered once the site has answered: `refused`, `offline`, `unreachable`; a phone also `notHome`, `notJuggluco` |
 | `look` | `kind` (`lanJuggluco`): looks once for its phones on this PC's networks. `ok` once it has looked everywhere, within 30 s, with `found` in the `sources` before it, also empty; `failed`, `offline` without a network |
 | `bringBack` | `kind`, `on`: *Bring back your history*, and *Stop* |
 | `deleteKept` | `id` of one of `kept`: deletes it for good |
 | `invite` | `link` → `ok` with `by`, `avatar`, `scope`, `expires`, `version`. **It only reads**: nobody hears of it. A new one ends the one before (`cancelled`). `failed` + `why`: `notAnInvite`, `notFound`, `expired`, `used`, `mismatch` (not the link's own), `offline`, `following` (someone already), `updateThis` / `updateWearer` (another version: who updates) |
-| `join` | `name`, `avatar`, `same` ([the histories](#the-sources)): asks whoever sent the last `invite` answered `ok`. `ok` = asked, and the `link` that says `requested` came before it; nothing else changed ([below](#the-source-while-a-follow-waits)). `failed` + `why`: the same words, `noInvite` (none looked up in this run), `key` (it couldn't be stored), `whose` |
+| `join` | `name`, `avatar`, `same` ([the histories](#the-sources)), `history`: asks whoever sent the last `invite` answered `ok`. `ok` = asked, and the `link` that says `requested` came before it; nothing else changed ([below](#the-source-while-a-follow-waits)). `failed` + `why`: the same words, `noInvite` (none looked up in this run), `key` (it couldn't be stored), `whose` |
 | `searchNearby` | `on`: the page that shows `offers` is on screen, and nobody is followed. Off until it is said, and again whenever the logic starts |
-| `joinNearby` | `id` of an offer, `name`, `avatar`, `same`; answered like `join`. `link.pairing.code` comes once their phone answered |
+| `joinNearby` | `id` of an offer, `name`, `avatar`, `same`, `history`; answered like `join`. `link.pairing.code` comes once their phone answered |
 | `sameCode` | `code`: the one the person saw, `same`. Another code by now isn't confirmed (`failed`, `changed`). Not the same: the join ends as if it had never been, and nothing is shared |
 | `cancelJoin` | Takes back an `invite`, a `join` or a `joinNearby`, also while the wearer hasn't answered, and forgets one that ended without a yes (declined, used, expired). `ok` = nobody is followed, and nothing of it goes on. Their *Allow* that crosses it is told as a leave, and the source in use stays |
 | `leave` / `profile` | `keep` (the history) / `name`, `avatar` |
@@ -197,6 +197,19 @@ Every one has `q` and is answered.
 | `network` | `online`, `again` (another network, or back) |
 | `report` | → `ok` with `text`: the logic's part of *Copy report*, without values or names |
 
+### Whose history an answer is about
+
+What a person says of a history can cross a change of it in the pipe: Ana allows this PC while *Same person* is on its way, about the history before
+hers. So `choose`, `patient`, `site`, `join` and `joinNearby` say which one they mean:
+
+- `history` = the number of the last `readings` the window had taken when the person **answered**, not when the line left. Before it takes the number, the
+  window looks whether what it asked about is still so (`StillSo`). An empty `readings` has a number like any other. The window forgets the number when the logic
+  starts anew.
+- The logic compares it with the last one it sent **before anything else**, `whose` and the network included. Another number: `failed`, `changed`, and
+  nothing is changed or kept. Null = the window had taken none yet: right only while the logic has sent none; after that null is `changed` too.
+- The window doesn't show `changed` as an error. It asks anew about what is so by then; if nothing is to be asked, the page shows how it is. **It never sends
+  the same again by itself with another number**: nobody has answered for that history.
+
 ### The source while a follow waits
 
 One person, one link (contracts/sources/link.json): a followed Sukrara is the source, and nothing else is read beside it. **But only from the
@@ -207,6 +220,12 @@ moment somebody is followed.** Asking takes minutes or a night, and nobody may b
 - Declined, used, expired, taken back with `cancelJoin`: nothing changes. `leave` empties `chosen` only when the followed Sukrara is what is chosen.
 - At `following` everything changes at once, and once: `sources` with `sukrara` chosen, `readings` with another `history`, `glucose`, then `link`.
   What `same` said counts from then on, also after a restart in between: false deletes nothing before it.
+- **An answer is about the history that was here when it was asked** (on its way to the logic: [above](#whose-history-an-answer-is-about)). If the source, the person or the site changes while the link waits, or a history
+  is deleted, what `same` said is void: at `following` it counts as null, and their history begins beside the one that is here, unmixed, nothing
+  deleted.
+- A second `join` while one waits: `failed`, `following`; the first request goes on untouched. The window sends none.
+- `leave` with `keep` false deletes **only what the link brought**. What was here before stays, also when `same` was true, for the dialog says "what you
+  received from Ana". Where the logic can't tell the two apart, it keeps.
 - The window says whom it waits for and which source goes on, and choosing among the others asks nothing about the link.
 - With nothing chosen, the link is the source as soon as `join` is answered `ok`. After `leave` nothing is chosen until the window says `choose`.
 
@@ -251,7 +270,7 @@ glucose would be dangerous**. (2) Among several people LibreLinkUp picks the acc
 
 - `keepsApart: true`: another person's history stays, apart, and comes back when they are read again. The window asks with the Mac's words, asks
   nothing before `choose`, and lists `kept` (`id`, `kind`, `name`, `at`: when it was read last; none that an account still signed in stands for) with
-  *Delete…*. **This is what the logic is to become**: the window's words are the Mac's.
+  *Delete…*. **Decided 2026-12-24 (the iOS session): so it will be on Windows**, a database for each person's history, from the logic's part 2 on.
 - `keepsApart: false`, or not said: they are deleted. The window then asks *Is it the same person?* before `choose` too, and every question says
   what is deleted, in Android's words.
 - `same`, in `choose`, `patient`, `site`, `join` and `joinNearby`: true = the person said so, and what is here goes on. False = it is someone else, asked and answered.
@@ -368,6 +387,8 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 - **How long the first 14 days take** from the database at a reading a minute: not measured.
 - `answered` comes from LibreLinkUp and a followed Sukrara first; null from the others until theirs is written, and null means *No data*
   rings, the safe side.
+- **After a restart of the logic `alerts.active` can lack a mirrored alert that still stands** (found by the joint run of 2026-12-24, a fault of Android's rules, filed):
+  the window then takes its notification away until the wearer's phone rings again. The cure is the logic's.
 - `plan` says nothing of a low that is up and would ring again. If both processes die during one, the notice left with Windows is about
   *No data*, some 22 minutes after the last reading.
 
@@ -386,7 +407,7 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
   yes to the ten timelines (2026-12-24, through the iOS session): they come to `contracts/` with the shared step.
 - **Added after "final"** (2026-12-24, both sides; nothing older reads otherwise, so it is still version 1): `signInPage`, with `region`; all of
   `sources` but `chosen`, `list`, `kind`, `account`, `state`, `people` and `last`; `same` in `patient` and `site`, and null as a value of it in `choose`; `bringBack`, `deleteKept`; `offers`, `searchNearby`,
-  `joinNearby`, `sameCode`, `cancelJoin`; `same` in `join`; `cancelSignIn`; `look`, `found`, `declined` in `waits`, `kind` in `site` and its empty `token`; `avatar`, `status` and `untold` in `link`, `avatar` in the answer to `invite`.
+  `joinNearby`, `sameCode`, `cancelJoin`; `same` in `join`; `cancelSignIn`; `look`, `found`, `declined` in `waits`, `history` in the five that change person, `kind` in `site` and its empty `token`; `avatar`, `status` and `untold` in `link`, `avatar` in the answer to `invite`.
 
 ## In Sukrara
 

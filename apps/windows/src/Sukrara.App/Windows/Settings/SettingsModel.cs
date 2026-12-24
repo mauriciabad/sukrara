@@ -213,7 +213,12 @@ sealed class SettingsModel
     /// </summary>
     public void CopyWearer()
     {
-        if (Wearer is not { } wearer) return;
+        if (Wearer is { } wearer) CopyWearer(wearer);
+    }
+
+    /// <summary>The same of the settings as they last were, for a link that is left already.</summary>
+    public void CopyWearer(WearerSettings wearer)
+    {
         WriteGraph(GraphConfig.Load(new WearerOnly(), wearer));
         Alerts.Update(s => s.WithMirroredDefaults().Mirroring(wearer));
         UseOwn();

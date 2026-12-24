@@ -106,6 +106,9 @@ sealed record Question(string Title, string Text, ValueList<Question.Answer> Ans
     public string Cancel { get; init; } = L10n.T("Cancel");
     /// <summary>What cancelling does (never run when its window is closed from elsewhere).</summary>
     public Action Cancelled { get; init; } = () => { };
+    /// <summary>Once it is cancelled, what this asks about is over: the dialog closes, or never opens, and neither an answer
+    /// nor <see cref="Cancelled"/> does anything.</summary>
+    public CancellationToken Until { get; init; }
 
     /// <summary><i>Is it the same person?</i>, before another site or account is read (<paramref name="text"/>: which):
     /// joining two people's histories can't be undone.</summary>

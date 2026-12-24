@@ -75,32 +75,29 @@ sealed class DexcomShareModel(SourceSettings all) : SourceSignIn(SourceKind.Dexc
 
     /// <summary><i>Is it the same person?</i>, before another account's glucose replaces what this PC holds: Dexcom Share says
     /// no name, so only the person knows.</summary>
-    public override void AskAboutWaiting()
+    protected override void AskWhose(SourceWaits waits)
     {
-        if (Account.Waits is not { } waits) return;
-        if (!waits.Other)
-        {
-            All.Pick(Kind, waits.Id, same: null);
-            return;
-        }
         var question = Question.Whose(
             All.App.KeepsApart
                 ? L10n.T("The readings on this PC came from another Dexcom account. If this one is the same person's, the history goes on with it. If it's someone else's, the history stays apart, and comes back if the first account is read again.")
                 : L10n.T("The readings here came from another Dexcom account. If this one is someone else's, they are deleted."),
-            same: () => All.Pick(Kind, waits.Id, same: true),
+            same: All.AboutWaiting(Kind, () => All.Pick(Kind, waits.Id, same: true, again: AskAboutWaiting), AskAboutWaiting),
             // somebody else's sensor started some other time
-            another: () => All.Pick(
-                Kind, waits.Id, same: false, done: () => All.Store.Set(0.0, WindowsSettings.ManualStart)),
-            cancelled: Keep);
+            another: All.AboutWaiting(Kind, () => All.Pick(
+                Kind, waits.Id, same: false, done: () => All.Store.Set(0.0, WindowsSettings.ManualStart),
+                again: AskAboutWaiting), AskAboutWaiting),
+            cancelled: All.AboutWaiting(Kind, KeepNow, null));
         All.Ask(All.App.KeepsApart ? question : question.DeletesTheOther());
     }
 
     /// <summary><i>Cancel</i>, or <i>Keep this account</i>: the sign-in that waits is forgotten, the account used stays.</summary>
-    public override void Keep()
+    public override void Keep() => MainActor.Start(KeepNow);
+
+    async Task KeepNow()
     {
         base.Keep();
         region = null;
-        if (Account.Waits != null) All.Pick(Kind, null, null);
+        if (Account.Waits != null) await All.Pick(Kind, null, null);
     }
 
     public override void Change()
@@ -206,10 +203,9 @@ static class DexcomShareRows
                 break;
         }
         if (a.SignedIn)
-            yield return model.SignOutSection(L10n.T("Sign out of Dexcom Share…"), new Question(
-                L10n.T("Sign out of Dexcom Share?"),
+            yield return model.SignOutSection(L10n.T("Sign out of Dexcom Share…"), L10n.T("Sign out of Dexcom Share?"),
                 L10n.T("Sukrara gets no glucose until you sign in again or choose another source. The readings already here stay."),
-                [new(L10n.T("Sign out"), () => MainActor.Start(model.SignOut))]));
+                L10n.T("Sign out"));
     }
 
     static IEnumerable<SettingsSection> Form(DexcomShareModel model, string? intro)

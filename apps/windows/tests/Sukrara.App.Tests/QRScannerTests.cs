@@ -41,8 +41,12 @@ sealed class FakeCamera : QRCamera
 }
 
 /// <summary>The QR scanner's rules and the reader of pictures (QRScannerTests.swift).</summary>
+[Collection(Pictures)]
 public class QRScannerTests
 {
+    /// <summary>One picture is read at a time, in all of the app: so are its tests.</summary>
+    internal const string Pictures = "pictures";
+
     static readonly Func<double, CancellationToken, Task> never = (_, stop) => Task.Delay(Timeout.Infinite, stop);
 
     static QRScanner Scanner(QRCamera? camera, List<string>? read = null) => new(camera, l => read?.Add(l), never);
@@ -70,11 +74,11 @@ public class QRScannerTests
         // one that runs isn't started again by whatever else changes
         scanner.Refresh();
         Assert.Equal(1, camera.Starts);
-        scanner.WindowVisible(false);
+        scanner.Disappear(); // minimized
         Assert.Equal((false, ScanPhase.Scanning), (camera.Running, scanner.Phase));
         camera.Connect("built-in", "other");
         Assert.False(camera.Running);
-        scanner.WindowVisible(true);
+        scanner.Appear();
         Assert.True(camera.Running);
         scanner.Disappear();
         Assert.Equal((false, null), (camera.Running, camera.Changed));
@@ -150,7 +154,7 @@ public class QRScannerTests
     public async Task AnInviteInAPicture(int module, int around, bool inverted)
     {
         var file = Draw(FakeFollow.Link32, module, around, inverted);
-        try { Assert.Equal(FakeFollow.Link32, await QRImport.Invite(file)); }
+        try { Assert.Equal(FakeFollow.Link32, (await QRImport.Read(file)).Link); }
         finally { File.Delete(file); }
     }
 
@@ -162,18 +166,18 @@ public class QRScannerTests
         var broken = Path.GetTempFileName();
         try
         {
-            Assert.Null(await QRImport.Invite(other));
+            Assert.Null((await QRImport.Read(other)).Link);
             await File.WriteAllBytesAsync(broken, [0x89, 0x50, 0x4E, 0x47, 1, 2, 3], TestContext.Current.CancellationToken);
-            Assert.Null(await QRImport.Invite(broken));
+            Assert.Null((await QRImport.Read(broken)).Link);
             await File.WriteAllBytesAsync(broken, [], TestContext.Current.CancellationToken);
-            Assert.Null(await QRImport.Invite(broken));
+            Assert.Null((await QRImport.Read(broken)).Link);
         }
         finally
         {
             File.Delete(other);
             File.Delete(broken);
         }
-        Assert.Null(await QRImport.Invite(broken));
+        Assert.Null((await QRImport.Read(broken)).Link);
         Assert.Empty(QRImport.Texts(10, 10, []));
     }
 

@@ -14,6 +14,10 @@ sealed class LogicHistory
 
     readonly List<Reading> readings = [];
     int? history;
+
+    /// <summary>The number of what is here, which may be no reading at all; null = this run hasn't sent any yet.</summary>
+    public int? Number => history;
+
     /// <summary>The numbers another has taken the place of in this run: a line of one of them comes late, and may be of another
     /// person.</summary>
     readonly HashSet<int> replaced = [];

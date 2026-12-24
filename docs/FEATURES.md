@@ -773,25 +773,31 @@ version can't read glucose yet*, and doesn't open the setup by itself.
   they ask). Only then the glucose, the alerts and *Settings from* are theirs, all at once. Declined, used, expired or cancelled: nothing has
   changed. While it waits the page says both, whose answer and which source goes on, and *Settings › Source* has the way to it.
 - **Whose history this PC holds is asked before**, where another person's would delete it (*Is it the same person?*): closing the question asks nobody
-  anything, and *Someone else* deletes it only once they allow.
+  anything, and *Someone else* deletes it only once they allow. The question is about one invite or one phone: when another one takes its place
+  it closes and sends nothing. With another source or history here by the answer, it is asked anew.
+- **The newest input counts**: a link, a text or a picture ends the lookup before it. A request that waits stays the only one: a link opened
+  meanwhile says so.
 - **Waiting**: their picture, the code their phone may ask for, *Cancel*, which takes the request back; one that couldn't be taken back says so.
   Every end has its words above the field for a new link, and an invite of another version says who updates.
 - **A phone nearby** shows at the end of the page, so nothing moves while someone types. Then the six digits: *Same code* and *Different code* look
   alike, and the answer is about the digits that were on screen. Without Bluetooth, or with it off or refused, its row says so.
 - **The camera** (`QRScanner`, `SystemCamera`) runs only while the scanner is on screen in a window that isn't minimized, and is shared with a call.
-  The picture is read on the PC (ZXing.Net), never kept or sent. Another QR code says so and the scan goes on. Refused by Windows, it
+  Two windows can show it: it goes off with the last one. The picture is read on the PC (ZXing.Net), never kept or sent. A chosen picture shows
+  *Reading the picture…* with *Cancel*, and is given up on after 8 s. Another QR code says so and the scan goes on. Refused by Windows, it
   opens Windows' page and starts by itself afterwards. A trial run shows a made-up camera. An iPhone as the camera has no counterpart.
 - **Settings › Source › Sukrara on a phone** (`FollowingRows`): whom, the last reading, how the readings arrive and *Reconnect now*, their source
   and sensor, *How you appear*, *Stop following…*, and who hasn't been told yet that this PC left.
 - **Leaving** (`LeaveLinkModel`): as on the Mac, only the questions whose answers differ, the safe ones preselected. *Stop following* alone also says that
-  this PC then alerts nobody. If it can't leave, the dialog stays and says so, and their settings go on deciding.
+  this PC then alerts nobody. What nobody was asked about stays: readings that came while the dialog was open. If it can't leave, the dialog
+  stays and says so, their settings go on deciding, and nothing of this PC's own was changed.
 - **The first run** opens by itself once, only where glucose can be read. An answer never stops a source in use: *Yes* reads it until somebody
-  is followed, and another source takes its place once it has connected. An invite that opens Sukrara for the first time shows after the
+  is followed, and another source takes its place once it has connected, never by a sign-in that was cancelled. A step whose answer isn't true any
+  more (going back and choosing another way) is open again. An invite that opens Sukrara for the first time shows after the
   first page, which says what Sukrara isn't.
 - **The icon behind the ^** (`HiddenIcon`): with *Only the icon* chosen and Windows 11 keeping it behind the ^, the panel says so once, with
   *Taskbar settings…*. Windows 10 doesn't tell, so there is no tip there. Windows' own list is only read.
 
-**States and exits**: *Looking up* → *Cancel*. *Who invites* → *Follow* / *Cancel*. *Asking*, *waiting* → *Cancel*; their answer comes by itself.
+**States and exits**: *Looking up*, *reading the picture* → *Cancel*. *Who invites* → *Follow* / *Cancel*. *Asking*, *waiting* → *Cancel*; their answer comes by itself.
 *Declined, used, expired, removed, broken* → a new link on the same page, or *Stop following…*; beside a source in use, *OK*. *Is it the same person?* → an
 answer, or *Cancel*: the invite is still there. *Code on screen* → *Same code* / *Different code*. *Phone
 nearby* → *Ask to follow* / *Not now*. *Scanner* → *Cancel* (Esc), another step, a link, or the invite read. *Camera refused* → *Open Windows' camera settings*;
@@ -812,7 +818,9 @@ sources](67-windows-logic.md#the-sources)); this app shows what it says and asks
   source it came with, at the same moment.
 - **Nothing changes person, and nothing is deleted, without the question that says so.** *Keep following?*, *Is it the same person?*, *Read Bea's
   glucose?* and *Is this Ana's pump?* are the Mac's, word for word. They say that a history stays apart only if the logic keeps it apart; else they
-  say that it is deleted. Enter and Esc answer none of them. A question nobody answered (the window was closed) waits on the page, with *Answer…*.
+  say that it is deleted. Enter and Esc answer none of them. A question nobody answered (the window was closed) waits on the page, with *Answer…*. **An answer counts only for what
+  was so when it was asked** (`StillSo`): if somebody allowed this PC meanwhile, or another account, person or history is there, nothing is sent and what is so by then is asked,
+  *Keep following?* first; a *Cancel* that comes late cancels nobody else. A history that the logic knows of and nobody was asked about is asked about too.
 - **A password** is in its field, then in one message to the logic, and nowhere else: it goes when it is sent, when the page is left and when the window
   closes. One click makes one try; a locked Dexcom account can't be tried before its time.
 - **MiniMed signs in on Medtronic's own page**, in a window of Sukrara's (WebView2) that shows whose page it is, reads nothing of it and keeps

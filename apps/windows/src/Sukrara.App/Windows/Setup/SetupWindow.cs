@@ -84,10 +84,11 @@ sealed class SetupModel
     /// <summary>An answer goes on by itself (#267). Yes: on to <i>Follow someone</i>. A source in use goes on until somebody is
     /// followed, so the glucose never stops for an answer. No: to the pump and the sources this PC reads itself, also when an
     /// earlier yes had answered them.</summary>
-    public void ChoosePhone(bool yes)
+    public void ChoosePhone(SettingsHost host, bool yes)
     {
         pickedPhone = yes;
-        (Ringing, connecting) = (false, null);
+        (Ringing, connecting, awaited) = (false, null, null);
+        FollowAgain(host);
         Flow.Complete(SetupFlow.Step.Phone);
         if (yes) Flow.Complete(SetupFlow.Step.Source);
         else
@@ -98,8 +99,15 @@ sealed class SetupModel
         Keep();
     }
 
+    /// <summary>The follow step was done for another answer than the one just given: it is open again, or the walk would go on
+    /// with nobody followed and nothing connected.</summary>
+    void FollowAgain(SettingsHost host)
+    {
+        if (!FollowDone(host)) Flow.Reask(SetupFlow.Step.Follow);
+    }
+
     /// <summary>The source chosen here that isn't read yet: a question, or the logic, has to answer first.</summary>
-    SourceKind? awaited;
+    (SourceKind Kind, SettingsHost Host)? awaited;
 
     /// <summary>The source chosen that has to connect first while another one is read: that one goes on until then, so
     /// choosing stops no glucose. Leaving its step forgets it.</summary>
@@ -112,7 +120,7 @@ sealed class SetupModel
         // the same as the first question's yes: it is the source once somebody is followed
         if (kind == SourceKind.Sukrara)
         {
-            ChoosePhone(true);
+            ChoosePhone(host, yes: true);
             return;
         }
         pickedKind = kind;
@@ -120,13 +128,20 @@ sealed class SetupModel
             && host.App is { Linked: LinkRules.State.None } app && !app.Connected(kind))
         {
             connecting = (kind, host);
+            FollowAgain(host);
             Complete(SetupFlow.Step.Source);
             return;
         }
-        awaited = kind;
-        if (Settings.Source.Running?.Kind != kind && host.Leave?.Pick(kind, LeaveOrigin.Setup) != false)
-            host.Sources?.Apply(kind);
+        awaited = (kind, host);
+        if (Settings.Source.Running?.Kind != kind) Read(host, kind);
         SourceTaken();
+    }
+
+    /// <summary>Reads it from now on, after what has to be asked: about whom this PC follows, then about its history. What
+    /// changed before an answer is asked about from the start.</summary>
+    static void Read(SettingsHost host, SourceKind kind)
+    {
+        if (host.Leave?.Pick(kind, LeaveOrigin.Setup) != false) host.Sources?.Apply(kind, again: () => Read(host, kind));
     }
 
     /// <summary>The window closed: a source that hadn't connected yet isn't waited for any more.</summary>
@@ -134,13 +149,15 @@ sealed class SetupModel
 
     void SourceTaken()
     {
-        if (connecting is { } waits && waits.Host.App?.Connected(waits.Kind) == true)
+        // not one whose sign-in was taken back meanwhile
+        if (connecting is { } waits && waits.Host.Sources?.Ready(waits.Kind) == true)
         {
             connecting = null;
-            waits.Host.Sources?.Apply(waits.Kind);
+            Read(waits.Host, waits.Kind);
         }
-        if (awaited is not { } kind || Settings.Source.Running?.Kind != kind) return;
+        if (awaited is not { } asked || Settings.Source.Running?.Kind != asked.Kind) return;
         awaited = null;
+        FollowAgain(asked.Host);
         if (Flow.Current == SetupFlow.Step.Source) Complete(SetupFlow.Step.Source);
     }
 
@@ -182,7 +199,9 @@ sealed class SetupModel
     public bool TakeInvite(bool open)
     {
         if (!open && !Flow.IsFirstRun) return false;
-        (pickedPhone, Ringing) = (true, false);
+        (pickedPhone, Ringing, connecting, awaited) = (true, false, null, null);
+        // whatever was done there before, this invite is new
+        Flow.Reask(SetupFlow.Step.Follow);
         Flow.Answered(SetupFlow.Step.Phone, SetupFlow.Step.Source);
         if (Flow.Current != SetupFlow.Step.Welcome) Flow.Open(SetupFlow.Step.Follow);
         Keep();
@@ -364,10 +383,10 @@ static class SetupPages
                     [
                         new AnswerCard("\uE8EA", L10n.T("Yes · Follow it"), L10n.T(
                             "Follow the phone that reads the sensor, yours or your child's: alerts, treatments and settings come with it"),
-                            () => model.ChoosePhone(true), L10n.T("Recommended")),
+                            () => model.ChoosePhone(host, yes: true), L10n.T("Recommended")),
                         new AnswerCard("\uE774", L10n.T("No · Read it here"), L10n.T(
                             "An online account or site read on this PC, treatments logged here: no Sukrara on the phone"),
-                            () => model.ChoosePhone(false)),
+                            () => model.ChoosePhone(host, yes: false)),
                     ], model.Phone ? 0 : 1),
                 ])
                 { Id = "phone", Footer = L10n.T("You can change it any time in Settings › Source.") },
