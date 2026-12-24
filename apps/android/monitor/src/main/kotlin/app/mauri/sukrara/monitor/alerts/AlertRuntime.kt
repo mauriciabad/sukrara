@@ -234,6 +234,9 @@ class AlertRuntime(
     /** The groups whose alert is on this phone's screen, by itself or a stand-in, heard or not: the wrist says no other (#248). */
     private val onScreen = HashSet<AlertGroup>()
 
+    /** How often each group's alert has rung again because nobody had heard it: each time the watch says it anew (#377). */
+    private val rungAgain = HashMap<AlertGroup, Int>()
+
     /** When each group's alert was last posted (a notification Android hasn't listed yet isn't gone). */
     private val postedAt = HashMap<AlertGroup, Long>()
 
@@ -1342,6 +1345,8 @@ class AlertRuntime(
         val now = now()
         if (!silent) {
             dismissed.remove(group)
+            // nobody has heard its last ring
+            if (unposted[group] == false) rungAgain.merge(group, 1, Int::plus)
             rangAt[group] = now
             rung[group] = f
             // a new notification, judged by the lock at this moment (#248): on the wrist only with the phone locked
@@ -1959,6 +1964,7 @@ class AlertRuntime(
                 sensorEndSure = saidSure,
                 firingKinds = firing.values.map { it.kind.wire }.toSet(),
                 wristKinds = wrist.values.map { it.kind.wire }.toSet(),
+                wristAgain = wrist.entries.mapNotNull { (g, f) -> rungAgain[g]?.let { f.kind.wire to it } }.toMap(),
                 status = m?.status(now)?.let(::cardStatusOf) ?: CardStatus.None,
                 treatmentQuiet = m?.let { treatmentQuietOf(it.settings, ui) } ?: TreatmentQuiet(),
                 mutedUntil = instantOf(ui.muteAllUntil),
