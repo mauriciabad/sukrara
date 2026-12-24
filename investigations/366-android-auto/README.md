@@ -89,7 +89,11 @@ lab --ez bare true                           # only its session, without the ser
 lab --ez templates true                      # builds every page of the car app at each API level; failures in logcat
 lab --ez alert true                          # notifications pop up at every reading
 lab --ez quiet true --ez samemessage true    # the conversation: silent channel; its message keeps its time
-lab --es ring alarm                          # one alert that sounds: alarm, notification, or player (#372)
+lab --es ring alarm                          # one alert that sounds, as a notification (#372): alarm, notification, or channel with --es use
+lab --es ring player --es use event --ei secs 4 --es focus duck      # the same sound by the app itself; use: alarm, notification, event,
+                                             #   ringtone, assistance, guidance, accessibility, media; focus: none, duck, pause
+lab --es ring vibrate --es use alarm         # its own vibration; ring music --ei secs 60: music that is heard; ring stop
+lab --es ring alarm --ez insist true         # repeats until ring stop; --ez again true posts the last one again
 lab --ez caronly false                       # the icon carries the value without a car too
 lab --es source sukrara                      # real readings
 lab --ez stop true                           # everything off

@@ -44,6 +44,22 @@ class Mirror : NotificationListenerService() {
         Log.i(TAG, "mirror: connected")
     }
 
+    /** What only an app with notification access can know (#372): another listener's mute, and whether a post was heard. */
+    override fun onListenerHintsChanged(hints: Int) {
+        Log.i(TAG, "listener hints=$hints (2 = notifications make no sound)")
+    }
+
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap) {
+        val r = Ranking()
+        rankingMap.orderedKeys.filter { "dev.spike.auto|" in it || "app.mauri.sukrara|" in it }.forEach { k ->
+            if (rankingMap.getRanking(k, r) && heard.put(k, r.lastAudiblyAlertedMillis) != r.lastAudiblyAlertedMillis) {
+                Log.i(TAG, "last heard $k: ${r.lastAudiblyAlertedMillis}")
+            }
+        }
+    }
+
+    private val heard = HashMap<String, Long>()
+
     override fun onListenerDisconnected() {
         if (!::sessions.isInitialized) return
         sessions.removeOnActiveSessionsChangedListener(changed)

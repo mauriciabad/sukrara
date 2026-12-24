@@ -28,7 +28,9 @@ import androidx.lifecycle.Observer
  * - `--es art full|band|corner|card|test`, `--es text none|title|subtitle`, `--ez artbitmap true` the media card
  * - `--ez play true|false`, `--ez sound true` our own media card; `--ez bare true` its session without the car's service
  * - `--ez alert true` every reading pops up again
- * - `--es ring alarm|notification|player` one alert: as a notification, or played by the app itself (#372)
+ * - `--es ring alarm|notification|channel|player|vibrate|music|stop` one alert (#372): as a notification, or by the app itself;
+ *   `--es use alarm|notification|event|ringtone|assistance|guidance|accessibility|media` (channel, player, vibrate),
+ *   `--ez insist true` the notification repeats, `--ez again true` posts the last one again, `--ei secs 6 --es focus none|duck|pause` the player
  * - `--ez quiet true` the conversation in a silent channel, `--ez samemessage true` its message keeps its time
  * - `--ez caronly false` the icon carries the value without a car too
  * - `--ez templates true` builds every template of the car app once and logs the ones that fail
@@ -98,10 +100,19 @@ class LabService : Service() {
         if (i.getBooleanExtra("templates", false)) Templates.check(this)
         if (i.hasExtra("sound")) Lab.sound = i.getBooleanExtra("sound", false)
         if (i.hasExtra("alert")) Lab.alert = i.getBooleanExtra("alert", false)
-        when (i.getStringExtra("ring")) {
-            "alarm" -> Ring.post(this, alarm = true)
-            "notification" -> Ring.post(this, alarm = false)
-            "player" -> Ring.play(this)
+        i.getStringExtra("ring")?.let { how ->
+            val use = i.getStringExtra("use")?.let { entry<Ring.Use>(it) } ?: Ring.Use.ALARM
+            val insist = i.getBooleanExtra("insist", false)
+            val again = i.getBooleanExtra("again", false)
+            when (how) {
+                "alarm" -> Ring.post(this, Ring.Use.ALARM, insist, again)
+                "notification" -> Ring.post(this, Ring.Use.NOTIFICATION, insist, again)
+                "channel" -> Ring.post(this, use, insist, again)
+                "music" -> Ring.music(this, i.getIntExtra("secs", 60))
+                "player" -> Ring.play(this, use, i.getIntExtra("secs", 6), i.getStringExtra("focus")?.let { entry<Ring.Focus>(it) } ?: Ring.Focus.NONE)
+                "vibrate" -> Ring.vibrate(this, use)
+                "stop" -> Ring.clear(this)
+            }
         }
         if (i.hasExtra("quiet")) Lab.quiet = i.getBooleanExtra("quiet", false)
         if (i.hasExtra("samemessage")) Lab.sameMessage = i.getBooleanExtra("samemessage", false)

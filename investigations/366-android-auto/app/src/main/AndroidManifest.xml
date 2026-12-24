@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- The car's templates. Google Play refuses an app with both MAP_ and NAVIGATION_: fine in a lab. -->
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
@@ -51,6 +52,13 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Android Auto lab: moves a made-up glucose while a car is connected" />
         </service>
+
+        <!-- The sound of the test alerts' channels: System UI opens it, like Sukrara's (#372). -->
+        <provider
+            android:name=".RingSound"
+            android:authorities="${applicationId}.ringsound"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
 
         <!-- Real readings from the installed Sukrara, only with the source set to it (docs/22). -->
         <receiver
