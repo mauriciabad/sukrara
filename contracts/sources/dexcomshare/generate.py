@@ -82,6 +82,18 @@ def dump(name, obj):
 
 # ------------------------------------------------------------------ the rules (THE reference)
 
+ABSURD = 1e15  # no time (ms), amount or glucose is this large: such a number is none, and an app must outlive it
+
+
+def sane(v):
+    """An answer without its absurd numbers: each is as if it weren't there."""
+    if isinstance(v, dict):
+        return {k: sane(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [sane(x) for x in v]
+    return None if isinstance(v, (int, float)) and not isinstance(v, bool) and not abs(v) < ABSURD else v
+
+
 def region_of(country):
     """The region offered first, from the device's own country (an ISO code; None = unknown)."""
     c = (country or "").upper()
@@ -150,12 +162,12 @@ def trend(v):
 
 def reading(m):
     """One of Share's readings as [t, mg/dL, rate]: 'WT' (UTC) is its time, 39 is below the sensor's range and 401
-    above it (they travel as their numbers, the hub flags them)."""
+    above it (they travel as their numbers, the hub flags them). None = it can't be read."""
     if not isinstance(m, dict):
         return None
     at = re.fullmatch(r"/?Date\((\d+)([+-]\d{4})?\)/?", str(m.get("WT") or ""))
     v = m.get("Value")
-    if not at or isinstance(v, bool) or not isinstance(v, (int, float)) or v < READ["lowest"]:
+    if not at or isinstance(v, bool) or not isinstance(v, (int, float)):
         return None
     return [int(at.group(1)) // 1000, int(v + 0.5), RATE.get(trend(m.get("Trend")))]
 
@@ -165,10 +177,11 @@ def read(code, text, retry_after=None):
     if code == 200:
         if not text.strip():
             return {"answer": "expired"}  # a session that is no session answers nothing at all
-        body = parsed(text)
-        if isinstance(body, list):
+        body = sane(parsed(text))
+        got = [m for m in body if reading(m)] if isinstance(body, list) else []
+        if got or body == []:  # rows and none that can be read: no answer anyone knows, never "no readings"
             out = []
-            for r in sorted((r for r in map(reading, body) if r), key=lambda r: r[0]):
+            for r in sorted((reading(m) for m in got if m["Value"] >= READ["lowest"]), key=lambda r: r[0]):
                 if not (out and r[0] - out[-1][0] <= READ["double_s"] and r[1] == out[-1][1]):
                     out.append(r)
             return {"answer": "ok", "readings": out}
@@ -418,6 +431,12 @@ R({"name": "two values close together are two readings", "code": 200, "text": sa
 R({"name": "a reading without a time or a number is skipped", "code": 200,
    "text": said([{"WT": "soon", "Value": 120, "Trend": "Flat"}, {"Value": 120}, {"WT": f"Date({NOW})", "Value": "120"},
                  None, r(NOW - 360, 101)])})
+R({"name": "readings without a time: none can be read, which isn't that there are none", "code": 200,
+   "text": said([{"Value": 120, "Trend": "Flat"}, {"Value": 118, "Trend": "Flat"}])})
+R({"name": "a list of something else", "code": 200, "text": said(["hello", None])})
+R({"name": "only a sensor's error codes: read, and no glucose", "code": 200, "text": said([r(NOW - 60, 5, "None")])})
+R({"name": "a glucose no number can be is skipped, an arrow is none", "code": 200,
+   "text": said([r(NOW - 60, 1e300), r(NOW - 360, 101, 1e300)])})
 R({"name": "signed in and nothing there: Share off, no follower, another account, or no sensor running", "code": 200,
    "text": "[]"})
 R({"name": "the session is over", "code": 500, "text": fault("SessionIdNotFound", "Session ID not found")})
@@ -637,7 +656,9 @@ dump("regions.json", {"_about": [ABOUT, "Where Dexcom Share is asked, by the acc
 dump("signin.json", {"_about": [ABOUT, "One answer of AuthenticatePublisherAccount or LoginPublisherAccountById ('code' + "
                                 "'text', the body as it came) -> what it means."], "cases": signins})
 dump("readings.json", {"_about": [ABOUT, "One answer of ReadPublisherLatestGlucoseValues -> the readings [t, mg/dL, rate], "
-                                  "oldest first (source id dexcom-share). 'asks' = how much a call asks for at 'now'."],
+                                  "oldest first (source id dexcom-share). 'asks' = how much a call asks for at 'now'. Rows and none "
+                                  "with a time and a number = 'odd', never an answer without readings; a number of 1e15 or more "
+                                  "is none."],
                        "now": NOW, "read": READ, "rates": RATE, "cases": reads, "asks": asks})
 dump("rounds.json", {"_about": [ABOUT, "One round of calls: from the ids kept, the answers it gets -> the calls it makes, "
                                 "its outcome and the ids to keep. 'health' = the outcome in contracts/sources/health.json. "

@@ -5,6 +5,8 @@
   "health 'notShared', the person picks again); for your own glucose the account itself (you invited your own email",
   "from the Libre app), else the only one; for someone else's the only one besides the account; several = 'choose'",
   "(the Connect step lists them); none = 'none' (health 'notShared': invite this email from the Libre app).",
+  "'unreadable' (no 'choices') = 'data' is no list, or a list with nobody in it that can be read: health 'server', asked",
+  "again; never 'none' or 'gone'.",
   "'account' is the signed-in account's id. 'mac': the Mac's pick, which doesn't ask whose glucose (owner,",
   "2026-11-18): every connection, the account's own included: the saved one while still shared, else the only one,",
   "else choose."
@@ -420,6 +422,132 @@
    "mac": {
     "state": "none",
     "pick": null
+   }
+  },
+  {
+   "name": "an object where the list should be: it can't be read, which isn't that no one shares",
+   "person": "yours",
+   "saved": null,
+   "data": {
+    "connections": [
+     {
+      "id": "c-11111111",
+      "patientId": "11111111-2222-4333-8444-555555555555",
+      "firstName": "Ana",
+      "lastName": "Example",
+      "targetLow": 70,
+      "targetHigh": 180,
+      "uom": 1,
+      "sensor": {
+       "deviceId": "",
+       "sn": "0D00ABC123",
+       "a": 1794744000,
+       "w": 60,
+       "pt": 4
+      }
+     }
+    ]
+   },
+   "expect": {
+    "choices": null,
+    "state": "unreadable",
+    "pick": null
+   },
+   "mac": {
+    "state": "unreadable",
+    "pick": null
+   }
+  },
+  {
+   "name": "the same with a person picked: still theirs, not that they stopped sharing",
+   "person": "theirs",
+   "saved": "11111111-2222-4333-8444-555555555555",
+   "data": {
+    "0": {
+     "id": "c-11111111",
+     "patientId": "11111111-2222-4333-8444-555555555555",
+     "firstName": "Ana",
+     "lastName": "Example",
+     "targetLow": 70,
+     "targetHigh": 180,
+     "uom": 1,
+     "sensor": {
+      "deviceId": "",
+      "sn": "0D00ABC123",
+      "a": 1794744000,
+      "w": 60,
+      "pt": 4
+     }
+    }
+   },
+   "expect": {
+    "choices": null,
+    "state": "unreadable",
+    "pick": null
+   },
+   "mac": {
+    "state": "unreadable",
+    "pick": null
+   }
+  },
+  {
+   "name": "a list and nobody in it can be read",
+   "person": "yours",
+   "saved": null,
+   "data": [
+    {
+     "id": "c-1"
+    },
+    "Ana"
+   ],
+   "expect": {
+    "choices": null,
+    "state": "unreadable",
+    "pick": null
+   },
+   "mac": {
+    "state": "unreadable",
+    "pick": null
+   }
+  },
+  {
+   "name": "one of the people can't be read: the others can",
+   "person": "theirs",
+   "saved": null,
+   "data": [
+    {
+     "id": "c-1"
+    },
+    {
+     "id": "c-66666666",
+     "patientId": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+     "firstName": "Leo",
+     "lastName": "",
+     "targetLow": 70,
+     "targetHigh": 180,
+     "uom": 1,
+     "sensor": {
+      "deviceId": "",
+      "sn": "0D00ABC123",
+      "a": 1794744000,
+      "w": 60,
+      "pt": 4
+     }
+    }
+   ],
+   "expect": {
+    "choices": [
+     {
+      "id": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+      "name": "Leo"
+     }
+    ],
+    "state": "picked",
+    "pick": "66666666-7777-4888-9999-aaaaaaaaaaaa"
+   },
+   "mac": {
+    "state": "picked",
+    "pick": "66666666-7777-4888-9999-aaaaaaaaaaaa"
    }
   }
  ]

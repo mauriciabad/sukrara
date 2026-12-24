@@ -72,7 +72,12 @@ import Testing
 
     @Test func entriesBecomeTheContractsReadings() throws {
         for c in try cases("sources/nightscout/entries.json") {
-            let got = NightscoutEntries.parse(c["body"] ?? [], device: c["device"] as? String)
+            let answer = NightscoutEntries.parse(c["body"] ?? [], device: c["device"] as? String)
+            guard c["readings"] is [Any] else {
+                #expect(answer == nil, "\(c["name"] ?? "")")
+                continue
+            }
+            let got = try #require(answer, "\(c["name"] ?? "")")
             let want = (c["readings"] as? [[Any]] ?? []).map {
                 NightscoutEntries.Entry(t: Self.double($0[0]) ?? 0, mgdl: $0[1] as? Int ?? 0, rate: Self.double($0[2]))
             }
