@@ -129,7 +129,11 @@ internal object CoverScenes {
                 val x = (i % 8) * s / 8
                 val y = (i / 8) * s / 8
                 p.color = inks[(i * 7 + i / 8) % inks.size]
-                if (i % 3 == 0) cv.drawCircle(x + s / 16, y + s / 16, s / 18, p) else cv.drawRect(x, y, x + s / 8, y + s / (8 + i % 5 * 4), p)
+                if (i % 3 == 0) {
+                    cv.drawCircle(x + s / 16, y + s / 16, s / 18, p)
+                } else {
+                    cv.drawRect(x, y, x + s / 8, y + s / (8 + i % 5 * 4), p)
+                }
             }
         }
 

@@ -344,7 +344,8 @@ inside the ring, at every font scale) pin instead.
   the visible readings', the Now pill (`chart.now`) only when scrolled or zoomed, treatment labels only up to
   `treatmentLabels`, and `expect` (font-independent: `chart`, `chart.pct`, `chart.y`, `chart.window`,
   `chart.markers`) on both platforms.
-- `layout/expect.json`: the shared rules' answers, exactly the ones Android's card and glyph surfaces produce,
+- `layout/expect.json`: the shared rules' answers, exactly the ones Android's card and glyph surfaces produce (but
+  not those the song's cover alone gives: the Mac has none),
   written by `CardLayoutTest` with `-Dlayout.write=true` (review the diff: it is where Android and the Mac agree;
   without it the test fails on any answer that changed, is new or is no longer rendered); the Mac checks its own
   surfaces against it and fails on an answer that isn't there.
