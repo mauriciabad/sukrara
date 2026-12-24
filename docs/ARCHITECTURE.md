@@ -745,15 +745,34 @@ content the app wraps in the settings page frame (`AppsRoute`, `LibreViewRoute`,
   back to a year of nothing; CareLink online its 90 days; one job in the app scope, *Stop* keeps what was stored, a
   429 / 503 waits for `Retry-After`; `ImportState` for the page and the Share with apps row), `ImportPage`. Imported readings / entries
   (`SourceId.Imported`, `TreatmentRecord.importedFrom`) are left out of every upload.
+- `notifications/` — THE way to read another app's notifications, one for every app: MiniMed Mobile (glucose and pump),
+  Omnipod 5 (pump) and the Dexcom apps (glucose). Android gives one access and binds one listener,
+  so there is one of each. `AppNotificationListener` (its component is `minimed/MiniMedListener`, whose name can't change:
+  people granted the access to it) hands each post to its app's `AppFeed` on one background looper (`AppNotifications`),
+  after `ReadApp` said the package is one of the app's and signed as it must be; every other app's post is never looked at.
+  It unbinds itself while no feed in `AppFeeds.all` is wanted; `ListenerKeeper` binds it again. A reader uses `AppResources`
+  and `PerVersion` (the installed app's own words and pictures, by resource name, in every language), `PostViews` (the custom
+  layout inflated, what shows, a picture by its shape), `SelfChecks` and `SelfCheckReport` (a version is checked on the
+  phone before it is trusted), `ReaderPhone` (the app, the access, the listener; a fake in tests); in `:core:model`
+  `notifications/`, `AppCheck`, `PostDiagnostic` and the steps past Android's restricted settings. The person's side is one
+  too: `NotificationAccessSteps` (`:core:designsystem`) and `NotificationAccessRow`. **Not shared, on purpose**: what a post
+  means, how going well or badly is told, and when a number is a reading (MiniMed's 5-min grid, Dexcom's *another number*).
+  How to add one: [DEVELOPMENT](DEVELOPMENT.md#adding-a-reader-of-another-apps-notifications).
+- `omnipod/` — Omnipod 5 as a pump (docs/54 I4): `Omnipod5Feed` → `Omnipod5Source` → `Omnipod5Pump`; `:core:model`
+  `omnipod/` decides (`contracts/sources/omnipod5`).
+- `dexcomapp/` — the Dexcom app's notification as a source (docs/56): `DexcomAppSource` over the G7, ONE+ and G6 apps' Quick Glance: `DexcomFeed`,
+  `DexcomExtractor`, `DexcomLoader`, `DexcomSelfCheck`; `:core:model` `dexcomapp/` decides (`DexcomRead`, `DexcomReadings`,
+  `DexcomHealth`: pure, over `contracts/sources/dexcom-app`). What it can't date goes out beside the readings, never as one:
+  `ReadingSource.undated` → the hub's `GlucoseState.undated` → `GlucoseState.sameNumber()` (one answer for the card, the widgets,
+  the alerts and, from the wearer's status, a follower) and the alert runtime's `UndatedFeed`, which gives the rules each word after
+  the reading it is about.
 - `dexcomshare/` — the Dexcom Share source (docs/56): `DexcomShareSource` (the wait through `Wakes` / `SleepPoll`),
   `DexcomShareAccount` (SecureStore `dexcomShareSource`; refusals and locks survive a restart), over `:core:data`
   `dexcomshare/` (`DexcomShare`: https only, three fixed hosts, no redirects; `DexcomRound`, `DexcomPoll`: pure).
 - `minimed/` — the MiniMed source (docs/51), one `ReadingSource` (`MiniMedSource`) over two channels. The notification:
-  `MiniMedListener` (a `NotificationListenerService`; MiniMed's packages, Medtronic's pinned certificate, ongoing posts
-  only; unbinds while MiniMed isn't the source, `ListenerAccess` rebinds it) reads each post with `MiniMedExtractor`
-  (`RemoteViews.apply` on one background looper, views by id, the arrow against `MiniMedVocabularyLoader`'s 12 masks)
-  and hands it over through `MiniMedFeed`; `:core:model` `minimed/` decides (`MiniMedRead`, `MiniMedSlots`,
-  `MiniMedHealth`: pure, over `contracts/sources/minimed`);
+  `MiniMedFeed` (on `notifications/`, above; Medtronic's pinned certificate) reads each post with `MiniMedExtractor` (views
+  by id, the arrow against `MiniMedVocabularyLoader`'s 12 masks) and hands it over; `:core:model` `minimed/` decides
+  (`MiniMedRead`, `MiniMedSlots`, `MiniMedHealth`: pure, over `contracts/sources/minimed`);
   `MiniMedSelfCheck` runs before a new MiniMed version is trusted; `DevOptionsWatch` only reads. CareLink:
   `CareLinkChannel` (the poll, slow while the notification is live), `CareLinkAccount` (SecureStore `careLinkSource`,
   one refresh at a time, write before use), `CareLinkTreatments` (manual boluses and meals, `via` `carelink`),

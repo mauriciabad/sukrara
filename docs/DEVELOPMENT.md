@@ -410,7 +410,7 @@ Debug commands that replace the sensor or make up data live only in `src/debug` 
 `verify-app.sh`). Test with synthetic data on the emulator, never the owner's devices or real relays.
 
 The Android commands are `DebugFakes`' actions, `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a
-app.mauri.sukrara.debug.<NAME> …`: `SYNTHETIC`, `ALERTS`, `PEN_READ`, `PEN_TAGS`, `PEN_JUGGLUCO`, `RELAYS`, `FAULT` (a fault planted in the app's start, for *Sukrara can't open*: `--es at start|later|native|none [--ei times 1]`, every start until `none` without `times`), `UPDATES`, `GARMIN_SIM`, `GARMIN_FAKE` (a made-up Garmin Connect: `--es apps aura,app,field|none|off`), `LIBRELINKUP`, `MINIMED` (the MiniMed source also reads [`tools/minimed-fake`](../tools/minimed-fake/README.md)'s notification, without Medtronic's pin: `--es package app.mauri.sukrara.fake.minimed|off`) and `CARELINK` (the MiniMed source's CareLink channel goes to [`tools/carelink-probe/fake.py`](../tools/carelink-probe/README.md): `--es server http://127.0.0.1:8767|off [--ez webview true]` after `adb reverse tcp:8767 tcp:8767`; `10.0.2.2` works only up to Android 16, Android 17 needs local network access for it; `webview` walks the sign-in's WebView where Chrome has an Auth Tab; `adb shell am start -n app.mauri.sukrara/.debug.DebugCareLinkActivity --es country ES` signs in from no page, the outcome in logcat `SukraraDebug`) and `CARELINK_REPORT` (docs/52 X1: `--es from 2026-12-10 --es to 2026-12-12`, the pump's days, `YYYY-MM-DD`; asks CareLink's report API with the MiniMed source's existing CareLink session, never a sign-in, and logs only each call's HTTP status, content type, sizes and the CSV's section kinds under `Sukrara.CareLinkProbe`; `adb logcat -s Sukrara.CareLinkProbe`), `DEXCOMSHARE` (Dexcom Share goes to [`tools/dexcom-share-fake/fake.py`](../tools/dexcom-share-fake/fake.py): `--es server http://127.0.0.1:8772|off` after `adb reverse tcp:8772 tcp:8772`; any name signs in with any password but `wrong`, a name that begins with `other` is somebody else's glucose, and its `/_fake` switches lock, refuse, empty or stop it), `TANDEM` (Import history's Tandem Source goes to [`tools/tandem-probe/fake.py`](../tools/tandem-probe/fake.py): `--es server http://127.0.0.1:8771|off` after `adb reverse tcp:8771 tcp:8771`; its sign-in page has a *Sign in* button, its pump log synthetic days in the phone's zone), `LIBREVIEW_WEB` (Import history's LibreView page opens the fake's synthetic download step: `--es page http://127.0.0.1:8766/web/|off` after `adb reverse tcp:8766 tcp:8766`) and `HISTORY_BENCH` (times every
+app.mauri.sukrara.debug.<NAME> …`: `SYNTHETIC`, `ALERTS`, `PEN_READ`, `PEN_TAGS`, `PEN_JUGGLUCO`, `RELAYS`, `FAULT` (a fault planted in the app's start, for *Sukrara can't open*: `--es at start|later|native|none [--ei times 1]`, every start until `none` without `times`), `UPDATES`, `GARMIN_SIM`, `GARMIN_FAKE` (a made-up Garmin Connect: `--es apps aura,app,field|none|off`), `LIBRELINKUP`, `MINIMED` (the MiniMed source also reads [`tools/minimed-fake`](../tools/minimed-fake/README.md)'s notification, without Medtronic's pin: `--es package app.mauri.sukrara.fake.minimed|off`) and `CARELINK` (the MiniMed source's CareLink channel goes to [`tools/carelink-probe/fake.py`](../tools/carelink-probe/README.md): `--es server http://127.0.0.1:8767|off [--ez webview true]` after `adb reverse tcp:8767 tcp:8767`; `10.0.2.2` works only up to Android 16, Android 17 needs local network access for it; `webview` walks the sign-in's WebView where Chrome has an Auth Tab; `adb shell am start -n app.mauri.sukrara/.debug.DebugCareLinkActivity --es country ES` signs in from no page, the outcome in logcat `SukraraDebug`) and `CARELINK_REPORT` (docs/52 X1: `--es from 2026-12-10 --es to 2026-12-12`, the pump's days, `YYYY-MM-DD`; asks CareLink's report API with the MiniMed source's existing CareLink session, never a sign-in, and logs only each call's HTTP status, content type, sizes and the CSV's section kinds under `Sukrara.CareLinkProbe`; `adb logcat -s Sukrara.CareLinkProbe`), `DEXCOMSHARE` (Dexcom Share goes to [`tools/dexcom-share-fake/fake.py`](../tools/dexcom-share-fake/fake.py): `--es server http://127.0.0.1:8772|off` after `adb reverse tcp:8772 tcp:8772`; any name signs in with any password but `wrong`, a name that begins with `other` is somebody else's glucose, and its `/_fake` switches lock, refuse, empty or stop it), `DEXCOMAPP` (the Dexcom app source also reads [`tools/dexcom-fake`](../tools/dexcom-fake/README.md)'s notification, without Dexcom's pins: `--es package app.mauri.sukrara.fake.dexcom|off --es layout g7|g6`, the G7 and ONE+ apps' layout or the G6 app's), `TANDEM` (Import history's Tandem Source goes to [`tools/tandem-probe/fake.py`](../tools/tandem-probe/fake.py): `--es server http://127.0.0.1:8771|off` after `adb reverse tcp:8771 tcp:8771`; its sign-in page has a *Sign in* button, its pump log synthetic days in the phone's zone), `LIBREVIEW_WEB` (Import history's LibreView page opens the fake's synthetic download step: `--es page http://127.0.0.1:8766/web/|off` after `adb reverse tcp:8766 tcp:8766`) and `HISTORY_BENCH` (times every
 read of the stored history under `SukraraBench`; `--ei treatmentsPerDay N --ei days D` first stores made-up treatments;
 fill the readings with `SYNTHETIC --ei history 1095`: docs/ARCHITECTURE.md "A history with no time limit") (their
 extras: docs/FEATURES.md "Sensor reminders and countdowns", "Insulin pens", "Sukrara Aura"; docs/QA.md "Emulator", Q27), `MEDTRUM --es server
@@ -822,6 +822,37 @@ extraction script, are kept outside the repo in `~/sukrara-backups/apks/`.
   installed app where possible (by resource name), so every language it carries works.
 - Pair it with a diagnostics line for what the reader doesn't recognise (digits masked), so the next real
   notification confirms or corrects the mapping.
+
+## Adding a reader of another app's notifications
+
+`:integrations` `notifications/` has what every reader shares ([ARCHITECTURE](ARCHITECTURE.md)); a reader is what is left:
+what this app's posts mean.
+
+1. **Is there something to read?** The app's resources first (above): a notification layout, or a text with a place for the
+   value. The Libre apps' has none ([44](44-external-sources.md#the-libre-apps-notification)), so there is no Libre reader.
+2. **The contract**, `contracts/sources/<app>/generate.py`: one post → what it says, posts → readings or a pump's state, how
+   it's going. What isn't certain is refused: a person acts on this number.
+3. **The pure part**, `:core:model` `<app>/`, with a test over every case of the contract.
+4. **`:integrations` `<app>/`**: `object XApp : ReadApp(…)` (packages, certificates: pin them when a wrong post would be a wrong
+   glucose; the debug stand-in), a loader over `AppResources` and `PerVersion`, an extractor over `PostViews`, a self-check of
+   `SelfCheckCase`s when it reads a layout, and `object XFeed : AppFeed<XFeed.Receiver>(XApp)`.
+5. **The source**: takes the feed's calls, sets `XFeed.wanted` (true while it needs the listener, false otherwise, never left
+   null), has its own `ListenerKeeper`, and asks for the current posts (`AppNotifications.reread`) once it listens. Then, and
+   only then, add the feed to `AppFeeds.all`: with a feed whose source never says it isn't wanted the listener never unbinds.
+6. **The rest that names the apps**: `in_minimed_listener` (the name Android shows beside the access), `<queries>` with its
+   reason in `tools/check/allow.json`, `ServiceIcon`, the app's page with `NotificationAccessRow`, its setup with
+   `NotificationAccessSteps`, FEATURES.md, QA.md, the privacy policy.
+7. **A stand-in** for the emulator (`tools/minimed-fake`, `tools/dexcom-fake`): the app's resource names, our own words.
+
+Traps, each met once:
+
+- The listener's component keeps its name, `minimed/MiniMedListener`: under another one people lose the access.
+- Every post is handed again when the listener connects **and** whenever any source asks for them. An old post must change
+  nothing: compare its time, and only `AppFeed.connected` says that what follows may be old.
+- An error on the readers' looper would end the process at every post (#315): work goes through `AppNotifications.post`.
+- A hidden view keeps its last text and picture (`PostViews.shown`), and a picture is compared before the view is drawn.
+- *Allow restricted settings* is in App info only after Android refused the access once (docs/51): never open App info first.
+- Channel, id, title and *ongoing* change between versions of an app: they identify nothing by themselves.
 
 ## Orchestration that worked
 

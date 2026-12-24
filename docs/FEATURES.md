@@ -253,6 +253,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
     and **Alert me anyway**, for 4 s (longer with TalkBack and *Time to take action*), then it closes. *Over* → *The alert
     has ended* with the new value for as long: said only with a reading of now between the low and the high alert's levels.
     *Gone without that* (swiped away, answered on the wearer's phone) → it closes without a word.
+    *A low nobody can date, or an old one that the Dexcom app still shows* → its words instead of the card, whose number is another
+    one, also once muted; it is never told as over by an older reading in range. *No data's silent notice* isn't an alert here.
     *Screen off* → the page waits: the next look at the phone finds it while the alert is up; an alert that ends meanwhile
     takes it away; another ring lights it again. *A call or an alarm clock comes over it* → it waits underneath. *On an
     unlocked phone* it goes with whatever comes in front. *Android doesn't allow it* (*Full-screen alerts*; since December
@@ -1707,6 +1709,114 @@ in); signed out → *Sign in again*; no answer, no internet, stopped, no glucose
 a new sign-in or another source. Another source in use → *Also saved on this phone* / *on this Mac* → sign out → its confirmation;
 until then the account is kept but never asked. The Mac's kept history → *Delete…* there.
 
+## The Dexcom app's notification as a source
+
+docs/56 (#230), read on Android only, your own glucose only (a Mac or a phone that follows you hears of it: below): the number and arrow a Dexcom app shows all the time in its notification (*Quick
+Glance* in the G7 and ONE+ apps, the always-on notification of the G6's), read on the phone, offline (`contracts/sources/dexcom-app`,
+`:integrations` `dexcomapp/`, on the shared readers of other apps' notifications). The Dexcom app keeps the sensor and its alarms.
+*Untested*: nobody has tried it with a real Dexcom.
+
+- **Who it suits**: a G6, which takes one phone, beside its app. A G7 or ONE+ is better read by Bluetooth, beside its app too: every
+  reading, also when the glucose doesn't change, and the missed ones. The step says so first, with *Read the sensor*, and the
+  Source page keeps *Read the sensor by Bluetooth*. For a G6 both name **Dexcom Share** in that place (*Use Dexcom Share*): every reading
+  with its time, 24 h back and *No data* on time, for a sign-in and internet.
+- **What it can't do**: the notification doesn't say when its glucose was measured. So **a number is a reading only when it was seen
+  changing** (at its post's time); the first number after Sukrara starts, after a restart, or after the access was away is held;
+  the same number again is never a reading. Nothing from before, and no gap is filled. After more than 12 min without a post, or after
+  a time in which another source was in use, nothing from before is known: the number then is held as a first one is, also when it is
+  the same.
+- **Setting it up** (*Read the Dexcom app*, `DexcomAppStep`): which Dexcom app, when several are here (each can be another
+  person's); notification access (with the steps past restricted settings where Android asks for them); the app's version checked
+  on the phone (its own layouts, words and arrows, in every language it has); the next reading, about 5 min. *Continue* needs the
+  access and the check, not a reading; the source in use reads on until then. At the end it asks to turn on **Dexcom's own Signal
+  Loss alert**, with *Open the Dexcom app*: it can be off, and Sukrara can't stand in for it.
+- **Each version of the Dexcom app is checked** before anything it posts counts, again after each update. A version whose check
+  fails is never read, and says so: *Send report* (versions and failed checks, never a reading), *Check for updates*, *Check again*.
+  Only apps signed by Dexcom are read (the check's first line). One post Sukrara can't read changes nothing, two in a row say so. Stelo, Dexcom ONE and Dexcom Follow aren't read (docs/56).
+- **How it goes, in words** (`dexcomStateText`; home, Settings › Source and the step): access off, no Dexcom app, changed, *Quick
+  Glance* off, no notification, warming up, sensor ended, no glucose right now, waiting for the next reading, a number of unknown
+  age, the same number (*steady, or the sensor is out of range* only with a flat arrow; *it can be old* under another one; LOW and HIGH
+  with what to do). The Dexcom app replaced by one that came later (a G6 by a G7) is followed and starts over. **One that was there beside
+  the chosen one is never followed by itself**: it can be somebody else's, so with one or several left the person says which, on the
+  step, the Source page and home.
+- **One wording for a number nobody can date**: *age unknown* for 15 min from its post, then *since 3:00*, on home (with the alert muted
+  too), Settings › Source (*< 40 mg/dL · since 3:00*, never *None yet*) and the app's own page. A number that repeats or can't be dated
+  is no fault: nothing red and no broken way, here or on a follower's phone or Mac.
+- **While nothing reads it**, the Dexcom app is only listed: none of its words are loaded, no check runs, not even after its update.
+- **The same number** (SPEC §1): 6 min after a reading whose number the app still posts with a flat arrow, *late* is explained
+  under the card: *Dexcom G7 shows the same number since 3:10: steady, or the sensor is out of range. Look at it there.* Once the
+  value is gone every card and the glucose notification say *Same number since 3:10* instead of *No reading since* (the notification also
+  past a sensor's end that its source doesn't stand behind, #369). **No data** then comes in two steps: at its own
+  time and a minute more, a notification without sound (*Same number, it can be old* · *Since 3:10 · 120 mg/dL in the Dexcom app. Look at it there*; the glucose notification shows only the first over its values); 46
+  min after the last reading, the alarm. Only from 80 to below 250 mg/dL, and only while the app keeps posting: 12 min after its last
+  post it is as with any source. The notice isn't an alert going off: no wrist, no repeat, nothing to the followers.
+- *Settings › Alerts › No data › **Wait while the number repeats*** (`alerts.waitForSameNumber`, this phone's own, on): off, *No data*
+  rings at its own time. Greyed with its reason with any other source, never by *No data*: *Sensor ended* goes by it too.
+- **Past the sensor's end** (SPEC §10; only with a start set by hand, this source has none of its own): a Dexcom goes on for up to 12 h, and
+  a steady number brings no reading. ***Sensor ended* waits as *No data* does** while the app still shows the last reading's number: 46 min
+  after that reading at the latest, 12 min after the app's last post, and at once when the app says that the sensor ended or shows none. The
+  same beside a low that lasts, which rings by itself. Until then no screen says it (home, the glucose notification, Settings, the
+  widgets, the lock screen, the watch, a follower's phone and Mac): the card says *Same number since* (*No reading since* for a low). The word never counts as a reading, and
+  once *Sensor ended* was told it takes that off no screen: only a new number does. The wearer's own phone keeps the limit over a restart,
+  as soon as the Dexcom app is heard again. A follower's phone after a start, and a Mac after a start or a wake, give the readings 15 min
+  first, as with any source: 61 min after the last one at most, for a start within those 46. With an app that leaves a dead sensor's number
+  standing it comes 31 min later than from another source.
+- **A low of unknown age**: a held number that is a low rings at once as the low it would be, *52 mg/dL · check with a meter ·
+  Dexcom app, age unknown* (what to do first: a long text is cut), for 15 min from its post or until a reading newer than it. It is never a reading: the card keeps the
+  last one, its advice is that one's, and home says the low right under it, as a warning before any other, with its own *Mute*. The
+  glucose notification then says the low alone, never beside the older value. It never makes the alert of a lower
+  fresh reading milder.
+- **A low that lasts** (SPEC §1): LOW is one word for everything below 40, so a long severe low always looks like a number that repeats.
+  The very low or low alert therefore **goes on past 15 min** while the Dexcom app is alive and still shows that number, a reading's or one
+  of unknown age: its repeats, *Mute*, *Remind less* and *Tell followers after* as ever. From then on it says so: *LO · below 40 mg/dL ·
+  check with a meter · Dexcom app, since 3:00*. *No data* comes beside it at its own time. Home, whose card has no value by then, says
+  *It can be very low* with since when, *Mute* and *Open the Dexcom app*. It ends with a newer number out of it; when the app shows
+  another number or a reason, or nothing for a minute; or 12 min after the app's last post. Highs end at 15 min as with any source.
+  A ring of it that the phone couldn't sound is tried again every minute (Android, #372), however old its number is.
+- **Only a person answers it** (SPEC §4): *Mute* on home, in the notification or on the alarm's page, a swipe, a tap, a touch in the app.
+  A post of the Dexcom app, the app's check or Sukrara coming to the front by itself never does.
+- **Followers** (`dexcomSame`, sent also between uploads, every 5 min): their own *No data* does the same, for 12 min after each
+  word from the phone; the low of unknown age reaches them in either *Settings from*, also when the wearer's own rules make no alert of it
+  (every number below 120); a low that lasts goes on there too, with the wearer's alerts by those and with their own rules by the phone's
+  word (`dexcomSame`, `dexcomOld`, `dexcomUnsure`). A *Mute* on such a low isn't ended by the reading from before it. The reason shows
+  under *Their source*. When
+  the phone says it reads again and the reading isn't there yet, they wait one minute.
+- **On a Mac that follows someone whose phone reads the Dexcom app** (the Mac itself never reads it), with the wearer's alerts and with
+  this Mac's own; the phone's word is believed for 12 min, whatever the *Upload interval* (`SameNumberBelief`):
+  - *No data*'s two steps are the same: without sound, *Same number, it can be old* · *Since 3:10 · 120 mg/dL in their Dexcom app*; then the
+    alarm, *No data · nothing from their Dexcom app*. With the phone no longer heard it comes at its usual time.
+  - **The card and the widgets** say *Same number since 3:10*; the widget goes back to *No reading since* by itself when the phone goes
+    quiet. **The menu bar**'s tooltip and VoiceOver say the same number since when. **The panel** says under the card *No readings from
+    their Dexcom app* and why; Settings › Source says it under *Their source*.
+  - **A low of unknown age** is the alert it would be, *52 mg/dL · check with a meter · their Dexcom app, age unknown*, judged by this
+    Mac's own levels when it has its own rules: the one alert of the wearer's it takes then. The card keeps the last reading and its
+    pill goes by that one, so the panel says the low right under it, before any other notice, in the same words, with *Mute*.
+  - **A low that lasts** goes on ringing here as on the phone, *LO · below 40 mg/dL · check with a meter · their Dexcom app, since 3:00*,
+    and the panel says it with *Mute* until it ends.
+  - *Settings › Alerts › No data › Details… › **Wait while the number repeats*** is this Mac's own; greyed with *Only for the Dexcom app's
+    notification* unless the wearer's phone uses it.
+  - Opened again while it waits, it goes on waiting. Asleep past the 12 min, it asks first and rings 2 min after the wake if *No data*
+    is over, as with any source; a notice that is up stays up meanwhile.
+- **The sensor**: warming up and ended as the Dexcom app says them; its start and length are the person's (Settings › Sensor, 10 or
+  15 days, the same length as Dexcom Share's). **Uploads** as Dexcom Share's: Tidepool with *Glucose from Dexcom*, no LibreView, Nightscout
+  and Health Connect as usual.
+- **Beside a pump**: Omnipod 5 and Tandem list it among what brings the glucose.
+- **The diagnostic log** has how the posts are built and how they come together, never a glucose.
+
+**States and exits**: *Choose source* → *Dexcom app* → *Switch* / *Cancel* → the step. No Dexcom app here → *Use Dexcom Share*, or install
+one (the step goes on by itself), *Later*, Back. Several, or the chosen one gone and another left → the one with the sensor; change it on
+the step or the Source page. A G6 → *Use Dexcom Share*. Access
+off → *Allow* (or the steps past restricted settings). Check failed → *Send report* / *Check for updates* / *Check again*. Allowed and
+checked → *Continue*. In use, Settings › Source › *Dexcom app*: *Status* → the step; *Open Dexcom G7* and *Its notifications* while
+something is to be looked at there; *Notification access* → Android's page, where it is turned off too; *Checked with* → again;
+*Sensor*; *Read the sensor by Bluetooth*; *Signal Loss alert* → the Dexcom app. *Late* or *the same number* → the next number. *Silent
+notice* → swipe, *Mute*, the switch (it rings at once if the time is over), the next number. *No data rings* → a reading, *Mute*. *Low, age
+unknown* → a reading newer than it, *Mute* (its notification, home, or the Mac's panel), 15 min unless the app still shows it. *A low that
+lasts* → a newer number, *Mute* and *Remind less* (the same places), the Dexcom app showing something else or nothing, 12 min without a
+sign of it. Another source in use → nothing is read; the access left
+on shows under *Also saved on this phone*. A restart in the middle: what waited goes on waiting, and the first number is held. TalkBack
+hears each change of the status once.
+
 ## MiniMed as a source (Mac: CareLink)
 
 docs/51 (#216): a MiniMed 780G's glucose on the Mac through CareLink, Medtronic's cloud MiniMed Mobile uploads to
@@ -1879,8 +1989,8 @@ row sets it, Settings › Source turns it on or off and *In use* follows. Someon
 and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored reading, D2).
 
 - **Reading the notification** (`:integrations` `minimed/`, `:core:model` `minimed/`, contracts/sources/minimed):
-  `MiniMedListener` (notification access) takes only MiniMed Mobile's packages, signed by Medtronic (pinned SHA-256,
-  docs/51 E6); every other app's post returns on the first line and is never looked at. Its status layout is
+  Sukrara's notification access (one listener for every app it reads, `notifications/`) takes only MiniMed Mobile's packages,
+  signed by Medtronic (pinned SHA-256, docs/51 E6); every other app's post returns on the first line and is never looked at. Its status layout is
   read off the main thread by view id with MiniMed's own words in every language it carries (loaded from the installed
   app, cached per version), the arrow by shape (masked before anything draws it); THE reader (`MiniMedRead`,
   `notification.json`) refuses what it can't place, never guesses. Before Sukrara trusts a MiniMed version it checks it
@@ -1934,7 +2044,7 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   *Read MiniMed Mobile's notification* (on: *Offline, about 1 min late. Off: CareLink alone*; off: *Off: CareLink alone.
   On: offline and about a minute sooner*, or *Off: MiniMed Mobile isn't on this phone*; turning it on opens the
   checklist step when the access or the check is still to do; off leaves CareLink alone at once); while on: *Status*
-  (the state in words; opens the checklist), *Notification access* (*On* / *Off*; hidden while MiniMed Mobile isn't
+  (the state in words; opens the checklist), *Notification access* (*On · Sukrara reads only* the apps read now / *Off*; hidden while MiniMed Mobile isn't
   installed; off where Android may block it as a restricted setting: *Off: Android blocks it for apps installed from a
   file. Allow restricted settings first* when installed from a file, and the tap opens the checklist with its steps,
   as home's *Sukrara can't read notifications* · *Allow* does), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
@@ -2338,8 +2448,8 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   nothing counts twice. *Choose pump* › *AAPS* says
   what to turn on there and waits for its first broadcast.
 - **Omnipod 5 on the phone** (I4, #292, Android only: the Mac reads no app's notifications; `:core:model`
-  `omnipod/Omnipod5Read`, `:integrations` `omnipod/Omnipod5Source` + `Omnipod5Pump` + `Omnipod5Page`, the listener
-  `MiniMedListener`; contracts/sources/omnipod5 `reader.json`): Settings › Source › *Choose pump* › *Omnipod 5*
+  `omnipod/Omnipod5Read`, `:integrations` `omnipod/Omnipod5Source` + `Omnipod5Pump` + `Omnipod5Page`, the shared
+  listener; contracts/sources/omnipod5 `reader.json`): Settings › Source › *Choose pump* › *Omnipod 5*
   (`source.pump`: its notifications are read only while it is the pump chosen). While your own glucose shows, wherever it
   comes from, or a child's whose pump this phone was said to run, Sukrara's notification access (the one MiniMed Mobile uses; the
   listener now stays bound while either wants it) reads Omnipod 5's posts with the app's own words, loaded by resource
@@ -2362,11 +2472,12 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   install that never answered the pump question takes it as a yes. **States and exits**: *row hidden* (not installed,
   off) → appears once Omnipod 5 is installed; *off* → the switch turns it on (its pump on the card at the next post;
   the posts showing are read at once); *on* → the page says what it read last and when, or why not: *Omnipod 5 isn't
-  on this phone*, *Needs notification access* (*Notification access* opens Android's page, App info first where
-  Android blocks it for an install from a file), *Can't read Omnipod 5 x: its texts changed* (an update without the
+  on this phone*, *Notification access* off (it opens Android's page; where Android may block it for an install from a
+  file, MiniMed's steps past that in the row's place: *Try it once* → *Open App info* → *Allow*; *Choose pump* leads to
+  them too), *Can't read Omnipod 5 x: its texts changed* (an update without the
   words: nothing is read), *Connecting…*, *Waiting for Omnipod 5's status notification*; an open alarm shows as
   *Alarm showing* and leaves when Omnipod 5 takes its post down; *Notification access* also turns the access off on
-  Android's page; *Open Omnipod 5*; the switch off detaches its pump (its rows stay as history; the card is the glucose
+  Android's page (it names every app Sukrara reads: the access is one for all of them); *Open Omnipod 5*; the switch off detaches its pump (its rows stay as history; the card is the glucose
   card again) and lets the listener unbind when MiniMed doesn't need it. Back leaves the page. TalkBack hears the
   status line change once (polite live region).
 - **Imported pump history** (I7, Android: Import history's Tidepool download, `TidepoolHistory.pump`;
@@ -5656,7 +5767,7 @@ Wearer only (`sensorend/`; rules in `SensorEndPlan`, tests `SensorEndPlanTest`);
   *Start fresh* or leaving the role forgets it). Tests `SensorEndNotifierTest` (a restart, a swipe through a restart,
   a post killed half way).
 - Settings export / import / reset include the reminders, the first-unlock and evening switches, the night window, both countdown switches, the countdown hours and *Remind again*.
-- Debug commands (Android debug builds only, `app/src/debug` `DebugReceiver` / `DebugFakes` / `DebugRelays`, adb only: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.<NAME> …`): `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei lateMin L]` (the synthetic source replaces the sensor: a 3-hour curve between 45 and 215 mg/dL, `cycle` puts now at minute M of it, 135 = the lowest point; a sensor ending in N minutes; a new sensor warming up for W minutes, its first reading L minutes after that), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert runtime), `FAULT --es at start|later|native|none [--ei times N]` (a fault in the app's start: *Help and feedback*), `PEN_READ`, `PEN_TAGS` and `PEN_JUGGLUCO` ([Insulin pens](#insulin-pens-docs29)), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen = no relay: docs/DEVELOPMENT.md), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local test release, `tools/updates/serve.py`, and trusts the debug key: [Updates (Android, GitHub version)](#updates-android-github-version)), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp, the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`, synthetic: [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page, token and pump log go to the local fake `tools/tandem-probe/fake.py`, synthetic: [Import history](#import-history)), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to the local fake `tools/dexcom-share-fake/fake.py`, synthetic, each region at its own path: [Dexcom Share as a source](#dexcom-share-as-a-source-both-apps)), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification, without Medtronic's pinned certificate: [MiniMed as a source](#minimed-as-a-source-android)), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the MiniMed source's CareLink channel reads `tools/carelink-probe/fake.py`, synthetic data, through `adb reverse`; `webview` opens the sign-in in the WebView even where the browser has an Auth Tab), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source signs in to and reads a local fake EasyView through `adb reverse`, synthetic answers, whichever server the sign-in picks), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: asks CareLink's report API — users/me, snapshotTimelinesRange, generateReport, reportStatus, reportCsv — with the MiniMed source's existing session through `CareLinkAccount.session()`, never a sign-in or a refresh of its own, and logs only statuses, content types, sizes and what `CareLinkCsv` reads from the CSV (counts per device) under `Sukrara.CareLinkProbe`; stores nothing), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens `tools/librelinkup-probe/fake.py`'s synthetic download step instead of www.libreview.com, and that page's origin may hand over its download: [Import history](#import-history) "From LibreView"), `HISTORY_BENCH [--ei treatmentsPerDay 10 --ei days 1095]` (times every read of the stored history and logs it under `SukraraBench`, after `SYNTHETIC --ei history 1095` stored three years and, with the extras, as many made-up treatments a day: docs/ARCHITECTURE.md "A history with no time limit"). Nothing else: the reminders, the end countdown and *Sensor ended* follow the synthetic sensor's end. `tools/check` rule `debug-docs` fails on a command or extra in docs/FEATURES.md, docs/QA.md or docs/DEVELOPMENT.md that `DebugFakes` doesn't have. The release app never shows a glucose value, an alert, a treatment or a sensor state that isn't real: the `src/debug` source set isn't in a release build (`tools/check` rule `debug`; `verify-apk.sh` fails an APK whose manifest or R8 mapping names `DebugReceiver`, `DebugFakes`, `DebugRelays` or `Synthetic*`). `PUMP --es state … [--es kind loop] [--ez on false] [--ez dump true]` feeds the pump hub with the synthetic pump (the app panel's active-insulin shape draws it; docs/DEVELOPMENT.md "Debug and test code"); the hub stores what it sends in the pump stores (`pump.db`, contracts/pump/README.md "The stores"), so after a restart it replays the same day until `--ez on false` detaches it. `AAPS …` hands AAPS's own broadcast extras, typed as AAPS puts them (docs/53 §3.2), to its receiver's read without the AAPS-installed check (no AAPS on an emulator; docs/54 I3). `OMNIPOD …` posts Omnipod 5-like notifications from the debug build's own stand-in channel with its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off (no Omnipod 5 on an emulator; docs/54 I4). The Mac's: `sukrara-snap card|windows|shell|pump|showcase|showcase-low <dir>` (`-es` for Spanish; `showcase` = the website's and stores' example day) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` ([Mac menu and windows](#mac-menu-and-windows)).
+- Debug commands (Android debug builds only, `app/src/debug` `DebugReceiver` / `DebugFakes` / `DebugRelays`, adb only: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.<NAME> …`): `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei lateMin L]` (the synthetic source replaces the sensor: a 3-hour curve between 45 and 215 mg/dL, `cycle` puts now at minute M of it, 135 = the lowest point; a sensor ending in N minutes; a new sensor warming up for W minutes, its first reading L minutes after that), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert runtime), `FAULT --es at start|later|native|none [--ei times N]` (a fault in the app's start: *Help and feedback*), `PEN_READ`, `PEN_TAGS` and `PEN_JUGGLUCO` ([Insulin pens](#insulin-pens-docs29)), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen = no relay: docs/DEVELOPMENT.md), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local test release, `tools/updates/serve.py`, and trusts the debug key: [Updates (Android, GitHub version)](#updates-android-github-version)), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp, the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`, synthetic: [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page, token and pump log go to the local fake `tools/tandem-probe/fake.py`, synthetic: [Import history](#import-history)), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to the local fake `tools/dexcom-share-fake/fake.py`, synthetic, each region at its own path: [Dexcom Share as a source](#dexcom-share-as-a-source-both-apps)), `DEXCOMAPP --es package app.mauri.sukrara.fake.dexcom|off [--es layout g7|g6]` (the Dexcom app source also reads `tools/dexcom-fake`'s notification, without Dexcom's pinned certificates), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification, without Medtronic's pinned certificate: [MiniMed as a source](#minimed-as-a-source-android)), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the MiniMed source's CareLink channel reads `tools/carelink-probe/fake.py`, synthetic data, through `adb reverse`; `webview` opens the sign-in in the WebView even where the browser has an Auth Tab), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source signs in to and reads a local fake EasyView through `adb reverse`, synthetic answers, whichever server the sign-in picks), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: asks CareLink's report API — users/me, snapshotTimelinesRange, generateReport, reportStatus, reportCsv — with the MiniMed source's existing session through `CareLinkAccount.session()`, never a sign-in or a refresh of its own, and logs only statuses, content types, sizes and what `CareLinkCsv` reads from the CSV (counts per device) under `Sukrara.CareLinkProbe`; stores nothing), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens `tools/librelinkup-probe/fake.py`'s synthetic download step instead of www.libreview.com, and that page's origin may hand over its download: [Import history](#import-history) "From LibreView"), `HISTORY_BENCH [--ei treatmentsPerDay 10 --ei days 1095]` (times every read of the stored history and logs it under `SukraraBench`, after `SYNTHETIC --ei history 1095` stored three years and, with the extras, as many made-up treatments a day: docs/ARCHITECTURE.md "A history with no time limit"). Nothing else: the reminders, the end countdown and *Sensor ended* follow the synthetic sensor's end. `tools/check` rule `debug-docs` fails on a command or extra in docs/FEATURES.md, docs/QA.md or docs/DEVELOPMENT.md that `DebugFakes` doesn't have. The release app never shows a glucose value, an alert, a treatment or a sensor state that isn't real: the `src/debug` source set isn't in a release build (`tools/check` rule `debug`; `verify-apk.sh` fails an APK whose manifest or R8 mapping names `DebugReceiver`, `DebugFakes`, `DebugRelays` or `Synthetic*`). `PUMP --es state … [--es kind loop] [--ez on false] [--ez dump true]` feeds the pump hub with the synthetic pump (the app panel's active-insulin shape draws it; docs/DEVELOPMENT.md "Debug and test code"); the hub stores what it sends in the pump stores (`pump.db`, contracts/pump/README.md "The stores"), so after a restart it replays the same day until `--ez on false` detaches it. `AAPS …` hands AAPS's own broadcast extras, typed as AAPS puts them (docs/53 §3.2), to its receiver's read without the AAPS-installed check (no AAPS on an emulator; docs/54 I3). `OMNIPOD …` posts Omnipod 5-like notifications from the debug build's own stand-in channel with its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off (no Omnipod 5 on an emulator; docs/54 I4). The Mac's: `sukrara-snap card|windows|shell|pump|showcase|showcase-low <dir>` (`-es` for Spanish; `showcase` = the website's and stores' example day) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` ([Mac menu and windows](#mac-menu-and-windows)).
 
 **States and exits** (of the wearer's phone; every other device has the last one alone): *Reminder shown* (days before, the evening before a
 night-time end, the last day) → tap opens the app, swipe removes it; the next one replaces it; turning its switch off

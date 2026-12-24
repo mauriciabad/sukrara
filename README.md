@@ -101,6 +101,14 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   the Mac, your treatments stay on the Mac. One tap makes one sign-in, because Dexcom locks an account after a few wrong
   ones. Dexcom may change or end Share any day: Sukrara says so when it stops. Dexcom's terms don't allow other apps to
   sign in, and Dexcom could suspend the account: it's your account, so it's your decision.
+- Can read the notification of the Dexcom G6, G7 or ONE+ app on the same Android phone, without internet, while that app keeps the
+  sensor and its alarms: the glucose and its arrow, each new number a reading. Not yet tested: nobody has tried it with a real
+  Dexcom. It suits a G6 beside its app; a G7 or ONE+ is better read by Bluetooth. The notification doesn't say when its glucose
+  was measured, so a number that doesn't change shows as late and says since when; the no-data alert then comes without sound first
+  and rings 45 minutes after the last reading (or at its own time, a switch); a low of unknown age rings at once and says so; and a
+  low goes on ringing for as long as the Dexcom app still shows it, since when included. The phones and Macs that follow you say and
+  do the same.
+  Sukrara checks each version of the Dexcom app on the phone before it shows a value from it.
 - Can read a MiniMed 780G pump's glucose while the pump keeps its sensor and its alarms. On the phone, from MiniMed
   Mobile's notification: offline, every 5 minutes, about a minute after the pump, the pump's arrow kept with each
   reading (the trend follows it by default, shown as the pump's stacked arrows); Sukrara checks each MiniMed Mobile version on the phone before it
@@ -343,6 +351,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 - **Through [Juggluco](https://github.com/j-kaltes/Juggluco)** (Sukrara reads what Juggluco reads): FreeStyle Libre 2,
   2 Plus, 3 and 3 Plus; Sibionics GS1; Dexcom G7 / ONE+; Accu-Chek SmartGuide; CareSens Air; Aidex X.
 - **Through Dexcom Share** (the Dexcom app on any phone, and internet), not yet tested: Dexcom G6, G7, G7 15 Day and ONE+.
+- **From the Dexcom app's notification** (the app on the same Android phone), not yet tested: Dexcom G6, G7, G7 15 Day and ONE+.
 - **Through a MiniMed 780G pump** (MiniMed Mobile's notification, CareLink): the sensor the pump reads (Instinct,
   Simplera Sync, Guardian 4; tested with the Instinct).
 
@@ -388,7 +397,7 @@ preparation, TestFlight first), sandboxed and updated by the Mac App Store, so w
 and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](docs/FEATURES.md#mac-app-store-version-mac)).
 
 - **Android** (Android 16+, arm64): from [Google Play](https://play.google.com/store/apps/details?id=app.mauri.sukrara), or download `Sukrara-<version>.apk` on the phone and open it; allow installs from
-  your browser when asked. Installed this way, Android blocks the notification access MiniMed Mobile needs until you
+  your browser when asked. Installed this way, Android blocks the notification access MiniMed Mobile and the Dexcom app need until you
   allow restricted settings: setup walks you through it. Updates install over the old version and keep your data. With
   [Obtainium](https://obtainium.imranr.dev/), add `https://github.com/mauriciabad/sukrara`.
 - **Mac** (Apple Silicon, macOS 15+): download `Sukrara-<version>.dmg` and drag **Sukrara** onto **Applications**.

@@ -40,6 +40,10 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
   notificaciones de la app de Omnipod 5 (el modo, la insulina activa y las alarmas de la bomba) y las guarda con los datos
   de tu bomba. Una que no puede leer va al registro de diagnóstico con sus cifras ocultas. Mientras se ve la glucosa de
   otra persona, no se guarda ni se comparte nada de ello.
+- **La notificación de la app Dexcom**, si eliges *App Dexcom* en Ajustes › Fuente: Sukrara lee en el móvil la notificación
+  permanente de la app Dexcom G7, ONE+ o G6 (la glucosa, su flecha y por qué no hay) y guarda las lecturas como cualquier
+  otra. Al registro de diagnóstico va cómo está hecha, nunca una glucosa; las palabras que Sukrara no conoce van con sus cifras
+  ocultas.
 - **Los datos de tu bomba de insulina**, de cualquier fuente que conectes: la insulina activa, los bolos, las dosis
   automáticas, los modos, las alarmas y lo que le queda, guardados como tus tratamientos. Llegan a quienes te siguen al
   compartir (más abajo).
@@ -95,7 +99,8 @@ Compartir › *Por internet* y *Por Bluetooth cerca* los desactivan). Todas las 
 
 Sukrara nunca pide tu ubicación, tus contactos, el micrófono ni tus archivos. La cámara solo se usa para escanear un
 código QR de invitación, en el móvil. El Bluetooth encuentra el sensor y los móviles cercanos, nunca tu ubicación. El
-acceso a notificaciones solo se pide para MiniMed Mobile como fuente y para Omnipod 5, por las notificaciones de arriba.
+acceso a notificaciones solo se pide para MiniMed Mobile o la app Dexcom como fuente y para Omnipod 5, por las
+notificaciones de arriba.
 
 **Solo en la versión de GitHub** (no en la de Google Play): Sukrara pide a GitHub la lista de versiones de Sukrara una
 vez al día (Ajustes › Acerca de › Actualizaciones, activado por defecto) y al abrir Acerca de, y descarga una

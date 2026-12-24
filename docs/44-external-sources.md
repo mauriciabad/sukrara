@@ -33,8 +33,8 @@ The owner's words (the issue and its three comments), condensed:
   Android the official app's notification and DIY broadcasts. The owner's preference picks the path per person: the
   picker recommends the most direct one their sensor allows.
 - **The sensor alongside the official app** exists only for the Dexcom G7 family (the observer, built, waiting for a
-  tester). Libre 3 can't share its one Bluetooth link; whether the Libre app's notification shows the value decides if
-  Libre has any offline path (owner test).
+  tester). Libre 3 can't share its one Bluetooth link, and the Libre 3 and LibreLink apps' notifications have no number
+  ([below](#the-libre-apps-notification)): no offline path beside them.
 - **Root** (Appendix F) rarely works "beside the official app": Abbott, Medtronic and Roche say their apps don't run on
   a rooted phone (Abbott: the Libre app "stops without notification", without alarms), Dexcom says not to. For Libre 3
   it opens nothing acceptable anyway (encrypted store and link, LSPosed refused). Where an official app still runs and
@@ -75,7 +75,7 @@ Full catalogue with every link: Appendix A.
 | **Dexcom G7 family observer** | ✓ built | — | 5 min + backfill | yes | sensor state | untested |
 | Libre 3 / 3 Plus / 2 US alongside | ✗ | ✗ | | | | one Bluetooth link ([Juggluco](https://github.com/j-kaltes/Juggluco/)) |
 | **Official app's notification** (Dexcom, Medtronic, Eversense, Aidex, Sibionics, Medtrum, CamAPS FX, Omnipod 5…) | ✓ | — | 5 min | yes | arrow; IOB from loop apps; MiniMed Mobile: arrow (title character and picture), active insulin, SmartGuard state ([49](49-minimed.md)) | no time, no backfill, breaks on wording changes |
-| Libre app's notification | ? | — | | | | in no reader's list (owner test); a 2022 hook added the value to it (Appendix F) |
+| Libre app's notification | ✗ | — | | | | no number in it ([below](#the-libre-apps-notification)); Libre by Abbott: not known; a 2022 hook added the value (Appendix F) |
 | Official app's stored readings, **root** | later | — | as the app writes (Eversense 5 min) | yes | exact times, backfill | only apps that run on root with an unencrypted store (the Libre, Medtronic and Roche apps refuse root); app updates, root lost at an OTA |
 | **DIY broadcasts** (xDrip+, Juggluco, AAPS) | ✓ | — | live | yes | rate, sensor start | none |
 | **Nightscout** (+ Gluroo, xDrip+ / Juggluco servers) | ✓ | ✓ | push or poll | LAN only | **treatments both ways**, IOB, sensor start | none: open API |
@@ -116,7 +116,7 @@ built first on the API that won't move.
 | 0 | Person × Source, no new data path | both | everything hangs on it; testable alone |
 | 1 | **Nightscout** | both | open, stable, no ToS risk, pushes, two-way treatments; every DIY setup; the Mac's Juggluco reader becomes a case of it |
 | 2 | **Dexcom Share + LibreLinkUp** | both | the two largest bases and the Mac demand; same shape; the LibreLinkUp login exists |
-| 3 | **Notification reader + DIY broadcasts in** | Android | the second preference, offline; after the clouds as it's Android-only, has no backfill and breaks silently. **Before step 2 if the Libre app's notification shows the value** |
+| 3 | **Notification reader + DIY broadcasts in** | Android | the second preference, offline; after the clouds as it's Android-only, has no backfill and breaks silently |
 | — | G7 observer out of *Untested* | Android | a tester, not code |
 | 4 | Trust and the move | Android | needs the arrival times steps 1–3 record |
 | Later | Medtrum EasyFollow, Aidex X advert, Eversense DMS, Glooko, Tandem, CareLink (#216) | | small base, batch, or unproven |
@@ -532,11 +532,27 @@ re-sharing someone else's glucose (decision 9), a Clarity file import, root read
 | Broadcasts from every first-hand source | only unlabelled (rule 7) |
 | Sugar Sense, a LibreLinkUp Mac app | reads its own cloud ([App Store](https://apps.apple.com/us/app/sugar-sense-menu-bar-glucose/id6796828695?mt=12)) |
 
+## The Libre apps' notification
+
+It can't be read for glucose (2026-12-22, the apps' own string tables and resource lists; nothing was run):
+
+- **FreeStyle Libre 3** 3.6.10: the always-on notification says a fixed text, *Tap to view your current glucose*.
+- **FreeStyle LibreLink** 2.13.1: *FreeStyle Libre 2 Sensor* · *Tap to open the app*. Its glucose alarms have their own titles,
+  only while one rings: never a source of readings.
+- Neither has a text with a place for a glucose, a notification layout of its own, a home screen widget or a Health Connect
+  permission. The reader apps we looked at (xDrip+, GlucoDataHandler, Gluroo, GlucoGlance) read no Libre app's notification:
+  Libre comes to them from LibreLinkUp.
+- **Libre by Abbott** 1.4.2 (Australia, France, Germany) isn't known: it has no notification layout and no widget either, but
+  its texts are inside its code, which we don't open. One look at a phone that runs it settles it. Lingo's app wasn't
+  looked at.
+
+So Libre stays with LibreLinkUp, or the sensor read by Sukrara. The system that reads the other apps' notifications
+([ARCHITECTURE](ARCHITECTURE.md), `notifications/`) has no Libre reader.
+
 ## Gaps (asked, not answered by either note)
 
 - **Treatments to LibreView while the official app uploads**: *answered by [45](45-libreview-two-uploaders.md) and
   built* (decision 4): as the other app identity (LibreLink beside the Libre 3 app), without touching its glucose.
-- **The Libre app's notification**: unverified; decides Libre's only offline path and the order of steps 2 and 3.
 - **Battery** of two apps plus a poll each minute: no numbers; measure in step 2.
 - **Sukrara's own LibreView sign-in** rides on the LibreLinkUp 4.x login: when Abbott ends it, new sign-ins (a new Libre
   3's receiver ID) stop too. Outside #213; worth its own issue.
@@ -971,8 +987,8 @@ Discarded:
 Added:
 - **THE rule** (`contracts/sources/sensor-life.json`, 19 cases run by both apps; `sources.json` gains `life`: `full`
   / `start` / `maybeStart` / `none`, and `wear`: the setting with the length): the source's start unless it's ahead of
-  now; a manual start only for `maybeStart` / `none` sources (a Nightscout site; since 2026-12-23 Dexcom Share, [56](56-dexcom-share.md); an official
-  app's notification later), your glucose, never ahead of now; the newer wins, the source's on a tie; the length is the
+  now; a manual start only for `maybeStart` / `none` sources (a Nightscout site; since 2026-12-23 Dexcom Share and the Dexcom app's
+  notification, [56](56-dexcom-share.md)), your glucose, never ahead of now; the newer wins, the source's on a tie; the length is the
   source's wear setting; the default warm-up. A new manual start is a new sensor (`manual-<start>`).
 - **One wear length per source** (schema `source.libreLinkUpWear`: the number format `wearLibre`, 14 / 15 days, no
   custom, default 15; `source.nightscoutWear`, `source.jugglucoWear`: `wear`, 10 / 14 / 15 days or 1–365, default
@@ -1044,8 +1060,8 @@ Discarded or deferred, with reasons:
   (the sources use the same life); on the Mac the health line keeps the source's own start (the card shows the manual warm-up).
 - **A manual start for LibreLinkUp or Juggluco**: they always say the start; a new sensor shows when the Libre app or
   Juggluco starts it.
-- **Dexcom Share and the official app's notification**: Dexcom Share came on 2026-12-23 ([56](56-dexcom-share.md)); the Dexcom app's
-  notification follows. Their `life` is `none`, so the manual start works for them.
+- **Dexcom Share and the official app's notification**: both came on 2026-12-23 ([56](56-dexcom-share.md)). Their
+  `life` is `none`, so the manual start works for them.
 
 **Treatments while the Libre app holds the sensor (2026-11-18, Android; the owner's phone on LibreLinkUp, the Libre 3
 app uploading).** The owner logged a NovoPen dose in Sukrara; home's row showed the crossed-out cloud in the error colour
@@ -1409,8 +1425,7 @@ Ordered by how much they block.
 1. **Person × Source** (*Whose glucose* + *Source*, both changeable) instead of "follower is one more source"?
    *Recommend yes*: the only model where a parent on LibreLinkUp and you on LibreLinkUp behave right.
 2. **Build order** Nightscout → Dexcom Share + LibreLinkUp → Android notification reader + DIY broadcasts? *Recommend
-   yes*: the Mac can only use online sources and Nightscout is the safe base; swap the last two if the Libre app's
-   notification shows the value.
+   yes*: the Mac can only use online sources and Nightscout is the safe base.
 3. **LibreLinkUp although Abbott is ending its plain API**, in the Play and Mac App Store builds too? *Recommend yes*:
    the biggest demand, the login exists; its description says it may stop and its status says when it does.
 4. **Nothing to LibreView** (treatments neither) while the official app uploads, until the move? *Recommend accept*:
@@ -1445,8 +1460,9 @@ Ordered by how much they block.
 
 **What you could test for us**
 
-- **The Libre app's notification**: does it show the number (and arrow)? Tell us, or send a crop without values.
-  Decides decision 2. On an unrooted phone: Abbott says the app stops on a rooted one (Appendix F, R3).
+- **Libre by Abbott's notification** (the app of Australia, France and Germany): does it show the number? The Libre 3 and
+  LibreLink apps' don't ([above](#the-libre-apps-notification)). On an unrooted phone: Abbott says the app stops on a rooted
+  one.
 - **Root, 15 min on your phone** (Appendix F, R1 + R2): does the Libre app start here, and is its store still
   encrypted? No sensor touched. And **a rooted Eversense user** for the same check on their app (decision 12).
 - **A LibreLinkUp connection to yourself** (invite your own email from the Libre app), to check the client read-only
@@ -1479,7 +1495,7 @@ Fresh = from the sensor reading to Sukrara. Net = needs internet. ✚ = besides 
 | Source | Platf. | Fresh | Net | ✚ | How / limits | Stability, legal | Open impl. |
 |---|---|---|---|---|---|---|---|
 | **Notification reading**: Dexcom G6 / G7 / ONE / ONE+ / Stelo, Medtronic Guardian / MiniMed / Simplera, Eversense (E3, 365), Aidex / LinX, Ottai, Sibionics (CN `com.sisensing.eco`), Sinocare iCan, CareSens Air, Medtrum, CamAPS FX, Omnipod 5, Diabeloop, Gluroo, Signos | Android | as posted (G7, Eversense 5 min) | no | value + often arrow; IOB from CamAPS / MiniMed / Omnipod 5; no reliable time, **no backfill** | `NotificationListenerService` (special access). Package lists: [UiBasedCollector.java#L75-L147](https://github.com/NightscoutFoundation/xDrip/blob/8532095b9333ae9939a95e0d116a198f20392617/app/src/main/java/com/eveningoutpost/dexdrip/services/UiBasedCollector.java#L75-L147), [NotificationReceiver.kt#L259-L293](https://github.com/pachi81/GlucoDataHandler/blob/215b2f071f86942a5b9714cbf88808a71708a33f/common/src/main/java/de/michelinside/glucodatahandler/common/receiver/NotificationReceiver.kt#L259-L293), [PackageUtils.kt#L204-L226](https://github.com/pachi81/GlucoDataHandler/blob/215b2f071f86942a5b9714cbf88808a71708a33f/common/src/main/java/de/michelinside/glucodatahandler/common/utils/PackageUtils.kt#L204-L226). Needs the value in the notification (Simplera's lacks it: [xDrip #3025](https://github.com/NightscoutFoundation/xDrip/discussions/3025)); parsing fragile ([xDrip #4802](https://github.com/NightscoutFoundation/xDrip/pull/4802)); xDrip+ times readings by a 4 min 30 s sync | breaks silently on any vendor wording change; AAPS: its own reader is trusted but "no trend arrow or backfill" ([AAPS G7](https://androidaps.readthedocs.io/en/latest/CompatibleCgms/DexcomG7.html)). Low legal risk (reads what the person sees) | xDrip+, GDH, AAPS, ESEL |
-| Libre 3 app / LibreLink / Libre by Abbott notification | Android | ? | no | ? | **unverified**: no Libre package in xDrip+'s or GDH's lists | — | — |
+| Libre 3 app / LibreLink / Libre by Abbott notification | Android | — | no | — | **no number in it** (Libre 3 3.6.10, LibreLink 2.13.1: a fixed text; [above](#the-libre-apps-notification)); Libre by Abbott not known; no Libre package in xDrip+'s or GDH's lists | — | — |
 | Vendor broadcasts: Aidex `com.microtechmd.cgms.aidex.action.BgEstimate`, Diabox, Eversense via ESEL | Android | live | no | trend, sometimes sensor start | [AAPS AndroidManifest.xml#L76-L100](https://github.com/nightscout/AndroidAPS/blob/aa16db64196e570b15bf41e85422fc159c058308/app/src/main/AndroidManifest.xml#L76-L100); GDH `AidexBroadcastReceiver.kt`, `DiaboxReceiver.kt` | depends on a vendor setting | AAPS, GDH |
 | Patched vendor apps (BYODA, patched LibreLink, Ottai, Syai, Sibionics, Sinocare) | Android | live | no | — | AAPS receivers above; BYODA "very old… cannot be updated" ([AAPS G7](https://androidaps.readthedocs.io/en/latest/CompatibleCgms/DexcomG7.html)) | modified medical apps: **never** recommended | AAPS, xDrip+ |
 | **DIY broadcasts**: xDrip+ `BgEstimate`, Juggluco `glucodata.Minute`, AAPS, NS_EMULATOR | Android | live (1 min Juggluco) | no | rate, sensor start, `SourceInfo` | payloads in [22](22-ecosystem-outputs.md) §1-2 | stable for years | GDH `XDripBroadcastReceiver.kt`, `GlucoseDataReceiver.kt`, `AAPSReceiver.kt` |
@@ -1509,7 +1525,7 @@ Fresh = from the sensor reading to Sukrara. Net = needs internet. ✚ = besides 
 
 | Family | Best offline path while keeping the official app | Else |
 |---|---|---|
-| Libre 3 / 3 Plus / Libre 2 US / Lingo | **none known** (one link, no Libre app in the notification readers' lists, no broadcast, no Health Connect) | LibreLinkUp; or move to Sukrara (Libre 3) |
+| Libre 3 / 3 Plus / Libre 2 US / Lingo | **none known** (one link, no number in the Libre 3 and LibreLink apps' notifications, no broadcast, no Health Connect; Libre by Abbott's and Lingo's notifications not known) | LibreLinkUp; or move to Sukrara (Libre 3) |
 | Libre 2 / 2 Plus EU | none acceptable (raw values) | LibreLinkUp |
 | Dexcom G7 / G7 15 Day / ONE+ / Stelo | **sensor observer (exists)**; notification as fallback | Share (not Stelo) |
 | Dexcom G6 / ONE | receiver slot (unverified with the app); notification | Share |
@@ -1892,7 +1908,7 @@ grey-low; lifting keys, hooking or intercepting is out.
 
 | Family | Official app's store (known) | What root adds | Best path |
 |---|---|---|---|
-| **Libre 3 / 3 Plus** (Libre 3 app, Libre app) | encrypted Realm, one key per install, kept wrapped in the app's settings and unwrapped by its native library (v3.4.2, [frdmtoplay 2023](https://www.frdmtoplay.com/freeing-glucose-data-from-the-freestyle-libre-3/)) | nothing beside it: the app stops on a rooted phone (F.4); only the takeover without LibreView | LibreLinkUp; the notification if it carries the value (Free Three's first feature was adding it, 2022, so it likely didn't; today unverified), on an unrooted phone; the move |
+| **Libre 3 / 3 Plus** (Libre 3 app, Libre app) | encrypted Realm, one key per install, kept wrapped in the app's settings and unwrapped by its native library (v3.4.2, [frdmtoplay 2023](https://www.frdmtoplay.com/freeing-glucose-data-from-the-freestyle-libre-3/)) | nothing beside it: the app stops on a rooted phone (F.4); only the takeover without LibreView | LibreLinkUp; the move (the app's notification has no number: Free Three's first feature was adding it, 2022) |
 | **Libre 2 / 2 Plus EU** (LibreLink) | plain SQLite `sas.db`: `realTimeReadings` each minute while Bluetooth is on, `historicReadings` every 15 min, UTC ms ([Libre2Link-Nightscout](https://github.com/steve8x8/Libre2Link-Nightscout), [insulinclub 2020](https://insulinclub.de/index.php?thread/32170-howto-daten-aus-libre2-auslesen/)); unverified since 2022 | LibreLink's own calibrated values (Abbott's algorithm already ran, so rule 1 wouldn't bite), but LibreLink crashes on root since 2.5.2 (F.4): only with root hidden from it | LibreLinkUp |
 | **Dexcom G6 / G7 / ONE+ / Stelo** | no open project reads it | nothing needed (and the apps warn on root) | G7 family: the observer; G6: notification |
 | **Medtronic Guardian / Simplera** | no open project | nothing: both apps refuse rooted phones (F.4) (xDrip+ reads Simplera's notification since 2024; the #3025 discussion cited here before isn't about Simplera, 53 §3.4.1) | Guardian: notification; Simplera: CareLink (#216) |
@@ -1979,7 +1995,7 @@ poll as the floor. With each reading's time, the SPEC's trend quiets can hold, u
 |---|---|---|---|
 | **R1** Does the Libre app run here? (10 min) | install the Libre app from Google Play, open it to its first screens; **don't sign in to a sensor, don't tap the sensor** while it's installed; uninstall | whether today's app stops on root as Abbott says (expected yes), and how: a message or a silent stop | none expected: Sukrara keeps the sensor's one link; not tapping keeps the Libre app from claiming it |
 | **R2** Is its store still encrypted? (5 min, before uninstalling, if R1 got past the first screen) | a root shell lists the Libre app's data file names and sizes and tries to open its database read-only as plain SQLite or Realm; nothing copied off the phone, no settings value read | whether the 2023 finding holds (expected yes). Run by a rooted Eversense user on their app, it decides decision 12's first app | none: read-only |
-| R3 The Libre app's notification (already asked) | **on an unrooted phone** (a spare, or a tester's): at a sensor change start the new sensor in the Libre app signed in to your LibreView, a day, then take it over in Sukrara on your phone by tap | whether the notification carries the value (decision 2) | medium: a day on the Libre app's alarms on the other phone; a failed takeover leaves the sensor there, still alarming |
+| R3 The Libre app's notification | *not needed for the Libre 3 and LibreLink apps*: their own texts have no number ([above](#the-libre-apps-notification)). Libre by Abbott: a look at its notification, **on an unrooted phone** that runs it | whether that one carries the value | none |
 
 ## Appendix G: switching sources with a Sukrara link (journey review, 2026-11-18)
 

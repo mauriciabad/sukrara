@@ -38,6 +38,9 @@ Sukrara is made by Maurici Abad (Spain) as free software
   notifications on the phone (the mode, active insulin and the pump's alarms) and keeps them with your pump's data. One it
   can't read goes to the diagnostic log with its digits hidden. While someone else's glucose shows, nothing of it is kept
   or shared.
+- **The Dexcom app's notification**, when you choose *Dexcom app* in Settings › Source: Sukrara reads the always-on notification of the
+  Dexcom G7, ONE+ or G6 app on the phone (the glucose, its arrow and why there is none) and keeps the readings like any others.
+  The diagnostic log gets how it is built, never a glucose; words Sukrara doesn't know go there with their digits hidden.
 - **Your insulin pump's data**, from any source you connect: active insulin, boluses, automatic doses, modes, alarms and
   what's left in it, kept like your treatments. It goes to the people who follow you as part of sharing (below).
 - **History you import** (Share with apps › Import history): a LibreView or CareLink file you choose is read on the
@@ -89,7 +92,7 @@ opt-in ones on your own phone or home network named above.
 
 Sukrara never asks for your location, contacts, microphone or files. The camera is used only to scan an invite QR code,
 on the phone. Bluetooth finds the sensor and nearby phones, never your location. Notification access is asked only for
-MiniMed Mobile as the source and for Omnipod 5, for the notifications above.
+MiniMed Mobile or the Dexcom app as the source and for Omnipod 5, for the notifications above.
 
 **Only in the GitHub build** (not the Google Play build): Sukrara asks GitHub for the list of Sukrara releases once a
 day (Settings › About › Updates, on by default) and when About opens, and downloads an update from GitHub when you

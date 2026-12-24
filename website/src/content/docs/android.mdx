@@ -62,6 +62,7 @@ Pages that change how your glucose looks show it at the top, with an example or 
 - To read a MiniMed 780G: a CareLink account and internet. Without internet, its glucose comes from MiniMed Mobile on
   the same phone, with notification access for Sukrara.
 - To read Dexcom Share: the account of the Dexcom app on the phone with the sensor, and internet on both.
+- To read the Dexcom app's notification: the Dexcom G6, G7 or ONE+ app on the same phone, with notification access for Sukrara.
 - To show an Omnipod 5: the Omnipod 5 app on the same phone, with notification access for Sukrara.
 - Lock screen widget and status bar text: root with LSPosed.
 
@@ -151,6 +152,15 @@ sensor it reads (Instinct, Simplera Sync, Guardian 4), from MiniMed Mobile and C
 </details>
 
 <details>
+<summary>Can it read a Dexcom G6 beside the Dexcom app?</summary>
+
+From the Dexcom app's notification, on the same phone and without internet; nobody has tested it with a real Dexcom yet. The
+notification doesn't say when its glucose was measured, so a number that doesn't change shows as late, and the no-data alert first
+comes without sound. A low goes on ringing for as long as the Dexcom app shows it. Keep the Dexcom app's own alerts on. A G7 or ONE+ is better read by Bluetooth, also beside its app.
+
+</details>
+
+<details>
 <summary>Does it work with an insulin pump?</summary>
 
 Yes: it shows the pump beside your glucose and never controls it. [Which pumps, and through what](/pumps/).
@@ -158,11 +168,10 @@ Yes: it shows the pump beside your glucose and never controls it. [Which pumps, 
 </details>
 
 <details>
-<summary>What happens when MiniMed Mobile updates?</summary>
+<summary>What happens when MiniMed Mobile or the Dexcom app updates?</summary>
 
-Sukrara checks each new MiniMed Mobile version on your phone before it shows a value from it. If it can't read one, it
-says so and shows nothing from it until an update of Sukrara can; with CareLink added, your glucose keeps coming from
-there.
+Sukrara checks each new version on your phone before it shows a value from it. If it can't read one, it says so and shows
+nothing from it until an update of Sukrara can; with CareLink added, a MiniMed's glucose keeps coming from there.
 
 </details>
 

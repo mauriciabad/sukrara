@@ -29,7 +29,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   Connect IQ simulator instead of Garmin Connect: Q27), `GARMIN_FAKE --es apps aura,app,field|none|off` (a
   made-up Garmin Connect with one connected watch that has those Sukrara apps: home's Garmin tip, setup's Garmin step,
   the store links, #199), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp,
-  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source goes to a local fake EasyView through `adb reverse`: Q34), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to `tools/dexcom-share-fake/fake.py` through `adb reverse tcp:8772 tcp:8772`: Q38), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page and download go to `tools/tandem-probe/fake.py` through `adb reverse tcp:8771 tcp:8771`: Q23), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; stored in `pump.db`, so `--ez dump true` after a restart shows the same day; every card surface draws it), `AAPS …` (AAPS's broadcast: its own extras, typed as AAPS puts them, docs/53 §3.2, to the receiver's read without the AAPS-installed check: Q34), `OMNIPOD …` (Omnipod 5-like posts from the debug build's own stand-in channel, its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off: Q34). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
+  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source goes to a local fake EasyView through `adb reverse`: Q34), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to `tools/dexcom-share-fake/fake.py` through `adb reverse tcp:8772 tcp:8772`: Q38), `DEXCOMAPP --es package app.mauri.sukrara.fake.dexcom|off [--es layout g7|g6]` (the Dexcom app source also reads `tools/dexcom-fake`'s notification: Q39), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page and download go to `tools/tandem-probe/fake.py` through `adb reverse tcp:8771 tcp:8771`: Q23), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; stored in `pump.db`, so `--ez dump true` after a restart shows the same day; every card surface draws it), `AAPS …` (AAPS's broadcast: its own extras, typed as AAPS puts them, docs/53 §3.2, to the receiver's read without the AAPS-installed check: Q34), `OMNIPOD …` (Omnipod 5-like posts from the debug build's own stand-in channel, its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off: Q34). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
   stage, sensor family or pen model is reached through the app's own flows.
   **These fake commands exist only in the emulator's debug build**: the release app never shows a glucose value, an
   alert, a treatment or a sensor state that isn't real (a release build has no DebugReceiver).
@@ -2382,8 +2382,9 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       the page asks to sign in. TalkBack / VoiceOver read the status line once as it changes.
 - [ ] Omnipod 5 on the phone (I4, Android; the debug `OMNIPOD` command, words of its own under Omnipod 5's resource
       names; a real Omnipod 5 only on a tester's US phone): Settings › Source › *Choose pump* › *Omnipod 5*: the
-      map follows *Where your glucose comes from*; *Allow notification access* opens Android's page (App info first for an
-      install from a file) and Source has its row; without the access the row is red. Its page: with the access, *Waiting for Omnipod 5's status notification*. `OMNIPOD`: "Auto
+      map follows *Where your glucose comes from*; *Allow notification access* opens Android's page; with an install from a
+      file (Q33 "Restricted settings": `packageSource=3`) it opens Omnipod 5's page over what follows, with *Try it once*,
+      *Allow restricted settings* and *Notification access* as in MiniMed's setup, never App info first, and Source has its row; without the access the row is red. Its page: with the access, *Waiting for Omnipod 5's status notification*. `OMNIPOD`: "Auto
       (stand-in) · 0.85 U active · just now" on the page, the card's shape with 0.85 u and no rate line, *Take insulin*
       hidden; `--es mode limited`: the half-shield slot, back to auto ends it; `--ez activity true`: the less-insulin
       slot; `--es mode nopod`: active insulin without a mode. `--es post alarm`: *Alarm showing · Pod blocked
@@ -2592,3 +2593,82 @@ The Mac, against the same fake:
       Back to it an hour later with `read=down`: no sound at first, *Dexcom doesn't answer*, never *Nothing new*, and *No data* 20 min
       later (also after quitting and opening Sukrara); `read=ok` → the glucose.
 - [ ] *Is it the same person?*: Return and Escape both cancel, and no button but *Cancel* is the blue one.
+
+## Q39 The Dexcom app's notification as a source
+
+FEATURES.md *The Dexcom app's notification as a source*, docs/56. On the emulator with `tools/dexcom-fake` (its README has the commands)
+and the debug `DEXCOMAPP --es package app.mauri.sukrara.fake.dexcom --es layout g7` (`g6` for the other layout, `off` at the end). Never
+a real person's phone.
+
+- [ ] Over a source in use: *Choose source* → *Dexcom app* → *Switch* → the step. The old source reads on (home, the notification) until
+      *Continue*; Back changes nothing. For a G7 the Bluetooth way is said first and leads there; for a G6 Dexcom Share is, and leads to
+      its *Switch*. The Source page has the same one.
+- [ ] Access off: *Continue* greyed with its reason; *Allow*, back: the line ticks and the check runs by itself.
+- [ ] The first number is held (*Dexcom G7 shows 120 mg/dL, age unknown*); the next other number is a reading with its arrow, a minute at most
+      after the post. mmol/L, HIGH and LOW, each arrow of both layouts.
+- [ ] The same number for 50 min (the fake's loop, in its README), 20 min *No data*: from 6 min on home's reason; at 20 min *Same number since* on
+      the card, the widgets, the lock screen and the glucose notification; at 21 a notice without sound; at 46 the alarm. A new
+      number at 30 min: the notice goes, nothing rings.
+- [ ] The same with the switch off, or with 75: it rings at 21. With a slanted arrow: at 20. With the fake stopped: 12 min after its last
+      post, never before 20.
+- [ ] Readings to 84, Sukrara's process ended (`am crash`), 52 posted: the very low rings once, *age unknown*; the card keeps 84
+      without *Eat carbs*; home says the low with *Mute*; a new 60 is a reading and an alert of its own; 90 clears it.
+- [ ] **A low that lasts**: LOW (`--es state low` in the fake's loop) for 40 min. The very low rings every 5 min all along, with *No data*
+      once at 20; from 15 min on it says *LO · below 40 mg/dL · check with a meter · Dexcom app, since …*; home *It can be very low* right under
+      the card, *Mute* and *Open the Dexcom app*; muted, home and Settings › Source say *since …* too, never *age unknown* again. Then: *Mute 30 min* on home → quiet, and at its end it rings at once; `--es state empty` → the low goes at once; the fake
+      stopped instead (its notification left up) → it goes 12 min after the last post; 52 with a flat arrow → the same; 84, `am crash`,
+      52 that stays → *age unknown* up to 15 min, then since when; the phone restarted in the middle → no ring of its own, and it goes on;
+      HIGH → its alert goes at 15 min.
+- [ ] The same LOW with the phone locked and *Like an alarm*: the alarm's page (#368) says it in words, *LO · below 40 mg/dL · check with a
+      meter · …*, without the card (the older number is nowhere), also once muted; *Close* leaves it ringing. With *Glucose on the lock
+      screen* off: *Very low* alone, there and on the notifications behind it, without its number or since when, until the unlock. The
+      silent notice of a number that repeats never opens the page.
+- [ ] One post of a word it doesn't know (`--es text Lorem`) while a number repeats at 25 min: nothing rings, the notice stays. Two in a row:
+      *changed*.
+- [ ] The clock set back 9 min while the fake falls 100 → 60: the low rings with the next post.
+- [ ] G7 and G6 there, G7 chosen, G7 uninstalled: nothing of the G6 is read; the Source page, the step and home ask for it by name; chosen, it
+      starts over. (With one fake package: the debug stand-in beside a second build of it under the G6 layout, or the unit test alone.)
+- [ ] Back to the Dexcom app after 15 min as Juggluco's, with the same 64 on: the low rings, *age unknown*.
+- [ ] Turn the glucose off in the fake while its other notification stays: *Quick Glance* by the app's own name for it. Dismiss all: *Its
+      notifications*. Take the access away in Android's page: home and the Source page say so at once. Uninstall: *No Dexcom app…*.
+- [ ] Install the fake again (an update): *Checking…*, then live. With its broken version: *changed*, *Send report* opens without a reading
+      in it, nothing is read.
+- [ ] Phone asleep (`dumpsys battery unplug`, `dumpsys deviceidle force-idle`) through a repeat: the notice and the alarm come in time.
+- [ ] Phone restarted while the notice is up: nothing rings; the first number is held.
+- [ ] To someone else's glucose and back, and to Juggluco and back: nothing rings by itself; *No data* does once its time is over;
+      *Also saved on this phone* offers the access while nothing reads.
+- [ ] Juggluco in use, the fake showing 52 while the step is open, then *Continue*: the very low rings once, stays up and repeats after 5 min.
+- [ ] A follower (Q22) through all of it: *Same number since*, its silent notice, the low of unknown age in *Their settings* and *This
+      phone's*, the reason under *Their source*. The phone in flight mode: 12 min later it's the phone's silence.
+- [ ] The same follower through a LOW of 40 min: rings every 5 min in both *Settings from*, with *Tell followers after* at 20 min *no response*
+      then; its own low at 80 and a held 75: it rings there, never on the phone; the phone's alerts off: *This phone's* rings all the
+      same. *Mute* on the held low lasts.
+- [ ] Settings › Alerts › No data: the switch on, off, greyed (another source); with *No data* off, or at 45 min, it stays usable and says that
+      only *Sensor ended* waits. Search finds it.
+- [ ] **Past the end** (Settings › Sensor: *Started* 10 days and 10 min ago): the fake keeps posting 112. No screen says *Sensor ended* (home,
+      the glucose notification, the widget, the lock screen, a watch) and nothing rings before 46 min after the last reading; then all of
+      them say it. `--es state empty` at 20 min instead: it rings at once, and 112 posted again takes it off no screen until a new number
+      comes. The app's process ended at 40 min (`am crash`): still at 46. The switch off: at 16. A follower's phone: at 46; its app ended at 40
+      and opened again at once: 15 min after that.
+- [ ] Omnipod 5 and Tandem list the *Dexcom app*, with its map. Tidepool: *Glucose from Dexcom*. Settings › Sensor: *Started* and *Lasts*.
+- [ ] Spanish, dark, 200 % text, TalkBack on the step and the Source page (each change of the status read once).
+
+A Mac that follows that emulator (Q22; also Q6 Panel, Q7 Widgets, Q8 Alerts):
+
+- [ ] The fake keeps posting 112: after 21 min a notice without sound; the panel says why; the card *Same number since*; the menu bar's tooltip
+      and VoiceOver the same. After 46 min the alarm.
+- [ ] The phone in flight mode while the number repeats: 12 min after its last word the card says *No reading since* and the alarm rings, blaming
+      the phone.
+- [ ] The fake's number changes at 30 min: the notice goes, nothing rings, whatever the phone's *Upload interval*. Dismiss a notice, then let
+      another number repeat: the next notice comes.
+- [ ] The widget through the same: *Same number since*, and back by itself with Sukrara quit.
+- [ ] Android's reader restarted with a 52 up (last reading 84): the low rings on the Mac in *Their settings* and in *This Mac's own*; the card
+      shows 84 without *Eat carbs*; the panel says the 52; *Mute* there; a new 88 takes both away.
+- [ ] LOW in the fake for 40 min: the Mac rings every 5 min in both *Settings from*; from 15 min on the notification and the panel say since
+      when; the lid closed for 10 min in the middle: the low rings at the wake.
+- [ ] Quit and open the Mac app while the notice is up, and after 25 min of the same number to Juggluco and back: shown without sound, nothing
+      rings. Close the lid for 5 min, then for 20: what is over rings 2 min after the wake.
+- [ ] No data › Details…: the switch on, off, greyed (another source); usable with *No data* off; VoiceOver reads the reason; Spanish.
+- [ ] The phone past its typed end with 112 repeating: *Sensor ended* on the Mac 46 min after the last reading, never before, on the panel, the
+      menu bar and the widget; with LOW instead the widget never says it either. The Mac asleep from 25 to 45: nothing at the wake, and
+      *Sensor ended* 15 min after it.
