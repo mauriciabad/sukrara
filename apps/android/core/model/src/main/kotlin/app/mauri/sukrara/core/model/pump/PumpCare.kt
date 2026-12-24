@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
+import app.mauri.sukrara.core.platform.LocalDateTime
+import app.mauri.sukrara.core.platform.ZoneId
+import app.mauri.sukrara.core.platform.instantOfEpochSecond
+import app.mauri.sukrara.core.platform.roundHalfUp
 import kotlin.math.abs
 
 /** Set days (contracts/pump/README.md "Set days"; cases/days.json; the Mac's PumpDays the same). */
@@ -16,7 +17,7 @@ object PumpDays {
         dayStartMin: Int,
         zone: ZoneId,
     ): Long {
-        val local = LocalDateTime.ofInstant(Instant.ofEpochSecond(t), zone)
+        val local = instantOfEpochSecond(t).atZone(zone)
         val day = local.toLocalDate().toEpochDay()
         return if (local.hour * 60 + local.minute < dayStartMin) day - 1 else day
     }
@@ -82,7 +83,7 @@ object PumpTimeLeft {
         ownEnd: Long?,
         now: Long,
     ): Long? {
-        val supply = if (units != null && dailyUnits != null && dailyUnits > 0) Math.round(units * 86_400.0 / dailyUnits) else null
+        val supply = if (units != null && dailyUnits != null && dailyUnits > 0) (units * 86_400.0 / dailyUnits).roundHalfUp() else null
         val own = ownEnd?.let { it - now }
         val left = listOfNotNull(supply, own).minOrNull() ?: return null
         return maxOf(0L, left)
@@ -107,6 +108,6 @@ object PumpTimeLeft {
             } else {
                 typicalH?.let { it * 3600.0 * last.second / 100.0 } ?: return null
             }
-        return maxOf(0L, Math.round(left) - (now - last.first))
+        return maxOf(0L, left.roundHalfUp() - (now - last.first))
     }
 }

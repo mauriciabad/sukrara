@@ -9,12 +9,15 @@ import app.mauri.sukrara.core.model.ReadingRank
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
-import java.time.Duration
-import java.time.Instant
-import java.util.IdentityHashMap
-import java.util.TreeMap
-import java.util.TreeSet
-import java.util.UUID
+import app.mauri.sukrara.core.platform.Duration
+import app.mauri.sukrara.core.platform.INSTANT_MIN
+import app.mauri.sukrara.core.platform.Instant
+import app.mauri.sukrara.core.platform.TreeMap
+import app.mauri.sukrara.core.platform.durationOfSeconds
+import app.mauri.sukrara.core.platform.epochSecond
+import app.mauri.sukrara.core.platform.identityMap
+import app.mauri.sukrara.core.platform.instantOfEpochSecond
+import app.mauri.sukrara.core.platform.nameUuid
 import kotlin.math.abs
 
 /**
@@ -141,10 +144,10 @@ object HistoryImport {
     const val SAME_PUMP_ENTRY_S = 300L
 
     /** A copy of a dose on another clock is looked for this far from it: any time zone, and a date line. */
-    val COPY_REACH: Duration = Duration.ofHours(26)
+    val COPY_REACH: Duration = durationOfSeconds(26 * 3600)
 
     /** A report's first and last minutes may cut a bolus in two: nothing is corrected there. */
-    val REPORT_EDGE: Duration = Duration.ofMinutes(30)
+    val REPORT_EDGE: Duration = durationOfSeconds(30 * 60)
 
     /** How far around a batch's entries the stored ones are compared (s). */
     fun reach(batch: List<ImportEntry>): Long = if (batch.any { it.fromPump }) COPY_REACH.seconds else SAME_TREATMENT_S
@@ -160,13 +163,13 @@ object HistoryImport {
      * it keeps those days whole and never asks for older ones by itself). A file, Tidepool and the person's Nightscout
      * read-back bring back everything there is (#302).
      */
-    val RECENT: Duration = Duration.ofDays(90)
+    val RECENT: Duration = durationOfSeconds(90 * 86_400)
 
     /**
      * Imported readings are at least this old: alerts ignore readings older than 15 minutes (contracts/alerts SPEC), so
      * an import never rings, and the card never shows an imported value as the current one.
      */
-    val NEWEST_AGE: Duration = Duration.ofMinutes(15)
+    val NEWEST_AGE: Duration = durationOfSeconds(15 * 60)
 
     /**
      * What to do with the readings of [incoming] next to [stored] (every stored reading around their times, any source):
@@ -185,7 +188,7 @@ object HistoryImport {
         val remove = if (report) wrong(stored, batch) else emptyList()
         val gone = remove.toSet()
         val kept = stored.filter { it !in gone }
-        val times = TreeSet(kept.map { it.t.toEpochMilli() })
+        val times = TreeMap<Long, Unit>().apply { kept.forEach { put(it.t.toEpochMilli(), Unit) } }
         val taken = TreeMap<Long, ArrayList<Reading>>()
         kept.forEach { taken.getOrPut(it.t.toEpochMilli()) { ArrayList(1) } += it }
         val out = ArrayList<Reading>()
@@ -193,8 +196,8 @@ object HistoryImport {
             val t = r.t.toEpochMilli()
             val around = taken.subMap(t - ReadingRank.SLOT.toMillis(), true, t + ReadingRank.SLOT.toMillis(), true).values
             if (around.any { at -> at.any { abs(it.t.toEpochMilli() - t) <= SAME_READING.toMillis() || ReadingRank.same(it, r) } }) continue
-            val before = times.floor(t)
-            val after = times.ceiling(t)
+            val before = times.floorKey(t)
+            val after = times.ceilingKey(t)
             if (before != null && after != null && after - before <= ReadingRank.GAP.toMillis()) continue
             taken.getOrPut(t) { ArrayList(1) } += r
             out += r
@@ -239,7 +242,7 @@ object HistoryImport {
         stored: List<TreatmentRecord>,
         incoming: List<ImportEntry>,
         report: PumpReport? = null,
-        now: Instant = Instant.EPOCH,
+        now: Instant = instantOfEpochSecond(0),
     ): EntryImport {
         val byId = stored.associateBy { it.treatment.id }
         val batch = incoming.sortedWith(ORDER).distinctBy { it.treatment.id }
@@ -338,7 +341,7 @@ object HistoryImport {
         stored: List<TreatmentRecord>,
         incoming: List<ImportEntry>,
     ): Map<ImportEntry, TreatmentRecord> {
-        val out = IdentityHashMap<ImportEntry, TreatmentRecord>()
+        val out = identityMap<ImportEntry, TreatmentRecord>()
         val mine = incoming.groupBy { it.treatment.kind }
         for ((kind, theirs) in stored.groupBy { it.treatment.kind }) {
             val es = mine[kind]?.sortedWith(ORDER) ?: continue
@@ -348,9 +351,9 @@ object HistoryImport {
             var r0 = 0
             while (from < es.size) {
                 var to = from + 1
-                var end = maxOf(es[from].treatment.at, es[from].until ?: Instant.MIN)
+                var end = maxOf(es[from].treatment.at, es[from].until ?: INSTANT_MIN)
                 while (to < es.size && es[to].treatment.at <= end.plusSeconds(2 * SAME_PUMP_ENTRY_S)) {
-                    end = maxOf(end, es[to].treatment.at, es[to].until ?: Instant.MIN)
+                    end = maxOf(end, es[to].treatment.at, es[to].until ?: INSTANT_MIN)
                     to++
                 }
                 val first = es[from].treatment.at.minusSeconds(SAME_PUMP_ENTRY_S)
@@ -472,7 +475,7 @@ object HistoryImport {
     fun treatmentId(
         source: ImportSource,
         key: String,
-    ): String = UUID.nameUUIDFromBytes("sukrara-import|${source.id}|$key".toByteArray()).toString()
+    ): String = nameUuid("sukrara-import|${source.id}|$key".encodeToByteArray())
 }
 
 /**

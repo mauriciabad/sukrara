@@ -4,7 +4,7 @@
 package app.mauri.sukrara.core.model.minimed
 
 import app.mauri.sukrara.core.model.GlucoseUnit
-import java.time.Instant
+import app.mauri.sukrara.core.platform.Instant
 import kotlin.math.floor
 
 /**
@@ -130,7 +130,7 @@ data class MiniMedVocabulary(
                 .replace("...", ".")
                 .replace(SPACES, " ")
                 .trim()
-                .lowercase(java.util.Locale.ROOT)
+                .lowercase()
     }
 }
 

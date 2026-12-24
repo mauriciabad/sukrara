@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.minimed
 
+import app.mauri.sukrara.core.platform.formatRoot
 import kotlin.math.roundToInt
 
 /**
@@ -20,7 +21,7 @@ data class MiniMedPicture(
     val colours: List<Pair<Int, Int>>,
 ) {
     val line: String
-        get() = "${width}x$height $sign" + colours.joinToString("") { (c, p) -> " #%06x %d%%".format(java.util.Locale.ROOT, c, p) }
+        get() = "${width}x$height $sign" + colours.joinToString("") { (c, p) -> " #%06x %d%%".formatRoot(c, p) }
 
     companion object {
         /** The views whose picture says something of the pump's state. */
@@ -81,7 +82,7 @@ data class MiniMedPicture(
                         val rgb = ((n[1] / n[0]).toInt() shl 16) or ((n[2] / n[0]).toInt() shl 8) or (n[3] / n[0]).toInt()
                         rgb to (n[0] * 100.0 / opaque).roundToInt()
                     }.filter { it.second >= MIN_PERCENT }
-            return MiniMedPicture(width, height, "%016x".format(java.util.Locale.ROOT, hash.toLong()).take(8), colours)
+            return MiniMedPicture(width, height, "%016x".formatRoot(hash.toLong()).take(8), colours)
         }
     }
 }

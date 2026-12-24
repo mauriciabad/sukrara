@@ -63,7 +63,7 @@ class MiniMedSlots(
      * Null = not known (learnt from the posts).
      */
     fun careLinkPhase(phase: Int?) {
-        s = s.copy(careLinkPhase = phase?.let { Math.floorMod(it, SLOT_S) })
+        s = s.copy(careLinkPhase = phase?.let { it.mod(SLOT_S) })
     }
 
     /**
@@ -106,7 +106,7 @@ class MiniMedSlots(
         val lastMgdl = s.lastMgdl
         val changed = lastMgdl == null || value != lastMgdl
         if (changed && lastMgdl != null && s.careLinkPhase == null) {
-            val off = Math.floorMod(p.t - DELAY_S, SLOT_S.toLong()).toInt()
+            val off = (p.t - DELAY_S).mod(SLOT_S.toLong()).toInt()
             var offsets = s.offsets
             val known = s.phase
             if (known != null && kotlin.math.abs(circ(off - known)) > RESET_OFF_S) offsets = emptyList()
@@ -114,10 +114,10 @@ class MiniMedSlots(
             s = s.copy(offsets = offsets, phase = if (offsets.size >= LEARN_MIN) phaseOf(offsets) else null)
         }
         // the learnt (or CareLink's) grid, else the one the last reading gives: a steady value is a reading from the first
-        val grid = phase ?: s.lastT?.let { Math.floorMod(it, SLOT_S.toLong()).toInt() }
+        val grid = phase ?: s.lastT?.let { it.mod(SLOT_S.toLong()).toInt() }
         val g =
             grid?.let {
-                val k = -Math.floorDiv(-(p.t - WINDOW_HI - it), SLOT_S.toLong())
+                val k = -(-(p.t - WINDOW_HI - it)).floorDiv(SLOT_S.toLong())
                 val cand = it + k * SLOT_S
                 cand.takeIf { c -> p.t - c in WINDOW_LO..WINDOW_HI }
             }
@@ -150,14 +150,14 @@ class MiniMedSlots(
 
         /** [d] folded into (−slot/2, slot/2]. */
         private fun circ(d: Int): Int {
-            val m = Math.floorMod(d, SLOT_S)
+            val m = d.mod(SLOT_S)
             return if (m > SLOT_S / 2) m - SLOT_S else m
         }
 
         private fun phaseOf(offsets: List<Int>): Int {
             val ref = offsets.first()
             val ds = offsets.map { circ(it - ref) }.sorted()
-            return Math.floorMod(ref + ds[(ds.size - 1) / 2], SLOT_S)
+            return (ref + ds[(ds.size - 1) / 2]).mod(SLOT_S)
         }
     }
 }

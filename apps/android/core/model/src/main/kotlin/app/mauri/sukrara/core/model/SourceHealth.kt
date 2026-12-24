@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.time.Duration
+import app.mauri.sukrara.core.platform.Duration
+import app.mauri.sukrara.core.platform.durationOfSeconds
 
 /** How the last call to an online source ended (contracts/sources/health.json `outcome`). */
 enum class CallOutcome {
@@ -110,8 +111,8 @@ enum class OnlineHealth {
             }
 
     companion object {
-        val LATE_AFTER: Duration = Duration.ofSeconds(420)
-        val SILENT_AFTER: Duration = Duration.ofSeconds(900)
+        val LATE_AFTER: Duration = durationOfSeconds(420)
+        val SILENT_AFTER: Duration = durationOfSeconds(900)
 
         /**
          * The state for the last call's [outcome] (null = nothing asked yet), whether the phone is [online], and the

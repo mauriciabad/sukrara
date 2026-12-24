@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.time.Duration
-import java.time.Instant
+import app.mauri.sukrara.core.platform.Instant
+import app.mauri.sukrara.core.platform.durationBetween
+import app.mauri.sukrara.core.platform.seconds
 
 /**
  * What the followed person's phone last said about its source (PROTOCOL-v2 "Source status", contracts/sources/
@@ -94,7 +95,7 @@ data class WearerSource(
         ): Boolean {
             if (heardAt == null) return false
             val e = (every ?: 300L).coerceIn(60L, 3600L)
-            return Duration.between(heardAt, now).seconds <= 2 * e + GRACE
+            return durationBetween(heardAt, now).seconds <= 2 * e + GRACE
         }
     }
 }

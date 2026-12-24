@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.wake
 
+import app.mauri.sukrara.core.platform.Lock
+import app.mauri.sukrara.core.platform.locked
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -51,7 +53,7 @@ class Wakes(
         fun plan(
             dueMs: Long,
             latestMs: Long? = dueMs,
-        ) = synchronized(this@Wakes) {
+        ) = locked(lock) {
             plans.value += 1
             val now = elapsed()
             dueAt = now + dueMs.coerceAtLeast(0)
@@ -63,7 +65,7 @@ class Wakes(
 
         /** Its round goes on, guarded until the next [plan] or [cancel]. */
         fun started() =
-            synchronized(this@Wakes) {
+            locked(lock) {
                 dueAt = NEVER
                 latestAt = NEVER
                 guardAt = elapsed() + GUARD_MS
@@ -73,7 +75,7 @@ class Wakes(
 
         /** Nothing wakes the phone for it any more. */
         fun cancel() =
-            synchronized(this@Wakes) {
+            locked(lock) {
                 plans.value += 1
                 dueAt = NEVER
                 latestAt = NEVER
@@ -84,6 +86,8 @@ class Wakes(
 
         internal fun wakeAt() = minOf(latestAt, guardAt)
     }
+
+    private val lock = Lock()
 
     /** The ones with something to wait for. */
     private val slots = LinkedHashSet<Slot>()
@@ -113,7 +117,7 @@ class Wakes(
     suspend fun rang(): Boolean {
         val now = elapsed()
         val (due, running) =
-            synchronized(this) {
+            locked(lock) {
                 val running = slots.filter { it.guardAt != NEVER && it.guardAt > now }.map { Triple(it, it.plans.value, it.guardAt - now) }
                 val due = slots.filter { minOf(it.dueAt, it.guardAt) <= now }.map { it to it.plans.value }
                 due.forEach { (it, _) ->
@@ -140,7 +144,7 @@ class Wakes(
     ) {
         withTimeoutOrNull(guardMs) { s.plans.first { it > plansBefore } }
         // the count goes up before the alarm is set, both under the lock
-        synchronized(this) { armed }
+        locked(lock) { armed }
     }
 
     /** One that fails never costs the others their turn; one cut short keeps its guard. */
@@ -157,7 +161,7 @@ class Wakes(
         } catch (e: Exception) {
             Unit
         }
-        synchronized(this) {
+        locked(lock) {
             // a loop's next alarm is set once this has the lock. Any other: nothing planned since, the ring was all there was to
             // do. A loop's guard is never taken here: without it a round the sleep cut short would have no alarm left
             if (!s.loop && s.guardAt == guard) s.cancel()

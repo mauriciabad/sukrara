@@ -57,12 +57,12 @@ object Wire {
     val DEFAULT_RELAYS = listOf("wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom", "wss://relay.snort.social")
 
     /** `H(x) = hex(sha256(x))[:32]` */
-    fun h(x: String): String = Hex.encode(Hex.sha256(x.toByteArray())).substring(0, 32)
+    fun h(x: String): String = Hex.encode(Hex.sha256(x.encodeToByteArray())).substring(0, 32)
 
     /** `gk_n = hex(sha256(G_n.pub bytes))[:8]` — names an epoch in tags. */
     fun gk(readKey: PublicKeyHex): String = Hex.encode(Hex.sha256(readKey.bytes())).substring(0, 8)
 
-    fun hourOf(t: Long): Long = t - Math.floorMod(t, HOUR)
+    fun hourOf(t: Long): Long = t - t.mod(HOUR)
 
     fun chunkD(sid: String, hour: Long) = h("cgm2:h:$sid:$hour")
 

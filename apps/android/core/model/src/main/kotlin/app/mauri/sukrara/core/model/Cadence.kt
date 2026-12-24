@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import app.mauri.sukrara.core.platform.epochSecond
+
 /**
  * How often a source's readings come, seen in the readings themselves (contracts/graph/freshness `stale`, #216): a
  * Libre 3 every minute, a Dexcom or a MiniMed pump every 5 min, while Nightscout, Juggluco and a Sukrara stream carry

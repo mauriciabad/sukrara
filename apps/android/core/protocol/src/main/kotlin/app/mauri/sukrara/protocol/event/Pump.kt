@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.protocol.event
 
+import app.mauri.sukrara.core.platform.roundHalfUp
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.Payload.bool
 import app.mauri.sukrara.protocol.event.Payload.long
@@ -492,7 +493,7 @@ object PumpCodec {
     ) = buildJsonArray { xs.forEach { add(f(it)) } }
 
     /** Amounts on the wire: 4 decimals (no float noise like 0.15000000000000002), JSON null when unknown. */
-    private fun num(x: Double?): JsonElement = if (x == null) JsonNull else JsonPrimitive(Math.round(x * 10_000) / 10_000.0)
+    private fun num(x: Double?): JsonElement = if (x == null) JsonNull else JsonPrimitive((x * 10_000).roundHalfUp() / 10_000.0)
 
     /** A dose's `b`: 1 / 0, or a JSON bool. */
     private fun flag(e: JsonElement): Boolean {

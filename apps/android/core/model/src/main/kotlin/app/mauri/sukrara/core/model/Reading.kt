@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.time.Instant
+import app.mauri.sukrara.core.platform.Instant
 
 /**
  * One glucose value. [mgdl] is always mg/dL (the unit setting only changes how it is shown). [sensorRate] is the

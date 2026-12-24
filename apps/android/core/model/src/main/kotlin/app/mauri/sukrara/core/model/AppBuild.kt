@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.time.LocalDate
+import app.mauri.sukrara.core.platform.LocalDate
+import app.mauri.sukrara.core.platform.localDateOrNull
 
 /**
  * What the running build is (docs/DEVELOPMENT.md › Development and release builds): a published [Release], or a
@@ -50,7 +51,7 @@ sealed interface AppBuild {
             return Development(
                 commits = part(1)?.toIntOrNull(),
                 commit = part(2)?.takeIf { c -> c.all { it.isLetterOrDigit() } },
-                date = part(3)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                date = part(3)?.let { localDateOrNull(it) },
             )
         }
     }

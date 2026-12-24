@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.protocol.event
 
+import app.mauri.sukrara.core.platform.roundHalfUp
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.event.Payload.long
 import app.mauri.sukrara.protocol.event.Payload.longOrNull
@@ -98,7 +99,7 @@ object ReadingsCodec {
                             buildJsonArray {
                                 add(JsonPrimitive(it.t - hour))
                                 add(JsonPrimitive(it.sgv))
-                                add(it.rate?.let { r -> JsonPrimitive(Math.round(r * 100)) } ?: JsonNull)
+                                add(it.rate?.let { r -> JsonPrimitive((r * 100).roundHalfUp()) } ?: JsonNull)
                             },
                         )
                     }
@@ -112,7 +113,7 @@ object ReadingsCodec {
         val o = Payload.parse(json)
         o.requireV(Wire.V)
         val hour = o.long("h")
-        if (Math.floorMod(hour, Wire.HOUR) != 0L) throw InvalidPayload("h is not an hour start")
+        if (hour.mod(Wire.HOUR) != 0L) throw InvalidPayload("h is not an hour start")
         val rows = o["r"] as? JsonArray ?: throw InvalidPayload("r must be an array")
         val dev = o.string("dev").orEmpty()
         val readings =

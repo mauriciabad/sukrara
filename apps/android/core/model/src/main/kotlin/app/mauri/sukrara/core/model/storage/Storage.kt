@@ -6,8 +6,9 @@ package app.mauri.sukrara.core.model.storage
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.platform.Instant
+import app.mauri.sukrara.core.platform.epochSecond
 import kotlinx.coroutines.flow.Flow
-import java.time.Instant
 
 /*
  * Storage ports. They live in this JVM module so pure engines and the in-memory fakes (`:core:testing`) can use
@@ -110,7 +111,7 @@ const val GLUCOSE_SLOT_S = 300L
 
 /** The glucose time [times] cover, in minutes: the [GLUCOSE_SLOT_S] stretches that hold one, × 5 min. */
 fun glucoseMinutes(times: Sequence<Instant>): Long =
-    times.map { Math.floorDiv(it.epochSecond, GLUCOSE_SLOT_S) }.distinct().count() * GLUCOSE_SLOT_S / 60
+    times.map { it.epochSecond.floorDiv(GLUCOSE_SLOT_S) }.distinct().count() * GLUCOSE_SLOT_S / 60
 
 /**
  * Glucose history (Room): the current person's readings (a person change deletes them all, [deleteAll]). Upserting

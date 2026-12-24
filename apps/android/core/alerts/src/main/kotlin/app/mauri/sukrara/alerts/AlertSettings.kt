@@ -3,10 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.alerts
 
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZonedDateTime
+import app.mauri.sukrara.core.platform.ZoneId
+import app.mauri.sukrara.core.platform.ZonedDateTime
+import app.mauri.sukrara.core.platform.instantOfEpochSecond
+import app.mauri.sukrara.core.platform.localTimeOf
+import app.mauri.sukrara.core.platform.minuteOfDay
 
 /**
  * One kind's rule. [threshold]: mg/dL for levels, mg/dL/min (positive) for rates, minutes for no data.
@@ -76,15 +77,14 @@ data class NightProfile(
     /** The night rules are in force at [epoch] (local time in [zone]). */
     fun active(epoch: Long, zone: ZoneId): Boolean {
         if (!on || fromMin == toMin) return false
-        val t = Instant.ofEpochSecond(epoch).atZone(zone).toLocalTime()
-        val m = t.hour * 60 + t.minute
+        val m = instantOfEpochSecond(epoch).atZone(zone).toLocalTime().minuteOfDay
         return if (fromMin < toMin) m in fromMin until toMin else m >= fromMin || m < toMin
     }
 
     /** The next moment after [epoch] the rules switch (night starts or ends), or null when off. */
     fun nextSwitch(epoch: Long, zone: ZoneId): Long? {
         if (!on || fromMin == toMin) return null
-        val now = Instant.ofEpochSecond(epoch).atZone(zone)
+        val now = instantOfEpochSecond(epoch).atZone(zone)
         return listOf(fromMin, toMin)
             .flatMap { m -> (0L..1L).map { d -> at(now, d, m) } }
             .filter { it > epoch }
@@ -92,7 +92,7 @@ data class NightProfile(
     }
 
     private fun at(now: ZonedDateTime, days: Long, minute: Int): Long =
-        ZonedDateTime.of(now.toLocalDate().plusDays(days), LocalTime.of(minute / 60, minute % 60), now.zone).toEpochSecond()
+        now.toLocalDate().plusDays(days).atTime(localTimeOf(minute)).atZone(now.getZone()).toEpochSecond()
 
     companion object {
         /** 22:00–07:00 (LoopFollow's night starts at 22:00; Nightscout's day starts at 7). */

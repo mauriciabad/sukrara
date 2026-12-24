@@ -7,6 +7,7 @@ import app.mauri.sukrara.protocol.Hex
 import app.mauri.sukrara.protocol.event.Payload.longOrNull
 import app.mauri.sukrara.protocol.event.Payload.obj
 import app.mauri.sukrara.protocol.event.Payload.string
+import kotlin.random.Random
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -52,18 +53,18 @@ class Avatar private constructor(val json: JsonObject) {
         fun parse(text: String?): Avatar? = text?.let { runCatching { of(Json.parseToJsonElement(it)) }.getOrNull() }
 
         /** A new person's default: a random v1 picture, any shape but `letter`. */
-        fun random(random: java.util.Random): Avatar =
+        fun random(random: Random): Avatar =
             v1(random.nextInt(PALETTES), SHAPES[random.nextInt(SHAPES.size - 1)], random.nextInt(24) * 15, random.nextInt().toLong())
 
         /** The name's first character (code point), uppercased; "?" for a blank name. */
         fun initial(name: String): String =
-            name.trim().takeIf { it.isNotEmpty() }?.let { String(Character.toChars(it.codePointAt(0))).uppercase() } ?: "?"
+            name.trim().takeIf { it.isNotEmpty() }?.let { it.take(if (it.length > 1 && it[0].isHighSurrogate() && it[1].isLowSurrogate()) 2 else 1).uppercase() } ?: "?"
 
         /** From the wire: any object with a positive integer `v` and ≤ 512 bytes of JSON; else null. */
         fun of(e: JsonElement?): Avatar? {
             val o = e as? JsonObject ?: return null
             val v = runCatching { o.longOrNull("v") }.getOrNull() ?: return null
-            if (v <= 0 || o.toString().toByteArray().size > MAX_JSON) return null
+            if (v <= 0 || o.toString().encodeToByteArray().size > MAX_JSON) return null
             return Avatar(o)
         }
 
@@ -72,16 +73,16 @@ class Avatar private constructor(val json: JsonObject) {
             Avatar(
                 buildJsonObject {
                     put("v", 1)
-                    put("c", Math.floorMod(colors, PALETTES))
+                    put("c", colors.mod(PALETTES))
                     put("s", shape.takeIf { it in SHAPES } ?: "cube")
-                    put("a", Math.floorMod(angle, 360) / 15 * 15)
+                    put("a", angle.mod(360) / 15 * 15)
                     put("n", seed and 0x7fffffffL)
                 },
             )
 
         /** v1 `dots`: five circles from `sha256("sukrara/avatar/v1/dots:" + n)` (contracts/protocol/identity/avatar-v1.json). */
         fun v1Dots(seed: Long): List<Dot> {
-            val h = Hex.sha256("sukrara/avatar/v1/dots:$seed".toByteArray())
+            val h = Hex.sha256("sukrara/avatar/v1/dots:$seed".encodeToByteArray())
 
             fun u(i: Int) = (h[i].toInt() and 0xff) / 255.0
             return (0 until 5).map { k ->

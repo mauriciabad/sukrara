@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.time.Instant
+import app.mauri.sukrara.core.platform.epochSecond
+import app.mauri.sukrara.core.platform.instantOfEpochSecond
 
 /** What a sensor is doing (#343, contracts/sensor/life.json `phases`): [PAST_END] = past its end, its readings still come. */
 enum class SensorPhase { WARMING, ACTIVE, PAST_END, ENDED }
@@ -86,8 +87,8 @@ fun SensorState.at(
     val start = end - SensorTiming.DEFAULT_WEAR_MIN * 60L
     val unheard = unheardSince(latestS, nowS, sourceStartS)
     return when (SensorTiming.phase(start, start, end, latestS, nowS, sourceStartS = unheard)) {
-        SensorPhase.WARMING, SensorPhase.ACTIVE -> SensorState.Active(Instant.ofEpochSecond(end), id)
-        SensorPhase.PAST_END -> SensorState.PastEnd(Instant.ofEpochSecond(end), id, unheard?.let(Instant::ofEpochSecond))
+        SensorPhase.WARMING, SensorPhase.ACTIVE -> SensorState.Active(instantOfEpochSecond(end), id)
+        SensorPhase.PAST_END -> SensorState.PastEnd(instantOfEpochSecond(end), id, unheard?.let(::instantOfEpochSecond))
         SensorPhase.ENDED -> SensorState.Ended
     }
 }

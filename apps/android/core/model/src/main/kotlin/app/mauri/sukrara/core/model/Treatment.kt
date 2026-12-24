@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.time.Instant
+import app.mauri.sukrara.core.platform.Instant
 
 /**
  * One insulin / carbs / note / *Set changed* entry as the app works with it. The wire and storage encodings (field names, `v`) are

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
-import java.time.ZoneId
+import app.mauri.sukrara.core.platform.ZoneId
 
 /**
  * Her usual and the average daily dose (contracts/pump/README.md "Her usual, the daily dose"; cases/usual.json; the

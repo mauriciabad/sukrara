@@ -180,7 +180,7 @@ object Omnipod5Read {
             .trim()
 
     /** THE normalisation: [squash], lower case. */
-    fun norm(s: CharSequence): String = squash(s).lowercase(java.util.Locale.ROOT)
+    fun norm(s: CharSequence): String = squash(s).lowercase()
 
     /**
      * Every language's texts by name (each map: name → text) → the reader's words. A title or mode word two meanings

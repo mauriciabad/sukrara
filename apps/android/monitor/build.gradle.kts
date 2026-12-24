@@ -36,7 +36,6 @@ dependencies {
     compileOnly(libs.libxposed.api)
     implementation(libs.libxposed.service)
     testImplementation(project(":core:testing"))
-    testImplementation(testFixtures(project(":core:alerts")))
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
 }

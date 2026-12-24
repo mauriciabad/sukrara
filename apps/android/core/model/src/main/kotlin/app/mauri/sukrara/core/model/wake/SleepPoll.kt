@@ -4,7 +4,8 @@
 package app.mauri.sukrara.core.model.wake
 
 import app.mauri.sukrara.core.model.Reading
-import java.time.Duration
+import app.mauri.sukrara.core.platform.durationBetween
+import app.mauri.sukrara.core.platform.seconds
 
 /**
  * How long a sleeping phone may leave an internet source's next call ([Wakes]), in seconds from now; awake, the source's own
@@ -71,10 +72,10 @@ object SleepPoll {
         limit ?: return false
         val before =
             readings
-                .filter { Duration.between(it.t, newest.t).seconds in FALL_FROM_S..FALL_OVER_S }
+                .filter { durationBetween(it.t, newest.t).seconds in FALL_FROM_S..FALL_OVER_S }
                 .maxByOrNull { it.t }
         val fall =
-            before?.let { (it.mgdl - newest.mgdl) * 60.0 / Duration.between(it.t, newest.t).seconds }?.coerceAtLeast(0.0) ?: 0.0
+            before?.let { (it.mgdl - newest.mgdl) * 60.0 / durationBetween(it.t, newest.t).seconds }?.coerceAtLeast(0.0) ?: 0.0
         return newest.mgdl - fall * FALL_MIN <= limit + NEAR_MGDL
     }
 }

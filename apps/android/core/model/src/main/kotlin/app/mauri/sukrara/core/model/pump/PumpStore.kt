@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
-import java.security.MessageDigest
+import app.mauri.sukrara.core.platform.sha256
+import app.mauri.sukrara.core.platform.toHex
 
 /**
  * THE pump stores (contracts/pump/README.md "The stores", cases/store.json; the Mac's PumpFileStore the same): per
@@ -83,9 +84,5 @@ object PumpRecord {
         source: String,
         record: String,
     ): String =
-        MessageDigest
-            .getInstance("SHA-256")
-            .digest("$source:$record".toByteArray())
-            .take(16)
-            .joinToString("") { "%02x".format(it) }
+        sha256("$source:$record".encodeToByteArray()).copyOf(16).toHex()
 }

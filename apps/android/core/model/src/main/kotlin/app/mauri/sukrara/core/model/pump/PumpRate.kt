@@ -23,7 +23,7 @@ object PumpRate {
     const val DOSES_S = 86_400L
 
     /** The start of [t]'s 5-minute slot. */
-    fun slotOf(t: Long): Long = Math.floorDiv(t, SLOT_S) * SLOT_S
+    fun slotOf(t: Long): Long = t.floorDiv(SLOT_S) * SLOT_S
 
     /** Doses grouped into their 5-minute slots, oldest first. */
     fun slots(doses: List<AutoDose>): List<AutoSlot> =

@@ -36,6 +36,10 @@ gradlePlugin {
             id = "sukrara.jvm.library"
             implementationClass = "JvmLibraryConventionPlugin"
         }
+        register("sharedLibrary") {
+            id = "sukrara.shared.library"
+            implementationClass = "SharedLibraryConventionPlugin"
+        }
         register("room") {
             id = "sukrara.room"
             implementationClass = "RoomConventionPlugin"

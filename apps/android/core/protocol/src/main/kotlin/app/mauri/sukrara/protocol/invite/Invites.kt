@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.protocol.invite
 
+import app.mauri.sukrara.core.platform.mod
 import app.mauri.sukrara.protocol.Derive
 import app.mauri.sukrara.protocol.Hex
 import app.mauri.sukrara.protocol.KeyPair
@@ -14,8 +15,7 @@ import app.mauri.sukrara.protocol.event.OtherVersion
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.event.Rumor
 import app.mauri.sukrara.protocol.event.RumorCodec
-import java.math.BigInteger
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 /**
  * A v3 short invite link (PROTOCOL-identity §Short invites): the identity's 8-byte [fingerprint] (hex) and the 16-byte
@@ -55,11 +55,11 @@ class InviteLink private constructor(val fingerprint: String, private val secret
                     else -> return null
                 }
             if (!CODE.matches(code)) return null
-            val raw = Base64.getUrlDecoder().decode(code)
+            val raw = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).decode(code)
             return InviteLink(Hex.encode(raw.copyOf(FINGERPRINT_LEN)), raw.copyOfRange(FINGERPRINT_LEN, FINGERPRINT_LEN + SECRET_LEN))
         }
 
-        private fun b64u(b: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
+        private fun b64u(b: ByteArray) = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(b)
     }
 }
 
@@ -176,5 +176,5 @@ object Invites {
 
     /** The 4 digits the follower shows and the owner types: `int(sha256(F.pub_hex + token)) mod 10000`, zero-padded. */
     fun matchCode(follower: PublicKeyHex, token: String): String =
-        BigInteger(1, Hex.sha256((follower.hex + token).toByteArray())).mod(BigInteger.valueOf(10_000)).toString().padStart(4, '0')
+        Hex.sha256((follower.hex + token).encodeToByteArray()).mod(10_000).toString().padStart(4, '0')
 }

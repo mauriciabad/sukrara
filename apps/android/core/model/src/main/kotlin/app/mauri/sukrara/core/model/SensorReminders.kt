@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import app.mauri.sukrara.core.platform.ZoneId
+import app.mauri.sukrara.core.platform.instantOfEpochSecond
+import app.mauri.sukrara.core.platform.localTimeOf
 import app.mauri.sukrara.settings.SettingsSpec
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneId
 
 /**
  * One sensor-end reminder: [daysBefore] the day the sensor ends (0 = that day) at [minuteOfDay] local time, or, with
@@ -39,12 +39,11 @@ data class SensorReminder(
     ): Long {
         if (relative) return end - hoursBefore * 3600L
         val day =
-            Instant
-                .ofEpochSecond(end)
+            instantOfEpochSecond(end)
                 .atZone(zone)
                 .toLocalDate()
                 .minusDays(daysBefore.toLong())
-        return day.atTime(LocalTime.ofSecondOfDay(minuteOfDay * 60L)).atZone(zone).toEpochSecond()
+        return day.atTime(localTimeOf(minuteOfDay)).atZone(zone).toEpochSecond()
     }
 
     /** How long before the end, roughly (minutes; a day's reminder counted from its day's end): the list's order. */

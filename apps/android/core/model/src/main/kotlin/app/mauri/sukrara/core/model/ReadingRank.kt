@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.time.Duration
-import java.time.Instant
-import java.util.Collections
-import java.util.IdentityHashMap
-import java.util.TreeMap
+import app.mauri.sukrara.core.platform.Duration
+import app.mauri.sukrara.core.platform.Instant
+import app.mauri.sukrara.core.platform.TreeMap
+import app.mauri.sukrara.core.platform.durationOfSeconds
+import app.mauri.sukrara.core.platform.identitySet
 import kotlin.math.abs
 
 /**
@@ -35,10 +35,10 @@ import kotlin.math.abs
  */
 object ReadingRank {
     /** Two readings of different sources this close are the same measurement (Import history's rule too). */
-    val WINDOW: Duration = Duration.ofMinutes(2)
+    val WINDOW: Duration = durationOfSeconds(2 * 60)
 
     /** Two readings of [FIVE_MINUTES] this close with one value are the same one, whichever way they came (dedup.json `slot_s`). */
-    val SLOT: Duration = Duration.ofSeconds(150)
+    val SLOT: Duration = durationOfSeconds(150)
 
     /** One value, whatever unit it was shown in: mmol/L rounds to this (dedup.json `slot_mgdl`). */
     const val SAME_MGDL = 1
@@ -47,7 +47,7 @@ object ReadingRank {
     val FIVE_MINUTES: Set<SourceId> = SourceId.Pump + SourceId("import-carelink") + SourceId.Dexcom
 
     /** Two better readings this close leave no gap between them: a 5-minute sensor's, and some slack (dedup.json `gap_s`). */
-    val GAP: Duration = Duration.ofSeconds(330)
+    val GAP: Duration = durationOfSeconds(330)
 
     /** How far around a batch the stored readings matter to [plan]. */
     val REACH: Duration = GAP
@@ -102,7 +102,7 @@ object ReadingRank {
     ): Plan {
         val pool = TreeMap<Long, ArrayList<Reading>>()
         for (r in stored) pool.getOrPut(r.t.toEpochMilli()) { ArrayList(1) } += r
-        val written = Collections.newSetFromMap(IdentityHashMap<Reading, Boolean>())
+        val written = identitySet<Reading>()
         val removed = ArrayList<Reading>()
 
         fun around(

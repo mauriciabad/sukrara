@@ -3,9 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
+import app.mauri.sukrara.core.platform.Duration
+import app.mauri.sukrara.core.platform.Instant
+import app.mauri.sukrara.core.platform.ZoneId
+import app.mauri.sukrara.core.platform.durationOfSeconds
+import app.mauri.sukrara.core.platform.epochSecond
+import app.mauri.sukrara.core.platform.minus
 
 /**
  * One LibreView maintenance window of the LibreLinkUp account's region (contracts/sources/librelinkup/status.json,
@@ -86,7 +89,7 @@ object MoveRules {
     }
 
     /** How long LibreLinkUp must have delivered before home's tip (two days and nights are the evidence; docs/44). */
-    val TIP_EVIDENCE: Duration = Duration.ofDays(3)
+    val TIP_EVIDENCE: Duration = durationOfSeconds(3 * 86_400)
 
     /** The share of [TIP_EVIDENCE]'s minutes with a LibreLinkUp reading: it works, so reading the sensor here will too. */
     const val TIP_COVERAGE: Double = 0.95

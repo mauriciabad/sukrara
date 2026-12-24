@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.time.Instant
+import app.mauri.sukrara.core.platform.Instant
+import app.mauri.sukrara.core.platform.instantOfEpochSecond
+import app.mauri.sukrara.core.platform.minus
 
 /**
  * A sensor a source said: its [id] (a new id = a new sensor) and its start ([startS], epoch s), or, for a source that
@@ -38,9 +40,9 @@ data class SensorSpan(
     val endS: Long,
     val from: LifeFrom,
 ) {
-    val start: Instant get() = Instant.ofEpochSecond(startS)
-    val warmupEnd: Instant get() = Instant.ofEpochSecond(warmupEndS)
-    val end: Instant get() = Instant.ofEpochSecond(endS)
+    val start: Instant get() = instantOfEpochSecond(startS)
+    val warmupEnd: Instant get() = instantOfEpochSecond(warmupEndS)
+    val end: Instant get() = instantOfEpochSecond(endS)
 
     /** The length it was given (minutes). */
     val wearMin: Int get() = ((endS - startS) / 60).toInt()

@@ -4,9 +4,9 @@
 package app.mauri.sukrara.core.model.pump
 
 import app.mauri.sukrara.core.model.SensorReminder
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
+import app.mauri.sukrara.core.platform.ZoneId
+import app.mauri.sukrara.core.platform.localDateOfEpochDay
+import app.mauri.sukrara.core.platform.localTimeOf
 
 /**
  * The set's reminders (schema `pump.setReminders`; docs/50 "The infusion set"): the sensor's reminder list reused, a
@@ -107,8 +107,8 @@ object SetReminderPlan {
         dayStartMin: Int,
         zone: ZoneId,
     ): Long {
-        val date = LocalDate.ofEpochDay(if (minute < dayStartMin) day + 1 else day)
-        return date.atTime(LocalTime.ofSecondOfDay(minute * 60L)).atZone(zone).toEpochSecond()
+        val date = localDateOfEpochDay(if (minute < dayStartMin) day + 1 else day)
+        return date.atTime(localTimeOf(minute)).atZone(zone).toEpochSecond()
     }
 
     /**

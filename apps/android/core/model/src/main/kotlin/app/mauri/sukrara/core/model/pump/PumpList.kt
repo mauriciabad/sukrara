@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import app.mauri.sukrara.core.platform.LocalDate
+import app.mauri.sukrara.core.platform.ZoneId
+import app.mauri.sukrara.core.platform.instantOfEpochSecond
+import app.mauri.sukrara.core.platform.roundHalfUp
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -39,7 +40,7 @@ data class PumpRun(
     val doses: List<AutoDose>,
 ) {
     val count: Int get() = doses.size
-    val units: Double get() = Math.round(doses.sumOf { it.units } * 1000) / 1000.0
+    val units: Double get() = (doses.sumOf { it.units } * 1000).roundHalfUp() / 1000.0
 }
 
 /** What the pump adds to her entries in a list: [piles] and [runs], each oldest first. */
@@ -72,7 +73,7 @@ object PumpList {
         val minutes = d.extMinutes?.takeIf { it > 0 }
         if (ext != null && minutes != null) {
             val total = programmed ?: given
-            val now = max(0.0, Math.round((total - ext) * 1000) / 1000.0)
+            val now = max(0.0, ((total - ext) * 1000).roundHalfUp() / 1000.0)
             // an extended bolus still running is no stop: only one that ended short says *of*
             val of = programmed.takeIf { short && d.ended != null && d.ended != BolusEnd.Completed }
             return BolusText(BolusLook.Extended, given, of, now, ext, minutes)
@@ -147,5 +148,5 @@ object PumpList {
     private fun day(
         t: Long,
         zone: ZoneId,
-    ): LocalDate = LocalDate.ofInstant(Instant.ofEpochSecond(t), zone)
+    ): LocalDate = instantOfEpochSecond(t).atZone(zone).toLocalDate()
 }

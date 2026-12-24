@@ -5,6 +5,7 @@
 package app.mauri.sukrara.settings
 
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.platform.format
 import kotlin.math.abs
 import kotlin.math.roundToLong
 

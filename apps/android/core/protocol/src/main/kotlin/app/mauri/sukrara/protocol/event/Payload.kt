@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.protocol.event
 
+import app.mauri.sukrara.core.platform.roundHalfUp
 import app.mauri.sukrara.protocol.WireJson
+import kotlin.math.floor
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -41,7 +43,7 @@ internal object Payload {
         if (p.isString || p.booleanOrNull != null) throw InvalidPayload("$key must be an integer")
         p.longOrNull?.let { return it }
         val d = p.doubleOrNull ?: throw InvalidPayload("$key must be an integer")
-        if (d != Math.floor(d) || d.isInfinite()) throw InvalidPayload("$key must be an integer")
+        if (d != floor(d) || d.isInfinite()) throw InvalidPayload("$key must be an integer")
         return d.toLong()
     }
 
@@ -70,5 +72,5 @@ internal object Payload {
     }
 
     /** Rates on the wire: rounded to 2 decimals, JSON null when unknown. */
-    fun rate(r: Double?): JsonElement = if (r == null) JsonNull else JsonPrimitive(Math.round(r * 100) / 100.0)
+    fun rate(r: Double?): JsonElement = if (r == null) JsonNull else JsonPrimitive((r * 100).roundHalfUp() / 100.0)
 }

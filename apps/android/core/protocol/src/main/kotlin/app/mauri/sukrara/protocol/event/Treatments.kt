@@ -9,6 +9,7 @@ import app.mauri.sukrara.protocol.event.Payload.long
 import app.mauri.sukrara.protocol.event.Payload.numberOrNull
 import app.mauri.sukrara.protocol.event.Payload.requireV
 import app.mauri.sukrara.protocol.event.Payload.string
+import kotlin.math.floor
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -75,7 +76,7 @@ object TreatmentCodec {
         }.toString()
 
     /** Whole amounts go out as integers (`"a":8`), fractional ones as decimals (`"a":8.5`). */
-    private fun amount(a: Double): JsonElement = if (a == Math.floor(a) && !a.isInfinite()) JsonPrimitive(a.toLong()) else JsonPrimitive(a)
+    private fun amount(a: Double): JsonElement = if (a == floor(a) && !a.isInfinite()) JsonPrimitive(a.toLong()) else JsonPrimitive(a)
 
     fun decode(json: String): TreatmentPayload = decode(Payload.parse(json))
 
@@ -84,18 +85,18 @@ object TreatmentCodec {
         val id = o.string("id")?.takeIf { UUID.matches(it) } ?: throw InvalidPayload("id must be a lowercase UUID")
         val kind = o.string("k")?.takeIf { it in KINDS } ?: throw InvalidPayload("unknown treatment kind")
         val note = if ("n" in o) o.string("n") ?: throw InvalidPayload("n must be a string") else ""
-        if (note.toByteArray().size > NOTE_MAX_BYTES) throw InvalidPayload("n longer than 100 bytes")
+        if (note.encodeToByteArray().size > NOTE_MAX_BYTES) throw InvalidPayload("n longer than 100 bytes")
         val amount = o.numberOrNull("a") ?: 0.0
         if (amount < 0) throw InvalidPayload("negative amount")
         val primed = o.numberOrNull("pr")
         if (primed != null && primed < 0) throw InvalidPayload("negative pr")
         val pen = if ("pen" in o) o.string("pen") ?: throw InvalidPayload("pen must be a string") else null
-        if (pen != null && pen.toByteArray().size > PEN_MAX_BYTES) throw InvalidPayload("pen longer than 32 bytes")
+        if (pen != null && pen.encodeToByteArray().size > PEN_MAX_BYTES) throw InvalidPayload("pen longer than 32 bytes")
         val siteType = if (kind == "site" && "st" in o) o.string("st") ?: throw InvalidPayload("st must be a string") else null
-        if (siteType != null && siteType.toByteArray().size > SITE_TYPE_MAX_BYTES) throw InvalidPayload("st longer than 32 bytes")
+        if (siteType != null && siteType.encodeToByteArray().size > SITE_TYPE_MAX_BYTES) throw InvalidPayload("st longer than 32 bytes")
         val siteDays =
             if (kind == "site" && "sd" in o) {
-                o.numberOrNull("sd")?.takeIf { it == Math.floor(it) && it.toInt() in SITE_DAYS }?.toInt()
+                o.numberOrNull("sd")?.takeIf { it == floor(it) && it.toInt() in SITE_DAYS }?.toInt()
                     ?: throw InvalidPayload("sd must be whole days 1-30")
             } else {
                 null

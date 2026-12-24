@@ -25,6 +25,8 @@ datastore = "1.3.0"
 room = "2.8.5"
 coroutines = "1.11.0"
 serializationJson = "1.13.0"
+# time zones and calendar days for the shared modules on Apple
+datetime = "0.9.1"
 okhttp = "4.12.0"
 androidxBrowser = "1.10.0"
 # rust-nostr UniFFI bindings (Kotlin package org.nostrdevkit.sdk); used by :share only
@@ -87,11 +89,14 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serializationJson" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 # a local fake HTTP server for upload tests (:integrations), never in an APK
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
 nostr-sdk = { module = "org.nostrdevkit:nostr-sdk", version.ref = "nostrSdk" }
 # the JVM build of the same bindings: unit tests only (:core:protocol, adapter contract tests), never in an APK
+# the same bindings for Kotlin/Native on iOS (no macOS, no watchOS): tests of :core:protocol there
+nostr-sdk-kmp = { module = "org.nostrdevkit:nostr-sdk-kmp", version.ref = "nostrSdk" }
 nostr-sdk-jvm = { module = "org.nostrdevkit:nostr-sdk-jvm", version.ref = "nostrSdk" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 libxposed-api = { module = "io.github.libxposed:api", version.ref = "libxposed" }
@@ -125,6 +130,7 @@ android-application = { id = "com.android.application", version.ref = "androidGr
 android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }

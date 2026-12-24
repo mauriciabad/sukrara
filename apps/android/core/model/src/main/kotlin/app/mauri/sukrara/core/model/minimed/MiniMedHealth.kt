@@ -6,7 +6,8 @@ package app.mauri.sukrara.core.model.minimed
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceProblem
-import java.time.Duration
+import app.mauri.sukrara.core.platform.Duration
+import app.mauri.sukrara.core.platform.durationOfSeconds
 
 /**
  * The notification channel's state (contracts/sources/minimed/health.json `channelStates`, docs/51 "States and exits"):
@@ -96,13 +97,13 @@ data class MiniMedHealth(
 
     companion object {
         /** No status notification for this long: MiniMed isn't posting (health.json `notPosting_s`). */
-        val NOT_POSTING: Duration = Duration.ofSeconds(360)
+        val NOT_POSTING: Duration = durationOfSeconds(360)
 
         /**
          * The same after its warm-up message (health.json `warmUpNotPosting_s`): no reading makes MiniMed post again, so the
          * message counts while its notification is up, for as long as *No data* is quiet for it (`SensorWindow.said`, #344).
          */
-        val WARM_UP_NOT_POSTING: Duration = Duration.ofSeconds(SensorTiming.SAID_WARMUP_MIN * 60L + SensorTiming.WARMUP_GRACE_S)
+        val WARM_UP_NOT_POSTING: Duration = durationOfSeconds(SensorTiming.SAID_WARMUP_MIN * 60L + SensorTiming.WARMUP_GRACE_S)
 
         /** CareLink's states that bring readings (health.json `FLOWING`). */
         private val FLOWING = setOf(OnlineHealth.Live, OnlineHealth.Late, OnlineHealth.WarmingUp)

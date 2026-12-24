@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
+import app.mauri.sukrara.core.platform.ZoneId
+import app.mauri.sukrara.core.platform.systemZone
 import kotlinx.coroutines.flow.StateFlow
-import java.time.ZoneId
 
 /**
  * THE pump hub's rules (contracts/pump/README.md "The hub"; cases/hub.json; the Mac's PumpHub the same): what each
@@ -374,7 +375,7 @@ data class PumpParams(
     val scale: PumpScale = PumpScale(),
     /** When a day starts, minutes after midnight (`alerts.night.to`). */
     val dayStartMin: Int = 420,
-    val zone: ZoneId = ZoneId.systemDefault(),
+    val zone: ZoneId = systemZone(),
     /** Her set settings: the site badge's type and length ([PumpSets]). */
     val sets: SetConfig = SetConfig(),
 )

@@ -44,6 +44,8 @@ import app.mauri.sukrara.share.follower.NearbyOffer
 import app.mauri.sukrara.share.follower.NearbySearch
 import app.mauri.sukrara.share.owner.OwnerShareState
 import app.mauri.sukrara.share.owner.usecase.RestoreIdentity
+import java.security.SecureRandom
+import kotlin.random.asKotlinRandom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -55,7 +57,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.security.SecureRandom
 
 /** The restore form's state. The code and password never live here (screen-local, not saved). */
 sealed interface RestoreUi {
@@ -1312,7 +1313,7 @@ class SetupViewModel(
             .trim()
             .take(Profile.MAX_NAME)
             .takeIf { it.isNotEmpty() }
-            ?.let { Profile(it, Avatar.random(SecureRandom())) }
+            ?.let { Profile(it, Avatar.random(SecureRandom().asKotlinRandom())) }
 
     fun clearJoinError() {
         if (joining.value is JoinUi.Failed) joining.value = JoinUi.Idle

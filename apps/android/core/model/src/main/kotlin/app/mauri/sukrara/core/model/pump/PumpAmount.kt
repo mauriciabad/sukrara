@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
-import java.text.DecimalFormatSymbols
-import java.util.Locale
+import app.mauri.sukrara.core.platform.Locale
+import app.mauri.sukrara.core.platform.decimalSeparator
+import app.mauri.sukrara.core.platform.roundHalfUp
 import kotlin.math.abs
 
 /**
@@ -20,7 +21,7 @@ object PumpAmount {
         a: Double,
         sep: Char = '.',
     ): String {
-        val m = Math.round(abs(a) * 1000.0)
+        val m = (abs(a) * 1000.0).roundHalfUp()
         val hundredths = (m + 5) / 10
         val text =
             if (hundredths < 100) {
@@ -36,7 +37,7 @@ object PumpAmount {
     fun of(
         a: Double,
         locale: Locale,
-    ): String = number(a, DecimalFormatSymbols.getInstance(locale).decimalSeparator)
+    ): String = number(a, decimalSeparator(locale))
 
     /** Active insulin with its unit: "2.4u". */
     fun units(

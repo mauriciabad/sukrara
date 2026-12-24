@@ -45,6 +45,7 @@ import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.protocol.event.Avatar
 import app.mauri.sukrara.protocol.event.Profile
 import java.security.SecureRandom
+import kotlin.random.asKotlinRandom
 
 /** The five v1 shapes, as the editor names them. */
 private val SHAPES =
@@ -69,7 +70,7 @@ private val SWATCHES =
         0xFF90A4AE to R.string.sh_avatar_colour_grey,
     )
 
-private val random = SecureRandom()
+private val random = SecureRandom().asKotlinRandom()
 
 /** A new person's starting picture: random, any shape but the letter. */
 fun randomAvatar(): Avatar = Avatar.random(random)

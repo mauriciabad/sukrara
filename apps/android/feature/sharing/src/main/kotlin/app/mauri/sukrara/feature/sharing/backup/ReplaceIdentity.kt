@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.mauri.sukrara.core.designsystem.R as DsR
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseHub
 import app.mauri.sukrara.designsystem.banner.NoticeAction
@@ -70,6 +71,8 @@ import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.share.owner.OwnerShareState
 import app.mauri.sukrara.share.owner.TellingFollowers
 import app.mauri.sukrara.share.owner.usecase.RestoreIdentity
+import java.security.SecureRandom
+import kotlin.random.asKotlinRandom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,8 +83,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.security.SecureRandom
-import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** Where Backup › Replace this identity is: the choice (what followers lose, two ways), or the recovery code form. */
 enum class ReplaceStep { Choose, Restore }
@@ -187,7 +188,7 @@ class ReplaceIdentityViewModel(
     /** The confirmed *Start fresh*: a new identity with how the wearer appears now (a new picture if none was set). */
     fun startFresh() {
         if (local.value.busy) return
-        val profile = (state.value as? OwnerShareState.Sharing)?.profile ?: Profile("", Avatar.random(SecureRandom()))
+        val profile = (state.value as? OwnerShareState.Sharing)?.profile ?: Profile("", Avatar.random(SecureRandom().asKotlinRandom()))
         cancelAsked = false
         local.update { it.copy(fresh = FreshUi.Busy, cancelled = false) }
         viewModelScope.launch {

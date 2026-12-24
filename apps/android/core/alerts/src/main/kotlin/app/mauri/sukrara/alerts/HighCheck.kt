@@ -4,9 +4,9 @@
 package app.mauri.sukrara.alerts
 
 import app.mauri.sukrara.core.model.pump.PumpDays
+import app.mauri.sukrara.core.platform.ZoneId
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.time.ZoneId
 
 /** The wearer's pump as the check needs it: she uses one, and when the set went in ([start], null = not known). */
 data class PumpSetNow(

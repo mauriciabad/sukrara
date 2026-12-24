@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
+import app.mauri.sukrara.core.platform.Duration
+import app.mauri.sukrara.core.platform.Instant
+import app.mauri.sukrara.core.platform.epochSecond
+import app.mauri.sukrara.core.platform.instantOfEpochSecond
 import kotlinx.coroutines.flow.StateFlow
-import java.time.Duration
-import java.time.Instant
 
 /**
  * Everything the app knows about glucose right now, from the one source of truth ([GlucoseHub]). UI, widgets, the
@@ -255,7 +257,7 @@ data class AlertUiState(
 
     companion object {
         /** *Mute all* with no end. */
-        val UNTIL_TURNED_OFF: Instant = Instant.ofEpochSecond(Long.MAX_VALUE / 1000)
+        val UNTIL_TURNED_OFF: Instant = instantOfEpochSecond(Long.MAX_VALUE / 1000)
     }
 }
 

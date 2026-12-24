@@ -325,7 +325,8 @@
     "apps/android/widgets/src/main/kotlin/app/mauri/sukrara/widgets/WidgetPreview.kt": "the widget picker's made-up sample day: never stored, so it never passes through TrendReadings; without it the picker shows the no-trend ring (#315)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/TrendReadings.kt": "THE one place on Android: every read of the readings repository",
     "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/TrendArrowPage.kt": "the Trend arrow page previews what each choice would show for the same readings",
-    "apps/android/core/testing/src/main/kotlin/app/mauri/sukrara/core/testing/Trended.kt": "test support: readings handed to a consumer in a test, annotated as the one place would",
+    "apps/android/core/testing/src/jvmMain/kotlin/app/mauri/sukrara/core/testing/Trended.kt": "test support: readings handed to a consumer in a test, annotated as the one place would",
+    "apps/android/core/testing/src/main/kotlin/app/mauri/sukrara/alerts/AlertScenarios.kt": "test support: the scenario driver, moved here from :core:alerts testFixtures (which the check skips); annotates as the one place would",
     "apps/macos/Sources/SukraraApp/AppModel.swift": "THE one place on the Mac: apply(readings:) and loadHistory()"
   },
   "trend_names_ok": {

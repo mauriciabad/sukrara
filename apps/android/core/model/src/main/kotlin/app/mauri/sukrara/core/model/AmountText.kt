@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.text.DecimalFormatSymbols
-import java.util.Locale
+import app.mauri.sukrara.core.platform.Locale
+import app.mauri.sukrara.core.platform.decimalSeparator
+import app.mauri.sukrara.core.platform.roundHalfUp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -20,14 +21,14 @@ object AmountText {
     fun of(
         a: Double,
         locale: Locale,
-    ): String = exact(a, DecimalFormatSymbols.getInstance(locale).decimalSeparator)
+    ): String = exact(a, decimalSeparator(locale))
 
     /** [a] to 0.001, trailing zeros dropped, [sep] between the whole part and the decimals: "1.95", "12", "0.025". */
     fun exact(
         a: Double,
         sep: Char = '.',
     ): String {
-        val m = Math.round(abs(a) * 1000.0)
+        val m = (abs(a) * 1000.0).roundHalfUp()
         val sign = if (a < 0 && m > 0) "-" else ""
         val frac = (m % 1000).toString().padStart(3, '0').trimEnd('0')
         return sign + (m / 1000) + (if (frac.isEmpty()) "" else "$sep$frac")

@@ -9,6 +9,7 @@ import app.mauri.sukrara.protocol.event.Payload.longOrNull
 import app.mauri.sukrara.protocol.event.Payload.numberOrNull
 import app.mauri.sukrara.protocol.event.Payload.requireV
 import app.mauri.sukrara.protocol.event.Payload.string
+import kotlin.math.floor
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -72,7 +73,7 @@ object AlertCodec {
         }.toString()
 
     /** Whole thresholds go out as integers (`"th":180`). */
-    private fun threshold(th: Double) = if (th == Math.floor(th)) JsonPrimitive(th.toLong()) else JsonPrimitive(th)
+    private fun threshold(th: Double) = if (th == floor(th)) JsonPrimitive(th.toLong()) else JsonPrimitive(th)
 
     fun decode(json: String): AlertPayload {
         val o = Payload.parse(json)

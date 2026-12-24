@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
+import app.mauri.sukrara.core.platform.roundHalfUp
+
 /**
  * A temp basal record in Nightscout's `Temp Basal` shape: [percent] is Nightscout's change from the scheduled basal
  * (−30 = 70 %), [suspend] a record that says it is a suspend (Loop's).
@@ -32,7 +34,7 @@ object PumpDelivery {
                 out += DeliveryInterval(DeliveryKind.Scheduled, r.t, next, rate = scheduled)
                 continue
             }
-            val expectedEnd = r.t + Math.round(r.durationMin * 60)
+            val expectedEnd = r.t + (r.durationMin * 60).roundHalfUp()
             val end =
                 when {
                     next != null && next <= expectedEnd -> next

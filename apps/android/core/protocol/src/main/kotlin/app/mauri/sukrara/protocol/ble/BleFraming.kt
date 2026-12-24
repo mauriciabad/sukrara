@@ -3,23 +3,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.protocol.ble
 
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.util.UUID
+import app.mauri.sukrara.core.platform.Uuid
+import app.mauri.sukrara.core.platform.uuidOf
 
 /**
  * The GATT share link (spec ogs-ble B§2–B§4): the wearer's phone is the peripheral, followers are centrals. No BLE
  * bonding: trust comes only from the events, exactly as over relays.
  */
 object BleUuids {
-    val SERVICE: UUID = UUID.fromString("7c6a0001-5c3e-4f0a-9a57-c95e0b1e0007")
+    val SERVICE: Uuid = uuidOf("7c6a0001-5c3e-4f0a-9a57-c95e0b1e0007")
 
     /** Write with response: follower → wearer frames. */
-    val RX: UUID = UUID.fromString("7c6a0002-5c3e-4f0a-9a57-c95e0b1e0007")
+    val RX: Uuid = uuidOf("7c6a0002-5c3e-4f0a-9a57-c95e0b1e0007")
 
     /** Notify: wearer → follower frames. */
-    val TX: UUID = UUID.fromString("7c6a0003-5c3e-4f0a-9a57-c95e0b1e0007")
-    val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+    val TX: Uuid = uuidOf("7c6a0003-5c3e-4f0a-9a57-c95e0b1e0007")
+    val CCCD: Uuid = uuidOf("00002902-0000-1000-8000-00805f9b34fb")
 }
 
 /** Frame = `[msgId u16][idx u16][count u16]` big-endian + up to `min(mtu − 3, 512) − 6` payload bytes. */
@@ -45,23 +44,20 @@ object BleFraming {
         return (0 until count).map { idx ->
             val from = idx * per
             val to = minOf(payload.size, from + per)
-            ByteBuffer
-                .allocate(HEADER + (to - from))
-                .putShort(msgId.toShort())
-                .putShort(idx.toShort())
-                .putShort(count.toShort())
-                .put(payload, from, to - from)
-                .array()
+            shortBytes(msgId) + shortBytes(idx) + shortBytes(count) + payload.copyOfRange(from, to)
         }
     }
 
     /** null: not a valid frame (shorter than the header, count 0, idx ≥ count). */
     fun header(frame: ByteArray): Header? {
         if (frame.size < HEADER) return null
-        val b = ByteBuffer.wrap(frame)
-        val h = Header(b.short.toInt() and 0xFFFF, b.short.toInt() and 0xFFFF, b.short.toInt() and 0xFFFF)
+        val h = Header(short(frame, 0), short(frame, 2), short(frame, 4))
         return if (h.count == 0 || h.idx >= h.count) null else h
     }
+
+    private fun shortBytes(v: Int) = byteArrayOf((v shr 8).toByte(), v.toByte())
+
+    private fun short(b: ByteArray, at: Int) = (b[at].toInt() and 0xFF shl 8) or (b[at + 1].toInt() and 0xFF)
 }
 
 /**
@@ -86,7 +82,7 @@ class Reassembler(private val nowMs: () -> Long) {
     fun add(frame: ByteArray): ByteArray? {
         val h = BleFraming.header(frame) ?: return null
         val t = nowMs()
-        buffers.entries.removeIf { (_, b) -> (t - b.touched > BleFraming.IDLE_MS).also { if (it && !b.dead) dropped++ } }
+        buffers.entries.removeAll { (_, b) -> (t - b.touched > BleFraming.IDLE_MS).also { if (it && !b.dead) dropped++ } }
         var buf = buffers[h.msgId]
         if (buf == null || buf.count != h.count || h.idx == 0) {
             buffers.remove(h.msgId)
@@ -106,7 +102,7 @@ class Reassembler(private val nowMs: () -> Long) {
         }
         if (buf.parts.size < h.count) return null
         buffers.remove(h.msgId)
-        return ByteArrayOutputStream(buf.size).apply { for (i in 0 until h.count) write(buf.parts.getValue(i)) }.toByteArray()
+        return (0 until h.count).fold(ByteArray(0)) { all, i -> all + buf.parts.getValue(i) }
     }
 }
 

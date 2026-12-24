@@ -2,15 +2,20 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Pure Kotlin types and ports every module shares (additive only).
+// Pure Kotlin types and ports every module shares (additive only), for Android and Apple.
 plugins {
-    id("sukrara.jvm.library")
+    id("sukrara.shared.library")
     // TrendRateTest runs contracts/trend
     id("sukrara.contracts")
 }
 
-dependencies {
-    api(libs.kotlinx.coroutines.core)
-    testImplementation(project(":core:testing"))
-    testImplementation(libs.kotlinx.serialization.json)
+kotlin {
+    sourceSets {
+        commonMain.dependencies { api(libs.kotlinx.coroutines.core) }
+        appleMain.dependencies { implementation(libs.kotlinx.datetime) }
+        jvmTest.dependencies {
+            implementation(project(":core:testing"))
+            implementation(libs.kotlinx.serialization.json)
+        }
+    }
 }

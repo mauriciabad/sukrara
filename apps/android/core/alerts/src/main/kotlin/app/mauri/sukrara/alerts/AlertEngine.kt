@@ -4,9 +4,11 @@
 package app.mauri.sukrara.alerts
 
 import app.mauri.sukrara.core.model.TrendRate
-import java.security.SecureRandom
-import java.time.ZoneId
-import java.util.EnumMap
+import app.mauri.sukrara.core.platform.ZoneId
+import app.mauri.sukrara.core.platform.enumMap
+import app.mauri.sukrara.core.platform.secureRandom
+import app.mauri.sukrara.core.platform.systemZone
+import app.mauri.sukrara.core.platform.toHex
 
 /** What one run of the rules decided (SPEC §1–§2). */
 sealed interface RuleAction {
@@ -40,7 +42,7 @@ sealed interface RuleAction {
  */
 class AlertEngine(
     /** The local time zone the night window is read in (SPEC §1 "Night alerts"). */
-    private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    private val zone: () -> ZoneId = { systemZone() },
     /** This run is the wearer's own phone's: carbs may quiet very low here, nowhere else (#2, SPEC §2). */
     private val wearersOwn: Boolean = true,
     private val newId: () -> String = ::randomId,
@@ -49,8 +51,8 @@ class AlertEngine(
     private fun inForce(settings: AlertSettings, now: Long): AlertSettings =
         settings.at(now, zone()).let { if (it.wearersOwn == wearersOwn) it else it.copy(wearersOwn = wearersOwn) }
 
-    private val episodes = EnumMap<AlertGroup, Episode>(AlertGroup::class.java)
-    private val snoozes = EnumMap<Side, Snooze>(Side::class.java)
+    private val episodes = enumMap<AlertGroup, Episode>()
+    private val snoozes = enumMap<Side, Snooze>()
 
     var muteAllUntil: Long = 0
         private set
@@ -481,9 +483,7 @@ class AlertEngine(
     }
 
     companion object {
-        private val rng = SecureRandom()
-
         /** A random firing id (16 hex), SPEC §4 `id`. */
-        fun randomId(): String = ByteArray(8).also(rng::nextBytes).joinToString("") { "%02x".format(it) }
+        fun randomId(): String = secureRandom(8).toHex()
     }
 }

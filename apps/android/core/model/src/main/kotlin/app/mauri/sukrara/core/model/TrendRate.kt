@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.time.Instant
+import app.mauri.sukrara.core.platform.Instant
+import app.mauri.sukrara.core.platform.epochSecond
 import kotlin.math.abs
 import kotlin.math.exp
 

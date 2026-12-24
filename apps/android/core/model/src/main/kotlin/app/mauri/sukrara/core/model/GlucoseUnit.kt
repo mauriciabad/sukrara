@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model
 
-import java.text.DecimalFormatSymbols
-import java.util.Locale
+import app.mauri.sukrara.core.platform.Locale
+import app.mauri.sukrara.core.platform.decimalSeparator
+import app.mauri.sukrara.core.platform.formatRoot
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.roundToLong
 
 /**
@@ -69,7 +71,7 @@ enum class GlucoseUnit(
             x: Double,
             decimals: Int,
         ): Double {
-            val p = Math.pow(10.0, decimals.toDouble())
+            val p = 10.0.pow(decimals)
             val r = floor(abs(x) * p + 0.5) / p
             return if (x < 0 && r != 0.0) -r else r
         }
@@ -79,8 +81,8 @@ enum class GlucoseUnit(
             decimals: Int,
             locale: Locale,
         ): String {
-            val s = String.format(Locale.ROOT, "%.${decimals}f", v)
-            return if (decimals == 0) s else s.replace('.', DecimalFormatSymbols.getInstance(locale).decimalSeparator)
+            val s = "%.${decimals}f".formatRoot(v)
+            return if (decimals == 0) s else s.replace('.', decimalSeparator(locale))
         }
     }
 }

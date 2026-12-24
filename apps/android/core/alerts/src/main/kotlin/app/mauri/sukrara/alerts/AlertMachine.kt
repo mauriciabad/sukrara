@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.alerts
 
-import java.time.ZoneId
+import app.mauri.sukrara.core.platform.ZoneId
+import app.mauri.sukrara.core.platform.minus
+import app.mauri.sukrara.core.platform.systemZone
 
 /** Everything that can change what alerts (one call of [AlertMachine.handle] each). */
 sealed interface AlertInput {
@@ -95,7 +97,7 @@ class AlertMachine(
     doses: Doses = Doses(),
     newId: () -> String = AlertEngine::randomId,
     /** The local time zone of this device: the night window is read in it (SPEC §1 "Night alerts"). */
-    private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    private val zone: () -> ZoneId = { systemZone() },
 ) {
     var settings: AlertSettings = settings
         private set

@@ -7,6 +7,7 @@ import org.gradle.api.Project
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.withType
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 /**
  * Tests that read the cross-platform truth in `<repo>/contracts` (alert scenarios, graph fixtures, settings schema…):
@@ -20,6 +21,14 @@ class ContractsConventionPlugin : Plugin<Project> {
         tasks.withType<Test>().configureEach {
             systemProperty("sukrara.contracts", contracts.asFile.absolutePath)
             inputs.dir(contracts).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("contracts")
+        }
+        pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+            tasks.withType<KotlinNativeTest>().configureEach {
+                environment("SUKRARA_CONTRACTS", contracts.asFile.absolutePath)
+                // what a simulator's process sees of it
+                environment("SIMCTL_CHILD_SUKRARA_CONTRACTS", contracts.asFile.absolutePath)
+                inputs.dir(contracts).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("contracts")
+            }
         }
     }
 }
