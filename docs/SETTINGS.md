@@ -101,7 +101,8 @@ icon; nothing has an unrelated one, better none. One thing has one icon on every
 
 [`GLOSSARY.md`](../GLOSSARY.md) has the nouns and the verbs. A button says what the tap will do: verb first, one to three
 words, no *now*, no past tense. A title is a name, not a question. No label that needs its neighbour to make sense
-(*Full at*, *Both*).
+(*Full at*, *Both*). A name says what the setting does, not the case it came from. An intro that only repeats the title, or
+lists the rows under it, goes.
 
 **An icon that says the verb isn't repeated in words:** *+ Reminder*, not *+ Add reminder*; an open icon and *Garmin
 Connect*, not *Open Garmin Connect*. The noun always stays. The verb stays too when:
