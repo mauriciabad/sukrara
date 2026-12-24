@@ -16,8 +16,15 @@ the variable font set to the weight. Sizes are the reference's (cap / 0.668, to 
 into AuraFontTable.mc and the face draws every glyph itself (Dc.drawBitmap2, tinted; rotated along the arcs). Not
 Connect IQ font resources: their antialias="true" keeps only a few grey levels (the simulator's edges showed about 8),
 a tinted PNG bitmap keeps all 256 (docs/DEVELOPMENT.md › Garmin, "Fonts").
-The halo (SPEC.md §6.13) has its own atlases for the time and the value: the glyphs grown by 6.5 px (the reference's
-13 px round stroke), which the face draws in black over the dial.
+The halo (SPEC.md §6.13) has its own glyphs for the time and the value: grown by 6.5 px (the reference's 13 px round
+stroke), which the face draws in black over the dial. Those are Connect IQ fonts: always black, over a dim dial, their
+four grey levels don't show, and they take an eighth of an atlas's graphics memory. A font takes its levels from the
+picture's brightness (0, 85, 170, 255) and draws whatever isn't fully transparent, so these are grey on black, without
+alpha (measured in the simulator, #365).
+
+The graphics memory (#365): a watch keeps an atlas at 4 bytes a pixel whatever its colours, its width rounded up to 16
+px, and has 3 MB for two looks of the face (apps/garmin/aura/README.md › Memory). So every atlas is packed tight, and the
+icons are one sheet a size, of which a look loads the ones it shows.
 
 Icons: the SVG paths of SPEC.md §2 rendered white on transparent by rsvg-convert at each size the face draws them, so
 the face tints and rotates them.
@@ -85,7 +92,7 @@ FONTS = (
 )
 
 ASCENT, DESCENT = 0.984, 0.316  # hhea, per em
-ATLAS_W = 512
+STRIDE = 16  # px: a bitmap's width in the graphics memory is a multiple of it (measured in the simulator, #365)
 
 
 def face(size, weight):
@@ -142,18 +149,29 @@ def render(size, weight, chars, kind=""):
     return out
 
 
-def pack(glyphs):
+def shelves(sizes, width):
+    """Places boxes [(w, h)] in rows [width] px wide, the tallest first, 1 px apart: (positions, height), or None when one
+    is wider."""
+    if max(w for w, _ in sizes) + 1 > width:
+        return None
+    pos = [None] * len(sizes)
     x = y = row = 0
-    pos = []
-    for ch, img, left, top, adv, w, h in glyphs:
-        w2, h2 = max(1, w), max(1, h)
-        if x + w2 + 1 > ATLAS_W:
+    for i in sorted(range(len(sizes)), key=lambda i: (-sizes[i][1], -sizes[i][0], i)):
+        w, h = sizes[i]
+        if x + w + 1 > width:
             x, y, row = 0, y + row + 1, 0
-        pos.append((x, y))
-        x += w2 + 1
-        row = max(row, h2)
-    height = y + row + 1
-    sheet = Image.new("RGBA", (ATLAS_W, height), (255, 255, 255, 0))
+        pos[i] = (x, y)
+        x += w + 1
+        row = max(row, h)
+    return pos, y + row + 1
+
+
+def pack(glyphs):
+    """One sheet of every glyph (image, alpha), in the width that takes the least memory; each one's place."""
+    sizes = [(max(1, g[5]), max(1, g[6])) for g in glyphs]
+    tries = [(s[1] * w, w, s) for w in range(STRIDE, 1024, STRIDE) for s in [shelves(sizes, w)] if s]
+    _, width, (pos, height) = min(tries, key=lambda t: t[:2])
+    sheet = Image.new("RGBA", (width, height), (255, 255, 255, 0))
     for (ch, img, *_), (px, py) in zip(glyphs, pos):
         white = Image.new("RGBA", img.size, (255, 255, 255, 255))
         white.putalpha(img)
@@ -168,10 +186,13 @@ def png_bytes(img):
 
 
 def atlas_font(key, arc):
-    """Drawn glyph by glyph from an 8-bit alpha atlas: the big numbers (time, value, no-reading time; their outline and
-    halo variants) and the arc fonts. The small straight texts stay Connect IQ font resources: their glyph tables would
-    cost the face's heap ~1.5 KB a font, and at 20–32 px their edges show the few grey levels far less."""
-    return arc or key[0] in "tvg"
+    """Drawn glyph by glyph from an 8-bit alpha atlas: the big numbers (time, value, no-reading time; the outline) and the
+    arc fonts. The small straight texts stay Connect IQ font resources: their glyph tables would cost the face's heap
+    ~1.5 KB a font, and at 20–32 px their edges show it far less that a font has few grey levels. The halo's too (black on a dim dial)."""
+    return arc or (key[0] in "tvg" and key[-1] != "h")
+
+
+HALO_X = 8  # px right of its place that a halo glyph sits in its font: none left of the pen, where a watch may cut it
 
 
 def build_fonts():
@@ -181,6 +202,8 @@ def build_fonts():
         kind = key[-1] if key[-1] in "oh" else ""
         glyphs = render(size, weight, chars, kind)
         sheet, pos = pack(glyphs)
+        if kind == "h":
+            sheet = Image.merge("RGB", [sheet.getchannel("A")] * 3)
         base = int(round(size * ASCENT))
         metrics = []
         for (ch, img, left, top, adv, w, h), (px, py) in zip(glyphs, pos):
@@ -197,6 +220,9 @@ def build_fonts():
                 "chars count=%d" % len(glyphs),
             ]
             for ch, px, py, w, h, xo, yo, adv in metrics:
+                if kind == "h":  # placed by the face (AuraDraw.grown), a glyph at a time
+                    xo += HALO_X
+                    adv = xo + w
                 lines.append("char id=%d x=%d y=%d width=%d height=%d xoffset=%d yoffset=%d xadvance=%d page=0 chnl=15"
                              % (ord(ch), px, py, w, h, xo, yo, int(round(adv))))
             files[key + ".fnt"] = ("\n".join(lines) + "\n").encode()
@@ -318,6 +344,7 @@ BELLS = {
 }
 # the icons' sizes: bottom fields and the side labels' marks 20, top field round(TF·0.83) for TF 24 / 25 / 26 = 20 / 21 / 22, pill marks 23.6
 ICON_SIZES = (20, 21, 22, 24)
+PILL_ICONS = ("carbs", "rapid", "sensor")  # the pill's (AuraModel.pill's last item), beside the bells
 PAD = 2  # transparent margin around each icon so a rotation never clips it
 
 
@@ -327,18 +354,14 @@ def rsvg(svg, px):
 
 
 def build_icons():
-    """One atlas of every icon at every size (white, alpha): icons.png, and its boxes in AuraFontTable.mc."""
-    tiles = []
-    for name, (d, sw) in ICONS.items():
-        for s in ICON_SIZES:
-            box = s + 2 * PAD
-            scale = s / 24.0
-            paint = ('fill="none" stroke="#FFFFFF" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"' % sw
-                     if sw else 'fill="#FFFFFF" fill-rule="evenodd"')
-            svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
-                   '<g transform="translate(%d %d) scale(%s)"><path d="%s" %s/></g></svg>'
-                   % (box, box, box, box, PAD, PAD, repr(scale), d, paint))
-            tiles.append((name, s, Image.open(io.BytesIO(rsvg(svg, box))).convert("RGBA")))
+    """One sheet of the icons at each size (white, alpha), i<size>.png, and their boxes in AuraFontTable.mc. The top field
+    and the bottom fields show any icon (20, 21, 22), the pill (24) only its own."""
+    sheets = {s: [] for s in ICON_SIZES}
+    for s in ICON_SIZES[:-1]:
+        for name in ICONS:
+            sheets[s].append((name, svg_icon(name, s)))
+    for name in PILL_ICONS:
+        sheets[24].append((name, svg_icon(name, 24)))
     for name, d in BELLS.items():
         s = 24
         box = s + 2 * PAD
@@ -346,59 +369,67 @@ def build_icons():
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
                '<g transform="translate(%s %s) scale(0.0246) translate(0 960)"><path d="%s" fill="#FFFFFF"/></g></svg>'
                % (box, box, box, box, PAD + 0.2, PAD + 0.2, d))
-        tiles.append(("bell_" + name, s, Image.open(io.BytesIO(rsvg(svg, box))).convert("RGBA")))
-    # one row per icon, a column per size (the bells: the last column only), so a box is found from the name's row
-    cols = [sum(b + 2 * PAD + 1 for b in ICON_SIZES[:i]) for i in range(len(ICON_SIZES))]
-    rowh = max(ICON_SIZES) + 2 * PAD + 1
-    names = []
-    pos = []
-    for name, sz, img in tiles:
-        if name not in names:
-            names.append(name)
-        pos.append((cols[ICON_SIZES.index(sz)], names.index(name) * rowh))
-    x, y, row = 0, (len(names) - 1) * rowh, rowh - 1
-    sheet = Image.new("RGBA", (cols[-1] + max(ICON_SIZES) + 2 * PAD, y + row + 1), (255, 255, 255, 0))
-    for (name, s, img), (px, py) in zip(tiles, pos):
-        # white, the coverage in alpha
-        a = img.getchannel("A")
-        white = Image.new("RGBA", img.size, (255, 255, 255, 255))
-        white.putalpha(a)
-        sheet.paste(white, (px, py))
-    boxes = [(name, s, px, py, img.width) for (name, s, img), (px, py) in zip(tiles, pos)]
-    return png_bytes(sheet), boxes
+        sheets[24].append(("bell_" + name, Image.open(io.BytesIO(rsvg(svg, box))).convert("RGBA")))
+    files, grids = {}, {}
+    for s, tiles in sheets.items():
+        step = s + 2 * PAD + 1  # 1 px between the boxes
+        # the columns that take the least memory
+        cols = min(range(1, len(tiles) + 1), key=lambda c: (-(-(c * step) // STRIDE) * -(-len(tiles) // c) * step, c))
+        sheet = Image.new("RGBA", (cols * step, -(-len(tiles) // cols) * step), (255, 255, 255, 0))
+        for i, (_, img) in enumerate(tiles):
+            # white, the coverage in alpha
+            white = Image.new("RGBA", img.size, (255, 255, 255, 255))
+            white.putalpha(img.getchannel("A"))
+            sheet.paste(white, (i % cols * step, i // cols * step))
+        files["i%d.png" % s] = png_bytes(sheet)
+        grids[s] = ([n for n, _ in tiles], cols)
+    return files, grids
 
 
-def icon_table(boxes):
-    names = []
-    for name, sz, px, py, w in boxes:
-        if name not in names:
-            names.append(name)
-    n_plain = len([n for n in names if not n.startswith("bell_")])
-    cols = [sum(b + 2 * PAD + 1 for b in ICON_SIZES[:i]) for i in range(len(ICON_SIZES))]
-    rowh = max(ICON_SIZES) + 2 * PAD + 1
-    conds = " : ".join("size <= %d ? %d" % (b, i) for i, b in enumerate(ICON_SIZES[:-1])) + " : %d" % (len(ICON_SIZES) - 1)
-    return ["", "    // icons.png: every icon of SPEC.md §2, a row each, a column per size (%s px; the bells %d only), white with" % (
-                ", ".join(str(b) for b in ICON_SIZES), ICON_SIZES[-1]),
-            "    // alpha, %d px margin; [x, y, box]" % PAD,
+def svg_icon(name, s):
+    d, sw = ICONS[name]
+    box = s + 2 * PAD
+    paint = ('fill="none" stroke="#FFFFFF" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"' % sw
+             if sw else 'fill="#FFFFFF" fill-rule="evenodd"')
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
+           '<g transform="translate(%d %d) scale(%s)"><path d="%s" %s/></g></svg>'
+           % (box, box, box, box, PAD, PAD, repr(s / 24.0), d, paint))
+    return Image.open(io.BytesIO(rsvg(svg, box))).convert("RGBA")
+
+
+def icon_table(grids):
+    names, _ = grids[ICON_SIZES[0]]
+    pill, pill_cols = grids[24]
+    assert all(grids[s][0] == names for s in ICON_SIZES[:-1])
+    cols = [grids[s][1] for s in ICON_SIZES[:-1]]
+    return ["", "    // i%s.png: every icon of SPEC.md §2 at that size, white with alpha, %d px margin; i24.png: the pill's." % (
+                ".png, i".join(str(s) for s in ICON_SIZES[:-1]), PAD),
+            "    // [the sheet, x, y, box]",
             "    function icon(name as String, size as Number) as Array? {",
-            "        var i = [%s].indexOf(name);" % ", ".join(mc_string(n) for n in names),
+            "        var p = size > %d;" % ICON_SIZES[-2],
+            "        var i = (p ? [%s] :" % ", ".join(mc_string(n) for n in pill),
+            "            [%s]).indexOf(name);" % ", ".join(mc_string(n) for n in names),
             "        if (i < 0) {",
             "            return null;",
             "        }",
-            "        var c = i >= %d ? %d : %s;" % (n_plain, len(ICON_SIZES) - 1, conds),
-            "        return [[%s][c], i * %d, [%s][c]];" % (", ".join(str(x) for x in cols), rowh, ", ".join(str(b + 2 * PAD) for b in ICON_SIZES)),
+            "        var s = p ? 24 : size < %d ? %d : size;" % (ICON_SIZES[0], ICON_SIZES[0]),
+            "        var c = p ? %d : [%s][s - %d];" % (pill_cols, ", ".join(map(str, cols)), ICON_SIZES[0]),
+            "        var box = s + %d;" % (2 * PAD),
+            "        return [[%s][p ? %d : s - %d], i %% c * (box + 1), i / c * (box + 1), box];" % (
+                ", ".join("Rez.Drawables.i%d" % s for s in ICON_SIZES), len(ICON_SIZES) - 1, ICON_SIZES[0]),
             "    }"]
 
 
 def outputs():
     files, table = build_fonts()
-    icons_png, boxes = build_icons()
-    files_icons = {"icons.png": icons_png, "icons.xml": (
+    files_icons, grids = build_icons()
+    files_icons["icons.xml"] = (
         "<!-- Sukrara — https://github.com/mauriciabad/sukrara -->\n<!-- Copyright (C) 2026 Maurici Abad -->\n"
         "<!-- SPDX-License-Identifier: GPL-3.0-or-later -->\n<!-- Generated by apps/garmin/aura/tools/fonts.py. -->\n"
-        '<resources>\n    <bitmap id="icons" filename="icons.png" dithering="none" packingFormat="png"/>\n</resources>\n').encode()}
+        "<resources>\n%s</resources>\n" % "".join(
+            '    <bitmap id="i%d" filename="i%d.png" dithering="none" packingFormat="png"/>\n' % (s, s) for s in ICON_SIZES)).encode()
     src = build_table(table).decode().rstrip("\n").rstrip("}").rstrip("\n").split("\n")
-    src += icon_table(boxes) + ["}", ""]
+    src += icon_table(grids) + ["}", ""]
     out = {os.path.join(OUT, k): v for k, v in files.items()}
     out.update({os.path.join(ICONS_OUT, k): v for k, v in files_icons.items()})
     out[TABLE] = "\n".join(src).encode()

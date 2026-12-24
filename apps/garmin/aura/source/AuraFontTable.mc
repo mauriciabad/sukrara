@@ -10,25 +10,29 @@ module AuraFontTable {
     // key → [atlas bitmap, glyph table], or [font resource, baseline px from the line's top] (the small straight
     // texts: Connect IQ fonts, in the graphics pool; an atlas's glyph table is in the heap while it's loaded)
     function atlas(key as String) as Array {
-        var i = ["t62", "t64", "t66", "t68", "t70", "t72", "t74", "t76", "t62o", "t64o", "t66o", "t68o", "t70o", "t72o", "t74o", "t76o", "t62h", "t64h", "t66h", "t68h", "t70h", "t72h", "t74h", "t76h", "v54", "v56", "v58", "v60", "v54h", "v56h", "v58h", "v60h", "g36", "g40", "d26", "d26b", "l24m", "l24s", "l20s", "l20b", "l22s", "l22b", "l25m", "l25s", "l26m", "l30s", "l32s"].indexOf(key);
+        var i = ["t62", "t64", "t66", "t68", "t70", "t72", "t74", "t76", "t62o", "t64o", "t66o", "t68o", "t70o", "t72o", "t74o", "t76o", "v54", "v56", "v58", "v60", "g36", "g40", "d26", "d26b", "l24m", "l24s", "t62h", "t64h", "t66h", "t68h", "t70h", "t72h", "t74h", "t76h", "v54h", "v56h", "v58h", "v60h", "l20s", "l20b", "l22s", "l22b", "l25m", "l25s", "l26m", "l30s", "l32s"].indexOf(key);
         if (i < 0) {
             return [];
         }
-        if (i < 38) {
-            return [[Rez.Drawables.t62, Rez.Drawables.t64, Rez.Drawables.t66, Rez.Drawables.t68, Rez.Drawables.t70, Rez.Drawables.t72, Rez.Drawables.t74, Rez.Drawables.t76, Rez.Drawables.t62o, Rez.Drawables.t64o, Rez.Drawables.t66o, Rez.Drawables.t68o, Rez.Drawables.t70o, Rez.Drawables.t72o, Rez.Drawables.t74o, Rez.Drawables.t76o, Rez.Drawables.t62h, Rez.Drawables.t64h, Rez.Drawables.t66h, Rez.Drawables.t68h, Rez.Drawables.t70h, Rez.Drawables.t72h, Rez.Drawables.t74h, Rez.Drawables.t76h, Rez.Drawables.v54, Rez.Drawables.v56, Rez.Drawables.v58, Rez.Drawables.v60, Rez.Drawables.v54h, Rez.Drawables.v56h, Rez.Drawables.v58h, Rez.Drawables.v60h, Rez.Drawables.g36, Rez.Drawables.g40, Rez.Drawables.d26, Rez.Drawables.d26b, Rez.Drawables.l24m, Rez.Drawables.l24s][i], [Rez.JsonData.t62_m, Rez.JsonData.t64_m, Rez.JsonData.t66_m, Rez.JsonData.t68_m, Rez.JsonData.t70_m, Rez.JsonData.t72_m, Rez.JsonData.t74_m, Rez.JsonData.t76_m, Rez.JsonData.t62o_m, Rez.JsonData.t64o_m, Rez.JsonData.t66o_m, Rez.JsonData.t68o_m, Rez.JsonData.t70o_m, Rez.JsonData.t72o_m, Rez.JsonData.t74o_m, Rez.JsonData.t76o_m, Rez.JsonData.t62h_m, Rez.JsonData.t64h_m, Rez.JsonData.t66h_m, Rez.JsonData.t68h_m, Rez.JsonData.t70h_m, Rez.JsonData.t72h_m, Rez.JsonData.t74h_m, Rez.JsonData.t76h_m, Rez.JsonData.v54_m, Rez.JsonData.v56_m, Rez.JsonData.v58_m, Rez.JsonData.v60_m, Rez.JsonData.v54h_m, Rez.JsonData.v56h_m, Rez.JsonData.v58h_m, Rez.JsonData.v60h_m, Rez.JsonData.g36_m, Rez.JsonData.g40_m, Rez.JsonData.d26_m, Rez.JsonData.d26b_m, Rez.JsonData.l24m_m, Rez.JsonData.l24s_m][i]];
+        if (i < 26) {
+            return [[Rez.Drawables.t62, Rez.Drawables.t64, Rez.Drawables.t66, Rez.Drawables.t68, Rez.Drawables.t70, Rez.Drawables.t72, Rez.Drawables.t74, Rez.Drawables.t76, Rez.Drawables.t62o, Rez.Drawables.t64o, Rez.Drawables.t66o, Rez.Drawables.t68o, Rez.Drawables.t70o, Rez.Drawables.t72o, Rez.Drawables.t74o, Rez.Drawables.t76o, Rez.Drawables.v54, Rez.Drawables.v56, Rez.Drawables.v58, Rez.Drawables.v60, Rez.Drawables.g36, Rez.Drawables.g40, Rez.Drawables.d26, Rez.Drawables.d26b, Rez.Drawables.l24m, Rez.Drawables.l24s][i], [Rez.JsonData.t62_m, Rez.JsonData.t64_m, Rez.JsonData.t66_m, Rez.JsonData.t68_m, Rez.JsonData.t70_m, Rez.JsonData.t72_m, Rez.JsonData.t74_m, Rez.JsonData.t76_m, Rez.JsonData.t62o_m, Rez.JsonData.t64o_m, Rez.JsonData.t66o_m, Rez.JsonData.t68o_m, Rez.JsonData.t70o_m, Rez.JsonData.t72o_m, Rez.JsonData.t74o_m, Rez.JsonData.t76o_m, Rez.JsonData.v54_m, Rez.JsonData.v56_m, Rez.JsonData.v58_m, Rez.JsonData.v60_m, Rez.JsonData.g36_m, Rez.JsonData.g40_m, Rez.JsonData.d26_m, Rez.JsonData.d26b_m, Rez.JsonData.l24m_m, Rez.JsonData.l24s_m][i]];
         }
-        i -= 38;
-        return [[Rez.Fonts.l20s, Rez.Fonts.l20b, Rez.Fonts.l22s, Rez.Fonts.l22b, Rez.Fonts.l25m, Rez.Fonts.l25s, Rez.Fonts.l26m, Rez.Fonts.l30s, Rez.Fonts.l32s][i], [20, 20, 22, 22, 25, 25, 26, 30, 31][i]];
+        i -= 26;
+        return [[Rez.Fonts.t62h, Rez.Fonts.t64h, Rez.Fonts.t66h, Rez.Fonts.t68h, Rez.Fonts.t70h, Rez.Fonts.t72h, Rez.Fonts.t74h, Rez.Fonts.t76h, Rez.Fonts.v54h, Rez.Fonts.v56h, Rez.Fonts.v58h, Rez.Fonts.v60h, Rez.Fonts.l20s, Rez.Fonts.l20b, Rez.Fonts.l22s, Rez.Fonts.l22b, Rez.Fonts.l25m, Rez.Fonts.l25s, Rez.Fonts.l26m, Rez.Fonts.l30s, Rez.Fonts.l32s][i], [91, 94, 97, 100, 103, 106, 109, 112, 80, 82, 85, 88, 20, 20, 22, 22, 25, 25, 26, 30, 31][i]];
     }
 
-    // icons.png: every icon of SPEC.md §2, a row each, a column per size (20, 21, 22, 24 px; the bells 24 only), white with
-    // alpha, 2 px margin; [x, y, box]
+    // i20.png, i21.png, i22.png: every icon of SPEC.md §2 at that size, white with alpha, 2 px margin; i24.png: the pill's.
+    // [the sheet, x, y, box]
     function icon(name as String, size as Number) as Array? {
-        var i = ["sun", "steps", "sunset", "bolt", "mountain", "heart", "bell", "ring", "globe", "stairs", "phoneOff", "sensor", "rapid", "long", "carbs", "battery", "flame", "stopwatch", "wheelchair", "calendar", "event", "sunrise", "cloud", "cloudSun", "rain", "snow", "storm", "fog", "thermo", "gauge", "run", "bike", "hourglass", "stress", "drop", "breath", "lungs", "solar", "moon", "trend", "flag", "golf", "bell_paused", "bell_off"].indexOf(name);
+        var p = size > 22;
+        var i = (p ? ["carbs", "rapid", "sensor", "bell_paused", "bell_off"] :
+            ["sun", "steps", "sunset", "bolt", "mountain", "heart", "bell", "ring", "globe", "stairs", "phoneOff", "sensor", "rapid", "long", "carbs", "battery", "flame", "stopwatch", "wheelchair", "calendar", "event", "sunrise", "cloud", "cloudSun", "rain", "snow", "storm", "fog", "thermo", "gauge", "run", "bike", "hourglass", "stress", "drop", "breath", "lungs", "solar", "moon", "trend", "flag", "golf"]).indexOf(name);
         if (i < 0) {
             return null;
         }
-        var c = i >= 42 ? 3 : size <= 20 ? 0 : size <= 21 ? 1 : size <= 22 ? 2 : 3;
-        return [[0, 25, 51, 78][c], i * 29, [24, 25, 26, 28][c]];
+        var s = p ? 24 : size < 20 ? 20 : size;
+        var c = p ? 1 : [7, 14, 42][s - 20];
+        var box = s + 4;
+        return [[Rez.Drawables.i20, Rez.Drawables.i21, Rez.Drawables.i22, Rez.Drawables.i24][p ? 3 : s - 20], i % c * (box + 1), i / c * (box + 1), box];
     }
 }

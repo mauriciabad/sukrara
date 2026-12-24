@@ -362,6 +362,11 @@ jobs:
       - name: The face's memory
         if: steps.sdk.outputs.ready == 'true'
         run: xvfb-run -a -s "-screen 0 1280x1024x24" python3 apps/garmin/aura/tools/face_memory.py
+      # Its pictures in the watch's graphics memory, on every watch of its manifest: room for two looks at once, else the
+      # face stops when it is shown and dimmed right away (#365)
+      - name: Two looks of the face in every watch's graphics memory
+        if: steps.sdk.outputs.ready == 'true'
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" python3 apps/garmin/aura/tools/face_pool.py
       # What the phone, the watch or the storage may hand it (260 cases): nothing stops the face (#365)
       - name: The face on data it doesn't expect
         if: steps.sdk.outputs.ready == 'true'

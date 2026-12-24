@@ -272,7 +272,8 @@ lose the simulator, and the harness restarts it. So the `garmin` job, which `gat
 fixed set of 21 (`AURA_CASES` in checks.yml; 2026-11-17: 3.5 min in the simulator, 5 min for the job): the safety states (LO, HI, no readings, old, very low, extremely high,
 muted, sensor ended, phone lost), one case per dial, always-on, private and Spanish. It checks their numbers against
 `expect.json`, the battery label against every row, and each case's picture; it also builds the store package, which
-compiles every watch of the manifest, and holds the face's peak memory to its budget (`face_memory.py`, ~2 min). `garmin-all` runs only on `gh workflow run checks.yml --ref next -f full=true`,
+compiles every watch of the manifest, and holds the face's peak memory to its budget (`face_memory.py`, ~2 min)
+and two looks of it to every watch's graphics memory (`face_pool.py`, a few minutes). `garmin-all` runs only on `gh workflow run checks.yml --ref next -f full=true`,
 after `garmin` and outside `gate` (180-minute timeout): a matrix with one job per watch of `apps/garmin/aura/manifest.xml`
 (`garmin-sdk.sh plan`'s `devices-json`), every case on the Descent, the fixed set (`AURA_GATE_CASES`) on the others
 (artifacts `garmin-test-all-<watch>`). Both jobs start from `.github/actions/garmin` (packages, SDK, device files, cache,
@@ -560,6 +561,7 @@ face signed with the same key, and the store app is tied to it. `CIQ_KEY` points
 | The face's words against `words.json` | `python3 apps/garmin/aura/tools/garmin_test.py words` |
 | The phone link's tests (simulator) | `apps/garmin/tools/link-test.sh aura` |
 | The face's peak memory against its budget (simulator, its 128 KB) | `python3 apps/garmin/aura/tools/face_memory.py` ([apps/garmin/aura/README.md › Memory](../apps/garmin/aura/README.md#memory)) |
+| Two looks of the face in each watch's graphics memory (simulator, every watch) | `python3 apps/garmin/aura/tools/face_pool.py` |
 | The face on data it doesn't expect (simulator) | `python3 apps/garmin/aura/tools/face_odd.py` |
 | Numbers and pictures of every case (simulator) | `uv run --with pillow --with pyobjc-framework-Quartz apps/garmin/aura/tools/garmin_test.py run <dir> [<core refs>]` |
 | References without the dial, halo, sweep | `node apps/garmin/aura/tools/core_refs.mjs <dir>` (Chrome, like `tools/watchface/build.mjs`) |
@@ -621,7 +623,10 @@ picture drawn now). `docs/img/app/ref` and `docs/img/aura/ref` hold only what th
   where a tinted PNG keeps all 256 ([Resources › Fonts](https://developer.garmin.com/connect-iq/core-topics/resources/)).
   Bitmaps load into the graphics pool (3 MB on this watch), not the 128 KB heap
   ([Graphics](https://developer.garmin.com/connect-iq/core-topics/graphics/)). The always-on time is a stroked
-  variant (FreeType's stroker), not drawn twice; the halo has grown variants of the time and value (`t*h`, `v*h`).
+  variant (FreeType's stroker), not drawn twice; the halo has grown variants of the time and value (`t*h`, `v*h`), which
+  are Connect IQ fonts: black over a dim dial, an eighth of an atlas's graphics memory (#365). A font takes its edges from
+  the picture's brightness, in 4 levels, and ignores its transparency: grey on black for the halo; the small straight
+  texts' pictures are white with alpha, so their edges have no levels at all (simulator, 2026-12-24).
 - *Dials and alpha*: API 4's ARGB colours (`Graphics.createColor`, `setFill` / `setStroke`) and anti-aliasing work on
   this AMOLED (`alphaBlendingSupport` in the device's `compiler.json`), but Connect IQ has no gradients and blending is
   per primitive. So the dial is painted once into a 390 × 390 `BufferedBitmap` (graphics pool) and copied on every
@@ -647,7 +652,7 @@ picture drawn now). `docs/img/app/ref` and `docs/img/aura/ref` hold only what th
   sub-rectangle of its atlas drawn with `Dc.drawBitmap2` (API 4.2.1: `:bitmapX…`, `:tintColor`, `:transform`) at its
   angle; tinting needs `packingFormat="png"` ([Dc](https://developer.garmin.com/connect-iq/api-docs/Toybox/Graphics/Dc.html),
   [tint exception](https://forums.garmin.com/developer/connect-iq/f/discussion/359101/how-to-resolve-exception-source-must-not-use-a-color-palette)).
-  The icons are one tinted, rotated atlas the same way.
+  The icons are drawn the same way, tinted and rotated, from a sheet per size.
 - *Settings*: properties + `settings.xml` (generated from the schema) for the Connect IQ app, and `getSettingsView()`
   (Menu2) on the watch, which sideloaded faces need
   ([Properties](https://developer.garmin.com/connect-iq/core-topics/properties-and-app-settings/),

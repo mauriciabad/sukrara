@@ -124,20 +124,19 @@ class AuraHalo {
             sparkCut(dc, m);
             return;
         }
-        var black = 0x000000;
         // the time and the value: their glyphs grown 6.5 px
-        var tk = "t" + m.T.toString() + "h";
+        var tk = "t" + m.T.toString();
         var t0 = -m.tW / 2;
         var cs = m.tStr.toCharArray();
         for (var i = 0; i < cs.size(); i++) {
-            AuraDraw.text(dc, tk, AuraMath.r1(t0 + m.txs[i]), AuraMath.r1(m.tBase), cs[i].toString(), black, Graphics.TEXT_JUSTIFY_CENTER);
+            AuraDraw.grown(dc, tk, AuraMath.r1(t0 + m.txs[i]), AuraMath.r1(m.tBase), cs[i].toString());
         }
         AuraDraw.drop(); // one font's glyph table in the heap at a time (#217)
         if (m.valueOn) {
-            var vk = "v" + m.V.toString() + "h";
+            var vk = "v" + m.V.toString();
             cs = m.vStr.toCharArray();
             for (var i = 0; i < cs.size(); i++) {
-                AuraDraw.text(dc, vk, AuraMath.r1(m.x0 + m.vxs[i]), AuraMath.r1(m.vBase), cs[i].toString(), black, Graphics.TEXT_JUSTIFY_CENTER);
+                AuraDraw.grown(dc, vk, AuraMath.r1(m.x0 + m.vxs[i]), AuraMath.r1(m.vBase), cs[i].toString());
             }
             AuraDraw.drop();
         }
