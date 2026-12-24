@@ -128,39 +128,37 @@ class CarDecisionsTest {
         assertFalse(CarFacts().shows)
     }
 
-    @Test fun `a glucose that the car holds while it opens no newer one means another card is in front`() {
-        val shows = HeldCover().posted("124", 0, playing = true).opened("124", 100, playing = true)
+    @Test fun `a glucose that the car holds while it opens no newer one is old from the first of them on`() {
+        val shows = HeldCover().posted("124", 0).opened("124", 100)
         assertNull("the newest is up", shows.behindMs)
-        val next = shows.posted("120", 60_000, playing = true)
-        assertFalse(next.away(69_999))
-        assertTrue(next.away(70_000))
-        assertTrue("and the driver chose it", next.whilePlaying)
-        assertTrue("counted from the first it didn't open", next.posted("115", 69_000, playing = true).away(70_000))
-        assertFalse("opened late: it is in front", next.opened("120", 69_000, playing = true).away(999_999))
-        val older = next.posted("115", 61_000, playing = true).opened("120", 62_000, playing = true)
-        assertFalse("it opens, one behind", older.away(71_999))
-        assertTrue(older.away(72_000))
+        val next = shows.posted("120", 60_000)
+        assertEquals(60_000L, next.behindMs)
+        assertEquals("more news doesn't put it off", 60_000L, next.posted("115", 69_000).behindMs)
+        assertNull("opened late: it is in front", next.opened("120", 69_000).behindMs)
+        assertEquals("it opens, one behind", 62_000L, next.posted("115", 61_000).opened("120", 62_000).behindMs)
     }
 
     @Test fun `no number is old while nothing newer says so`() {
-        assertFalse("a car that opens no cover holds none", HeldCover().posted("124", 0, true).posted("120", 1, true).away(999_999))
-        val shows = HeldCover().posted("124", 0, playing = true).opened("124", 100, playing = true)
-        assertFalse("only the song changed", shows.posted("124", 5_000, playing = true).away(999_999))
-        val plain = shows.posted(null, 5_000, playing = true)
-        assertTrue("another person's, which had to go", plain.away(15_000))
-        assertFalse("a new song's own cover, then the same glucose again", plain.posted("124", 5_500, playing = true).away(999_999))
-        assertFalse("the song's own cover is up", plain.opened(null, 5_100, playing = true).posted("120", 5_500, true).away(999_999))
+        assertNull("a car that opens no cover holds none", HeldCover().posted("124", 0).posted("120", 1).behindMs)
+        val shows = HeldCover().posted("124", 0).opened("124", 100)
+        assertNull("only the song changed", shows.posted("124", 5_000).behindMs)
+        val plain = shows.posted(null, 5_000)
+        assertEquals("another person's, which had to go", 5_000L, plain.behindMs)
+        assertNull("a new song's own cover, then the same glucose again", plain.posted("124", 5_500).behindMs)
+        assertNull("the song's own cover is up", plain.opened(null, 5_100).posted("120", 5_500).behindMs)
     }
 
-    @Test fun `music that starts doesn't wait for the ten seconds, and a call is no choice of the driver's`() {
-        val shows = HeldCover().posted("124", 0, playing = true).opened("124", 100, playing = true)
-        val alarm = shows.posted("62", 60_000, playing = true)
-        assertFalse(alarm.away(62_999, starting = true))
-        assertTrue(alarm.away(63_000, starting = true))
-        val call = shows.posted("120", 60_000, playing = false)
-        assertTrue(call.away(70_000))
-        assertFalse(call.whilePlaying)
-        assertFalse("as it was at the first", call.posted("119", 65_000, playing = true).whilePlaying)
+    @Test fun `music that starts doesn't wait, and a call is no choice of the driver's`() {
+        val shows = HeldCover().posted("124", 0).opened("124", 100)
+        assertFalse(shows.oldAtStart(999_999))
+        val next = shows.posted("62", 60_000)
+        assertFalse(next.oldAtStart(62_999))
+        assertTrue(next.oldAtStart(63_000))
+        assertFalse(next.inCall)
+        val call = shows.posted("120", 60_000, inCall = true)
+        assertTrue(call.inCall)
+        assertTrue("as it was at the first", call.posted("119", 65_000, inCall = false).inCall)
+        assertFalse(next.posted("61", 65_000, inCall = true).inCall)
     }
 
     @Test fun `a picture is too old half a minute after its own next step`() {

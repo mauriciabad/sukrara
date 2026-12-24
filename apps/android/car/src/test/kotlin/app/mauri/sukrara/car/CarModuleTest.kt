@@ -260,7 +260,8 @@ class CarModuleTest {
             told.buttons!!.onPause()
             assertEquals(listOf("next", "pause"), pressed)
             passes(CardSession.GOODBYE_MS * 2)
-            assertFalse("it stays", "released" in told.told)
+            assertEquals("a new one, which stays", 1, told.told.count { it == "released" })
+            assertEquals("active", told.told.last { it.endsWith("active") })
         }
 
     @Test fun `left for another card, a new session waits behind it, and the buttons reach the music all the time`() =
@@ -285,7 +286,8 @@ class CarModuleTest {
             settle()
             new()
             passes(HeldCover.AWAY_MS + 100)
-            assertEquals("the glucose goes first, and it still says that it plays", listOf("song"), new())
+            assertEquals("the glucose goes first, and it still says what the music says", listOf("song"), new())
+            assertFalse(told.words!!.containsKey(AndroidCardSession.ACCENT))
             told.buttons!!.onPause()
             passes(CardSession.GOODBYE_MS)
             assertEquals(listOf("inactive", "released"), new())

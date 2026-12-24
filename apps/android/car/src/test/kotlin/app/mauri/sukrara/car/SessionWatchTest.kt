@@ -470,7 +470,9 @@ class SessionWatchTest {
         givesKeys(null, "")
         nothing("nobody has them")
         givesKeys(null, "com.a")
+        assertFalse(watch.inCall())
         audio.mode = AudioManager.MODE_IN_CALL
+        assertTrue(watch.inCall())
         nothing("a call has them")
         audio.mode = AudioManager.MODE_NORMAL
         Phone.allowed = false

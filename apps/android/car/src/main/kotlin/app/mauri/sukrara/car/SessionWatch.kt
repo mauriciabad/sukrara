@@ -164,12 +164,14 @@ internal class SessionWatch(
         if (events.isEmpty()) return
         // it can't be told: the key could come back here without end
         val to = keysPackage().orEmpty()
-        if (to.isEmpty() || to == context.packageName || audio.mode != AudioManager.MODE_NORMAL) {
+        if (to.isEmpty() || to == context.packageName || inCall()) {
             log("play goes nowhere: no music app has the keys")
             return
         }
         events.forEach(audio::dispatchMediaKeyEvent)
     }
+
+    override fun inCall() = audio.mode != AudioManager.MODE_NORMAL
 
     /** Who Android gives a media key to now, or would wake with it; "" = nobody, null = no access. */
     private fun keysPackage(): String? =

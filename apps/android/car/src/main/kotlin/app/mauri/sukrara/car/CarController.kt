@@ -112,9 +112,6 @@ internal class CarController(
     private var wanted: CoverRequest? = null
     private var shown: CoverRequest? = null
 
-    /** The music played as [wanted] was asked for: a moment later an alarm of the same reading may have stopped it. */
-    private var wantedPlaying = false
-
     private var painting: Job? = null
 
     /** A new song waits for its picture. */
@@ -147,6 +144,9 @@ internal class CarController(
 
     /** On the way from a card that was left to a new one behind the driver's. */
     private enum class Fresh {
+        /** The old one, with the song's own cover: should the car open that, the driver is back. */
+        Leaving,
+
         /** No card: the car forgets the old one, with its picture. */
         Gone,
 
@@ -161,10 +161,10 @@ internal class CarController(
     private var freshDue: Job? = null
 
     /**
-     * The music session behind whose card ours waits: it says "paused", whatever the music does, or it would jump in front of the card
-     * that the driver chose. Null = it says what the music says.
+     * The music app during which ours waits behind the card that the driver chose: it says "paused", whatever the music does, or it would
+     * jump in front. Null = it says what the music says.
      */
-    private var waits: Any? = null
+    private var waits: String? = null
 
     /** The pictures that are up, to post them again; the wait before that ([ask]). */
     private var drawn: Covers? = null
@@ -176,7 +176,9 @@ internal class CarController(
             override fun send(command: CarCommand) {
                 remote.send(command)
                 // *play* while the music plays: somebody believed our "paused"
-                if (command == CarCommand.Play && up && waits != null && plays) guarded { back() }
+                if (command != CarCommand.Play || !up || waits == null || !plays) return
+                Log.d(CAR_TAG, "play pressed on the waiting card")
+                guarded { back() }
             }
         }
 
@@ -206,7 +208,10 @@ internal class CarController(
 
     override fun music(now: Music?) =
         guarded {
-            if (fresh == Fresh.AtStart && now?.session != music?.session) fresh = null
+            val other = now?.session != music?.session
+            if (other && fresh == Fresh.AtStart) fresh = null
+            // as in play()
+            if (other && now?.play?.active == true && held.oldAtStart(elapsedMs())) stepBack()
             music = now
             scene?.let(::update)
         }
@@ -215,15 +220,14 @@ internal class CarController(
         guarded {
             val before = music ?: return@guarded
             music = before.copy(play = now)
-            val starts = now.active && !before.play.active
-            if (starts && fresh == Fresh.AtStart) {
+            if (fresh == Fresh.AtStart && now.active && !before.play.active) {
                 fresh = null
                 scene?.let(::update)
                 return@guarded
             }
             if (!up || postedOf != before.session) return@guarded
             // ours would come to the front with it, and with the old number
-            if (starts && held.away(elapsedMs(), starting = true) && stepBack()) return@guarded
+            if (now.active && posted?.active != true && held.oldAtStart(elapsedMs()) && stepBack()) return@guarded
             // nothing else is looked at before: the wheel's keys follow the order in which the two sessions start
             post(before.session, now)
         }
@@ -311,7 +315,6 @@ internal class CarController(
         if (next == wanted) return
         if (shown?.let { it.hasGlucose && next.isOfAnother(it) } == true) plain()
         wanted = next
-        wantedPlaying = plays
         painting?.cancel()
         painting = scope.launch { painted(next, painter.paint(next)) }
         if (deadline == null) {
@@ -346,8 +349,8 @@ internal class CarController(
         of: Any,
         play: Play,
     ) {
-        // other music that starts brings ours in front with it, as always
-        if (of != waits) waits = null
+        // another music app that starts brings ours in front with it, as always
+        if (music?.app != waits) waits = null
         PlayPosts.after(posted, postedOf, of, play).forEach { session.post(if (waits == null) it else it.paused(elapsedMs())) }
         posted = play
         postedOf = of
@@ -375,7 +378,7 @@ internal class CarController(
         drawn = covers
         card.value = if (r.hasGlucose) OnCard(m?.app, own = m == null) else OnCard()
         settle(r)
-        watchOpened(pictures.address, r.shows(), wantedPlaying)
+        watchOpened(pictures.address, r.shows())
     }
 
     /** [r] is up: nothing is due until its own next step. */
@@ -403,7 +406,7 @@ internal class CarController(
         drawn = null
         stepDue?.cancel()
         card.value = OnCard()
-        watchOpened(pictures.address, glucose = null, plays)
+        watchOpened(pictures.address, glucose = null)
     }
 
     /** A picture that is due didn't come: the music's own card is better than an old value. */
@@ -417,37 +420,51 @@ internal class CarController(
 
     /**
      * Another card is in front, and the car holds an old number on ours, which nobody can change there: ours goes, and the picture with
-     * it. A new one begins behind the card in front. If the driver chose that one while the music played, ours [waits]; after a call that
-     * stopped the music, it comes back with the music. False = nothing is done about it (the bench).
+     * it ([replace]). First it gets the song's own cover, and goes on as it was: a driver who comes back in that moment keeps it. False =
+     * nothing is done about it (the bench).
      */
     private fun stepBack(): Boolean {
+        if (fresh != null) return true
         val then = scene?.facts?.away ?: return false
         Log.d(CAR_TAG, "card away with an old cover: $then")
         if (then == AwayCard.Stays) return false
-        log("another card is in front in the car: Sukrara's begins again behind it")
-        val of = postedOf.takeIf { held.whilePlaying }
-        painting?.cancel()
+        val app = music?.app?.takeIf { waits != null || !held.inCall }
+        listOf(painting, songDue, deadline).forEach { it?.cancel() }
+        songDue = null
+        deadline = null
         wanted = null
-        shut(session::leave)
-        freshDue?.cancel()
-        if (then == AwayCard.Gone) {
-            fresh = Fresh.AtStart
-            return true
-        }
-        waits = of
-        fresh = Fresh.Gone
-        freshDue =
-            scope.launch {
-                delay(CardSession.GOODBYE_MS + FORGET_MS)
-                // one that comes to the front with the music has the glucose from the start
-                fresh = Fresh.Bare.takeIf { waits != null || music?.play?.active != true }
-                Log.d(CAR_TAG, "card new, ${if (waits == null) "as the music" else "paused, waiting"}")
-                look()
-                delay(BARE_MS)
-                fresh = null
-                look()
-            }
+        fresh = Fresh.Leaving
+        plain()
+        freshDue = scope.launch { replace(then, app) }
         return true
+    }
+
+    /**
+     * The old session ends and a new one begins. If the driver chose the card in front, it waits behind it while [app] plays; after a call
+     * it comes back with the music.
+     */
+    private suspend fun replace(
+        then: AwayCard,
+        app: String?,
+    ) {
+        delay(CardSession.GOODBYE_MS)
+        guarded {
+            log("another card is in front in the car: Sukrara's begins again behind it")
+            fresh = if (then == AwayCard.Gone) Fresh.AtStart else Fresh.Gone
+            waits = app.takeIf { then == AwayCard.Waits }
+            shut(session::drop)
+        }
+        if (then == AwayCard.Gone) return
+        delay(FORGET_MS)
+        // meanwhile another app may play
+        if (waits != music?.app) waits = null
+        // one that comes to the front with the music has the glucose from the start
+        fresh = Fresh.Bare.takeIf { waits != null || !plays }
+        Log.d(CAR_TAG, "card new, ${if (waits == null) "as the music" else "paused, waiting"}")
+        look()
+        delay(BARE_MS)
+        fresh = null
+        look()
     }
 
     /**
@@ -470,7 +487,7 @@ internal class CarController(
         val covers = drawn ?: return
         val pictures = CarPictures(shelf.put(covers.address), covers.bitmap, covers.accent)
         session.post(song, pictures)
-        watchOpened(pictures.address, r.shows(), plays, asks = true)
+        watchOpened(pictures.address, r.shows(), asks = true)
     }
 
     /** The driver is back at our card: it says again what the music says. */
@@ -539,7 +556,6 @@ internal class CarController(
     private fun watchOpened(
         address: Uri,
         glucose: CoverRequest?,
-        playing: Boolean,
         asks: Boolean = false,
     ) {
         Log.d(CAR_TAG, "cover ${address.short} posted, reading ${readingAge()} s old")
@@ -557,8 +573,12 @@ internal class CarController(
             }
         unopened[address] = Posted(glucose, elapsedMs(), asks, timer)
         // the shelf has only the newest two: an older one can't be opened any more
-        while (unopened.size > MemoryShelf.KEPT && !unopened.values.first().timer.isActive) unopened.remove(unopened.keys.first())
-        hold(held.posted(glucose, elapsedMs(), playing))
+        while (unopened.size > MemoryShelf.KEPT) {
+            val (oldest, cover) = unopened.entries.first()
+            if (cover.timer.isActive) break
+            unopened.remove(oldest)
+        }
+        hold(held.posted(glucose, elapsedMs(), watch.inCall()))
     }
 
     /** The car has [address]'s picture: what was posted before it doesn't matter any more. */
@@ -567,12 +587,19 @@ internal class CarController(
             val cover = unopened[address] ?: return@guarded
             val before = unopened.keys.takeWhile { it != address } + address
             before.forEach { unopened.remove(it)?.timer?.cancel() }
-            hold(held.opened(cover.glucose, elapsedMs(), plays))
+            hold(held.opened(cover.glucose, elapsedMs(), watch.inCall()))
+            if (fresh == Fresh.Leaving) {
+                // the driver came back in time, and the old number is gone: nothing needs to be replaced
+                freshDue?.cancel()
+                fresh = null
+                look()
+                return@guarded
+            }
             if (waits == null || cover.glucose == null) return@guarded
             if (cover.asks && elapsedMs() - cover.atMs < AT_ONCE_MS) back() else ask()
         }
 
-    /** A card in front opens a cover long before [HeldCover.AWAY_MS]: until then nothing is known. */
+    /** A card in front opens a cover long before [HeldCover.AWAY_MS]; until then nothing is known. */
     private fun hold(now: HeldCover) {
         val since = held.behindMs
         held = now

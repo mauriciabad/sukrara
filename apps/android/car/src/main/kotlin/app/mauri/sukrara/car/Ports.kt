@@ -63,6 +63,9 @@ interface MusicWatch {
      */
     fun wakes(): KeyWay?
 
+    /** The phone rings or is in a call, which has the car's screen. */
+    fun inCall(): Boolean
+
     interface Listener {
         /** Other music, or none for [LINGER_MS]. */
         fun music(now: Music?)
@@ -128,8 +131,9 @@ interface MusicRemote {
 /** Our media session. No sound, no audio focus, no notification, no browser service, no media button receiver. */
 interface CardSession {
     /**
-     * Makes it if there is none; one that is saying goodbye ([close]) stays. The car sees it once it has a state and a song. [tap] = what a
-     * tap on the card opens on the phone: the music app's own page, else ours. [remote] = where its buttons go from now on.
+     * Makes it if there is none; never one again that said goodbye, because the car may hold an old picture of it. The car sees it once
+     * it has a state and a song. [tap] = what a tap on the card opens on the phone: the music app's own page, else ours. [remote] = where
+     * its buttons go from now on.
      *
      * [keys] = what Android sends a media key to once nobody has a session any more. After Sukrara's own alarm Android takes our
      * session for the last one that played, forgets the music app and remembers only what this one names. Without it the headphones'
@@ -152,11 +156,8 @@ interface CardSession {
     /** Says "paused" and takes the glucose off ([Face.Plain] twice) at once, and ends the session [GOODBYE_MS] later. */
     fun close()
 
-    /**
-     * Ends it too, and for good: the next [open] makes another session, a card of which the car holds no picture. Until it ends it
-     * goes on as it was, but without the glucose: whatever is pressed in that moment still means what its card says, and goes on.
-     */
-    fun leave()
+    /** Ends it now: its card goes, and the picture that the car holds of it. */
+    fun drop()
 
     companion object {
         const val GOODBYE_MS = 2_000L

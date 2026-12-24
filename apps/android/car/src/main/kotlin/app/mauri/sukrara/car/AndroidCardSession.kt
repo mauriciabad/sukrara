@@ -29,16 +29,12 @@ internal class AndroidCardSession(
     private var song: Song? = null
     private var play: Play? = null
 
-    /** The buttons' way now: a session that is opened again during its goodbye gets the new drive's. */
+    /** The buttons' way now. */
     private var remote: MusicRemote? = null
-    private val end =
-        Runnable {
-            val s = session
-            session = null
-            song = null
-            play = null
-            s?.let(::release)
-        }
+
+    /** It says goodbye: the next [open] makes another. */
+    private var closing = false
+    private val end = Runnable { release() }
 
     @Suppress("DEPRECATION") // the one that replaced it names only Sukrara's own receivers
     override fun open(
@@ -46,7 +42,7 @@ internal class AndroidCardSession(
         keys: PendingIntent?,
         remote: MusicRemote,
     ) {
-        handler.removeCallbacks(end)
+        if (closing) release()
         this.remote = remote
         val s = session ?: MediaSession(context, TAG).also { it.setCallback(Buttons(), handler) }
         session = s
@@ -79,6 +75,7 @@ internal class AndroidCardSession(
 
     override fun close() {
         if (session == null) return
+        closing = true
         // first: it ends whatever fails below
         handler.removeCallbacks(end)
         handler.postDelayed(end, CardSession.GOODBYE_MS)
@@ -86,28 +83,23 @@ internal class AndroidCardSession(
         song?.let { post(it, plainPictures(it, shelf)) }
     }
 
-    override fun leave() {
-        val old = session ?: return
-        // first: it ends whatever fails below
-        handler.removeCallbacks(end)
-        handler.postDelayed({ release(old) }, CardSession.GOODBYE_MS)
-        val last = song
-        session = null
-        song = null
-        play = null
-        last?.let { old.setMetadata(metadataOf(it, plainPictures(it, shelf))) }
+    override fun drop() {
+        if (session != null) release()
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private fun release(old: MediaSession) {
+    private fun release() {
+        handler.removeCallbacks(end)
+        closing = false
         try {
-            old.isActive = false
-            old.release()
+            session?.isActive = false
+            session?.release()
         } catch (e: Throwable) {
             Survived.report("car session", e)
         }
-        // after leave() another one may stand by now, with its own pictures and the same way for its buttons
-        if (session != null) return
+        session = null
+        song = null
+        play = null
         remote = null
         gone()
     }

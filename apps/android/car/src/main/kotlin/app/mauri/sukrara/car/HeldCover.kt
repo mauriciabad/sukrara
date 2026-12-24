@@ -18,39 +18,39 @@ internal data class HeldCover(
     private val newest: Any? = null,
     /** Since when the newest says something else than the held glucose, ms; null = it doesn't. */
     val behindMs: Long? = null,
-    /** The music played then: the driver put another card in front, not a call that stopped the music. */
-    val whilePlaying: Boolean = false,
+    /** In a call then, which has the car's screen: no choice of the driver's. */
+    val inCall: Boolean = false,
 ) {
     /** A cover with [glucose] was posted. A song that changes alone makes no number old. */
     fun posted(
         glucose: Any?,
         nowMs: Long,
-        playing: Boolean,
-    ): HeldCover = copy(newest = glucose).since(behindMs ?: nowMs, if (behindMs == null) playing else whilePlaying)
+        inCall: Boolean = false,
+    ): HeldCover = copy(newest = glucose).since(behindMs ?: nowMs, if (behindMs == null) inCall else this.inCall)
 
     /** The car opened the cover with [glucose]. */
     fun opened(
         glucose: Any?,
         nowMs: Long,
-        playing: Boolean,
-    ): HeldCover = copy(held = glucose).since(nowMs, playing)
+        inCall: Boolean = false,
+    ): HeldCover = copy(held = glucose).since(nowMs, inCall)
 
     /**
-     * Another card is in front, and ours holds an old number. [starting] = the music starts now, which would bring ours to the front with
-     * it: what is known by then has to do.
+     * The music starts now, which would bring ours to the front: with an old number, as far as can be told by then. Without a start there
+     * is time until [AWAY_MS].
      */
-    fun away(
-        nowMs: Long,
-        starting: Boolean = false,
-    ): Boolean = behindMs != null && nowMs - behindMs >= if (starting) START_MS else AWAY_MS
+    fun oldAtStart(nowMs: Long): Boolean = behindMs != null && nowMs - behindMs >= START_MS
 
     private fun since(
         ms: Long,
-        playing: Boolean,
-    ) = if (held == null || held == newest) copy(behindMs = null, whilePlaying = false) else copy(behindMs = ms, whilePlaying = playing)
+        inCall: Boolean,
+    ) = if (held == null || held == newest) copy(behindMs = null, inCall = false) else copy(behindMs = ms, inCall = inCall)
 
     companion object {
-        /** A card in front opened each cover within 1.5 s, on a very busy computer: after so long it isn't in front, ms. */
+        /**
+         * A card in front opened each cover within 1.5 s, on a very busy computer: one that hasn't for so long isn't in front, ms. Counted
+         * from [behindMs].
+         */
         const val AWAY_MS = 10_000L
 
         /** The same where it can't be waited for, ms. */
@@ -59,8 +59,8 @@ internal data class HeldCover(
 }
 
 /**
- * What happens once [HeldCover.away]. A release build knows only [Waits]; the other two are there for the bench to compare (a debug
- * build's `CAR --es away`), and go once it has decided.
+ * What happens to a card that holds an old number behind another one ([HeldCover]). A release build knows only [Waits]; the other two
+ * are there for the bench to compare (a debug build's `CAR --es away`), and go once it has decided.
  */
 enum class AwayCard {
     /** Nothing, as before 24 December: swiped back, the old number stands until the new cover is there. */

@@ -5024,7 +5024,7 @@ wearer and follower, with or without a pump; no root. Off by default: a passenge
   driver swipes back. So once a newer picture has waited there for 10 s, Sukrara's card is replaced by a new one, which holds none
   (`HeldCover`, docs/58 *A card that was swiped away*). The driver's card stays in front, also when the music pauses and goes on or an alarm
   sounds; the glucose is one swipe away: the song's cover, then the current value, and a second or two later the *pause* button. The
-  music's buttons and keys work all the time. If a call or a direction had stopped the music, the glucose comes back with the music.
+  music's buttons and keys work all the time. After a call that had the car's screen, the glucose comes back with the music.
 - **Behind the wheel**: a screen that the car draws itself gets the song's own cover, never the glucose, because Sukrara can't take a picture
   back from there. The page has nothing for it until the parked check exists that could allow it for a car (docs/58).
 - **Home's tip** *Glucose in your car* ([Closed tips](#closed-tips)): the last one, once a car was connected and while none is, only with the

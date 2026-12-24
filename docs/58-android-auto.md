@@ -150,9 +150,10 @@ from outside, so **the card goes, and the picture with it**:
 
 1. **Noticed.** The car holds a glucose of ours and hasn't opened the cover that replaces it for 10 s (a card in front takes 1.5 s at
    most [B]). So another card is in front.
-2. **Replaced.** Our session ends as it was, "playing", with the song's own cover: a press in that moment still means what the card says,
-   and reaches the music. It is gone 2 s later. After one more second a new session stands there, "paused", with the song's own cover;
-   2 s later it gets the glucose. A new session is a new card, because Android Auto lists sessions, not apps
+2. **Replaced.** Our session gets the song's own cover and goes on as it was for 2 s: a press in that moment still means what the card says,
+   and reaches the music. Should the car open that cover, the driver has just come back: the glucose follows, and nothing is replaced.
+   Else the session ends. A second later a new one stands there, "paused", with the song's own cover; 2 s later it gets the glucose. A new
+   session is a new card, because Android Auto lists sessions, not apps
    ([media3](https://github.com/androidx/media/blob/release/libraries/session/src/main/java/androidx/media3/session/MediaSession.java)
    [P]), and one that is "paused" from its start stays behind [B, with the test app].
 3. **Swiped back.** The new card holds no number. The car opens the newest cover, and that is the sign. A second later Sukrara posts the
@@ -165,7 +166,7 @@ from outside, so **the card goes, and the picture with it**:
 | Comes back while it is being noticed (about 12 s) | For a moment the value before, whose successor is seconds old |
 | Comes back later, after 2 minutes or 40 | The song's cover, then the current value; the button turns from *play* to *pause* a second or two later |
 | Stays away; the song changes, or the music pauses and goes on, by hand or for an alarm | Their own card, all the time. Ours has the new song |
-| Has another card in front because a call stopped the music | Ours comes back with the music, with the current value |
+| Is in a call as a reading comes, and Android Auto shows the call | Ours comes back with the music, with the current value |
 | Starts another music app | Ours in front with it, as at each start |
 | Opens Maps over everything | No change: covers are opened there |
 | Turns the switch off, or leaves the car | Nothing of ours |
@@ -180,8 +181,11 @@ from outside, so **the card goes, and the picture with it**:
   in Android (ours makes no sound) and in Android Auto (the app that started last [B]). On our card *play* stands only until the second
   look has answered. Pressed then, it goes to the music, which plays already, and the session says the truth at once: somebody believed it.
   It isn't turned into *pause*: Android Auto may send *play* by itself, and that would stop the music.
-- **Music that goes on while it is being noticed** (an alarm pauses it for some seconds) would bring ours to the front, with the old
-  number. Then 3 s without the cover being opened are enough.
+- **Music that goes on, or another app that starts, while it is being noticed** (an alarm pauses the music for some seconds) would bring ours
+  to the front, with the old number. Then 3 s without the cover being opened are enough, and ours doesn't start until it is replaced.
+- **It waits by app, not by session:** some music apps begin a new session for each song.
+- **No session that said goodbye is used again** (the switch off and on within 2 s, a picture that came too late): the car may hold an old
+  picture of it.
 - **A car that opens no cover at all** holds no glucose either: nothing is ever replaced.
 - **What it costs:** music that goes on after a pause no longer brings the glucose back to a driver who swiped it away. They swipe, or
   start another music app.
@@ -485,7 +489,9 @@ On the emulator, in this order. **1 decides the rest.**
     - Away over one reading and 20 s more, then back: what stands in the first pictures? Never the old number. The same after 10 minutes.
     - While away, at the replacement: does the driver's card stay in front? Is a cover of the new session opened before the swipe? Is ours
       one swipe away afterwards?
-    - The wheel's *play / pause* and *next*, 5 each, while ours waits, and in the 5 s of the replacement. The music obeys each.
+    - The wheel's *play / pause* and *next*, 5 each, while ours waits, and in the 3 s of the replacement. The music obeys each. *Play pressed on
+      the waiting card* in the log without a touch on it: Android Auto sends the wheel's keys, or a *play* of its own, to ours.
+    - Off, 0.4 / 1.0 / 1.7 s, on, then *next* and *pause* on the card, once more: a new session answers now, not the old one.
     - Back: how long until *pause* stands there? A swipe over ours to the next card: does that one stay?
     - Away, then a pause of 20 s and *play* on the music's card; an own alarm; a call: which card is in front afterwards?
     - The car's own screen over Android Auto (`focus video off` in the head unit, a reading, `focus video on`), the app list, the assistant:
@@ -500,7 +506,7 @@ disallow_listener`. For 7, `SYNTHETIC --ez frozen true`. For 8, `CAR --es shape 
 --ei cycle 135` (its lowest point). What Sukrara says: `adb shell dumpsys media_session` (session `SukraraCar`) and `adb logcat -s
 SukraraDebug Sukrara.car`: `CAR` alone logs what counts and what the car shows; `Sukrara.car` follows every cover by the end of its random
 name: *posted* (with the reading's age), *opened after … s*, *not opened after 10 s* (*replaced* when a newer one is up), *after 30 s*, and every
-other app that asked for one. For 13 it also says *card away with an old cover*, *card new, paused, waiting* and *card back in front*.
+other app that asked for one. For 13 it also says *card away with an old cover*, *card new, paused, waiting*, *play pressed on the waiting card* and *card back in front*.
 `CAR --es away stays|gone|waits` compares what happens to such a card: nothing, none until the music starts, or the new one (what a release
 does); the two that lose go from the code once this is decided.
 
