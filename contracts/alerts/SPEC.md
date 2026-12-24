@@ -873,6 +873,9 @@ The wearer's own phone never rings them again (her pump and its app do).
   sound. No repeats: the pump repeats its own alarm, and the notice stays on screen until the alarm ends. An alarm
   that began long ago and is still open when the follower first hears of it (a reconnect, a new follower) rings: insulin
   still isn't going in.
+- **A ring that the phone couldn't sound** (Android, #372) isn't that one ring yet: it is tried again every minute while the pump data is
+  fresh, until it sounds, the alarm ends, or the person swipes it away or opens the app. Data that turned old holds it, also after a
+  restart; fresh data that still has the alarm lets it ring.
 - **The same alarm never rings twice**: an alarm is its pump kind and start `t`; the same alarm in every event, after
   a restart or a reconnect stays as it is. A new alarm of the kind after the earlier ones ended (none of the alarms that
   rang is still open) rings again, also when the follower never saw the end. Another cause of a kind already up (an
@@ -962,6 +965,8 @@ Scenarios `sensor-ended.txt`.
     be right behind them: while the notice is up, each newer one gives the readings their 15 min again before it rings;
   - **after an hour** the end is disproved (§1): no data's own rules count from there, so the rings have a limit. A new sensor that
     nobody logged, with a reading every 18 min for 12 h: three rings, then no data 20 min after the last reading.
+- **A ring that the phone couldn't sound** (Android, #372) is tried again every minute for 15 min from it, the age at which a reading ends
+  its alert (§1), until it sounds, the notice goes, or the person swipes it away or opens the app. Then the notice stays without sound.
 - **Whose end.** The sensor is known by its id or, without one, its end. Another sensor, seen running, starts anew. A device that has
   read nothing of that sensor says it at most 12 h after it ended, so who follows since today hears nothing of last week's. One
   that has read it says it whenever it learns of the end: a Mac can sleep through it for days, a phone can be off or have ended the

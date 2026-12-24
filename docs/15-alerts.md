@@ -374,7 +374,13 @@ normal notification and says a Focus can hold it back.
     Disturb without alarms) while the alert itself is set to notification volume.
   - **A ring is saved as rung only after that.** The followers are told first; the alarm stays a minute away until then. A ring
     nobody could sound is saved as still due (`AlertRecord.unheard`) and rings again a minute later, also in a new process, until it is
-    heard, the person answers it (opens the app, swipes it away, mutes it) or it is over.
+    heard, the person answers it (opens the app, swipes it away, *Mute*, *Remind less*) or it is over. What the person does never
+    makes one ring, not even another alert's: that one waits for its minute.
+  - **How long it stays due** is the first ring's own condition. A glucose alert ends when its reading is 15 min old, and *No data* goes
+    on, being still true. A follower's pump alarm rings only from fresh pump data (`PumpAlarmsNow.fresh`, by the source's cadence,
+    5 min at least), so a phone that comes back hours later waits until it hears that the alarm is still open. *Sensor ended* has no
+    data that ages: 15 min from its ring, as a glucose alert after its reading. Longer would ring for a sensor that may be replaced; after that
+    the notice stays up without sound.
   - **An answer comes first:** *Mute*, *Mute all* or a swipe in those seconds is told to `RingProof` before the runtime takes it in
     (which waits for its turn), so nothing sounds after it, neither Android's sound nor Sukrara's. Each notification has its own
     ring: as *Sensor ended* or one pump alarm goes, another that rings in the same moment isn't answered.

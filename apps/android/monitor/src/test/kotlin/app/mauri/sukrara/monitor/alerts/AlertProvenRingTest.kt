@@ -407,6 +407,101 @@ class AlertProvenRingTest {
             assertEquals("over", 3, rings())
         }
 
+    private fun pumpRings() = rig.presenter.pumpLog.count { it.startsWith("ring") }
+
+    private fun endedRings() = rig.presenter.endedLog.count { it.startsWith("ring") }
+
+    private val occlusion = PumpAlarm(AlarmKind.Occlusion, "occlusion", t0.epochSecond)
+
+    /** What the pump says now, old after 10 min. */
+    private fun blocked() = PumpAlarmsNow(rig.clock.now().epochSecond, 600, listOf(occlusion))
+
+    /** A follower's phone where a pump alarm and *Sensor ended* rang and nobody heard them. */
+    private suspend fun bothUnheard(): AlertRuntime {
+        phone.by = Rang.By.NOBODY
+        val runtime = rig.runtime(presenter = phone)
+        val old = rig.reading(120, t0.minusSeconds(3600))
+        val state = rig.followerState(old).copy(sensor = SensorState.PastEnd(t0.minusSeconds(4000)))
+        runtime.onState(state.copy(monitoringStartedAt = t0.minusSeconds(7200)))
+        runtime.onPumpAlarms(blocked())
+        assertEquals("both rang", 1 to 1, pumpRings() to endedRings())
+        return runtime
+    }
+
+    /** SPEC §8: old pump data never rings. */
+    @Test fun `a pump alarm that nobody heard rings again only while the pump's data is fresh`() =
+        runTest {
+            val runtime = bothUnheard()
+            later(9)
+            runtime.tick()
+            assertEquals("fresh", 2, pumpRings())
+            later(1)
+            runtime.tick()
+            assertEquals("old", 2, pumpRings())
+            later(180)
+            runtime.tick()
+            assertEquals("hours old", 2, pumpRings())
+            assertTrue("nothing wakes the phone for it", rig.alarm.at.let { it == null || it > rig.clock.now().epochSecond + 60 })
+            runtime.onPumpAlarms(blocked())
+            later(1)
+            runtime.tick()
+            assertEquals("fresh data still has it", 3, pumpRings())
+        }
+
+    @Test fun `Sensor ended that nobody heard rings again for 15 min`() =
+        runTest {
+            val runtime = bothUnheard()
+            later(15)
+            runtime.tick()
+            assertEquals(2, endedRings())
+            later(1)
+            runtime.tick()
+            assertEquals(2, endedRings())
+            assertTrue("nothing wakes the phone for it", rig.alarm.at.let { it == null || it > rig.clock.now().epochSecond + 60 })
+        }
+
+    /** The pump may work again and the sensor be a new one: nothing has been heard of them yet. */
+    @Test fun `a phone that was off for hours doesn't ring for what nobody heard before`() =
+        runTest {
+            bothUnheard()
+            later(180)
+            val runtime = rig.runtime(presenter = phone)
+            runtime.tick()
+            assertEquals(1 to 1, pumpRings() to endedRings())
+            runtime.onPumpAlarms(blocked().copy(open = emptyList()))
+            later(1)
+            runtime.tick()
+            assertEquals("it was over", 1 to 1, pumpRings() to endedRings())
+        }
+
+    @Test fun `opening the app answers a pump alarm and Sensor ended too, also where it starts the app`() =
+        runTest {
+            val before = bothUnheard()
+            rig.after(20)
+            before.acknowledge("very_low")
+            before.mute("low", 30)
+            assertEquals("no ring at a touch", 1 to 1, pumpRings() to endedRings())
+            assertEquals(
+                "another alert's answer",
+                setOf("pump_blocked", "sensor_ended"),
+                rig.record.data
+                    .first()
+                    .unheard,
+            )
+            val runtime = rig.runtime(presenter = phone)
+            runtime.acknowledge()
+            assertEquals(
+                emptySet<String>(),
+                rig.record.data
+                    .first()
+                    .unheard,
+            )
+            runtime.onPumpAlarms(blocked())
+            later(1)
+            runtime.tick()
+            assertEquals(1 to 1, pumpRings() to endedRings())
+        }
+
     @Test fun `Sensor ended and a pump alarm are proven too, a silent show never`() =
         runTest {
             val runtime = rig.runtime(presenter = phone)

@@ -186,9 +186,9 @@ class AlertRuntime(
     private val unposted = HashMap<AlertGroup, Boolean>()
 
     /**
-     * What else rang and nobody heard, and when (epoch s): a pump alarm by its kind ([PumpAlertKind.wire]), [DueRing.SENSOR_ENDED]. It is due
-     * again a minute later ([ringUnheard]), as an alert whose [unposted] is false, until it has sounded, the person has answered it or
-     * it is over; saved, so also in the next process.
+     * What else rang and nobody heard, and when (epoch s): a pump alarm by its kind ([PumpAlertKind.wire]), [DueRing.SENSOR_ENDED].
+     * It is due again a minute later ([ringUnheard]), as an alert whose [unposted] is false, until it has sounded, the person has
+     * answered it or it is over, and only while it is still news ([inTime]); saved, so also in the next process.
      */
     private val unheard = HashMap<String, Long>()
 
@@ -530,7 +530,14 @@ class AlertRuntime(
         safely {
             val named = kind?.let(AlertKind::fromWire)
             // seen, so a ring that nobody heard is no longer due, whoever's glucose it is; the app shows them all
-            decided(answer = true) { if ((named?.let { listOf(it.group) } ?: firing.keys.toList()).count(::answered) > 0) saved() }
+            decided(answer = true) {
+                var due = (named?.let { listOf(it.group) } ?: firing.keys.toList()).count(::answered) > 0
+                if (named == null && unheard.isNotEmpty()) {
+                    unheard.clear()
+                    due = true
+                }
+                if (due) saved()
+            }
             val k = named ?: firing[AlertGroup.LEVEL]?.kind ?: return@safely
             if (machine?.role == AlertRole.WEARER) process(AlertInput.Acknowledge(k))
         }
@@ -1302,15 +1309,33 @@ class AlertRuntime(
         unheard.keys.retainAll { it in pump || (it == DueRing.SENSOR_ENDED && ended) }
         // Mute all holds them as it holds the first ring (SPEC §8, §10)
         if (m.uiState(now).muteAllUntil > now) return
-        val again = unheard.filter { (key, at) -> now - at !in 0 until TRY_AGAIN_S && due.none { it.other == key } }.keys
+        val again =
+            unheard
+                .filter { (key, at) -> inTime(key, now) && now - at !in 0 until TRY_AGAIN_S && due.none { it.other == key } }
+                .keys
         applyPump(again.mapNotNull { pump[it] }.map { PumpAlertEffect.Ring(it.kind, it.cause) })
         if (DueRing.SENSOR_ENDED in again) applySensorEnded(SensorEndedEffect.RING)
     }
 
+    /**
+     * Whether [key]'s ring that nobody heard is still news, as a glucose alert is only while its reading is: a pump alarm while the
+     * pump's data is fresh, as for its first ring (SPEC §8; none heard yet in this process isn't, and once fresh data has it again it
+     * rings); *Sensor ended* for 15 min from that ring, the age at which a reading ends its alert (SPEC §10).
+     */
+    private fun inTime(
+        key: String,
+        now: Long,
+    ): Boolean =
+        if (key == DueRing.SENSOR_ENDED) {
+            sensorEnded.state?.rangAt?.let { now - it in 0..SensorTiming.STOPPED_AFTER_S } == true
+        } else {
+            pumpFeed?.fresh(now) == true
+        }
+
     /** Whether something rang that nobody heard and that is still to ring: the alarm is a minute away then. */
     private fun owesRing(now: Long): Boolean =
         (machine?.uiState(now)?.muteAllUntil ?: 0) <= now &&
-            (unheard.isNotEmpty() || unposted.any { (group, silent) -> !silent && group in firing })
+            (unheard.keys.any { inTime(it, now) } || unposted.any { (group, silent) -> !silent && group in firing })
 
     /**
      * Runs one effect step (one real call; [group] for a notification slot); a failure is logged (step + exception

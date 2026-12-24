@@ -48,7 +48,7 @@ data class AlertRecord(
     val wrist: Set<AlertGroup> = emptySet(),
     /**
      * What rang and nobody heard (#372): the wire names of the alerts' groups, a pump alarm's kind, `sensor_ended`. The rest of this
-     * record says that they rang; they ring again until one is heard, answered or over.
+     * record says that they rang; they ring again until one is heard, answered or over, or no longer news.
      */
     val unheard: Set<String> = emptySet(),
     /** A follower's pump alarms up (SPEC §8): the same alarm never rings twice, a swiped one stays away. */
