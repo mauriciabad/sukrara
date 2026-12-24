@@ -180,7 +180,7 @@ data class NsSourceState(
      * What the person did on this phone goes there. What someone did on a site counts on that site. A dose is taken for deleted
      * there only when that is certain ([deletedThere]): in doubt it stays, since one too many can be seen and deleted, and one
      * missing can't.
-     * - Another app's entry that it lacks stays here ([kept]).
+     * - Another app's entry that it lacks, or has under this phone's name only ([NsTreatmentSync.isFrom]), stays here ([kept]).
      * - One of this phone's that it lacks goes up, also one that another site had deleted: not when it is that site's copy.
      * - One it has in a version this phone knows was replaced since: the newer one goes there. In any other version, or deleted
      *   on another site only: the site's counts ([plan]).
@@ -201,6 +201,8 @@ data class NsSourceState(
         val having = site.mapNotNullTo(HashSet()) { it.text("_id") }
         // what it has a document of, also one that says it's deleted or that no longer stands for it
         val named = site.flatMapTo(HashSet()) { NsTreatmentSync.names(it) }
+        // another app's isn't there by a document that this phone's upload sent on: [plan] never takes one of those for another app's
+        val theirs = site.filterNot { NsTreatmentSync.isFrom(it, device) }.flatMapTo(HashSet()) { NsTreatmentSync.names(it) }
         val shown = NsTreatmentSync.own(site, log.mapNotNullTo(HashSet()) { t -> t.id.takeIf(::isOwn) })
         val pulled = ledger.pulled.toMutableSet()
         val keeps = kept.toMutableSet()
@@ -215,7 +217,7 @@ data class NsSourceState(
             if (t.at < day.start && t.id !in named) continue
             left -= t.id
             val its = shown[t.id]
-            val missing = t.id !in named && !deletedThere(t, having)
+            val missing = t.id !in (if (isOwn(t.id)) named else theirs) && !deletedThere(t, having)
             if (!isOwn(t.id)) {
                 if (missing) {
                     pulled -= t.id
