@@ -9,7 +9,6 @@ import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.PumpAlertKind
-import app.mauri.sukrara.alerts.Rules
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.GlucoseRange
 import app.mauri.sukrara.core.model.pump.PumpAlarm
@@ -38,6 +37,11 @@ class WindowPresenter(
 
     /** What each slot shows: the kind a click or a swipe is about. */
     private val shown = ConcurrentHashMap<String, String>()
+
+    /** The side whose *muted* note each slot shows. */
+    private val muted = ConcurrentHashMap<String, String>()
+
+    private fun unmuted(slot: String): Boolean = muted.remove(slot)?.also { send(Muted(it, null)) } != null
 
     fun kindIn(slot: String): String? = shown[slot]
 
@@ -78,7 +82,9 @@ class WindowPresenter(
         now: Long,
     ) {
         shown[group.wire] = kind.wire
-        send(Muted(group.wire, side.wire, until.takeIf { it < Rules.NEVER }))
+        unmuted(group.wire)
+        muted[group.wire] = side.wire
+        send(Muted(side.wire, until))
     }
 
     override fun clear(group: AlertGroup) = clear(group.wire)
@@ -126,11 +132,12 @@ class WindowPresenter(
     private fun clear(slot: String) {
         shown.remove(slot)
         asked.remove(slot)?.let { waiting.remove(it)?.complete(null) }
-        send(Clear(slot))
+        if (!unmuted(slot)) send(Clear(slot))
     }
 
     private fun ring(r: Ring) {
         shown[r.slot] = r.kind
+        unmuted(r.slot)
         if (!r.sound) return send(r)
         val q = questions.incrementAndGet()
         waiting[q] = CompletableDeferred()

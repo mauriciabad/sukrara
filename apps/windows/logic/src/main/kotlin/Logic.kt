@@ -3,50 +3,56 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
-import android.content.Context
-import android.content.res.Resources
+import app.mauri.sukrara.FollowerSettingsBridge
 import app.mauri.sukrara.SourceRecord
 import app.mauri.sukrara.SourceStore
-import app.mauri.sukrara.FollowerSettingsBridge
 import app.mauri.sukrara.alerts.AlertEvent
+import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.data.Retention
+import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
 import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DefaultDispatchers
-import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.PumpArrows
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
-import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TrendUse
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
+import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.wake.Wakes
-import app.mauri.sukrara.designsystem.alerts.AlertWords
-import app.mauri.sukrara.graph.CardWords
-import app.mauri.sukrara.graph.GraphConfig
-import app.mauri.sukrara.graph.GraphSettings
-import app.mauri.sukrara.graph.RoundedFont
-import app.mauri.sukrara.graph.stats.toPoint
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
+import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.librelinkup.LluSourceConfig
 import app.mauri.sukrara.integrations.librelinkup.LluSourceSettings
 import app.mauri.sukrara.integrations.librelinkup.LluSourceState
-import app.mauri.sukrara.monitor.alerts.AlertCopy
+import app.mauri.sukrara.integrations.nightscout.site.NightscoutAccount
+import app.mauri.sukrara.integrations.nightscout.site.NightscoutSource
+import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
+import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
+import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
 import app.mauri.sukrara.monitor.alerts.AlertEventSink
 import app.mauri.sukrara.monitor.alerts.AlertRecord
 import app.mauri.sukrara.monitor.alerts.AlertRuntime
 import app.mauri.sukrara.monitor.alerts.AlertStateStore
+import app.mauri.sukrara.monitor.alerts.DueRing
 import app.mauri.sukrara.monitor.alerts.NoDataWhy
+import app.mauri.sukrara.monitor.alerts.SourceAsked
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.hub.MonitorRecord
 import app.mauri.sukrara.monitor.hub.PumpHubImpl
@@ -57,8 +63,12 @@ import app.mauri.sukrara.share.follower.FollowState
 import app.mauri.sukrara.share.follower.PumpAttach
 import app.mauri.sukrara.share.follower.WearerSettingsCache
 import app.mauri.sukrara.share.transport.RelayAccess
+import java.io.File
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,32 +78,17 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import java.io.File
-import app.mauri.sukrara.integrations.nightscout.site.NightscoutAccount
-import app.mauri.sukrara.integrations.nightscout.site.NightscoutSource
-import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
-import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
-import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
-import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
-import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
-import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
-import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
-import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
-import app.mauri.sukrara.core.model.pump.PumpSourcing
-import kotlinx.coroutines.coroutineScope
-import java.util.Locale
 
 /** What one start of the process is given ([main]). */
-class Start(
+class Setup(
     val dir: File,
-    /** Android's words, fonts and drawings, as the installer lays them out. */
-    val res: File,
-    val language: Locale,
     val lock: KeyLock,
     val relays: RelayAccess = RelayAccess.Public,
     /** Tests: a LibreLinkUp of this machine instead of Abbott's (scheme, host). */
@@ -102,19 +97,22 @@ class Start(
 )
 
 /** Everything behind the windows, wired as Android's `AppGraph` wires it: the stores, the sources, the hub and the alerts. */
-class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = SystemClock) {
+class Logic(
+    start: Setup,
+    private val send: (ToWindow) -> Unit,
+    val moment: Moment = RealTime(),
+) {
+    private val clock: Clock = moment.clock
     private val dispatchers = DefaultDispatchers
     val scope = CoroutineScope(SupervisorJob() + dispatchers.default)
     val network = HostNetwork()
     private val storage = DesktopStorage(start.dir, start.restart)
-    val wakes = Wakes.none(storage::elapsedMs)
-    val data = DataModule(storage, VERSION, dispatchers, clock, Retention(), DesktopSecretBox(File(start.dir, "keys"), start.lock)) { true }
-    private val fence = data.typedStore("history", HistoryFence.serializer(), HistoryFence(), HistoryFence())
+    val wakes = Wakes.none(moment::elapsedMs)
 
-    private val context =
-        Context(Resources(listOf("core/graph", "core/designsystem", "monitor").map { File(start.res, it) }, File(start.res, "assets"), start.language))
-    val cardWords = CardWords.of(context.resources)
-    private val words = AlertWords.of(context, AlertWords.Ids + AlertCopy.Ids, strict = true)
+    /** The settings the window gave. */
+    val given = WindowSettings()
+    val data = DataModule(storage, BUILD, dispatchers, clock, Retention(), DesktopSecretBox(File(start.dir, "keys"), start.lock)) { true }
+    private val fence = data.typedStore("history", HistoryFence.serializer(), HistoryFence(), HistoryFence())
 
     val source =
         SourceStore(
@@ -126,7 +124,7 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
 
     val settings: FollowerSettingsBridge by lazy {
         FollowerSettingsBridge(
-            own = data.settings,
+            own = given,
             alerts =
                 object : FollowerSettingsBridge.AlertsAccess {
                     override val settings get() = alertStore.settings
@@ -142,6 +140,9 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
     private val alertStore: AlertStateStore by lazy {
         AlertStateStore(settings.settings, data.typedStore("alert_state", AlertRecord.serializer(), AlertRecord(), AlertRecord()))
     }
+
+    /** This PC's own alert settings. */
+    val alertSettings: Flow<AlertSettings> get() = alertStore.settings
 
     private val pumpArrows: Flow<Boolean> =
         flow { emitAll(combine(spec, follower.engine.state) { s, f -> PumpArrows.of(s?.kind, (f as? FollowState.Following)?.source?.kind) }) }
@@ -173,7 +174,7 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
             hub = hub,
             clock = clock,
             dispatchers = dispatchers,
-            notices = { n, who -> pipe.send("notice", "kind" to n.name, "who" to who?.name) },
+            notices = { n, _ -> log("follower", "notice ${n.name}") },
             relayAccess = start.relays,
             leaveOutbox = data.typedStore("follower_leaves", LeaveOutbox.serializer(), LeaveOutbox(), LeaveOutbox()),
             scope = scope,
@@ -250,59 +251,120 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
         )
     }
 
-    val config: StateFlow<GraphConfig> =
-        flow { emitAll(GraphSettings.config(settings.settings, pumpArrows)) }
-            .keptReading("graph settings") { GraphConfig() }
-            .stateIn(scope, SharingStarted.Eagerly, GraphConfig())
-    private val presenter: ToastPresenter =
-        ToastPresenter(
-            pipe,
-            words,
-            { id, args -> context.resources.getString(context.resources.getIdentifier(id, "string", ""), *args.toTypedArray()) },
-            unit = { config.value.unit },
-            why = { if (hub.state.value.source.maintenance != null) NoDataWhy.Maintenance else null },
-            staleS = { hub.state.value.latest?.toPoint()?.staleS },
-        )
-    val treatments: TreatmentsRepository get() = data.treatments
-    private val recent: Flow<List<Treatment>> = flow { emitAll(data.treatments.since(clock.now() - java.time.Duration.ofDays(2))) }.keptReading("treatments") { emptyList() }
+    private val presenter = WindowPresenter(send, ::because) { clock.now().epochSecond }
+    private val recent: Flow<List<Treatment>> =
+        flow { emitAll(data.treatments.since(clock.now() - Duration.ofDays(2))) }.keptReading("treatments") { emptyList() }
 
-    private val alarm: HostAlarm = HostAlarm(scope, clock, planned = { pipe.send("plan", "at" to it) }) { alerts.tick() }
-    val alerts: AlertRuntime by lazy {
-        AlertRuntime(
-            alertStore,
-            recent,
-            presenter,
-            alarm,
-            AlertEventSink { },
-            hub::setAlerts,
-            clock,
-            log = { log("alerts", it) },
-            logEvent = { log("alerts", it) },
-            elapsed = { storage.elapsedMs() / 1000 },
-            locked = { true },
-        )
+    val pumpArrowsNow: StateFlow<Boolean> by lazy { pumpArrows.stateIn(scope, SharingStarted.Eagerly, false) }
+
+    /** The loop that runs the rules by the time. */
+    val loop = RulesLoop(clock, { alerts }, send) { log("alerts", it) }
+
+    /** When the source last answered in this run (epoch s); null = not yet, or it can't tell. */
+    val answeredAt: StateFlow<Long?> by lazy {
+        val quietS = alertStore.settings.map { (it.rule(AlertKind.NO_DATA).threshold * 60).toLong() }
+        spec.flatMapLatest { s ->
+            when (s?.kind) {
+                SourceKind.LibreLinkUp -> libreLinkUp.uploader.map { it?.answeredAt?.epochSecond }
+                SourceKind.Sukrara -> combine(hub.state.map { it.link?.source }, quietS) { w, quiet -> w?.saidAt(quiet)?.epochSecond }
+                else -> flowOf(null)
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, null)
+    }
+
+    private val own: AlertRuntime by lazy { alertsOf(computer = true) }
+    private var told: AlertRuntime? = null
+    val alerts: AlertRuntime get() = told ?: own
+
+    private fun alertsOf(
+        computer: Boolean,
+        treatments: Flow<List<Treatment>> = recent,
+        events: AlertEventSink = AlertEventSink { },
+    ) = AlertRuntime(
+        alertStore,
+        treatments,
+        presenter,
+        loop,
+        events,
+        hub::setAlerts,
+        clock,
+        log = { log("alerts", it) },
+        logEvent = { log("alerts", it) },
+        elapsed = { moment.elapsedMs() / 1000 },
+        locked = { true },
+        asked = if (computer) SourceAsked(moment::slept, flow { emitAll(answeredAt) }) else null,
+    )
+
+    /** `--test`: the rules of [computer] or a phone over what is saved, with the doses and the ear a timeline has. */
+    fun startAgain(
+        computer: Boolean,
+        treatments: Flow<List<Treatment>>,
+        events: AlertEventSink,
+    ) {
+        told = alertsOf(computer, treatments, events)
+    }
+
+    /** Why no data comes, for its alert. */
+    private fun because(now: Long): Because? {
+        val s = hub.state.value
+        s.source.maintenance?.let { return Because("maintenance", until = it.until?.epochSecond) }
+        s.link?.update?.let { return Because("update", who = if (it == LinkUpdate.ThisApp) "this" else "wearer") }
+        val link = s.link ?: return null
+        return when (val why = NoDataWhy.of(link, Instant.ofEpochSecond(now))) {
+            null -> null
+            NoDataWhy.Maintenance -> Because("maintenance", until = link.source?.until?.epochSecond)
+            else -> Because("wearer", side = why.name.removePrefix("Wearer").replaceFirstChar(Char::lowercase))
+        }
     }
 
     init {
-        RoundedFont.init(context)
         data.fence = { fence.data.first().at }
     }
 
-    fun rang(slot: String, ok: Boolean) = presenter.rang(slot, ok)
+    fun rang(so: RangSo) = presenter.rang(so)
+
+    /** The person clicked or swiped what [slot] shows away. */
+    suspend fun seen(
+        slot: String,
+        id: String,
+    ) {
+        when {
+            slot == DueRing.SENSOR_ENDED -> {
+                alerts.sensorEndedSeen()
+            }
+
+            PumpAlertKind.fromWire(slot) != null -> {
+                alerts.pumpSeen(slot)
+            }
+
+            else -> {
+                val kind = presenter.kindIn(slot) ?: return
+                alerts.dismissed(kind, id)
+                alerts.acknowledge(kind, swipe = true)
+            }
+        }
+    }
 
     fun log(area: String, line: String) = data.diagLog.log(area, line)
 
-    /** Opens the stores and starts everything; readings come from the source as it is now and as it changes. */
-    suspend fun start() {
+    /**
+     * Opens what is on the disk, and starts the rules; [step] names each piece of it as it begins. Nothing here waits for a network, an
+     * account or a reading. Then [follow].
+     */
+    suspend fun start(step: (String) -> Unit) {
+        step("files")
         data.ready()
         data.unlock()
+        step("files")
         pumpHub.open(data.pumpStore)
         source.heal()
         follower.engine.load()
+        step("readings")
         hub.start()
         pumpHub.start()
         hub.awaitInputs()
         hub.setService(ServiceState.Running)
+        step("alerts")
         alerts.observe(
             scope,
             hub.state,
@@ -310,9 +372,20 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
             follower.engine.alerts.mapNotNull { AlertEvent.decode(AlertCodec.encode(it)) },
             pumpAlarms = follower.engine.pumpAlarms,
         )
+        loop.look(force = true)
+    }
+
+    /** The source, as it is now and as it changes. */
+    fun follow() {
         scope.keep("source", vital = true) {
             combine(spec, sourceChanges.onStart { emit(Unit) }) { s, _ -> s }.collectLatest { s -> s?.let { read(it) }?.let { attach(it) } }
         }
+    }
+
+    /** `--test`: the stores only; the messages are the world. */
+    suspend fun startTest() {
+        data.ready()
+        data.unlock()
     }
 
     private suspend fun attach(s: ReadingSource) =
@@ -331,9 +404,12 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
         }
 
     /** Whose glucose and where from; another person's history goes first, asked about by the window that calls this. */
-    suspend fun choose(next: SourceSpec) {
-        if (source.data.first().spec?.person?.let { it != next.person } == true) anotherPerson()
-        source.update { it.with(next) }
+    suspend fun choose(
+        next: SourceSpec,
+        same: Boolean,
+    ) {
+        if (!same && source.data.first().spec.let { it != null && it != next }) anotherPerson()
+        source.update { it.with(next, samePerson = same) }
         sourceChanges.emit(Unit)
     }
 
@@ -345,16 +421,16 @@ class Logic(start: Start, private val pipe: Pipe, private val clock: Clock = Sys
         hub.resetMonitoring()
     }
 
-    /** The invite the person is looking at, between *Look* and *Follow*. */
-    var invite: app.mauri.sukrara.protocol.invite.Invite? = null
+    /** How the readings' trend is worked out: the same for the hub and for what the window gets. */
+    val trends: Flow<TrendUse> get() = TrendReadings.use(settings.settings, pumpArrows)
 
-    /** The newest two days of treatments, as the card draws them. */
-    val shownTreatments: List<Treatment> get() = treatmentsNow.value
-    private val treatmentsNow: StateFlow<List<Treatment>> = recent.stateIn(scope, SharingStarted.Eagerly, emptyList())
-
-    val unit: GlucoseUnit get() = config.value.unit
+    /** The stored readings with their trend, as the hub has them. */
+    fun stored(): TrendReadings = TrendReadings(data.hubReadings(), trends)
 
     companion object {
-        const val VERSION = "0.1.0"
+        const val BUILD = "0.1.0"
+
+        /** The sources the window can choose now; the others come with their sign-ins (part 2). */
+        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp)
     }
 }

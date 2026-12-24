@@ -42,14 +42,14 @@ sealed interface Question : ToLogic {
 class Start(val v: Int, val data: String, val language: String, val zone: String, val settings: JsonObject, val online: Boolean) : ToLogic
 
 @Serializable @SerialName("quit")
-data object Quit : ToLogic
+data class Quit(override val q: Int) : Question
 
 @Serializable @SerialName("ends")
-data object Ends : ToLogic
+data class Ends(override val q: Int) : Question
 
 /** How the ring [q] came out. */
 @Serializable @SerialName("rang")
-data class RangSo(val q: Int, val id: String, val heard: Heard, val why: String?) : ToLogic
+data class RangSo(val q: Int, val id: String, val heard: Heard, @EncodeDefault(NEVER) val why: String? = null) : ToLogic
 
 @Serializable
 enum class Heard {
@@ -80,7 +80,7 @@ data class MuteAll(override val q: Int, val until: Long?) : Question
 data class UnmuteAll(override val q: Int) : Question
 
 @Serializable @SerialName("seen")
-data class Seen(override val q: Int, val slot: String, val id: String?) : Question
+data class Seen(override val q: Int, val slot: String, val id: String) : Question
 
 /** The person opened the panel or the window: what is up is in front of them. */
 @Serializable @SerialName("opened")
@@ -91,7 +91,7 @@ data class Choose(override val q: Int, val person: String, val kind: String, val
 
 /** No data class: its text would hold the password. */
 @Serializable @SerialName("signIn")
-class SignIn(override val q: Int, val kind: String, val account: String, val password: String, val region: String?) : Question
+class SignIn(override val q: Int, val kind: String, val account: String, val password: String, @EncodeDefault(NEVER) val region: String? = null) : Question
 
 @Serializable @SerialName("signOut")
 data class SignOut(override val q: Int, val kind: String) : Question
@@ -121,9 +121,9 @@ data class Zone(override val q: Int, val id: String) : Question
 @Serializable @SerialName("network")
 data class Network(override val q: Int, val online: Boolean, val again: Boolean) : Question
 
-/** `--test`: it is [t] now, [elapsed] s on the clock that never jumps; the rules look. */
+/** `--test`: it is [t] now; [elapsed] (s): the clock that never jumps, when this one was set. The rules look. */
 @Serializable @SerialName("time")
-data class Time(override val q: Int, val t: Long, val elapsed: Long) : Question
+data class Time(override val q: Int, val t: Long, @EncodeDefault(NEVER) val elapsed: Long? = null) : Question
 
 /** `--test`: the process ended and started again over what it had saved. */
 @Serializable @SerialName("again")
@@ -208,7 +208,7 @@ data class Why(
     val problem: String?,
     val since: Long?,
     val until: Long?,
-    /** By how many s the clock is behind the readings. */
+    /** By how many min the clock is behind the readings. */
     val clockBehind: Long?,
     /** Which app is the one to update: `this` | `wearer`. */
     val update: String?,
@@ -308,9 +308,9 @@ data class Because(
 @Serializable @SerialName("clear")
 data class Clear(val slot: String) : ToWindow
 
-/** In place of [slot]'s alert: its side is muted by the person. */
+/** In place of its alert: the person muted this side [until] then; null = the note goes. */
 @Serializable @SerialName("muted")
-data class Muted(val slot: String, val side: String, val until: Long?) : ToWindow
+data class Muted(val side: String, val until: Long?) : ToWindow
 
 /** `--test`, before the `ok` of each question: what doesn't ring or show. */
 @Serializable @SerialName("did")

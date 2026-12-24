@@ -3,129 +3,127 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
-import app.mauri.sukrara.core.data.settings.SchemaSettings
-import app.mauri.sukrara.core.model.GlucoseState
-import app.mauri.sukrara.core.model.Person
-import app.mauri.sukrara.core.model.SourceKind
-import app.mauri.sukrara.core.model.SourceSpec
-import app.mauri.sukrara.graph.CardPart
-import app.mauri.sukrara.protocol.event.Profile
-import app.mauri.sukrara.settings.SettingsSpec
-import app.mauri.sukrara.share.follower.InviteLookup
 import app.mauri.sukrara.share.transport.RelayAccess
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonObject
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.system.exitProcess
 
 private const val DAMAGED = 75
-private const val BEAT_MS = 5_000L
+private const val OTHER_VERSION = 77
 
 /**
- * The process behind the windows: `--dir <data> --res <words and fonts> --lang en`. It talks over its input and output and
- * ends with them: its parent gone, nothing is left behind.
+ * The process behind the windows. It talks over its input and output (Messages.kt) and ends with them: its parent gone, nothing is
+ * left behind. `--test`: the messages are its clock and its world ([TestWorld]). `--relay <url>`, `--llu <http://host>`: servers of this
+ * machine instead of the real ones.
  */
 fun main(args: Array<String>) {
-    val began = ProcessHandle.current().info().startInstant().map { it.toEpochMilli() }.orElse(System.currentTimeMillis())
     fun arg(name: String) = args.indexOf("--$name").takeIf { it >= 0 }?.let { args[it + 1] }
     val pipe = Pipe(System.`in`, System.out)
     System.setOut(System.err) // nothing else may write into the pipe
-    val language = Locale.forLanguageTag(arg("lang") ?: "en")
-    Locale.setDefault(language)
+    val start = pipe.next() as? Start ?: exitProcess(0)
+    pipe.send(Hello(VERSION, Logic.BUILD))
+    if (start.v != VERSION) {
+        pipe.flush(500)
+        exitProcess(OTHER_VERSION)
+    }
+    Locale.setDefault(Locale.forLanguageTag(start.language))
+    TimeZone.setDefault(TimeZone.getTimeZone(start.zone))
+    val told = if ("--test" in args) ToldTime() else null
     val logic =
         Logic(
-            Start(
-                dir = File(requireNotNull(arg("dir"))),
-                res = File(requireNotNull(arg("res"))),
-                language = language,
+            Setup(
+                dir = File(start.data),
                 lock = if ("windows" in System.getProperty("os.name").lowercase()) KeyLock.Dpapi else KeyLock.None,
                 relays = arg("relay")?.let { RelayAccess.Local(listOf(it)) } ?: RelayAccess.Public,
                 lluServer = arg("llu")?.let { it.substringBefore("://") to it.substringAfter("://") },
-                restart = { why -> pipe.send("restart", "why" to why); exitProcess(DAMAGED) },
+                restart = { what ->
+                    pipe.send(Damaged(what))
+                    pipe.flush(500)
+                    exitProcess(DAMAGED)
+                },
             ),
-            pipe,
+            pipe::send,
+            told ?: RealTime(),
         )
-    runBlocking { logic.start() }
-    pipe.send("ready", "ms" to System.currentTimeMillis() - began, "pid" to ProcessHandle.current().pid())
-    logic.scope.launch { while (true) { pipe.send("beat"); delay(BEAT_MS) } }
-    logic.scope.launch { combine(logic.hub.state, logic.config, ::Pair).distinctUntilChanged().collect { (s, _) -> pipe.send("state", shown(s)) } }
-    val pictures by lazy { Pictures(File(requireNotNull(arg("frames"))), logic) }
+    logic.given.put(start.settings)
+    logic.network.set(start.online)
+    // the window's questions, one after the other; the start goes first
+    val questions = Channel<Question>(Channel.UNLIMITED)
+    logic.scope.launch {
+        try {
+            if (told != null) logic.startTest() else begin(logic, pipe)
+        } catch (e: Exception) {
+            System.err.println("the start failed: ${e.javaClass.simpleName}")
+            pipe.flush(500)
+            exitProcess(1)
+        }
+        pipe.send(Ready)
+        if (told != null) {
+            val world = TestWorld(logic, told, pipe::send)
+            for (question in questions) world.answer(question)
+        } else {
+            launch { logic.loop.run() }
+            val answers = Answers(logic, pipe::send)
+            for (question in questions) answers.answer(question)
+        }
+    }
     while (true) {
-        val m = pipe.next() ?: exitProcess(0)
-        // a message that fails answers `failed`; the process goes on
-        runCatching { runBlocking { answer(m, logic, pipe) { pictures } } }.onFailure { pipe.send("failed", "to" to m.text("m"), "why" to it.toString()) }
+        when (val m = pipe.next()) {
+            null -> end(logic, pipe, null, 1_500)
+
+            // it goes past everything that waits: the rules wait for it
+            is RangSo -> logic.rang(m)
+
+            is Quit -> end(logic, pipe, m.q, 1_500)
+
+            is Ends -> end(logic, pipe, m.q, 700)
+
+            is Question -> questions.trySend(m)
+
+            is Start -> Unit
+        }
     }
 }
 
-/** The state in the few words the tray and the window's text need; the card itself is a picture. */
-private fun shown(s: GlucoseState) =
-    mapOf(
-        "source" to s.spec?.kind?.id, "whose" to s.name, "mgdl" to s.latest?.mgdl, "t" to s.latest?.t?.epochSecond, "rate" to s.latest?.rate,
-        "readings" to s.recent.size, "link" to s.source.toString(), "firing" to s.alerts.firingKinds, "status" to s.alerts.status.toString(),
-        "mutedUntil" to s.alerts.mutedUntil?.epochSecond, "failed" to s.alerts.failedSteps,
-    )
-
-private suspend fun answer(m: JsonObject, logic: Logic, pipe: Pipe, pictures: () -> Pictures) {
-    when (val what = m.need("m")) {
-        "rang" -> logic.rang(m.need("slot"), m.need("ok").toBoolean())
-        "mute" -> logic.alerts.mute(m.need("kind"), m.need("minutes").toInt())
-        "unmute" -> logic.alerts.unmute(m.need("kind"))
-        "muteAll" -> logic.alerts.muteAll(m.text("minutes")?.toInt())
-        "unmuteAll" -> logic.alerts.unmuteAll()
-        "remindLess" -> logic.alerts.remindLess(m.need("kind"))
-        "remindAsUsual" -> logic.alerts.remindAsUsual(m.need("kind"))
-        "seen" -> logic.alerts.acknowledge(m.need("kind"))
-        "network" -> logic.network.set(m.need("on").toBoolean())
-        // the PC woke up, or its clock changed: everything that waited looks again
-        "awake" -> {
-            logic.network.set(true)
-            logic.wakes.rang()
-            logic.hub.onClockChanged()
-            logic.alerts.tick()
-        }
-        "invite" ->
-            when (val found = logic.follower.engine.lookUp(m.need("link"))) {
-                is InviteLookup.Found -> pipe.send("invited", "by" to found.invite.profile?.name).also { logic.invite = found.invite }
-                is InviteLookup.Failed -> pipe.send("joined", "result" to found.result.toString())
-            }
-        "join" -> {
-            val r = logic.follower.engine.join(requireNotNull(logic.invite), Profile(m.need("name"), null))
-            logic.choose(SourceSpec(Person.Theirs, SourceKind.Sukrara))
-            pipe.send("joined", "result" to r.toString())
-        }
-        "leave" -> pipe.send("left", "ok" to logic.follower.engine.unfollow(keepHistory = m.need("keep").toBoolean()))
-        "signIn" -> {
-            logic.choose(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp))
-            pipe.send("signedIn", "result" to logic.libreLinkUp.connect(m.need("email"), m.need("password")).toString())
-        }
-        "person" -> logic.libreLinkUp.choose(m.need("id"))
-        "set" -> set(logic, m.need("id"), m.need("value"))
-        "settings" -> pipe.send("settings", "file" to logic.data.settingsTransfer(emptyMap()).export())
-        "draw" -> {
-            val at =
-                pictures().draw(
-                    m.need("w").toInt(), m.need("h").toInt(), m.need("d").toFloat(), m.text("dark") == "true", CardPart.valueOf(m.text("part") ?: "ALL"),
-                    m.text("now")?.toLong() ?: (System.currentTimeMillis() / 1000), m.text("end")?.toLong(), m.text("span")?.toLong(),
-                )
-            pipe.send("frame", "at" to at, "n" to m.text("n"))
-        }
-        "ping" -> pipe.send("pong")
-        "gc" -> System.gc().also { pipe.send("heap", "kb" to Runtime.getRuntime().let { (it.totalMemory() - it.freeMemory()) / 1024 }) }
-        else -> error("unknown message $what")
-    }
+/** Everything is saved with each input: only the one under way is waited for. */
+private fun end(
+    logic: Logic,
+    pipe: Pipe,
+    q: Int?,
+    ms: Long,
+): Nothing {
+    runBlocking { withTimeoutOrNull(ms) { logic.alerts.refreshUi() } }
+    q?.let { pipe.send(Ok(it)) }
+    pipe.flush(100)
+    exitProcess(0)
 }
 
-/** One setting by its id in contracts/settings, as the schema's type. */
-private suspend fun set(logic: Logic, id: String, value: String) {
-    val s = logic.data.settings
-    when (SettingsSpec.SETTINGS.first { it.id == id }.type) {
-        "number" -> s.set(SchemaSettings.number(id), value.toDouble())
-        "bool" -> s.set(SchemaSettings.bool(id, false), value.toBoolean())
-        else -> s.set(SchemaSettings.text(id, ""), value)
+/** The start's own work, each piece of it telling that it goes on; then every state once. */
+private suspend fun begin(
+    logic: Logic,
+    pipe: Pipe,
+) {
+    var told = 0L
+
+    fun step(what: String) {
+        val now = System.nanoTime()
+        if (told != 0L && now - told < 1_000_000_000) return
+        told = now
+        pipe.send(Beat(starting = what))
     }
+    logic.start(::step)
+    logic.data.corruption.files.value.forEach { pipe.send(Damaged(it.store)) }
+    val states = States(logic, pipe::send)
+    states.once()
+    val readings = ReadingsOut(logic.stored(), logic.data.hubReadings(), logic.moment.clock, pipe::send)
+    readings.first { step("readings") }
+    states.follow(logic.scope)
+    logic.follow()
+    logic.scope.launch { readings.follow(logic.hub.state.map { it.recent }, logic.trends) }
 }

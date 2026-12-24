@@ -4,16 +4,20 @@
 package app.mauri.sukrara.desktop
 
 import app.mauri.sukrara.core.model.Clock
+import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
 import app.mauri.sukrara.monitor.alerts.AlertAlarm
+import app.mauri.sukrara.monitor.alerts.AlertRuntime
 import app.mauri.sukrara.share.transport.NetworkWatch
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArraySet
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The network as the windows' process hears it from the system (`network` messages), for the relays and the sources. */
 class HostNetwork : NetworkState, NetworkWatch {
@@ -37,25 +41,135 @@ class HostNetwork : NetworkState, NetworkWatch {
     }
 }
 
-/** One alarm of this process: it goes by the wall clock, looked at every few seconds, so a sleep or a changed clock never makes it late. */
-class HostAlarm(private val scope: CoroutineScope, private val clock: Clock, private val planned: (Long?) -> Unit = {}, private val ring: suspend () -> Unit) : AlertAlarm {
-    private var job: Job? = null
+/** What time it is here, and how long nothing could run. */
+interface Moment {
+    val clock: Clock
+
+    /** A clock that never jumps and runs on through a sleep. */
+    fun elapsedMs(): Long
+
+    /** How long nothing ran since this was last asked (s): asleep, or stopped by Windows. */
+    fun slept(): Long
+}
+
+/**
+ * The machine's own time. A sleep is measured by a thread that looks every [LOOK_MS]: whatever is missing between two looks is time in
+ * which nobody could hear anything. So it needs no word of the window, which can come after a timer that was due, and Windows' own
+ * short wakings of a sleeping PC count as what they are.
+ */
+class RealTime : Moment {
+    override val clock = SystemClock
+    private var seen = elapsedMs()
+    private var missing = 0L
+
+    init {
+        thread(isDaemon = true, name = "sleep watch") {
+            while (true) {
+                Thread.sleep(LOOK_MS)
+                look()
+            }
+        }
+    }
+
+    // Java's nanoTime on Windows is QueryPerformanceCounter, which counts the time asleep too
+    override fun elapsedMs() = System.nanoTime() / 1_000_000
 
     @Synchronized
-    override fun set(at: Long?) {
-        job?.cancel()
-        planned(at)
-        job =
-            at?.let {
-                scope.launch {
-                    while (clock.now().epochSecond < at) delay(((at - clock.now().epochSecond) * 1000).coerceIn(50, LOOK_MS))
-                    // on its own: the ring sets the next alarm, which cancels this one
-                    scope.launch { ring() }
-                }
-            }
+    private fun look() {
+        val now = elapsedMs()
+        if (now - seen > ASLEEP_MS) missing += now - seen
+        seen = now
+    }
+
+    @Synchronized
+    override fun slept(): Long {
+        look()
+        return (missing / 1_000).also { missing = 0 }
     }
 
     private companion object {
         const val LOOK_MS = 5_000L
+
+        /** Longer than any pause of a busy machine that the rules would mind. */
+        const val ASLEEP_MS = 60_000L
+    }
+}
+
+/** `--test`: the time the messages say. */
+class ToldTime : Moment {
+    @Volatile var t = 0L
+
+    @Volatile var elapsed = 0L
+
+    @Volatile var told = 0L
+    override val clock =
+        object : Clock {
+            override fun now(): Instant = Instant.ofEpochSecond(t)
+
+            override val zone: ZoneId get() = ZoneId.systemDefault()
+        }
+
+    override fun elapsedMs() = elapsed * 1_000
+
+    override fun slept() = told.also { told = 0 }
+}
+
+/**
+ * The one loop that runs the rules by the time ([look]): at [set]'s time, a minute after the last time at most, and every [BEAT_MS] it
+ * takes the rules' turn and says when they last ran. So a rule that hangs, or that can't run, is seen by the guard.
+ */
+class RulesLoop(
+    private val clock: Clock,
+    private val alerts: () -> AlertRuntime,
+    private val send: (ToWindow) -> Unit,
+    private val log: (String) -> Unit,
+) : AlertAlarm {
+    private val kicks = Channel<Unit>(Channel.CONFLATED)
+
+    @Volatile var at: Long? = null
+        private set
+    private var ran = 0L
+    private var plan: Plan? = null
+
+    override fun set(at: Long?) {
+        this.at = at
+        kicks.trySend(Unit)
+    }
+
+    private fun now() = clock.now().epochSecond
+
+    /** The rules look when something is due ([force]: in any case). */
+    suspend fun look(force: Boolean = false) {
+        val now = now()
+        val due = at?.let { it <= now } == true
+        if (force || due || now - ran !in 0 until AGAIN_S) {
+            alerts().tick()
+            ran = now
+        } else {
+            alerts().refreshUi() // its turn, no more: it waits while a rule hangs
+        }
+        val next = Plan(alerts().noDataRingsAt())
+        if (next != plan) send(next)
+        plan = next
+    }
+
+    suspend fun run(): Nothing {
+        while (true) {
+            try {
+                look()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("the rules can't look: ${e.javaClass.simpleName}")
+            }
+            send(Beat(ran = ran))
+            val wait = at?.let { (it - now()) * 1_000 } ?: BEAT_MS
+            withTimeoutOrNull(wait.coerceIn(50, BEAT_MS)) { kicks.receive() }
+        }
+    }
+
+    companion object {
+        const val BEAT_MS = 5_000L
+        private const val AGAIN_S = 60L
     }
 }

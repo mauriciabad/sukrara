@@ -3,7 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
+import app.mauri.sukrara.FollowerSettingsBridge
+import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.core.data.settings.Setting
+import app.mauri.sukrara.core.data.settings.SettingsFrom
 import app.mauri.sukrara.core.model.storage.SettingSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.settings.SettingsSpec
@@ -15,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -26,8 +31,14 @@ import kotlinx.serialization.json.doubleOrNull
 class WindowSettings : SettingsRepository {
     private val values = MutableStateFlow<Map<String, JsonElement>>(emptyMap())
 
-    /** The new [settings]; null puts one back to its default. */
-    fun put(settings: Map<String, JsonElement>) = values.update { (it + settings).filterValues { v -> v != JsonNull } }
+    /** The new [settings]; null puts one back to its default. Whose alerts these are follows *Settings from* (`alerts.source`). */
+    fun put(settings: Map<String, JsonElement>) =
+        values.update { was ->
+            val now = (was + settings).filterValues { it != JsonNull }
+            val source = FollowerSettingsBridge.sourceOf(SettingsFrom.fromWire(read(now, SettingsFrom.Stored)))
+            val alerts = now[ALERTS] as? JsonObject ?: AlertSettingsCodec.toJson(AlertSettings())
+            now + (ALERTS to JsonObject(alerts + ("source" to JsonPrimitive(source.wire))))
+        }
 
     override fun <T> flow(spec: SettingSpec<T>): Flow<T> = values.map { read(it, spec) }.distinctUntilChanged()
 
@@ -70,6 +81,8 @@ class WindowSettings : SettingsRepository {
     }
 
     private companion object {
+        const val ALERTS = "alerts"
+
         /** The ids that are a path inside one stored JSON. */
         val shared = SettingsSpec.SETTINGS.filter { it.path != null }.map { it.id }.toSet()
     }

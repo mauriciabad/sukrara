@@ -134,20 +134,13 @@ sourceSets.test {
 }
 tasks.test {
     systemProperty("sukrara.contracts", file("../../../contracts").path)
+    // the process under test (ProcessTimelinesTest) runs from the same classes
+    systemProperty("sukrara.logic", sourceSets.main.get().runtimeClasspath.asPath)
     maxHeapSize = "1500m"
-    ignoreFailures = true
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.SHORT }
     workingDir = android.resolve("monitor")
     System.getenv("CARD_SANS")?.let { systemProperty("card.sans", it) }
 }
-
-// The probe's made-up wearer (never shipped)
-val demo by sourceSets.creating {
-    kotlin.srcDir(android.resolve("core/testing/src/main/kotlin"))
-    kotlin.include("**/Wearer.kt", "**/Natives.kt", "**/Fakes.kt", "**/Trended.kt")
-}
-configurations["demoImplementation"].extendsFrom(configurations.implementation.get())
-kotlin.target.compilations.named("demo") { associateWith(kotlin.target.compilations.getByName("main")) }
 
 application { mainClass = "app.mauri.sukrara.desktop.MainKt" }
 
@@ -158,7 +151,7 @@ val slimNostr by tasks.registering(Jar::class) {
         exclude { f -> Regex("^[^/]+/[^/]*nostr_sdk_ffi\\.[a-z]+$").matches(f.path) && !f.path.startsWith(natives.getValue(machine) + "/") }
     }
 }
-/** What the installer lays out: the jars (Nostr's without the other systems' natives), Android's words and fonts, a Java runtime. */
+/** What the installer lays out, with [runtimeImage]: the jars (Nostr's without the other systems' natives). No words: facts cross. */
 val kit by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("kit"))
     from(tasks.jar) { into("lib") }
@@ -167,19 +160,6 @@ val kit by tasks.registering(Sync::class) {
         exclude("nostr-sdk-jvm-*.jar")
     }
     from(slimNostr) { into("lib") }
-    from(demo.output) { into("demo") }
-    from(configurations["demoRuntimeClasspath"].filter { "coroutines-test" in it.name }) { into("demo") }
-    for (m in listOf("core/graph", "core/designsystem", "monitor")) {
-        from(android.resolve("$m/src/main/res")) {
-            include("values/strings.xml", "values-es/strings.xml")
-            into("res/$m")
-        }
-    }
-    from(android.resolve("core/graph/src/main/assets")) { into("res/assets") }
-}
-tasks.register<JavaExec>("natives") {
-    classpath = demo.runtimeClasspath + sourceSets.main.get().runtimeClasspath
-    mainClass = "app.mauri.sukrara.desktop.Natives"
 }
 val runtimeImage by tasks.registering(Exec::class) {
     val home = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath.asFile }
@@ -202,11 +182,11 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.nostr.sdk.jvm)
     implementation(libs.jna)
-    "demoImplementation"(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.json.schema.validator)
     implementation("org.jetbrains.skiko:skiko-awt:0.156.1")
-    runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-$machine:0.156.1")
+    // only the card draws, and only in its tests until it moves here (version 2)
+    testRuntimeOnly("org.jetbrains.skiko:skiko-awt-runtime-$machine:0.156.1")
 }
