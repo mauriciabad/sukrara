@@ -367,6 +367,8 @@ machine (CI's `linux-amd64`) pixel by pixel through the hash, elsewhere by the c
 
 Sukrara installs from Android 13 on (`Sdk.MIN` in `build-logic`, docs/FEATURES.md › *Older Android versions*). A call that is newer needs
 a second form: lint fails on it (`NewApi`). What lint doesn't see:
+- Java that is newer than the phone in a module without Android (`:core:model`, `:core:alerts`, `:core:protocol`), where a test runs on the
+  JDK's own (`LocalDate.ofInstant` is Android 14's; `tools/android/oldest-android.py`, in CI's `android` job);
 - behaviour that changed without a new call, as a swipe on an ongoing notification (14);
 - SQL that the phone's own SQLite is too old for (3.32 on Android 13: no `RETURNING`, for one; Robolectric brings its own).
 
