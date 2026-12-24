@@ -379,10 +379,13 @@ normal notification and says a Focus can hold it back.
     so they were silent, and one sounded twice, cut off both times (24 December 2026). So nothing goes by time any more: each ring has a thread of its own, and its
     player says how far it is (`OwnRing`). It counts as heard once 1.5 s of it came out (`MediaPlayer.currentPosition`, which stands at 0
     until Android's mixer has taken some; all of a shorter sound). Only an error, or 12 s without any step, makes a player fail; then the
-    phone's own sound is tried.
+    phone's own sound is tried. Right before a player is given up it is looked at once more: in the car test one needed 13 s to move, and
+    while the 12 s were being logged, which alone took 4.5 s there, its sound came out and was cut off after 1.75 s of its 4.3 s
+    (24 December 2026).
   - **Waiting isn't deciding:** the runtime waits 5 s for its own sound, since the next alert waits too. A sound still on its way goes on, the
     ring counts as unheard until it comes out (`RingProof.later`, `AlertRuntime.heardLate`), and a try in between waits for it instead of
     starting anew. One that didn't start within 55 s never does: the next try is due by then, and nothing rings late after a phone slept.
+    One that has begun to come out is waited for once more, however late that was.
   - **One sound for the alerts of one moment, that of the one that must be heard first** (`RingRank`, the one order for posting, for the
     glucose notification's front and for the sound: like an alarm, then severity, then level → rate → no data). New alerts and those tried
     again are posted in that order, and only the first one's sound counts for the others: a *Very low* never counts as rung because a
