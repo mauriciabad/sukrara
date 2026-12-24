@@ -465,7 +465,9 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       time an hour back. At once no value, or an older one struck; the next reading shows on home, a widget and the glucose
       notification, and one low then (`SYNTHETIC --ei cycle 135`) rings once. The graph ends at now and has one line in the hour
       that comes again. A follower with its own clock right gets no reading twice. Automatic time on again: the next reading shows at
-      once, and 40 min later the readings that were ahead are back on the graph. Another time zone instead: nothing changes
+      once, and 40 min later the readings that were ahead are back on the graph. Insulin logged before the change keeps a high
+      quiet for the rest of its hour, and the pill counts down to that; carbs logged before it quiet no low an hour later. The clock an
+      hour ahead for some minutes right after a bolus, then right: the pill never says *Take insulin*. Another time zone instead: nothing changes
       but the times shown.
 - [ ] The same with a sensor read directly (#357; a real sensor on a spare phone, never the only phone someone is alerted
       by): the clock an hour back, then an hour forward, with Sukrara running, and once with it closed. A Libre 3: leave the

@@ -276,6 +276,9 @@ class AlertRuntime(
     /** An update held back by the guard after a ring: when it may be posted (the runtime wakes then). */
     private var deferredAt: Long? = null
 
+    /** What a [reset] leaves for the next machine: how old the doses of the log are (#359), as another source has the same log. */
+    private var ages: AlertState? = null
+
     /** How much of [AlertMachine.movedBack] what this runtime keeps has moved too ([clockSeen]). */
     private var movedBack = 0L
 
@@ -425,6 +428,7 @@ class AlertRuntime(
         lastFired.clear()
         mutedCards.clear()
         shownRelax.clear()
+        ages = machine?.snapshot()?.let { AlertState(role = it.role, lastNow = it.lastNow, doses = it.doses) } ?: ages
         machine = null
         role = null
         monitoring = false
@@ -759,7 +763,7 @@ class AlertRuntime(
         latest?.let(highCheck::reading)
         if (!pumpSetHeard) return
         val set = pumpSet.takeIf { m.role == AlertRole.WEARER }
-        applyHigh(highCheck.evaluate(own, set, doses.rapid, m.uiState(now).muteAllUntil, now, zone()))
+        applyHigh(highCheck.evaluate(own, set, m.doses.rapid, m.uiState(now).muteAllUntil, now, zone()))
     }
 
     private suspend fun applyHigh(effects: List<HighCheckEffect>) {
@@ -1054,7 +1058,8 @@ class AlertRuntime(
         val m = AlertMachine(alertRole, effectiveSettings(alertRole), doses, newId, zone)
         machine = m
         movedBack = 0
-        val effects = m.start(saved, saved?.local?.last, sensor, now, elapsed())
+        val effects = m.start(saved ?: ages, saved?.local?.last, sensor, now, elapsed())
+        ages = null
         moveBack(m)
         fedReading = (first?.reading ?: saved?.local?.last)?.let { it.t to it.mgdl }
         val reading = first?.let { m.handle(it, now, elapsed()) }.orEmpty()

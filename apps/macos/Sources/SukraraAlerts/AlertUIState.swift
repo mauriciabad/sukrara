@@ -61,7 +61,7 @@ extension AlertEngine {
             let relax = snoozes.relaxMin(e.side)
             var why: QuietReason?
             let byTreatment = s.quietedBy(e.kind).flatMap { by in
-                cover(e, e.kind, at: t).map { (by, $0, $0.addingTimeInterval(s.quietDuration(by))) }
+                cover(e, e.kind, at: t).map { (by, $0.logged, $0.at.addingTimeInterval(s.quietDuration(by))) }
             }
             // a Mute and a treatment together: the line names the one it counts down to (#181)
             if let (by, tc, end) = byTreatment, end >= sideMute ?? .distantPast {

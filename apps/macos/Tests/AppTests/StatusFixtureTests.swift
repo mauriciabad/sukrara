@@ -90,7 +90,8 @@ nonisolated struct StatusCase: @unchecked Sendable, CustomTestStringConvertible 
             let k: TreatmentKind? = m.k == "carbs" ? .carbs : m.k == "rapid" ? .rapidInsulin : nil
             return k.map { AlertTreatment(kind: $0, at: Date(timeIntervalSince1970: m.t)) }
         }
-        inputs.append((now.addingTimeInterval(-7200), .treatments(treatments)))
+        // the log as it grew: each entry comes at its own time (one dated ahead would have no age, SPEC §1)
+        for i in treatments.indices { inputs.append((treatments[i].at, .treatments(Array(treatments[...i])))) }
         if let r = reading(c) { inputs.append((r.at, .reading(r))) }
         for (side, minutes, at) in sideMutes(c) { inputs.append((at, .mute(side, minutes: minutes))) }
         if let all = end(c.object["allMuted"]) { inputs.append((now, .muteAll(until: all))) }

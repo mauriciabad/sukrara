@@ -105,6 +105,17 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   measured on the monotonic clock (Android `elapsedRealtime`, Mac `CLOCK_MONOTONIC`), so a repeat, a Mute, Mute all
   and no data stay on real time to the second; a reading dated ahead counts as taken now. Both apps re-check at once
   on the system's clock-change notice.
+- **Insulin and carbs keep their age whatever the clock does** (#359, both apps, also a device used alone or with its own rules; SPEC
+  §1 "Insulin and carbs when the clock changes"): set back or ahead by hand, a wrong network time, one put right. Set back, those
+  logged before were dated after the clock: a high rang as if no insulin was taken, and an hour later a low was quiet for carbs
+  eaten an hour before; ahead, insulin just taken looked an hour old and the pill said *Take insulin*. The alert rules now count
+  them as old as they are (`KnownDoses`). When that isn't sure (the clock set back while Sukrara wasn't running, an entry dated
+  ahead), insulin counts as just taken: **every high alert, extremely high too, is quiet for the length set for insulin**, 60 minutes
+  unless changed. Carbs then quiet nothing, so a low rings. One case stays as it was: a dose of a pump or Nightscout, dated by its
+  own time, that comes **while the clock is ahead** looks older by as much until the clock is right, so a high can ring and the pill
+  say *Take insulin*. What else no device can tell is listed in SPEC §1. The log, the graph, what is shared, uploaded and exported
+  keep their times. A time zone or daylight saving changes nothing.
+  *States and exits*: none of its own: the pill and *Active now* count down to the rules' end, with *Alert me anyway* as ever.
 - **A new reading counts at once after the phone's clock is set back** (#355, Android): by hand, or a wrong network time
   put right. A reading stored before would stay the newest until the clock caught up, and a new one, a low too, reached
   neither the alerts, the card, the widgets, the glucose notification nor the followers (only *No data* rang). Now the
