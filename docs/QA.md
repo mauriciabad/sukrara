@@ -156,7 +156,10 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
 - [ ] Lock screen version (public/redacted) shows what the settings say.
 - [ ] *Glucose on the lock screen* (#94; real phone): on, the value and arrow show locked with the phone's *Hide silent
   notifications* on and off and with *Sensitive notifications* off, and on the always-on display; off, only *Sukrara ·
-  Monitoring* shows locked, also on the Live Update chip, and the value is back after unlocking.
+  Monitoring* shows locked, with *Sensitive notifications* on and off, with Sukrara's icon in the status bar over an alarm's page or a
+  call, on the always-on display and with *Notification icon* as well as *Chip*; the value is back within two seconds of unlocking (PIN,
+  fingerprint, screen lock *None*, and a PIN that locks 5 s after the screen goes off: on again before that, the value). Off, with no
+  readings for 20 min, a sensor that ended or none set up, a locked phone says that, never *Monitoring*.
 - [ ] A sensor past its end that keeps sending (#343; emulator, `SYNTHETIC --ez on true --ei endsInMin 2`, wait 4 min): the
   value with *Sensor past its end · Replace sensor* under it, `−2m` in red on the card's hour row, *Replace sensor* beside
   the value, no *Sensor ended* anywhere; once the readings stop, *Sensor ended* with *Replace sensor* 15 min later. Mac:
@@ -403,10 +406,11 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       (`adb emu gsm call 5551234`) and a clock alarm on the lock screen: the notification on top, the call can be answered.
       With the page up for a low, a very low (`--ei level 62`, then `45`; *Low* set to *Like an alarm*): the page turns to it
       and nothing comes down over it, with the same sound and vibration as without the page. *Open Sukrara* with the app left in Settings:
-      the glucose.
+      the glucose; left on Settings › Sharing › *How you appear* with the name changed: the glucose, and Back is that page with
+      the name as it was typed.
       *Glucose on the lock screen* off (Settings › Status
-      bar): the alert's name and the buttons, no value, and none on the alert's notification behind it (Android's own
-      *Sensitive notifications* hidden). *Treatment* saved with carbs: *Lows muted after carbs*, never *The
+      bar): the alert's name and the buttons, no value, none in the status bar over it, and none on the notifications behind it
+      (*Close* within 10 s and after), with Android's own *Sensitive notifications* on and off. *Treatment* saved with carbs: *Lows muted after carbs*, never *The
       alert has ended* over a low value. *Mute* left alone: its lengths go after *Time to save*. With the screen lock *None*,
       and with a PIN that locks 5 s after the screen goes off: the page opens and stays. *Full-screen alerts* off (`appops set app.mauri.sukrara
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
@@ -876,6 +880,9 @@ afterwards). Never a hosted site, never the user's phone.
 Emulator (`medium_phone` wearer, `small_phone` follower; debug = synthetic glucose) and a Mac test build with
 throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh` covers the rest.
 
+- [ ] Settings › Import and export › *Import settings*, a file with other alert levels: *Review alert levels* says that changes
+      are saved when you confirm; after *Confirm levels*, and after *Cancel*, *N settings imported*, once. *Reset all settings*: *Settings
+      reset* the same way.
 - [ ] Settings search (Android, #181), light and dark, English and Spanish: the pill opens the full-screen search with
       the recent searches; *night* lists *Night alerts* once (Alerts), opening it shows Alerts › Night alerts and Back
       walks up through Alerts to Settings; *battery*, *vary*, *garmin* open Alert reliability, Alerts, Share with apps

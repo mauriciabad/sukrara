@@ -42,7 +42,7 @@
     <string name="st_review_title">Review alert levels</string>
     <string name="st_review_confirmed">Confirmed</string>
     <string name="st_review_not_confirmed">Not confirmed yet</string>
-    <string name="st_review_intro">Nothing is saved until you confirm.</string>
+    <string name="st_review_intro">Changes are saved when you confirm.</string>
     <string name="st_review_off">Off</string>
     <!-- Review alert thresholds: the no data row, after how long without a reading it alerts ("After 20 min") -->
     <string name="st_review_after">After %1$s</string>
@@ -464,7 +464,9 @@
     <string name="st_statusbar_alerts_off">Each alert is a notification of its own</string>
     <string name="st_statusbar_lock_screen">On the lock screen</string>
     <string name="st_statusbar_lock_screen_on">The value and its arrow, without unlocking</string>
-    <string name="st_statusbar_lock_screen_off">The lock screen says only that Sukrara is monitoring</string>
+    <string name="st_statusbar_lock_screen_off">The notification says only that Sukrara is monitoring</string>
+    <!-- On the lock screen, off, while each alert is a notification of its own -->
+    <string name="st_statusbar_lock_screen_off_alerts">The notification says only that Sukrara is monitoring. Alerts still give the value, unless Android hides sensitive content</string>
     <string name="st_statusbar_icon_value_trend_summary">The number, with a small arrow under it</string>
     <string name="st_statusbar_icon_value_summary">Only the number, a bit larger</string>
     <string name="st_statusbar_icon_trend_summary">Only the arrow</string>

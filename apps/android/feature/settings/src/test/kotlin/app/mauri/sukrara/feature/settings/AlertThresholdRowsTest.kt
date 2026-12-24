@@ -39,7 +39,7 @@ class AlertThresholdRowsTest {
 
     @Test fun eachRowSaysOnlyWhatSetsItOff() {
         page()
-        compose.onNodeWithText("Nothing is saved until you confirm.").assertExists()
+        compose.onNodeWithText("Changes are saved when you confirm.").assertExists()
         for (line in listOf("At or below 55", "Below 70", "At or above 180", "Off", "At or above 300", "After 20 min")) {
             compose.onNodeWithText(line).performScrollTo().assertExists()
         }
@@ -51,7 +51,7 @@ class AlertThresholdRowsTest {
     @Config(qualifiers = "es")
     fun spanish() {
         page()
-        compose.onNodeWithText("No se guarda nada hasta que confirmes.").assertExists()
+        compose.onNodeWithText("Los cambios se guardan cuando confirmas.").assertExists()
         for (line in listOf("Hasta 55", "Por debajo de 70", "A partir de 180", "Desactivada", "A partir de 300", "Tras 20 min")) {
             compose.onNodeWithText(line).performScrollTo().assertExists()
         }

@@ -384,8 +384,11 @@ normal notification and says a Focus can hold it back.
     glucose notification's front and for the sound: like an alarm, then severity, then level → rate → no data). New alerts and those tried
     again are posted in that order, and only the first one's sound counts for the others: a *Very low* never counts as rung because a
     *Falling fast* sounded. A milder alert that comes while a more urgent one's sound is on its way waits for that sound; when it comes out, it was
-    heard for all that wait for it. A test alert waits for a real one, and no alert for a test. A sound that another one ends before
-    anybody heard it is still due; only the person's own answer, or the alert's end, says otherwise.
+    heard for all that wait for it. So does one that is as urgent and has the same sound, such as two pump alarms. An escalated *Very low*
+    is an alarm and doesn't wait for the plain one's sound. A test alert waits for a real one, and no alert for a test. A sound that another
+    one ends before anybody heard it is still due; only the person's own answer, or the alert's end, says otherwise.
+  - **An answer is its own alert's only.** *Mute* on a *Low* stops its sound, also when a pump alarm waits for that sound: the pump alarm was
+    heard by nobody, so it rings within a minute, by itself. *Mute all* and opening the app answer every alert.
   - **Completed is said by the clock:** Android's player reports its end when the rest of the sound should be over, while up to 0.5 s of it is still
     in the mixer (AOSP
     [`NuPlayerRenderer`](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libmediaplayerservice/nuplayer/NuPlayerRenderer.cpp),
