@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # TEMPORARY, on windows-logic only (it replaces checks.yml there), and never lands. The logic on Linux and on Windows; Android's own
 # modules behind the logic on Linux. Words in the head commit's message choose: [android] = `check -x lint`, [lint] = lint,
-# [nologic] = without the logic's tests on Linux.
+# [nologic] = without the logic's own tests, [nojoint] = without the windows' driver over the process.
 name: Checks
 on:
   push:
@@ -22,6 +22,15 @@ jobs:
       - uses: ./.github/actions/gradle
         with:
           cache: test
+      # the messages' examples and, on Windows, the C# side with its driver: theirs, never merged here
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: windows-app
+          path: windows-app
+          sparse-checkout: contracts
+      - run: |
+          git -C windows-app log -1 --format='windows-app is %H'
+          echo "SUKRARA_MESSAGES=$PWD/windows-app/contracts/windows/logic.json" >> "$GITHUB_ENV"
       # the rules before (round-13, Android 0.27.0) and the rules now, over the same random timelines of a phone
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: contains(github.event.head_commit.message, '[same]')
@@ -38,7 +47,7 @@ jobs:
         if: ${{ !cancelled() }}
         id: compiles
         working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue testClasses kit runtimeImage > compile.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' compile.log | head -100; tail -30 compile.log; exit 1; }
+        run: ./gradlew --no-daemon --continue testClasses kit > compile.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' compile.log | head -100; tail -30 compile.log; exit 1; }
       - name: The logic's tests, and Android's own over it
         if: ${{ !cancelled() && steps.compiles.outcome == 'success' && !contains(github.event.head_commit.message, '[nologic]') }}
         working-directory: apps/windows/logic
@@ -84,12 +93,20 @@ jobs:
       - uses: ./.github/actions/gradle
         with:
           cache: windows-logic
+      # the messages' examples and, on Windows, the C# side with its driver: theirs, never merged here
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: windows-app
+          path: windows-app
+      - run: |
+          git -C windows-app log -1 --format='windows-app is %H'
+          echo "SUKRARA_MESSAGES=$(cygpath -m "$PWD")/windows-app/contracts/windows/logic.json" >> "$GITHUB_ENV"
       - name: The logic compiles, with its tests
         id: compiles
         working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue testClasses kit runtimeImage > compile.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' compile.log | head -100; tail -30 compile.log; exit 1; }
+        run: ./gradlew --no-daemon --continue testClasses kit > compile.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' compile.log | head -100; tail -30 compile.log; exit 1; }
       - name: The process, and the logic's own tests
-        if: ${{ !cancelled() && steps.compiles.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && !contains(github.event.head_commit.message, '[nologic]') }}
         working-directory: apps/windows/logic
         run: ./gradlew --no-daemon --continue test > test.log 2>&1 || { PYTHONUTF8=1 python ../../../.github/probe/summary.py build/test-results 6000 | grep -A1 -E '^(FAILED|TOTAL)'; grep -E 'went wrong' -A5 test.log | head -40; exit 1; }
       - name: What passed
@@ -98,11 +115,45 @@ jobs:
           export PYTHONUTF8=1
           python .github/probe/summary.py apps/windows/logic/build/test-results 3000
           python .github/probe/output.py apps/windows/logic/build/test-results | grep -E '^[A-Z0-9 ]+[A-Za-z0-9 ,]*: ' || true
+      # the folder beside Sukrara.exe, for a try on a real PC
+      - name: The finished folder
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' }}
+        id: folder
+        run: |
+          mkdir -p out && cd apps/windows/logic/build
+          du -sm logic logic/bin logic/lib logic/native
+          7z a -tzip -mx=5 ../../../../out/logic-windows-x64.zip logic > /dev/null
+          cd ../../../../out && sha256sum logic-windows-x64.zip | tee logic-windows-x64.zip.sha256 && ls -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.folder.outcome == 'success' }}
+        with:
+          name: logic-windows-x64
+          path: out
+          retention-days: 90
+      # the windows' own driver, LogicTimelineTests over PipedAlerts, with this process in the place of their stand-in
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && !contains(github.event.head_commit.message, '[nojoint]') }}
+        with:
+          global-json-file: windows-app/apps/windows/global.json
+      - name: "Joint run: the C# driver over the Kotlin process"
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && !contains(github.event.head_commit.message, '[nojoint]') }}
+        working-directory: windows-app/apps/windows
+        env:
+          DOTNET_NOLOGO: "1"
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+          PYTHONUTF8: "1"
+        run: |
+          export SUKRARA_LOGIC="$(cygpath -w "$GITHUB_WORKSPACE/apps/windows/logic/build/logic")"
+          python "$GITHUB_WORKSPACE/.github/probe/joint.py" tests/Sukrara.App.Tests/PipedAlerts.cs
+          dotnet test --project tests/Sukrara.App.Tests --filter-class '*LogicTimeline*' > "$GITHUB_WORKSPACE/joint.log" 2>&1 && ok=0 || ok=$?
+          tail -c 60000 "$GITHUB_WORKSPACE/joint.log"
+          exit $ok
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: windows
           if-no-files-found: ignore
           path: |
+            joint.log
             apps/windows/logic/*.log
             apps/windows/logic/build/test-results
