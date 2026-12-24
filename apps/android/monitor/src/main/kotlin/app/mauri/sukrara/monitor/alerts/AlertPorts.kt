@@ -82,8 +82,11 @@ interface AlertPresenter {
      */
     fun answered(slot: String?) = Unit
 
-    /** The person closed an alarm's page: [slot]'s ring stops as [answered] stops it, but one that nobody has heard yet is still due. */
-    fun closed(slot: String) = Unit
+    /**
+     * The person closed an alarm's page: [slot]'s ring stops as [answered] stops it, but one that nobody has heard yet is still due. The
+     * slots of which this has to be said after they were taken for rung: Android's sound for them had only just begun ([RingProof.close]).
+     */
+    fun closed(slot: String): Set<String> = emptySet()
 
     /** Right before a post, when Android has returned from every earlier one: what lands from now on is new ([RingProof.landed]). */
     fun landed() = Unit

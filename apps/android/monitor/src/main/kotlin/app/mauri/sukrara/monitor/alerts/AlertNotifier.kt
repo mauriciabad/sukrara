@@ -316,9 +316,7 @@ class AlertNotifier(
         rings?.stop(slot)
     }
 
-    override fun closed(slot: String) {
-        rings?.close(slot)
-    }
+    override fun closed(slot: String) = rings?.close(slot).orEmpty()
 
     override fun landed() {
         rings?.landed()

@@ -53,6 +53,9 @@ class RingJoinedTest {
         /** The next post of an alert lands only after it was given up. */
         var slow = false
 
+        /** Android refuses the alert's own notification: the plain one stands in for it. */
+        var refuses = false
+
         override fun show(
             firing: Firing,
             settings: AlertSettings,
@@ -62,8 +65,19 @@ class RingJoinedTest {
             now: Long,
         ) {
             if (slow) throw Slow()
+            if (refuses) throw SecurityException("refused")
             if (!silent) proof.expect(firing.kind.group.wire, "channel", firing.kind, settings.rule(firing.kind).alarm || firing.escalated)
             inner.show(firing, settings, silent, who, relaxedMin, now)
+        }
+
+        override fun showPlain(
+            firing: Firing,
+            settings: AlertSettings,
+            silent: Boolean,
+            who: String?,
+        ) {
+            if (!silent) proof.expect(firing.kind.group.wire, "channel", firing.kind, settings.rule(firing.kind).alarm || firing.escalated)
+            inner.showPlain(firing, settings, silent, who)
         }
 
         override fun showPump(
@@ -267,6 +281,93 @@ class RingJoinedTest {
             }
         }
 
+    /** Android's sound counts as rung once System UI has asked for it, most of a second before anything comes out. */
+    @Test fun `Close in the first moment of Android's own sound leaves the alert to ring a minute later`() =
+        runTest {
+            val proof = proof()
+            val runtime = rig.runtime(presenter = Shade(rig.presenter, proof))
+
+            /** Android plays what [ring] rings, and its page is closed [ms] later. */
+            suspend fun closed(
+                ms: Long,
+                ring: suspend () -> Unit,
+            ) {
+                launch {
+                    delay(200)
+                    proof.asked(AlertKind.VERY_LOW)
+                }
+                ring()
+                delay(ms)
+                runtime.closed()
+            }
+
+            fun loud() = rig.presenter.posts.count { !it.silent }
+            closed(500) { runtime.onState(rig.wearerState(rig.reading(45))) }
+            assertEquals(1, loud())
+            assertEquals("Android's sound stops all the same", listOf("show very_low", "late level", "resume very_low"), rig.presenter.log)
+            assertTrue("nothing is wrong with the phone", rig.published.failedSteps.isEmpty())
+            assertEquals(rig.clock.now().epochSecond + 60, rig.alarm.at)
+            runtime.closed()
+            assertEquals("a second touch changes nothing", rig.clock.now().epochSecond + 60, rig.alarm.at)
+            later(1)
+            closed(3_000) { runtime.tick() }
+            assertEquals(2, loud())
+            for (i in 1..3) {
+                later(1)
+                runtime.tick()
+            }
+            assertEquals("heard", 2, loud())
+            assertEquals(emptyList<Any>(), phone.played)
+        }
+
+    /** The car test, 24 December: Argon, which starts over by itself, sounded on for 7.3 s after *Close* 3.1 s into it. */
+    @Test fun `Close ends a tone picked in Android's settings at once, whoever plays it`() =
+        runTest {
+            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, usage = 4, asksUs = false) }
+            for (car in listOf(true, false)) {
+                val rig = AlertRig()
+                phone.silencer = Silencer.CAR.takeIf { car }
+                phone.played.clear()
+                phone.sounds = 0
+                val runtime = rig.runtime(presenter = Shade(rig.presenter, proof()))
+                if (!car) {
+                    launch {
+                        delay(900)
+                        phone.sounds = 1
+                    }
+                }
+                runtime.onState(rig.wearerState(rig.reading(60)))
+                assertEquals("in the car Sukrara's player has it", car, phone.sounding)
+                rig.presenter.log.clear()
+                delay(3_100)
+                runtime.closed()
+                assertEquals(false, phone.sounding)
+                assertEquals("Android's ends with its notification", listOf("late level", "resume low"), rig.presenter.log)
+                for (i in 1..2) {
+                    rig.clock.instant = rig.clock.now().plusSeconds(60)
+                    runtime.tick()
+                }
+                assertEquals("heard", 1, rig.presenter.posts.count { !it.silent })
+                assertEquals(if (car) 1 else 0, phone.played.size)
+            }
+        }
+
+    @Test fun `Close leaves a ring due also where only its stand-in can be shown`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+            val shade = Shade(rig.presenter, proof()).apply { refuses = true }
+            val runtime = rig.runtime(presenter = shade)
+            launch { runtime.onState(low) }
+            delay(RingProof.EXPECTED_MS + 500)
+            runtime.closed()
+            assertEquals(listOf("plain low", "late level", "plain resume low"), rig.presenter.log)
+            phone.comesOut = { true }
+            later(1)
+            runtime.tick()
+            assertEquals(2, phone.played.size)
+        }
+
     @Test fun `Close leaves a ring that comes after it alone`() =
         runTest {
             val runtime = rig.runtime(presenter = Shade(rig.presenter, proof()))
@@ -340,6 +441,37 @@ class RingJoinedTest {
                 runtime.tick()
             }
             assertEquals("heard", 2, phone.played.size)
+        }
+
+    @Test fun `Close in the first moment of Android's own sound leaves Sensor ended to ring again`() =
+        runTest {
+            val proof = proof()
+            val runtime = rig.runtime(presenter = Shade(rig.presenter, proof))
+
+            suspend fun closed(ms: Long) {
+                launch {
+                    delay(200)
+                    proof.asked(AlertKind.NO_DATA)
+                }
+                runtime.tick()
+                delay(ms)
+                runtime.closed()
+            }
+
+            fun rings() = rig.presenter.endedLog.count { it.startsWith("ring") }
+            runtime.onState(ended())
+            rig.clock.instant = rig.clock.now().plusSeconds(901)
+            closed(500)
+            assertEquals(1, rings())
+            later(1)
+            closed(3_000)
+            assertEquals(2, rings())
+            for (i in 1..3) {
+                later(1)
+                runtime.tick()
+            }
+            assertEquals("heard", 2, rings())
+            assertEquals(emptyList<Any>(), phone.played)
         }
 
     @Test fun `a pump alarm or Sensor ended that is over stops its own sound`() =

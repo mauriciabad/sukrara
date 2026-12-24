@@ -850,6 +850,70 @@ class RingProofTest {
             assertFalse(phone.sounding)
         }
 
+    /** System UI asks for a sound 0.7 s before it plays it: who closes the page then has heard nothing. */
+    @Test fun `Close in the first moment of Android's own sound leaves due all it was for`() =
+        runTest {
+            /** What comes of the pump alarm and the low, and what *Close* says [ms] after System UI asked, once [before]. */
+            suspend fun closed(
+                ms: Long,
+                before: (RingProof) -> Unit = {},
+            ): Pair<List<By>, Set<String>> {
+                val proof = proof()
+                proof.expect(pump)
+                proof.expect(low)
+                var due = emptySet<String>()
+                val page =
+                    launch {
+                        delay(210)
+                        assertTrue(proof.asked(AlertKind.LOW))
+                        delay(ms)
+                        before(proof)
+                        due = proof.close(low.slot)
+                    }
+                val rang = proof.prove(listOf(pump, low)).map { it.by }
+                page.join()
+                return rang to due
+            }
+            val byAndroid = listOf(By.QUIET, By.ANDROID)
+            val both = setOf(pump.slot, low.slot)
+            val enough = RingProof.FADES_MS + RingProof.ENOUGH_MS
+            assertEquals("nobody has looked yet whether it sounds", listOf(By.STOPPED, By.STOPPED), closed(20).first)
+            for (ms in listOf(100L, enough - 1)) assertEquals("$ms ms", byAndroid to both, closed(ms))
+            assertEquals("heard", byAndroid to emptySet<String>(), closed(enough))
+            // what was answered is no longer due
+            assertEquals(byAndroid to setOf(low.slot), closed(100) { it.stop(pump.slot) })
+            assertEquals(byAndroid to emptySet<String>(), closed(100) { it.stop(low.slot) })
+            assertEquals(byAndroid to emptySet<String>(), closed(100) { it.stop(null) })
+            // the next alert comes in the same second, when Android plays no other sound: that one did for nobody
+            val proof = proof()
+            launch {
+                delay(10)
+                proof.asked(AlertKind.LOW)
+                delay(100)
+                proof.close(low.slot)
+            }
+            assertEquals(By.ANDROID, proof.ring().by)
+            delay(200)
+            assertEquals(By.SUKRARA, proof.ring(falling).by)
+        }
+
+    /** Nothing asks for a tone picked in Android's settings: its player is seen to start. */
+    @Test fun `Close on a tone picked in Android's settings goes by when that was seen to start`() =
+        runTest {
+            phone.chosen = { kind, alarm -> RingFacts(kind, alarm, usage = 4, asksUs = false) }
+            for ((ms, due) in listOf(RingProof.ENOUGH_MS - 100 to setOf(low.slot), RingProof.ENOUGH_MS + 100 to emptySet<String>())) {
+                phone.sounds = 0
+                val proof = proof()
+                launch {
+                    delay(900)
+                    phone.sounds = 1
+                }
+                assertEquals(By.ANDROID, proof.ring().by)
+                delay(ms)
+                assertEquals("$ms ms", due, proof.close(low.slot))
+            }
+        }
+
     /** Until System UI has asked once, a new alarm sound on the phone is the sign, and Sukrara's own is one too. */
     @Test fun `Sukrara's own sound, stopped by an answer as it starts, never passes for Android's`() =
         runTest {

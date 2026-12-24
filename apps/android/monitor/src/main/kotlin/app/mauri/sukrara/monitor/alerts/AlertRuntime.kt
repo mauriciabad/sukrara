@@ -1709,28 +1709,34 @@ class AlertRuntime(
     /**
      * *Close* on an alarm's page: what sounds for the alerts it can show stops, here and in Android, and they stay on their notifications.
      * No more than that. It is no answer (SPEC §4), so the followers' wait goes on, each alert repeats as it would have, and one that
-     * nobody has heard yet rings a minute later: a stray touch must not end an alarm.
+     * nobody has heard yet rings a minute later: a stray touch must not end an alarm. Also one that Android had only just begun to sound.
      */
     suspend fun closed() {
         // a ring that comes before this has its turn isn't the closed page's
         val rang = rung.mapValues { it.value.id }
         val ended = up.value.sensorEnded != null
-        for (group in AlertGroup.entries) presenter.closed(group.wire)
-        presenter.closed(DueRing.SENSOR_ENDED)
-        logEvent("an alarm's page: closed")
+        val groups = AlertGroup.entries.map { it.wire }
+        val began = (groups + DueRing.SENSOR_ENDED).flatMap(presenter::closed).toSet()
+        logEvent("an alarm's page: closed" + if (began.isEmpty()) "" else " as its sound began, tries again")
         safely {
             decided(answer = true) {
                 val m = machine ?: return@decided
                 for ((group, f) in firing.toMap()) {
-                    if (rang[group] != f.id) continue
+                    if (rung[group]?.id != rang[group]) continue
+                    val due = group.wire in began || unposted[group] == false
                     // Android stops a sound when its notification goes or changes to a silent channel, not for a post without sound
                     android(Step.Notify, group) { presenter.late(group) }
                     post(m, group, f, silent = true, relaxedMin(m, group, now()))
+                    // whatever was shown now, it is to ring
+                    if (due) unposted[group] = false
                 }
+                // the others that sound was for: *Sensor ended*, or a pump alarm, which has no page of its own
+                for (key in began - groups.toSet()) unheard[key] = Unheard(unheard[key]?.first ?: now(), now())
                 if (ended && sensorEnded.state?.visible == true) {
                     android(Step.Notify) { presenter.clearSensorEnded() }
                     applySensorEnded(SensorEndedEffect.SHOW)
                 }
+                saved()
             }
         }
     }

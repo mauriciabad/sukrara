@@ -173,6 +173,56 @@ class RingWiringTest {
             }
         }
 
+    /** Android plays an alert for as long as the notification it rings by is up: a tone that starts over never ends by itself. */
+    @Test fun `Close takes the notification away that Android rings by, and the alert stays`() =
+        runTest {
+            for (separate in listOf(false, true)) {
+                nm.cancelAll()
+                val posts = mutableListOf<Pair<AlertKind?, GlucoseAlertSink.Post>>()
+                val presenter =
+                    GlucoseAlertPresenter(
+                        notifier,
+                        object : GlucoseAlertSink {
+                            override fun alert(
+                                alert: GlucoseAlert?,
+                                how: GlucoseAlertSink.Post,
+                            ) {
+                                posts += alert?.kind to how
+                            }
+
+                            override fun showing() = true
+                        },
+                        watch = { separate },
+                        canFullScreen = { true },
+                        onPage = { false },
+                        later = { _, _ -> },
+                    )
+
+                fun up() = nm.activeNotifications.filter { !it.notification.isGroupSummary() }.map { it.notification.channelId }
+                var stopped: List<String>? = null
+                val android =
+                    object : AlertPresenter by presenter {
+                        override suspend fun prove(due: List<DueRing>) = due.map { Rang(Rang.By.ANDROID, "rang") }
+
+                        override fun late(group: AlertGroup) {
+                            presenter.late(group)
+                            stopped = up()
+                        }
+                    }
+                val rig = AlertRig()
+                val runtime = rig.runtime(presenter = android)
+                runtime.onState(rig.wearerState(rig.reading(45)))
+                val ring = listOf(AlertChannels.id(ctx, AlertKind.VERY_LOW, alarm = true))
+                assertEquals(ring, up())
+                posts.clear()
+                runtime.closed()
+                assertEquals("it goes, and its sound with it", emptyList<String>(), stopped)
+                assertEquals(if (separate) ring else emptyList<String>(), up())
+                val still = listOf(GlucoseAlertSink.Post.QUIET, GlucoseAlertSink.Post.UPDATE).map { AlertKind.VERY_LOW to it }
+                assertEquals(if (separate) emptyList<Any>() else still, posts)
+            }
+        }
+
     /** Found in the car test's log: the thread that takes the *Low* away had waited over 3 s to begin, and then stopped the *Very low*. */
     @Test fun `a clear that begins late leaves the sound of the next alert alone`() =
         runTest {
