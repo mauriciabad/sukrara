@@ -49,6 +49,7 @@ internal object CoverScenes {
     private val meal = morning + listOf(240 to 112, 160 to 118, 120 to 172, 90 to 186, 60 to 158, 30 to 126, 15 to 115, 0 to 124)
     private val climb = morning + listOf(240 to 110, 130 to 112, 85 to 142, 45 to 182, 20 to 204, 0 to 214)
     private val fast = morning + listOf(240 to 112, 110 to 118, 65 to 160, 35 to 222, 15 to 263, 0 to 288)
+    private val dip = morning + listOf(240 to 122, 140 to 168, 55 to 105)
     private val fall = morning + listOf(240 to 122, 130 to 232, 85 to 262, 50 to 240, 25 to 192, 0 to 118)
 
     val PUMP = PumpCard(Scenes.NOW - MIN, 1.2, rate = 0.85, usual = 0.8, peak = 6.0)
@@ -56,7 +57,7 @@ internal object CoverScenes {
     private fun ending(
         value: Int,
         rate: Double?,
-        knots: List<Pair<Int, Int>> = morning + listOf(240 to 122, 140 to 168, 55 to 105),
+        knots: List<Pair<Int, Int>> = dip,
     ) = readings(knots.dropLastWhile { it.first == 0 } + (0 to value), rate, 30)
 
     fun model(
@@ -118,6 +119,25 @@ internal object CoverScenes {
                 model(readings(meal, 0.9, 25 * MIN), words, sensor = SensorInfo(Scenes.NOW - 336 * HOUR, Scenes.NOW - 20 * MIN)),
                 current = false,
             ),
+        )
+    }
+
+    /** A current value in every range, from very low to extremely high. */
+    fun ranges(words: CardWords): List<Moment> {
+        fun m(
+            name: String,
+            value: Int,
+            rate: Double,
+            knots: List<Pair<Int, Int>>,
+        ) = Moment(name, model(ending(value, rate, knots), words))
+        return listOf(
+            m("very-low", 48, -0.7, dip),
+            m("low", 62, -0.8, dip),
+            m("in-range", 124, 0.9, meal),
+            m("in-range-upper", 165, 0.5, climb),
+            m("high", 214, 0.5, climb),
+            m("very-high", 288, 3.2, fast),
+            m("extremely-high", 340, 1.6, fast),
         )
     }
 

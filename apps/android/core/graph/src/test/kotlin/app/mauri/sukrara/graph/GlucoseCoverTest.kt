@@ -206,9 +206,11 @@ class GlucoseCoverTest {
 
     private fun rows(box: RectF) = (box.top.roundToInt() until box.bottom.roundToInt() step 2)
 
-    /** What a current number is written in: its range's colour, or white where the car may veil it. */
-    private fun ink(c: Drawn): Int =
-        if (c.shape == CoverShape.WHOLE) GraphPalette.DARK.at(Bands(), checkNotNull(c.moment.model.latest).sgv) else Color.WHITE
+    /** What a current number is written in: its range's colour, the lighter one where the car may veil it. */
+    private fun ink(c: Drawn): Int {
+        val palette = if (c.shape == CoverShape.WHOLE) GraphPalette.DARK else CoverFace.VEILED
+        return palette.at(Bands(), checkNotNull(c.moment.model.latest).sgv)
+    }
 
     private fun close(
         a: Int,
@@ -235,7 +237,7 @@ class GlucoseCoverTest {
 
     /**
      * On the lightest cover there is and on one with a moon behind the number: every range's colour keeps 3:1 on a whole
-     * cover, and white 2.7:1 after the veil, where black on white itself would be 2.9:1.
+     * cover, and 2.1:1 after the veil, which leaves white itself no more than 2.9:1 and a lighter red no red to see.
      */
     @Test
     fun theNumberIsReadOnAnyCover() {
@@ -257,9 +259,33 @@ class GlucoseCoverTest {
                             assertTrue("$c: $ratio:1", ratio >= 3.0)
                         } else {
                             val ratio = PillContrast.ratio(veiled(ink), veiled(ground(c)))
-                            assertTrue("$c: $ratio:1 after the veil", ratio >= 2.7)
+                            assertTrue("$c: $ratio:1 after the veil", ratio >= 2.1)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /**
+     * Under the veil a low is read at least as well as a value in range, very low stays the deeper red of the two, and no
+     * range passes for one on another side: 10 in L*a*b* is the least distance that the app's own reds have to its orange there.
+     */
+    @Test
+    fun theVeilLeavesTheRangesTheirMeaning() {
+        val v = CoverFace.VEILED
+
+        fun read(c: Int) = PillContrast.ratio(veiled(c), veiled(Color.BLACK))
+        for (ok in listOf(v.tight, v.target)) assertTrue("${read(v.veryLow)}:1, in range ${read(ok)}:1", read(v.veryLow) >= read(ok))
+        assertTrue("very low ${read(v.veryLow)}:1, low ${read(v.low)}:1", read(v.low) > read(v.veryLow))
+
+        fun lab(c: Int) = DoubleArray(3).also { ColorUtils.colorToLAB(veiled(c), it) }
+        val sides = listOf(listOf(v.veryLow, v.low), listOf(v.tight, v.target), listOf(v.high, v.veryHigh, v.extremelyHigh))
+        for ((i, side) in sides.withIndex()) {
+            for (a in side) {
+                for (b in sides.drop(i + 1).flatten()) {
+                    val apart = ColorUtils.distanceEuclidean(lab(a), lab(b))
+                    assertTrue("${Integer.toHexString(a)} and ${Integer.toHexString(b)} are $apart apart", apart >= 10)
                 }
             }
         }
@@ -268,7 +294,10 @@ class GlucoseCoverTest {
     @Test
     fun anOldValueNeverLooksCurrent() {
         val pal = GraphPalette.DARK
-        val ranges = listOf(pal.veryLow, pal.low, pal.tight, pal.target, pal.high, pal.veryHigh, pal.extremelyHigh)
+        val ranges =
+            listOf(pal, CoverFace.VEILED).flatMap {
+                listOf(it.veryLow, it.low, it.tight, it.target, it.high, it.veryHigh, it.extremelyHigh)
+            }
         val tallest = HashMap<Pair<CoverLook, CoverShape>, Float>()
         everything { c ->
             if (c.moment.current) return@everything emptyList()

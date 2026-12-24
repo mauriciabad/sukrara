@@ -68,19 +68,19 @@ enum class CoverShape(
 
     /**
      * A tall one for the older side card, which fills itself with it under a grey veil (about 27 % of the picture's
-     * strength is left) and puts its title and buttons on the lower part. The number is white, and everything stands in
-     * the picture's middle square, in its upper 64 %.
+     * strength is left) and puts its title and buttons on the lower part. The number has a lighter tint of its range's
+     * colour, and everything stands in the picture's middle square, in its upper 64 %.
      */
     TALL(700f / 410f, left = 0.03f, right = 0.97f, top = 0.21f, bottom = 0.59f),
 
     /**
      * A square for when it isn't known where the car takes it: everything stands in the middle 54 % of its width and in
-     * its upper 62 %, white as [TALL]'s, so the older card's crop and veil leave it whole too.
+     * its upper 62 %, in [TALL]'s colours, so the older card's crop and veil leave it whole too.
      */
     CROPPED(1f, left = 0.23f, right = 0.77f, top = 0.05f, bottom = 0.62f),
     ;
 
-    /** The older card's veil may lie over it: white numbers, on a darker ground. */
+    /** The older card's veil may lie over it: lighter colours, on black. */
     internal val veiled: Boolean get() = this != WHOLE
 
     /** The picture's height, px, for a [width]. */
@@ -202,11 +202,11 @@ object GlucoseCover {
 
     /**
      * The lightest the cover gets under the glucose, 0–255 per channel. [GROUND]: every range's colour, the dark red of very
-     * low too, keeps 3:1 on it (WCAG 1.4.11). [VEILED_GROUND]: the older card's grey veil leaves white 2.7:1 on it, and at
-     * most 2.9:1 on black.
+     * low too, keeps 3:1 on it (WCAG 1.4.11). [VEILED_GROUND]: black, since every step of contrast counts under the older
+     * card's grey veil, and nothing that dark of the cover would be seen through it.
      */
     private const val GROUND = 0x1F
-    private const val VEILED_GROUND = 0x0F
+    private const val VEILED_GROUND = 0x00
 
     /** How much black darkens a cover at least, and at most, so that some of it still shows. */
     private const val LEAST_DARK = 0.5f
