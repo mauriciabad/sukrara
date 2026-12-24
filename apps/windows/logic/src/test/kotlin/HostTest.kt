@@ -109,7 +109,7 @@ class HostTest {
                 rig.clock.instant = Instant.ofEpochSecond(t0 + i * 60)
                 runtime.process(AlertInput.Reading(AlertReading(t0 + i * 60, 220 - 2 * i)))
             }
-            val told = States.alertsOf(runtime.up.value, GlucoseState.Initial.copy(alerts = rig.published), null) as Alerts
+            val told = States.alertsOf(runtime.up.value, GlucoseState.Initial.copy(alerts = rig.published), null, s) as Alerts
             assertEquals(listOf("high" to QuietSo("falling_back")), told.quiets.filter { it.on }.map { it.kind to it.reason })
             assertTrue("${told.active}", told.active.values.all { it.kind == "high" })
         }
