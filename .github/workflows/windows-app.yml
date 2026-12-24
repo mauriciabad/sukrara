@@ -1,0 +1,44 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# ONLY for the branch windows-app, until it is merged: then this file goes, with the line in checks.yml that leaves the
+# branch out. The branch also changes contracts/, for which checks.yml would start the Android and Mac jobs at every push,
+# and the one Mac runner is needed for releases. The job is checks.yml's `windows`, step for step.
+name: Windows (branch)
+on:
+  push:
+    branches: [windows-app]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-app
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/windows
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/windows/global.json
+      - name: dotnet format (apps/windows/.editorconfig)
+        run: dotnet format whitespace --verify-no-changes
+      - name: Contract tests over contracts/
+        if: success() || failure()
+        timeout-minutes: 15
+        run: dotnet test
+      # what people run: a release build of each architecture, warnings are errors
+      - name: Release build (x64, arm64)
+        if: success() || failure()
+        run: |
+          dotnet build src/Sukrara -c Release -p:Platform=x64
+          dotnet build src/Sukrara -c Release -p:Platform=ARM64
