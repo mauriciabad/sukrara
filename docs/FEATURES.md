@@ -15,9 +15,9 @@ Rule: every change that adds or changes a behaviour updates this file in the sam
 Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [contracts/alerts/scenarios](../contracts/alerts/scenarios/).
 
 - Every change to the alert rules adds or updates a scenario in `contracts/alerts/scenarios/*.txt`; Android
-  `AlertScenarioTest` and the Mac `ScenarioTests` (`AlertsTests`) both run all of them and must pass (SPEC §7). Mac: the pure
-  `SukraraAlerts` engine runs them in `AlertsTests` (`cd apps/macos && swift test --filter AlertsTests`, one test case
-  per scenario from `contracts/alerts/scenarios`).
+  `AlertScenarioTest` and the Mac `ScenarioTests` (`AlertsTests`) both run all of them and must pass (SPEC §7). Both apps also run
+  them through everything around the rules, up to what is on screen and the answers on a notification: Android `AlertRuntimeTest`,
+  Mac `AlertTimelineTests` (#385).
 - **LO / HI** (Android and Mac, SPEC §1): a sensor's "below / above my range" reading (`sgv < 40` / `> 400`) matches
   every low / every high kind whatever the thresholds, so the most severe one turned on (very low, extremely high)
   alerts at once instead of waiting for *No glucose data*; never a falling / rising trend through a LO / HI, and a LO / HI is
@@ -105,6 +105,19 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   measured on the monotonic clock (Android `elapsedRealtime`, Mac `CLOCK_MONOTONIC`), so a repeat, a Mute, Mute all
   and no data stay on real time to the second; a reading dated ahead counts as taken now. Both apps re-check at once
   on the system's clock-change notice.
+- **An alert names the glucose it rings for, and a Mute is what it says, whatever a clock did** (#385, SPEC §1, §2). Mac: after its
+  clock was set back, an alert that rang for 62 could say 110, the last reading from before, until the clock caught up; and so while
+  following a phone whose clock was set back. An alert now says the reading it was decided on, and a newer one once one has come. Both
+  apps: a Mute of a followed person's alerts counts by this device's clock, not by theirs, so it neither lets an alert through nor holds
+  one back after its end. Mac: the Mute lives in one place, with whoever shows the alerts (`AlertMirror`, or this Mac's rules), so the
+  panel, the card, Settings and the *Lows muted* note say what is done: the engine beside the mirror took a fall for over and said that
+  alerts were back while the mirror held them. The note goes when the Mute is over, by its time too, and says the new end when the clock
+  was set back. The checklist for an unexplained high goes by the glucose of now there too (#382). *States and exits*: those of a
+  Mute, below; alerts turned off take the followed person's alert away as well. *Sukrara opens again* with an alert up, this Mac's own or
+  the followed person's: it is there without sound, with the last glucose known, and turns late and old when none comes (the followed
+  person's kept its old glucose and looked current); one of theirs whose glucose is over 15 minutes old goes. *Mute* on theirs in
+  Notification Center with Sukrara closed: it opens, and the alert goes at once, before the phone followed has answered. The *Lows
+  muted* note says the hour of where the Mac is, and one left there without its Mute goes when Sukrara opens.
 - **Insulin and carbs keep their age whatever the clock does** (#359, both apps, also a device used alone or with its own rules; SPEC
   §1 "Insulin and carbs when the clock changes"): set back or ahead by hand, a wrong network time, one put right. Set back, those
   logged before were dated after the clock: a high rang as if no insulin was taken, and an hour later a low was quiet for carbs
@@ -192,7 +205,10 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   timer wakes then): a high of 200 under a night high of 250 clears at 22:00, and at 07:00 the day rules alert again.
   They are rules, so the wearer's run for the followers uses them (a follower in *Settings from: Wearer* alerts as the
   wearer's phone does and shows them read-only) and the settings event mirrors them; *like an alarm* and no data's night
-  rule stay each device's. What others do: Dexcom G7 Alert Profiles (urgent low can't be turned off, signal loss
+  rule stay each device's, and ring so in their hours, as far as her *Alert sources* leave it: until #385 the Mac went by the day's *like an alarm*, so a Low that is one
+  only at night was an ordinary notification, which a Focus holds back. *Remind Less* is offered by the night's repeat then. After
+  a journey the hours are the new zone's at once, on both apps: the Mac kept those of the zone Sukrara was opened in until it was opened
+  again (#385; scenarios *A journey…*). What others do: Dexcom G7 Alert Profiles (urgent low can't be turned off, signal loss
   shared), xDrip+ per-alert hours, LoopFollow day / night from 22:00. *States and exits*: *night alerts on, day now*:
   the Alerts page row says *22:00–07:00*; *night alerts apply now*: Android home under the card *Night alerts until
   7:00* (es *Alertas de noche hasta las 7:00*, `copy.json` `night`) with **Change** (opens the night page), the
@@ -262,7 +278,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
 - Scope and end of Mute / Remind less (round f30; the user: "a high mute … then goes low, the low would be muted, and we don't want that"): they act on one side (lows incl. very low; highs incl. extremely high; falling fast; rising fast; no data), never the other. They cover very low and extremely high too (the user's decision). They outlive the episode and end at their time (Mute) or once back in range **by the margin**: lows > low threshold + 10 mg/dL, highs < high threshold − 10 mg/dL (both more than 10 into the range: from 80 and up to 169 at the defaults), for 10 min in a row (`notificationActions.backMgdl` / `backMin`, settings rows *Mute and Remind less end when back in range by* / *… for at least*); crossing back out restarts the count, so oscillation at the edge stays quiet. History: *Low back in range: mute and relax ended*.
 - **Mute all** (round f30; the user: "a global mute button with a time option … Never is also an option"): Android home control **Mute alerts** (es *Silenciar alertas*), Mac dropdown **Mute Alerts**: 30 min · 1 h · 2 h · 4 h · 8 h · **Until you turn it off** (es *Hasta que lo desactives*, after AOSP Do Not Disturb; was *Never*) · Custom… (the one number input, 5 min–24 h, schema `muteAll`, whose special 0 is `until_turned_off`; was `never`). It quiets every kind, very low, extremely high and no data included, on that device only (the wearer still sends the followers' alerts); alerts showing go. When it ends, at its time or with *Unmute* (also a minute after muting), whatever still matches alerts at once, however recent its last alert (history *Alerts back on* / *Alerts unmuted*; scenario *Unmute (Mute all) right after muting*); on a follower that mirrors the wearer, the wearer's newest alert still up shows at once, on the follower's own timer or the first input that comes before it (#41, scenario *The follower's Mute all ends at its time…*). It survives a restart. When whose glucose the device watches changes it ends with every side mute (#6, both apps: a role change, following someone new, *Stop following*, the Mac moving between a wearer and Juggluco; the Mac logs *Watching other readings: mutes and Mute all ended*); a *Settings from* change keeps them (Android carries them between mirroring the wearer and its own rules; `AlertMachineTest`, `AlertControllerTests`).
 - Notification actions and Mute all are per device (user 2026-10-21: "if someone wants to mute, it shouldn't mute the other"): only that device's notifications, pill and history change; nothing is sent. The wearer runs its rules twice (its own notifications with its actions, the followers' `alert` events without). On a follower mirroring the wearer (phone or Mac, `AlertMirror` on both) they drop the wearer's alerts there (while relaxed a repeat shows only after `relaxMin`; a more severe kind always shows) and end by the same time and margin rules on the readings that device gets. With own rules they act on that device's engine. Treatment mutes are shared data and quiet every device. Scenarios: `devices.txt` (`mirror`).
-- Badge (`AlertStatus`, both platforms, `contracts/graph/status.json`): a side's Mute (or Mute all) out of range = the tonal pill with the bell and time left in the colour of what answers it (*Muted* when Mute all has no end); a treatment mute shows first. Mute all in range = the neutral **muted** pill with the "notifications off" bell, *Muted · 1h 20m* / *Alerts muted* (short *Muted*), on every card surface (app, widgets, glucose notification, Mac dropdown and widgets); the Mac menu bar puts a bell.slash before the value.
+- Badge (`AlertStatus`, both platforms, `contracts/graph/status.json`): a side's Mute (or Mute all) out of range = the tonal pill with the bell and time left in the colour of what answers it (*Muted* when Mute all has no end); a treatment mute shows first, and a high falling back into range last (its minutes, never *Take insulin*, #388). Mute all in range = the neutral **muted** pill with the "notifications off" bell, *Muted · 1h 20m* / *Alerts muted* (short *Muted*), on every card surface (app, widgets, glucose notification, Mac dropdown and widgets); the Mac menu bar puts a bell.slash before the value.
 - Durations (round f30; the user: "Showing 60 min and 120 min is long, 1 h and 2 h is better"): every duration in words goes through one formatter per platform (Android `:core:model` `Durations.kt`, Mac `SukraraCore/Durations.swift`, cases `contracts/settings/durations.json`): *45 min*, *1 h*, *1 h 30 min*; the card keeps its compact *1h 4m*. tools/check rule `durations` fails on a duration written by hand.
 
 <p>
@@ -276,7 +292,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
 - **States and exits** (rounds f29, f30, f31; SPEC §2 "States and exits"; scenarios `actions.txt`, `exits.txt`, `devices.txt`; Android `AlertMuteTest`, `AlertExitsTest`, `MuteAllGallery`, `QuietGallery` read back the posted notifications; Mac `NotifierTests`, `AlertControllerTests`). Every way out acts on this device only and updates history, badge, widgets and ring at once.
   - *Normal*: the alert (Android: on the glucose notification; **Treatment** first where this device can add treatments, then Remind less, Mute), the *Eat carbs* / *Take insulin* pill. Out: the episode ends.
   - *Logging carbs from the alert* (#194): Android the quick treatment dialog over what is on screen, Carbs focused, its line *Lows quiet for 15 min*; Mac Add Treatment under the menu bar, Carbs focused. Out: **Save** (→ *Quiet after carbs*, below; Android the snackbar's **Undo**, the Mac's Treatments **Undo** / ⌘Z), **Cancel** / back / tap outside / Escape (nothing saved; the alert stays and repeats as before), and the dialog's own lock-screen countdown and draft ([Treatments](#treatments) › States and exits). TalkBack / VoiceOver read the button by its name.
-  - *Side muted (N left)*: Android the glucose notification's silent *Lows muted* with its count-down and **Unmute** (es *Reactivar*; no *Change time* on the notification since #36: unmute and mute again); the tonal pill *Nm left* → sheet (**Unmute**, **Change to** 15 min / 30 min / 1 h / 2 h); Settings → Alerts → **Active now**. Mac: the passive notification with the same two, panel rows (Unmute, Change To), the pill's menu, Settings › Alerts › Active now. Out: Unmute (still out of range → alerts at once), its end (alerts at once if it still matches), back by the margin; Change = a new end from now.
+  - *Side muted (N left)*: Android the glucose notification's silent *Lows muted* with its count-down and **Unmute** (es *Reactivar*; no *Change time* on the notification since #36: unmute and mute again); the tonal pill *Nm left* → sheet (**Unmute**, **Change to** 15 min / 30 min / 1 h / 2 h); Settings → Alerts → **Active now**. Mac: the passive notification (it goes with the Mute), panel rows (Unmute, Change To), the pill's menu, Settings › Alerts › Active now. Out: Unmute (still out of range → alerts at once), its end (alerts at once if it still matches), back by the margin; Change = a new end from now.
   - *Quiet after carbs / rapid insulin*: the tonal pill and ring; the line *Lows muted after carbs · 12 min left* (ticks; Android home chip, sheet, Active now; Mac panel row, Active now); sheet / panel / Active now **Alert me anyway** (this device only), which drops the quiet everywhere at once: the pill asks for the treatment again (*Eat carbs*), the sheet closes, and the mute line and ring of the entries logged up to then end at that moment, on the app card, the widgets, the glucose notification and the Mac (`AlertUiState.lifted` → `TreatmentQuiet` / `CardAlertsMapping.muteEnd`; a treatment logged later quiets again). On a mirroring follower the wearer's phone decides (the sheet says *Low alerts muted after a treatment. The wearer's phone decides when they come back.*, *Alert settings*).
   - *Muted and quiet after a treatment at once*: the line, the sheet, Active now and the panel name the one whose end they count down to (#181): a 30 min Mute after carbs logged a minute earlier says *Low alerts muted · 29 min left* with **Unmute** / **Change time**, a 5 min Mute says *… muted after carbs · 14 min left* with **Alert me anyway** (both end the Mute and lift the treatment; `AlertMachineTest`, Mac `EngineTests`).
   - *Quiet: falling back into range* / *Quiet: rising back into range* (#193): Active now / panel **Alert me anyway**;
@@ -309,9 +325,12 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   (Android `TrendRateTest`, Mac `TrendRateTests`; the rule lives in `TrendRate` beside THE trend, unchanged), scenarios `trend.txt`, `other.txt` and the owner's evening in `user.txt`.
   *States and exits*: *Quiet: falling / rising back into range* (below): the line *Highs muted while falling back
   into range* / *Lows muted while rising back into range* (es *… mientras baja / sube hacia el rango*) in Active
-  now and the home sheet (Android) / the panel and Settings › Alerts › Active now (Mac; the card's pill paused for the
-  minutes it needs); out: **Alert me anyway** (this device, the rest of the episode), the move stalling or the readings
-  stopping (the alert at once if one came due), back in range, or the switch off.
+  now and the home sheet (Android) / the panel and Settings › Alerts › Active now (Mac). The pill, on every surface, a
+  follower's and the watch included (#388): a falling high shows the minutes it still needs (*8m left*), never *Take
+  insulin*, which would ask for a second dose while the first one works; pressing it opens the same way out (on a phone
+  that mirrors the wearer's alerts only the line: the wearer's phone decides). A rising low says *Eat carbs* on Android,
+  the minutes it still needs on a Mac with its own rules (SPEC §2 "The pill under the value"). Out: **Alert me anyway** (this device, the rest of the episode), the move stalling or the readings
+  stopping for 2.5 min, the pill's minutes with them, in the panel, the app and the widgets (the alert at once if one came due), back in range, or the switch off.
 - Headlines (never "glucose": the owner, 2026-11-14, "it's obvious it's glucose"): "Very low", "Low", "High", "Very high",
   "Extremely high", "Falling fast", "Rising fast", "No data" (es "Muy baja", "Baja", "Alta", "Muy alta", "Extremadamente alta",
   "Bajada rápida", "Subida rápida", "Sin datos"); mute lines name the side short: "Lows muted · 12 min left", "Lows: remind every
@@ -1091,8 +1110,8 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   folder, with their readings, this Mac's treatments and MiniMed's pump rows. Reading another person opens their folder and
   leaves the earlier one as it is (the source says whose it is, also while the account can't be read:
   `CareLinkSnapshot.whose`; someone who has brought nothing has no folder), so nothing is lost or mixed on a full disk,
-  after a crash or going back and forth, and the new person's glucose and alerts start at once. While the disk has no room, new readings stay in memory (they show and
-  alert) and are saved when there is room; a treatment says it couldn't be saved. **What 0.23.0 and earlier saved comes along,
+  after a crash or going back and forth, and the new person's glucose and alerts start at once. While the disk has no room, new readings and pump rows stay in memory (they show, and the
+  readings alert) and are saved when there is room; a treatment says it couldn't be saved. **What 0.23.0 and earlier saved comes along,
   once** (the owner's one exception to "no migrations"; `OldHistories`, which says when it can go): at the first start, before
   anything opens a history, the readings, treatments, sensor and pump rows of LibreLinkUp, CareLink and Nightscout,
   the ones kept aside, and Juggluco's, go to their person's folder and nothing is left behind. Cut short by a full disk or a crash, the next start goes
@@ -1259,13 +1278,13 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   min or a new token: `contracts/sources/nightscout/poll.json`; asleep: *On a sleeping phone* below). Glucose entries only (no calibrations, finger sticks);
   the rate from the site's 5-minute delta; LO / HI as 39 / 401; below 13 an `sgv` is a sensor's error code, no reading; this install's own upload is never read back (by its
   device name), another Sukrara's is (`entries.json`). https only, plain http only to the device itself (a local test
-  site); redirects never followed; the access token is exchanged for a JWT (refreshed), an API secret goes as its
+  site at `localhost` or `127.0.0.1`, never a name that only begins like it); redirects never followed; the access token is exchanged for a JWT (refreshed), an API secret goes as its
   SHA-1, never in a URL or a log. No socket.io push in this step: the timed ask gets within seconds of the uploader.
 - **Its health, in words** (`contracts/sources/health.json`, the same on home, Settings › Source and the Connect step):
   *Live · last reading 2 min ago*, *Late · last reading 9 min ago* (readings in gaps), *Nothing new from Nightscout: its
   last reading was 40 min ago. Check the app that uploads to it.* (the site answers, nothing reaches it; also *no
   glucose yet*), *No internet. Sukrara catches up when you're back.*, *No answer from ns.example.org. Check the
-  address.*, *Nightscout refused the token. Sign in again.*, *Nightscout asked Sukrara to wait.*, *Sensor warming up ·
+  address.* (also an answer that can't be read, below), *Nightscout refused the token. Sign in again.*, *Nightscout asked Sukrara to wait.*, *Sensor warming up ·
   ready at 19:13* (the site's sensor in its warm-up, its *Sensor Start* + the default 60 min, whatever the newest
   reading's age: that one is the old sensor's; past it *Sensor almost ready · waiting for the first reading*; home shows
   the card's warm-up, `health.json` `warmingUp`). Home shows it as the
@@ -1286,6 +1305,11 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   up, the health line says why and the step goes on), *Change site*. Editing a saved site keeps its token when the field is left empty (*Saved. Leave it empty to keep
   it.*); *Keep this site* goes back. No glucose value shows in setup (a value is a card surface). Mac: the same
   (`NightscoutRows.swift`), Return presses *Connect* until the site answers.
+- **An answer that can't be read** (#384; every online source, both apps; the cases in `contracts/sources`): no list where one should be, or
+  a list and nothing in it that can be read. It counts as no answer, never as *no one shares* or *nothing new*: the source says so in its own
+  words (*No answer from …*, *Dexcom doesn't answer…*; CareLink's list of people: *CareLink stopped answering Sukrara…*), keeps what it had and
+  asks again by itself. One row that can't be read among others is left out. A number that no time, amount or glucose can be (1e15 or more) counts
+  as not sent (`AnswerNumber`).
 - **Treatments both ways** (`source.nightscoutTreatments`, on; `contracts/sources/nightscout/treatments.json`): the
   site's last 24 h are read after each glucose read (entries the phone can't store are read again at a later call, and never
   slow the glucose down); another app's boluses, carbs, notes and long-acting doses arrive
@@ -1293,10 +1317,12 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   insulin (the automatic-dose guard: SMBs, temp basals, Loop's `automatic` boluses, Control-IQ's *Automatic Bolus*
   through tconnectsync) and other events (profile switches, site and sensor changes) are not treatments the person
   gave, so they never quiet an alert: a site with a pump turns them into the pump card instead (*Insulin pump* below:
-  the automatic doses, the basal, the modes and the parts, whether or not treatments go both ways). This device's entries go to the site by identifier (as the Nightscout upload writes them), edits and deletes
-  follow; one edited or deleted on the site comes back here (Mac: an entry of its own missing from the day's read is asked for
-  by its identifier first, so one given another day's time there stays with that time and follows when its day is put right,
-  a *Set changed* stays, and an answer cut off at 1000 documents deletes nothing it left out). Nothing is copied twice (a site entry's id is derived from
+  the automatic doses, the basal, the modes and the parts, whether or not treatments go both ways). A note arrives cut to the 100 bytes a
+  treatment keeps (contracts/treatments/SPEC.md); the site's longer one stays as it is there. This device's entries go to the site by identifier (as the Nightscout upload writes them), edits and deletes
+  follow; one edited or deleted on the site comes back here (both apps, #356: an entry of this device's missing from the day's
+  read is asked for by its identifier first, so one given another day's time there stays with that time and follows when its day
+  is put right, and a *Set changed* stays; an answer cut off deletes nothing it left out: the Mac's at 1000 documents, and on
+  Android, at 2000, nothing changes until one is whole). Nothing is copied twice (a site entry's id is derived from
   its own). A token that can only read (careportal missing): glucose and the site's entries keep coming, *This token can
   only read: your treatments stay on this phone*; turning the switch off and on, or a new token, tries again. Off:
   *Only glucose comes from the site*.
@@ -1356,29 +1382,43 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   setup's Connect; not for a saved address that never answered): *Is it the same person?*
   → *Same Person* (the readings, the log and the pump's rows go on under the new address, joined with what this Mac already
   had of it; what came from a site stays that site's and nothing the site already has goes up again, in any order of the
-  two answers: `NightscoutState.move`). Its first answer settles each entry of the last 24 h, there and here (#356,
-  `NightscoutState.arrive`), whether it is the same site, a copy, a new site or by mistake another person's. What the person did
-  on this Mac goes there: entries it lacks, a newer version, a deletion. What someone did on a site counts on that site: its
-  correction stays and comes here; a dose that another site deleted is back when this one has it, or has nothing of that
-  one. Only a deletion known to be the person's goes to the new address: one from before Sukrara remembered whose it was (up
-  to 0.23.0) counts as a site's. An entry it lacks counts as deleted there only when that is certain: the site says so, or it
-  lies between two entries of this Mac's that are there as the same documents (`_id`) and it reached the site within 2 min of
-  its time; at an address this Mac read before, only an entry it saw there then. In doubt it stays here and goes up: one too
-  many can be seen and deleted. So the last dose, deleted there before this Mac read it, comes back. Another app's entries that
-  the site lacks stay on this Mac; one that this app sent to both sites counts once. An entry changed on both sides: this Mac's
-  change goes up, as without a move. Until the new address answers, nothing changes) / *Someone Else* (the earlier
+  two answers: `NightscoutState.move`; what its first answer settles: below) / *Someone Else* (the earlier
   site's readings and log stay in its own folder on this Mac, and are there when it is read again) / *Cancel* (also Return and Escape: the
   fields go back to the site that is read). *Same Person* on
   a disk that refuses the move: the new address starts its own history and the earlier one is listed in *Also saved on this
   Mac*.
   Android, once the new site answered and while there is a history to lose: *Is this your site too?* → *It's mine* / *Is it
   the same person?* → *Same person* (the history stays, the pump's rows go on under the new address (`PumpStore.move`, #324): the move is noted before the address changes and
-  tried at every read until it is done (`NightscoutSource.moves`), so a full phone or the app ending on the way leaves none behind; what was logged here goes up to the new address; its first read
-  deletes nothing here), or *Someone else* → *Delete the earlier history?* (what goes, *Export CSV first*) → deleted
+  tried at every read until it is done (`NightscoutSource.moves`), so a full phone or the app ending on the way leaves none behind; what
+  its first answer settles: below), or *Someone else* → *Delete the earlier history?* (what goes, *Export CSV first*) → deleted
   before the new site is read. The new token is saved with the site it is for, beside the old one until the new address is
   saved (`NightscoutAccount`), so each address is only ever read with its own token, also when the app ends in between
   (#323); over your own site the glucose becomes someone else's, so it is never shared as yours. *Cancel*
   keeps the site read. A site still answering when it is changed never reaches the next one's history.
+  **What the first answer after *Same Person* settles** (both apps, #356; Mac `NightscoutState.arrive`, Android
+  `NsSourceState.arrive`): each entry of the last 24 h, there and here, whether it is the same site, a copy, a new site or by
+  mistake another person's. What the person did on this device goes there: entries it lacks, a newer version, a deletion. What
+  someone did on a site counts on that site: its correction stays and comes here; a dose that another site deleted is back
+  when this one has it, or has nothing of that one. Only a deletion known to be the person's goes to the new address: one from
+  before Sukrara remembered whose it was counts as a site's. An entry it lacks counts as deleted there only when that is
+  certain: the site says so, or it lies between two entries of this device's that are there as the same documents (`_id`) and
+  it reached the site within 2 min of its time; at an address this device read before, only an entry it saw there then. In
+  doubt it stays here and goes up: one too many can be seen and deleted. So the last dose, deleted there before this device
+  read it, comes back; one deleted here before it was ever sent doesn't. Another app's entries that the site lacks stay here;
+  one that this app, or this phone's *Nightscout upload*, sent to both sites counts once. An entry changed on both sides: this
+  device's change goes up, as without a move. Until the new address answers, nothing changes. Android remembers what a read
+  will change before it changes it, so the app ending at any moment loses and doubles nothing.
+  **A wrong clock** at any read, of the old address or the new one, loses and doubles no dose that Sukrara has, and brings
+  none back that was deleted here (both apps). An answer speaks for every entry from the start of its 24 h on, also one with a
+  later time, and for any other that it shows; the rest (today's too, when the device's clock is ahead) stay as they are,
+  `unsettled`, however old they look, and the same rule settles each at the first read that speaks for it. Nor is anything
+  forgotten only because the clock says it is old: who deleted an entry and what a corrected one said before stay as long as
+  the entry is in the log (Android: the entries of the last month, and the last 300 in any case), and the documents stay for a
+  day and for the last 300 entries in any case. So what the person deleted here goes from every later address, and stays
+  deleted here also when another tool puts it back on the site.
+  Open in #381, both with *Nightscout upload* on: a dose that the source's site deleted is also deleted on the upload's site (the
+  exception to *counts on that site*); and when a Mac that read the same site as the phone moves to the upload's site, a dose
+  logged on that Mac in the last 24 h is there twice.
 
 **States and exits**: Source → *Nightscout* → *Continue* → Connect. Connect: typing → *Connect* → connecting (Back
 leaves, nothing saved) → refused / not https / not a Nightscout / no answer / no internet (the reason; fix and
@@ -3228,7 +3268,7 @@ arrows' previews are decorative.
 - Warm-up (a new sensor, no reading since its start, until 15 min past the warm-up's end): the card's value place says it in words, never as a figure that could pass for a value (#27): the sensor disc filling up, then `Warming up · 42m` (es `Calentando · 42 min`; minutes rounded up, from 60 of them hours, `1h`, one rounding on every surface so 59:15 left never shows `60m` on one and `1h` on another) in the secondary colour at the size of *Sensor ended* (at most 20 dp, never the number's size; a box too narrow for one line puts the time left on its own line under *Warming up*, at the same size), and `Ready at 19:45` under it (es `Listo a las 19:45`) when there is room (`layout/rules.json` `warmup`, every surface and size on both platforms). Two layouts (#226, the owner: "left aligned … not artistic nor information hierarchy", then "they should center too"), the same in both renderers (`ValueFace.drawWarmup`, Mac `GlucoseCard.drawWarmup`), always centred in the value's place: **stacked** wherever it fits (every widget size down to 1×1, the lock screen, the graph widget without its chart): the sensor's disc as large as the box lets it (at least 1.6 times the words' size, at most 84 dp, half the box's width) with the words centred under it, on one line or as *Warming up* over *42m*, with *Ready at …* when it fits (the words then at least 6 dp; else without it), so the sensor filling up is the picture and the time left its caption; a **row** only in a box at least 3 times wider than tall (the app's card and the Mac's medium widget, where the rings sit beside it): the disc as tall as the words and the line under them, the lines left-aligned beside it, the group centred in the box. the ring over the main ring fills 0 → 1 over the warm-up (the opposite of the countdown). The first reading ends it. From the warm-up's end until the first reading no countdown is shown (never `0m` or a negative time): the words say `Almost ready` (es `Casi listo`) with `Waiting for the first reading` (es `Esperando la primera lectura`) under it, the ring full; same on the app's value card, widgets, the New sensor screen, the notification title and the Mac. Notification title `Ready at 19:45` / `Almost ready`; Mac menubar title `42m` / `Almost ready` with an hourglass after it (secondary colour, ticks every minute; never a bare figure) with the tooltip `Sukrara · Ready at 19:45` / `Sukrara · Waiting for the first reading`. Screen readers (app): `Warming up. Ready at 19:45` / `Almost ready. Waiting for the first reading`; the empty chart beside it still says `Warming up`. **Without a known end** (Android: MiniMed's notification only says that the sensor warms up; `SensorState.WarmingUp.readyAt` null): `Warming up` alone with the disc empty, no ring, until its first reading, on every card and in the words (*Sensor warming up*: home with MiniMed's own reason, the notification, the quick tile, TalkBack, Settings › Sensor end); the root status bar text shows the "no readings" icon and a Garmin watch the last reading's age, since neither has words for it. No time, reminder, countdown or sensor's end is made up from it, and the old sensor's go. A sensor paired while the last one still sent (a Dexcom put on early: its start is before the pairing) warms up from its pairing (`SensorState.WarmingUp.from`): the last one's readings, newer than its start, never end its warm-up, on the card, for *Sensor ready* or for the quiet *No data* (#343).
 - Ended sensor: once its readings have stopped (a sensor past its end that keeps sending shows its value with the *Replace sensor* pill until then: [Freshness](#freshness-every-glucose-surface)), the value header says `Sensor ended` in the secondary text colour (a state, not an error; no time), after the checkered flag (the status bar's glyph, so users connect the two) with the action pill `Replace sensor` under it (where the source's new sensor is started in another app, the pill names it: *Replace in Libre app* with LibreLinkUp, *Replace in Juggluco*, *Replace in its app* with a Nightscout site; *Ended · Replace in …* beside a value; contracts/graph/sensor `renew`; home's pill and reason then open Settings › Source, the reason saying *Apply a new one and start it in the Libre app*): the same pill as `Eat carbs` (StatusBadge, kind `sensor`: neutral note colour, the sensor-disc marker; full words, short `Sensor`, or icon only as room allows; a box too short for the pill's row gets the icon-only pill beside the words). No value, arrow or badge (the last value stays greyed in the chart). Everywhere: app card (pill opens the New sensor screen on the wearer's phone), every widget size (on the wearer's phone the widget tap opens the New sensor screen while ended), lock screen, chart placeholder, widget screen-reader text (`Sensor ended. Replace sensor`), Mac dropdown and widgets (pill only, no tap: the Mac follows). Ongoing notification: title `Sensor ended`, the checkered-flag small icon, no chip, and on the wearer's phone the action `Replace sensor` (and tap) opening the New sensor screen.
 - Ended sensor in the status bar: a checkered flag from each platform's icon set (Android: Material Symbols `sports_score`, `:monitor` `res/drawable/monitor_ic_sensor_ended.xml` = `SensorLife.FLAG_PATH`; Mac: SF Symbol `flag.checkered`) instead of a stale value: the notification icon, the root system-icon slots (flag in the trend slot, number slot removed) and the LSPosed SystemUI text (no number, the flag drawn in the text colour; it switches when the hub says the sensor ended, `sensorEnded` in the hook broadcast). The wearer's and the follower's notification and status bar re-render as soon as the sensor info changes. Mac menubar: the SF Symbol `flag.checkered` as a template image (follows light / dark), no text, tooltip `Sensor ended — replace sensor`; a timer switches it once the readings have stopped, 15 min after the last one at or past the end (#343). The flag also marks the sensor-end settings: Android Settings → *Sensor end* (its row icon) and the Mac's Settings → Graph → *Sensor countdown*.
-- `no_data` alerts stay quiet from the sensor's end on, whether it still sends or not (*Sensor ended* says when it stops), and while it warms up (Android and Mac, wearer and followers); not past an end that another sensor's readings have disproved (a Nightscout site whose *Sensor Start* nobody updates, a length set too short): they still come an hour after the first one back since *Sensor ended* rang, gaps or not, or are more than a day past the end. Then `no_data` rings as for a running sensor and *Sensor ended* says nothing, until the source tells of another one (`SensorEndedNotice.disproves`, SPEC §1 "A disproved end"); a sensor that stops before its end rings as any other; a running one clears; a warm-up that brings no reading alerts 15 min after its end (scenarios in `contracts/alerts/scenarios/other.txt`). The warm-up ends for the alerts at the first reading they get: on Android a sensor shown running a moment before that reading reaches the alert runtime keeps its warm-up there (`AlertRuntime.windowAfter`; it rang *No glucose data* for a moment at a new Libre 3's first reading behind LibreLinkUp, 2026-11-18).
+- `no_data` alerts stay quiet from the sensor's end on, whether it still sends or not (*Sensor ended* says when it stops), and while it warms up (Android and Mac, wearer and followers); not past an end that another sensor's readings have disproved (a Nightscout site whose *Sensor Start* nobody updates, a length set too short): they still come an hour after the first one back since *Sensor ended* rang, gaps or not, or are more than a day past the end. Then `no_data` rings as for a running sensor and *Sensor ended* says nothing, until the source tells of another one (`SensorEndedNotice.disproves`, SPEC §1 "A disproved end"); a sensor that stops before its end rings as any other; a running one clears; a warm-up that brings no reading alerts 15 min after its end (scenarios in `contracts/alerts/scenarios/other.txt`). The warm-up ends for the alerts at the first reading they get: on Android a sensor shown running a moment before that reading reaches the alert runtime keeps its warm-up there (`AlertRuntime.windowAfter`; it rang *No glucose data* for a moment at a new Libre 3's first reading behind LibreLinkUp, 2026-11-18). Android ending Sukrara's process and starting it again changes nothing: what was known of the sensor holds until its source says something, 2 minutes at most, which starts in a row share (#386, `RestartNoDataTest`; SPEC §1 "A start of the app").
 - **One warm-up rule and one end rule** for the card and the alerts (#87, #343): the 15 min without a reading that end a sensor past its end, the 15-min grace, the 60-min default warm-up and the 15-day default wear live in one place per platform (Android `:core:model` `SensorTiming`, Mac `SukraraCore` `SensorTiming`); the card's badge, the alert engine's quiet `no_data` and the sensor source all decide warming up with it, so the badge never says *Warming up* while the alerts say *No data*, or the reverse. Both apps check the numbers and the cases in `contracts/sensor/life.json`.
 - Followers and the Mac get the sensor from the live events' `ss`/`se`/`sw` (PROTOCOL-v2 "Sensor life"): every reading's live event carries it, and the wearer's phone publishes a reading-less live event (relays and Bluetooth) when the sensor changes (the first one it knows after starting, a new sensor, one that ended early, none any more) and every 5 min while it warms up, so a follower sees a new sensor warming up and a sensor end before any reading (`PublishReadings`, cases in `contracts/protocol/sync/sensor-life.json`); the newest by `created_at` wins, one without `se` clears it. Mac: kept in UserDefaults (`sensorStart`, `sensorEnd`, `sensorWarmupEnd`) and in the widget snapshot (`sensor`).
 - Debug builds: `SYNTHETIC --ei endsInMin N` makes the synthetic sensor end N minutes from now, `--ei warmupMin W` makes it a new sensor warming up for W more minutes (the debug commands: [Sensor reminders and countdowns](#sensor-reminders-and-countdowns)).

@@ -86,6 +86,8 @@ final class Notifier: AlertNotifying {
     private let throughFocus: () -> Bool
     /// The glucose unit now (`general.unit`): the body writes the value in it.
     private let unit: () -> GlucoseUnit
+    /// The time zone the night's hours are read in.
+    private let zone: () -> TimeZone
     /// Why no data comes now, when the source knows and it isn't an error (LibreView's maintenance): the no-data
     /// alert's words say it (contracts/alerts/copy.json `why`); its timing never changes. Set by the app model.
     var why: () -> AlertText.Why? = { nil }
@@ -106,9 +108,10 @@ final class Notifier: AlertNotifying {
     init(
         center: any NotificationPosting, sounds: SoundLibrary?, text: AlertText = .preferred(), clock: any TimeSource,
         unit: @escaping () -> GlucoseUnit = { .mgdl }, throughFocus: @escaping () -> Bool = { false },
-        settings: @escaping () -> AlertSettings
+        zone: @escaping () -> TimeZone = { .current }, settings: @escaping () -> AlertSettings
     ) {
         self.unit = unit
+        self.zone = zone
         self.throughFocus = throughFocus
         self.center = center
         self.sounds = sounds
@@ -117,9 +120,12 @@ final class Notifier: AlertNotifying {
         self.settings = settings
     }
 
+    /// The settings an alert rings with now: the night's rules in its hours (SPEC §1), then *like an alarm* only where her Alert
+    /// sources leave it (§2). In this order: the night's rules replace every kind's, and what was softened with them (#385).
+    private var rulesNow: AlertSettings { settings().at(clock.now, in: zone()).ringing() }
+
     func post(_ f: AlertFiring, sound: Bool, category: String, escalated: Bool) {
-        // like an alarm only where her Alert sources leave it (SPEC §2)
-        let s = settings().ringing()
+        let s = rulesNow
         let content = UNMutableNotificationContent()
         let why = why()
         content.title = text.title(f, escalated: escalated, why: why)
@@ -303,7 +309,10 @@ final class Notifier: AlertNotifying {
             "No glucose from LibreLinkUp from \(start) to \(end). Readings come back by themselves after.")
         content.interruptionLevel = .passive
         content.sound = nil
-        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: at)
+        // the moment itself, wherever the Mac is by then: without its zone it would come by the clock of another place
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let parts = calendar.dateComponents([.timeZone, .year, .month, .day, .hour, .minute, .second], from: at)
         let id = Self.maintenanceID + ".\(Int(w.start.timeIntervalSince1970))"
         add(
             UNNotificationRequest(
@@ -345,8 +354,7 @@ final class Notifier: AlertNotifying {
         content.body = text.sensorEndedBody(sure: sure)
         content.categoryIdentifier = AlertNotificationIDs.sensorEndedCategory
         content.userInfo = [Self.sensorEndedKey: Self.sensorEndedSide]
-        // the night's own rule for no data holds here too
-        let s = settings().ringing().at(clock.now, in: .current)
+        let s = rulesNow
         let rings = sound && s[.noData].on
         content.interruptionLevel = !rings ? .passive : s[.noData].alarm && timeSensitive() ? .timeSensitive : .active
         content.sound = rings ? notificationSound(.noData, s) : nil

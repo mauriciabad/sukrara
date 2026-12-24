@@ -66,6 +66,18 @@ def local_stamp(s, offset_h):
 
 # ------------------------------------------------------------------ the rules (THE reference)
 
+ABSURD = 1e15  # no time (ms), amount or glucose is this large: such a number is none, and an app must outlive it
+
+
+def sane(v):
+    """An answer without its absurd numbers: each is as if it weren't there."""
+    if isinstance(v, dict):
+        return {k: sane(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [sane(x) for x in v]
+    return None if isinstance(v, (int, float)) and not isinstance(v, bool) and not abs(v) < ABSURD else v
+
+
 def parse_time(text):
     m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}):(\d{2}) (AM|PM)", (text or "").strip())
     if not m:
@@ -165,7 +177,11 @@ def name_of(c):
 
 
 def pick(connections, account, person, saved):
-    choices = [{"id": c["patientId"], "name": name_of(c)} for c in connections if c.get("patientId")]
+    listed = isinstance(connections, list)
+    choices = [{"id": c["patientId"], "name": name_of(c)} for c in connections
+               if isinstance(c, dict) and c.get("patientId")] if listed else []
+    if not listed or (connections and not choices):
+        return {"choices": None, "state": "unreadable", "pick": None}  # never 'none': nobody knows who shares
     ids = [c["id"] for c in choices]
     out = {"choices": choices}
     if not ids:
@@ -200,12 +216,28 @@ def reading(m, source, live):
     return [t, int(v + 0.5), source, rate]
 
 
+def readable(m):
+    """Whether one of the graph's rows says when and how much, whether or not that is a glucose."""
+    if not isinstance(m, dict) or parse_time(m.get("FactoryTimestamp")) is None:
+        return False
+    v = m.get("ValueInMgPerDl")
+    return isinstance(v, (int, float)) and not isinstance(v, bool) or m.get("isLow") is True or m.get("isHigh") is True
+
+
 def graph(body):
-    data = body.get("data") or {}
+    """None = the answer can't be read: its data is no object, or it has rows and none of them is `readable`."""
+    data = sane(body).get("data")
+    if not isinstance(data, dict):
+        return None
     conn = data.get("connection") or {}
+    points = data.get("graphData")
+    rows = points if isinstance(points, list) else [points]
+    rows = [m for m in rows + [conn.get("glucoseMeasurement")] if m is not None]
+    if rows and not any(readable(m) for m in rows):
+        return None
     out = []
-    for m in data.get("graphData") or []:
-        r = reading(m, "librelinkup-graph", False)
+    for m in points if isinstance(points, list) else []:
+        r = reading(m, "librelinkup-graph", False) if isinstance(m, dict) else None
         if r:
             out.append(r)
     live = conn.get("glucoseMeasurement")
@@ -385,6 +417,13 @@ K({"name": "someone else's: the account also follows itself, one other person", 
 K({"name": "the person picked before is still shared", "person": "theirs", "saved": LEO, "data": [ANA_C, LEO_C]})
 K({"name": "the person picked before stopped sharing", "person": "theirs", "saved": LEO, "data": [ANA_C]})
 K({"name": "no one shares with this account yet", "person": "yours", "saved": None, "data": []})
+K({"name": "an object where the list should be: it can't be read, which isn't that no one shares", "person": "yours",
+   "saved": None, "data": {"connections": [ANA_C]}})
+K({"name": "the same with a person picked: still theirs, not that they stopped sharing", "person": "theirs", "saved": ANA,
+   "data": {"0": ANA_C}})
+K({"name": "a list and nobody in it can be read", "person": "yours", "saved": None, "data": [{"id": "c-1"}, "Ana"]})
+K({"name": "one of the people can't be read: the others can", "person": "theirs", "saved": None,
+   "data": [{"id": "c-1"}, LEO_C]})
 for c in connections:
     c["expect"] = pick(c["data"], ACCOUNT, c["person"], c["saved"])
     mac = pick(c["data"], ACCOUNT, None, c["saved"])
@@ -445,6 +484,16 @@ G({"name": "the sensor only in the connection (activeSensors missing)", "body": 
 G({"name": "no sensor: life unknown", "body": gbody((NOW - 60, 99, 3), sensor=None)})
 G({"name": "a new sensor: a new serial and start", "body": gbody((NOW - 60, 99, 3), sensor=("0D00XYZ789", NOW - 1800))})
 G({"name": "no glucose yet (a new account)", "body": {"status": 0, "data": {"connection": {}, "graphData": []}}})
+G({"name": "a list where the data should be: it can't be read, which isn't that there are no readings",
+   "body": {"status": 0, "data": [m(NOW - 60, 112, 3)]}})
+G({"name": "readings without a time: none can be read",
+   "body": {"status": 0, "data": {"connection": {"firstName": "Alex", "glucoseMeasurement": {"ValueInMgPerDl": 120}},
+                                  "graphData": [{"ValueInMgPerDl": 100}, {"ValueInMgPerDl": 101}]}}})
+G({"name": "a reading of nothing is read, and is no glucose",
+   "body": {"status": 0, "data": {"connection": {}, "graphData": [{**m(NOW - 300, 0), "isLow": False}]}}})
+absurd = gbody((NOW - 60, 1e300, 1e300), [(NOW - 600, 107)], sensor=("0D00ABC123", 1e300))
+absurd["data"]["connection"]["glucoseMeasurement"]["isHigh"] = False
+G({"name": "a glucose, an arrow and a sensor's start no number can be: as if they weren't there", "body": absurd})
 for c in graphs:
     c["expect"] = graph(c["body"])
 
@@ -824,6 +873,8 @@ dump("connections.json", {"_about": [
     "health 'notShared', the person picks again); for your own glucose the account itself (you invited your own email",
     "from the Libre app), else the only one; for someone else's the only one besides the account; several = 'choose'",
     "(the Connect step lists them); none = 'none' (health 'notShared': invite this email from the Libre app).",
+    "'unreadable' (no 'choices') = 'data' is no list, or a list with nobody in it that can be read: health 'server', asked",
+    "again; never 'none' or 'gone'.",
     "'account' is the signed-in account's id. 'mac': the Mac's pick, which doesn't ask whose glucose (owner,",
     "2026-11-18): every connection, the account's own included: the saved one while still shared, else the only one,",
     "else choose.",
@@ -838,7 +889,9 @@ dump("graph.json", {"_about": [
     "400 or more or with no number = 401 (what it sends there isn't seen yet); else 0 or none = skipped; LO / HI stay numbers here (the hub flags",
     "them). 'sensor': the first of data.activeSensors[0].sensor and data.connection.sensor with a serial and a start",
     "('sn', 'a' epoch s): a new serial is a new sensor; its life uses contracts/sensor/life.json's defaults (warm-up,",
-    "wear), as LibreLinkUp doesn't say how long it lasts. 'name' = the connection's first and last name.",
+    "wear), as LibreLinkUp doesn't say how long it lasts. 'name' = the connection's first and last name. 'expect' null =",
+    "it can't be read ('data' is no object, or none of its rows has a time and a number): health 'server', never an answer",
+    "without readings. A number of 1e15 or more, in any answer, is none.",
 ], "now": NOW, "cases": graphs})
 dump("poll.json", {"_about": [
     "When the LibreLinkUp source asks again. After an answer, timed to the next reading ('timed'): the Libre app",

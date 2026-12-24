@@ -3,20 +3,22 @@
 "One graph everywhere" as data: each `*.json` here holds `cases` that both renderers must decide the same way.
 
 - Android: `GraphFixtureTest` in `:core:graph` (`cd apps/android && ./gradlew :core:graph:test`)
-- Mac: `GraphTests` (`cd apps/macos && swift test --filter GraphTests`); `status.json` also through the alert engine and
-  `CardAlertsMapping` in `StatusFixtureTests` (AppTests)
+- Mac: `GraphTests` (`cd apps/macos && swift test --filter GraphTests`)
+- `status.json` also through each app's alert rules, as the wearer's device and as a follower's: `StatusFixtureTest`
+  (`:core:alerts`), `StatusFixtureTests` (AppTests, `CardAlertsMapping`)
 - CI runs both (`.github/workflows/checks.yml`); `tools/check` reminds you to add a case when the card code changes.
 
 A case: `name`; optional `settings` (alert settings JSON, ../alerts/SPEC.md §3, missing keys = defaults);
 `reading` `{t, sgv}`; `treatments` `[{id, k: rapid|long|carbs|note, a, t, n?}]`; all times are seconds relative to
-"now" (negative = past). `expect`:
+"now" (negative = past). Optional `before` `[{t, sgv}]`: the readings before `reading`, oldest first, for what the pill says
+while a trend keeps the alert quiet. `expect`:
 
 | key | meaning |
 |---|---|
 | `paused` | optional: this device's Mute of a side in force, side (`low`, `high`) → its end in seconds from now; it covers every kind of the side, very low and extremely high included (round f30) |
 | `allMuted` | optional: this device's *Mute all*, its end in seconds from now or `"never"` (until turned back on, AlertEngine.NEVER) |
 | `status` | `none`, `needed:<kind>`, `taken:<kind>:<treatment id>`, `paused:<kind>` or `muted` (in range or no current reading while Mute all is on) (AlertStatus) |
-| `until` | for `taken`: end of the mute, seconds from now |
+| `until` | for `taken`, `paused` and `muted`: its end, seconds from now |
 | `badge` | `null` or `{kind, text, short, tonal}` (StatusBadge.look, English words); `until` is `"never"` for Mute all without an end. A paused badge without an end reads "Muted"; the `muted` badge (kind `muted`: neutral colour, the "notifications off" bell) reads "Muted · 1h 20m" or "Muted" (until you turn it off), short "Muted" (../alerts/copy.json `pill`) |
 | `last` | `null` or `{id, until, with?}` (LastTreatment.of; `until` null = its kind mutes nothing; `with` = the carbs drawn with running insulin, `{id, until}`, absent = none) |
 | `amounts` | `{id: "4.5u" \| null}` (TreatmentMarks.amount, in English: an amount is written with the language's decimal separator, Spanish "4,5u", as the `es` label cases check) |

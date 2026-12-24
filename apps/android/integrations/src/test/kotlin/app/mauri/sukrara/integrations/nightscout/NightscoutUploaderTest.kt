@@ -121,7 +121,7 @@ class NightscoutUploaderTest {
                             )
                         }
 
-                        path.startsWith("/api/v1/treatments.json") && path.contains("created_at") -> {
+                        path.startsWith("/api/v1/treatments.json") && !path.contains("identifier") -> {
                             MockResponse().setBody(siteTreatments)
                         }
 

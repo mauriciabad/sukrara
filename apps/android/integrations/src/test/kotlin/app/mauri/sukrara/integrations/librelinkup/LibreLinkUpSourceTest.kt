@@ -514,6 +514,32 @@ class LibreLinkUpSourceTest {
         }
 
     @Test
+    fun `an answer that can't be read is no answer, not that no one shares nor that there is no glucose`() =
+        runBlocking {
+            val shared = people
+            people = """{"0":{"patientId":"$account"}}"""
+            assertEquals(LluConnectResult.Unreachable, source().connect("owner@example.com", "pw"))
+            people = shared
+            source().connect("owner@example.com", "pw")
+            assertEquals(account, config.flow.value.patient)
+
+            suspend fun problem(): SourceProblem? {
+                val s = source()
+                val job = launch(Dispatchers.IO) { s.readings.collect { } }
+                val st = withTimeout(10_000) { s.status.first { it is SourceStatus.Interrupted } }
+                job.cancel()
+                return (st as SourceStatus.Interrupted).problem
+            }
+            // whom the account follows, asked at the first call
+            people = """[{"id":"c-1"}]"""
+            assertEquals(SourceProblem.Unreachable, problem())
+            people = shared
+            graph = ok("""{"status":0,"data":[]}""")
+            assertEquals(SourceProblem.Unreachable, problem())
+            assertEquals(account, config.flow.value.patient)
+        }
+
+    @Test
     fun `the person stops sharing mid-session, LibreLinkUp refuses their graph, Pick again shows at once`() =
         runBlocking {
             val s = source()

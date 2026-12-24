@@ -30,6 +30,8 @@ import Testing
         let graphNext = Mutex<[(Int, String)]>([])
         /// The connections' status (nil = answer normally).
         let connectionsStatus = Mutex<Int?>(nil)
+        /// The connections' `data`, as it is (nil = the people).
+        let connectionsData = Mutex<String?>(nil)
         /// 401 for the next graph calls (a token that stopped working early).
         let refuseGraphs = Mutex(0)
         let logins = Mutex(0)
@@ -72,6 +74,9 @@ import Testing
             else { return (401, Data(), [:]) }
             if r.path == "/llu/connections" {
                 if let status = connectionsStatus.withLock({ $0 }) { return (status, Data("{}".utf8), [:]) }
+                if let data = connectionsData.withLock({ $0 }) {
+                    return FakeLibreLinkUpHTTP.json(#"{"status":0,"data":\#(data)}"#)
+                }
                 let list = people.withLock { $0 }.map {
                     #"{"patientId":"\#($0.0)","firstName":"\#($0.1)","lastName":""}"#
                 }
@@ -198,6 +203,36 @@ import Testing
         #expect(graph.headers["Account-Id"] == LibreLinkUp.sha256(Self.account))
         // the account (with its password and token) lives only in the Keychain item
         #expect(r.secrets.read(account: MacSettings.libreLinkUpSecretAccount) != nil)
+        await r.source.set(nil)
+    }
+
+    /// An answer Sukrara can't read is no answer: not that no one shares, that the person stopped or that there is no glucose
+    /// (#384).
+    @Test func anAnswerThatCantBeReadIsNoAnswer() async throws {
+        let s = server()
+        s.people.withLock { $0 = [(Self.ana, "Ana")] }
+        s.connectionsData.withLock { $0 = #"{"0":{"patientId":"\#(Self.ana)"}}"# }
+        let r = rig(s)
+        defer { try? FileManager.default.removeItem(at: r.dir) }
+        #expect(await r.source.connect(email: Self.email, password: Self.password) == .unreachable)
+        s.connectionsData.withLock { $0 = nil }
+        _ = await r.source.connect(email: Self.email, password: Self.password)
+        await r.source.set(LibreLinkUpConfig(patient: Self.ana))
+        let read = try #require(await wait(r.source) { $0.monitoring })
+        // the graph
+        s.graphNext.withLock { $0 = [(200, #"{"status":0,"data":[]}"#)] }
+        await r.source.retry()
+        let graph = try #require(await wait(r.source) { $0.outcome != .ok })
+        #expect(graph.outcome == .server && graph.health(at: clock.now) == .unreachable)
+        #expect(graph.readings == read.readings)
+        await r.source.retry()
+        _ = try #require(await wait(r.source) { $0.outcome == .ok })
+        // whom the account follows, asked again
+        s.connectionsData.withLock { $0 = #"[{"id":"c-1"}]"# }
+        clock.advance(by: LluPoll.connectionsEvery + 1)
+        await r.source.retry()
+        let people = try #require(await wait(r.source) { $0.outcome != .ok })
+        #expect(people.outcome == .server && people.people.map(\.id) == [Self.ana])
         await r.source.set(nil)
     }
 

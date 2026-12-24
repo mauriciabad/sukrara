@@ -56,11 +56,12 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
         )
 
     /**
-     * The wearer fired [f]: true = show it here. Its first escalation (#39, [Firing.escalated]: nobody answered the very
+     * The wearer fired [f], heard at [now] on this device's clock, the one its Mutes are kept on (the wearer's may differ,
+     * #385): true = show it here. Its first escalation (#39, [Firing.escalated]: nobody answered the very
      * low on the wearer's phone) shows whatever this device's Mute, Remind less or Mute all say; the escalated repeats
      * after it follow them again.
      */
-    fun fire(f: Firing): Boolean {
+    fun fire(f: Firing, now: Long): Boolean {
         val side = f.kind.side
         val group = f.kind.group
         val breaks = f.escalated && group !in escalated
@@ -70,32 +71,32 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
         if (breaks) {
             escalated += group
             shown[group] = f
-            lastShown[group] = ShownAt(f.at, f.kind)
+            lastShown[group] = ShownAt(now, f.kind)
             return true
         }
         val sn = snoozes[side]
-        val muted = (sn != null && sn.until > f.at) || muteAllUntil > f.at
+        val muted = (sn != null && sn.until > now) || muteAllUntil > now
         val relaxed =
             sn != null && sn.relaxMin > 0 && lastShown[group]?.let { (t, lk) ->
-                lk.side == side && f.kind.severity <= lk.severity && f.at - t < sn.relaxMin * 60L
+                lk.side == side && f.kind.severity <= lk.severity && now - t < sn.relaxMin * 60L - ON_ITS_WAY_S
             } == true
         if (muted || relaxed) return false
         shown[group] = f
-        lastShown[group] = ShownAt(f.at, f.kind)
+        lastShown[group] = ShownAt(now, f.kind)
         return true
     }
 
     /**
-     * The wearer shows [f] again without sound (SPEC §4 `show`): the firing to show here silently, or null (the same one
+     * The wearer shows [f] again without sound (SPEC §4 `show`), heard at [now]: the firing to show here silently, or null (the same one
      * again, or this device's Mute / Mute all quiets the side). It isn't a ring, so Remind less doesn't space it.
      */
-    fun show(f: Firing): Firing? {
+    fun show(f: Firing, now: Long): Firing? {
         val g = f.kind.group
         if (newest[g]?.id == f.id) return null
         newest[g] = f
         newestCleared.remove(g)
         val sn = snoozes[f.kind.side]
-        if ((sn != null && sn.until > f.at) || muteAllUntil > f.at) return null
+        if ((sn != null && sn.until > now) || muteAllUntil > now) return null
         shown[g] = f
         return f
     }
@@ -216,11 +217,16 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
 
     fun relaxed(kind: AlertKind): Boolean = (snoozes[kind.side]?.relaxMin ?: 0) > 0
 
-    /** The clock was set back by [delta] seconds: every time kept here moves with it, so mutes keep their length. */
+    /**
+     * The clock was set back by [delta] seconds: every time kept here moves with it, so mutes keep their length and an alert
+     * shown again has its reading as old as it is (#385).
+     */
     fun shiftBack(delta: Long) {
         snoozes.replaceAll { _, sn -> sn.copy(until = sn.until.shiftedBack(delta), backSince = sn.backSince.shiftedBack(delta)) }
         muteAllUntil = muteAllUntil.shiftedBack(delta)
         lastShown.replaceAll { _, sa -> sa.copy(at = sa.at - delta) }
+        shown.replaceAll { _, f -> f.shiftedBack(delta) }
+        newest.replaceAll { _, f -> f.shiftedBack(delta) }
     }
 
     private fun putSnooze(side: Side, sn: Snooze) {
@@ -235,5 +241,13 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
         shown[g] = f
         lastShown[g] = ShownAt(now, f.kind)
         return f
+    }
+
+    private companion object {
+        /**
+         * Remind less counts from one alert's arrival here to the next one's, and the first may have been longer on its way: the
+         * repeat that is due isn't left for the one after it. The wearer's repeats are whole minutes apart (#385).
+         */
+        const val ON_ITS_WAY_S = 60L
     }
 }

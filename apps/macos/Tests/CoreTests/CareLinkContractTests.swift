@@ -148,7 +148,11 @@ import Testing
         for c in try list("calls.json", "patients") {
             let name = c["name"] as? String ?? ""
             let e = try #require(c["expect"] as? [String: Any])
-            let patients = CareLink.patients(try Self.data(c["answer"]))
+            let answer = CareLink.patients(try Self.data(c["answer"]))
+            guard let patients = answer, e["why"] as? String != "unreadable" else {
+                #expect(answer == nil && e["why"] as? String == "unreadable", "\(name)")
+                continue
+            }
             let got = CareLink.pick(patients, saved: c["saved"] as? String)
             #expect(got.pick == e["pick"] as? String, "\(name)")
             #expect(got.why?.rawValue == e["why"] as? String, "\(name)")

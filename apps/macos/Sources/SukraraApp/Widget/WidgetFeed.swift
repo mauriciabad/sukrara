@@ -51,6 +51,14 @@ public struct WidgetReloadPolicy: Sendable {
         )
     }
 
+    /// The badge's part of `state`: what it says and until when, so a changed Mute reloads at once. A trend's end moves with
+    /// every reading and is left out (a 20-minute fall was some 20 reloads, #388): the timeline counts it down, and it is
+    /// corrected with the next value.
+    public static func badge(_ a: CardAlerts) -> String {
+        if a.byTrend, case .paused(let side, _) = a.status { return "back \(side.rawValue)" }
+        return "\(a.status)"
+    }
+
     /// The widget would now show `shown`.
     public mutating func decide(_ shown: Shown, now: Date) -> Decision {
         guard shown != reloaded else { return .none }

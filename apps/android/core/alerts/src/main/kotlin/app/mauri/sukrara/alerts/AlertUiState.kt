@@ -131,8 +131,9 @@ data class AlertUiState(
 
 /**
  * What the glucose needs from the user now, for the badge under the value (every surface draws the same answer):
- * [None] in range, [Needed] act, [Taken] a treatment's window covers it, [Paused] muted on this device, [Muted]
- * in range while Mute all is on. Same treatment rules as [AlertEngine] (a quiet lifted by *Alert me anyway* is gone).
+ * [None] in range, [Needed] act, [Taken] a treatment's window covers it, [Paused] muted on this device or a high falling
+ * back into range, [Muted] in range while Mute all is on (SPEC §2 "The pill under the value"). Same rules as [AlertEngine]
+ * (a quiet lifted by *Alert me anyway* is gone); a low that rises back into range is quiet there and [Needed] here.
  */
 sealed interface AlertStatus {
     data object None : AlertStatus
@@ -146,14 +147,24 @@ sealed interface AlertStatus {
     data class Muted(val until: Long) : AlertStatus
 
     companion object {
-        fun of(r: AlertReading?, s: AlertSettings, d: Doses, now: Long, ui: AlertUiState = AlertUiState()): AlertStatus {
+        /** [recent] = the readings of the last minutes ([AlertEngine.recent]): without them a falling high reads as [Needed]. */
+        fun of(
+            r: AlertReading?,
+            s: AlertSettings,
+            d: Doses,
+            now: Long,
+            ui: AlertUiState = AlertUiState(),
+            recent: List<AlertReading> = emptyList(),
+        ): AlertStatus {
             val all = ui.muteAllUntil.takeIf { it > now } ?: 0
             val k = Rules.levelOf(r, s, now) ?: return if (all > 0 && s.on) Muted(all) else None
             val by = s.mutedBy(k)
             val dose = Rules.coveringDose(k, s, d, now, ui.lifted[k.side] ?: 0)
             if (by != null && dose != null) return Taken(k, by, dose, dose + s.quietSeconds(by))
-            val until = maxOf(ui.paused()[k.side] ?: 0, all).takeIf { it > now }
-            return if (until != null) Paused(k, until) else Needed(k)
+            val muted = maxOf(ui.paused()[k.side] ?: 0, all).takeIf { it > now }
+            // never *Take insulin* while a high already falls back (#388); not from the episode: a mirroring follower has none
+            val falling = if (k.side in ui.lifted) null else Rules.fallingBackUntil(k, recent, s, now)
+            return (muted ?: falling)?.let { Paused(k, it) } ?: Needed(k)
         }
     }
 }

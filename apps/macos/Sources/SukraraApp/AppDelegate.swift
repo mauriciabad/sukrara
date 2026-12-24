@@ -404,6 +404,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         for name in Clock.changeNotifications {
             observers.append(
                 NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    NSTimeZone.resetSystemTimeZone()  // Foundation may keep the zone it read first
                     Task { @MainActor in
                         self?.model.clockStyleChanged()
                         self?.windows?.treatments.clockStyle += 1
