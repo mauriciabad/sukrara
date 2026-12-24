@@ -130,7 +130,7 @@ class AuraView extends WatchUi.WatchFace {
     // caught (no memory, a loop too long, a missing value used): tools/face_odd.py and face_memory.py hold those.
     function onUpdate(dc as Graphics.Dc) as Void {
         try {
-            frame(dc);
+            drawFrame(dc);
         } catch (e) {
             stopGlide();
             AuraDraw.release();
@@ -138,7 +138,7 @@ class AuraView extends WatchUi.WatchFace {
         }
     }
 
-    function frame(dc as Graphics.Dc) as Void {
+    function drawFrame(dc as Graphics.Dc) as Void {
         // what the background left in storage, when Garmin didn't hand it over (#244): this draw shows it already
         Link.pickUp(Time.now().value());
         var m = new AuraModel(input());
