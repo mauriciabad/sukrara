@@ -117,6 +117,11 @@ class RoomTreatmentsRepository(
             it.toRecord()
         }
 
+    override suspend fun recent(
+        since: Instant,
+        newest: Int,
+    ): List<TreatmentRecord> = dao.recent(since.toEpochMilli(), newest).mapNotNull { it.toRecord() }
+
     override suspend fun replace(record: TreatmentRecord) = dao.upsert(record.toEntity())
 
     override suspend fun span(

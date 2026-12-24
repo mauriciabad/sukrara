@@ -1745,9 +1745,11 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       Treatments, correct the first dose and delete the second; Sukrara still shows all three as they were. *Connect* with the second
       address → *Same Person* (Android: *It's mine*). The site and Sukrara show the corrected dose and the third, and the deleted one
       nowhere, also after two more readings.
-- [ ] Android, two Nightscout test sites (#356), *Treatments both ways* on, doses of the last hours on the first: *Set time
-      automatically* off and the clock 30 h ahead, change to the second site → *It's mine*, wait for a reading, *Set time
-      automatically* on. At the next reading every dose is in Sukrara and on the second site, once.
+- [ ] Android and Mac, two Nightscout test sites (#356), *Treatments both ways* on, doses of the last hours on the first, one of
+      them deleted in Sukrara and gone from the site: *Set time automatically* off and the clock 30 h ahead, wait for a reading of
+      the first site, change to the second → *It's mine* (Mac: *Same Person*), wait for a reading, *Set time automatically* on. At
+      the next reading every dose but the deleted one is in Sukrara and on the second site, once. Again with the clock 40 days
+      ahead (a site whose certificate has expired by then doesn't answer: nothing changes until the clock is right).
 - [ ] Android and Mac, two Nightscout test sites (#356), *Treatments both ways* on: log two doses with the first, change to the
       second one's address → *Same Person* (Android: *It's mine*), delete both doses on the second site and wait for Sukrara to
       lose them. Back to the first address, the same answer: both doses are on the first site, once, and in Sukrara. Android: once

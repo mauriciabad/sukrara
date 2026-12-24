@@ -22,6 +22,12 @@ data class SiteMove(
     val to: String,
 )
 
+/**
+ * So many of the last entries are remembered whatever the clock says. By the clock alone, one that is ahead for a moment makes
+ * them all old, and what is forgotten then is gone for good.
+ */
+internal const val NEWEST_ENTRIES = 300
+
 /** The deletion that left an entry of this phone's with the `modifiedAt` [u] (epoch ms). */
 @Serializable
 data class Deletion(
@@ -79,14 +85,14 @@ data class NsSourceState(
     val move: SiteMove? = null,
     /** Entries of the address before that the site doesn't have: they stay here, neither sent nor deleted. */
     val kept: Set<String> = emptySet(),
-    /** The document (`_id`) of each entry of the last day, by the address that showed it ([saw]): how one tells a copy. */
+    /** The document (`_id`) of each of the last entries, by the address that showed it ([saw]): how one tells a copy. */
     val documents: Map<String, Map<String, String>> = emptyMap(),
     /**
-     * Who deleted each of this phone's entries of the last day: the person here, which goes to every address, or a site, which
-     * counts there only ([knowing]). null = this version hasn't read a site yet.
+     * Who deleted each of this phone's entries: the person here, which goes to every address, or a site, which counts there only
+     * ([knowing]). null = this version hasn't read a site yet.
      */
     val deletions: Map<String, Deletion>? = null,
-    /** The versions of this phone's entries that went to a site or were seen on one, for a day: a copy made earlier has them. */
+    /** The versions of this phone's entries that went to a site or were seen on one: a copy made earlier has them. */
     val past: Map<String, List<EntryVersion>> = emptyMap(),
 ) {
     val sensorLife: NsSensor? get() =
@@ -112,12 +118,19 @@ data class NsSourceState(
      * is the person's when the entry waits to go to the site or may have been there ([past]). Otherwise it was deleted before it
      * was ever sent, and no site has to know; or, at this version's first read, nobody can say: in doubt no site loses a dose
      * for it.
+     *
+     * [sites]: the entries that the log itself says came from a site. One that the ledger no longer has is still that site's:
+     * it stays here ([kept]), and never goes up as this phone's.
      */
-    fun knowing(log: Collection<Treatment>): NsSourceState {
+    fun knowing(
+        log: Collection<Treatment>,
+        sites: Set<String> = emptySet(),
+    ): NsSourceState {
         val whose = deletions.orEmpty().toMutableMap()
         val pushed = ledger.pushed.toMutableMap()
+        val keeps = kept + (sites - ledger.pulled)
         for (t in log) {
-            if (!t.deleted || !isOwn(t.id)) continue
+            if (!t.deleted || t.id in ledger.pulled || t.id in keeps) continue
             val known = deletion(t)
             val u = t.modifiedAt.toEpochMilli()
             when {
@@ -136,7 +149,7 @@ data class NsSourceState(
                 }
             }
         }
-        return copy(ledger = ledger.copy(pushed = pushed), deletions = whose)
+        return copy(ledger = ledger.copy(pushed = pushed), kept = keeps, deletions = whose)
     }
 
     /**
@@ -193,8 +206,8 @@ data class NsSourceState(
         val keeps = kept.toMutableSet()
         val pushed = ledger.pushed.toMutableMap()
         val back = ArrayList<Treatment>()
-        // from the ledger, not from the log: a clock that is a month ahead finds the log empty
-        val noted = ledger.pulled + ledger.pushed.keys + deletions.orEmpty().keys
+        // all that something is remembered of: by the log's own times nothing is left out here
+        val noted = ledger.pulled + kept + ledger.pushed.keys + deletions.orEmpty().keys
         val open = if (moved) noted else unsettled intersect noted
         val left = open.toMutableSet()
         for (t in log) {
@@ -251,18 +264,19 @@ data class NsSourceState(
     }
 
     /**
-     * Whether the address ([having], its documents) has any that [site] had ([Deletion.NOBODY_KNOWS] = that any address had): it is
-     * that one or a copy, not another person's.
+     * Whether the address read now is [site], or has ([having], its documents) any that [site] had ([Deletion.NOBODY_KNOWS] = that
+     * any address had): then it is a copy, not another person's.
      */
     private fun isCopy(
         having: Set<String>,
         site: String?,
     ): Boolean =
-        documents.any { (address, had) -> (site == Deletion.NOBODY_KNOWS || site == address) && had.values.any { it in having } }
+        site == this.site ||
+            documents.any { (address, had) -> (site == Deletion.NOBODY_KNOWS || site == address) && had.values.any { it in having } }
 
     /**
      * What to change here and there after [site], a read of its documents of the [day] ([NsTreatmentSync.plan]). One of this phone's
-     * that the person here didn't delete and this site has is back, as it is there.
+     * that a site deleted, not the person here, and that this site has is back, as it is there.
      */
     fun plan(
         site: List<JsonObject>,
@@ -270,7 +284,7 @@ data class NsSourceState(
         day: ClosedRange<Instant>,
     ): SyncPlan {
         val plan = NsTreatmentSync.plan(day.start, day.endInclusive, site, log.filter { it.id !in kept }, ledger, device)
-        val deleted = log.filter { it.deleted && isOwn(it.id) && !deletedHere(it) }.mapTo(HashSet()) { it.id }
+        val deleted = log.filter { isOwn(it.id) && deletion(it)?.site != null }.mapTo(HashSet()) { it.id }
         return plan.copy(upsert = plan.upsert + NsTreatmentSync.own(site, deleted).values)
     }
 
@@ -332,29 +346,35 @@ data class NsSourceState(
     /**
      * [site]'s documents as this round read them: which one each entry of [log] has there, and what they say of this phone's. One
      * that the address had and lacks now counts as had only while it is deleted here: kept or sent again, it isn't deleted
-     * there, and must not look so later. What is remembered of an entry goes when it is a day old and hasn't changed for a day,
-     * unless it is [unsettled]: that a day has passed may only be what a wrong clock says.
+     * there, and must not look so later. One from before the [day] is as the address last showed it: this read says nothing of it.
+     *
+     * That a day has passed may only be what a wrong clock says, so nothing is forgotten for that alone. Who deleted an entry,
+     * and what a corrected one said before, stays as long as [log] has the entry: a deletion must hold at any later address. The
+     * rest is of use for a day, and stays for the [NEWEST_ENTRIES] at least.
      */
     fun saw(
         site: List<JsonObject>,
         log: Map<String, Treatment>,
         day: ClosedRange<Instant>,
     ): NsSourceState {
-        val has = documents[this.site].orEmpty().filterKeys { log[it]?.deleted == true }.toMutableMap()
+        fun stays(t: Treatment) = t.deleted || t.at < day.start
+        val has = documents[this.site].orEmpty().filterKeys { id -> log[id]?.let(::stays) == true }.toMutableMap()
         for (doc in site) {
             val id = doc.text("_id") ?: continue
             val own = doc.text("identifier")?.takeIf { it in log }
             if (own != null) has[own] = id else NsTreatmentSync.entriesOf(doc).forEach { has[it.id] = id }
         }
         val seen = NsTreatmentSync.own(site, log.keys.filterTo(HashSet(), ::isOwn)).map { (id, e) -> id to e.version() }
-        val recent = log.values.filter { maxOf(it.at, it.modifiedAt) >= day.start }.mapTo(HashSet()) { it.id } + unsettled
+        val newest = log.values.sortedByDescending { it.last() }.take(NEWEST_ENTRIES)
+        val recent = (newest + log.values.filter { it.last() >= day.start }).mapTo(HashSet()) { it.id }
         return copy(
+            kept = kept.filterTo(HashSet()) { it in log },
             documents =
                 (documents + (this.site to has))
                     .mapValues { (_, had) -> had.filterKeys { it in recent } }
                     .filterValues { it.isNotEmpty() },
-            deletions = deletions?.filterKeys { it in recent },
-            past = past.with(seen).filterKeys { it in recent },
+            deletions = deletions?.filterKeys { it in log },
+            past = past.with(seen).filter { (id, versions) -> id in recent || (versions.size > 1 && id in log) },
         )
     }
 
@@ -364,6 +384,9 @@ data class NsSourceState(
 
         /** When the document [id] was made (epoch s): MongoDB starts an ObjectId with it. null for an id of another kind. */
         internal fun made(id: String): Long? = if (id.length == 24) id.take(8).toLongOrNull(16) else null
+
+        /** When it was given or last changed, whichever is later. */
+        private fun Treatment.last(): Instant = maxOf(at, modifiedAt)
 
         /** The time of the version that replaces this one: [now], or right after it when the clock was set back since. */
         internal fun Treatment.after(now: Instant): Instant = Instant.ofEpochMilli(maxOf(now.toEpochMilli(), modifiedAt.toEpochMilli() + 1))
