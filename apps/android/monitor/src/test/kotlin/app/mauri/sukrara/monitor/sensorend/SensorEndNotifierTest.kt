@@ -117,6 +117,42 @@ class SensorEndNotifierTest {
             }
         }
 
+    /** An online source's readings and end keep the service's times: a clock put back for a while must not ring the told stop again. */
+    @Test fun aClockSetBackForAWhileRingsAToldStopOnce() =
+        runTest {
+            clock.instant = end
+            hub(SensorState.PastEnd(end, id = "s"))
+            clock.instant = end + Duration.ofMinutes(16)
+            notifier.check()
+            hub(SensorState.Ended, latest = end)
+            assertEquals(1, shown.count { it == "ended" })
+            // the receiver's check, then the source's next word with the same last reading
+            clock.instant = end - Duration.ofMinutes(60)
+            notifier.check()
+            hub(SensorState.Active(end, id = "s"), latest = end)
+            // put right again
+            clock.instant = end + Duration.ofMinutes(45)
+            hub(SensorState.Ended, latest = end)
+            assertEquals(1, shown.count { it == "ended" })
+        }
+
+    /** *Sensor ended* repeats from when it last showed, also when the clock has gone back behind that since. */
+    @Test fun aClockSetBackAfterItRangPutsTheRepeatOffByNothing() =
+        runTest {
+            settings = settings.copy(config = SensorEndConfig(endedRepeatHours = 2, nightStart = 0, nightEnd = 0))
+            clock.instant = end + Duration.ofMinutes(10)
+            hub(SensorState.PastEnd(end, id = "s"))
+            clock.instant = end + Duration.ofMinutes(26)
+            notifier.check()
+            assertEquals(1, shown.count { it == "ended" })
+            val moved = end - Duration.ofHours(3)
+            clock.instant = moved + Duration.ofMinutes(30)
+            hub(SensorState.PastEnd(moved, id = "s"), latest = moved + Duration.ofMinutes(10))
+            clock.instant = moved + Duration.ofMinutes(151)
+            notifier.check()
+            assertEquals(2, shown.count { it == "ended" })
+        }
+
     /** The wait after a start, asked for just before the clock went back, isn't hours long either. */
     @Test fun aWaitFromBeforeTheClockWasSetBackIsNoLonger() =
         runTest {
