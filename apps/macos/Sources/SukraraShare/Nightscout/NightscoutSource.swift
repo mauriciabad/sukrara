@@ -352,6 +352,7 @@ public actor NightscoutSource: NightscoutSourcing {
         var t = treatment
         t.o = .mac
         let before = s.entries[t.id]
+        if let before { s.replace(before) }
         s.entries[t.id] = t
         // in memory first: another write meanwhile goes on from this one
         histories.setLog(s, of: root)
@@ -442,10 +443,9 @@ public actor NightscoutSource: NightscoutSourcing {
         histories.readNobody()
     }
 
-    /// The same person's site moved to another address: its folder takes the new one's name and its log says so. What came
-    /// from it stays the site's, what was logged here goes up again (by its identifier: no copies), and everything it has
-    /// is read back once; its first read deletes nothing here. What this Mac already had of the new address joins it
-    /// (`NightscoutState.move`).
+    /// The same person's site moved to another address: its folder takes the new one's name and its log says so. Everything it
+    /// has is read back once, and its first read settles each entry there and here (`NightscoutState.arrive`). What this Mac
+    /// already had of the new address joins it (`NightscoutState.move`).
     ///
     /// A disk that refuses the move (full) leaves both as they are: the new address starts its own history, and the earlier
     /// one is listed with *Also saved on this Mac*.
@@ -704,39 +704,13 @@ public actor NightscoutSource: NightscoutSourcing {
         // the log as it is now, with no wait from here to its save: an entry written here while this round asked the site is
         // never overwritten by an older copy
         var s = log(for: config)
-        let before = s.kept ?? []
+        if s.moved == true { s.arrive(site, window: window, at: ms) }
         var plan = s.plan(site, window: window)
         if docs.count >= NightscoutApi.treatmentsCount, let oldest = docs.compactMap(NightscoutPump.time).min() {
             plan.delete.removeAll { s.ledger.pulled.contains($0) && (s.entries[$0]?.t ?? .min) <= oldest }
         }
-        if s.moved == true {
-            // a site that moved without its earlier entries: they aren't deleted there, it never had them
-            s.moved = nil
-            s.kept = before.union(plan.delete)
-            s.ledger.pulled.subtract(plan.delete)
-            plan.delete = []
-        }
-        // the site has it after all (back at the address it came from): the site's again
-        for e in plan.upsert { s.kept?.remove(e.id) }
-        for e in plan.upsert {
-            if let sent = s.ledger.pushed[e.id], var own = s.entries[e.id] {
-                // ours, changed on the site: its version, at the version that went up (nothing to send back)
-                own.k = e.k
-                own.a = e.a
-                own.t = e.t
-                own.n = Treatment.truncated(e.n)
-                own.u = sent
-                s.entries[e.id] = own
-            } else {
-                s.entries[e.id] = Treatment(id: e.id, k: e.k, a: e.a, t: e.t, n: e.n, u: ms, o: .phone)
-                s.ledger.pulled.insert(e.id)
-            }
-        }
-        for id in plan.delete {
-            s.entries[id]?.del = true
-            s.entries[id]?.u = ms
-            s.ledger.pushed[id] = nil
-        }
+        s.apply(plan, at: ms)
+        s.saw(site, window: window)
         await save(s)
         guard reads(s.site) else { return nil }
         await publishLog(s)

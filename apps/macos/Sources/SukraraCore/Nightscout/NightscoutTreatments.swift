@@ -168,6 +168,15 @@ public enum NightscoutTreatments {
         own(doc, t.id)?.same(as: t) ?? false
     }
 
+    /// Every id an entry of `doc` could have here, whether it still stands for it: this Mac's own by its identifier, another
+    /// app's by field.
+    static func names(_ doc: [String: Any]) -> [String] {
+        guard let key = (doc["identifier"] as? String) ?? (doc["_id"] as? String) else { return [] }
+        return [key] + fields.map { id(key, $0) }
+    }
+
+    static let fields = ["insulin", "carbs", "note"]
+
     /// Events that are not a treatment the person gave: the loop's own insulin and the site's other records (sensor
     /// life from the site is step 2's).
     static let skipped: Set<String> = [
@@ -193,7 +202,7 @@ public enum NightscoutTreatments {
     }
 
     /// The Sukrara id of a site treatment's entry: UUID v5 (Nightscout's namespace "NightscoutRocks!") of
-    /// `sukrara-ns_<key>_<field>`, field = insulin | carbs | note.
+    /// `sukrara-ns_<key>_<field>` (`fields`).
     public static func id(_ key: String, _ field: String) -> String {
         uuidV5(namespace: Data("NightscoutRocks!".utf8), name: "sukrara-ns_\(key)_\(field)")
     }

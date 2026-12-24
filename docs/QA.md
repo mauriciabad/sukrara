@@ -1708,6 +1708,13 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       *Delete…*, pick them again → their glucose comes at once, with nothing from before.
 - [ ] Mac, Nightscout with *Treatments both ways* and a test site with insulin and carbs of today (#323): type another
       address → *Someone Else*; type the first one again → *Same Person*. The site's treatments page has each entry once.
+- [ ] Mac, a Nightscout test site reachable at two addresses (#356), *Treatments both ways* on: log three doses on the Mac, a
+      minute between them, and wait for the next reading. Close Sukrara; on the site, Reports › Treatments, correct the first
+      and delete the second. Open Sukrara with the network off, type the second address → *Same Person*, network on: the site
+      and the Mac show the corrected dose and the third, and the deleted one nowhere.
+- [ ] Mac, two Nightscout test sites (#356), *Treatments both ways* on: log two doses with the first, type the second one's
+      address → *Same Person*, delete both doses on the second site and wait for the Mac to lose them. Type the first address
+      again → *Same Person*: both doses are on the first site, once, and on the Mac.
 - [ ] Mac, *Deny* on macOS's question about the Keychain (a build signed another way asks): one question, then *Sukrara
       isn't allowed to read your LibreLinkUp account*; sleep and wake the Mac, turn Wi-Fi off and on: no question comes
       back; *Try Again* asks, *Always Allow*: glucose comes.

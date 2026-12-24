@@ -1355,7 +1355,15 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   setup's Connect; not for a saved address that never answered): *Is it the same person?*
   → *Same Person* (the readings, the log and the pump's rows go on under the new address, joined with what this Mac already
   had of it; what came from a site stays that site's and nothing the site already has goes up again, in any order of the
-  two answers: `NightscoutState.move`) / *Someone Else* (the earlier
+  two answers: `NightscoutState.move`). Its first answer settles each entry of the last 24 h, there and here (#356,
+  `NightscoutState.arrive`), whether it is the same site, a copy, a new site or by mistake another person's. What the person did
+  on this Mac goes there: entries it lacks, a newer version, a deletion. What someone did on a site counts on that site: its
+  correction stays and comes here; a dose that another site deleted is back when this one has it, or has nothing of that
+  one. An entry it lacks counts as deleted there only when that is certain: the site says so, or it lies between two entries
+  of this Mac's that are there as the same documents (`_id`) and it reached the site within 2 min of its time. In doubt it
+  stays here and goes up: one too many can be seen and deleted. So the last dose, deleted there before this Mac read it,
+  comes back. Another app's entries that the site lacks stay on this Mac. An entry changed on both sides: this Mac's change
+  goes up, as without a move. Until the new address answers, nothing changes) / *Someone Else* (the earlier
   site's readings and log stay in its own folder on this Mac, and are there when it is read again) / *Cancel* (also Return and Escape: the
   fields go back to the site that is read). *Same Person* on
   a disk that refuses the move: the new address starts its own history and the earlier one is listed in *Also saved on this

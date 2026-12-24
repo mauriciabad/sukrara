@@ -19,22 +19,35 @@ struct NightscoutWorld: Sendable {
     let old: Site
     let new: Site
     let source: NightscoutSource
+    /// The addresses that don't answer now.
+    let silent: Silent
     private let dir: URL
     private let rounds: Rounds
 
     /// How many rounds have ended (the source sleeps after each).
     private final class Rounds: Sendable { let ended = Mutex(0) }
 
-    private init(clock: FakeClock, old: Site, new: Site, dir: URL) {
+    final class Silent: Sendable {
+        private let addresses = Mutex<Set<String>>([])
+        func insert(_ site: String) { addresses.withLock { _ = $0.insert(site) } }
+        func remove(_ site: String) { addresses.withLock { _ = $0.remove(site) } }
+        func contains(_ site: String) -> Bool { addresses.withLock { $0.contains(site) } }
+    }
+
+    private init(clock: FakeClock, old: Site, new: Site, silent: Silent, dir: URL) {
         let rounds = Rounds()
         self.clock = clock
         self.old = old
         self.new = new
+        self.silent = silent
         self.dir = dir
         self.rounds = rounds
         source = NightscoutSource(
-            http: FakeNightscoutHTTP { $0.path.hasPrefix("/new/") ? new.answer($0) : old.answer($0) }, kept: dir,
-            clock: clock,
+            http: FakeNightscoutHTTP { r in
+                let next = r.path.hasPrefix("/new/")
+                if silent.contains(next ? Self.next : Self.first) { return nil }
+                return next ? new.answer(r) : old.answer(r)
+            }, kept: dir, clock: clock,
             sleep: { _ in
                 rounds.ended.withLock { $0 += 1 }
                 try await Task.sleep(for: .seconds(3600))
@@ -46,7 +59,7 @@ struct NightscoutWorld: Sendable {
         let old = Site()
         let dir = FileManager.default.temporaryDirectory.appending(path: "ns-world-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
-        let world = NightscoutWorld(clock: FakeClock(), old: old, new: new ?? old, dir: dir)
+        let world = NightscoutWorld(clock: FakeClock(), old: old, new: new ?? old, silent: Silent(), dir: dir)
         for site in [old, world.new] {
             site.clock.withLock { $0 = { world.clock.now.timeIntervalSince1970 } }
         }
@@ -63,7 +76,7 @@ struct NightscoutWorld: Sendable {
     /// Sukrara closed and opened again over the same files, reading `site`.
     func reopened(at site: String) async throws -> NightscoutWorld {
         await source.set(nil)
-        let world = NightscoutWorld(clock: clock, old: old, new: new, dir: dir)
+        let world = NightscoutWorld(clock: clock, old: old, new: new, silent: silent, dir: dir)
         try await world.round { await world.source.set(Self.config(site)) }
         return world
     }
@@ -95,7 +108,7 @@ struct NightscoutWorld: Sendable {
     func measure(_ sites: [Site]) {
         for site in sites {
             let reading: [String: Any] = [
-                "_id": UUID().uuidString, "type": "sgv", "sgv": 120, "date": now * 1000, "device": "xDrip-DexcomG7",
+                "_id": site.objectId(), "type": "sgv", "sgv": 120, "date": now * 1000, "device": "xDrip-DexcomG7",
             ]
             site.entries = [reading] + site.entries
         }
@@ -109,12 +122,13 @@ struct NightscoutWorld: Sendable {
         return entry
     }
 
-    /// Logs `units` of rapid insulin on this Mac, now.
-    func dose(_ units: Double) async throws -> Treatment {
-        try await log(Treatment(k: .rapid, a: units, t: now, u: now * 1000, o: .mac))
+    /// Logs `units` of rapid insulin on this Mac, a minute later.
+    @discardableResult func dose(_ units: Double) async throws -> Treatment {
+        clock.advance(by: 60)
+        return try await log(Treatment(k: .rapid, a: units, t: now, u: now * 1000, o: .mac))
     }
 
-    /// Changes `entry` on this Mac, now.
+    /// Changes `entry` on this Mac, now; a deletion too (`del`).
     func change(_ entry: Treatment, _ change: (inout Treatment) -> Void) async throws {
         var e = entry
         change(&e)
@@ -135,17 +149,23 @@ struct NightscoutWorld: Sendable {
     /// The entry `id` as this Mac shows it (nil = it doesn't).
     func here(_ id: String) async -> Treatment? { await here().first { $0.id == id } }
 
-    func here() async -> [Treatment] {
+    func here() async -> [Treatment] { await snapshot()?.treatments ?? [] }
+
+    /// The units (or grams) of every entry this Mac shows, the smallest first.
+    func amounts() async -> [Double] { await here().map(\.a).sorted() }
+
+    func snapshot() async -> NightscoutSnapshot? {
         var snapshots = await source.snapshots().makeAsyncIterator()
-        return await snapshots.next()?.treatments ?? []
+        return await snapshots.next()
     }
 }
 
 extension NightscoutSourceTests.Site {
-    /// Someone corrects this Mac's entry `id` on the site, in its own editor: the document stays, with other fields.
+    /// Someone corrects the entry on the site, in its own editor, by this Mac's `id` or the document's own: the document stays,
+    /// with other fields.
     func correct(_ id: String, _ fields: [String: Any]) {
         treatments = treatments.map { d in
-            d["identifier"] as? String == id ? d.merging(fields) { $1 } : d
+            d["identifier"] as? String == id || d["_id"] as? String == id ? d.merging(fields) { $1 } : d
         }
     }
 
@@ -159,21 +179,26 @@ extension NightscoutSourceTests.Site {
         treatments.filter { $0["identifier"] as? String == id }.compactMap { ($0["insulin"] as? NSNumber)?.doubleValue }
     }
 
-    /// Another app's insulin on the site.
-    func add(_ id: String, _ units: Double, at t: Int64) {
+    /// Another app's insulin on the site, given and sent at `t`; its document's id.
+    @discardableResult func add(_ units: Double, at t: Int64) -> String {
+        let id = objectId(at: TimeInterval(t))
         treatments += [
             [
                 "_id": id, "eventType": "Correction Bolus", "insulin": units, "enteredBy": "AndroidAPS",
                 "created_at": NightscoutTime.iso(TimeInterval(t)),
             ]
         ]
+        return id
     }
 
-    /// A copy of its database as it is now: every document with its own id.
-    func copy() -> NightscoutSourceTests.Site {
-        let site = NightscoutSourceTests.Site()
-        site.entries = entries
-        site.treatments = treatments
-        return site
+    /// When each document of this Mac's entry `id` says it was (`created_at`).
+    func times(_ id: String) -> [String] {
+        treatments.filter { $0["identifier"] as? String == id }.compactMap { $0["created_at"] as? String }
+    }
+
+    /// Its database becomes a copy of `site`'s as it is now: every document with its own id.
+    func copy(_ site: NightscoutSourceTests.Site) {
+        entries = site.entries
+        treatments = site.treatments
     }
 }
