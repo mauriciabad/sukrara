@@ -62,6 +62,38 @@ for s in Scene.states {
     shot(.face, options[7], s)
 }
 shot(.dark, options[0], .gone, words: .es, suffix: "-es")
+
+// the covers made for a place: <folder>/places/<art>-<kind>-<tone>-<style>[-m1][-labels]-<scene>.png
+func placed(
+    _ art: Art, _ style: Cover.Style, _ place: Place, _ scene: Scene = .meal, metrics: Int = 2, labels: Bool = false,
+    words: CardWords = .en, suffix: String = ""
+) {
+    let g = Canvas.make(px, Int(CGFloat(px) * place.height / 100))
+    g.scaleBy(x: CGFloat(px) / 100, y: CGFloat(px) / 100)
+    var m = Cover.draw(g, art, style, metrics: metrics, labels: labels, at: place, scene, words: words)
+    m.file =
+        "places/\(art.rawValue)-\(place.kind.rawValue)-\(place.tone.rawValue)-\(style.rawValue)\(metrics == 2 ? "" : "-m\(metrics)")\(labels ? "-labels" : "")-\(scene.name)\(suffix)"
+    Canvas.save(g, "\(dir)/\(m.file).png")
+    measured.append(m)
+}
+try FileManager.default.createDirectory(atPath: "\(dir)/places", withIntermediateDirectories: true)
+let player = Place(), card = Place(kind: .card, tone: .light), cardRange = Place(kind: .card, tone: .range)
+for art in arts {
+    for s in [Cover.Style.mini, .number, .graph] { for p in [player, card, cardRange] { placed(art, s, p) } }
+    placed(art, .corner, card)
+    placed(art, .mini, player, labels: true)
+    for p in [player, card] { placed(art, .mini, p, metrics: 1) }
+}
+for s in Scene.states {
+    for art in [Art.busy, .face] {
+        for style in [Cover.Style.mini, .number, .graph] {
+            placed(art, style, player, s)
+            placed(art, style, card, s)
+        }
+        placed(art, .mini, cardRange, s)
+    }
+}
+
 let enc = JSONEncoder()
 enc.outputFormatting = [.prettyPrinted, .sortedKeys]
 try enc.encode(measured).write(to: URL(fileURLWithPath: "\(dir)/measured.json"))

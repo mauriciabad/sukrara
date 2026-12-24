@@ -292,13 +292,14 @@ enum Cover {
         return out
     }
 
-    /// The number alone, in the text and colour the renderer decides (`GlucoseCard.face`), as tall as `box`. What is too
+    /// The number alone (its width comes back), in the text and colour the renderer decides (`GlucoseCard.face`), as tall as `box`. What is too
     /// wide ("12.4", "288") is squeezed: it stands in for a narrower cut of the same font, which the app would need.
-    private static func bigNumber(
-        _ g: CGContext, _ scene: Scene, _ r: GraphReading, _ out: inout Measured, box: CGRect
-    ) {
+    @discardableResult
+    static func bigNumber(
+        _ g: CGContext, _ scene: Scene, _ r: GraphReading, _ out: inout Measured, box: CGRect, ink colour: CGColor? = nil
+    ) -> CGFloat {
         let face = GlucoseCard.face(r, now: Scene.now, sensor: nil, format: { scene.unit.cardText($0) })
-        guard let s = face.text else { return }
+        guard let s = face.text else { return 0 }
         let cap = CTFontGetCapHeight(Ink.font(100, .bold, rounded: true)) / 100
         let font = Ink.font(box.height / cap, .bold, rounded: true)
         let ink = Ink.bounds(s, font)
@@ -306,10 +307,11 @@ enum Cover {
         g.saveGState()
         g.translateBy(x: box.minX, y: box.maxY)
         g.scaleBy(x: squeeze, y: 1)
-        Ink.draw(g, s, x: -ink.minX, y: 0, font, pal.at(GraphConfig().bands, r.v))
+        Ink.draw(g, s, x: -ink.minX, y: 0, font, colour ?? pal.at(GraphConfig().bands, r.v))
         g.restoreGState()
         out.number = Double(box.height)
         out.squeeze = Double(squeeze)
         out.text = s
+        return ink.width * squeeze
     }
 }
