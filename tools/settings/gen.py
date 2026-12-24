@@ -6,8 +6,8 @@
     python3 tools/settings/gen.py           write the generated files
     python3 tools/settings/gen.py --check   exit 1 when a generated file is stale (tools/check rule 'settings')
 
-Outputs: Android SettingsSpec.kt (:core:model, package app.mauri.sukrara.settings) and Mac SettingsSpec.swift
-(SukraraCore); for the Garmin face (the rows with a 'garmin' place: store 'properties', the key a Connect IQ property)
+Outputs: Android SettingsSpec.kt (:core:model, package app.mauri.sukrara.settings), Mac SettingsSpec.swift
+(SukraraCore) and Windows SettingsSpec.cs (Sukrara.Core: the Mac's places, `windows_place`); for the Garmin face (the rows with a 'garmin' place: store 'properties', the key a Connect IQ property)
 SettingsSpec.mc (its keys, option lists and defaults), properties.xml and settings.xml (the Connect IQ app's settings
 page; titles and option names are the resource strings set_<key> and opt_<value>, en and es). Both carry the number formats ('numbers') as NumberSpec values, the option lists, the inventory
 ('settings') as SettingInfo rows (with 'mirror' / 'mirrorExcept': what a follower takes from the wearer) and the stored
@@ -24,6 +24,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 SCHEMA = os.path.join(ROOT, "contracts/settings/settings.json")
 KT = os.path.join(ROOT, "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/settings/SettingsSpec.kt")
 SWIFT = os.path.join(ROOT, "apps/macos/Sources/SukraraCore/Settings/SettingsSpec.swift")
+CS = os.path.join(ROOT, "apps/windows/src/Sukrara.Core/Settings/SettingsSpec.cs")
 # each Garmin app's own (a row's garmin "app", default the face): apps/garmin/<app>/source/SettingsSpec.mc and its
 # resources/settings/properties.xml, settings.xml
 GARMIN_APPS = ("aura", "app", "field")
@@ -124,6 +125,20 @@ def check_mmol(schema):
 def platform_key(s, p):
     v = s.get(p)
     return "" if not v else "%s:%s" % (v["store"], v["key"])
+
+
+def windows_place(s):
+    """Where Windows keeps a row: the Mac's place (the two apps have the same features, apps/windows/PORTING.md: a new
+    Mac setting is a Windows one by itself), or the row's own 'windows' ({store, key}); {} = not on Windows
+    ('windows': {"none": "<why>"}, or a row the Mac doesn't have)."""
+    w = s.get("windows")
+    return ({} if "none" in w else w) if w is not None else (s.get("mac") or {})
+
+
+def windows(schema):
+    """The phone's, the Mac's and Windows' rows, with each row's Windows place as a platform of its own."""
+    rows = [dict(s, windows=windows_place(s) or None) for s in schema["settings"]]
+    return dict(schema, settings=[s for s in rows if s.get("android") or s.get("mac") or s["windows"]])
 
 
 def path_of(s):
@@ -477,6 +492,128 @@ def swift(schema):
     return "\n".join(L) + "\n"
 
 
+def upper_camel(name):
+    return name[0].upper() + name[1:]
+
+
+def csharp(schema):
+    schema = windows(schema)
+    L = ["// " + l for l in HEADER.splitlines()]
+    # a generated file says itself that it is written with nullable types
+    L += ["// " + NOTE, "#nullable enable", "using System.Globalization;", "", "namespace Sukrara.Core;", ""]
+    L += [
+        "/// <summary>A number setting's format (contracts/settings/settings.json \"numbers\"), in stored units: valid = a preset,",
+        "/// a special value (shown by its word, e.g. 0 = \"Off\"), or, when <c>Custom</c>, a value in <c>Min</c>…<c>Max</c> on",
+        "/// <c>Step</c>. <c>Scale</c> = stored units per shown unit (ring periods: seconds stored, days shown); <c>Nudge</c> =",
+        "/// one stepper click. <c>Mmol</c> = a glucose format's mmol/L variant (all in mmol/L; values stay stored in mg/dL,",
+        "/// contracts/settings/units.json).</summary>",
+        "public sealed record NumberSpec(",
+        "    string Id, string Unit, double Min, double Max, double Step, double Nudge, double Scale, int Decimals,",
+        "    ValueList<double> Presets, double Default, ValueList<(double Value, string Word)> Special, bool Custom, int MaxItems,",
+        "    NumberSpec? Mmol = null)",
+        "{",
+        "    const double Eps = 1e-9;",
+        "",
+        "    public bool InRange(double v) => v >= Min - Eps && v <= Max + Eps;",
+        "    public bool OnStep(double v)",
+        "    {",
+        "        var k = (v - Min) / Step;",
+        "        return Math.Abs(k - Num.Rounded(k)) < 1e-6;",
+        "    }",
+        "    /// <summary>Whether <paramref name=\"v\"/> (stored units) is a value this setting accepts.</summary>",
+        "    public bool Valid(double v) => IsPreset(v) || SpecialOf(v) != null || Custom && InRange(v) && OnStep(v);",
+        "    /// <summary><paramref name=\"v\"/> if valid, else the nearest custom value (or <c>Default</c> when there are no custom",
+        "    /// values).</summary>",
+        "    public double Coerce(double v) =>",
+        "        Valid(v) ? v",
+        "        : !Custom || double.IsNaN(v) ? Default",
+        "        : Math.Min(Math.Max(Min + Num.Rounded((Math.Min(Math.Max(v, Min), Max) - Min) / Step) * Step, Min), Max);",
+        "    /// <summary>A stored value as typed / shown, without the unit: \"12\", \"2.5\", \"30\" (days for a ring period).",
+        "    /// </summary>",
+        "    public string Text(double v) => (Decimals == 0 ? Num.Rounded(v / Scale) : v / Scale)",
+        "        .ToString(\"F\" + Decimals.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);",
+        "    /// <summary>Typed text (shown units, '.' or ',') → the stored value, or null when it isn't a value in range on step.",
+        "    /// </summary>",
+        "    public double? Parse(string s)",
+        "    {",
+        "        if (!double.TryParse(s.Trim().Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,",
+        "                CultureInfo.InvariantCulture, out var shown)) return null;",
+        "        var v = shown * Scale;",
+        "        return Custom && InRange(v) && OnStep(v) ? v : null;",
+        "    }",
+        "    /// <summary>The word of a special value (\"off\", \"once\", …) or null.</summary>",
+        "    public string? SpecialOf(double v)",
+        "    {",
+        "        foreach (var (value, word) in Special)",
+        "            if (Math.Abs(value - v) < Eps) return word;",
+        "        return null;",
+        "    }",
+        "    public bool IsPreset(double v) => Presets.Any(p => Math.Abs(p - v) < Eps);",
+        "    /// <summary>This format as shown and typed in <paramref name=\"unit\"/>: the mmol/L variant or itself.</summary>",
+        "    public NumberSpec InUnit(GlucoseUnit unit) => unit == GlucoseUnit.Mmol ? Mmol ?? this : this;",
+        "    /// <summary>A stored value as a number of <c>InUnit</c> (mg/dL → mmol/L at the variant's decimals; itself",
+        "    /// otherwise).</summary>",
+        "    public double Shown(double v, GlucoseUnit unit) =>",
+        "        unit == GlucoseUnit.Mmol && Mmol is { } m ? GlucoseUnit.Mmol.Shown(v, m.Decimals) : v;",
+        "    /// <summary>A number of <c>InUnit</c> → the stored value on <c>Step</c>, always valid (a threshold typed in mmol/L",
+        "    /// lands on whole mg/dL).</summary>",
+        "    public double Stored(double shown, GlucoseUnit unit) =>",
+        "        unit == GlucoseUnit.Mmol && Mmol != null ? Coerce(GlucoseUnit.Mmol.Stored(shown, Step)) : shown;",
+        "    /// <summary>A stored value as typed / shown in <paramref name=\"unit\"/>, without the unit: \"70\" / \"3.9\".</summary>",
+        "    public string Text(double v, GlucoseUnit unit) => InUnit(unit).Text(Shown(v, unit));",
+        "}",
+        "",
+        "/// <summary>One row of the settings inventory: where it's stored on each platform (\"store:key\", \"\" = not on that",
+        "/// platform) and, for a field inside a JSON value (the alert settings), its <c>Path</c>. <c>MirrorExcept</c> = the alert",
+        "/// kinds of a <c>{kind}</c> row a follower never takes from the wearer (no data is each device's own alarm).</summary>",
+        "public sealed record SettingInfo(",
+        "    string Id, string Type, string? Number, bool Mirror, string? Wire, string Android, string Mac, string Windows,",
+        "    string? Path, ValueList<string> MirrorExcept)",
+        "{",
+        "    /// <summary>Whether a follower takes the wearer's value of this row (for <paramref name=\"kind\"/> in a",
+        "    /// <c>{kind}</c> row).</summary>",
+        "    public bool Mirrors(string? kind = null) => Mirror && (kind is null || !MirrorExcept.Contains(kind));",
+        "}",
+        "",
+        "/// <summary>The schema's number formats and inventory.</summary>",
+        "public static class SettingsSpec",
+        "{",
+    ]
+
+    def spec(name, f, special, mmol):
+        return "new(%s, %s, %s, %s, %s, %s, %s, %d, [%s], %s, [%s], %s, %d%s)" % (
+            sstr(name), sstr(f["unit"]), num(f["min"]), num(f["max"]), num(f["step"]), num(f["nudge"]), num(f["scale"]),
+            f["decimals"], ", ".join(num(p) for p in f["presets"]), num(f["default"]), special,
+            "true" if f["custom"] else "false", f["maxItems"], ",\n        " + mmol if mmol else "")
+    for name, n in schema["numbers"].items():
+        f, m = spec_fields(n), mmol_fields(n)
+        special = ", ".join("(%s, %s)" % (num(k), sstr(v)) for k, v in f["special"].items())
+        L.append("    public static readonly NumberSpec %s = %s;" % (
+            upper_camel(name), spec(name, f, special, spec(name, m, "", None) if m else None)))
+    L.append("")
+    L.append("    public static readonly IReadOnlyDictionary<string, NumberSpec> Numbers = new Dictionary<string, NumberSpec>")
+    L.append("    {")
+    L += ["        [%s] = %s," % (sstr(k), upper_camel(k)) for k in schema["numbers"]]
+    L += ["    };", "", "    /// <summary>Option lists every platform offers, in order (schema \"options\").</summary>",
+          "    public static readonly IReadOnlyDictionary<string, ValueList<string>> Options =",
+          "        new Dictionary<string, ValueList<string>>", "    {"]
+    L += ["        [%s] = [%s]," % (sstr(k), ", ".join(sstr(v) for v in o["values"]))
+          for k, o in schema.get("options", {}).items() if not k.startswith("_")]
+    L += ["    };", "", "    public static readonly ValueList<SettingInfo> Settings =", "    ["]
+    for s in schema["settings"]:
+        L.append("        new(%s, %s, %s, %s, %s, %s, %s, %s, %s, [%s])," % (
+            sstr(s["id"]), sstr(s["type"]), sstr(s["number"]) if s.get("number") else "null",
+            "true" if s.get("mirror") else "false", sstr(s["wire"]) if s.get("wire") else "null",
+            sstr(platform_key(s, "android")), sstr(platform_key(s, "mac")), sstr(platform_key(s, "windows")),
+            sstr(path_of(s)) if path_of(s) else "null", ", ".join(sstr(k) for k in s.get("mirrorExcept", []))))
+    _, keys = stored(schema, "windows", stores=("defaults",))
+    L += ["    ];", "", "    /// <summary>Every stored key: app code takes keys only from here (tools/check rule 'settings').</summary>",
+          "    public static class Keys", "    {"]
+    L += ["        public const string %s = %s;" % (upper_camel(k), sstr(k)) for k in keys]
+    L += ["    }", "}"]
+    return "\n".join(L) + "\n"
+
+
 def garmin_outputs(s):
     """Every Garmin app with settings: path → text."""
     out = {}
@@ -489,7 +626,7 @@ def garmin_outputs(s):
 
 def outputs():
     s = load()
-    out = {KT: kotlin(s), SWIFT: swift(s)}
+    out = {KT: kotlin(s), SWIFT: swift(s), CS: csharp(s)}
     out.update(garmin_outputs(s))
     return out
 

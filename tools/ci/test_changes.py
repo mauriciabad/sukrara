@@ -23,6 +23,7 @@ DIFFS = {
     "android": ["apps/android/app/build.gradle.kts"],
     "contracts": ["contracts/alerts/SPEC.md"],
     "mac": ["apps/macos/Sources/App.swift"],
+    "windows": ["apps/windows/src/Sukrara.Graph/Chart.cs"],
     "website": ["website/src/content/docs/android.mdx", ".github/workflows/website.yml"],
     "garmin": ["apps/garmin/aura/source/AuraView.mc"],
 }
@@ -30,7 +31,7 @@ DIFFS = {
 
 class Groups(unittest.TestCase):
     def test_groups(self):
-        none = {"android": False, "mac": False, "website": False, "garmin": False, "garmin-upload": False}
+        none = {"android": False, "mac": False, "windows": False, "website": False, "garmin": False, "garmin-upload": False}
         self.assertEqual(changes.groups(["CHANGELOG.md", "README.md"]), none)
         self.assertEqual(changes.groups(DIFFS["docs"]), dict(none, website=True))  # the site publishes docs/
         self.assertEqual(changes.groups(DIFFS["notes"]), none)  # the Play / App Store notes: no build reads them
@@ -39,8 +40,13 @@ class Groups(unittest.TestCase):
         self.assertEqual(changes.groups(["tools/check/check.py"]), dict(none, android=True))
         self.assertEqual(changes.groups(DIFFS["android"]), dict(none, android=True, website=True))
         self.assertEqual(changes.groups(DIFFS["contracts"]),
-                         dict(none, android=True, mac=True, website=True, garmin=True))
+                         dict(none, android=True, mac=True, windows=True, website=True, garmin=True))
         self.assertEqual(changes.groups(DIFFS["mac"]), dict(none, mac=True, website=True))
+        self.assertEqual(changes.groups(DIFFS["windows"]), dict(none, windows=True, website=True))
+        self.assertEqual(changes.groups(["apps/windows/twins.json"]), dict(none, website=True))  # the rules job reads it
+        # the Mac's texts are the Windows app's too
+        self.assertEqual(changes.groups(["apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings"]),
+                         dict(none, mac=True, windows=True, website=True))
         self.assertEqual(changes.groups(DIFFS["notes"] + DIFFS["android"]), dict(none, android=True, website=True))
         self.assertEqual(changes.groups(DIFFS["website"]), dict(none, website=True))
         # App Links name the release key: the site checks it
@@ -67,7 +73,7 @@ class Groups(unittest.TestCase):
     def test_the_garmin_upload_group_has_every_module_its_script_and_test_import(self):
         modules, seen = {}, set()
         for path in glob.glob(os.path.join(ROOT, "tools/*/*.py")):
-            modules.setdefault(os.path.basename(path)[:-3], []).append(os.path.relpath(path, ROOT))
+            modules.setdefault(os.path.basename(path)[:-3], []).append(os.path.relpath(path, ROOT).replace(os.sep, "/"))
         todo = ["tools/release/garmin-upload.py", "tools/release/test_garmin_upload.py"]
         while todo:
             path = todo.pop()
@@ -106,7 +112,7 @@ class Plan(unittest.TestCase):
         d, seen = self.diff(DIFFS["android"])
         p = changes.plan("push", "c3", {"c3"}, ["c2"], d)  # main fast-forwarded to next's green commit
         self.assertEqual(seen, [])
-        self.assertEqual([p[k] for k in ["rules"] + list(changes.GROUPS)], [False] * 6)
+        self.assertEqual([p[k] for k in ["rules"] + list(changes.GROUPS)], [False] * 7)
 
     def test_main_moved_to_a_green_commit_runs_android_for_its_caches(self):
         for files, android in [(DIFFS["android"], True), (DIFFS["docs"], False)]:
@@ -119,7 +125,7 @@ class Plan(unittest.TestCase):
         d, _ = self.diff(DIFFS["docs"])
         for p in [changes.plan("push", "c3", set(), ["c2", "c1"], d),
                   changes.plan("workflow_dispatch", "c3", {"c3"}, ["c2"], d, full=True)]:
-            self.assertEqual([p[k] for k in ["rules"] + list(changes.GROUPS)], [True] * 6)
+            self.assertEqual([p[k] for k in ["rules"] + list(changes.GROUPS)], [True] * 7)
             self.assertEqual(p["range"], "origin/main..c3")
 
     def test_pull_request_against_its_base(self):

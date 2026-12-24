@@ -1,5 +1,5 @@
 {
-  "about": "Every place that shows the glucose card or its value, per platform: THE registry behind 'One graph everywhere' (CLAUDE.md) and the freshness steps. A 'card' surface draws card pixels only through the renderer (GlucoseCard.draw / GlucoseCard.image) and chooses only its size, its place's settings and the parts; a 'glyph' surface (text, icons and words the system lays out) takes the value, the trend mark and the freshness steps from GlucoseCard.face (a GlucoseLook) and never formats a glucose value itself. tools/check: card-surface (a file that calls the renderer must be a registered file of the surface it names; every surface is rendered by the tests), card-api (outside 'owners' only the 'api' members of the renderer's namespaces: every painter, found automatically, and the 'api' keys), card-text (no surface formats a glucose value itself; '// card-ok: <why>' marks a line that must). CardLayoutTest (Android) and -graphselftest (Mac) render ../layout/scenes.json through each surface's real entry path at its sizes and check ../layout/rules.json; FreshnessFixtureTest and -graphselftest run the card and every glyph surface through ../freshness/freshness.json's steps. Sizes are dp / pt of the surface's own box (see each surface's 'size'). A card surface draws its value through the renderer too (one of the parts all / header / value) unless its entry has 'no_value' with the reason (CardLayoutTest, -graphselftest). Paths are the apps' (apps/android, apps/macos); 'owners', 'sources' and 'tests' are globs. A named file that doesn't exist is a 'pending file' NOTE while tools/check/strict is absent, and fails once it exists.",
+  "about": "Every place that shows the glucose card or its value, per platform: THE registry behind 'One graph everywhere' (CLAUDE.md) and the freshness steps. A 'card' surface draws card pixels only through the renderer (GlucoseCard.draw / GlucoseCard.image) and chooses only its size, its place's settings and the parts; a 'glyph' surface (text, icons and words the system lays out) takes the value, the trend mark and the freshness steps from GlucoseCard.face (a GlucoseLook) and never formats a glucose value itself. tools/check: card-surface (a file that calls the renderer must be a registered file of the surface it names; every surface is rendered by the tests), card-api (outside 'owners' only the 'api' members of the renderer's namespaces: every painter, found automatically, and the 'api' keys), card-text (no surface formats a glucose value itself; '// card-ok: <why>' marks a line that must). CardLayoutTest (Android) and -graphselftest (Mac) render ../layout/scenes.json through each surface's real entry path at its sizes and check ../layout/rules.json; FreshnessFixtureTest and -graphselftest run the card and every glyph surface through ../freshness/freshness.json's steps. Sizes are dp / pt of the surface's own box (see each surface's 'size'). A card surface draws its value through the renderer too (one of the parts all / header / value) unless its entry has 'no_value' with the reason (CardLayoutTest, -graphselftest). Paths are the apps' (apps/android, apps/macos, apps/windows; a Windows surface that isn't built yet says 'pending'); 'owners', 'sources' and 'tests' are globs. A named file that doesn't exist is a 'pending file' NOTE while tools/check/strict is absent, and fails once it exists.",
   "android": {
     "enum": "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/CardSurface.kt",
     "owners": [
@@ -723,6 +723,258 @@
         "files": [
           "apps/macos/Sources/SukraraWidget/WidgetEntryView.swift"
         ]
+      }
+    ]
+  },
+  "windows": {
+    "enum": "apps/windows/src/Sukrara.Graph/CardSurface.cs",
+    "owners": [
+      "apps/windows/src/Sukrara.Graph/*"
+    ],
+    "sources": [
+      "apps/windows/src/*.cs"
+    ],
+    "tests": [
+      "apps/windows/tests/*.cs",
+      "apps/windows/src/Sukrara.Snap/*.cs"
+    ],
+    "api": {
+      "PumpPreview": [
+        "Image",
+        "Card",
+        "Columns",
+        "Tile",
+        "Icon",
+        "Stretch",
+        "ExampleIob",
+        "ExampleRate",
+        "ExamplePeak"
+      ],
+      "GlucoseCard": [
+        "Draw",
+        "Image",
+        "WidgetImage",
+        "WidgetBackground",
+        "Face",
+        "AccessibilityLabel",
+        "NoValueText",
+        "YRange",
+        "Range",
+        "TrendImage",
+        "Sparkline",
+        "SparkSize",
+        "NoReadingsSymbol",
+        "OverflowRoom",
+        "ChartSpan",
+        "TreatmentBadge",
+        "SpokenReading",
+        "PumpGlance",
+        "PictureOf"
+      ],
+      "SensorBadge": [
+        "Look",
+        "Look",
+        "Flag"
+      ],
+      "StatusBadge": [
+        "Look",
+        "Look"
+      ],
+      "Slots": [],
+      "TreatmentMarks": [
+        "Color",
+        "OnColor",
+        "Amount",
+        "Duration"
+      ],
+      "TirRing": [],
+      "Ink": [
+        "Font",
+        "Draw",
+        "Width"
+      ],
+      "TextModel": [],
+      "Freshness": [
+        "TimeText",
+        "NextChange",
+        "NextChangeAt",
+        "ValueText",
+        "WithStale"
+      ],
+      "Guide": [
+        "Image",
+        "Size",
+        "Sections",
+        "Items",
+        "Item",
+        "Section",
+        "Now",
+        "Ground",
+        "SlotsWidth"
+      ],
+      "ExampleCard": [
+        "Image",
+        "Describe",
+        "Fits",
+        "Badge",
+        "Marks",
+        "Iob",
+        "Rate",
+        "Peak",
+        "Picture",
+        "Moment",
+        "Quiet"
+      ]
+    },
+    "value_text_ok": [],
+    "surfaces": [
+      {
+        "id": "menubar-card",
+        "kind": "card",
+        "entry": "PanelWindow → CardView (GlucoseCard.PictureOf)",
+        "parts": [
+          "all"
+        ],
+        "sizes": [
+          [
+            340,
+            196
+          ]
+        ],
+        "size": "the panel's card",
+        "files": [
+          "apps/windows/src/Sukrara/CardView.cs"
+        ]
+      },
+      {
+        "id": "menubar-title",
+        "kind": "glyph",
+        "entry": "AppModel.Look → MenubarTitle, TrayTitle",
+        "what": "the glucose on the taskbar or floating (MenubarPicture: value, arrow and sparkline, as the Mac's menu bar item), and the notification area's icon (TrayPicture: the value with its trend as marks above or below, 16 pixels at 100 %)",
+        "files": [
+          "apps/windows/src/Sukrara.App/AppModel.cs",
+          "apps/windows/src/Sukrara.App/StatusItem/MenubarTitle.cs",
+          "apps/windows/src/Sukrara.App/StatusItem/MenubarPicture.cs",
+          "apps/windows/src/Sukrara.App/Tray/TrayTitle.cs",
+          "apps/windows/src/Sukrara.App/Tray/TrayPicture.cs"
+        ]
+      },
+      {
+        "id": "alert-notification",
+        "kind": "glyph",
+        "pending": "not built yet: the Mac's 'Alerts' (docs/FEATURES.md)",
+        "files": []
+      },
+      {
+        "id": "trend-preview",
+        "kind": "glyph",
+        "pending": "not built yet: the Mac's 'Trend arrow' (docs/FEATURES.md)",
+        "files": []
+      },
+      {
+        "id": "guide",
+        "kind": "card",
+        "pending": "not built yet: the Mac's 'Graph and value card' (docs/FEATURES.md)",
+        "parts": [
+          "value",
+          "slots",
+          "graph"
+        ],
+        "sizes": [
+          [
+            328,
+            132
+          ]
+        ],
+        "files": []
+      },
+      {
+        "id": "settings-example",
+        "kind": "card",
+        "pending": "not built yet: the Mac's 'Settings' (docs/FEATURES.md)",
+        "parts": [
+          "all"
+        ],
+        "sizes": [
+          [
+            340,
+            196
+          ]
+        ],
+        "files": []
+      },
+      {
+        "id": "widget-value",
+        "kind": "card",
+        "pending": "not built yet: the Mac's 'Mac widgets' (docs/FEATURES.md)",
+        "parts": [
+          "all"
+        ],
+        "sizes": [
+          [
+            138,
+            138
+          ],
+          [
+            332,
+            138
+          ]
+        ],
+        "files": []
+      },
+      {
+        "id": "widget-graph",
+        "kind": "card",
+        "pending": "not built yet: the Mac's 'Mac widgets' (docs/FEATURES.md)",
+        "parts": [
+          "all"
+        ],
+        "sizes": [
+          [
+            138,
+            138
+          ],
+          [
+            332,
+            138
+          ],
+          [
+            332,
+            350
+          ],
+          [
+            714,
+            350
+          ]
+        ],
+        "files": []
+      },
+      {
+        "id": "widget-combined",
+        "kind": "card",
+        "pending": "not built yet: the Mac's 'Mac widgets' (docs/FEATURES.md)",
+        "parts": [
+          "all"
+        ],
+        "sizes": [
+          [
+            138,
+            138
+          ],
+          [
+            332,
+            138
+          ],
+          [
+            332,
+            350
+          ],
+          [
+            714,
+            350
+          ]
+        ],
+        "files": []
       }
     ]
   },

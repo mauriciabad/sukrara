@@ -13,7 +13,11 @@
     ".yml",
     ".yaml",
     ".mc",
-    ".jungle"
+    ".jungle",
+    ".cs",
+    ".csproj",
+    ".props",
+    ".xaml"
   ],
   "header_exempt": [
     "*.gradle.kts",

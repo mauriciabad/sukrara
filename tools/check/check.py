@@ -31,6 +31,10 @@ Checks
               <reason>' for the change. Not judged: a text that was already there (also moved), search words
               (*_keywords), code, links, docs. The glossary itself: no word in bold is part of a name.
               A NOTE for all of it while tools/check/words-strict is absent; once it exists, it fails.
+  twins       the Windows app follows the Mac app file by file (apps/windows/PORTING.md, twins.json): every Mac source
+              file is listed with its Windows twin, as pending (with its feature) or as the Mac's alone (with why), and
+              apps/windows/PARITY.md is up to date (whole tree); a change to a Mac file that has a twin changes the twin
+              too, skip: 'Parity-skip: windows: <reason>' (a twin changed alone is only told)
   parity-globs  every glob in parity.json (group sides, features) matches a tracked file: a dead glob turns its group
               off without a word. Whole tree.
   java        no .java source (Android is Kotlin only)
@@ -171,6 +175,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "release"))
 import versions  # noqa: E402  the registry of apps and the change files (tools/release/versions.py)
+sys.path.insert(0, os.path.join(HERE, "..", "windows"))
+import twins  # noqa: E402  each Mac file's Windows twin (tools/windows/twins.py)
 
 ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=HERE, capture_output=True, text=True,
                       check=True).stdout.strip()
@@ -184,6 +190,8 @@ STRICT = "tools/check/strict"
 ANDROID_MAIN = ANDROID + "*/src/main/*"  # fnmatch: '*' crosses '/'
 ANDROID_KT = ANDROID + "*/src/main/kotlin/*.kt"
 MAC_SOURCES = MAC + "Sources/"
+WIN = "apps/windows/"
+WIN_SOURCES = WIN + "src/"
 GLOSSARY = "GLOSSARY.md"
 KT_MODEL = ANDROID + "core/model/src/main/kotlin/app/mauri/sukrara/core/model/"
 
@@ -386,6 +394,41 @@ def check_parity(ch, messages, strict, rep):
         rep.add(level, "parity:" + g["name"], "\n".join(lines))
 
 
+def load_twins(ch):
+    """apps/windows/twins.json at the change's revision ({} when it isn't there)."""
+    text = ch.blob(twins.TWINS)
+    return json.loads(text)["files"] if text.strip() else {}
+
+
+def check_twins_coupling(ch, messages, strict, rep):
+    """twins, the coupling rule: see the module doc. Judged on the change alone, as check_parity."""
+    mac, win = twins.one_sided(ch.files, load_twins(ch))
+    if skipped(trailers(messages, "Parity-skip"), "windows", {g["name"] for g in load("parity.json")["groups"]} | {"windows"}):
+        return
+    if mac:
+        rep.add("FAIL" if strict else "WARN", "twins", "The Windows app does what the Mac app does (apps/windows/PORTING.md), but these changed on the Mac only:\n"
+                + "\n".join("%s  (its twin: %s)" % (m, ", ".join(t)) for m, t in mac[:12]) + ("\n…" if len(mac) > 12 else "")
+                + "\nPort the change, or add a commit-message trailer:  Parity-skip: windows: <reason>")
+    if win:
+        rep.add("NOTE", "twins", "%d Windows file(s) changed without the Mac file they follow (%s%s): if what Sukrara does changed, the\n"
+                "Mac does it too." % (len(win), ", ".join(w for w, _ in win[:3]), " …" if len(win) > 3 else ""))
+
+
+def check_twins(ch, rep):
+    """twins, the list: see the module doc. Whole tree at the change's revision."""
+    files = tree_files(ch)
+    if not any(f.startswith(WIN) for f in files):
+        return
+    listed, features = load_twins(ch), ch.blob(twins.FEATURES)
+    bad = twins.problems(files, listed, features)
+    for b in bad:
+        rep.add("FAIL", "twins", b)
+    if not bad:
+        lines = {f: (ch.blob(twins.MAC + f) or "").count("\n") for f in listed}
+        if ch.blob(twins.PARITY) != twins.parity(listed, features, lines):
+            rep.add("FAIL", "twins", "%s is stale: run python3 tools/windows/twins.py and commit it." % twins.PARITY)
+
+
 def check_parity_globs(ch, rep):
     """A glob that matches no tracked file never fires: the group looks guarded and isn't (r-parity: three such groups)."""
     cfg = load("parity.json")
@@ -502,19 +545,22 @@ GARMIN_JUNGLE = re.compile(r"^apps/garmin/(aura|app|field)/monkey\.jungle$")
 GARMIN_DEBUG_NAMES = re.compile(r"\b(AuraCases\w*|AuraDump|AuraCaseTable)\b")
 ANDROID_DEBUG_DIRS = ("/src/debug/", "/src/test/", "/src/androidTest/", "/src/testDebug/")
 MAC_DEBUG_TARGETS = (MAC + "Tests/", MAC_SOURCES + "sukrara-snap/")
+WIN_DEBUG_TARGETS = (WIN + "tests/", WIN_SOURCES + "Sukrara.Snap/")
+# Windows: code that makes data up
+WIN_DEBUG_NAMES = re.compile(r"\b(\w*Synthetic\w*|FixtureWearer|Fake\w+)\b")
 
 
 def outside_debug(text):
-    """(line number, text) of Swift lines that a release build compiles: not inside an `#if DEBUG` branch."""
+    """(line number, text) of Swift or C# lines that a release build compiles: not inside an `#if DEBUG` branch."""
     out, stack = [], []  # one entry per open #if: is the current branch `DEBUG`?
     for n, l in enumerate(text.splitlines(), 1):
         s = l.strip()
         if s.startswith("#if"):
             stack.append(s[3:].strip() == "DEBUG")
             continue
-        if s.startswith("#elseif"):
+        if s.startswith(("#elseif", "#elif")):  # Swift, C#
             if stack:
-                stack[-1] = s[7:].strip() == "DEBUG"
+                stack[-1] = s.split(None, 1)[-1].strip() == "DEBUG"
             continue
         if s.startswith("#else"):
             if stack:
@@ -549,6 +595,12 @@ def check_debug(ch, rep):
                 if m:
                     rep.add("FAIL", "debug", "%s:%d %s outside #if DEBUG: debug commands and fakes are compiled out of release\n"
                             "builds (wrap it in #if DEBUG, or move it to the sukrara-snap / test targets)." % (p, n, m.group(1)))
+        elif p.startswith(WIN_SOURCES) and p.endswith(".cs") and not p.startswith(WIN_DEBUG_TARGETS):
+            for n, l in outside_debug(ch.blob(p) or ""):
+                m = WIN_DEBUG_NAMES.search(re.sub(r'"(?:[^"\\]|\\.)*"', '""', l))
+                if m:
+                    rep.add("FAIL", "debug", "%s:%d %s outside #if DEBUG: made-up data and fakes are compiled out of release builds\n"
+                            "(wrap it in #if DEBUG, or move it to Sukrara.Snap / the tests)." % (p, n, m.group(1)))
         elif p.startswith(GARMIN_DEBUG_SOURCE) and p.endswith(".mc"):
             text = ch.blob(p) or ""
             for m in re.finditer(r"(?m)^((?:\(:\w+\)\s*\n)*)(?:module|class|function)\s+(\w+)", text):
@@ -708,9 +760,10 @@ LEGACY_STALE = re.compile(r"\bSTALE_AFTER\w*|\bstaleAfter\b|\bisStale\b")
 # a glucose value turned into text: Kotlin "${r.sgv}" / "$sgv" / sgv.toString(), Swift "\(x.mgdl)" / format(x.mgdl), LO/HI
 # literals, and a value drawn as text (drawText / Text with an sgv)
 VALUE_FORMAT = re.compile(r'"[^"\n]*\$\{?[\w.?!]*\bsgv\b[^"\n]*"|\bsgv\.toString\(\)|"[^"\n]*\\\([^)]*\b(?:sgv|mgdl)\b[^)]*\)[^"\n]*"'
-                          r'|\bunit\.format\([^)]*\bmgdl\b|"(?:LO|HI)"|(?:drawText|\bText)\s*\(.*\bsgv\b')
-# renderer calls a surface makes (Kotlin and Swift)
-RENDER_CALL = re.compile(r"\bGlucoseCard\.(draw|image|face)\s*\(")
+                          r'|\bunit\.format\([^)]*\bmgdl\b|"(?:LO|HI)"|(?:drawText|\bText)\s*\(.*\bsgv\b'
+                          r'|\$"[^"\n]*\{[^}"]*\b(?:Sgv|Mgdl)\b|\b(?:Sgv|Mgdl)\.ToString\(')
+# renderer calls a surface makes (Kotlin, Swift and C#)
+RENDER_CALL = re.compile(r"\bGlucoseCard\.(draw|image|face|Draw|Image|PictureOf|Face)\s*\(")
 
 
 def tree_files(ch):
@@ -752,13 +805,16 @@ def call_text(code, k, start=0, limit=24):
     return joined
 
 
-def governed(owner_texts, swift):
-    """The renderer's namespaces, found automatically: every top-level Kotlin `object X` / Swift `enum X` in the
-    owners that paints (has a function taking a Canvas / CGContext). New painters are governed the moment they exist."""
+def governed(owner_texts, lang):
+    """The renderer's namespaces, found automatically: every top-level Kotlin `object X` / Swift `enum X` / C# `static
+    class X` in the owners that paints (has a function taking a Canvas / CGContext). New painters are governed the moment
+    they exist."""
     names = set()
-    head = re.compile(r"enum (\w+)\b[^{]*\{" if swift else r"(?:internal |private )?object (\w+)")
-    painter = re.compile((r"static func \w+\((?:[^()]|\([^()]*\))*CGContext" if swift else
-                          r"fun (?:<[^>]*> )?\w+\((?:[^()]|\([^()]*\))*\bCanvas\b"), re.S)
+    head = re.compile({"swift": r"enum (\w+)\b[^{]*\{", "kt": r"(?:internal |private )?object (\w+)",
+                       "cs": r"(?:public |internal )?static (?:partial )?class (\w+)"}[lang])
+    painter = re.compile({"swift": r"static func \w+\((?:[^()]|\([^()]*\))*CGContext",
+                          "kt": r"fun (?:<[^>]*> )?\w+\((?:[^()]|\([^()]*\))*\bCanvas\b",
+                          "cs": r"static [\w<>?\[\], ()]+? \w+\((?:[^()]|\([^()]*\))*\bCanvas\b"}[lang], re.S)
     for text in owner_texts:
         lines = text.splitlines()
         for k, l in enumerate(lines):
@@ -797,7 +853,8 @@ def check_card(ch, rep):
             if re.search(r"\bAuraDraw\.draw\(|\bnew AuraModel\(", l):
                 rep.add("FAIL", "card-surface", "%s:%d lays out or draws the face outside its registered files (%s garmin)."
                         % (p, n, SURFACES))
-    for plat, swift in (("android", False), ("mac", True)):
+    for plat, lang in (("android", "kt"), ("mac", "swift"), ("windows", "cs")):
+        swift = lang == "swift"
         cfg = reg.get(plat)
         if not cfg:
             rep.add("FAIL", "card-surface", "%s: no '%s' registry." % (SURFACES, plat))
@@ -813,6 +870,9 @@ def check_card(ch, rep):
         if swift:
             body = re.search(r"enum CardSurface\b[^{]*\{(.*?)\n\}", enum_text, re.S)
             consts = dict(re.findall(r"case (\w+) = \"([\w-]+)\"", body.group(1))) if body else {}
+        elif lang == "cs":
+            body = re.search(r"enum CardSurface\b[^{]*\{(.*?)\n\}", enum_text, re.S)
+            consts = {name: raw for raw, name in re.findall(r"\[Raw\(\"([\w-]+)\"\)\]\s*(\w+)", body.group(1))} if body else {}
         else:
             body = re.search(r"enum class CardSurface\b.*?\{(.*?);", enum_text, re.S)
             consts = dict(re.findall(r"(\w+)\(\"([\w-]+)\"", body.group(1))) if body else {}
@@ -833,7 +893,7 @@ def check_card(ch, rep):
         value_ok = {e["path"] for e in cfg.get("value_text_ok", [])}
         for e in cfg.get("value_text_ok", []):
             rep.pending(files, e["path"], "card-text", "value_text_ok (%s)" % plat)
-        names = governed([ch.blob(o) for o in owners if o.endswith((".kt", ".swift"))], swift) | set(api)  # owners hold fonts too
+        names = governed([ch.blob(o) for o in owners if o.endswith((".kt", ".swift", ".cs"))], lang) | set(api)  # owners hold fonts too
         ref = re.compile(r"(?<![\w])(?:[A-Za-z_][\w]*\.)*(%s)\.(\w+)" % "|".join(sorted(names))) if names else None
         for p, text in texts.items():
             code = [(n, l) for n, l in code_lines(text)]
@@ -877,27 +937,27 @@ def check_card(ch, rep):
                                 "so it follows the card (LO / HI, struck at 5 min, gone at 20 min); a file that writes values as\n"
                                 "data or event text goes on %s value_text_ok with the reason, a single line is marked\n"
                                 "'// card-ok: <why>'." % (p, n, ("surface " + ", ".join(s["id"] for s in mine)) if mine else "not a registered surface", SURFACES))
-            if not swift and "CardSurface.TEST" in text:
+            if not swift and re.search(r"CardSurface\.(TEST|Test)\b", text):
                 rep.add("FAIL", "card-surface", "%s: CardSurface.TEST is for tests only." % p)
         # each surface names itself in its files; a glyph surface asks GlucoseCard.face, or speaks THE sentence (A11y
         # asks GlucoseCard.face for the surface it is given)
         for s in surfaces:
             c = by_id.get(s["id"])
-            if any(f not in files for f in s["files"]):
-                continue  # pending: noted above
+            if s.get("pending") or any(f not in files for f in s["files"]):
+                continue  # not built yet (Windows: twins.json says when), or noted above
             joined = "\n".join(ch.blob(f) for f in s["files"])
             if c and not re.search(re.escape(const(c)) + r"\b", joined):
                 rep.add("FAIL", "card-surface", "surface '%s' (%s) never names %s in its files %s: move the entry to the files that\n"
                         "draw it, or remove the surface from %s and the enum." % (s["id"], plat, const(c), ", ".join(s["files"]), SURFACES))
             # the surface among the call's own arguments (no nested call before it)
             spoken = c is not None and re.search(r"\bA11y\.\w+\([^()]*" + re.escape(const(c)) + r"\b", joined)
-            if s["kind"] == "glyph" and "GlucoseCard.face(" not in joined and not spoken:
+            if s["kind"] == "glyph" and not re.search(r"GlucoseCard\.[fF]ace\(", joined) and not spoken:
                 rep.add("FAIL", "card-surface", "glyph surface '%s' (%s) must take the value / trend / freshness from GlucoseCard.face." % (s["id"], plat))
         # every surface is rendered by a cross-surface test
         harness = "\n".join(ch.blob(p) for p in sorted(files) if match(p, tests))
         for s in surfaces:
             c = by_id.get(s["id"])
-            if any(f not in files for f in s["files"]):
+            if s.get("pending") or any(f not in files for f in s["files"]):
                 continue  # the surface isn't written yet
             if c and const(c) not in harness and ('"%s"' % s["id"]) not in harness:
                 rep.add("FAIL", "card-surface", "surface '%s' (%s) isn't rendered by the %s cross-surface tests: add its real entry\n"
@@ -1256,6 +1316,7 @@ def check_back(ch, rep):
 SETTINGS_SCHEMA = CONTRACTS + "settings/settings.json"
 SETTINGS_KT = ANDROID + "core/model/src/main/kotlin/app/mauri/sukrara/settings/SettingsSpec.kt"
 SETTINGS_SWIFT = MAC_SOURCES + "SukraraCore/Settings/SettingsSpec.swift"
+SETTINGS_CS = WIN_SOURCES + "Sukrara.Core/Settings/SettingsSpec.cs"
 GARMIN = "apps/garmin/"
 ALERT_SPEC = CONTRACTS + "alerts/SPEC.md"
 KEY_NAME = re.compile(r"^[a-z][A-Za-z0-9]*$")
@@ -1306,7 +1367,7 @@ def normal_field(path, kinds):
 def check_settings(ch, rep):
     """settings: THE schema (contracts/settings/settings.json; the user, 2026-10-21: "make something that makes sure
     settings don't diverge across platforms"). Whole tree at the change's revision:
-    - the generated SettingsSpec.kt / .swift match the schema (tools/settings/gen.py);
+    - the generated SettingsSpec.kt / .swift / .cs match the schema (tools/settings/gen.py);
     - every entry is on both platforms, or on one with 'only': {platform, reason}; number refs and defaults are valid;
       keys are camelCase; an alert entry's 'path' is the same on both platforms and a field of SPEC.md §3, and every
       SPEC §3 field has an entry;
@@ -1324,7 +1385,8 @@ def check_settings(ch, rep):
         return rep.add("FAIL", "settings", "%s is not valid JSON: %s" % (SETTINGS_SCHEMA, e))
     sys.path.insert(0, os.path.join(HERE, "..", "settings"))
     import gen  # noqa: E402  (tools/settings/gen.py, stdlib only)
-    generated = [(SETTINGS_KT, gen.kotlin(schema)), (SETTINGS_SWIFT, gen.swift(schema))]
+    generated = [(SETTINGS_KT, gen.kotlin(schema)), (SETTINGS_SWIFT, gen.swift(schema)),
+                 (SETTINGS_CS, gen.csharp(schema))]
     generated += [(os.path.relpath(p, gen.ROOT).replace(os.sep, "/"), text) for p, text in gen.garmin_outputs(schema).items()]
     for path, want in generated:
         if ch.blob(path) != want:
@@ -1357,7 +1419,8 @@ def check_settings(ch, rep):
         seen.add(sid)
         if s.get("number") and s["number"] not in numbers:
             rep.add("FAIL", "settings", "setting %s: number '%s' isn't in 'numbers'." % (sid, s["number"]))
-        on = [p for p in ("android", "mac", "garmin") if s.get(p)]
+        # Windows keeps a Mac row in the Mac's place (gen.windows_place): it counts by itself only where the Mac has none
+        on = [p for p in ("android", "mac", "garmin") if s.get(p)] + (["windows"] if s.get("windows") and not s.get("mac") else [])
         only = s.get("only") or {}
         if not on:
             rep.add("FAIL", "settings", "setting %s is on no platform." % sid)
@@ -1452,7 +1515,7 @@ def check_paths(ch, rep):
     """paths: see the module doc. The files these checks read or exempt by name, and the folders / globs they scan."""
     files = tree_files(ch)
     present = set(files)
-    named = [CLOCK_KT, CLOCK_SWIFT, DURATIONS_KT, DURATIONS_SWIFT, SETTINGS_SCHEMA, SETTINGS_KT, SETTINGS_SWIFT, ALERT_SPEC,
+    named = [CLOCK_KT, CLOCK_SWIFT, DURATIONS_KT, DURATIONS_SWIFT, SETTINGS_SCHEMA, SETTINGS_KT, SETTINGS_SWIFT, SETTINGS_CS, ALERT_SPEC,
              SURFACES, CATALOG, NSC, GLOSSARY, "docs/FEATURES.md", "contracts/settings/durations.json", TREND_KT, TREND_SWIFT,
              *TREND_ANGLE, GREYED_KT, GREYED_MAC]
     allow = load("allow.json")
@@ -1674,6 +1737,7 @@ WORD_TEXTS = (
     ("apps/garmin/[!s]*/resources-spa/strings/strings.xml", "es", "xml"),
     (MAC_SOURCES + "*.xcstrings", None, "xcstrings"),
     (MAC + "Bundle/es.lproj/InfoPlist.strings", "es", "plist"),
+    (WIN_SOURCES + "Sukrara.App/Resources/Strings.json", None, "pairs"),
     ("website/src/content/i18n/en.json", "en", "json"),
     ("website/src/content/i18n/es.json", "es", "json"),
     ("website/src/content/docs/es/*.md*", "es", "markdown"),
@@ -1792,8 +1856,15 @@ def words_plist(text, lang):
             yield "%d %s" % (n, m.group(1)), lang, m.group(2)
 
 
+def words_pairs(text, _):
+    """The Windows app's own texts: {"English": "Spanish"}."""
+    for en, es in json.loads(text or "{}").items():
+        yield en, "en", en
+        yield en, "es", es
+
+
 WORDS_READERS = {"xml": words_xml, "xcstrings": words_xcstrings, "json": words_json, "markdown": words_markdown,
-                 "lines": words_lines, "plist": words_plist}
+                 "lines": words_lines, "plist": words_plist, "pairs": words_pairs}
 
 
 def words_read(path, text):
@@ -2073,6 +2144,7 @@ STATIC = (
     (check_paths, ("paths",)),
     (check_room_schema, ("room-schema",)),
     (check_parity_globs, ("parity-globs",)),
+    (check_twins, ("twins",)),
     (check_debug, ("debug",)),
     (check_debug_docs, ("debug-docs",)),
     (check_cleartext, ("cleartext",)),
@@ -2169,6 +2241,7 @@ def main(argv):
     rep = Report(list_pending)
     if only in (None, "coupling"):
         check_parity(ch, messages, strict, rep)
+        check_twins_coupling(ch, messages, strict, rep)
         check_features(ch, messages, strict, rep)
         check_changes(ch, messages, rep)
         check_words(ch, messages, mode != "staged", rep)

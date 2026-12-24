@@ -50,6 +50,7 @@ jobs:
       rules: ${{ steps.plan.outputs.rules }}
       android: ${{ steps.plan.outputs.android }}
       mac: ${{ steps.plan.outputs.mac }}
+      windows: ${{ steps.plan.outputs.windows }}
       website: ${{ steps.plan.outputs.website }}
       garmin: ${{ steps.plan.outputs.garmin }}
       garmin-upload: ${{ steps.plan.outputs.garmin-upload }}
@@ -88,6 +89,8 @@ jobs:
         run: tools/check/run.sh --selftest
       - name: Which jobs a run needs (tools/ci/changes.py)
         run: python3 tools/ci/test_changes.py
+      - name: The list of the Mac files' Windows twins (tools/windows/twins.py)
+        run: python3 tools/windows/test_twins.py
       - name: Which caches are superseded (tools/ci/caches.py)
         run: python3 tools/ci/test_caches.py
       - name: The Garmin job's SDK setup without credentials (skips cleanly, offline)
@@ -272,6 +275,33 @@ jobs:
           Bundle/bundle.sh --unsigned --app-store
           Bundle/smoke.sh
 
+  windows:
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/windows
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/windows/global.json
+      - name: dotnet format (apps/windows/.editorconfig)
+        run: dotnet format whitespace --verify-no-changes
+      - name: Contract tests over contracts/
+        timeout-minutes: 15
+        run: dotnet test
+      # what people run: a release build of each architecture, warnings are errors
+      - name: Release build (x64, arm64)
+        run: |
+          dotnet build src/Sukrara -c Release -p:Platform=x64
+          dotnet build src/Sukrara -c Release -p:Platform=ARM64
+
   # The website (website/, published by website.yml from main): built without the GitHub API (SUKRARA_RELEASE=offline:
   # a pull request never depends on it), then every internal link and anchor, every site URL an app opens, App Links,
   # universal links and the update feed checked (website/scripts/check.mjs), and the site's unit tests (npm test).
@@ -442,7 +472,7 @@ jobs:
     # The only required check. Passes only when every job either succeeded, or was skipped because `changes` said
     # it wasn't needed; a failed, cancelled or unexpectedly skipped job fails it.
     if: always()
-    needs: [changes, rules, android, android-lint, android-release, android-play, mac, website, garmin, garmin-upload]
+    needs: [changes, rules, android, android-lint, android-release, android-play, mac, windows, website, garmin, garmin-upload]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that should have run passed
@@ -456,7 +486,7 @@ jobs:
           android = out.get("android") == "true"
           wanted = {"changes": True, "rules": out.get("rules") == "true", "android": android,
                     "android-lint": android, "android-release": android, "android-play": android,
-                    "mac": out.get("mac") == "true", "website": out.get("website") == "true",
+                    "mac": out.get("mac") == "true", "windows": out.get("windows") == "true", "website": out.get("website") == "true",
                     "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true"}
           bad = []
           for job, should in wanted.items():
