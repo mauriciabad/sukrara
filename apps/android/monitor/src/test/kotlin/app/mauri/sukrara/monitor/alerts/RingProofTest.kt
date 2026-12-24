@@ -22,6 +22,8 @@ class FakeRingPhone : RingPhone {
     var chosen: (AlertKind, Boolean) -> RingFacts = { kind, alarm -> RingFacts(kind, alarm, usage = if (alarm) 4 else 10) }
     var silencer: Silencer? = null
     var sounds = 0
+
+    /** Whether a sound starts: it vibrates all the same. */
     var works = true
     var audible = true
 
@@ -36,6 +38,10 @@ class FakeRingPhone : RingPhone {
     )
 
     val played = mutableListOf<Own>()
+    var vibrating = false
+
+    /** The last [play] is over by itself, whatever there was of it. */
+    var over: () -> Unit = {}
 
     /** The ring that plays now ends by itself: it was heard. */
     var heard: (() -> Unit)? = null
@@ -67,6 +73,8 @@ class FakeRingPhone : RingPhone {
         ended: () -> Unit,
     ): Boolean {
         starting()
+        vibrating = vibrate
+        over = ended
         if (!works) return false
         played += Own(ring.kind, sound, vibrate, inCall)
         this.heard = {
@@ -85,6 +93,7 @@ class FakeRingPhone : RingPhone {
 
     override fun stop() {
         heard = null
+        vibrating = false
     }
 }
 
@@ -319,6 +328,24 @@ class RingProofTest {
             delay(60_000)
             proof.prove(listOf(hung))
             assertEquals(listOf(own(), own(vibrate = false)), phone.played)
+        }
+
+    /** Alarm volume 0, or Do Not Disturb without alarms: the vibration is all that is left of a ring in the car. */
+    @Test fun `where Sukrara can't sound its vibration goes on, until an answer`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.works = false
+            val proof = proof()
+            assertEquals("it rings again", By.NOBODY, proof.ring().by)
+            assertTrue("it vibrates to its end", phone.vibrating)
+            proof.stop("rate")
+            assertTrue("another alert's answer", phone.vibrating)
+            proof.stop(low.slot)
+            assertFalse(phone.vibrating)
+            // over by itself, nobody has heard it: Android's sound that comes very late is no second one
+            assertEquals(By.NOBODY, proof.ring().by)
+            phone.over()
+            assertTrue(proof.asked(AlertKind.LOW))
         }
 
     /** The runtime takes such a post away as it lands, with its sound: half a second of it is all that would be heard. */

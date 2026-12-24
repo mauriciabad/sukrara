@@ -157,6 +157,9 @@ class RingProof(
         val kind: AlertKind,
     ) {
         var heardAt: Long? = null
+
+        /** Only its vibration started, though it was to sound. */
+        var soundless = false
     }
 
     /** A post that rings, by the kind whose sound it asks for: the newest. */
@@ -323,20 +326,25 @@ class RingProof(
                 own = mine
             }
             val started =
-                calls.runOr(false) {
+                calls.runOr<Boolean?>(null) {
                     val started = phone.play(facts, facts.sounds, vibrate && first, why == Silencer.CALL) { ended(mine) }
                     if (gone(mine)) phone.stop()
                     started
                 }
-            played = started && (!facts.sounds || cameOut(mine))
+            played = started == true && (!facts.sounds || cameOut(mine))
             // meanwhile Android's own came after all, or the person answered
             if (gone(mine)) {
                 return if (watched && signOf(seen)) Rang(Rang.By.ANDROID, "rang late (${facts.phone})") else ANSWERED
             }
             if (played) break
+            if (started == false) {
+                // no sound starts any better a second time. The vibration may be all there is of it: that goes on, until it is answered
+                synchronized(this) { mine.soundless = true }
+                break
+            }
             synchronized(this) { if (own === mine) own = null }
-            // it doesn't start any better a second time; one that started and played nothing may
-            if (!started) break
+            if (started == null) break
+            // it started and played nothing: it may the next time
             phone.stop()
         }
         val cause = if (ring.due.posted) "Android played nothing" else "Android didn't show it"
@@ -347,8 +355,10 @@ class RingProof(
             return Rang(Rang.By.SUKRARA, "rang with Sukrara's own player: $said")
         }
         // it goes on where Android said wrongly that nobody hears it, and it rings again in a minute: nothing could stop it by then
-        synchronized(this) { own = null }
-        phone.stop()
+        if (played) {
+            synchronized(this) { own = null }
+            phone.stop()
+        }
         return Rang(Rang.By.NOBODY, "couldn't sound, tries again: $said")
     }
 
@@ -367,7 +377,14 @@ class RingProof(
     private fun gone(mine: Own): Boolean = synchronized(this) { own !== mine && mine.heardAt == null }
 
     private fun ended(mine: Own) {
-        synchronized(this) { mine.heardAt = clock() }
+        synchronized(this) {
+            // nobody heard this one: should Android's sound come after all, it plays
+            if (!mine.soundless) {
+                mine.heardAt = clock()
+            } else if (own === mine) {
+                own = null
+            }
+        }
     }
 
     private fun heard(facts: RingFacts) {
