@@ -35,4 +35,9 @@ data class CarState(
     val onMusicOf: String? = null,
     /** *Sukrara's card* is up now. Neither this nor [onMusicOf]: the car shows nothing of Sukrara's. */
     val ownCard: Boolean = false,
+    /**
+     * *Sukrara's card* is on, a car is connected and no music app is open, but the card doesn't stand: Sukrara can't tell which app
+     * the headphones' play button starts, and would take it from that app after an alert. Music that has played once ends it.
+     */
+    val ownCardWaits: Boolean = false,
 )

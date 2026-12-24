@@ -1980,6 +1980,8 @@
     <string name="st_car_own">Sukrara\'s card</string>
     <string name="st_car_own_what">The same picture on a card of its own when no music app is open</string>
     <string name="st_car_own_cost">After an alert in the car, play on your headphones may do nothing until you open your music app</string>
+    <!-- it is on, but not shown yet: said in the place of the line above -->
+    <string name="st_car_own_waits">Waiting: play any music once and it shows. Until then Sukrara can\'t tell which app your headphones\' play button starts</string>
     <string name="st_car_wheel">Behind the wheel</string>
     <string name="st_car_wheel_what">Your glucose also on the screen by the speed, if your car shows the cover there</string>
     <string name="st_car_wheel_needs">Needs a test in your parked car, not ready yet</string>
