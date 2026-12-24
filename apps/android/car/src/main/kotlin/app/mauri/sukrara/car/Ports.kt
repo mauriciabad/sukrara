@@ -1,0 +1,154 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.car
+
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.net.Uri
+import android.view.KeyEvent
+import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.graph.CoverShape
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Whether Android Auto shows on a car's screen now (`content://androidx.car.app.connection`, 2 = projection). */
+interface CarLink {
+    val connected: Flow<Boolean>
+}
+
+/**
+ * Sukrara's one notification access. Its only implementation is in `:app` (`CarMusicAccess.kt`), the one file of the car's code
+ * that names `ListenerAccess`. The access is all that is needed: the listener may be unbound, and no notification is read.
+ */
+interface MusicAccess {
+    /** `integrations.minimed.MiniMedListener`: the component Android knows, never another. */
+    val listener: ComponentName
+
+    fun granted(): Boolean
+}
+
+/**
+ * The music on this phone. [play] and [song] come on the car thread, in the order the music app said them, every one: a `StateFlow`
+ * would swallow a short pause, and ours would not start after the music's.
+ */
+interface MusicWatch {
+    fun start(listener: Listener)
+
+    fun stop()
+
+    interface Listener {
+        /** Other music, or none for [LINGER_MS]. */
+        fun music(now: Music?)
+
+        fun play(now: Play)
+
+        fun song(now: Song)
+    }
+
+    companion object {
+        /** How long a music app may be gone before *Sukrara's card* takes its place, ms: some end their session between songs. */
+        const val LINGER_MS = 3_000L
+    }
+}
+
+/** A button of the car's card, a key of the wheel or of the headphones. */
+sealed interface CarCommand {
+    data class Key(
+        val event: KeyEvent,
+    ) : CarCommand
+
+    data object Play : CarCommand
+
+    data object Pause : CarCommand
+
+    data object Stop : CarCommand
+
+    data object Next : CarCommand
+
+    data object Previous : CarCommand
+
+    data object Forward : CarCommand
+
+    data object Back : CarCommand
+
+    data class SeekTo(
+        val ms: Long,
+    ) : CarCommand
+
+    data class Button(
+        val action: String,
+    ) : CarCommand
+}
+
+/**
+ * Sends a [CarCommand] to the music, at once and on the car thread. Our own session's state never changes from it, only from what the
+ * music then says. No command answers an alert (contracts/alerts/SPEC.md §4).
+ */
+interface MusicRemote {
+    /**
+     * To the session on the card; without one, only *play* goes on, to the app Android would give the key to
+     * (`AudioManager.dispatchMediaKeyEvent`). Never while that app is Sukrara: the key would come back here without end.
+     */
+    fun send(command: CarCommand)
+}
+
+/** Our media session. No sound, no audio focus, no notification, no browser service, no media button receiver. */
+interface CardSession {
+    /** Makes it if there is none. [tap] = what a tap on the card opens on the phone: the music app's own page, else ours. */
+    fun open(
+        tap: PendingIntent?,
+        remote: MusicRemote,
+    )
+
+    fun post(play: Play)
+
+    /** The song's words and both pictures together, so that a new title never stands under the old picture. */
+    fun post(
+        song: Song,
+        pictures: CarPictures,
+        buttons: List<MusicButton>,
+    )
+
+    /** Takes the glucose off first ([Face.Plain] twice), and ends the session [GOODBYE_MS] later. */
+    fun close()
+
+    companion object {
+        const val GOODBYE_MS = 2_000L
+    }
+}
+
+/** What the car gets for a song. [accent] = the range's colour for the play button, null once the value is old. */
+data class CarPictures(
+    val address: Uri,
+    val bitmap: Bitmap,
+    val accent: Int?,
+)
+
+/** Draws, off the car thread; the newest request wins. */
+interface CoverPainter {
+    /** Null = it couldn't: the glucose is taken off the card. */
+    suspend fun paint(request: CoverRequest): CarPictures?
+}
+
+/** Equal requests draw the same pictures. */
+data class CoverRequest(
+    val glucose: GlucoseState,
+    val song: Song?,
+    val faces: Faces,
+    val shape: CoverShape,
+    /** The step of its age that the value is in (`nextCardChangeAt`), and how times and words are written. */
+    val step: Long?,
+    val written: String,
+)
+
+/** Serves the pictures by address: only the newest two, only while a car is connected, only to Android Auto. */
+interface CoverShelf {
+    fun put(picture: Bitmap): Uri
+
+    /** The newest address Android Auto opened: one it doesn't open within 10 s is written to the log. */
+    val opened: StateFlow<Uri?>
+
+    fun clear()
+}

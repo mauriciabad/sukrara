@@ -1,0 +1,33 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.core.model
+
+import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import kotlinx.coroutines.flow.StateFlow
+
+/** What Settings › Android Auto and home's tip need of `:car` (docs/58). */
+interface CarPort {
+    val state: StateFlow<CarState>
+
+    /** A page came back to the front: the access may have changed on Android's page. */
+    fun refresh()
+
+    /** Android's page of Sukrara's notification access; App info first where Android blocks it. */
+    fun openAccess()
+
+    /** The parked check: puts [letter] on the cover behind the wheel, null = the song's own cover again. Never a number. */
+    fun showLetter(letter: Char?)
+}
+
+data class CarState(
+    /** Android Auto is on this phone and enabled. */
+    val installed: Boolean = true,
+    val connected: Boolean = false,
+    /** A car was connected at least once: only then does home's tip show. */
+    val everConnected: Boolean = false,
+    val access: Boolean = false,
+    val restriction: AccessRestriction = AccessRestriction.None,
+    /** The music app whose card has the glucose now, by its name; null = none. */
+    val onMusicOf: String? = null,
+)
