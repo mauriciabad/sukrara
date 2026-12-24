@@ -209,7 +209,7 @@ import Testing
     // MARK: - a wrong clock, or a dose dated ahead, at the first answer
 
     /// The hours this Mac's clock is ahead at one read: some or all of the day's doses aren't in its day, or are weeks old.
-    static let hoursAhead = [30.0, 22, -1, -12, 40 * 24]
+    static let hoursAhead: [Double] = [30, 22, -1, -12, 960]
 
     /// Put right, the clock has them in its day again: they go to the new site, and none counts as deleted there.
     @Test(arguments: hoursAhead) func aWrongClockAtTheFirstAnswerLosesNoDose(_ hours: Double) async throws {
@@ -469,7 +469,7 @@ import Testing
     }
 
     /// Deleted on the first site, which this Mac read. The second never answers with a right clock: back at the first it stays so.
-    @Test(arguments: [30.0, 40 * 24]) func whatTheFirstSiteDeletedStaysThere(_ hours: Double) async throws {
+    @Test(arguments: [30.0, 960]) func whatTheFirstSiteDeletedStaysThere(_ hours: Double) async throws {
         try await NightscoutWorld.run(new: Site()) { w in
             let deleted = try await w.dose(8)
             try await w.later()
