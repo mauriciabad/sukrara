@@ -764,18 +764,25 @@
                 ("settings-question-juggluco", view(juggluco)),
                 (
                     "question-pen",
-                    AnyView(QuestionSheet(question: AddTreatmentView.twiceQuestion(pens: [pen], pump: nil) {}) {})
+                    AnyView(QuestionSheet(question: AddTreatmentView.twiceQuestion(pens: [pen], pump: []) {}) {})
                 ),
                 (
                     "question-pens",
                     AnyView(
-                        QuestionSheet(question: AddTreatmentView.twiceQuestion(pens: [pen, long], pump: nil) {}) {})
+                        QuestionSheet(question: AddTreatmentView.twiceQuestion(pens: [pen, long], pump: []) {}) {})
+                ),
+                (
+                    "question-again",
+                    AnyView(
+                        QuestionSheet(
+                            question: AddTreatmentView.twiceQuestion(pens: [pen, long], pump: [], again: true) {}
+                        ) {})
                 ),
                 (
                     "question-pump",
                     AnyView(
                         QuestionSheet(
-                            question: AddTreatmentView.twiceQuestion(pens: [], pump: (t: 1_792_000_000, units: 3)) {}
+                            question: AddTreatmentView.twiceQuestion(pens: [], pump: [(t: 1_792_000_000, units: 3)]) {}
                         ) {})
                 ),
             ]

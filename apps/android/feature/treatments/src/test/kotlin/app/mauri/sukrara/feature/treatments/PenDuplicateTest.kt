@@ -5,6 +5,7 @@ package app.mauri.sukrara.feature.treatments
 
 import android.app.KeyguardManager
 import android.os.Bundle
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.PenFill
 import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.TreatmentKind
@@ -47,13 +49,19 @@ class PenDuplicateTest {
     @Before
     fun setUp() {
         app.glucose.value = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor)
-        app.penNear = PenNearEntry("pen-1", 8.5, Instant.parse("2026-01-15T11:58:00Z").epochSecond)
+        app.penLog = listOf(pen("pen-1", 8.5))
     }
+
+    /** What a pen logged [minutesAgo] (the test's now is 12:00). */
+    private fun pen(
+        id: String,
+        units: Double,
+        minutesAgo: Long = 2,
+        kind: TreatmentKind = TreatmentKind.RapidInsulin,
+    ) = LoggedAlready(kind, PenNearEntry(id, units, Instant.parse("2026-01-15T12:00:00Z").minusSeconds(minutesAgo * 60).epochSecond))
 
     @After
     fun tearDown() {
-        app.penNear = null
-        app.penNearKind = "rapid"
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setKeyguardLocked(false)
     }
 
@@ -71,6 +79,15 @@ class PenDuplicateTest {
         repeat(5) { compose.mainClock.advanceTimeByFrame() }
         compose.waitForIdle()
     }
+
+    private fun assertSays(vararg words: String) = words.forEach { compose.onNodeWithText(it, substring = true).assertExists() }
+
+    private fun logAnyway() {
+        compose.onNodeWithText(app.getString(R.string.treatment_pen_duplicate_log)).performClick()
+        settle()
+    }
+
+    private fun stored() = runBlocking { app.repo.changedSince(Instant.EPOCH) }.map { it.treatment.kind to it.treatment.amount }
 
     @Test fun theQuestionSurvivesARotation() {
         ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Home)).use { scenario ->
@@ -116,13 +133,12 @@ class PenDuplicateTest {
             val m = app.treatments
             val long = NewEntry(TreatmentKind.LongInsulin, 15.0)
             val rapid = NewEntry(TreatmentKind.RapidInsulin, 5.5)
-            app.penNearKind = "rapid"
 
             suspend fun asks(vararg typed: NewEntry) = m.loggedAlready(typed.toList(), null).map { it.kind }
             assertEquals(emptyList<TreatmentKind>(), asks(long))
             assertEquals(emptyList<TreatmentKind>(), asks(long, NewEntry(TreatmentKind.Carbs, 30.0)))
             assertEquals(listOf(TreatmentKind.RapidInsulin), asks(long, rapid))
-            app.penNearKind = "long"
+            app.penLog = listOf(pen("pen-2", 14.5, kind = TreatmentKind.LongInsulin))
             assertEquals(emptyList<TreatmentKind>(), asks(rapid))
             assertEquals(listOf(TreatmentKind.LongInsulin), asks(rapid, long))
         }
@@ -132,18 +148,89 @@ class PenDuplicateTest {
      * nothing and everything typed stays.
      */
     @Test fun twoPensAndBothDosesTypedAgain() {
-        app.penNearKind = null
+        app.penLog += pen("pen-2", 14.5, kind = TreatmentKind.LongInsulin)
         ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Home)).use {
             compose.onNodeWithText(app.getString(R.string.treatment_long)).performTextInput("14")
             typeAndSave(amount = "4")
             compose.onNodeWithText(title).assertExists()
-            compose.onNodeWithText("8.5u rapid insulin", substring = true).assertExists()
-            compose.onNodeWithText("8.5u long insulin", substring = true).assertExists()
+            assertSays("Your pen logged 8.5u rapid insulin at", "Your pen logged 14.5u long-acting insulin at")
             compose.onAllNodesWithText(app.getString(R.string.treatment_cancel))[1].performClick()
             settle()
             compose.onNodeWithText(title).assertDoesNotExist()
             for (typed in listOf("4", "14")) compose.onNodeWithText(typed).assertExists()
-            assertEquals(emptyList<Any>(), runBlocking { app.repo.changedSince(Instant.EPOCH) })
+            assertEquals(emptyList<Any>(), stored())
+        }
+    }
+
+    /**
+     * #389: 5u for the meal, 2u to correct, and the 5u typed again. It named only the nearest, 2u: not what was typed, so *Log
+     * anyway* seemed right. *Log anyway* stores the dose once, also with two taps before the dialog can go.
+     */
+    @Test fun twoInjectionsOfOneInsulinAreBothNamed() {
+        app.penLog = listOf(pen("meal", 5.0, minutesAgo = 35), pen("correction", 2.0, minutesAgo = 5))
+        ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Home)).use {
+            typeAndSave(amount = "5")
+            assertSays("Your pen logged 5u rapid insulin at", "Your pen logged 2u rapid insulin at", "Log what you typed too?")
+            val log = compose.onNodeWithText(app.getString(R.string.treatment_pen_duplicate_log)).fetchSemanticsNode()
+            val tap = log.config[SemanticsActions.OnClick].action!!
+            compose.runOnUiThread {
+                tap()
+                tap()
+            }
+            settle()
+            assertEquals(listOf(TreatmentKind.RapidInsulin to 5.0), stored())
+        }
+    }
+
+    /** #389: two insulins typed and one of them logged: the question says which. */
+    @Test fun oneOfTwoTypedInsulinsIsNamed() {
+        app.penLog = listOf(pen("pen-2", 8.5, kind = TreatmentKind.LongInsulin))
+        ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Home)).use {
+            compose.onNodeWithText(app.getString(R.string.treatment_long)).performTextInput("9")
+            typeAndSave(amount = "8")
+            assertSays("Your pen logged 8.5u long-acting insulin at")
+        }
+    }
+
+    /**
+     * #389: a dose that another phone logs while the question is open isn't in it. *Log anyway* saves nothing and asks again with
+     * it; the second tap of a quick pair doesn't answer that. Then it saves everything typed, once.
+     */
+    @Test fun aDoseThatArrivesWhileItAsksIsAskedAboutToo() {
+        app.penLog = listOf(pen("pen-1", 2.0, minutesAgo = 30))
+        ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Home)).use { scenario ->
+            compose.onNodeWithText(app.getString(R.string.treatment_carbs)).performTextInput("45")
+            typeAndSave(amount = "4")
+            app.penLog += pen("pen-2", 4.0)
+            logAnyway()
+            val again = app.getString(R.string.treatment_duplicate_again)
+            assertSays(again, "Your pen logged 2u rapid insulin at", "Your pen logged 4u rapid insulin at")
+            logAnyway()
+            assertEquals(emptyList<Any>(), stored())
+            scenario.recreate()
+            compose.waitForIdle()
+            assertSays(again)
+            logAnyway()
+            assertEquals(2, stored().size)
+            assertEquals(setOf(TreatmentKind.RapidInsulin to 4.0, TreatmentKind.Carbs to 45.0), stored().toSet())
+        }
+    }
+
+    /** #389: the pen held to the phone while the question is open: its dose fills the field, and *Save* logs only the carbs. */
+    @Test fun aPenReadAnswersTheQuestion() {
+        app.penLog = listOf(pen("pen-1", 2.0, minutesAgo = 30))
+        ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Home)).use { scenario ->
+            compose.onNodeWithText(app.getString(R.string.treatment_carbs)).performTextInput("45")
+            typeAndSave(amount = "4")
+            compose.onNodeWithText(title).assertExists()
+            val read = pen("pen-2", 4.0)
+            app.penLog += read
+            scenario.onActivity { it.penRead(PenFill.Logged("rapid", 4.0, 0.0, read.dose.t, also = 0)) }
+            settle()
+            compose.onNodeWithText(title).assertDoesNotExist()
+            compose.onNodeWithTag("treatment-save").performClick()
+            settle()
+            assertEquals(listOf(TreatmentKind.Carbs to 45.0), stored())
         }
     }
 
@@ -183,7 +270,8 @@ class PenDuplicateTest {
             )
         val b = Bundle().also(d::save)
         assertEquals(d, PenDuplicate.restore(b))
-        assertEquals(d.copy(at = null), PenDuplicate.restore(Bundle().also(d.copy(at = null)::save)))
+        val again = d.copy(at = null, again = true)
+        assertEquals(again, PenDuplicate.restore(Bundle().also(again::save)))
         assertNull(PenDuplicate.restore(Bundle()))
     }
 }

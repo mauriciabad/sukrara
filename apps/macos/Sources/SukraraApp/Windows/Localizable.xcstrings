@@ -11285,34 +11285,98 @@
         }
       }
     },
-    "%@u long-acting at %@" : {
+    "%@ long-acting at %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@u long-acting at %@"
+            "value" : "%@ long-acting at %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@u de lenta a las %@"
+            "value" : "%@ de lenta a las %@"
           }
         }
       }
     },
-    "%@u rapid at %@" : {
+    "%@ rapid at %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@u rapid at %@"
+            "value" : "%@ rapid at %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@u de rápida a las %@"
+            "value" : "%@ de rápida a las %@"
+          }
+        }
+      }
+    },
+    "1 unit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 unidad"
+          }
+        }
+      }
+    },
+    "%@ units" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ units"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unidades"
+          }
+        }
+      }
+    },
+    "Log what you typed too?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log what you typed too?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Registrar también lo que has escrito?"
+          }
+        }
+      }
+    },
+    "Another dose was just logged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another dose was just logged"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se acaba de registrar otra dosis"
           }
         }
       }
@@ -17845,18 +17909,18 @@
         }
       }
     },
-    "Your pump gave %@u at %@. Log this dose too?" : {
+    "Your pump gave %@ at %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your pump gave %@u at %@. Log this dose too?"
+            "value" : "Your pump gave %@ at %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu bomba puso %@u a las %@. ¿Registrar también esta dosis?"
+            "value" : "Tu bomba puso %@ a las %@"
           }
         }
       }

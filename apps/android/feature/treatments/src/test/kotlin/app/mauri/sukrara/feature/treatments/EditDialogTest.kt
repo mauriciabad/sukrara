@@ -132,7 +132,9 @@ class EditDialogTest {
             }
         }
         compose.onNodeWithText("Already logged by your pen?").assertExists()
-        compose.onNodeWithText("Your pen logged 8.5u", substring = true).assertExists()
+        compose.onNodeWithText("Your pen logged 8.5u rapid insulin at", substring = true).assertExists()
+        // TalkBack reads the amount in words
+        compose.onNodeWithContentDescription("Your pen logged 8.5 units rapid insulin at", substring = true).assertExists()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Log anyway").performClick()
         assertEquals(listOf("cancel", "log"), calls)

@@ -54,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -67,6 +68,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
@@ -85,6 +88,7 @@ import app.mauri.sukrara.core.model.pump.SetWord
 import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.haptics.Haptics
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
+import app.mauri.sukrara.designsystem.pen.penSpoken
 import app.mauri.sukrara.designsystem.sheet.SukraraSheet
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import kotlinx.coroutines.delay
@@ -360,9 +364,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                     modifier = Modifier.pointerInput(Unit) { detectTapGestures { } },
                 )
             }
-            duplicate?.let { d ->
-                PenDuplicateDialog(d.near, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) })
-            }
+            LoggedAlreadyQuestion()
         }
     }
 
@@ -481,9 +483,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 setRow = row,
             )
         }
-        duplicate?.let { d ->
-            PenDuplicateDialog(d.near, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) })
-        }
+        LoggedAlreadyQuestion()
     }
 
     /**
@@ -599,6 +599,39 @@ class QuickTreatmentActivity : ComponentActivity() {
             } else {
                 store(entries, at)
             }
+        }
+    }
+
+    /** *Already logged by your pen?* over the dialog. Asked again it is a new one, so that it is seen (and TalkBack reads it). */
+    @Composable
+    private fun LoggedAlreadyQuestion() {
+        val d = duplicate ?: return
+        key(d) { PenDuplicateDialog(d.near, onCancel = ::cancelDuplicate, onLog = { logAnyway(d) }, again = d.again) }
+    }
+
+    /** *Log anyway* is looking once more: another tap waits. */
+    private var looking = false
+
+    /**
+     * *Log anyway* on [d]: saves everything typed, once, unless a dose that [d] didn't name is in the log by now (from another
+     * phone, a bolus). Then a new question names that one too (#389).
+     */
+    private fun logAnyway(d: PenDuplicate) {
+        if (duplicate !== d || looking) return
+        looking = true
+        lifecycleScope.launch {
+            val near = module.loggedAlready(d.entries, d.at)
+            // closed meanwhile (*Cancel*, or the pen was read): nothing to save
+            if (duplicate === d) {
+                if (d.names(near)) {
+                    store(d.entries, d.at)
+                } else {
+                    duplicate = d.copy(near = near, again = true)
+                    // the second tap of a quick pair doesn't answer what nobody has read yet
+                    delay(READ_MS)
+                }
+            }
+            looking = false
         }
     }
 
@@ -886,6 +919,8 @@ class QuickTreatmentActivity : ComponentActivity() {
      * from the pen) and *When* moves to its time.
      */
     private fun filled(f: PenFill.Logged) {
+        // an open question is answered: the dose is in its field now, and *Save* leaves it out
+        if (duplicate != null) cancelDuplicate()
         // the dose and its *Undo* are on *Treatment*
         side = QuickSide.Treatment
         val text = PenFills.number(f.units, resources.configuration.locales[0])
@@ -1079,41 +1114,51 @@ class QuickTreatmentActivity : ComponentActivity() {
         const val LONG_SNACK_MS = 10_000
         const val UNDONE_MS = 1_500
         const val SAID_MS = 3000L
+
+        /** *Log anyway* does nothing for this long on a question that was asked again: nobody has read it yet. */
+        const val READ_MS = 500L
     }
 }
 
 /**
- * *Already logged by your pen?*: a pen entry of the typed insulin is this close to the typed dose. The PoC's dialog: an
- * M3 alert over the treatment dialog with its scrim ([DialogScrim]), *Log anyway* the filled button (a second injection
- * is the person's call) and *Cancel* back to the form; back and a tap on the scrim cancel too.
+ * *Already logged by your pen?*: every dose of the typed insulin in the log this close to it, one a line, then one question for all
+ * that is typed; [again]: some of them came while it was open. The PoC's dialog: an M3 alert over the treatment dialog with its
+ * scrim ([DialogScrim]), *Log anyway* the filled button (a second injection is the person's call) and *Cancel* back to the form;
+ * back and a tap on the scrim cancel too.
  */
 @Composable
 internal fun PenDuplicateDialog(
     near: List<LoggedAlready>,
     onCancel: () -> Unit,
     onLog: () -> Unit,
+    again: Boolean = false,
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val pump = near.all { it.pump }
-    // one dose: its amount says which; more: each by its insulin, one a line
-    val lines =
+    val doses =
         near.map { n ->
-            val units = AmountText.units(n.dose.units, locale)
             val insulin = if (n.kind == TreatmentKind.LongInsulin) R.string.treatment_entry_long else R.string.treatment_entry_rapid
             stringResource(
                 if (n.pump) R.string.treatment_pump_duplicate_text else R.string.treatment_pen_duplicate_text,
-                if (near.size == 1) units else stringResource(insulin, units),
+                stringResource(insulin, AmountText.units(n.dose.units, locale)),
                 app.mauri.sukrara.graph.ClockText
                     .time(n.dose.t),
             )
+        }
+    val text = (doses + stringResource(R.string.treatment_duplicate_ask)).joinToString("\n")
+    val spoken = penSpoken(text)
+    val title =
+        when {
+            again -> R.string.treatment_duplicate_again
+            near.all { it.pump } -> R.string.treatment_pump_duplicate_title
+            else -> R.string.treatment_pen_duplicate_title
         }
     AlertDialog(
         onDismissRequest = onCancel,
         title = {
             DialogScrim()
-            Text(stringResource(if (pump) R.string.treatment_pump_duplicate_title else R.string.treatment_pen_duplicate_title))
+            Text(stringResource(title))
         },
-        text = { Text(lines.joinToString("\n")) },
+        text = { Text(text, Modifier.semantics { contentDescription = spoken }) },
         confirmButton = { Button(onClick = onLog) { Text(stringResource(R.string.treatment_pen_duplicate_log)) } },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.treatment_cancel)) } },
     )

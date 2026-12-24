@@ -371,6 +371,8 @@ struct Question {
 
     let title: String
     let text: String
+    /// What VoiceOver says for `text`, when that differs (amounts in words).
+    var spoken: String?
     let answers: [Answer]
     var cancel = L10n.t("Cancel")
     /// What cancelling does before the sheet closes (never run when its window is closed from elsewhere).
@@ -390,9 +392,10 @@ struct Question {
 }
 
 extension View {
-    /// Asks `question` in a sheet while `isPresented`. An answer, or `cancelled`, acts, then closes it.
-    func question(_ question: Question?, isPresented: Binding<Bool>) -> some View {
-        sheet(isPresented: isPresented) {
+    /// Asks `question` in a sheet while `isPresented`. An answer, or `cancelled`, acts, then closes it; `onDismiss` runs once
+    /// the sheet has gone.
+    func question(_ question: Question?, isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil) -> some View {
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
             QuestionSheet(question: question) { isPresented.wrappedValue = false }
         }
     }
@@ -414,6 +417,7 @@ struct QuestionSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(question.title).font(.headline).accessibilityAddTraits(.isHeader)
                 Text(question.text).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(question.spoken ?? question.text)
                 ViewThatFits(in: .horizontal) {
                     buttons(question) { answers(question) }
                     // long names: the answers one under the other

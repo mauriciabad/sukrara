@@ -24,7 +24,13 @@ data class PenDuplicate(
     val entries: List<NewEntry>,
     val near: List<LoggedAlready>,
     val at: Instant?,
+    /** Some of [near] was logged while the question was open: *Log anyway* asked again. */
+    val again: Boolean = false,
 ) {
+    /** Every dose of [now] is in this question, with no less insulin (a second injection can join one the pen logged). */
+    fun names(now: List<LoggedAlready>): Boolean =
+        now.all { n -> near.any { it.kind == n.kind && it.dose.id == n.dose.id && it.dose.units >= n.dose.units } }
+
     fun save(out: Bundle) {
         out.putStringArray(KINDS, entries.map { it.kind.name }.toTypedArray())
         out.putDoubleArray(AMOUNTS, entries.map { it.amount }.toDoubleArray())
@@ -35,6 +41,7 @@ data class PenDuplicate(
         out.putLongArray(NEAR_T, near.map { it.dose.t }.toLongArray())
         out.putBooleanArray(NEAR_PUMP, near.map { it.pump }.toBooleanArray())
         at?.let { out.putLong(AT, it.toEpochMilli()) }
+        out.putBoolean(AGAIN, again)
     }
 
     companion object {
@@ -47,6 +54,7 @@ data class PenDuplicate(
         private const val NEAR_T = "pen_dup_near_t"
         private const val NEAR_PUMP = "pen_dup_near_pump"
         private const val AT = "pen_dup_at"
+        private const val AGAIN = "pen_dup_again"
 
         /** The question [save] kept, or null when none was open. */
         fun restore(state: Bundle?): PenDuplicate? {
@@ -67,7 +75,7 @@ data class PenDuplicate(
                     LoggedAlready(TreatmentKind.valueOf(nearKinds[i]), PenNearEntry(ids[i], units[i], times[i]), pumps[i])
                 }
             val at = if (s.containsKey(AT)) Instant.ofEpochMilli(s.getLong(AT)) else null
-            return PenDuplicate(entries, near, at)
+            return PenDuplicate(entries, near, at, s.getBoolean(AGAIN))
         }
     }
 }

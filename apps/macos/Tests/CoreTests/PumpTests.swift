@@ -542,12 +542,9 @@ import Testing
         for c in d["near"] as! [J] {
             let n = c["name"] as! String
             let got = PumpList.near((c["boluses"] as! [Any]).map(detail), t: m(c["t"]))
-            if let e = c["expect"] as? [Any] {
-                #expect(got?.t == m(e[0]), "\(n)")
-                Self.near(Self.num(e[1]), got?.units, n)
-            } else {
-                #expect(got == nil, "\(n)")
-            }
+            let want = c["expect"] as! [[Any]]
+            #expect(got.map(\.t) == want.map { m($0[0]) }, "\(n)")
+            for (x, b) in zip(want, got) { Self.near(Self.num(x[1]), b.units, n) }
         }
         for c in d["given"] as! [J] {
             let n = c["name"] as! String

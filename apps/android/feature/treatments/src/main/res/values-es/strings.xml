@@ -66,11 +66,13 @@
     <string name="treatment_quiet_highs">Altas silenciadas %1$s</string>
     <string name="treatment_quiet_lows">Bajas silenciadas %1$s</string>
     <string name="treatment_quiet_both">Altas silenciadas %1$s · bajas silenciadas %2$s</string>
-    <string name="treatment_pen_duplicate_title">¿Ya registrada por tu pluma?</string>
-    <string name="treatment_pen_duplicate_text">Tu pluma registró %1$s a las %2$s. ¿Registrar también esta dosis?</string>
+    <string name="treatment_pen_duplicate_title">¿Ya lo registró tu pluma?</string>
+    <string name="treatment_pen_duplicate_text">Tu pluma registró %1$s a las %2$s.</string>
     <string name="treatment_pen_duplicate_log">Registrar igualmente</string>
     <string name="treatment_pump_duplicate_title">¿Ya la puso tu bomba?</string>
-    <string name="treatment_pump_duplicate_text">Tu bomba puso %1$s a las %2$s. ¿Registrar también esta dosis?</string>
+    <string name="treatment_pump_duplicate_text">Tu bomba puso %1$s a las %2$s.</string>
+    <string name="treatment_duplicate_again">Se acaba de registrar otra dosis</string>
+    <string name="treatment_duplicate_ask">¿Registrar también lo que has escrito?</string>
     <string name="treatment_pen_reading">Leyendo la pluma…</string>
     <string name="treatment_pen_logged">Registrada desde tu pluma</string>
     <string name="treatment_pen_logged_primed">Registrada desde tu pluma · %1$s de purgado</string>

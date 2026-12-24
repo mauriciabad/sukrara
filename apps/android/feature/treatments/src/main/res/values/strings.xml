@@ -50,7 +50,7 @@
     <!-- Undo on the snackbar, and the phone couldn't store it: what was saved is still there -->
     <string name="treatment_not_undone">Not undone. Try again.</string>
     <string name="treatment_entry_rapid">%1$s rapid insulin</string>
-    <string name="treatment_entry_long">%1$s long insulin</string>
+    <string name="treatment_entry_long">%1$s long-acting insulin</string>
     <string name="treatment_entry_carbs">%1$s carbs</string>
     <!-- The notification that offers what the lock-screen countdown closed on; %1$s = the treatments in words -->
     <string name="treatment_draft_title">Treatment not saved</string>
@@ -70,10 +70,12 @@
     <string name="treatment_quiet_lows">Lows quiet for %1$s</string>
     <string name="treatment_quiet_both">Highs quiet for %1$s · lows quiet for %2$s</string>
     <string name="treatment_pen_duplicate_title">Already logged by your pen?</string>
-    <string name="treatment_pen_duplicate_text">Your pen logged %1$s at %2$s. Log this dose too?</string>
+    <string name="treatment_pen_duplicate_text">Your pen logged %1$s at %2$s.</string>
     <string name="treatment_pen_duplicate_log">Log anyway</string>
     <string name="treatment_pump_duplicate_title">Already given by your pump?</string>
-    <string name="treatment_pump_duplicate_text">Your pump gave %1$s at %2$s. Log this dose too?</string>
+    <string name="treatment_pump_duplicate_text">Your pump gave %1$s at %2$s.</string>
+    <string name="treatment_duplicate_again">Another dose was just logged</string>
+    <string name="treatment_duplicate_ask">Log what you typed too?</string>
     <string name="treatment_pen_reading">Reading your pen…</string>
     <!-- The insulin field was filled from a pen read, already in the log -->
     <string name="treatment_pen_logged">Logged from your pen</string>

@@ -464,10 +464,10 @@ final class WindowCoordinator {
                 },
                 penDuplicates: { [weak self] entries in self?.treatments.penDuplicates(of: entries) ?? [] },
                 quick: model.logsSetChanges ? quick : nil,
-                pumpDuplicate: { [weak model] entries in
+                pumpDuplicates: { [weak model] entries in
                     guard let model, model.pump.source != nil,
                         let rapid = entries.first(where: { $0.k == .rapid })
-                    else { return nil }
+                    else { return [] }
                     return PumpList.near(model.pump.boluses, t: rapid.t)
                 },
                 save: { [weak self] entries, close in

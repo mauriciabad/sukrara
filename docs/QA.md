@@ -285,7 +285,7 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] Test build at another path (never over the installed `/Applications/Sukrara.app`): menubar number + colour; click → panel
       (card in its module, Return opens *Add Treatment*: Tab rapid → long → carbs → note, `4.5u` keeps `4.5`,
       quiet line, limits line at 600g, time chip popover, Return saves all, Escape cancels; Escape / click outside
-      closes the panel); right-click menu; Treatments… (7 days, delete with ⌫ / context menu, ⌘W; a pen treatment from the phone: total as title, *From the pen · 1.5u primed*, the triangle opens the doses with *primed* on air shots, tooltip *Read from the pen on …'s phone* (no serial); Add Treatment with rapid within 45 min of a pen treatment → *Already logged by the pen?*, Cancel, Return and Escape save nothing and leave everything typed (rapid, long-acting and carbs typed after two pens logged both insulins: the question names both, and Cancel adds nothing to Treatments…), Log Anyway saves; VoiceOver reads the row as one sentence and each dose as *12:37, 1 unit, primed*; a correction on the phone shows here within seconds; chart mark = the total; synthetic: `sukrara-snap windows <dir>` → `treatments-*.png`, `treatment-add-*.png`); Glucose Report (report only, period, Export CSV…); Settings (each pane; ⌘, ⌘W, paste in
+      closes the panel); right-click menu; Treatments… (7 days, delete with ⌫ / context menu, ⌘W; a pen treatment from the phone: total as title, *From the pen · 1.5u primed*, the triangle opens the doses with *primed* on air shots, tooltip *Read from the pen on …'s phone* (no serial); Add Treatment with rapid within 45 min of a pen treatment → *Already logged by the pen?*, Cancel, Return and Escape save nothing and leave everything typed (rapid, long-acting and carbs typed after two pens logged both insulins: the question names both, and Cancel adds nothing to Treatments…; two rapid injections within 45 min: it names both), Log Anyway saves, and with a pen read on the phone while the question is open it asks once more, *Another dose was just logged*, before it saves; VoiceOver reads the row as one sentence and each dose as *12:37, 1 unit, primed*; a correction on the phone shows here within seconds; chart mark = the total; synthetic: `sukrara-snap windows <dir>` → `treatments-*.png`, `treatment-add-*.png`); Glucose Report (report only, period, Export CSV…); Settings (each pane; ⌘, ⌘W, paste in
       the invite field); light and dark, over a bright and a dark window/wallpaper, Increase Contrast and Reduce
       Transparency (System Settings → Accessibility → Display).
 - [ ] Add Treatment placement and inputs (#181), in the running test build: from the panel (row, Return, a pill) it
@@ -1143,7 +1143,9 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
 - [ ] Pen treatment sheet: flip a dose → header updates, *Save* → snackbar *Treatment changed · Undo*; all priming → *Remove from
       log*; TalkBack reads one node per dose with *Mark as injected / priming*.
 - [ ] Type 8u rapid within 45 min of a pen treatment → *Already logged by your pen?*; *Log anyway* saves carbs of the same save too, *Cancel*
-      saves nothing and keeps all of it typed. Both insulins typed after two pens logged both: the question names both.
+      saves nothing and keeps all of it typed. Both insulins typed after two pens logged both, or two injections of one
+      insulin within 45 min: the question names both. The pen held to the phone while it asks: back to the form with
+      that dose filled in, *Save* logs only the rest.
       Rotate with the question open: it is asked again. Over the lock screen the countdown ring stands still while it is
       open; *Cancel* → the form, the ring runs again.
 - [ ] Light and dark (`adb shell cmd uimode night yes|no`, #181): the read's moment over home and over another app
