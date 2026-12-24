@@ -2,3 +2,4 @@ out/
 SukraraKt.xcframework
 .build/
 Package.resolved
+SwiftExport

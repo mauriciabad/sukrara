@@ -39,7 +39,8 @@ framework)
         t+=(":core:apple:linkReleaseFramework$x"); d=$(echo "${x:0:1}" | tr A-Z a-z)${x:1}
         f+=(-framework "$A/core/apple/build/bin/$d/releaseFramework/SukraraKt.framework")
     done
-    (cd "$A" && ./gradlew "${t[@]}" "$@" 2>&1 | grep -E '^e: |^w: .*(ld|linker)|went wrong|BUILD|rror:' | head -30) || exit 1
+    (cd "$A" && ./gradlew "${t[@]}" "$@" 2>&1 | tee "$O/$n.gradle.log" | grep -E '^e: |^w: .*(ld|linker)|went wrong|BUILD|rror:|XcodeVersion' | head -30)
+    grep -q 'BUILD SUCCESSFUL' "$O/$n.gradle.log" || exit 1
     [ -e "$O/$n" ] && { echo "out/$n exists: take another name"; exit 1; }
     mkdir "$O/$n"
     xcodebuild -create-xcframework "${f[@]}" -output "$O/$n/SukraraKt.xcframework" | tail -1

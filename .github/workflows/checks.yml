@@ -22,7 +22,14 @@ jobs:
           cache: apple-kotlin-probe
       - name: The three modules on the JVM, and every module that uses them
         working-directory: apps/android
-        run: ./gradlew --continue :core:model:jvmTest :core:alerts:jvmTest :core:protocol:jvmTest :core:testing:jvmTest :monitor:testDebugUnitTest :share:testDebugUnitTest :core:data:testDebugUnitTest :feature:sharing:testDebugUnitTest 2>&1 | grep -v 'C/C++\|suppressAgp' | tail -150 ; exit ${PIPESTATUS[0]}
+        run: |
+          ./gradlew --continue :core:model:jvmTest :core:alerts:jvmTest :core:protocol:jvmTest :core:testing:jvmTest :monitor:testDebugUnitTest :share:testDebugUnitTest :core:data:testDebugUnitTest :feature:sharing:testDebugUnitTest 2>&1 | grep -v 'C/C++\|suppressAgp' | grep -E '^e: |FAILED|BUILD|went wrong|completed|expected:' | head -80 ; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: jvm-tests
+          retention-days: 3
+          path: apps/android/**/build/test-results/**/*.xml
   klib:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -56,10 +63,24 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --continue :core:alerts:macosArm64Test :core:alerts:iosSimulatorArm64Test :core:protocol:iosSimulatorArm64Test --info 2>&1 | grep -E 'scenarios:|sync:|^e: |FAILED|PASSED|BUILD|went wrong|Error|error:|^> Task .*(Test|link)' | tail -80
-      - name: One framework with the three modules, for every Apple platform
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: native-tests
+          retention-days: 3
+          path: apps/android/core/*/build/test-results/**/*.xml
+      - name: One framework with the three modules
         if: always()
         working-directory: apps/android/core/apple/harness
-        run: ./run.sh framework plain "MacosArm64 IosArm64 IosSimulatorArm64 WatchosArm64 WatchosDeviceArm64"
+        run: ./run.sh framework plain "MacosArm64 IosArm64 IosSimulatorArm64" 2>&1 | tee framework.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: framework
+          retention-days: 3
+          path: |
+            apps/android/core/apple/harness/framework.log
+            apps/android/core/apple/harness/out/plain/SukraraKt.xcframework/ios-arm64/SukraraKt.framework/Headers
       - name: Memory in a process of its own, on macOS
         if: always()
         working-directory: apps/android/core/apple/harness
@@ -80,11 +101,51 @@ jobs:
           PROBE_SWIFT=0 ./run.sh size plain
           ./run.sh framework small "IosArm64" -Pprobe.export=false -Pprobe.bin.smallBinary=true; PROBE_SWIFT=0 ./run.sh size small
           ./run.sh framework static "IosArm64" -Pprobe.static=true -Pprobe.export=false; PROBE_SWIFT=0 ./run.sh size static
+      - name: The watch's frameworks link (arm64_32 and arm64)
+        if: always()
+        working-directory: apps/android
+        run: |
+          ./gradlew :core:apple:linkReleaseFrameworkWatchosArm64 :core:apple:linkReleaseFrameworkWatchosDeviceArm64 2>&1 | grep -E '^e: |went wrong|BUILD|rror:' | head -20
+          lipo -info core/apple/build/bin/watchos*/releaseFramework/SukraraKt.framework/SukraraKt
+          ls -l core/apple/build/bin/watchos*/releaseFramework/SukraraKt.framework/SukraraKt
+  variants:
+    needs: apple
+    if: always()
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Memory and size with the runtime's settings for a small process
+        working-directory: apps/android/core/apple/harness
+        env:
+          PROBE_SWIFT: 0
+        run: |
+          ./run.sh framework pages "MacosArm64 IosArm64" -Pprobe.export=false -Pprobe.bin.fixedBlockPageSize=32; ./run.sh mac pages; ./run.sh size pages
+          ./run.sh framework noPages "MacosArm64 IosArm64" -Pprobe.export=false -Pprobe.bin.pagedAllocator=false; ./run.sh mac noPages
+          ./run.sh framework lean "MacosArm64 IosArm64" -Pprobe.export=false -Pprobe.bin.fixedBlockPageSize=32 -Pprobe.bin.latin1Strings=true -Pprobe.bin.smallBinary=true; ./run.sh mac lean; ./run.sh size lean
+  export:
+    needs: variants
+    if: always()
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: The three modules through Swift export (Beta, Kotlin 2.5.0)
+        working-directory: apps/android/core/apple/harness
+        env:
+          PROBE_SWIFT: 0
+        run: ./swift-export.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: headers
+          name: swift-export
           retention-days: 3
-          path: |
-            apps/android/core/apple/harness/out/plain/SukraraKt.xcframework/ios-arm64/SukraraKt.framework/Headers
-            apps/android/core/*/build/test-results/**/*.xml
+          path: apps/android/core/apple/SwiftPackage/**/*.swift
