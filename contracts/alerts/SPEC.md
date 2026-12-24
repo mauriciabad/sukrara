@@ -579,8 +579,8 @@ on that device only:
 | Side muted (N left) | Android: the glucose notification's "Lows muted" with its count-down (*Treatment*, *Unmute*); the tonal pill "Nm left"; the line "Lows muted · 12 min left" (ticks; side names short: Lows, Highs, Falling fast, Rising fast, No data, the owner 2026-11-14); sheet, Active now; Mac panel rows, pill menu, Settings › Alerts | *Unmute* · *Change…* / Change to 15 min / 30 min / 1 h / 2 h · ends at its time or back by the margin |
 | Quiet after carbs / rapid insulin (shared data) | the tonal pill, the last-treatment ring; the line "Lows muted after carbs · 12 min left" (ticks, round f33); Active now | *Alert me anyway* (this device only, the treatment stays) · ends at `t + min` · deleting the treatment |
 | Muted and quiet after a treatment | the one that ends later: its line and its ways out (a 30 min Mute after carbs: "Lows muted · 29 min left"; a 5 min Mute: "… muted after carbs · 14 min left") | that one's ways out; both end the Mute and lift the treatment (*Unmute* below) |
-| Quiet: falling back into range | "Highs muted while falling back into range"; Active now | *Alert me anyway* · ends when the prediction no longer holds |
-| Quiet: rising back into range (#193) | "Lows muted while rising back into range"; Active now | *Alert me anyway* · ends when the prediction no longer holds (the rise stalls, the readings stop): it alerts at once if a low came due |
+| Quiet: falling back into range | the tonal pill with the minutes the fall still needs, "8m left" (#388); "Highs muted while falling back into range"; Active now | *Alert me anyway* · ends when the prediction no longer holds |
+| Quiet: rising back into range (#193) | "Lows muted while rising back into range"; the pill: below; Active now | *Alert me anyway* · ends when the prediction no longer holds (the rise stalls, the readings stop): it alerts at once if a low came due |
 | Side relaxed | Android: a "Lows: remind every 30 min" chip under the card; the notification's *Remind as usual*; Mac panel row; Active now | *Remind as usual* · ends back by the margin |
 | Muted + relaxed | both of the above | each exit on its own; the margin ends both |
 | All alerts muted (for a time / until you turn it off) | home control (Android) / dropdown row (Mac): "Alerts muted · 1 h 12 min left" (ticks) / "Alerts muted until you turn it off"; the `muted` pill on every card surface; the Mac menu bar; Active now | *Unmute* · *Change time* (a new length) · ends at its time (never with Never) |
@@ -608,9 +608,28 @@ quiets the wearer, its followers and the Mac alike.
 A muted alert is not "fired": no notification here. A treatment-muted one isn't sent to the followers either (they
 have the same treatments); a notification-muted one is (above). A treatment mute ends at exactly `t + min`,
 and the timer wakes then (Android: an exact alarm; Mac: a one-shot timer), so it alerts on time even between
-readings. The UI shows why it's quiet ("High, muted: insulin 12 min ago"); `AlertStatus` (Android) applies the same
-treatment rules for the badge under the value. Once *Alert me anyway* lifts a treatment's quiet, every card drops it
-at once: no after-treatment pill, and the mute line and ring of the entries logged up to then end at that moment.
+readings. The UI shows why it's quiet ("High, muted: insulin 12 min ago"). Once *Alert me anyway* lifts a treatment's
+quiet, every card drops it at once: no after-treatment pill, and the mute line and ring of the entries logged up to then
+end at that moment.
+
+**The pill under the value** (#388; Android `AlertStatus`, Mac `CardAlertsMapping`; cases `contracts/graph/status.json`).
+Out of range it says the first of these that holds:
+
+1. a logged treatment quiets the alert: that quiet's time left;
+2. this device's *Mute* or *Mute all*: its time left;
+3. a high is falling back into range (`muteFallingHigh`): the whole minutes the fall still needs to `high.mgdl` at that
+   slope. **Never *Take insulin***: when that time is over and no reading has come, there is no pill;
+4. otherwise what to do: *Eat carbs* or *Take insulin*. Also while the alert only waits (before the first one, between two
+   repeats, *Remind less*) or was swiped away, and once *Alert me anyway* lifted the quiet.
+
+Every surface takes this one answer: app, widgets, lock screen, notification, Mac, watch. A follower's too, also one that
+mirrors the wearer's alerts: it judges the fall itself, by the wearer's settings and the readings it has.
+
+Why a falling high never asks for insulin: it usually has insulin at work, and more on top of it "can result in hypoglycemia"
+([Aleppo 2017](https://doi.org/10.1210/js.2017-00388)); waiting costs some minutes of a high.
+
+**A low that rises back into range** (its alert is quiet, `muteRisingLow`) isn't decided yet (#388): Android says *Eat carbs*, a Mac
+with its own rules the minutes the rise needs. A very low says *Eat carbs* on both.
 
 ## 3. Settings (JSON, same keys on both platforms)
 

@@ -611,10 +611,15 @@ public struct AlertEngine: Sendable {
         return min(2, times(tk).filter { $0 >= from && $0 <= t }.count)
     }
 
+    private func fallingBackMinutes(_ k: AlertKind, at t: Date) -> Int? {
+        Self.fallingBackMinutes(k, recent, inForce, at: t)
+    }
+
     /// Minutes until back below the high threshold, if the readings' clear fall (`Trend`, never the sensor's lagging
     /// rate) gets there within the falling rule's window: `newest + slope × min < high` (SPEC §2 `muteFallingHigh`).
-    private func fallingBackMinutes(_ k: AlertKind, at t: Date) -> Int? {
-        let s = inForce
+    public static func fallingBackMinutes(
+        _ k: AlertKind, _ recent: [GlucoseSample], _ s: AlertSettings, at t: Date
+    ) -> Int? {
         guard s.muteFallingHigh.on, k == .high || k == .veryHigh, let v = TrendRate.clear(recent, at: t, up: false),
             let r = recent.last
         else { return nil }

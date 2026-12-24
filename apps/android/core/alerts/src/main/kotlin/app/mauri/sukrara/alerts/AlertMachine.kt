@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.alerts
 
+import app.mauri.sukrara.core.model.TrendRate
 import java.time.ZoneId
 
 /** Everything that can change what alerts (one call of [AlertMachine.handle] each). */
@@ -241,7 +242,7 @@ class AlertMachine(
 
     /** The badge under the value at [now] (the effective rules, also a mirroring follower's: the wearer's). */
     fun status(now: Long): AlertStatus =
-        AlertStatus.of(local.last, settingsAt(now), doses, now, uiState(now)).let {
+        AlertStatus.of(local.last, settingsAt(now), doses, now, uiState(now), local.recent).let {
             // the card finds the treatment by its time in the log
             if (it is AlertStatus.Taken) it.copy(at = known.loggedAt(it.treatment, it.at)) else it
         }
@@ -536,12 +537,24 @@ class AlertMachine(
             }
         }
 
+    /**
+     * When the fall that the pill of a mirroring follower counts is over for want of readings. Its engine has no episode of the
+     * high to wake for (the wearer's phone wakes by [AlertEngine.nextCheckAt], at the same time).
+     */
+    private fun fallEnds(now: Long): Long? {
+        if (mirror == null) return null
+        val s = settingsAt(now)
+        val falls = Rules.levelOf(local.last, s, now)?.let { Rules.fallingBackUntil(it, local.recent, s, now) } != null
+        return if (falls) local.recent.last().t + TrendRate.CLEAR_MAX_AGE_S + 1 else null
+    }
+
     private fun schedule(now: Long) =
         AlertEffect.Schedule(
             listOfNotNull(
                 local.nextCheckAt(localSettings(now), now),
                 shared?.nextCheckAt(settings, now),
                 mirror?.nextCheckAt(now),
+                fallEnds(now),
                 escalationDue()?.takeIf { it > now },
             ).minOrNull(),
         )

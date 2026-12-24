@@ -2220,9 +2220,10 @@ public final class AppModel {
             return CardAlertsMapping.of(
                 alerts?.ui ?? .idle, settings: alerts?.settings, marks: marks, now: now, shown: graph.lastShown)
         }
-        let latest = readings.last.map(GlucoseSample.init)
+        // more than any source sends in the 5 min a fall is judged by
+        let recent = readings.suffix(20).map(GlucoseSample.init)
         return CardAlertsMapping.mirrored(
-            latest: latest, settings: alerts.settings, marks: marks, sideMutes: alerts.mirroredSideMutes(at: now),
+            recent: recent, settings: alerts.settings, marks: marks, sideMutes: alerts.mirroredSideMutes(at: now),
             muteAll: alerts.ui.muteAllUntil, now: now, shown: graph.lastShown)
     }
 

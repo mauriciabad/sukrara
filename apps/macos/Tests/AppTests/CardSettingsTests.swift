@@ -127,7 +127,7 @@ import Testing
             -> AlertStatus
         {
             CardAlertsMapping.mirroredStatus(
-                latest: r ?? low, settings: AlertSettings(), marks: m, sideMutes: mutes, muteAll: all, now: now)
+                recent: [r ?? low], settings: AlertSettings(), marks: m, sideMutes: mutes, muteAll: all, now: now)
         }
         #expect(status(marks) == .taken(.low, treatment: marks[0], until: marks[0].t + 900))
         #expect(status([]) == .needed(.low))

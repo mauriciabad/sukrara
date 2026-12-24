@@ -43,6 +43,22 @@ class AlertCardStatusTest {
             assertEquals(CardStatus.Needed(lowSide = false), rig.published.status)
         }
 
+    /** #388: its alert is quiet, and what every surface shows asks for no second dose, on a follower's phone neither. */
+    @Test fun aHighFallingBackIntoRangeIsPaused() =
+        runTest {
+            for (follower in listOf(false, true)) {
+                val rig = AlertRig()
+                val runtime = rig.runtime()
+                for (mgdl in listOf(200, 199, 198, 197, 196)) {
+                    rig.clock.advance(Duration.ofMinutes(1))
+                    val r = rig.reading(mgdl)
+                    runtime.onState(if (follower) rig.followerState(latest = r) else rig.wearerState(latest = r))
+                }
+                val until = rig.clock.now().epochSecond + 16 * 60
+                assertEquals("follower: $follower", CardStatus.Paused(lowSide = false, until = until), rig.published.status)
+            }
+        }
+
     @Test fun inRangeShowsNothingAndMuteAllShowsMuted() =
         runTest {
             val runtime = rig.runtime()
