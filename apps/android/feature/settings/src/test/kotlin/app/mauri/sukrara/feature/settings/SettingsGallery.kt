@@ -299,6 +299,8 @@ class SettingsGallery {
                 ) {}
             },
             // someone else's glucose with no data off: *Sensor ended* says that it has no sound
+            "their-pump" to { PumpAlarmsContent(AlertsUi(AlertSettings(), AlertUiState(), follower = true, owner = false), {}) {} },
+            "their-pump-nobody" to { PumpAlarmsContent(AlertsUi(AlertSettings(), AlertUiState()), {}) {} },
             "alerts-theirs-no-data-off" to {
                 val set = AlertSettings()
                 val off = set.withRule(AlertKind.NO_DATA, set.rule(AlertKind.NO_DATA).copy(on = false))
@@ -511,6 +513,14 @@ class SettingsGallery {
             // the Google Play build: no updater
             "about-play" to { AboutContent("0.12.0", Distribution.GooglePlay, AppBuild.Release, null, null) {} },
             "sensor" to { SensorSettingsContent(sensorWorking, now, zone, SensorSettingsActions()) {} },
+            "sensor-nightscout" to {
+                SensorSettingsContent(
+                    sensorWorking.copy(sensor = null, spec = SourceSpec(Person.Yours, SourceKind.Nightscout)),
+                    now,
+                    zone,
+                    SensorSettingsActions(),
+                ) {}
+            },
             "sensor-this-phone" to {
                 SensorSettingsContent(
                     sensorWorking.copy(paired = true, openOnScan = OpenOnScan(on = true, blocked = true)),
