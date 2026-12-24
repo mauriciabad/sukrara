@@ -20,6 +20,7 @@ import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.alerts.MuteLine
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.model.AlarmsNow
 import app.mauri.sukrara.core.model.AlarmUp
 import app.mauri.sukrara.core.model.Durations
 import app.mauri.sukrara.core.model.GlucoseRange
@@ -773,3 +774,9 @@ class AlertNotifier(
         }
     }
 }
+
+/** Each alert that is up as its notification says it ([AlertNotifier.alarmUp]); one whose words fail is told by its plain name. */
+internal fun AlertsUp.told(
+    notifier: AlertNotifier,
+    now: Long,
+): AlarmsNow = AlarmsNow(alerts.map { notifier.alarmUp(it, now) } + listOfNotNull(sensorEnded?.let(notifier::alarmUp)), quiet, calm)
