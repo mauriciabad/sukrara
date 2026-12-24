@@ -206,6 +206,37 @@ import UserNotifications
         #expect(rings == 1)
     }
 
+    // MARK: the night
+
+    /// *Remind Less* is offered where it slows the alert: at night by the night's repeat, on her own Mac and mirroring.
+    @Test func anAlertOffersRemindLessByTheRepeatOfItsHour() throws {
+        for mirroring in [false, true] {
+            notifier.calls = []
+            store.state = nil
+            // 21:00 in UTC
+            let clock = FakeClock(Date(timeIntervalSince1970: 1_800_046_800), steady: true)
+            var s = AlertSettings()
+            s.night.on = true
+            s.night[.high].repeatMin = 60
+            let c = AlertController(
+                settings: s, clock: clock, store: store, notifier: notifier, wake: wake,
+                zone: { TimeZone(secondsFromGMT: 0)! })
+            c.setMirroring(mirroring)
+            for category in [AlertNotificationIDs.alertCategory, AlertNotificationIDs.alertMuteOnlyCategory] {
+                if mirroring {
+                    let at = Int(clock.now.timeIntervalSince1970)
+                    let json = #"{"v":5,"type":"alert","k":"high","state":"fire","id":"\#(at)","at":\#(at),"sgv":200}"#
+                    c.wearerAlert(try AlertPayload.decode(json))
+                } else {
+                    c.reading(Reading(t: clock.now, mgdl: 200))
+                }
+                let offered = notifier.posts.compactMap { if case .post(.high, _, true, let c) = $0 { c } else { nil } }
+                #expect(offered.last == category, "\(mirroring), \(offered)")
+                clock.advance(by: 2 * 3600)
+            }
+        }
+    }
+
     // MARK: a journey
 
     final class Place { var zone = TimeZone(identifier: "UTC")! }

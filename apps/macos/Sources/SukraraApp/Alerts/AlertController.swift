@@ -190,6 +190,9 @@ final class AlertController {
 
     var settings: AlertSettings { engine.settings }
 
+    /// The settings with the rules in force now, the night's in its hours (SPEC §1 "Night alerts"): what an alert up now repeats by.
+    private var rulesNow: AlertSettings { settings.at(clock.now, in: zone()) }
+
     /// The settings an alert rings with here: her *Alert sources* only on her own glucose; following someone else every
     /// alert rings as the rules decide (SPEC §2 "Alert sources"), and so with an answer that no longer holds (`ringsHold`).
     var ringSettings: AlertSettings {
@@ -947,7 +950,7 @@ final class AlertController {
         if mirroring {
             if state.muteAllUntil == nil { state.muteAllUntil = mirror.muteAllEnd(at: clock.now) }
             // the mirror's word on the wearer's alerts, never the engine's: it holds them back
-            state.quiets += mirror.quiets(settings.at(clock.now, in: zone()), at: clock.now)
+            state.quiets += mirror.quiets(rulesNow, at: clock.now)
         }
         guard state != ui else { return }
         ui = state
@@ -955,7 +958,7 @@ final class AlertController {
     }
 
     private func category(_ kind: AlertKind) -> String {
-        AlertNotificationIDs.category(for: kind, settings, relaxed: isRelaxed(kind.side), canLog: canLog())
+        AlertNotificationIDs.category(for: kind, rulesNow, relaxed: isRelaxed(kind.side), canLog: canLog())
     }
 
     private func mutedCategory(_ side: AlertSide) -> String {

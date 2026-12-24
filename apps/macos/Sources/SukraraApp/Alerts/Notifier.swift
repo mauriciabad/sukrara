@@ -120,9 +120,12 @@ final class Notifier: AlertNotifying {
         self.settings = settings
     }
 
+    /// The settings an alert rings with now: the night's rules in its hours (SPEC §1), then *like an alarm* only where her Alert
+    /// sources leave it (§2). In this order: the night's rules replace every kind's, and what was softened with them (#385).
+    private var rulesNow: AlertSettings { settings().at(clock.now, in: zone()).ringing() }
+
     func post(_ f: AlertFiring, sound: Bool, category: String, escalated: Bool) {
-        // like an alarm where the rules of now say so, the night's in its hours (SPEC §1), and her Alert sources leave it (§2)
-        let s = settings().at(clock.now, in: zone()).ringing()
+        let s = rulesNow
         let content = UNMutableNotificationContent()
         let why = why()
         content.title = text.title(f, escalated: escalated, why: why)
@@ -351,8 +354,7 @@ final class Notifier: AlertNotifying {
         content.body = text.sensorEndedBody(sure: sure)
         content.categoryIdentifier = AlertNotificationIDs.sensorEndedCategory
         content.userInfo = [Self.sensorEndedKey: Self.sensorEndedSide]
-        // the night's own rule for no data holds here too
-        let s = settings().ringing().at(clock.now, in: zone())
+        let s = rulesNow
         let rings = sound && s[.noData].on
         content.interruptionLevel = !rings ? .passive : s[.noData].alarm && timeSensitive() ? .timeSensitive : .active
         content.sound = rings ? notificationSound(.noData, s) : nil

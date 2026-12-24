@@ -203,7 +203,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   timer wakes then): a high of 200 under a night high of 250 clears at 22:00, and at 07:00 the day rules alert again.
   They are rules, so the wearer's run for the followers uses them (a follower in *Settings from: Wearer* alerts as the
   wearer's phone does and shows them read-only) and the settings event mirrors them; *like an alarm* and no data's night
-  rule stay each device's, and ring so in their hours (the Mac went by the day's *like an alarm* until #385). After
+  rule stay each device's, and ring so in their hours, as far as her *Alert sources* leave it: until #385 the Mac went by the day's *like an alarm*, so a Low that is one
+  only at night was an ordinary notification, which a Focus holds back. *Remind Less* is offered by the night's repeat then. After
   a journey the hours are the new zone's at once, on both apps: the Mac kept those of the zone Sukrara was opened in until it was opened
   again (#385; scenarios *A journey…*). What others do: Dexcom G7 Alert Profiles (urgent low can't be turned off, signal loss
   shared), xDrip+ per-alert hours, LoopFollow day / night from 22:00. *States and exits*: *night alerts on, day now*:

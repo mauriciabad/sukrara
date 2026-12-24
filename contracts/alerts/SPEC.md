@@ -899,7 +899,7 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   `back.min=<min>`, `persist.low=<min>`, `persist.high=<min>`, `persist.margin=<mg/dL>`, `night=on|off`,
   `night.from=HH:MM`, `night.to=HH:MM`, `night.<kind>=on|off|<threshold>`, `night.<kind>.repeat=<min>`,
   `escalate=off|<min>` (the wearer's), `follower.escalate=on|off` (the follower's opt-in), `<kind>.alarm=on|off`
-  (like an alarm), `rings=<words joined by +>|none` (§2 "Alert sources": `rings=pump+sukrara`).
+  (like an alarm) and `night.<kind>.alarm=on|off` (the same in the night's hours, #385), `rings=<words joined by +>|none` (§2 "Alert sources": `rings=pump+sukrara`).
 - Expectations: the fired headline (§1; a follower's escalated very low is `Very low glucose · no response`, #39; the timelines keep their own words,
   `Low glucose`, `No glucose data`, apart from the notification's copy),
   `clear <kind>`, `back <side>` (the side's Mute / Remind less ended: back by the margin), `follower answered <kind>`
