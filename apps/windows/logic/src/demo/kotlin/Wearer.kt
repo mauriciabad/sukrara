@@ -104,7 +104,7 @@ object Wearer {
                         engine.publishTreatment(TreatmentRecord(Treatment(java.util.UUID.randomUUID().toString(), TreatmentKind.Carbs, m.need("g").toDouble(), at, modifiedAt = Instant.now(), origin = TreatmentOrigin.Phone)))
                     }
                     "settings" -> settings.value = WearerSettings(Json.parseToJsonElement(m.need("graph")).jsonObject, Json.parseToJsonElement(m.need("alerts")).jsonObject)
-                    "alert" -> engine.publishAlert(AlertPayload(m.need("id"), m.need("kind"), true, Instant.now().epochSecond, null, m.need("sgv").toInt(), null, 55.0, 1, 0, esc = 1))
+                    "alert" -> engine.publishAlert(AlertPayload(m.need("id"), m.need("kind"), true, Instant.now().epochSecond, m.need("t").toLong(), m.need("sgv").toInt(), null, 55.0, 1, 0))
                 }
             }
         }

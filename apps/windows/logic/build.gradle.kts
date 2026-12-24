@@ -123,9 +123,13 @@ sourceSets.test {
         exclude { f ->
             !f.isDirectory && f.file.startsWith(android) &&
                 !f.file.startsWith(android.resolve("core/graph/src/test")) &&
+                // over the real database (RoomInTests stands in for Android's builder)
+                f.name !in setOf("SukraraDatabaseTest.kt", "PumpStoreContractTest.kt", "HistoryImportStoreTest.kt") &&
                 f.file.readText().let { s -> Regex("robolectric|^import (android|androidx)\\.(?!room|sqlite|datastore)", RegexOption.MULTILINE).containsMatchIn(s) }
         }
         exclude(notHere)
+        // a test's name is a file's name: Windows takes no quotes in it
+        if (machine.startsWith("windows")) exclude("**/LibreViewLoginTest.kt")
     }
 }
 tasks.test {

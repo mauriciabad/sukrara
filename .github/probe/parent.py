@@ -4,7 +4,7 @@
 """A stand-in for the C# windows: starts the logic process, follows a made-up wearer over the loopback relay, signs in to
 a made-up LibreLinkUp, measures memory, start and pictures, then kills and hangs the logic and counts the seconds until
 it is noticed and rings again. parent.py <repo> [<java>]"""
-import json, mmap, os, platform, queue, shutil, subprocess, sys, tempfile, threading, time
+import json, mmap, os, platform, queue, subprocess, sys, tempfile, threading, time, urllib.request
 import psutil
 
 repo = os.path.abspath(sys.argv[1])
@@ -12,7 +12,7 @@ build = os.path.join(repo, "apps/windows/logic/build")
 kit = os.path.join(build, "kit")
 exe = ".exe" if os.name == "nt" else ""
 java = sys.argv[2] if len(sys.argv) > 2 else os.path.join(build, "jre/bin/java" + exe)
-FLAGS = os.environ.get("LOGIC_FLAGS", "-XX:+UseSerialGC -Xmx96m -Xss512k -XX:ReservedCodeCacheSize=48m -XX:TieredStopAtLevel=1 -XX:MaxMetaspaceSize=96m").split()
+FLAGS = os.environ.get("LOGIC_FLAGS", "-XX:+UseSerialGC -Xms16m -Xmx96m -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -Xss512k -XX:ReservedCodeCacheSize=32m -XX:TieredStopAtLevel=1").split()
 MB = 1024 * 1024
 fails = []
 
@@ -25,6 +25,15 @@ def check(ok, what):
     say(("ok      " if ok else "FAILED  ") + what)
     if not ok:
         fails.append(what)
+
+
+def why(p):
+    """What the process knew when something didn't come."""
+    say("    last states:", json.dumps([{k: v for k, v in m.items() if k not in ("_at",)} for m in p.got if m["m"] == "state"][-2:]))
+    say("    others:", json.dumps([m for m in p.got if m["m"] not in ("state", "beat", "pong", "frame")][-12:])[:1500])
+    d = os.path.join(tmp, "data", "files", "diag")
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        say("    diag:", "".join(open(os.path.join(d, f), errors="replace").readlines()[-25:]))
 
 
 class Proc:
@@ -70,10 +79,10 @@ class Proc:
         return "%.0f MB working set, %.0f MB private" % (i.rss / MB, getattr(i, "private", getattr(i, "vms", 0) if os.name == "nt" else i.rss) / MB)
 
 
-def logic(*more):
+def logic(*more, flags=FLAGS, home="data"):
     cp = os.pathsep.join([os.path.join(kit, "lib", "*")])
-    return Proc("logic", [java, *FLAGS, "-Dskiko.data.path=" + os.path.join(tmp, "skiko"), "-cp", cp, "app.mauri.sukrara.desktop.MainKt",
-                          "--dir", os.path.join(tmp, "data"), "--res", os.path.join(kit, "res"), "--frames", os.path.join(tmp, "frames"), *more])
+    return Proc("logic", [java, *flags, "-Dskiko.data.path=" + os.path.join(tmp, "skiko"), "-cp", cp, "app.mauri.sukrara.desktop.MainKt",
+                          "--dir", os.path.join(tmp, home), "--res", os.path.join(kit, "res"), "--frames", os.path.join(tmp, "frames"), *more])
 
 
 def size(d):
@@ -87,6 +96,22 @@ relay = subprocess.Popen([sys.executable, os.path.join(repo, "tools/relay/relay.
 time.sleep(1.5)
 R = "ws://127.0.0.1:7447"
 try:
+    # ---- LibreLinkUp, against the repository's fake of it
+    fake = subprocess.Popen([sys.executable, os.path.join(repo, "tools/librelinkup-probe/fake.py"), "--port", "8766"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1.5)
+    urllib.request.urlopen("http://127.0.0.1:8766/_fake?people=other").read()
+    l = logic("--relay", R, "--llu", "http://127.0.0.1:8766", home="llu", flags=["-Xmx256m"])
+    l.wait("ready"); l.send(m="signIn", email="ana@example.com", password="right")
+    r = l.wait("signedIn", s=30)
+    check(bool(r) and "Connected" in r["result"], "LibreLinkUp signs in: %s" % (r and r["result"][:90]))
+    s = l.wait("state", lambda m: m.get("mgdl"), 40)
+    check(s is not None and s["source"] == "libreLinkUp", "and its readings show: %s" % (s and {k: s[k] for k in ("source", "whose", "readings")}))
+    if not s:
+        why(l)
+    time.sleep(3)
+    say("the same with Java's own defaults (-Xmx256m only):", l.memory())
+    l.p.stdin.close(); l.p.wait(20); fake.kill()
+
     # ---- idle: nothing set up
     a = logic("--relay", R)
     r = a.wait("ready")
@@ -116,12 +141,15 @@ try:
     s = a.wait("state", lambda m: m.get("mgdl") and m["readings"] >= 55, 60)
     check(s is not None, "an hour of the wearer's readings arrived: %s" % (s and {k: s[k] for k in ("whose", "mgdl", "readings")}))
     w.send(m="treatment", t=str(now - 600), g="15")
-    w.send(m="settings", graph='{"low":80}', alerts='{"alerts":{"low":{"mgdl":80}}}')
+    w.send(m="settings", graph='{"low":80}', alerts='{"alerts":{"low":{"on":true,"mgdl":80}}}')
     # ---- an alert: her glucose falls; the message must come and the answer count
     t = time.time()
-    w.send(m="readings", list="%d:%d" % (int(time.time()), 48))
+    # a follower with the wearer's settings rings when the wearer's phone does (SPEC §3 `source`): its reading and its alert
+    w.send(m="readings", list="%d:%d" % (int(t), 48)); w.send(m="alert", id="probe1", kind="very_low", t=str(int(t)), sgv="48")
     ring = a.wait("ring", s=40)
     check(ring is not None, "very low rings here %.1f s after the wearer's phone had it: %s" % ((ring["_at"] - t) if ring else -1, ring and {k: ring[k] for k in ("kind", "title", "body", "alarm")}))
+    if not ring:
+        why(a)
     a.send(m="settings")
     time.sleep(2)
     say("following:", a.memory())
@@ -164,8 +192,11 @@ try:
     check(r is not None, "started again on the same files after a kill, %.1f s after the kill" % (time.time() - t))
     s = b.wait("state", lambda m: m.get("readings", 0) > 100, 40)
     check(s is not None, "history, the follow and the source are back: %s" % (s and {k: s[k] for k in ("source", "whose", "mgdl", "readings")}))
-    w.send(m="readings", list="%d:%d" % (int(time.time()), 45))
-    t = time.time(); ring = b.wait("ring", s=40)
+    t = time.time()
+    w.send(m="readings", list="%d:%d" % (int(t), 45)); w.send(m="alert", id="probe2", kind="very_low", t=str(int(t)), sgv="45")
+    ring = b.wait("ring", s=40)
+    if not ring:
+        why(b)
     check(ring is not None, "it rings again after the restart, %.1f s after the reading" % (time.time() - t))
 
     # ---- killed right in the middle of writing, ten times: the database must open each time
