@@ -475,6 +475,8 @@ class AlertRuntime(
     /** The exact alarm fired (or a boot / clock change): evaluate now, also with the service dead. */
     suspend fun tick() {
         mutex.withLock {
+            // first: a clock set back moves the saved sensor's time with it, and doesn't end it
+            clockSeen(now())
             if (waiting == null && !keptOver(now())) return@withLock
             safely {
                 // read in its turn: read before it, the state from before a change could follow the one of the change
@@ -734,8 +736,9 @@ class AlertRuntime(
         return keeps != null
     }
 
-    /** The saved sensor's time is over at [now], or the clock was set back in it. */
-    private fun keptOver(now: Long): Boolean = keptUntil?.let { now !in it - SAYS_WITHIN_S until it } == true
+    /** The saved sensor's time is over at [now]. A small correction of the clock ([Rules.CLOCK_BACK_TOLERANCE_S]) doesn't end it. */
+    private fun keptOver(now: Long): Boolean =
+        keptUntil?.let { now !in it - SAYS_WITHIN_S - Rules.CLOCK_BACK_TOLERANCE_S until it } == true
 
     /** The saved sensor's time is over and its source has said nothing: no sensor is known. */
     private fun letSensorGo() {

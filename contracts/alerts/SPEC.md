@@ -151,7 +151,8 @@ counts as always (`RestartNoDataTest`):
 
 - **Starts in a row share the 2 minutes**, until the source has said its sensor. One that finds them over, by up to an hour, knows no
   sensor until the source says one, in a warm-up too: an app that Android ends again and again rings, also from the alarm alone. One
-  that comes later has 2 minutes of its own. So an old sensor's end never keeps no data quiet for longer.
+  that comes later has 2 minutes of its own. So an old sensor's end never keeps no data quiet for longer than that, unless more than an
+  hour passes between the starts.
 - **A warm-up can last longer than the 2 minutes with an online source that never answers.** It says *a sensor, no dates*, and that
   never ends a warm-up whose end is known: no data stays quiet until 15 min past it, as without a restart.
 

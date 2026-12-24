@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.service
 
+import app.mauri.sukrara.alerts.AlertGroup
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.Person
@@ -33,6 +34,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
@@ -162,6 +164,9 @@ class RestartNoDataTest {
                 rig.presenter.posts
                     .filter { it.kind == AlertKind.NO_DATA && !it.silent }
                     .map { Instant.ofEpochSecond(it.now) }
+
+        /** *No data* is on screen. */
+        val up: Boolean get() = AlertGroup.NO_DATA in rig.presenter.slots
 
         /** How often *Sensor ended* rang (SPEC §10, not on the phone that reads your own glucose). */
         val ended: Int get() = rig.presenter.endedLog.count { it.startsWith("ring") }
@@ -343,6 +348,38 @@ class RestartNoDataTest {
         }
 
     @Test
+    fun `a start most of an hour later still finds the 2 minutes over`() =
+        eachPhone { what, first ->
+            past(ago = 300)
+            start()
+            reads(first)
+            ends(Duration.ofMinutes(58))
+            start()
+            assertEquals(what, listOf(now), rang)
+        }
+
+    /** That ring can be one too many: it goes away when the source speaks, and doesn't come again at the next start. */
+    @Test
+    fun `the source's word takes that ring away, and the next start has 2 minutes of its own`() =
+        eachPhone { what, first ->
+            val sensor = past(ago = 300)
+            start()
+            reads(first)
+            ends(Duration.ofMinutes(10))
+            start()
+            val since = now
+            reads(first)
+            assertTrue("$what: it rang", up)
+            says(sensor)
+            assertFalse("$what: the source has spoken", up)
+            ends(Duration.ZERO)
+            start()
+            reads(first)
+            minutes(1)
+            assertEquals(what, listOf(since), rang)
+        }
+
+    @Test
     fun `the alarm ends the 2 minutes without the service`() =
         eachSilence { what, first, _ ->
             start()
@@ -389,6 +426,34 @@ class RestartNoDataTest {
             assertEquals("$what: a minute left", emptyList<Instant>(), rang)
             minutes(1)
             assertEquals(what, listOf(now), rang)
+        }
+
+    /** The same without the service: the alarm's own process moves them before it looks whether they are over. */
+    @Test
+    fun `a clock set back doesn't end them without the service either`() =
+        eachSilence { what, first, _ ->
+            start()
+            reads(first)
+            ends(Duration.ofMinutes(1))
+            alarmAlone()
+            setClock(Duration.ofHours(-1))
+            assertEquals("$what: a minute left", emptyList<Instant>(), rang)
+            minutes(1)
+            assertEquals(what, listOf(now), rang)
+        }
+
+    /** The network corrects the clock by some seconds just after a start, before the source has spoken. */
+    @Test
+    fun `a small correction of the clock doesn't end the 2 minutes`() =
+        eachPhone { what, first ->
+            val sensor = past(ago = 300)
+            start()
+            reads(first)
+            setClock(Duration.ofSeconds(-30))
+            assertEquals("$what: the source still has its time", emptyList<Instant>(), rang)
+            says(sensor)
+            minutes(5)
+            assertEquals(what, emptyList<Instant>(), rang)
         }
 
     @Test
