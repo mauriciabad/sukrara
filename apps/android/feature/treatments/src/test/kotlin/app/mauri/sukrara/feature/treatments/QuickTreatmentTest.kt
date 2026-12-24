@@ -49,6 +49,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.io.IOException
 import java.time.Duration
+import app.mauri.sukrara.core.designsystem.R as DsR
 
 /** The app's Application stand-in: gives the quick dialog its module, like `App` does. */
 class TestTreatmentsApp :
@@ -245,7 +246,7 @@ class QuickTreatmentTest {
         val ports = DraftNotificationPorts("drafts", "info", post = { posted += it().build() }, cancel = { })
         AndroidDraftNotice(app, ports).show("4.5u")
         val n = posted.single()
-        val drop = app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara
+        val drop = DsR.drawable.ds_ic_status_sukrara
         assertEquals("also on the lock screen", listOf(drop, drop), listOf(n, n.publicVersion).map { it.smallIcon.resId })
     }
 
