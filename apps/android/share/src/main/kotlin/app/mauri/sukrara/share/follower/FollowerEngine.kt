@@ -114,6 +114,10 @@ sealed interface FollowState {
         val pairing: PairingCheck? = null,
         /** What the wearer's phone last said about its source (#265); null = nothing yet. */
         val source: WearerSource? = null,
+        /** The wearer's identity key (hex): the same person's in every follow of theirs; null = a nearby join not confirmed yet. */
+        val identity: String? = null,
+        /** How this phone told them it is called. */
+        val me: Profile? = null,
     ) : FollowState
 }
 
@@ -610,6 +614,22 @@ class FollowerEngine(
                 connect(out)
             }
             JoinResult.Joined
+        }
+
+    /** This phone is called [me] from now on: the wearer is told (PROTOCOL-v2 "Profiles"). False = nobody is followed, or it couldn't be saved. */
+    suspend fun changeMe(me: Profile): Boolean =
+        locked {
+            loadLocked()
+            val r = record ?: return@locked false
+            val identity = r.stream.identity
+            if (r.me == me) return@locked true
+            commit(r.copy(me = me), force = true)
+            // a request that waits is sent again with it at the next connection
+            if (identity != null && r.stream.status == FollowStatus.Active) {
+                send(events.gift(r.stream.follower, identity, Rumor.ProfileUpdate(me), now(), now() + Wire.TTL_REQUEST))
+            }
+            render()
+            true
         }
 
     private suspend fun canJoin() = locked { canJoinLocked() }
@@ -1413,6 +1433,8 @@ class FollowerEngine(
                         ?.takeIf { r.stream.status == FollowStatus.New || r.stream.status == FollowStatus.Requested }
                         ?.let { PairingCheck(it.code, it.confirmed) },
                 source = r.status?.let(::wearerSource),
+                identity = r.stream.identity?.hex,
+                me = r.me,
             )
         val update =
             when (r.stream.update) {

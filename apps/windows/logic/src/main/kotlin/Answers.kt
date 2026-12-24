@@ -16,6 +16,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import java.util.TimeZone
 
 /** The window's questions, one after the other. One that asks a network answers when it has: nothing else waits for it. */
@@ -52,13 +54,14 @@ class Answers(
         }
         // what the person does with the account next stands on the sign-in: there is no way back behind it
         if (m is Choose || m is Patient || m is SignOut || m is Retry) signingIn.values.removeAll { !it.job.isActive }
-        if (m is SignIn || m is Retry || m is Awake || m is DeleteKept) logic.scope.launch { answered(m) } else answered(m)
+        if (m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite) logic.scope.launch { answered(m) } else answered(m)
     }
 
     private suspend fun answered(m: Question) {
+        var says: JsonObject? = null
         val refused =
             try {
-                act(m)
+                act(m) { says = it }
             } catch (e: CancellationException) {
                 send(Failed(m.q, "cancelled"))
                 throw e
@@ -67,12 +70,12 @@ class Answers(
                 "error"
             }
         tell()
-        send(if (refused == null) Ok(m.q) else Failed(m.q, refused))
+        send(if (refused == null) Ok(m.q, says) else Failed(m.q, refused))
     }
 
     /** Null = done, else why not. */
     @Suppress("CyclomaticComplexMethod")
-    private suspend fun act(m: Question): String? {
+    private suspend fun act(m: Question, says: (JsonObject?) -> Unit): String? {
         if (answersAnother(m)) return "changed"
         inputOf(m, logic.moment.clock.now().epochSecond)?.let { input ->
             logic.log("alerts", "the person: ${m.javaClass.simpleName}")
@@ -88,14 +91,14 @@ class Answers(
 
             is SignIn -> return libreLinkUp(m.kind) { connect(m.account.orEmpty(), m.password.orEmpty()).problem() }
 
-            is Retry -> return libreLinkUp(m.kind) { recheck().problem() }
+            is Retry -> return if (m.kind == SourceKind.Sukrara.id) logic.follower.engine.reconnectNow().let { null } else libreLinkUp(m.kind) { recheck().problem() }
 
             is Patient -> {
                 val id = m.id ?: return libreLinkUp(m.kind) { keepPerson().let { null } }
                 return libreLinkUp(m.kind) { logic.readPatient(id, m.same).let { null } }
             }
 
-            is SignOut -> return libreLinkUp(m.kind) { signOut().let { null } }
+            is SignOut -> return libreLinkUp(m.kind) { signOut().also { logic.people.update { it.changed() } }.let { null } }
 
             is Network -> logic.network.set(m.online, m.again)
 
@@ -107,6 +110,20 @@ class Answers(
                 val next = SourceSpec(Person.of(m.person) ?: return "unknown", kind)
                 logic.choose(next, m.same)
             }
+
+            is Invite -> {
+                val (found, why) = logic.following.look(m.link)
+                says(found?.let { Wire.encodeToJsonElement(InviteSays.serializer(), it).jsonObject })
+                return why
+            }
+
+            is Join -> return logic.following.join(logic.called(m.name, m.avatar), m.same)
+
+            is CancelJoin -> return logic.following.cancel()
+
+            is LeaveThem -> return logic.following.leave(m.keep)
+
+            is ProfileIs -> logic.follower.engine.changeMe(logic.called(m.name, m.avatar))
 
             is DeleteKept -> return if (logic.deleteKept(m.id)) null else "unknown"
 

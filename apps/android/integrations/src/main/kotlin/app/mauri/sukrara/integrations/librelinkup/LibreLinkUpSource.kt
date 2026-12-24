@@ -330,6 +330,8 @@ class LibreLinkUpSource(
     wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
     /** The highest low alert's limit now (mg/dL), null = none is on: near it a sleeping phone asks more often. */
     private val lowLimit: () -> Int? = { null },
+    /** False: of several people nobody is picked by itself, also not the only one besides the account's own (a computer). */
+    private val picks: Boolean = true,
 ) : ReadingSource {
     private val statusFlow = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
     override val status: StateFlow<SourceStatus> = statusFlow.asStateFlow()
@@ -556,7 +558,7 @@ class LibreLinkUpSource(
                 } else {
                     it
                 }
-            }
+            }.let { if (!picks && people.size > 1 && it.pick != saved) LluPick(people, LluPick.State.Choose, null) else it }
         // another person than the one read: never read without the person's OK (Appendix G finding 6)
         val another = p.pick?.takeIf { current.isNotEmpty() && it != current }?.let { id -> people.first { it.id == id } }
         store.update { st ->

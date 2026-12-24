@@ -26,10 +26,12 @@ import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -50,15 +52,18 @@ class States(
                 delay(60_000)
             }
         }
+    private val untold: Flow<String?> = (logic.follower.leaves?.outbox?.map { o -> o.leaves.lastOrNull { !it.told }?.wearer } ?: flowOf(null))
+
+    /** In the order in which a change of whose glucose is told. */
     private val all =
         listOf(
+            combine(logic.spec, logic.libreLinkUp.view, logic.people.data, ::sourcesOf),
             combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, ::glucoseOf),
             combine(logic.hub.state, minutes) { s, _ -> whyOf(s, logic.moment.clock.now()) },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
-            combine(logic.follower.engine.state, logic.hub.state, ::linkOf),
             logic.hub.state.map { sensorOf(it.sensor) },
             logic.follower.engine.wearerSettings.map(::sharedOf),
-            combine(logic.spec, logic.libreLinkUp.view, logic.people.data, ::sourcesOf),
+            combine(logic.following.state, logic.hub.state, logic.me.data, logic.people.data, untold, ::linkOf),
         ).map { it.distinctUntilChanged() }
 
     /** What was sent last of each. */
@@ -76,10 +81,14 @@ class States(
             sent[i] = now
         }
 
-    /** What changed goes out now. */
-    suspend fun now() = all.indices.forEach { send(it) }
+    /** What changed goes out now; [sources]: only that one. */
+    suspend fun now(sources: Boolean = false) = (if (sources) listOf(0) else all.indices).forEach { send(it) }
 
-    fun follow(scope: CoroutineScope) = all.forEachIndexed { i, f -> scope.launch { f.collect { send(i) } } }
+    /** Not by itself while whose glucose it is changes: who changes it says when. */
+    fun follow(scope: CoroutineScope) =
+        all.forEachIndexed { i, f ->
+            scope.launch { combine(f, logic.changing) { _, n -> n }.collect { if (it == 0) send(i) } }
+        }
 
     companion object {
         private fun String.id() = replaceFirstChar(Char::lowercase)
@@ -226,6 +235,9 @@ class States(
         fun linkOf(
             f: FollowState,
             s: GlucoseState,
+            me: Me,
+            histories: HistoryIndex,
+            untold: String?,
         ): ToWindow {
             val following = f as? FollowState.Following
             return Link(
@@ -257,6 +269,17 @@ class States(
                 name = following?.wearer?.name ?: s.link?.wearerName,
                 canWrite = following?.canWrite == true,
                 keysUnreadable = f is FollowState.Unreadable,
+                me = following?.me?.let { Me(it.name, it.avatar?.json) } ?: me.takeIf { it.name.isNotEmpty() },
+                path =
+                    if (following?.status == FollowStatus.Active) {
+                        if (following.relays.values.any { it.connected }) "internet" else "offline"
+                    } else {
+                        null
+                    },
+                held = histories.current.people.any { it.startsWith("${SourceKind.Sukrara.id}:") },
+                avatar = following?.wearer?.avatar?.json,
+                status = following?.source?.let { TheirSource(it.src, it.st, it.at.epochSecond, it.sensor, it.until?.epochSecond, it.every) },
+                untold = untold,
             )
         }
     }

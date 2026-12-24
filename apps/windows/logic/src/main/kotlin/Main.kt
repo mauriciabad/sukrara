@@ -135,6 +135,7 @@ private suspend fun begin(
     logic.presenter.clearWhatEnded()
     logic.scope.launch { Damages(logic.data.corruption, pipe::send).tell() }
     val states = States(logic, pipe::send)
+    logic.tells = states::now
     states.once()
     val readings = ReadingsOut(logic.readings, logic.rawReadings, logic.moment.clock, pipe::send)
     logic.sentHistory = { if (logic.histories.value.let { it != null && it == logic.sentOf.value }) readings.sentHistory else -1 }

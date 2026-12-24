@@ -34,6 +34,7 @@ import app.mauri.sukrara.core.data.settings.SettingsTransfer
 import app.mauri.sukrara.core.data.state.TypedStore
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.pump.PumpStore
@@ -427,6 +428,15 @@ class DataModule(
             delay(LET_GO_MS)
             open.forEach { it.close() }
         }
+    }
+
+    /** Whether the history holds readings or treatments that a followed Sukrara sent. */
+    suspend fun holdsReceived(): Boolean = stored.spanOf(SourceId.Relayed).count > 0 || database.treatments().anyReceived()
+
+    /** Deletes those, and nothing that was read or logged here. */
+    suspend fun deleteReceived() {
+        database.readings().deleteOf(SourceId.Relayed.map { it.id })
+        database.treatments().deleteReceived()
     }
 
     private val broughtBack = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)

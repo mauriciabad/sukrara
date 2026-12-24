@@ -6,7 +6,6 @@ package app.mauri.sukrara.desktop
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.storage.StateStore
-import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -46,7 +45,11 @@ data class HistoryIndex(
     val now: String = "",
     val all: List<History> = emptyList(),
     val said: SaidOf? = null,
+    val follow: AskedFollow? = null,
 ) {
+    /** Whose history is here, or what is read, is changing: what was said of it for a follow that waits holds no more. */
+    fun changed() = copy(follow = follow?.takeIf { !it.done || it.mixed }?.copy(same = null))
+
     val current: History get() = all.first { it.id == now }
     val others: List<History> get() = all.filter { it.id != now }
 

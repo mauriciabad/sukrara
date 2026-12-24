@@ -120,6 +120,9 @@ interface ReadingDao {
     ): List<HourSlots>
 
     /** A person change: the previous person's readings go. */
+    @Query("DELETE FROM readings WHERE source IN (:sources)")
+    suspend fun deleteOf(sources: List<String>): Int
+
     @Query("DELETE FROM readings")
     suspend fun deleteAll(): Int
 }
@@ -196,6 +199,12 @@ interface TreatmentDao {
         from: Long,
         to: Long,
     ): List<TreatmentEntity>
+
+    @Query("DELETE FROM treatments WHERE via IS NOT NULL")
+    suspend fun deleteReceived(): Int
+
+    @Query("SELECT EXISTS(SELECT 1 FROM treatments WHERE via IS NOT NULL)")
+    suspend fun anyReceived(): Boolean
 
     @Query("DELETE FROM treatments")
     suspend fun deleteAll()
