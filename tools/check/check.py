@@ -1325,7 +1325,7 @@ def check_settings(ch, rep):
     sys.path.insert(0, os.path.join(HERE, "..", "settings"))
     import gen  # noqa: E402  (tools/settings/gen.py, stdlib only)
     generated = [(SETTINGS_KT, gen.kotlin(schema)), (SETTINGS_SWIFT, gen.swift(schema))]
-    generated += [(os.path.relpath(p, gen.ROOT), text) for p, text in gen.garmin_outputs(schema).items()]
+    generated += [(os.path.relpath(p, gen.ROOT).replace(os.sep, "/"), text) for p, text in gen.garmin_outputs(schema).items()]
     for path, want in generated:
         if ch.blob(path) != want:
             rep.add("FAIL", "settings", "%s is stale or edited by hand: run python3 tools/settings/gen.py and commit it." % path)
