@@ -508,6 +508,7 @@ class AlertRuntime(
     }
 
     override suspend fun unmuteAll() {
+        presenter.answered(null)
         logEvent("all alerts: unmuted")
         process(AlertInput.UnmuteAll)
     }

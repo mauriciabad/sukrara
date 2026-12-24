@@ -164,6 +164,7 @@ class RingJoinedTest {
                     answer("a length of Mute, here or on the watch") { r, _ -> r.mute("low", 30) },
                     answer("a length that is none") { r, _ -> r.reshow("low") },
                     answer("Mute all") { r, _ -> r.muteAll(30) },
+                    answer("Unmute all") { r, _ -> r.unmuteAll() },
                     answer("Remind less") { r, _ -> r.remindLess("low") },
                     answer("Remind as usual") { r, _ -> r.remindAsUsual("low") },
                     answer("Unmute") { r, _ -> r.unmute("low") },
