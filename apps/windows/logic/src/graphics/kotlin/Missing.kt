@@ -4,7 +4,12 @@
 package app.mauri.sukrara.graph
 
 import android.graphics.Bitmap
+import android.graphics.Path
+import android.graphics.RectF
 import app.mauri.sukrara.core.model.LockLook
+
+/** As beside Android's system colours (SystemColors.kt). */
+internal fun Path.ink(): RectF = RectF().also { computeBounds(it) }
 
 /** Android's lock-screen widget picture (frosted glass): only its settings page's example asks for it. */
 object LockWidgetArt {

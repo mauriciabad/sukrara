@@ -23,13 +23,13 @@ val left =
     listOf(
         // :core:data
         "**/nfc/*", "**/AndroidStorage.kt", "**/KeystoreSecretBox.kt", "**/DatabaseSalvage.kt", "**/QuarantiningOpenHelperFactory.kt",
-        "**/diag/CrashRecord.kt", "**/support/Report*.kt", "**/support/RecentActivity.kt",
+        "**/settings/NotificationStyleSettings.kt", "**/diag/CrashRecord.kt", "**/support/Report*.kt", "**/support/RecentActivity.kt",
         // :share
         "**/ble/Android*.kt", "**/transport/AndroidNetworkWatch.kt", "**/LeaveWorker.kt", "**/FollowerNotifications.kt",
         "**/owner/requests/*", "**/ShareOwnerModule.kt",
         // :core:graph: Android's notification and lock-screen pictures, Compose
         "**/NotificationCard.kt", "**/ChipRoom.kt", "**/ChipFace.kt", "**/PumpParts.kt", "**/TreatmentKindMark.kt", "**/SetLook.kt",
-        "**/LockWidgetArt.kt", "**/SetText.kt",
+        "**/LockWidgetArt.kt", "**/SetText.kt", "**/SystemColors.kt",
         // :integrations: the source's rows in Settings
         "**/*SourceRows.kt",
     )
@@ -94,6 +94,7 @@ val notHere =
         "**/LibreViewWebTest.kt", "**/LiveNotificationContentTest.kt", "**/LocalHttpServerTest.kt", "**/LockedBootTest.kt",
         "**/MetricRoomTest.kt", "**/MiniMedIobTest.kt", "**/MiniMedLanguageTest.kt", "**/MiniMedPumpAlarmsTest.kt",
         "**/MiniMedSourceTest.kt", "**/NightscoutApiTest.kt", "**/NoDataAfterChangeTest.kt", "**/NotificationInputsTest.kt",
+        "**/NotificationStyleSettingsTest.kt",
         "**/Omnipod5SourceTest.kt", "**/PhoneLockTest.kt", "**/PostGateTest.kt", "**/PumpWorld.kt",
         "**/RequestNotifierTest.kt", "**/RingJoinedTest.kt", "**/RingProofTest.kt", "**/RootCheckTest.kt",
         "**/SensorCalendarPlanTest.kt", "**/ShadeColorTest.kt", "**/SlowRingTest.kt", "**/SoundGapTest.kt",
