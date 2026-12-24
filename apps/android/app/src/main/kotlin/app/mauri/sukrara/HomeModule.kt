@@ -34,6 +34,7 @@ import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import app.mauri.sukrara.designsystem.message.AppMessages
 import app.mauri.sukrara.feature.home.DamagedStore
 import app.mauri.sukrara.feature.home.DataProblem
 import app.mauri.sukrara.feature.home.HomeAction
@@ -184,6 +185,7 @@ class HomeModule(
     private val showCountdowns: suspend () -> Unit = {},
     /** THE pump hub's state (the panel's active-insulin shape). */
     override val pump: Flow<PumpState> = flowOf(PumpState()),
+    override val messages: AppMessages = AppMessages(),
 ) : HomeDeps {
     override val treatments: TreatmentsRepository get() = data.treatments
 

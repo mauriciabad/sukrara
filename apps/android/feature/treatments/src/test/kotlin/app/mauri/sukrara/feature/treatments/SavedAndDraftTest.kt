@@ -16,7 +16,6 @@ import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.designsystem.form.Moment
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import com.github.takahirom.roborazzi.captureRoboImage
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -27,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.time.ZoneOffset
 
-/** The snackbar after a quick Save with *Undo*, and a kept draft in the form with *Discard* (#100). */
+/** The words of what was saved, and a kept draft in the form with *Discard* (#100). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi", application = TestTreatmentsApp::class)
@@ -44,27 +43,6 @@ class SavedAndDraftTest {
             "12u long insulin · after dinner",
             EntryWords.one(res, NewEntry(TreatmentKind.LongInsulin, 12.0, "after dinner"), emptyList()),
         )
-    }
-
-    @Test fun undoOnTheSnackbarTakesTheSaveBack() {
-        var undone = 0
-        var c by mutableStateOf(Confirmation("Saved: 4.5u rapid insulin · 30g carbs", Saved { undone++ >= 0 }))
-        compose.setContent {
-            SukraraTheme(dark = false, dynamic = false) {
-                SavedSnackbar(c, onUndo = {
-                    runBlocking { c.undo?.undo() }
-                    c = Confirmation("Undone", null)
-                })
-            }
-        }
-        compose.onNodeWithText("Saved: 4.5u rapid insulin · 30g carbs").assertExists()
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/treatment-saved-snackbar-light.png")
-        compose.onNodeWithText("Undo").performClick()
-        assertEquals(1, undone)
-        compose.waitForIdle()
-        compose.onNodeWithText("Undone").assertExists()
-        // undone once: no second Undo
-        compose.onNodeWithText("Undo").assertDoesNotExist()
     }
 
     @Test fun aKeptDraftSaysWhenAndCanBeDiscarded() {

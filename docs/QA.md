@@ -147,6 +147,12 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
       keyboard, *Open Sukrara* back, no ring; cancelling the bouncer resumes with ≥ 5 s; the time
       unfolded keeps the ring on *Cancel*; Spanish at 360 dp wraps *Desbloquear* above Cancel / Save. TalkBack on: ≥ 60 s, Cancel says
       *Closes in N seconds*, one announcement at 10 s. *Remove animations*: the ring steps per second.
+- [ ] The message after *Save* (#373). Widget over the home screen: *Saved: …* with *Undo* and ×; one touch anywhere else
+      closes it and the next one works; a double tap on *Save* still shows it, one entry in the log; *Undo* → *Undone*,
+      that entry gone; turned while it shows → the message again, never the form; the same from the notification over
+      another app and on the lock screen. Home and *Treatments* (add, edit, delete): the page says it, the graph scrolls
+      and the buttons work meanwhile, the + stands above it, a swipe or × takes it away. TalkBack reads it once on both.
+      *Remove animations*: it is there at once.
 - [ ] No other app's notifications in the screenshots.
 
 ## Q5 Status bar

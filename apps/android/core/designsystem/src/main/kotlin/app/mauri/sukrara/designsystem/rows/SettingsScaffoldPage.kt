@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,6 +37,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.designsystem.banner.LocalNoticeContainer
+import app.mauri.sukrara.designsystem.message.MessageHost
 import app.mauri.sukrara.designsystem.motion.LocalPageBack
 import app.mauri.sukrara.designsystem.motion.ScreenHost
 import com.android.settingslib.spa.framework.compose.LocalNavController
@@ -117,7 +117,7 @@ fun SettingsScaffoldPage(
                         Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize(), content = content)
                     }
                 }
-                SnackbarHost(host, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing))
+                MessageHost(host, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing))
             }
         }
     }

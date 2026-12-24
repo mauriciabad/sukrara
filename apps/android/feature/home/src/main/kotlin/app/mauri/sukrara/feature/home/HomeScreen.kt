@@ -41,7 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -125,6 +124,9 @@ import app.mauri.sukrara.designsystem.dialog.NumberDialog
 import app.mauri.sukrara.designsystem.dialog.NumberInput
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
 import app.mauri.sukrara.designsystem.icons.Service
+import app.mauri.sukrara.designsystem.message.AppMessages
+import app.mauri.sukrara.designsystem.message.MessageHost
+import app.mauri.sukrara.designsystem.message.ShowAppMessages
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.motion.Reveal
@@ -189,6 +191,7 @@ fun HomeScreen(
         penRead = penRead,
         report = report,
         pump = pump,
+        messages = viewModel.messages,
         callbacks =
             HomeCallbacks(
                 onAction = onAction,
@@ -280,10 +283,11 @@ fun HomeContent(
     report: HomeReport = HomeReport(),
     /** The pump hub's state: the panel's active-insulin shape (none attached = no pump). */
     pump: PumpState = PumpState(),
+    messages: AppMessages? = null,
 ) {
     val haptics = rememberHaptics()
     val snackbar = remember { SnackbarHostState() }
-    TreatmentSnackbars(state, callbacks, penNotice, snackbar)
+    TreatmentSnackbars(state, callbacks, penNotice, snackbar, messages)
     val undoText = stringResource(R.string.home_undo)
     val follower = state.glucose.spec?.stream == true
     // Mute alerts' lengths: from the home control, its Change time, the quiet sheet and the card's TalkBack action
@@ -377,7 +381,7 @@ fun HomeContent(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { MessageHost(snackbar) },
     ) { padding ->
         // every side but the top: the column starts under the top bar and pads its content instead, so nothing at the
         // top of the page (the card's number) is clipped at the bar's edge
@@ -414,7 +418,8 @@ fun HomeContent(
 
 /**
  * The treatment lists' snackbars on [snackbar] (home and the Treatments page): *Treatment deleted* with *Undo* for as
- * long as it shows, and the pen sheet's results with their *Undo*.
+ * long as it shows, the pen sheet's results with their *Undo*, and what the treatment sheet over the page left to say
+ * ([messages]: *Saved*, *Changed*, *Deleted*).
  */
 @Composable
 internal fun TreatmentSnackbars(
@@ -422,8 +427,10 @@ internal fun TreatmentSnackbars(
     callbacks: HomeCallbacks,
     penNotice: PenNotice?,
     snackbar: SnackbarHostState,
+    messages: AppMessages?,
 ) {
     val haptics = rememberHaptics()
+    messages?.let { ShowAppMessages(it, snackbar) }
     // names what went ("Deleted: 4.5u rapid insulin"): a swipe can take the wrong row, the words say which
     val deletedText =
         state.undo?.let {

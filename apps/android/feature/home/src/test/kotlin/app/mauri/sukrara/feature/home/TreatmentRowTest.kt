@@ -5,6 +5,9 @@ package app.mauri.sukrara.feature.home
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -29,9 +33,12 @@ import app.mauri.sukrara.core.model.SiteSet
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.MySet
+import app.mauri.sukrara.designsystem.message.AppMessage
+import app.mauri.sukrara.designsystem.message.AppMessages
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.home.Samples.NOW
 import app.mauri.sukrara.graph.LocalMySets
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -186,6 +193,36 @@ class TreatmentRowTest {
         compose.onNodeWithText(context.getString(R.string.home_undo)).performClick()
         compose.waitForIdle()
         assertEquals(1, undone)
+    }
+
+    /** #373: the treatment sheet closes at Save, and the page it was over says so without blocking anything. */
+    @Test fun `home and the Treatments page say what the sheet over them saved`() {
+        val messages = AppMessages()
+        var history by mutableStateOf(false)
+        var undone = 0
+        compose.setContent {
+            SukraraTheme(dark = false, dynamic = false) {
+                if (history) {
+                    TreatmentHistoryContent(state(), HomeCallbacks(), onBack = {}, messages = messages)
+                } else {
+                    HomeContent(state(), HomeCallbacks(onAction = { asked += it }), messages = messages)
+                }
+            }
+        }
+        for (page in listOf(false, true)) {
+            history = page
+            messages.post(AppMessage("Saved: 4.5u rapid insulin", undo = { undone++ }))
+            compose.waitForIdle()
+            compose.onNodeWithText("Saved: 4.5u rapid insulin").assertExists()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/treatment-saved-${if (page) "list" else "home"}.png")
+            if (!page) {
+                compose.onNodeWithContentDescription(context.getString(R.string.home_settings)).performClick()
+                assertEquals(HomeAction.OpenSettings, asked.last())
+            }
+            compose.onNodeWithText(context.getString(R.string.home_undo)).performClick()
+            compose.waitForIdle()
+        }
+        assertEquals(2, undone)
     }
 
     @Test fun `the undo snackbar stays 10 s, not 4`() {

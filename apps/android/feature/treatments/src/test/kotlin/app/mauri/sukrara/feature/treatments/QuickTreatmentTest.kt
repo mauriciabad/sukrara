@@ -29,6 +29,7 @@ import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.designsystem.message.AppMessages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,6 +91,9 @@ class TestTreatmentsApp :
     val writer = MutableStateFlow<TreatmentWriter?>(TreatmentWriter(key = null, throughOutbox = false))
     val settings = InMemorySettingsRepository()
 
+    /** What the app's page under the sheet is told to say. */
+    val messages = AppMessages()
+
     /** The phone has no room left: every write of the log fails. */
     var full = false
     private val store =
@@ -117,6 +121,7 @@ class TestTreatmentsApp :
             newestPenRead = { penRead },
             pump = pump,
             pendingRefill = { refill },
+            messages = messages,
         )
     }
 }

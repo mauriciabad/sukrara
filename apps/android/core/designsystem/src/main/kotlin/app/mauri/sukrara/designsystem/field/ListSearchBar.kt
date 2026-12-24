@@ -24,7 +24,6 @@ import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
@@ -41,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.designsystem.haptics.rememberHaptics
+import app.mauri.sukrara.designsystem.message.MessageHost
 import kotlinx.coroutines.launch
 
 /**
@@ -82,7 +82,7 @@ fun ListSearchBar(
                     .navigationBarsPadding(),
                 content = { list(text.text.toString().trim()) { scope.launch { state.animateToCollapsed() } } },
             )
-            snackbar?.let { SnackbarHost(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) }
+            snackbar?.let { MessageHost(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) }
         }
     }
 }

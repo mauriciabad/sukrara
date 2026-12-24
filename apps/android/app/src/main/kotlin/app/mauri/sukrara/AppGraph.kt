@@ -69,6 +69,7 @@ import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.UploadHold
 import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.designsystem.icons.Service
+import app.mauri.sukrara.designsystem.message.AppMessages
 import app.mauri.sukrara.designsystem.version.AppBuildInfo
 import app.mauri.sukrara.feature.home.HomeAction
 import app.mauri.sukrara.feature.home.MiniMedHome
@@ -1932,6 +1933,9 @@ class AppGraph(
         )
     }
 
+    /** What the treatment sheet leaves for the page under it to say. */
+    private val messages = AppMessages()
+
     val home by lazy {
         HomeModule(
             data = data,
@@ -1939,6 +1943,7 @@ class AppGraph(
             scope = scope,
             glucose = monitor.hub.state,
             pump = monitor.pumpHub.state,
+            messages = messages,
             graphConfig = graphConfig,
             storedHistory = monitor.storedHistory,
             olderHistory = monitor.olderHistory,
@@ -2316,6 +2321,7 @@ class AppGraph(
             pumpParams = graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
             // the reservoir prompt's refill, unanswered: the quick actions dialog opens on *Set* at its time
             pendingRefill = { alerts.setCare?.pendingRefill?.first() },
+            messages = messages,
         )
     }
 

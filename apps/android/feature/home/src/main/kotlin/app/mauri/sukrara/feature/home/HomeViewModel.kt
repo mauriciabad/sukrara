@@ -35,6 +35,7 @@ import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import app.mauri.sukrara.designsystem.message.AppMessages
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BannerMemory
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
@@ -159,6 +160,9 @@ interface HomeDeps {
      * it stayed as it was (this phone may no longer change it).
      */
     suspend fun undoTreatment(previous: Treatment): Boolean
+
+    /** What the treatment sheet over home or the Treatments page left to say there (*Saved: …* with *Undo*). */
+    val messages: AppMessages get() = AppMessages()
 
     /** Whether this phone may delete treatment [id] (a follower only the entries it added). */
     suspend fun mayChangeTreatment(id: String): Boolean
@@ -358,6 +362,7 @@ class HomeViewModel(
     /** Where the glucose report is counted: off the main thread (tests run it on theirs). */
     private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+    val messages: AppMessages = deps.messages
     private val undo = MutableStateFlow<Treatment?>(null)
     private val undoInClinic = MutableStateFlow(false)
     private val uploadMarks: StateFlow<UploadMarks?> = deps.uploadMarks.stateIn(viewModelScope, SharingStarted.Eagerly, null)

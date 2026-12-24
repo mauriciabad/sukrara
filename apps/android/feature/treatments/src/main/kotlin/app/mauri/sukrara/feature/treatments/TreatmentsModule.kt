@@ -27,6 +27,8 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import app.mauri.sukrara.designsystem.message.AppMessage
+import app.mauri.sukrara.designsystem.message.AppMessages
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.stats.Bands
 import kotlinx.coroutines.CancellationException
@@ -79,6 +81,8 @@ class TreatmentsModule(
     pumpParams: Flow<PumpParams> = GraphSettings.config(settings).map { it.pumpParams() }.distinctUntilChanged(),
     /** The new reservoir *Did you change the set too?* asks about and nobody answered (epoch s), or null. */
     private val pendingRefill: suspend () -> Long? = { null },
+    /** Where the sheet inside the app leaves what it did, for the page under it to say ([sayInApp]). */
+    private val messages: AppMessages = AppMessages(),
 ) {
     val log = TreatmentLog(repository, sync, clock, pumpBolus = { id -> pump.value.boluses.any { it.treatment == id } })
 
@@ -178,6 +182,34 @@ class TreatmentsModule(
      * phone refused it, or this phone may no longer change it ([back] false: the wearer took it away meanwhile, #324).
      */
     private fun undo(back: suspend () -> Boolean) = Saved { written("treatment undo", back) == true }
+
+    /** Takes [saves] back, all of them even if the window that asked closes meanwhile; false = one is still there. */
+    suspend fun undoAll(saves: List<Saved>): Boolean = scope.async { saves.map { it.undo() }.all { it } }.await()
+
+    /**
+     * [c] said by the app's page under the closing sheet (home, Treatments), like that page's own deletes. Its *Undo*
+     * runs here, not on the page: it ends, and says so ([undone], [notUndone] with *Undo* again), wherever the person goes.
+     */
+    fun sayInApp(
+        c: Confirmation,
+        undone: String,
+        notUndone: String,
+    ) {
+        val undo =
+            c.undo?.let { saved ->
+                {
+                    scope.launch {
+                        if (saved.undo()) {
+                            messages.post(AppMessage(undone))
+                        } else {
+                            sayInApp(Confirmation(notUndone, saved, done = false), undone, notUndone)
+                        }
+                    }
+                    Unit
+                }
+            }
+        messages.post(AppMessage(c.text, c.done, undo))
+    }
 
     /** Deletes what one save [added]; false = one of them is still there. */
     private suspend fun takeBack(added: List<Treatment>): Boolean = added.map { log.delete(it.id) != null }.all { it }

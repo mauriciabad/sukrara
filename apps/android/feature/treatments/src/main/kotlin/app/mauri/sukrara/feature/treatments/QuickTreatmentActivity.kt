@@ -13,7 +13,6 @@ import android.nfc.Tag
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
@@ -21,28 +20,24 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,6 +68,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import app.mauri.sukrara.core.data.nfc.ReaderMode
 import app.mauri.sukrara.core.model.AmountText
@@ -105,8 +101,11 @@ import java.time.Instant
  * *Unlock* pauses the countdown for the unlock prompt (success: an ordinary dialog, every input kept). What the
  * countdown closes on is kept as a draft ([TreatmentDraft]) and offered on the next unlock and the next time this opens.
  *
- * After Save the dialog goes and a snackbar at the bottom says what was saved, with *Undo* ([SavedSnackbar]); the
- * window then covers only the snackbar and lets touches elsewhere through, so the app behind stays usable.
+ * After Save the dialog goes and a message says what was saved, with *Undo*. Opened from inside the app, this window
+ * closes at once and the page under it says it ([TreatmentsModule.sayInApp]). Over another app or the lock screen this
+ * window shows it ([SavedMessage]) and the first touch anywhere else closes it (#373): Android never hands that touch to
+ * the app behind (ActivityRecordInputSink: an activity takes every touch in its task, however small its window), so it
+ * must not cost the person more than one.
  *
  * With [NavTargets.EXTRA_TREATMENT_ID] (a row of home's list) it edits that stored entry instead: its kind's amount,
  * its time and its note, Save changes it (a newer version, synced) and *Undo* brings the old one back.
@@ -121,6 +120,11 @@ import java.time.Instant
  * something. A set change logged under 6 h ago shows on *Set* to correct or delete, never as a second one.
  */
 class QuickTreatmentActivity : ComponentActivity() {
+    /** What a turned phone must not lose: the message after Save, with its *Undo*. */
+    internal class Kept : ViewModel() {
+        var message: Confirmation? = null
+    }
+
     private val module by lazy { treatmentsModule }
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private var countdown by mutableStateOf<LockCountdown?>(null)
@@ -178,8 +182,11 @@ class QuickTreatmentActivity : ComponentActivity() {
     private var leaving by mutableStateOf(false)
     private var confirmation by mutableStateOf<Confirmation?>(null)
 
-    /** What the snackbar will say once the dialog has left. */
-    private var pending: Confirmation? = null
+    /** *Undo* was tapped and isn't stored yet: the message stays until it can say how that went. */
+    private var undoing by mutableStateOf(false)
+
+    /** What the message says once the dialog has left. */
+    private val kept by viewModels<Kept>()
 
     private val screen =
         object : BroadcastReceiver() {
@@ -247,7 +254,22 @@ class QuickTreatmentActivity : ComponentActivity() {
         penLine = PenFills.restore(savedInstanceState)
         draftAt = savedInstanceState?.getLong(KEY_DRAFT, -1L)?.takeIf { it >= 0 }?.let(Instant::ofEpochMilli)
         savedInstanceState?.let(::restoreSet)
+        // turned while the message is up: the message again, never the form with the dose just saved still in it
+        kept.message?.let {
+            leaving = true
+            confirm(it)
+        }
+        if (!leaving && savedInstanceState?.getBoolean(KEY_LEFT_SAVED) == true) {
+            // Android ended the app meanwhile: it is stored, and nothing is left to ask
+            finish()
+            return
+        }
         setContent {
+            val c = confirmation
+            if (c != null) {
+                SukraraTheme { ConfirmationLayer(c) }
+                return@setContent
+            }
             val edited = editing
             // editing: nothing until the entry is read (a moment), then its own form
             if (editId != null && edited == null) return@setContent
@@ -260,15 +282,10 @@ class QuickTreatmentActivity : ComponentActivity() {
             // the pump became known with the dialog open (the app just started)
             LaunchedEffect(set != null) { if (set != null && editId == null) readSet() }
             SukraraTheme {
-                val c = confirmation
-                if (c != null) {
-                    ConfirmationLayer(c)
-                } else {
-                    FormLayer()
-                }
+                FormLayer()
             }
         }
-        editId?.let { id ->
+        editId?.takeIf { !leaving }?.let { id ->
             lifecycleScope.launch {
                 val t = module.editable(id)
                 if (t == null) {
@@ -304,7 +321,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         LaunchedEffect(leaving) {
             if (!leaving) return@LaunchedEffect
             delay(if (reduced) 0L else LEAVE_MS.toLong())
-            pending?.let(::confirm)
+            kept.message?.let(::confirm)
         }
         val set by module.sets.now.collectAsState()
         LaunchedEffect(set?.choice?.types, setsBefore) { set?.choice?.types?.let(::setAdded) }
@@ -486,12 +503,14 @@ class QuickTreatmentActivity : ComponentActivity() {
     }
 
     /**
-     * The snackbar after Save. It goes by itself after [SNACK_MS] (raised to Android's *Time to take action*, longer
-     * with TalkBack), [UNDONE_MS] after an Undo; back closes it at once.
+     * The message after Save, over another app or the lock screen. It goes by itself after [SNACK_MS] (raised to
+     * Android's *Time to take action*, longer with TalkBack), [UNDONE_MS] after an Undo; back, its close button, a
+     * swipe or a touch anywhere else closes it at once.
      */
     @Composable
     private fun ConfirmationLayer(c: Confirmation) {
-        LaunchedEffect(c) {
+        LaunchedEffect(c, undoing) {
+            if (undoing) return@LaunchedEffect
             val ms =
                 if (c.undo == null) {
                     UNDONE_MS
@@ -504,16 +523,9 @@ class QuickTreatmentActivity : ComponentActivity() {
             val flags = AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS
             // raised for TalkBack and *Time to take action*, never shorter than its own time
             delay(maxOf(ms, a11y.getRecommendedTimeoutMillis(ms, flags)).toLong())
-            finish()
+            putAway()
         }
-        val reduced = LocalReducedMotion.current
-        val shown = remember { MutableTransitionState(reduced) }.apply { targetState = true }
-        Box(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
-            AnimatedVisibility(
-                shown,
-                enter = slideInVertically(tween(if (reduced) 0 else SNACK_IN_MS)) { it } + fadeIn(tween(if (reduced) 0 else LEAVE_MS)),
-            ) { SavedSnackbar(c, onUndo = ::undo, modifier = Modifier.widthIn(max = 560.dp)) }
-        }
+        SavedMessage(c, onUndo = ::undo, onClose = { if (!undoing) putAway() })
     }
 
     override fun onResume() {
@@ -543,6 +555,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         reservoir?.let { outState.putLong(KEY_RESERVOIR, it.toEpochMilli()) }
         change?.let { outState.putString(KEY_CHANGE, it.id) }
         setsBefore?.let { outState.putStringArrayList(KEY_SETS_BEFORE, ArrayList(it)) }
+        outState.putBoolean(KEY_LEFT_SAVED, leaving)
     }
 
     override fun onStop() {
@@ -740,7 +753,7 @@ class QuickTreatmentActivity : ComponentActivity() {
         }
         val all = stored.toList()
         // each on its own: one that can't be taken back leaves the others taken back
-        val undo = Saved { all.asReversed().map { it.undo?.undo() != false }.all { it } }
+        val undo = Saved { module.undoAll(all.asReversed().mapNotNull { it.undo }) }
         leave(Confirmation(all.joinToString("\n") { it.text }, undo, long = all.any { it.long }))
     }
 
@@ -787,20 +800,25 @@ class QuickTreatmentActivity : ComponentActivity() {
     private fun leave(c: Confirmation) {
         endLock()
         stopPenReader()
-        pending = c
+        kept.message = c
         WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
         leaving = true
     }
 
-    /**
-     * The snackbar shows: the window shrinks to it at the bottom and lets every touch outside it through
-     * (`FLAG_NOT_TOUCH_MODAL`), so whatever is behind can be used at once.
-     */
+    /** The dialog has left: the app's page under it says [c], else this window does. */
     private fun confirm(c: Confirmation) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
-        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
-        window.setGravity(Gravity.BOTTOM)
-        confirmation = c
+        if (QuickTreatmentIntents.fromApp(intent) && !keyguard.isKeyguardLocked) {
+            module.sayInApp(c, getString(R.string.treatment_undone), getString(R.string.treatment_not_undone))
+            putAway()
+        } else {
+            confirmation = c
+        }
+    }
+
+    /** This window goes, and from now on takes no touch: the next one reaches what is behind while it closes. */
+    private fun putAway() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        finish()
     }
 
     /**
@@ -808,16 +826,20 @@ class QuickTreatmentActivity : ComponentActivity() {
      * phone couldn't take back is still there, and so is *Undo*.
      */
     private fun undo() {
-        val c = confirmation ?: return
-        val back = c.undo ?: return
+        val back = confirmation?.undo ?: return
+        if (undoing) return
+        undoing = true
         lifecycleScope.launch {
+            val done = back.undo()
+            undoing = false
             confirmation =
-                if (back.undo()) {
+                if (done) {
                     Confirmation(getString(R.string.treatment_undone), null)
                 } else {
                     window.decorView.performHapticFeedback(HapticFeedbackConstants.REJECT)
-                    Confirmation(getString(R.string.treatment_not_undone), back, long = true)
+                    Confirmation(getString(R.string.treatment_not_undone), back, long = true, done = false)
                 }
+            kept.message = confirmation
         }
     }
 
@@ -1071,7 +1093,6 @@ class QuickTreatmentActivity : ComponentActivity() {
 
         /** The dialog's way out after Save, before the snackbar slides in. */
         const val LEAVE_MS = 180
-        const val SNACK_IN_MS = 250
 
         /** How long the snackbar offers Undo (a short snackbar's 4 s), and how long *Undone* stays. */
         const val SNACK_MS = 4_000

@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -46,6 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.designsystem.message.AppMessages
+import app.mauri.sukrara.designsystem.message.MessageHost
 import app.mauri.sukrara.designsystem.motion.LocalPageBack
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
@@ -95,6 +96,7 @@ fun TreatmentHistoryScreen(
         onBack = onBack,
         pen = pen,
         penNotice = penNotice,
+        messages = viewModel.messages,
         modifier = modifier,
     )
 }
@@ -108,10 +110,11 @@ fun TreatmentHistoryContent(
     modifier: Modifier = Modifier,
     pen: PenSheet? = null,
     penNotice: PenNotice? = null,
+    messages: AppMessages? = null,
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val snackbar = remember { SnackbarHostState() }
-    TreatmentSnackbars(state, callbacks, penNotice, snackbar)
+    TreatmentSnackbars(state, callbacks, penNotice, snackbar, messages)
     val bar = TopAppBarDefaults.pinnedScrollBehavior()
     val days = remember(state, zone) { TreatmentDays.of(state.listRows(), zone) }
     var pumpSheet by remember { mutableStateOf<ListRow?>(null) }
@@ -142,7 +145,7 @@ fun TreatmentHistoryContent(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { MessageHost(snackbar) },
     ) { padding ->
         if (days.isEmpty()) {
             Empty(Modifier.padding(padding))
