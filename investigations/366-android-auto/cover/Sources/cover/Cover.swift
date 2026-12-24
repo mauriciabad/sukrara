@@ -10,7 +10,7 @@ import SukraraCore
 
 /// One way to draw the glucose on a cover: 100 × 100 units, y down.
 struct Look {
-    enum Style: String { case full, big, band, corner, card }
+    enum Style: String { case full, big, bigTop, band, corner, card }
     enum Chart: String { case none, mini, graph }
     var style = Style.full
     var chart = Chart.mini
@@ -25,6 +25,8 @@ struct Look {
 struct Measured: Codable {
     var file: String
     var number = 0.0, arrow = 0.0, metric = 0.0, label = 0.0
+    /// How much a number too wide was squeezed (1 = not).
+    var squeeze = 1.0
     var text = ""
 }
 
@@ -46,8 +48,9 @@ enum Cover {
     /// The graph cuts the gap around its newest dot instead of painting it.
     static let cut: GraphPalette = { var p = pal; p.knockout = true; return p }()
 
-    /// How much black makes the cover's bright parts as dark as the card's dark background.
-    static func dim(_ bright: CGFloat, to goal: CGFloat = 0.13) -> CGFloat { min(0.9, max(0.5, 1 - goal / max(bright, 0.01))) }
+    /// How much black makes the cover's bright parts darker than the card's dark background: there every range's colour,
+    /// the dark red of very low too, keeps a contrast of 3:1 on any cover.
+    static func dim(_ bright: CGFloat, to goal: CGFloat = 0.12) -> CGFloat { min(0.9, max(0.5, 1 - goal / max(bright, 0.01))) }
 
     static func draw(_ g: CGContext, _ art: Art, _ look: Look, _ scene: Scene, words: CardWords = .en) -> Measured {
         var out = Measured(file: "")
@@ -91,6 +94,11 @@ enum Cover {
             out.arrow = Double((l.first("value.trend")?.box?.height ?? 0) * 0.924)
             out.text = l.first("value.number")?.info ?? l.elements.first?.name ?? ""
         }
+        /// The height of `item`'s digits in a slot `side` wide, the smallest of those shown (measured on the drawings).
+        func digits(_ item: SlotItem, _ side: CGFloat) {
+            let share: CGFloat = if case .pump = item { 0.32 } else { 0.27 }
+            out.metric = out.metric == 0 ? Double(side * share) : min(out.metric, Double(side * share))
+        }
         func metrics(_ box: CGRect, _ n: Int, column: Bool = false) {
             guard n > 0 else { return }
             if column {
@@ -103,11 +111,14 @@ enum Cover {
                     let c = CGPoint(x: box.maxX - side / 2, y: box.midY - total / 2 + side / 2 + CGFloat(i) * (side + 3))
                     _ = Slots.draw(
                         g, item, center: c, radius: side / 2, now: data.now, pal, d: d, unit: scene.unit, words: words)
+                    digits(item, side)
                 }
-                out.metric = Double(side * 0.39 * 0.72)
             } else {
                 let l = part(.slots, box, style(nil, metrics: n))
-                out.metric = Double((l.first("slot")?.box?.height ?? 0) * 0.39 * 0.72)
+                let all = GlucoseCard.arranged(
+                    style(nil, metrics: n), now: data.now, last: nil, n: n, pill: false, pal, Scene.metrics
+                ).items
+                for (item, el) in zip(all, l.all("slot")) { digits(item, el.box?.height ?? 0) }
             }
         }
         func chart(_ box: CGRect, _ kind: Look.Chart, labels: Bool, hours: Double, text: CGFloat? = nil) {
@@ -129,7 +140,10 @@ enum Cover {
                 var st = style(gs, metrics: 0)
                 st.sensorTime = false
                 st.pump = nil
-                _ = part(.graph, box, st, cut, d: text / 10)
+                // once the value is struck or gone the graph dims too (its own dot stays in its range's colour)
+                g.oneLayer(alpha: fr.strike || !fr.showValue ? Freshness.AgeMark.dimAlpha : 1) {
+                    _ = part(.graph, box, st, cut, d: text / 10)
+                }
                 if labels { out.label = Double(text * 0.72) }
             case .mini:
                 guard let last = data.latest, fr.showGraph else { return }
@@ -145,13 +159,15 @@ enum Cover {
         // the whole cover as dark as the card's background: dimmed by its bright parts, then what still shines (a moon on
         // a night sky) held down to that too
         func veil(_ a: CGFloat) {
-            let all = CGRect(x: 0, y: 0, width: 100, height: 100)
             g.setFillColor(CGColor(gray: 0, alpha: a))
-            g.fill(all)
+            g.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+            hold(from: 0)
+        }
+        func hold(from y: CGFloat) {
             g.saveGState()
             g.setBlendMode(.darken)
-            g.setFillColor(CGColor(srgbRed: 0.17, green: 0.17, blue: 0.17, alpha: 1))
-            g.fill(all)
+            g.setFillColor(CGColor(srgbRed: 0.12, green: 0.12, blue: 0.12, alpha: 1))
+            g.fill(CGRect(x: 0, y: y, width: 100, height: 100 - y))
             g.restoreGState()
         }
 
@@ -178,37 +194,63 @@ enum Cover {
             gs.axisLabels = look.labels
             gs.unit = scene.unit
             _ = part(.all, CGRect(x: 6, y: 6, width: 88, height: 88), style(gs, metrics: look.metrics))
-        case .big:
-            // the number alone on its row, as wide as the cover; the arrow and the metrics under it, the mini graph last.
-            // Once old it is the card's own smaller one, struck, with its time: never the biggest thing on the cover
+        case .big, .bigTop:
+            // The number alone on its row, as wide as the cover and 41 % of its height: what a 23 mm cover in the
+            // instrument cluster needs. The top right corner stays free: a badge covers 75 to 96 % across
+            // and 4 to 24 % down (measured on a photo of the Ora 5's cluster with CarPlay).
+            // `big`: the arrow, the mini graph and the main metric in one row under it.
+            // `bigTop`: the arrow and the main metric over it, the mini graph and the second metric under it.
             veil(dim(art.bright()))
-            let top = CGRect(x: 6, y: 5, width: 88, height: 34), row = CGRect(x: 6, y: 42, width: 88, height: 26)
+            let under = look.style == .big
+            let numberBox = CGRect(x: 4, y: under ? 25 : 27.5, width: 92, height: 41)
             let current = (fr == .fresh || fr == .late) && data.latest != nil
+            // once old: the card's own smaller number, struck, with its time; never the biggest thing on the cover
             if current, let last = data.latest {
-                bigNumber(g, scene, last, &out, box: top)
-                let color = pal.at(GraphConfig().bands, last.v)
-                var x = row.minX
-                if let rate = last.rate, let band = last.trendBand {
-                    let box: CGFloat = 29
-                    g.saveGState()
-                    g.translateBy(x: x + box / 2, y: row.midY)
-                    GlucoseCard.drawTrend(g, rate: rate, band: band, style: .turning, box: box, color: color)
-                    g.restoreGState()
-                    out.arrow = Double(box) * 0.924
-                    x += box + 2
-                }
-                // a late reading's time takes the second metric's place
-                if fr == .late {
-                    let f = Ink.font(7, .semibold)
-                    Ink.draw(g, Freshness.timeText(last.t, now: data.now), x: x, y: row.midY + 2.5, f, valuePal.inkSoft)
+                bigNumber(g, scene, last, &out, box: numberBox)
+            } else {
+                value(under ? CGRect(x: 6, y: 26, width: 88, height: 36) : CGRect(x: 6, y: 32, width: 88, height: 34))
+            }
+            let side: CGFloat = under ? 26 : 22
+            let rowY: CGFloat = under ? 70.5 : 2.5
+            if current, let last = data.latest, let rate = last.rate, let band = last.trendBand {
+                g.saveGState()
+                g.translateBy(x: 5 + side / 2, y: rowY + side / 2)
+                GlucoseCard.drawTrend(
+                    g, rate: rate, band: band, style: .turning, box: side * 1.05, color: pal.at(GraphConfig().bands, last.v))
+                g.restoreGState()
+                out.arrow = Double(side * 1.05 * 0.924)
+            }
+            func slot(_ i: Int, _ box: CGRect) {
+                let items = GlucoseCard.arranged(
+                    style(nil, metrics: look.metrics), now: data.now, last: nil, n: look.metrics, pill: false, pal,
+                    Scene.metrics
+                ).items
+                guard i < items.count else { return }
+                _ = Slots.draw(
+                    g, items[i], center: CGPoint(x: box.midX, y: box.midY), radius: box.width / 2, now: data.now, pal, d: d,
+                    unit: scene.unit, words: words)
+                digits(items[i], box.width)
+            }
+            let late = fr == .late ? data.latest.map { Freshness.timeText($0.t, now: data.now) } : nil
+            if under {
+                if let late { Ink.draw(g, late, x: 6, y: 16, Ink.font(12, .semibold), valuePal.inkSoft) }
+                slot(0, CGRect(x: 95 - side, y: rowY, width: side, height: side))
+                if look.metrics > 1 {
+                    slot(1, CGRect(x: 95 - 2 * side - 3, y: rowY, width: side, height: side))
+                } else {
+                    let left: CGFloat = current ? 5 + side + 4 : 6
+                    let right: CGFloat = look.metrics == 0 ? 95 : 95 - side - 4
+                    chart(CGRect(x: left, y: 71, width: right - left, height: 25), look.chart, labels: false, hours: look.hours)
                 }
             } else {
-                value(CGRect(x: 7, y: 6, width: 87, height: 30))
+                slot(0, CGRect(x: current ? 8 + side : 5, y: rowY, width: side, height: side))
+                let second = look.metrics > 1 && late == nil
+                if second { slot(1, CGRect(x: 95 - side, y: 74, width: side, height: side)) }
+                if let late { Ink.draw(g, late, x: 95, y: 88, Ink.font(8.5, .semibold), valuePal.inkSoft, align: 1) }
+                chart(
+                    CGRect(x: 5, y: 74, width: second || late != nil ? 90 - side - 16 * (late == nil ? 0 : 1) - 4 : 90, height: 23),
+                    look.chart, labels: false, hours: look.hours)
             }
-            let n = fr == .late ? min(look.metrics, 1) : look.metrics
-            let mw: CGFloat = n == 2 ? 57 : 27
-            metrics(CGRect(x: 94 - mw, y: row.minY, width: mw, height: row.height), n)
-            chart(CGRect(x: 6, y: 71, width: 88, height: 24), look.chart, labels: false, hours: look.hours)
         case .band:
             // the lower half, dark where the glucose is; the cover's upper half stays as it is
             let hasChart = look.chart != .none
@@ -220,9 +262,10 @@ enum Cover {
                 locations: [0, 0.22, 1])!
             g.drawLinearGradient(
                 grad, start: CGPoint(x: 0, y: top - 8), end: CGPoint(x: 0, y: 100), options: [])
+            hold(from: top - 8 + 0.22 * (108 - top))
             let vh: CGFloat = hasChart ? 24 : 26
             let n = look.metrics
-            let mw: CGFloat = n == 0 ? 0 : n == 1 ? 23.5 : 49
+            let mw: CGFloat = n == 0 ? 0 : n == 1 ? 23.5 : 50
             let vTop: CGFloat = hasChart ? top + 3 : 69
             value(CGRect(x: 6, y: vTop, width: 88 - mw - (n > 0 ? 3 : 0), height: vh))
             metrics(CGRect(x: 94 - mw, y: vTop, width: mw, height: vh), n)
@@ -236,7 +279,7 @@ enum Cover {
             let mw: CGFloat = n == 0 ? 0 : CGFloat(n) * 23.5 + 4
             let w = min(92, max(vw, hasChart ? 58 : 0) + mw + 10), h: CGFloat = hasChart ? 54 : 32
             let box = CGRect(x: 4, y: 96 - h, width: w, height: h)
-            g.setFillColor(CGColor(srgbRed: 0.06, green: 0.06, blue: 0.07, alpha: 0.86))
+            g.setFillColor(CGColor(srgbRed: 0.06, green: 0.06, blue: 0.07, alpha: 0.93))
             g.addPath(CGPath(roundedRect: box, cornerWidth: 9, cornerHeight: 9, transform: nil))
             g.fillPath()
             let inner = box.insetBy(dx: 5, dy: 4)
@@ -249,21 +292,24 @@ enum Cover {
         return out
     }
 
-    /// The number alone, in the text and colour the renderer decides (`GlucoseCard.face`), as large as `box` lets it.
+    /// The number alone, in the text and colour the renderer decides (`GlucoseCard.face`), as tall as `box`. What is too
+    /// wide ("12.4", "288") is squeezed: it stands in for a narrower cut of the same font, which the app would need.
     private static func bigNumber(
         _ g: CGContext, _ scene: Scene, _ r: GraphReading, _ out: inout Measured, box: CGRect
     ) {
         let face = GlucoseCard.face(r, now: Scene.now, sensor: nil, format: { scene.unit.cardText($0) })
         guard let s = face.text else { return }
         let cap = CTFontGetCapHeight(Ink.font(100, .bold, rounded: true)) / 100
-        var size = box.height / cap
-        let w = Ink.width(s, Ink.font(size, .bold, rounded: true))
-        if w > box.width { size *= box.width / w }
-        let h = size * cap
-        Ink.draw(
-            g, s, x: box.minX - size * 0.03, y: box.midY + h / 2, Ink.font(size, .bold, rounded: true),
-            pal.at(GraphConfig().bands, r.v))
-        out.number = Double(h)
+        let font = Ink.font(box.height / cap, .bold, rounded: true)
+        let ink = Ink.bounds(s, font)
+        let squeeze = min(1, box.width / ink.width)
+        g.saveGState()
+        g.translateBy(x: box.minX, y: box.maxY)
+        g.scaleBy(x: squeeze, y: 1)
+        Ink.draw(g, s, x: -ink.minX, y: 0, font, pal.at(GraphConfig().bands, r.v))
+        g.restoreGState()
+        out.number = Double(box.height)
+        out.squeeze = Double(squeeze)
         out.text = s
     }
 }

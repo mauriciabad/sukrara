@@ -101,7 +101,7 @@ enum CoverSpark {
         }
         // the axis ends at now and never moves, so its labels say how long ago
         let base = area.maxY - text * 0.08
-        for (m, s, align) in [(180.0, "3h", CGFloat(0)), (60, "1h", 0.5), (10, "10m", 0.5)] {
+        for (m, s, align) in [(180.0, "3h", CGFloat(0)), (60, "1h", 0.15), (10, "10m", 0.15)] {
             let x = px(m)
             if m > 0 && m < 180 {
                 g.setStrokeColor(soft.copy(alpha: 0.35)!)

@@ -30,25 +30,28 @@ for art in Art.allCases {
 let arts = Art.allCases
 // the options
 let options: [Look] = [
-    Look(style: .big, chart: .mini, metrics: 2), Look(style: .big, chart: .mini, metrics: 1),
+    Look(style: .big, chart: .mini, metrics: 1), Look(style: .bigTop, chart: .mini, metrics: 2),
     Look(style: .full, chart: .mini, metrics: 2), Look(style: .full, chart: .mini, metrics: 1),
     Look(style: .full, chart: .mini, metrics: 2, labels: true),
     Look(style: .full, chart: .graph, metrics: 2, labels: true, hours: 12),
     Look(style: .band, chart: .mini, metrics: 1), Look(style: .corner, chart: .none, metrics: 0),
 ]
-for look in options { for art in arts { shot(art, look) } }
+for look in options {
+    for art in arts { shot(art, look) }
+}
 // what else was tried (the sheets' last row)
 for look in [
     Look(style: .card, chart: .graph, metrics: 2, labels: true, hours: 12),
     Look(style: .full, chart: .graph, metrics: 1), Look(style: .full, chart: .graph, metrics: 2, labels: true, hours: 3),
     Look(style: .band, chart: .mini, metrics: 2), Look(style: .band, chart: .mini, metrics: 1, labels: true),
     Look(style: .band, chart: .graph, metrics: 1), Look(style: .corner, chart: .mini, metrics: 1),
-    Look(style: .corner, chart: .graph, metrics: 0), Look(style: .corner, chart: .none, metrics: 1),
+    Look(style: .corner, chart: .graph, metrics: 0), Look(style: .big, chart: .mini, metrics: 2),
 ] { shot(.busy, look) }
 // the settings page's pictures
-for look in [Look(style: .big, chart: .mini, metrics: 0), Look(style: .full, chart: .mini, metrics: 0)] {
-    shot(.face, look)
-}
+for look in [
+    Look(style: .big, chart: .mini, metrics: 0),
+    Look(style: .full, chart: .graph, metrics: 1, labels: true, hours: 12),
+] { shot(.face, look) }
 // every state
 for s in Scene.states {
     shot(.dark, options[0], s)
