@@ -9,6 +9,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -517,7 +519,10 @@ private fun AlertsDialogs(
     }
 }
 
-/** One question before something is done: turning off what protects the person (all alerts), or leaving for Android's page. */
+/**
+ * One question before something is done: turning off what protects the person (all alerts), or leaving for Android's page. A text
+ * too long for the screen (large letters, a small phone) scrolls, as Material's own dialog would cut its end off.
+ */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -530,7 +535,7 @@ fun ConfirmDialog(
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(title) },
-        text = { Text(text) },
+        text = { Text(text, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = {
                 onConfirm()

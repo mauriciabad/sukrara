@@ -1881,13 +1881,13 @@
     <!-- the switch is on, the access below isn't given (yet, or any more) -->
     <string name="st_car_on_waits">Activado. Se mostrará cuando permitas el acceso a las notificaciones</string>
     <string name="st_car_access">Acceso a las notificaciones</string>
-    <string name="st_car_access_what">Para ver qué suena y pasarle los botones. No se lee ninguna notificación</string>
+    <string name="st_car_access_what">Para mostrar la canción y usar sus botones. Para la música, Sukrara no lee ninguna notificación</string>
     <string name="st_car_access_on">Permitido</string>
     <string name="st_car_access_off">Desactivado</string>
-    <string name="st_car_access_refused">Desactivado: Android lo deniega la primera vez a las apps instaladas desde un archivo. Toca Cerrar allí y vuelve</string>
-    <string name="st_car_access_blocked">Android lo bloquea en apps instaladas desde un archivo: antes, en Información de la aplicación, ⋮ › Permitir ajustes restringidos</string>
+    <string name="st_car_access_refused">Desactivado. Toca para permitirlo: Android lo deniega la primera vez, porque Sukrara se instaló desde un archivo. Toca Cerrar y vuelve</string>
+    <string name="st_car_access_blocked">Bloqueado. Toca para abrir Información de la aplicación, luego ⋮ › Permitir ajustes restringidos, y vuelve</string>
     <!-- the question before Android's page; the second one only for an app installed from a file -->
-    <string name="st_car_ask">Android solo deja que Sukrara vea qué suena con este acceso. Lo usa para el título, la portada y los botones, con el coche conectado. Sukrara no guarda lo que suena ni lo envía por internet.</string>
+    <string name="st_car_ask">Android solo deja que Sukrara vea qué suena con este acceso, y te avisará de que Sukrara puede leer todas tus notificaciones y contestar llamadas. Para la música no hace ninguna de las dos cosas: solo ve la canción, su portada y sus botones, con el coche conectado. Nada de eso se guarda ni se envía por internet.</string>
     <!-- %1$s = the access's own name in Android's list -->
     <string name="st_car_ask_name">Android lo llama «%1$s».</string>
     <string name="st_car_ask_refused">Sukrara se instaló desde un archivo, así que Android lo deniega la primera vez: toca Cerrar allí y vuelve.</string>
@@ -1897,9 +1897,10 @@
     <string name="st_car_now">Ahora en el coche</string>
     <string name="st_car_now_none">Android Auto no está conectado</string>
     <string name="st_car_now_music">En la portada de %1$s</string>
-    <string name="st_car_now_nothing">Conectado, sin tu glucosa</string>
-    <string name="st_car_preview_cut">Muchos coches la recortan y oscurecen así</string>
-    <string name="st_car_preview_whole">Algunos coches la muestran entera</string>
+    <string name="st_car_now_play">Conectado. Pon música para ver tu glucosa</string>
+    <string name="st_car_now_nothing">Conectado</string>
+    <string name="st_car_preview_cut">Así se ve en el diseño antiguo de Android Auto</string>
+    <string name="st_car_preview_whole">Así se ve en el diseño nuevo de Android Auto</string>
     <string name="st_car_look">Aspecto</string>
     <string name="st_car_look_mini">Minigráfica</string>
     <string name="st_car_look_number">Número grande</string>
@@ -1914,9 +1915,13 @@
     <string name="st_car_look_corner_spoken">Solo tu glucosa y su flecha, casi toda la portada se queda como está</string>
     <string name="st_car_size">Tamaño en la portada</string>
     <string name="st_car_size_any">Vale para cualquier coche</string>
-    <string name="st_car_size_any_what">En el centro, donde ningún coche la corta ni escribe encima</string>
+    <string name="st_car_size_any_what">Más pequeña, para no perder nada si la portada se recorta</string>
     <string name="st_car_size_whole">Portada entera</string>
-    <string name="st_car_size_whole_what">Más grande, si tu coche muestra la portada cuadrada y entera</string>
+    <string name="st_car_size_whole_what">Más grande, solo si tu coche muestra las portadas enteras y con su color</string>
+    <!-- what Whole cover does on the older design, in the person's unit: "163" and "63", "16,3" and "6,3"; the end stays on one line -->
+    <string name="st_car_size_whole_cut">Si se cortan los lados, %1$s\u00A0se\u00A0lee\u00A0%2$s</string>
+    <!-- the question before Whole cover -->
+    <string name="st_car_size_whole_ask">El diseño antiguo de Android Auto corta los lados de la portada, y %1$s se leería %2$s. Usa Portada entera solo si tu coche muestra las portadas enteras y con su color, no grises detrás del título.</string>
     <string name="st_car_needs_whole">Necesita Portada entera</string>
     <!-- a look that waits for the size: "Lower half needs Whole cover. Until then your car shows Mini graph." -->
     <string name="st_car_waits">%1$s necesita Portada entera. Mientras tanto, tu coche muestra %2$s.</string>
@@ -1930,12 +1935,9 @@
     <string name="st_car_metrics_see">Cuántas en la portada de tu música</string>
     <string name="st_car_no_music">Sin música</string>
     <string name="st_car_own">Tarjeta de Sukrara</string>
-    <string name="st_car_own_what">La misma imagen en una tarjeta propia cuando no hay ninguna app de música abierta</string>
-    <string name="st_car_own_cost">Tras una alerta en el coche, el botón de reproducir de tus auriculares puede no hacer nada hasta que abras tu app de música</string>
+    <string name="st_car_own_what">Tu glucosa también sin apps de música abiertas</string>
+    <string name="st_car_own_cost">Tras una alerta, tus auriculares quizá no pongan música hasta que abras su app</string>
     <!-- it is on, but not shown yet: said in the place of the line above -->
-    <string name="st_car_own_waits">En espera: pon música una vez y se mostrará. Hasta entonces, Sukrara no sabe qué app inicia el botón de reproducir de tus auriculares</string>
-    <string name="st_car_wheel">Detrás del volante</string>
-    <string name="st_car_wheel_what">Tu glucosa también en la pantalla junto a la velocidad, si tu coche muestra ahí la portada</string>
-    <string name="st_car_wheel_needs">Necesita una prueba con el coche aparcado, aún no está lista</string>
+    <string name="st_car_own_waits">En espera: pon música una vez y se mostrará</string>
     <string name="st_car_footer">Para explorar o buscar, abre tu app de música desde la lista de apps del coche.</string>
 </resources>

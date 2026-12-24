@@ -618,6 +618,7 @@ _Avoid_: superuser · superusuario
 **Android Auto** · Android Auto:
 The phone's own screen in the car. Sukrara's page for it has the same name. What the car draws by itself, as the screen
 *behind the wheel* · *detrás del volante*, isn't Android Auto.
+Its *older design* · *diseño antiguo* shows the middle of a cover, grey behind the title; its *new design* · *diseño nuevo* all of it.
 
 **Cover** · Portada:
 A song's picture, where Android Auto shows the glucose.

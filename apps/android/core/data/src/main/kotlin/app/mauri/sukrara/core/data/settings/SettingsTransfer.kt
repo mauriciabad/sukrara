@@ -38,14 +38,17 @@ sealed interface ImportResult {
  * the reason (`SettingsTransferTest` lists what is carried: a new setting fails it until one of the two is chosen).
  * Identity, followers, the sensor pairing and the accounts are not settings of the schema and are never
  * touched. Each value goes through the same checks as reading it (a number snaps to its format, an unknown enum reads
- * as its default); [normalize] lets the owning module check a JSON value (the alert settings) before it is written.
+ * as its default); `normalize` lets the owning module check a JSON value (the alert settings) before it is written.
  */
 class SettingsTransfer(
     private val stores: PreferenceStores,
     private val appVersion: String,
     /** `store:key` → its accepted form, or null to refuse it (e.g. the alert settings through their codec). */
-    private val normalize: Map<String, (String) -> String?> = emptyMap(),
+    normalize: Map<String, (String) -> String?> = emptyMap(),
 ) {
+    /** [normalize] and what no caller may leave out. */
+    private val checks = CarSettings.FROM_FILE + normalize
+
     /** One stored key of a carried setting. */
     internal data class Entry(val id: String, val type: String, val store: String, val key: String)
 
@@ -141,7 +144,7 @@ class SettingsTransfer(
 
             else -> {
                 val raw = if (value is JsonPrimitive && value.isString) value.content else value.toString()
-                val accepted = normalize["${e.store}:${e.key}"]?.let { check -> check(raw) ?: return false } ?: raw
+                val accepted = checks["${e.store}:${e.key}"]?.let { check -> check(raw) ?: return false } ?: raw
                 prefs[stringPreferencesKey(e.key)] = accepted
             }
         }
