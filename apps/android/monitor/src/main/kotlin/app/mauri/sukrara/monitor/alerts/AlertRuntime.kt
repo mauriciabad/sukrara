@@ -264,6 +264,12 @@ class AlertRuntime(
     /** Since when the readings get their 15 min to come after a start; saved ([waitFrom]). */
     private var waitsSince: Long? = null
 
+    /** The source has said something of its sensor in this run, or had its time to ([keepsSensor]). */
+    private var sensorSaid = false
+
+    /** Until when the sensor saved before this run holds without a word of the source; saved ([keepsSensor]). null = it doesn't. */
+    private var keptUntil: Long? = null
+
     /** SPEC §9: the unexplained-high checklist on the wearer's own phone, and her pump's set (null = no pump). */
     private var highCheck = HighCheck()
     private var pumpSet: PumpSetNow? = null
@@ -310,7 +316,7 @@ class AlertRuntime(
 
     /**
      * The exact alarm the rules asked for last (the engine's next check, or earlier: a shown value's next freshness step);
-     * [setAlarm] sets it, or [sensorEndedAt] when that is earlier.
+     * [setAlarm] sets it, or [sensorEndedAt] or [keptUntil] when that is earlier.
      */
     private var alarmAt: Long? = null
 
@@ -469,7 +475,7 @@ class AlertRuntime(
     /** The exact alarm fired (or a boot / clock change): evaluate now, also with the service dead. */
     suspend fun tick() {
         mutex.withLock {
-            if (waiting == null) return@withLock
+            if (waiting == null && !keptOver(now())) return@withLock
             safely {
                 // read in its turn: read before it, the state from before a change could follow the one of the change
                 val state = hub?.first()?.let(AlertFeed::of)
@@ -654,7 +660,9 @@ class AlertRuntime(
         }
         val monitoringNow = hubStarted != null
         val id = idOf(state.sensor)
-        val window = windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)?.let { withWhatIsKnown(it, given) }
+        val kept = keepsSensor(state.sensor, now)
+        val window =
+            if (kept) sensor else windowAfter(state.sensor, sensor.takeIf { id == sensorId }, now)?.let { withWhatIsKnown(it, given) }
         sensorId = id
         // what an alert up shows is the newest reading, also for what this input posts before the reading's turn
         state.latest?.let(::readingOf)?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
@@ -684,20 +692,43 @@ class AlertRuntime(
             run(reading, now)
         }
         // what the engine doesn't see: a source that has just started, readings that are back after the end
-        val kept = sensorEnded.state
+        val ended = sensorEnded.state
         sensorEndedStep(now)
         // readings of another sensor, for an hour now: from here on no data counts whatever the end known is
-        val known = sensor?.let { withWhatIsKnown(it, newestRead) }
+        val known = if (kept) sensor else sensor?.let { withWhatIsKnown(it, newestRead) }
         if (known != sensor) {
             sensor = known
             run(AlertInput.Sensor(known), now)
         }
-        if (sensorEnded.state != kept || waitsSince != waited) {
+        if (sensorEnded.state != ended || waitsSince != waited) {
             saved()
             // it may have rung, gone or found other words here, after the last input told what is up
             attempt(Step.Publish) { publishUi(now()) }
         }
     }
+
+    /**
+     * Whether the sensor saved before this run still holds with [s] at [now] (SPEC §1 "A start of the app", #386): the alerts run
+     * before the source is read, and it says nothing of its sensor, or one without dates, until it knows. Any other word counts
+     * at once, and after [SAYS_WITHIN_S] this one too: the exact alarm looks again then. The time goes on over starts in a row, so
+     * an old sensor's end never keeps no data quiet for longer.
+     */
+    private suspend fun keepsSensor(
+        s: SensorState,
+        now: Long,
+    ): Boolean {
+        val unknown = s == SensorState.None || s == SensorState.Active(null)
+        if (!unknown || keptOver(now)) sensorSaid = true
+        val keeps = (keptUntil ?: (now + SAYS_WITHIN_S)).takeIf { !sensorSaid && sensor != null }
+        if (keeps != keptUntil) {
+            keptUntil = keeps
+            attempt(Step.Alarm) { setAlarm(alarmAt) }
+        }
+        return keeps != null
+    }
+
+    /** The saved sensor's time is over at [now], or the clock was set back in it. */
+    private fun keptOver(now: Long): Boolean = keptUntil?.let { now !in it - SAYS_WITHIN_S until it } == true
 
     /**
      * [window] with what else is known of its end: when it was, for a sensor that only has *ended*, and that another sensor
@@ -1020,6 +1051,8 @@ class AlertRuntime(
         sensorEnded = SensorEndedNotice(record.sensorEnded)
         applySensorEnded(sensorEnded.resume())
         waitsSince = record.sensorWaits
+        // one from a start just before this one
+        keptUntil = record.sensorKept?.takeIf { now() in it - SAYS_WITHIN_S..it + SAYS_WITHIN_S }
         sensorRead = record.sensorRead
         lastEnd = record.sensorEnd
         val saved = record.machine ?: return emptyList()
@@ -1595,7 +1628,8 @@ class AlertRuntime(
     ): Long? = listOfNotNull(a, b).minOrNull()
 
     private suspend fun setAlarm(at: Long?) {
-        val wanted = earliest(earliest(at, sensorEndedAt?.takeIf { it > now() }), ringing)
+        val looks = listOfNotNull(sensorEndedAt, keptUntil).filter { it > now() }
+        val wanted = earliest(earliest(at, looks.minOrNull()), ringing)
         alarmWanted = wanted
         alarmCalls.run(late = { alarm.set(alarmWanted) }) { alarm.set(wanted) }
         alarmAt = at
@@ -1772,6 +1806,7 @@ class AlertRuntime(
                 sensorRead = sensorRead,
                 sensorEnd = lastEnd,
                 sensorWaits = waitsSince,
+                sensorKept = keptUntil,
             )
         }
         val now = now()
@@ -1902,6 +1937,9 @@ class AlertRuntime(
 
         /** How long after a [reset] the hub's state is taken as it is (s): longer than a change of source takes. */
         private const val RESUME_AFTER_S = 60L
+
+        /** How long after a start the source may take to say something of its sensor (s): as long as a Mac's is asked (SPEC §1). */
+        private const val SAYS_WITHIN_S = 120L
 
         /** [r] with THE trend it was read with (`TrendRate.annotate`): its rate, what the fast alerts judge, its band. */
         fun readingOf(r: Reading) = AlertReading(r.t.epochSecond, r.mgdl, r.rate, r.trend?.held, r.trend?.band)

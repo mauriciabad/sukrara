@@ -143,6 +143,12 @@ It lasts until the source tells of another sensor. So no data and *Sensor ended*
 - with *Sensor ended* off, every stop until a reading is more than a day past the end; with no data off by day and at night, it
   has no sound (off in one of them only, it rings when the other begins).
 
+**A start of the app past the end, or in a warm-up** (Android, #386). Android ends Sukrara's process and starts it again when it
+likes. The alerts run before the source is read, and until the source has read its pairing or was answered it says nothing of its
+sensor. What was saved of the sensor holds meanwhile, so no data doesn't ring for that moment, for **2 minutes at most**: as long
+as a Mac's source is asked. What the source says counts at once. If it still says nothing then, no sensor is known and no data
+counts as always: an old sensor's end never keeps it quiet for longer, also when the app starts again and again (`RestartNoDataTest`).
+
 **A phone that restarts and stays locked** (Android, #362). A phone that can't monitor before its first unlock (a follower's, one that
 reads another app) rings no data's alarm there as *No data · unlock your phone*, by what it saved before the restart. Past the sensor's
 end it rings **once**, when no data would have (the last reading + its minutes, or *Mute all*'s end), if the stop hadn't been told before
