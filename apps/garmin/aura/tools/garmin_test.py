@@ -396,8 +396,11 @@ def stop_simulator():
     """Quits the simulator (a run whose monkeydo lost the simulator restarts it: a new monkeydo can't reach it)."""
     if sys.platform == "darwin":
         subprocess.run(["osascript", "-e", 'quit app "ConnectIQ"'], capture_output=True)
+    else:
+        subprocess.run(["pkill", "-f", SIM])  # nothing asks it to quit there
     for _ in range(40):
         if not simulator_running():
+            time.sleep(1)  # its port
             return
         time.sleep(0.5)
     subprocess.run(["pkill", "-f", SIM])
