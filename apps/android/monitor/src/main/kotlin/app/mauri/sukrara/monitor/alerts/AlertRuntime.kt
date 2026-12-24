@@ -388,8 +388,10 @@ class AlertRuntime(
         scope.keep("alerts", vital = true) { phoneLocked.filter { !it }.collect { safely { unlocked() } } }
         scope.keep("alerts", vital = true) { pumpAlarms.distinctUntilChanged().collect { safely { onPumpAlarms(it) } } }
         scope.keep("alerts", vital = true) { pumpSet.distinctUntilChanged().collect { safely { onPumpSet(it) } } }
-        asked?.answeredAt?.let { answers ->
-            scope.keep("alerts", vital = true) { answers.dropWhile { it == null }.distinctUntilChanged().collect { safely { onAnswered(it) } } }
+        asked?.let { source ->
+            scope.keep("alerts", vital = true) {
+                source.answeredAt.dropWhile { it == null }.distinctUntilChanged().collect { safely { onAnswered(it) } }
+            }
         }
     }
 

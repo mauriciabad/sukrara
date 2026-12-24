@@ -53,7 +53,7 @@ class SleepProposalsTest {
         ): List<AlertEffect> {
             if (input is AlertInput.Sensor) sensor = input.sensor
             return machine.handle(input, t, elapsed) +
-                restart(settings, Doses(), sensor, t, elapsed).filterNot { it is AlertEffect.Fire && it.silent || it is AlertEffect.Show }
+                restart(settings, Doses(), sensor, t, elapsed).filterNot { (it is AlertEffect.Fire && it.silent) || it is AlertEffect.Show }
         }
 
         override fun restart(
