@@ -369,7 +369,8 @@ normal notification and says a Focus can hold it back.
     volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:
     an eighth of the volume, as Android's Clock, 2.5 s at most, with the vibration.
   - **A ring is saved as rung only after that.** The followers are told first; the alarm stays a minute away until then. A ring
-    nobody could sound rings again a minute later.
+    nobody could sound is saved as still due (`AlertRecord.unheard`) and rings again a minute later, also in a new process, until it is
+    heard, the person answers it (opens the app, swipes it away, mutes it) or it is over.
   - **Android that hangs:** a post, the alarm and Sukrara's player have a time limit (`TimedCalls`: 3, 1 and 2 s). When a post's
     is over Sukrara rings at once; a post that lands late is made silent.
   - **Compared:** always Sukrara's own player (needs channels without sound: everybody's choices lost, and no sound at all when

@@ -145,6 +145,113 @@ class AlertProvenRingTest {
             assertEquals("heard: no more", 2, rig.presenter.log.count { it == "show low" })
         }
 
+    /** Android ended the app before the minute was over; its exact alarm starts it again. */
+    @Test fun `a ring that nobody sounded rings again also in a new process`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            rig.runtime(presenter = phone).onState(low)
+
+            suspend fun restarted(): Int {
+                rig.presenter.log.clear()
+                later(1)
+                rig.runtime(presenter = phone).tick()
+                return rig.presenter.log.count { it == "show low" }
+            }
+            assertEquals("once, with its sound", 1, restarted())
+            phone.by = Rang.By.SUKRARA
+            assertEquals(1, restarted())
+            assertEquals("heard", 0, restarted())
+        }
+
+    @Test fun `what else is saved meanwhile keeps the minute of a ring that nobody sounded`() =
+        runTest {
+            val runtime = rig.runtime(presenter = phone)
+            phone.by = Rang.By.NOBODY
+            runtime.onState(low)
+            rig.clock.instant = rig.clock.now().plusSeconds(20)
+            runtime.unlocked()
+            runtime.onPumpAlarms(null)
+            assertEquals(t0.epochSecond + 60, rig.alarm.at)
+            assertEquals(1, rig.presenter.log.count { it == "show low" })
+        }
+
+    @Test fun `an answer ends a ring that nobody sounded`() =
+        runTest {
+            val answers =
+                listOf<suspend (AlertRuntime, String) -> Unit>(
+                    { r, _ -> r.acknowledge() },
+                    { r, id -> r.dismissed("low", id) },
+                    { r, _ -> r.mute("low", 30) },
+                    { r, _ -> r.muteAll(30) },
+                )
+            answers.forEachIndexed { i, answer ->
+                val rig = AlertRig()
+                val phone = Proving(rig.presenter)
+                val runtime = rig.runtime(presenter = phone)
+                phone.by = Rang.By.NOBODY
+                runtime.onState(rig.wearerState(rig.reading(60)))
+                val rung = rig.presenter.posts.last()
+                answer(runtime, rung.id)
+                assertTrue("$i: ${rig.alarm.at}", rig.alarm.at!! > rig.clock.now().epochSecond + 60)
+                rig.clock.instant = rig.clock.now().plusSeconds(60)
+                runtime.tick()
+                assertEquals("$i", 1, rig.presenter.log.count { it == "show low" })
+            }
+        }
+
+    @Test fun `Sensor ended that nobody sounded rings again, until it is heard or swiped away`() =
+        runTest {
+            fun rings() = rig.presenter.endedLog.count { it.startsWith("ring") }
+            phone.by = Rang.By.NOBODY
+            val old = rig.reading(120, t0.minusSeconds(3600))
+            val state = rig.followerState(old).copy(sensor = SensorState.PastEnd(t0.minusSeconds(4000)))
+            rig.runtime(presenter = phone).onState(state.copy(monitoringStartedAt = t0.minusSeconds(7200)))
+            assertEquals(1, rings())
+            assertEquals(t0.epochSecond + 60, rig.alarm.at)
+            later(1)
+            // also where the app was ended
+            val runtime = rig.runtime(presenter = phone)
+            runtime.tick()
+            assertEquals(2, rings())
+            later(1)
+            runtime.tick()
+            assertEquals(3, rings())
+            runtime.sensorEndedSeen()
+            later(1)
+            runtime.tick()
+            assertEquals("swiped away", 3, rings())
+        }
+
+    @Test fun `a pump alarm that nobody sounded rings again, until it is heard or over`() =
+        runTest {
+            fun rings() = rig.presenter.pumpLog.count { it.startsWith("ring") }
+
+            fun alarms(vararg open: PumpAlarm) = PumpAlarmsNow(rig.clock.now().epochSecond, 3600, open.toList())
+            val occlusion = PumpAlarm(AlarmKind.Occlusion, "occlusion", t0.epochSecond)
+            phone.by = Rang.By.NOBODY
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(rig.followerState(rig.reading(120)))
+            runtime.onPumpAlarms(alarms(occlusion))
+            assertEquals(1, rings())
+            assertEquals(t0.epochSecond + 60, rig.alarm.at)
+            later(1)
+            phone.by = Rang.By.SUKRARA
+            runtime.tick()
+            assertEquals(2, rings())
+            later(1)
+            runtime.tick()
+            assertEquals("heard", 2, rings())
+            // another one, over before its minute
+            phone.by = Rang.By.NOBODY
+            runtime.onPumpAlarms(alarms())
+            runtime.onPumpAlarms(alarms(PumpAlarm(AlarmKind.Occlusion, "occlusion", rig.clock.now().epochSecond)))
+            assertEquals(3, rings())
+            runtime.onPumpAlarms(alarms())
+            later(1)
+            runtime.tick()
+            assertEquals("over", 3, rings())
+        }
+
     @Test fun `Sensor ended and a pump alarm are proven too, a silent show never`() =
         runTest {
             val runtime = rig.runtime(presenter = phone)
