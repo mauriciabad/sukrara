@@ -59,12 +59,8 @@ data class CarFacts(
     val wheel: WheelCheck = WheelCheck.Unchecked,
     /** Another form of the address's picture than the settings make of it; null = theirs. */
     val shape: CoverShape? = null,
-    /**
-     * A picture whose address the car hasn't opened within [PictureAge.GRACE_S] counts as one that never came, and the card closes.
-     * Off until the bench has shown that Android Auto opens covers also while the card isn't on its screen: else the card would
-     * close and come back, to the front, at every reading.
-     */
-    val unopenedCloses: Boolean = false,
+    /** What happens to our card once the driver has another one in front and ours holds an old number. */
+    val away: AwayCard = AwayCard.Waits,
 ) {
     val faces: Faces get() = CarFaces.of(way, wheel)
 

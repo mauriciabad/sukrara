@@ -263,6 +263,48 @@ class CarModuleTest {
             assertFalse("it stays", "released" in told.told)
         }
 
+    @Test fun `left for another card, a new session waits behind it, and the buttons reach the music all the time`() =
+        runTest {
+            allowed = true
+            choices.value = CarChoices(on = true)
+            plays("com.music")
+            module()
+            screen(AndroidCarLink.PROJECTION)
+            val shelf = CarCoverProvider.shelf!!
+
+            /** Android Auto opens the cover that our card has now. */
+            fun opens() {
+                assertTrue(shelf.open(address()) != null)
+                settle()
+            }
+
+            fun new() = told.told.toList().also { told.told.clear() }
+            opens()
+            val next = glucose.value.latest!!.copy(mgdl = 120)
+            glucose.value = glucose.value.copy(latest = next, recent = listOf(next))
+            settle()
+            new()
+            passes(HeldCover.AWAY_MS + 100)
+            assertEquals("the glucose goes first, and it still says that it plays", listOf("song"), new())
+            told.buttons!!.onPause()
+            passes(CardSession.GOODBYE_MS)
+            assertEquals(listOf("inactive", "released"), new())
+            passes(CarController.FORGET_MS)
+            assertEquals(listOf("state ${PlaybackState.STATE_PAUSED}", "song", "active"), new())
+            told.buttons!!.onSkipToNext()
+            passes(CarController.BARE_MS)
+            assertEquals("with the glucose now", listOf("song"), new())
+            assertTrue(told.words!!.containsKey(AndroidCardSession.ACCENT))
+
+            opens()
+            passes(CarController.PASSING_MS)
+            assertEquals("is it still looked at?", listOf("song"), new())
+            opens()
+            assertEquals(listOf("state ${PlaybackState.STATE_PLAYING}"), new())
+            told.buttons!!.onSkipToNext()
+            assertEquals(listOf("pause", "next", "next"), pressed)
+        }
+
     @Test fun `switched on after an Android Auto that ended without a word, no card stays`() =
         runTest {
             allowed = true

@@ -211,6 +211,42 @@ class AndroidCardSessionTest {
         assertEquals(0, gone)
     }
 
+    @Test fun `one that is left ends for good, and what is pressed meanwhile still goes to the music`() {
+        up()
+        new()
+        val old = buttons!!
+        session.leave()
+        assertEquals("without the glucose; it goes on saying what plays, so that a press means that", listOf("song"), new())
+        assertFalse(words!!.containsKey(AndroidCardSession.ACCENT))
+        assertSame(cover, shelf.open(Uri.parse(words!!.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI))))
+        old.onPause()
+        assertEquals(listOf<CarCommand>(CarCommand.Pause), sent)
+        session.post(playing)
+        assertEquals("nothing more is said by it", emptyList<String>(), new())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS + 100))
+        assertEquals(listOf("inactive", "released"), new())
+        assertEquals(1, gone)
+        session.close()
+        assertEquals("there is none", emptyList<String>(), new())
+    }
+
+    @Test fun `opened again while one that was left still ends, it is another, and keeps its pictures`() {
+        up()
+        val old = buttons!!
+        session.leave()
+        new()
+        val address = up()
+        assertTrue("another session", buttons !== old)
+        assertEquals(listOf("state ${PlaybackState.STATE_PLAYING}", "song", "active"), new())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS + 100))
+        assertEquals("the one that was left", listOf("inactive", "released"), new())
+        assertEquals("nobody clears the shelf under the new one", 0, gone)
+        assertSame(drawn, shelf.open(address))
+        old.onPause()
+        buttons!!.onSkipToNext()
+        assertEquals(listOf<CarCommand>(CarCommand.Pause, CarCommand.Next), sent)
+    }
+
     @Test fun `opened again with another drive's music, the buttons are that one's`() {
         up()
         session.close()
@@ -249,6 +285,12 @@ class AndroidCardSessionTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS + 100))
         assertEquals("released", new().last())
         assertEquals(1, gone)
+        broken.open(null, null, remote)
+        broken.post(song, CarPictures(Uri.parse("content://a/b"), cover, null))
+        assertThrows(IllegalStateException::class.java) { broken.leave() }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS + 100))
+        assertEquals("released", new().last())
+        assertEquals(2, gone)
     }
 
     private object NoShelf : CoverShelf {

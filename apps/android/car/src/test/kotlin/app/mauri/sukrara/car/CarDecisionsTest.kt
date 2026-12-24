@@ -123,9 +123,44 @@ class CarDecisionsTest {
 
     /** Until the bench has shown that card and car take different pictures, no number stands in a car that wasn't checked. */
     @Test fun `what a release knows of Android Auto and the car is the strictest`() {
-        assertEquals(CarFacts(PictureWay.Together, WheelCheck.Unchecked, null, unopenedCloses = false), CarFacts())
+        assertEquals(CarFacts(PictureWay.Together, WheelCheck.Unchecked, null, AwayCard.Waits), CarFacts())
         assertEquals(nowhere, CarFacts().faces)
         assertFalse(CarFacts().shows)
+    }
+
+    @Test fun `a glucose that the car holds while it opens no newer one means another card is in front`() {
+        val shows = HeldCover().posted("124", 0, playing = true).opened("124", 100, playing = true)
+        assertNull("the newest is up", shows.behindMs)
+        val next = shows.posted("120", 60_000, playing = true)
+        assertFalse(next.away(69_999))
+        assertTrue(next.away(70_000))
+        assertTrue("and the driver chose it", next.whilePlaying)
+        assertTrue("counted from the first it didn't open", next.posted("115", 69_000, playing = true).away(70_000))
+        assertFalse("opened late: it is in front", next.opened("120", 69_000, playing = true).away(999_999))
+        val older = next.posted("115", 61_000, playing = true).opened("120", 62_000, playing = true)
+        assertFalse("it opens, one behind", older.away(71_999))
+        assertTrue(older.away(72_000))
+    }
+
+    @Test fun `no number is old while nothing newer says so`() {
+        assertFalse("a car that opens no cover holds none", HeldCover().posted("124", 0, true).posted("120", 1, true).away(999_999))
+        val shows = HeldCover().posted("124", 0, playing = true).opened("124", 100, playing = true)
+        assertFalse("only the song changed", shows.posted("124", 5_000, playing = true).away(999_999))
+        val plain = shows.posted(null, 5_000, playing = true)
+        assertTrue("another person's, which had to go", plain.away(15_000))
+        assertFalse("a new song's own cover, then the same glucose again", plain.posted("124", 5_500, playing = true).away(999_999))
+        assertFalse("the song's own cover is up", plain.opened(null, 5_100, playing = true).posted("120", 5_500, true).away(999_999))
+    }
+
+    @Test fun `music that starts doesn't wait for the ten seconds, and a call is no choice of the driver's`() {
+        val shows = HeldCover().posted("124", 0, playing = true).opened("124", 100, playing = true)
+        val alarm = shows.posted("62", 60_000, playing = true)
+        assertFalse(alarm.away(62_999, starting = true))
+        assertTrue(alarm.away(63_000, starting = true))
+        val call = shows.posted("120", 60_000, playing = false)
+        assertTrue(call.away(70_000))
+        assertFalse(call.whilePlaying)
+        assertFalse("as it was at the first", call.posted("119", 65_000, playing = true).whilePlaying)
     }
 
     @Test fun `a picture is too old half a minute after its own next step`() {

@@ -66,7 +66,7 @@ internal class MemoryShelf(
 
     override fun clear() = synchronized(pictures) { pictures.clear() }
 
-    private companion object {
+    companion object {
         /** The one on the card, and the one before, which may be loading still. */
         const val KEPT = 2
     }
