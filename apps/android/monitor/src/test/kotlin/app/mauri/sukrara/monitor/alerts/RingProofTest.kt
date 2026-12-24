@@ -35,7 +35,6 @@ class FakeRingPhone : RingPhone {
         val kind: AlertKind,
         val sound: Boolean,
         val vibrate: Boolean,
-        val inCall: Boolean,
     )
 
     val played = mutableListOf<Own>()
@@ -73,14 +72,13 @@ class FakeRingPhone : RingPhone {
         ring: RingFacts,
         sound: Boolean,
         vibrate: Boolean,
-        inCall: Boolean,
         now: (OwnRing) -> Unit,
     ) {
         stop("the next ring")
         vibrating = vibrate
         says = now
         if (!works) return now(OwnRing.NONE)
-        played += Own(ring.kind, sound, vibrate, inCall)
+        played += Own(ring.kind, sound, vibrate)
         heard = {
             heard = null
             now(OwnRing.ENDED)
@@ -125,8 +123,7 @@ class RingProofTest {
         kind: AlertKind = AlertKind.LOW,
         sound: Boolean = true,
         vibrate: Boolean = true,
-        inCall: Boolean = false,
-    ) = FakeRingPhone.Own(kind, sound, vibrate, inCall)
+    ) = FakeRingPhone.Own(kind, sound, vibrate)
 
     @Test fun `a ring that Android plays costs nothing and has no second sound`() =
         runTest {
@@ -160,7 +157,7 @@ class RingProofTest {
                 val from = currentTime
                 val rang = proof().ring()
                 assertEquals("$why", By.SUKRARA, rang.by)
-                assertEquals("$why", listOf(own(inCall = why == Silencer.CALL)), phone.played)
+                assertEquals("$why", listOf(own()), phone.played)
                 val wait = if (why == null) RingProof.ASKS_MS else RingProof.EXPECTED_MS
                 assertEquals("$why", wait, currentTime - from)
                 assertTrue(rang.words, "Sukrara's own player" in rang.words && why?.words.orEmpty() in rang.words)
@@ -241,7 +238,7 @@ class RingProofTest {
                 phone.played.clear()
                 phone.silencer = why
                 assertEquals(By.SUKRARA, proof().ring().by)
-                assertEquals(listOf(own(sound = false, inCall = why == Silencer.CALL)), phone.played)
+                assertEquals(listOf(own(sound = false)), phone.played)
             }
             phone.silencer = null
             phone.played.clear()
@@ -402,8 +399,9 @@ class RingProofTest {
                 assertEquals(By.SUKRARA, proof.prove(listOf(hung)).single().by)
                 assertEquals(listOf(own()), phone.played)
                 phone.silencer = Silencer.CALL
-                assertEquals(By.SUKRARA, proof.prove(listOf(hung)).single().by)
-                assertEquals("Android Auto is still stuck, the call is known", own(inCall = true), phone.played.last())
+                val rang = proof.prove(listOf(hung)).single()
+                assertEquals(By.SUKRARA, rang.by)
+                assertTrue("Android Auto is still stuck, the call is known: ${rang.words}", Silencer.CALL.words in rang.words)
                 carHangs = false
                 assertEquals("nothing answers any more", By.SUKRARA, proof.prove(listOf(hung)).single().by)
                 assertEquals(3, phone.played.size)
@@ -585,6 +583,25 @@ class RingProofTest {
             phone.comesOut = { true }
             assertEquals(By.SUKRARA, proof.ring().by)
             assertEquals(3, phone.played.size)
+        }
+
+    /** The car test, 24 December: a player that started 35 s after it was asked for, and moved 14 s later. */
+    @Test fun `a sound that begins to come out at last is waited for, not replaced by the next try`() =
+        runTest {
+            phone.silencer = Silencer.CAR
+            phone.comesOut = { false }
+            val proof = proof()
+            assertEquals(By.NOBODY, proof.ring().by)
+            delay(53_000 - currentTime)
+            phone.says(OwnRing.COMING)
+            delay(5_000)
+            launch {
+                delay(RingProof.EXPECTED_MS + 1_000)
+                phone.says(OwnRing.HEARD)
+            }
+            assertEquals(By.SUKRARA, proof.ring().by)
+            assertEquals(1, phone.played.size)
+            assertEquals(emptyList<String>(), phone.stops)
         }
 
     @Test fun `a sound on its way that comes out while the next try waits for Android is that try's`() =

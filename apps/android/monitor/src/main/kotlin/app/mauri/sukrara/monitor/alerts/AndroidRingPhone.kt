@@ -144,6 +144,9 @@ class AndroidRingPhone(
             else -> true
         }
 
+    /** The phone may be at somebody's ear: [inCall], but not while it only rings with a call that nobody has picked up. */
+    private fun atTheEar() = audio.mode != AudioManager.MODE_RINGTONE && inCall()
+
     private fun talking() =
         audio.activeRecordingConfigurations.isNotEmpty() || playing(AudioAttributes.USAGE_VOICE_COMMUNICATION) > 0
 
@@ -172,10 +175,9 @@ class AndroidRingPhone(
         ring: RingFacts,
         sound: Boolean,
         vibrate: Boolean,
-        inCall: Boolean,
         now: (OwnRing) -> Unit,
     ) {
-        val next = Ring(ring, sound, vibrate, inCall, now)
+        val next = Ring(ring, sound, vibrate, now)
         take(next)?.stop("the next ring")
         SoundGap.shared.alertRang()
         thread { next.begin(it) }
@@ -255,8 +257,6 @@ class AndroidRingPhone(
         private val facts: RingFacts,
         private val sound: Boolean,
         val vibrate: Boolean,
-        /** Somebody is on the phone, as last known: asked again as the sound starts, which may be a minute later. */
-        private var onCall: Boolean,
         private val told: (OwnRing) -> Unit,
     ) {
         private val n = rings.incrementAndGet()
@@ -275,6 +275,9 @@ class AndroidRingPhone(
         private var started = false
         private var heardAt: Long? = null
         private var ended = false
+
+        /** Somebody is on the phone, as it was when the sound started, or since ([pickedUp]). */
+        private var onCall = false
 
         /** The music was asked to stop, once for all of its players: a second request would never be given back. */
         private var asksForQuiet = false
@@ -343,8 +346,8 @@ class AndroidRingPhone(
             step("prepared")
             // hung or asleep meanwhile: by now the runtime rings again
             if (SystemClock.elapsedRealtime() - askedAt >= RingProof.LATEST_MS) return none("too late to start")
-            // the phone as it is now, not as it was when this was asked for: a call that began or ended, the volume, Do Not Disturb
-            onCall = runCatching { inCall() }.getOrDefault(onCall)
+            // the phone as it is now, up to a minute after this was asked for: a call, the volume, Do Not Disturb
+            onCall = read { atTheEar() } == true
             if (!alarmsComeOut()) return none(NO_ALARMS)
             runCatching {
                 length = p.duration.takeIf { it > 0 }?.toLong() ?: Long.MAX_VALUE
@@ -370,21 +373,45 @@ class AndroidRingPhone(
         private fun look(p: MediaPlayer) {
             if (over.get() || ended || player !== p) return
             moved(p)
+            pickedUp(p)
             if (far >= minOf(RingProof.ENOUGH_MS, length)) heard()
             val now = SystemClock.elapsedRealtime()
             val since = heardAt
             when {
                 since != null && (far >= window || now - since >= 2 * window) -> ended(p, "its time is over", rest = 0)
-                now - stepAt >= STUCK_MS -> failed(p, "stands still")
+                now - stepAt >= STUCK_MS && standsStill(p) -> failed(p, "stands still")
                 else -> at.postDelayed({ look(p) }, LOOK_MS)
             }
+        }
+
+        /**
+         * Whether [p] still stands where it stood, looked at once more right before it is given up: where all is this slow, only writing to
+         * the log took 4.5 s, and its sound began meanwhile (the car test, #372).
+         */
+        private fun standsStill(p: MediaPlayer): Boolean {
+            log("no step for long, looks once more")
+            val before = stepAt
+            moved(p)
+            return stepAt == before
+        }
+
+        /** Somebody picks up while it sounds: it goes down at once, and never up again as they hang up, still at the ear. */
+        private fun pickedUp(p: MediaPlayer) {
+            if (!started || onCall || read { atTheEar() } != true) return
+            onCall = true
+            val volume = minOf(IN_CALL_VOLUME, scale(facts))
+            runCatching { p.setVolume(volume, volume) }
+            log("somebody picked up")
         }
 
         /** Adds what came out since the last look to [far]: each way forward, never one back. */
         private fun moved(p: MediaPlayer) {
             val position = if (started) runCatching { p.currentPosition.toLong() }.getOrDefault(stood) else 0
             if (position > stood) {
-                if (far == 0L) step("moved forward")
+                if (far == 0L) {
+                    step("moved forward")
+                    say(OwnRing.COMING)
+                }
                 far += position - stood
                 stepAt = SystemClock.elapsedRealtime()
             }
@@ -432,9 +459,10 @@ class AndroidRingPhone(
         ) {
             if (over.get() || ended || player !== p) return
             if (heardAt != null && p != null) return ended(p, why, rest = 0)
-            step("failed: $why")
+            // before anything else: what was seen of it holds for this moment only
             player = null
             background.execute { runCatching { p?.release() } }
+            step("failed: $why")
             next()
         }
 

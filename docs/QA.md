@@ -433,8 +433,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
       kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
       notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
-      The same from the rules (`SYNTHETIC --ei cycle 135`), *Send a test alert*, during a call (`adb emu gsm call 5551234`: quiet
-      and short), and with a sound chosen in Android's settings. Music in the car stops for an alarm and comes back. Do Not
+      The same from the rules (`SYNTHETIC --ei cycle 135`), *Send a test alert*, while a call rings (`adb emu gsm call 5551234`: as
+      loud and as long as without it, connected or not), as somebody picks up (`adb emu gsm accept 5551234` a second into the sound: down at
+      once, over within 2.5 s), during the call (quiet and short; hung up meanwhile it stays quiet), and with a sound chosen in Android's
+      settings. Music in the car stops for an alarm and comes back. Do Not
       Disturb without alarms, *Silent* on the channel, notification volume 0, silent mode at notification volume: nothing sounds. Do Not
       Disturb with alarms and reminders on: every alert rings and vibrates; with reminders off, `falling_fast` neither (`QUIET`), unless its
       channel overrides Do Not Disturb. The same connected as not (`dumpsys vibrator_manager` for the vibration).
