@@ -38,7 +38,7 @@ val left =
 val picked =
     mapOf(
         "monitor" to
-            (listOf("Copy", "Holds", "LiveValue", "Mirror", "Notes", "Ports", "RingOrder", "Runtime", "StateStore", "sUp").map { "monitor/alerts/Alert$it.kt" }) +
+            (listOf("Copy", "Holds", "LiveValue", "Mirror", "Notes", "Ports", "RingOrder", "Runtime", "StateStore", "sUp", "Wake", "Wakes").map { "monitor/alerts/Alert$it.kt" }) +
             listOf(
                 "monitor/alerts/AndroidCalls.kt", "monitor/alerts/Rang.kt", "monitor/hub/*.kt", "monitor/pumpcare/PumpClock.kt", "monitor/pumpcare/SetCareNotifier.kt",
                 "monitor/pumpcare/SetCarePlan.kt", "monitor/sensorend/SensorEndNotifier.kt", "monitor/sensorend/SensorEndPlan.kt",
