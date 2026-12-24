@@ -111,7 +111,7 @@ class ProcessTest {
             }
         }
 
-    /** Nobody hears it: it rings again a minute later, and again after a process that died before it was heard; once heard it doesn't. */
+    /** Nobody hears it: it rings again within a minute (a new reading brings it earlier, never in the first 10 s), and again after a process that died before it was heard; once heard it doesn't. */
     @Test fun nobodyHearsIt() =
         FakeLibreLinkUp().use { server ->
             server.mgdl = 60
@@ -124,7 +124,7 @@ class ProcessTest {
                 id = (first.m as Ring).id
                 assertEquals(id, (again.m as Ring).id)
                 println("NOBODY heard: again after ${(again.at - first.at) / 1_000_000} ms")
-                assertTrue(again.at - first.at > 40_000_000_000)
+                assertTrue("${again.at - first.at} ns", again.at - first.at in 9_000_000_000..75_000_000_000)
             }
             // killed there; no answer at all this time
             theirs(server) { null }.use { p ->
@@ -224,9 +224,9 @@ class ProcessTest {
         println("$what: ${p.rows()} of $n rows back $all ms after the start; ${File(dir, "databases").list()?.sorted()}")
         assertEquals(listOf(Damaged("readings")), p.got.map { it.m }.filterIsInstance<Damaged>())
         assertTrue("${p.rows()} of $n", p.rows() > n - 3_000)
+        Thread.sleep(11_000) // noted as done, and some beats
         val beats = p.got.filter { it.at > ready.at && it.m is Beat }.map { it.at }
-        println("$what: beats at most ${beats.zipWithNext { a, b -> b - a }.maxOrNull()?.div(1_000_000)} ms apart meanwhile")
-        Thread.sleep(6_000) // noted as done
+        println("$what, BEATS: at most ${beats.zipWithNext { a, b -> b - a }.maxOrNull()?.div(1_000_000)} ms apart meanwhile")
         assertNull(p.ask { Quit(it) })
         p.ended(3)
     }
