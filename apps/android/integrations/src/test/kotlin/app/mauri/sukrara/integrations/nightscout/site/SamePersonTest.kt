@@ -721,6 +721,71 @@ class SamePersonTest {
         }
 
     /**
+     * The next address is the site that this phone's *Nightscout upload* fills: it has another app's dose under this phone's id of it,
+     * and that dose stays here once, there and back. [sameName]: the upload was set up before the source, which has its name then.
+     */
+    private fun whatTheUploadSentOnCountsOnce(sameName: Boolean) =
+        world(new = FakeSite(), uploadName = UPLOAD.takeIf { sameName }) {
+            dose(1.0)
+            clock.advance(Duration.ofSeconds(60))
+            old.add(2.0, now)
+            dose(3.0)
+            later()
+            assertEquals(sameName, state.device == UPLOAD)
+            upload(new, UPLOAD)
+            measure(new)
+            move()
+            repeat(2) {
+                assertBoth(new, 1.0, 2.0, 3.0)
+                later()
+            }
+            move(to = FIRST, from = NEXT)
+            repeat(2) {
+                assertBoth(old, 1.0, 2.0, 3.0)
+                later()
+            }
+        }
+
+    @Test
+    fun whatTheUploadSentOnCountsOnce_sameName() = whatTheUploadSentOnCountsOnce(sameName = true)
+
+    @Test
+    fun whatTheUploadSentOnCountsOnce_anotherName() = whatTheUploadSentOnCountsOnce(sameName = false)
+
+    /** Under another name, what someone corrected on the upload's site before the move counts, and not both versions. */
+    @Test
+    fun aCorrectionOfWhatTheUploadSentOnStays() =
+        world(new = FakeSite()) {
+            val loop = NsTreatmentSync.pulledId(old.add(2.0, now), "insulin")
+            later()
+            upload(new, UPLOAD)
+            new.correct(loop, "insulin" to 1.5)
+            measure(new)
+            move()
+            repeat(2) {
+                assertBoth(new, 1.5)
+                later()
+            }
+        }
+
+    /** Another app's dose from before the day, which the upload's site shows because someone gave it today's time there: it stays. */
+    @Test
+    fun anOlderDoseTheUploadSentOnStays() =
+        world(new = FakeSite(), uploadName = UPLOAD) {
+            val loop = NsTreatmentSync.pulledId(old.add(2.0, now), "insulin")
+            later()
+            upload(new, UPLOAD)
+            clock.advance(Duration.ofHours(30))
+            new.moveTo(loop, now - hour)
+            measure(new)
+            move()
+            repeat(2) {
+                assertEquals(listOf(2.0), amounts())
+                later()
+            }
+        }
+
+    /**
      * Deleted on the other site, then corrected and deleted by the person here (a window was still open with it): that deletion is
      * theirs, and goes everywhere.
      */
@@ -850,4 +915,9 @@ class SamePersonTest {
                 later()
             }
         }
+
+    private companion object {
+        /** The *Nightscout upload*'s name on its site. */
+        const val UPLOAD = "Sukrara-0f1e2d"
+    }
 }

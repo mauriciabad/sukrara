@@ -257,6 +257,8 @@ internal class NightscoutWorld(
     val old: FakeSite = FakeSite(),
     val new: FakeSite = old,
     val third: FakeSite = new,
+    /** The name of the phone's *Nightscout upload* on its site, null = never set up. */
+    private val uploadName: String? = null,
 ) {
     val clock = FakeClock(Instant.parse("2026-11-18T12:00:00Z"))
     val now: Instant get() = clock.now()
@@ -362,7 +364,7 @@ internal class NightscoutWorld(
                 account,
                 store,
                 written,
-                { null },
+                { uploadName },
                 NetworkState.Always,
                 http,
                 clock,
@@ -513,6 +515,14 @@ internal class NightscoutWorld(
         log.addImported(List(NEWEST_ENTRIES) { TreatmentRecord(treatment(0.01, at = now + Duration.ofHours(3))) })
     }
 
+    /** The phone's *Nightscout upload*, called [name] there, sends everything the phone has to [site] ([NsDocs.treatment]). */
+    fun upload(
+        site: FakeSite,
+        name: String,
+    ) {
+        site.treatments += here().map { JsonObject(NsDocs.treatment(it, name, clock.zone) + ("_id" to FakeSite.json(site.objectId()))) }
+    }
+
     // MARK: what they see
 
     /** Everything this phone shows. */
@@ -543,14 +553,18 @@ internal class NightscoutWorld(
     }
 }
 
-/** [test] over a phone that has read its site once. [new]: what the next address has (null = the same site). */
+/**
+ * [test] over a phone that has read its site once. [new]: what the next address has (null = the same site). [uploadName]: a *Nightscout
+ * upload* was set up before.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun world(
     new: FakeSite? = null,
+    uploadName: String? = null,
     test: suspend NightscoutWorld.() -> Unit,
 ) = runTest {
     val old = FakeSite()
-    val world = NightscoutWorld(this, old, new ?: old)
+    val world = NightscoutWorld(this, old, new ?: old, uploadName = uploadName)
     world.connect()
     world.test()
     assertTrue("the app ended in a test that didn't ask for it", !world.ended)

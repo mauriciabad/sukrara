@@ -132,6 +132,12 @@ object NsTreatmentSync {
         return listOf(key) + FIELDS.map { pulledId(key, it) }
     }
 
+    /** This phone sent [doc]: its source, or its *Nightscout upload*, whose name on a site ([device]) the source takes if it has one. */
+    fun isFrom(
+        doc: JsonObject,
+        device: String,
+    ): Boolean = doc.text("app") == NsDocs.APP && doc.text("device") == device
+
     fun plan(
         from: Instant,
         to: Instant,
@@ -147,7 +153,7 @@ object NsTreatmentSync {
         for (doc in site) {
             if (doc.bool("isValid") == false) continue
             val identifier = doc.text("identifier")
-            val ours = (identifier != null && identifier in ownIds) || (doc.text("app") == NsDocs.APP && doc.text("device") == device)
+            val ours = (identifier != null && identifier in ownIds) || isFrom(doc, device)
             if (ours) {
                 if (identifier != null) oursOnSite[identifier] = doc
                 continue

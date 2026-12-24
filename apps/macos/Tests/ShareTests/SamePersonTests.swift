@@ -921,6 +921,27 @@ import Testing
         }
     }
 
+    /// The phone's *Nightscout upload* sent another app's dose on to the next address, under the id that it has here too: it stays
+    /// here once, as it is there. No such document has this Mac's name: it uploads nowhere.
+    @Test(arguments: [2, 1.5]) func whatThePhoneSentOnCountsOnce(there: Double) async throws {
+        try await NightscoutWorld.run(new: Site()) { w in
+            let id = NightscoutTreatments.id(w.old.add(2, at: w.now), "insulin")
+            try await w.later()
+            let loop = try #require(await w.here(id))
+            var sent = NightscoutTreatments.document(loop, device: "Sukrara-0f1e2d")
+            sent["_id"] = w.new.objectId()
+            sent["insulin"] = there
+            w.new.treatments = [sent]
+            w.measure([w.new])
+            try await w.move()
+            for _ in 0..<2 {
+                #expect(w.new.units() == [there])
+                #expect(await w.amounts() == [there])
+                try await w.later(on: [w.new])
+            }
+        }
+    }
+
     /// Deleted on the other site, then corrected and deleted by the person here (a window was still open with it): that deletion
     /// is theirs, and goes everywhere.
     @Test func whatThePersonDeletesHereIsDeletedOnBoth() async throws {

@@ -1378,26 +1378,27 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   **What the first answer after *Same Person* settles** (both apps, #356; Mac `NightscoutState.arrive`, Android
   `NsSourceState.arrive`): each entry of the last 24 h, there and here, whether it is the same site, a copy, a new site or by
   mistake another person's. What the person did on this device goes there: entries it lacks, a newer version, a deletion. What
-  someone did on a site counts on that site: its correction stays and comes here; a dose that another site deleted is back when
-  this one has it, or has nothing of that one. Only a deletion known to be the person's goes to the new address: one from
+  someone did on a site counts on that site: its correction stays and comes here; a dose that another site deleted is back
+  when this one has it, or has nothing of that one. Only a deletion known to be the person's goes to the new address: one from
   before Sukrara remembered whose it was counts as a site's. An entry it lacks counts as deleted there only when that is
   certain: the site says so, or it lies between two entries of this device's that are there as the same documents (`_id`) and
-  it reached the site within 2 min of its time; at an address this device read before, only an entry it saw there then. In doubt
-  it stays here and goes up: one too many can be seen and deleted. So the last dose, deleted there before this device read it,
-  comes back; one deleted here before it was ever sent doesn't. Another app's entries that the site lacks stay here; one that
-  this app sent to both sites counts once. An entry changed on both sides: this device's change goes up, as without a move. Until
-  the new address answers, nothing changes. Android remembers what a read will change before it changes it, so the app ending at
-  any moment loses and doubles nothing.
-  **A wrong clock** at any read, of the old address or the new one, loses and doubles no dose, and brings none back that was
-  deleted here (both apps). An answer speaks for every entry from the start of its 24 h on, also one with a later time, and for
-  any other that it shows; the rest (today's too, when the device's clock is ahead) stay as they are, `unsettled`, however old
-  they look, and the same rule settles each at the first read that speaks for it. Nor is anything forgotten only because the
-  clock says it is old: who deleted an entry and what a corrected one said before stay as long as the entry is in the log
-  (Android: the entries of the last month, and the last 300 in any case), and the documents stay for a day and for the last 300
-  entries in any case. So what the person deleted here goes from every later address, and stays deleted here also when another
-  tool puts it back on the site.
-  One exception to *counts on that site*, open in #381: with *Nightscout upload* on, a dose that the source's site deleted is
-  also deleted on the upload's site.
+  it reached the site within 2 min of its time; at an address this device read before, only an entry it saw there then. In
+  doubt it stays here and goes up: one too many can be seen and deleted. So the last dose, deleted there before this device
+  read it, comes back; one deleted here before it was ever sent doesn't. Another app's entries that the site lacks stay here;
+  one that this app, or this phone's *Nightscout upload*, sent to both sites counts once. An entry changed on both sides: this
+  device's change goes up, as without a move. Until the new address answers, nothing changes. Android remembers what a read
+  will change before it changes it, so the app ending at any moment loses and doubles nothing.
+  **A wrong clock** at any read, of the old address or the new one, loses and doubles no dose that Sukrara has, and brings
+  none back that was deleted here (both apps). An answer speaks for every entry from the start of its 24 h on, also one with a
+  later time, and for any other that it shows; the rest (today's too, when the device's clock is ahead) stay as they are,
+  `unsettled`, however old they look, and the same rule settles each at the first read that speaks for it. Nor is anything
+  forgotten only because the clock says it is old: who deleted an entry and what a corrected one said before stay as long as
+  the entry is in the log (Android: the entries of the last month, and the last 300 in any case), and the documents stay for a
+  day and for the last 300 entries in any case. So what the person deleted here goes from every later address, and stays
+  deleted here also when another tool puts it back on the site.
+  Open in #381, both with *Nightscout upload* on: a dose that the source's site deleted is also deleted on the upload's site (the
+  exception to *counts on that site*); and when a Mac that read the same site as the phone moves to the upload's site, a dose
+  logged on that Mac in the last 24 h is there twice.
 
 **States and exits**: Source → *Nightscout* → *Continue* → Connect. Connect: typing → *Connect* → connecting (Back
 leaves, nothing saved) → refused / not https / not a Nightscout / no answer / no internet (the reason; fix and
