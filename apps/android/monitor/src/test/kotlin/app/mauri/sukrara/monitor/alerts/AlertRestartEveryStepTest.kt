@@ -25,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.TreeMap
 
 /**
@@ -136,6 +137,10 @@ class AlertRestartEveryStepTest {
                 dieAndStart()
                 look()
             }
+
+        override fun zone(zone: ZoneOffset) {
+            rig.zone = zone
+        }
 
         override fun wrist(): Set<String> = rig.published.wristKinds
 

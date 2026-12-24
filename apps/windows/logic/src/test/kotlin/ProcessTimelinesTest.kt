@@ -25,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.ZoneOffset
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
@@ -178,6 +179,8 @@ class ProcessTimelinesTest {
                 else -> error("not in the interface: $i")
             }
 
+        override fun zone(zone: ZoneOffset) = error("not in the interface: a timeline that travels")
+
         private fun again() = effects(child.ask { Again(it) }, anew = true)
 
         override fun restart(
@@ -208,7 +211,7 @@ class ProcessTimelinesTest {
 
     /** What a phone has and the interface doesn't. */
     private fun ofAPhone(sc: AlertScenarios.Scenario) =
-        sc.wrist || sc.sound || sc.lines.any { l -> l.events.any { e -> listOf("lock", "unlock", "swipe", "ack", "import").any { e.startsWith(it) } } }
+        sc.wrist || sc.sound || sc.lines.any { l -> l.events.any { e -> listOf("lock", "unlock", "swipe", "ack", "import", "zone").any { e.startsWith(it) } } }
 
     @Test fun everyTimeline() {
         val all = AlertScenarios.load()

@@ -62,6 +62,8 @@ data class AlertRecord(
     val sensorEnded: SavedSensorEnded? = null,
     /** Since when its source's readings get their 15 min to come after a start (epoch s); null = none waited for. */
     val sensorWaits: Long? = null,
+    /** Until when [sensor] holds after a start without a word of its source (epoch s); null = it has said something. */
+    val sensorKept: Long? = null,
     /** The last reading that came here while it was new, and of which sensor; null = none yet. */
     val sensorRead: SavedSensorRead? = null,
     /** The end of the last sensor known, for a source that later says *ended* without its date; null = none. */

@@ -119,6 +119,18 @@ import Testing
         #expect(CardAlertsMapping.status(low, marks: [], now: now) == .paused(.low, until: t + 360))
     }
 
+    /// Between two readings the pill counts down; a Mute has an end of its own.
+    @Test func aTrendsMinutesCountFromItsReading() {
+        var high = AlertUIState.idle
+        high.active[.level] = .init(
+            kind: .high, quiet: .fallingBack(inMinutes: 12), firedAt: nil, n: 0, trendAt: now.addingTimeInterval(-60))
+        let card = CardAlertsMapping.of(high, now: now)
+        #expect(card.status == .paused(.high, until: t + 660) && card.byTrend)
+        high.muteAllUntil = now.addingTimeInterval(1800)
+        let muted = CardAlertsMapping.of(high, now: now)
+        #expect(muted.status == .paused(.high, until: t + 1800) && !muted.byTrend)
+    }
+
     @Test func mirroringShowsTakenNeededAndPaused() {
         let carbs = treatment("c1", .carbs, 20, minutesAgo: 5)
         let marks = CardAlertsMapping.marks([carbs])
@@ -127,7 +139,7 @@ import Testing
             -> AlertStatus
         {
             CardAlertsMapping.mirroredStatus(
-                latest: r ?? low, settings: AlertSettings(), marks: m, sideMutes: mutes, muteAll: all, now: now)
+                recent: [r ?? low], settings: AlertSettings(), marks: m, sideMutes: mutes, muteAll: all, now: now)
         }
         #expect(status(marks) == .taken(.low, treatment: marks[0], until: marks[0].t + 900))
         #expect(status([]) == .needed(.low))

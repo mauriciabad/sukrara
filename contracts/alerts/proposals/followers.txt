@@ -19,3 +19,13 @@ settings night=on no_data=off night.no_data=on
 5 sensor off
 24 => follower No glucose data
 end 60
+
+# The wearer's night wakes the wearer's phone by itself, and must wake this one too: at 22:00 No data is on again, and long due.
+scenario No data only at night on this phone: the night begins with the readings gone
+mirror
+at 21:00
+settings night=on no_data=off night.no_data=on
+0 glucose 120
+5 sensor off
+60 => follower No glucose data
+end 70

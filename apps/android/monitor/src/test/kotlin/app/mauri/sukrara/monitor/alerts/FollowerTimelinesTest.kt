@@ -59,6 +59,8 @@ class FollowerTimelinesTest {
             }
         }
 
+        fun ringsByMinute(): List<Pair<Int, String>> = rings(phone.said).map { ((it.first - t0) / 60).toInt() to it.second }
+
         fun differs(rings: Boolean): List<String> = if (rings) rings().map { it.second } else others()
     }
 
@@ -153,7 +155,9 @@ class FollowerTimelinesTest {
         val file = AlertScenarios.dir().resolveSibling("proposals/followers.txt")
         val wrong =
             AlertScenarios.parse(file.name, file.readText()).flatMap { sc ->
-                Life.entries.map { it to told(sc, mirror = !sc.own, it).differs(rings = true) }.filter { it.second.isNotEmpty() }.map { (life, how) ->
+                // by what the file expects: the bare rules can be at fault too
+                val want = sc.lines.flatMap { l -> l.expect.map { l.minute to it.removePrefix("follower ") } }
+                Life.entries.map { it to told(sc, mirror = !sc.own, it).ringsByMinute() }.filter { it.second != want }.map { (life, how) ->
                     println("FOLLOWER proposal $life: ${sc.title} | $how")
                     "$life: ${sc.title}"
                 }
@@ -175,7 +179,8 @@ class FollowerTimelinesTest {
 
     private companion object {
         const val OFF_AT_NIGHT = "No data off at night on this phone: the app starts again in the night"
-        val AT_FAULT = setOf("STAYS: $OFF_AT_NIGHT", "RESTARTS: $OFF_AT_NIGHT", "ALARM_ONLY: $OFF_AT_NIGHT")
+        const val NIGHT_BEGINS = "No data only at night on this phone: the night begins with the readings gone"
+        val AT_FAULT = setOf("STAYS: $OFF_AT_NIGHT", "RESTARTS: $OFF_AT_NIGHT", "ALARM_ONLY: $OFF_AT_NIGHT") + Life.entries.map { "$it: $NIGHT_BEGINS" }
 
         const val NO_DATA = "No glucose data"
         const val LATE_S = 15 * 60L + 1

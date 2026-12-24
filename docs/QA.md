@@ -456,6 +456,12 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       `SYNTHETIC --ez frozen true`: within 2.5 min of the last reading the low that came due rings at once. Settings ›
       Alerts: *Mute highs falling back into range* and *Mute lows rising back into range* side by side, each with *Back
       in range within*; off → the repeats come every 5 min. Mac Settings › Alerts › Automatic Mute shows the same pair.
+- [ ] The pill of a high falling back into range (#388): emulator `SYNTHETIC --ei cycle 45`, then wait until it falls below about
+      200 with nothing logged: the card, the widget, the lock screen, the notification's card and the watch say *8m left* (or so) with
+      the bell, never *Take insulin*, and count down. Pressed: *Highs muted while falling back into range* with **Alert me anyway**; on
+      a phone that follows and mirrors the wearer's alerts the line alone, not *You muted them on this phone*. That phone without
+      a connection: *Take insulin* again 2.5 min after the last reading, as on the wearer's; a Mac that mirrors them too, in the
+      panel and in the widget.
 - [ ] Emulator: `SYNTHETIC --ei cycle 135` (45 mg/dL now) and `--ei cycle 45` (215 mg/dL): real alerts through the
       rules; notification text, channel, sound, repeat.
 - [ ] Grouping (Android 16 / 17 emulators, chip on and off): `SYNTHETIC --ez on true --ei warmupMin 10` + `ALERTS --es
@@ -490,8 +496,14 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       phone out of its reach for 20 min an hour later (#358): the gap fills with values that join the line before and after it. The next value
       (an Aidex X: the second, when closed) shows at the time it is now, home says *Live*, and the sensor's end moves by as much
       as the clock.
-- [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertsTests`: the scenarios) and compare the
+- [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertTimelineTests`: the scenarios) and compare the
       headline and timing with Android.
+- [ ] Mac following the emulator, a low up there (#385): *Mute* 10 min on the Mac's notification, then the Mac's clock an hour back
+      (*Set time automatically* off). *Lows muted* in Notification Center says the new end, the panel counts the same minutes down, no
+      low rings until then; at the end the note is gone and the next one rings, with the emulator's value. Clock right again: the
+      same. *Settings from* to *This Mac's own* and back during a Mute: it goes on, and *Unmute* ends it.
+- [ ] Mac, *Night Alerts* on, System Settings › General › Date & Time, another time zone by hand so that it is night there: the panel says
+      *Night alerts until 7:00* at once; the old zone again: the line goes (#385). Neither needs Sukrara opened again.
 - [ ] Android Do Not Disturb (#184, emulator, fresh install): setup's *Do Not Disturb* shows a moon, *Sukrara doesn't
       alert in Do Not Disturb* and *Let Sukrara through*, no tick, no *Allow*, no red; home has no banner for it. Turn on
       Bedtime / a mode without alarms: home says *Do Not Disturb is on: alerts make no sound* with *Change*; *Send a
@@ -517,6 +529,9 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       Sukrara's page) and *Don't Let Sukrara Through*. A build without the profile (`--no-profile`): *This build of
       Sukrara can't send Time Sensitive alerts…* with *Open Focus Settings*. The panel says nothing about a Focus.
       VoiceOver reads statement, meaning, button. In Spanish too.
+- [ ] Mac, the same build (#385): *Night Alerts* on with hours that include now, *Low* there *Like an alarm* and by day not; Sukrara let
+      through a Focus, Do Not Disturb on, and a low on the emulator followed: it shows and plays. The other way round, *Like an alarm* only by
+      day: the Focus holds it back.
 - [ ] Mac test alert (#364; Settings › Alerts › Details… › *Send Test Alert*): *Sent*. *Play sound* off in System Settings
       → nothing new until it is pressed; then *Alert sounds are off…* with *Open Notification Settings* in place of *Sent*,
       also with the panel's warning hidden; back on → *Sent*. *No sound* chosen → *No sound is chosen*. Mac muted → *This

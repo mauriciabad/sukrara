@@ -27,6 +27,8 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.random.Random
 
 /**
@@ -57,6 +59,7 @@ class AlertWakeTimelinesTest {
             }
         private var runtime = rig.runtime(presenter = shade)
         private var offset = 0L
+        private var zoned: ZoneId = ZoneOffset.UTC
 
         init {
             runBlocking {
@@ -85,8 +88,9 @@ class AlertWakeTimelinesTest {
             runBlocking {
                 at(t, elapsed)
                 // its own timer is the alarm
-                if (input is AlertInput.Tick && t - elapsed == offset) return@runBlocking emptyList()
+                if (input is AlertInput.Tick && t - elapsed == offset && zoned == rig.zone) return@runBlocking emptyList()
                 offset = t - elapsed
+                zoned = rig.zone
                 if (input is AlertInput.Settings) rig.store.setSettings(input.settings)
                 if (input is AlertInput.Treatments) rig.treatments.value = treatmentsOf(input.doses)
                 // cured here, until #394 is in the rules: what is due this second is looked at whatever came
@@ -99,6 +103,10 @@ class AlertWakeTimelinesTest {
                 runtime = rig.runtime(presenter = shade)
                 runtime.start()
             }
+
+        override fun zone(zone: ZoneOffset) {
+            rig.zone = zone
+        }
 
         override fun swiped(kind: AlertKind) =
             runBlocking {
@@ -212,6 +220,10 @@ class AlertWakeTimelinesTest {
         override fun restart(settings: AlertSettings, doses: Doses, sensor: SensorWindow?, t: Long, elapsed: Long): List<AlertEffect> {
             at(t, elapsed)
             return emptyList()
+        }
+
+        override fun zone(zone: ZoneOffset) {
+            phone.zone = zone.id
         }
 
         override fun swiped(kind: AlertKind) = look(WakeEvent.Seen(kind.group.wire, phone.standing.firstOrNull { it.slot == kind.group.wire }?.firing?.id))

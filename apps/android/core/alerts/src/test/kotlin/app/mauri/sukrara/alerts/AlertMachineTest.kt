@@ -246,6 +246,50 @@ class AlertMachineTest {
         assertNull((off.last() as AlertEffect.Schedule).at)
     }
 
+    private fun AlertMachine.reads(vararg mgdl: Int): List<AlertEffect> {
+        start(null, null, null, t0)
+        return mgdl.toList().mapIndexed { i, v -> (t0 + i * 60).let { handle(AlertInput.Reading(AlertReading(it, v)), it) } }.last()
+    }
+
+    /** A machine after a reading a minute from [t0]. */
+    private fun after(vararg mgdl: Int) = machine().apply { reads(*mgdl) }
+
+    /** #388: a phone that mirrors the wearer's alerts and hears nothing more: its pill ends when the wearer's does, by itself. */
+    @Test fun aMirroringFollowersFallingHighEndsWithTheReadings() {
+        for (role in listOf(AlertRole.WEARER, AlertRole.FOLLOWER_MIRROR)) {
+            val m = machine(role)
+            val wake =
+                m
+                    .reads(240, 236, 232, 228, 224)
+                    .filterIsInstance<AlertEffect.Schedule>()
+                    .single()
+                    .at!!
+            assertEquals("$role", t0 + 240 + 151, wake)
+            assertEquals("$role", AlertStatus.Paused(AlertKind.HIGH, t0 + 240 + 11 * 60), m.status(t0 + 240))
+            m.handle(AlertInput.Tick, wake)
+            assertEquals("$role", AlertStatus.Needed(AlertKind.HIGH), m.status(wake))
+        }
+    }
+
+    /** #388: until the next reading the pill of a falling high stays put, also past its minutes: no insulin meanwhile. */
+    @Test fun aFallingHighsPillWaitsForTheNextReading() {
+        val m = after(189, 187, 185, 183, 181)
+        val last = t0 + 240
+        for (s in listOf(0L, 30L, 60L, 90L, 150L)) {
+            m.handle(AlertInput.Tick, last + s)
+            assertEquals("$s s later", AlertStatus.Paused(AlertKind.HIGH, last + 60), m.status(last + s))
+        }
+        // the readings stopped: the quiet ends, and the pill with it
+        m.handle(AlertInput.Tick, last + 151)
+        assertEquals(AlertStatus.Needed(AlertKind.HIGH), m.status(last + 151))
+    }
+
+    @Test fun alertMeAnywayLiftsAFallingHighsPillToo() {
+        val m = after(200, 199, 198, 197, 196)
+        assertEquals(listOf(AlertKind.HIGH), m.handle(AlertInput.Unmute(AlertKind.HIGH), t0 + 240).fires())
+        assertEquals(AlertStatus.Needed(AlertKind.HIGH), m.status(t0 + 240))
+    }
+
     @Test fun uiStateListsQuietSidesWithTheirExits() {
         val m = machine()
         m.start(null, null, null, t0)

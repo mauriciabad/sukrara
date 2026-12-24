@@ -104,11 +104,15 @@ internal class FollowerPhone(
     private val dispatchers = TestDispatchers(StandardTestDispatcher(scheduler))
     private val clock =
         object : Clock {
-            override fun now(): Instant = Instant.ofEpochMilli(t0 * 1000 + scheduler.currentTime)
+            override fun now(): Instant = Instant.ofEpochMilli((t0 + offset) * 1000 + scheduler.currentTime)
 
             override val zone: ZoneId = ZoneOffset.UTC
         }
     private val now get() = clock.now().epochSecond
+
+    /** This phone's clock against the timeline's time (s), which goes by [time]. */
+    private var offset = 0L
+    private val time get() = t0 + scheduler.currentTime / 1000
 
     // what outlives the process
     private val settingsRepo = InMemorySettingsRepository()
@@ -189,7 +193,7 @@ internal class FollowerPhone(
 
         /** The monitoring service: the hub, the alerts, then the source. */
         fun serve() {
-            started += now
+            started += time
             hub.start()
             hub.setLink(link())
             hub.expectReadings(SourceSpec.TheirSukrara)
@@ -292,14 +296,14 @@ internal class FollowerPhone(
         hearAlerts()
         var again = 0
         while (true) {
-            val due = alarmAt?.takeIf { if (at) it <= t else it < t }
-            val next = maxOf(now, due ?: t)
-            if (next > now) {
+            val due = alarmAt?.minus(offset)?.takeIf { if (at) it <= t else it < t }
+            val next = maxOf(time, due ?: t)
+            if (next > time) {
                 again = 0
-                scheduler.advanceTimeBy((next - now) * 1000)
+                scheduler.advanceTimeBy((next - time) * 1000)
                 scheduler.runCurrent()
             }
-            val rings = alarmAt?.takeIf { it <= now && (at || it < t) }
+            val rings = alarmAt?.minus(offset)?.takeIf { it <= time && (at || it < t) }
             if (rings == null) {
                 if (due == null) return
                 continue
@@ -485,6 +489,14 @@ internal class FollowerPhone(
 
     override fun lock(locked: Boolean, t: Long) = input(t) { this.locked.value = locked }
 
+    override fun clock(offset: Long, t: Long) {
+        until(t)
+        this.offset = offset
+        iPhone.offset = offset
+        // the system's notice; an app that sleeps doesn't hear it
+        if (!sleeps) input(t) { process.does { process.runtime.tick() } }
+    }
+
     override fun says(what: String, t: Long) = Unit
 
     override fun ends(t: Long) {
@@ -496,7 +508,7 @@ internal class FollowerPhone(
 
     private fun note(what: String) {
         trace?.add("${now - t0} $what")
-        said += now to what
+        said += time to what
     }
 
     private val backs = HashSet<Pair<Instant, String?>>()

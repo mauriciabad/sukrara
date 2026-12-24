@@ -135,6 +135,17 @@ public struct SideSnoozes: Codable, Equatable, Sendable {
         }
     }
 
+    /// Nothing of `side` is kept here.
+    mutating func drop(_ side: AlertSide) { bySide[side] = nil }
+
+    /// Every side of `other` but no data moves here; one already here stays as it is.
+    mutating func take(from other: inout SideSnoozes) {
+        for (side, sn) in other.bySide where side != .noData {
+            if bySide[side] == nil { bySide[side] = sn }
+            other.bySide[side] = nil
+        }
+    }
+
     /// The clock was set back by `d`: every Mute's end and margin count move with it (a Mute keeps its length).
     mutating func shiftBack(_ d: TimeInterval) {
         bySide = bySide.mapValues { sn in

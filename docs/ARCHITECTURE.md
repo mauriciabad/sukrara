@@ -267,7 +267,7 @@ SukraraAppStore (exe, App Store version) ─► SukraraApp           (no updater
 SukraraRestart (exe, helper) ─► SukraraCore                     (starts the app again after a crash, #321)
 SukraraWidget (exe, appex) ─► SukraraCore, SukraraGraph          (extension-safe only)
 sukrara-snap (exe, debug) ─► SukraraApp
-Tests: CoreTests GraphTests AlertsTests ShareTests AppTests ─► SukraraTesting (fakes, Contracts.url)
+Tests: CoreTests GraphTests AlertsTests ShareTests AppTests ─► SukraraTesting (fakes, Contracts.url, the alert timelines)
 ```
 
 - `SukraraCore`, `SukraraGraph`: nonisolated, compiled with `-application-extension` so the widget can link them.
@@ -411,7 +411,7 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   `state.json` (the treatments, the sensor; Juggluco: `treatments.json`, `history.json`), MiniMed's `pump/`, and `kept.json` once it isn't read. The folder's name says
   whose it is and it never becomes another's; `reads.json` beside only remembers who was read last. The pump stores (`PumpFileStore`, `pump/`, contracts/pump/README.md "The
   stores"): `pump.json` (each source and its last 15 days, the bolus details), `pump-log.jsonl` (one line per change
-  since, folded in every 500 lines and at the first read) and `pump-months/YYYY-MM.json` (older rows, every row kept);
+  since, folded in every 500 lines, at the first read, and with the first write that works after one the disk refused) and `pump-months/YYYY-MM.json` (older rows, every row kept);
   `AppModel` stores each pump update and replays the attached sources at start. An unreadable file is copied to `<name>.corrupt-<unix s>` and reported as a
   `StoreIssue` (never silent "no data"). `KeychainStore.secrets` picks the keychain from the build's entitlements:
   the data-protection keychain in group `QWUV9H4A3G.app.mauri.sukrara` when a provisioning profile granted it
@@ -467,8 +467,14 @@ core); the app shell owns notifications, sounds, timers and storage.
 - `AlertUIState` (`engine.uiState(at:)`) — active alert per group, quiet / relaxed sides with their exits, Mute all;
   `QuietReason` is typed, the words come from `MuteCopy` (`contracts/alerts/copy.json`, en) with `SukraraCore.Durations`.
 - `AlertNotificationIDs` — category / action / notification ids (`app.mauri.sukrara.alert…`, `app.mauri.sukrara.muted`).
-- Tests (`Tests/AlertsTests`, Swift Testing): `ScenarioTests` (one case per timeline in `contracts/alerts/scenarios`,
-  the SPEC §7 driver; also run with an `AlertMirror` for `mirror` scenarios), `SettingsCodecTests`,
+- The timelines (`contracts/alerts/scenarios`, SPEC §7): `SukraraTesting` has the format (`Scenario`), the driver
+  (`runScenario`: her readings, treatments, pump and clock, what her phone publishes, and both devices' timers) and
+  `ScenarioDevice`, what a device hears and what its person notices. `ScenarioTests` (`AlertsTests`) runs them on `RulesDevice`,
+  the rules alone; `AlertTimelineTests` (`AppTests`) on `AlertPathDevice`: `AlertController`, the real `Notifier` over a
+  Notification Center of its own, `AlertAnswers`, and a restart over what was saved. After every moment it also checks what no
+  timeline says: the glucose each alert on screen names, and that the panel and the muted notes say of every Mute what the person
+  set. An iPhone app runs them with a device of its own (roles: `wearer` is her own phone).
+- Other tests (`Tests/AlertsTests`, Swift Testing): `SettingsCodecTests`,
   `EpisodesRestoreTests`, `EngineTests` (safety invariants, effect order, clock jumps, deterministic ids),
   `MuteCopyTests`.
 

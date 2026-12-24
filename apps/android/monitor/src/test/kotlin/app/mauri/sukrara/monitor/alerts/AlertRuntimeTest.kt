@@ -22,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * Every timeline of contracts/alerts/scenarios through the Android runtime (fake shade and alarm, virtual time): the
@@ -78,8 +79,18 @@ class AlertRuntimeTest(private val name: String, private val sc: AlertScenarios.
                 runtime.onState(rig.wearerState(latest = null).copy(latest = r, recent = listOf(r), monitoringStartedAt = started))
             }
 
+        override fun zone(zone: ZoneOffset) {
+            rig.zone = zone
+        }
+
         // the runtime's own account of what its watches say (#248), as the watches get it
         override fun wrist(): Set<String> = rig.published.wristKinds
+
+        // as the notifier was asked to post it, by the rules of now and her Alert sources
+        override fun alarm(id: String): Boolean =
+            rig.presenter.posts
+                .last { it.id == id && !it.silent }
+                .alarm
 
         override fun lock(locked: Boolean) =
             runBlocking {

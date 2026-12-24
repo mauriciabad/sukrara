@@ -5,6 +5,7 @@ package app.mauri.sukrara.alerts
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.ZoneOffset
 
 /**
  * The timelines of a computer that sleeps (contracts/alerts/proposals/sleep.txt; SPEC §1 "A source that must be asked"). They wait
@@ -63,6 +64,8 @@ class SleepProposalsTest {
             t: Long,
             elapsed: Long,
         ) = machine.restart(settings, doses, sensor, t, elapsed)
+
+        override fun zone(zone: ZoneOffset) = machine.zone(zone)
     }
 
     private companion object {
