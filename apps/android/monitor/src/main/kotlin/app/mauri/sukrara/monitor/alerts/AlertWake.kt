@@ -143,9 +143,10 @@ data class Ring(
     val last: Boolean = false,
     /**
      * The same ring has the same id in every look and both processes: what is planned already stays as it is, and nothing rings twice.
-     * The wearer's alert that has just come goes by its own ([of]), else it is the place and the time.
+     * The wearer's alert that has just come goes by its own ([of]), else it is what it says and the time: a low's repeat never
+     * stands for the very low of the same second.
      */
-    val id: String = "$slot@$at",
+    val id: String = "${firing?.kind?.wire ?: slot}@$at",
 ) {
     companion object {
         const val HIGH_CHECK = "high_check"

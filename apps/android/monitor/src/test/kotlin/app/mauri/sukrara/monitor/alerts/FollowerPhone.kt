@@ -135,8 +135,12 @@ internal class FollowerPhone(
     /** What went wrong inside the phone (its own work never ends by it, so a test has to ask). */
     val faults = mutableListOf<String>()
 
-    /** When the app started (epoch s). */
-    val started = mutableListOf<Long>()
+    /** When a reading came (epoch s); whether the timeline starts the app again, and whether a sensor ends in it. */
+    val heardAt = HashSet<Long>()
+    var restarted = false
+        private set
+    var sensorEnds = false
+        private set
 
     var trace: MutableList<String>? = null
 
@@ -193,7 +197,6 @@ internal class FollowerPhone(
 
         /** The monitoring service: the hub, the alerts, then the source. */
         fun serve() {
-            started += time
             hub.start()
             hub.setLink(link())
             hub.expectReadings(SourceSpec.TheirSukrara)
@@ -361,6 +364,7 @@ internal class FollowerPhone(
             return
         }
         // a reading and the alert it set off are one moment, in this order
+        if (input is AlertInput.Reading) heardAt += t
         val heard = if (input is AlertInput.Reading) alerts.filter { it.first == t } else emptyList()
         alerts -= heard.toSet()
         takes(input, t)
@@ -445,10 +449,12 @@ internal class FollowerPhone(
     override fun sensor(end: SensorEndNow?, t: Long) =
         input(t) {
             sensorLife = end
+            sensorEnds = true
             if (life == Life.PUSHES) process.does { look(WakeEvent.Push(emptyList(), sensorNow(), link().source)) } else heard()
         }
 
     override fun restarts(t: Long) {
+        restarted = true
         until(t)
         process.scope.cancel()
         scheduler.runCurrent()

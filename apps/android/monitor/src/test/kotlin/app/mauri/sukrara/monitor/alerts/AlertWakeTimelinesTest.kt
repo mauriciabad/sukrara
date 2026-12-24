@@ -169,7 +169,11 @@ class AlertWakeTimelinesTest {
 
         private fun look(vararg events: WakeEvent) {
             launch(events.toList())
-            if (chaos?.two == true) launch(if (events.all { it.isAgain() } && chaos.random.nextBoolean()) events.toList() else emptyList())
+            // the same reading at the same moment, or a look for nothing in the middle of the other: never before it, which is a
+            // repeat that rings in the second a reading would have ended it (a limit of a plan, not of two writers)
+            if (chaos?.two == true) {
+                if (events.all { it.isAgain() } && chaos.random.nextBoolean()) launch(events.toList()) else launch(emptyList(), chaos.random.nextLong(90, 250))
+            }
             scheduler.runCurrent()
             // both are done within the second
             if (chaos?.two == true) scheduler.advanceTimeBy(990 - scheduler.currentTime % 1000)
@@ -178,8 +182,9 @@ class AlertWakeTimelinesTest {
         /** What both processes can hear of: the same reading, never what the person does. */
         private fun WakeEvent.isAgain() = this is WakeEvent.Given && input is AlertInput.Reading
 
-        private fun launch(events: List<WakeEvent>) {
+        private fun launch(events: List<WakeEvent>, late: Long = 0) {
             scope.launch {
+                delay(late)
                 count++
                 try {
                     looks.look(events)

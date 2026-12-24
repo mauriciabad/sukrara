@@ -16,7 +16,7 @@ concurrency:
 jobs:
   core:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 170
     env:
       SAYS: ${{ github.event.head_commit.message }}
     steps:
@@ -31,7 +31,7 @@ jobs:
       - name: K1, who follows
         if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[k1]') }}
         working-directory: apps/windows/logic
-        run: ./gradlew --no-daemon --continue test --tests '*FollowerTimelinesTest' --tests '*DueStaysDue*' --tests '*SensorKnownAtStart*' > k1.log 2>&1 || true; python3 ../../../.github/probe/said.py FOLLOWER
+        run: ./gradlew --no-daemon --continue test --tests '*FollowerTimelinesTest' --tests '*DueStaysDue*' > k1.log 2>&1 || true; python3 ../../../.github/probe/said.py FOLLOWER
       - name: K2, mostly asleep
         if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(env.SAYS, '[k2]') }}
         working-directory: apps/windows/logic

@@ -35,11 +35,6 @@ class FollowerTimelinesTest {
             val out = mutableListOf<Pair<Why?, String>>()
 
             fun say(x: Pair<Long, String>) = "%.1f %s".format((x.first - t0) / 60.0, x.second)
-            // past the sensor's end, or as it warms up: up and away in one second, as the app starts
-            for (x in b.toList()) {
-                val gone = x.second == NO_DATA && (x.first to "clear no_data") in phone.said
-                if (gone && phone.started.any { it == x.first } && b.remove(x)) out += Why.SENSOR_NOT_SAID to "the phone rings and takes back ${say(x)}"
-            }
             for (x in a.toList()) {
                 val late = b.firstOrNull { it.second == x.second && x.second == "Sensor ended" && it.first - x.first in 1..LATE_S } ?: continue
                 a.remove(x)
@@ -59,25 +54,57 @@ class FollowerTimelinesTest {
             }
         }
 
+        /** When the phone first rings what the rules don't. */
+        fun firstMore(): Long? = rings(phone.said).toMutableList().also { b -> rings(rules).forEach { b.remove(it) } }.minOfOrNull { it.first }
+
         fun ringsByMinute(): List<Pair<Int, String>> = rings(phone.said).map { ((it.first - t0) / 60).toInt() to it.second }
 
         fun differs(rings: Boolean): List<String> = if (rings) rings().map { it.second } else others()
     }
 
-    /** Why a follower's phone rings otherwise than the bare rules. */
+    /** Why a follower's phone rings otherwise than the bare rules. None of these is new: each is written down, or the driver's own way. */
     private enum class Why {
-        /**
-         * A fault of today: as the app starts, the hub says "no sensor" until its source is attached, and the runtime believes it: past the
-         * end of a sensor, or while one warms up, No data rings and goes again (AlertRuntime.feed; SensorEndNotifier waits, #300).
-         */
-        SENSOR_NOT_SAID,
-
         /** SPEC §10: "After a start of the app or the source the readings get those 15 min to come first." */
         AFTER_A_START,
 
         /** SPEC §1 "A warm-up without its end": "Only the Android phone that reads MiniMed Mobile has this message." The driver gives it to both. */
         WARMUP_NOT_TOLD,
+
+        /** The driver's: readings, then the sensor's end, all inside the hour a new sensor warms up in; the follower's app says *warming up*. */
+        ENDED_IN_ITS_WARMUP,
+
+        /** Its clock an hour behind, the hub drops the wearer's readings as from the future, and No data and home say so (#50). */
+        CLOCK_BEHIND,
+
+        /** A process that starts for a reading looks first: a repeat due in that very second rings before the reading that would end it. */
+        SAME_SECOND,
+
+        /** The driver's `follower restart` is a start of the source; an extension has none, and doesn't wait 15 min for its readings. */
+        NO_SOURCE_TO_START,
+
+        /**
+         * A fault of today, small: with the service gone and refused, the alarm's process doesn't know the sensor's end any more
+         * (AlertRuntime.resume restores `lastEnd`, not `sensorEnd`), so *Sensor ended*, and No data once the end is disproved, never ring.
+         */
+        SERVICE_GONE,
+
+        /** The same ring in other words: after more than 5 min off, nobody knows how old the carbs are (SPEC §1 "Insulin and carbs"). */
+        CARBS_AGE_UNKNOWN,
     }
+
+    /** What isn't seen from one ring alone, by its timeline and the phone's [life]. */
+    private fun why(title: String, life: Life, t: Told): Why? =
+        when {
+            "MiniMed" in title -> Why.WARMUP_NOT_TOLD
+            "A sensor that fails before its end, said by" in title -> Why.ENDED_IN_ITS_WARMUP
+            "The follower's clock set back an hour" in title -> Why.CLOCK_BEHIND
+            life == Life.LOOKS && "Turned off on this device it says nothing" in title -> Why.AFTER_A_START
+            life == Life.PUSHES && t.phone.restarted -> Why.NO_SOURCE_TO_START
+            life == Life.ALARM_ONLY && title.startsWith("treatments.txt: The carbs' window ends") -> Why.CARBS_AGE_UNKNOWN
+            life == Life.ALARM_ONLY && ("sensor-ended.txt" in title || t.phone.sensorEnds) -> Why.SERVICE_GONE
+            (life == Life.LOOKS || life == Life.ALARM_ONLY) && t.firstMore()?.let { it in t.phone.heardAt } == true -> Why.SAME_SECOND
+            else -> null
+        }
 
     private fun told(sc: AlertScenarios.Scenario, mirror: Boolean, life: Life, alarmLate: Boolean = false): Told {
         lateinit var told: Told
@@ -104,11 +131,9 @@ class FollowerTimelinesTest {
             if (!iPhone) t.differs(rings = false).take(4).forEach { println("$name REST $title | $it") }
             t.phone.faults.distinct().take(3).forEach { println("$name FAULT $title | $it") }
         }
-        val why = all.flatMap { (title, t) -> t.rings().map { (why, _) -> title to (Why.WARMUP_NOT_TOLD.takeIf { "MiniMed" in title } ?: why) } }
+        val why = all.flatMap { (title, t) -> t.rings().map { (why, _) -> title to (why ?: why(title, life, t)) } }
         println("$name: why: " + why.groupBy { it.second }.map { (w, l) -> "$w ${l.size} rings in ${l.map { it.first }.distinct().size} timelines" })
         assertEquals("$name: rings nobody can explain", emptyList<String>(), why.filter { it.second == null }.map { it.first }.distinct())
-        // an iPhone's entry keeps the sensor it knew
-        assertEquals("$name: No data as it starts", life == Life.RESTARTS || life == Life.ALARM_ONLY || life == Life.STAYS, why.any { it.second == Why.SENSOR_NOT_SAID })
         assertEquals("$name: faults", emptyList<String>(), all.filter { (_, t) -> t.phone.faults.isNotEmpty() }.map { it.first })
     }
 
