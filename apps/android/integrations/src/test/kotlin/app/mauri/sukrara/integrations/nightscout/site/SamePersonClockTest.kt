@@ -29,7 +29,7 @@ class SamePersonClockTest {
     val sentLog = SentLog()
 
     /** Behind and ahead: some of the day's doses are outside the first answer, all of them, and the log itself. */
-    private val wrong = listOf(-30L, -12, -1, 3, 12, 30, 40 * 24).map(Duration::ofHours)
+    private val wrong = listOf(-30L, -12, -1, 3, 12, 30, 960).map(Duration::ofHours)
 
     /** [NightscoutWorld.move] with the clock [by] ahead when the address answers, also at the read after; then put right. */
     private suspend fun NightscoutWorld.moveWithTheClock(
