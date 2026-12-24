@@ -19,8 +19,9 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   highest, `cycle 0` 130 and rising; a sensor that ends in N min; a new one warming up for W min, its first reading L min later; a reading every 5 min
   like MiniMed's, 40 h of backfill instead of three days: a new source's first days; 90 days of the curve stored
   straight into the history before the backfill, in seconds: the 90-day report; `level`: a flat value instead of the
-  curve, a high that stays for Q34's unexplained-high checklist), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder
-  true]` (made-up alerts through the real notifier, outside the alert rules), `PEN_READ …`, `PEN_TAGS --ez blocked
+  curve, a high that stays for Q34's unexplained-high checklist), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--el slowMs
+  3400] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert rules; `slowMs`: Android takes that
+  long to show each), `PEN_READ …`, `PEN_TAGS --ez blocked
   true|false` and `PEN_JUGGLUCO --ez installed true|false` (docs/FEATURES.md "Sensor reminders and countdowns",
   "Insulin pens"), `FAULT --es at start|later|native|none [--ei times 1]` (Q36), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen
   = no relay: Q22), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local
@@ -416,8 +417,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
       The same from the rules (`SYNTHETIC --ei cycle 135`), *Send a test alert*, during a call (`adb emu gsm call 5551234`: quiet
       and short), and with a sound chosen in Android's settings. Music in the car stops for an alarm and comes back. Do Not
-      Disturb without alarms, *Silent* on the channel, volume 0, silent mode at notification volume: nothing sounds. A swipe or
-      *Mute* stops the sound. *Recent activity* says who sounded it.
+      Disturb without alarms, *Silent* on the channel, notification volume 0, silent mode at notification volume: nothing sounds. A
+      swipe or *Mute* stops the sound, and within the first second it never starts. A slow post (`ALERTS --es kinds low --el slowMs
+      3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.
+      *Recent activity* says who sounded it.
 - [ ] Quiet while heading back into range (#193): emulator `SYNTHETIC --ei cycle 135` (the trough now): *Very low
       glucose* rings; about 10 min later, rising, its repeat doesn't come and Active now / the home sheet say *Low
       alerts muted while rising back into range* with **Alert me anyway** (es *… mientras sube hacia el rango*);

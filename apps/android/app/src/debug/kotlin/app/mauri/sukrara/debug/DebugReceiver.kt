@@ -21,6 +21,7 @@ import app.mauri.sukrara.integrations.aaps.AapsReceiver
 import app.mauri.sukrara.monitor.MonitoringService
 import app.mauri.sukrara.monitor.alerts.AlertChannels
 import app.mauri.sukrara.monitor.alerts.DueRing
+import app.mauri.sukrara.monitor.alerts.TimedCalls
 import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.pen.PenReadActivity
 import app.mauri.sukrara.pen.opennov.PenDose
@@ -760,12 +761,13 @@ object DebugFakes {
     }
 
     /**
-     * `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]`: posts made-up alerts of [kinds] (contract ids) through the
+     * `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--el slowMs 3400] [--ez reminder true]`: posts made-up alerts of [kinds] (contract ids) through the
      * real presenter (the glucose notification rings, docs/36), one after another [gapMs] apart, with the alert settings in use (each kind's alarm, sound,
      * channel). Outside the alert runtime: their actions change nothing, and they replace a real alert showing in the
      * same slot (emulator only). For checking how Android plays alerts that
      * come close together (`adb logcat -b events -s notification_alert`: politeness state and mute reason), and whether
      * Android or Sukrara's own player sounded them (`adb logcat -s SukraraDebug`: `ALERTS: low SUKRARA: …`, #372).
+     * [slowMs]: Android takes that long for each post, which is given up after 3 s as the runtime does, and lands after all (#367).
      * `reminder`: plain notifications on the same channels as `CATEGORY_REMINDER` instead (the comparison).
      */
     private fun alerts(
@@ -779,6 +781,8 @@ object DebugFakes {
                 graph.alerts.store.settings
                     .first()
             val gap = intent.getLongExtra("gapMs", 0L)
+            val slow = intent.getLongExtra("slowMs", 0L)
+            val calls = TimedCalls(3_000)
             val reminder = intent.getBooleanExtra("reminder", false)
             // through the presenter: the glucose notification rings (or, with Separate alert notifications, separate alerts)
             val notifier = graph.alerts.presenter
@@ -816,14 +820,21 @@ object DebugFakes {
                             .build()
                     context.getSystemService(android.app.NotificationManager::class.java).notify(9100 + i, n)
                 } else {
-                    notifier.show(
-                        Firing(kind, "debug-$now-$i", 1, reading, 70.0, now),
-                        settings,
-                        silent = false,
-                        who = null,
-                        relaxedMin = 0,
-                    )
-                    due += DueRing(kind.group.wire, kind, settings.rule(kind).alarm)
+                    if (!calls.stuck) notifier.landed()
+                    val posted =
+                        runCatching {
+                            calls.run(late = { notifier.late(kind.group) }) {
+                                if (slow > 0) Thread.sleep(slow)
+                                notifier.show(
+                                    Firing(kind, "debug-$now-$i", 1, reading, 70.0, now),
+                                    settings,
+                                    silent = false,
+                                    who = null,
+                                    relaxedMin = 0,
+                                )
+                            }
+                        }.onFailure { Log.w("SukraraDebug", "ALERTS: ${kind.wire} not posted: ${it.javaClass.simpleName}") }.isSuccess
+                    due += DueRing(kind.group.wire, kind, settings.rule(kind).alarm, posted, late = !posted)
                     if (gap > 0) prove()
                 }
             }
