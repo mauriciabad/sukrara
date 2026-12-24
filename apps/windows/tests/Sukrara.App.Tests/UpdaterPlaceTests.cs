@@ -197,7 +197,9 @@ public sealed class UpdaterPlaceTests : IDisposable
         var src = Path.GetFullPath(Path.Combine(Testing.Contracts.Root, "..", "apps", "windows", "src"));
         var programs = Directory.EnumerateFiles(src, "*.csproj", SearchOption.AllDirectories)
             .Where(p => File.ReadAllText(p).Contains("<OutputType>WinExe</OutputType>", StringComparison.Ordinal))
-            .Select(p => Path.GetFileNameWithoutExtension(p)!);
+            .Select(p => Path.GetFileNameWithoutExtension(p)!)
+            // and the logic's, which another project makes (docs/67)
+            .Append(Path.GetFileNameWithoutExtension(LogicCommand.Java));
         Assert.Equal(programs.Order(StringComparer.Ordinal), OwnPrograms.Names.Order(StringComparer.Ordinal));
     }
 }

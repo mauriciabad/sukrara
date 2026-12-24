@@ -14,7 +14,8 @@ sealed record LogicCommand(string Program, string Arguments, string Directory)
 {
     /// <summary>THE command that starts an installed logic: Java's program and its arguments, their paths from the folder it
     /// is installed in, <c>logic</c> beside Sukrara.exe.</summary>
-    const string Java = @"bin\java.exe", Main = @"-jar lib\logic.jar";
+    internal const string Java = @"bin\java.exe";
+    const string Main = @"-jar lib\logic.jar";
 
     /// <summary>A program that is all there is of it: a stand-in's.</summary>
     internal static LogicCommand Of(string program, string arguments = "") =>

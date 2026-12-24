@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Makes a release of Sukrara for Windows (docs/66-windows-distribution.md), in two steps on two computers:
 
-    python tools/release/windows-release.py build [--out DIR]      on Windows: builds, packs, checks; signs nothing
+    python tools/release/windows-release.py build --logic ZIP [--logic ZIP] [--out DIR]
+                                                                   on Windows: builds, packs, checks; signs nothing
     python3 tools/release/windows-release.py sign DIR [--key-file FILE]    on the owner's Mac: signs, writes the feed
     python tools/release/windows-release.py build --dry-run        the first step from any tree, to try it: nothing in
                                                                    it can be released
@@ -20,6 +21,10 @@ sukrara-windows`, Sparkle's tool, as the Mac app's). It checks that DIR is what 
 Sparkle's sign_update, checks the signature with the very key the app has (UpdateKey.cs) and writes the items into
 website/public/appcast-windows.xml, through the Mac feed's own code (appcast.py). It publishes nothing: the GitHub release
 with these files comes first, then the feed is committed, so no item names a download that isn't there yet.
+
+`--logic` is the other half of the app (docs/67): the folder `logic` with Android's Kotlin and its Java, built on GitHub from the
+same commit, one a processor, as the zip GitHub made or unpacked. It says in build.json what it is, and only a release build
+of a clean commit gets in. Without one for arm64 the x64 one goes there too: Windows runs it emulated.
 
 Python 3.9 stdlib. Tests: python3 tools/release/test_windows_release.py
 """
@@ -46,6 +51,7 @@ SOURCES = WINDOWS + "src/"
 KEY_SOURCE = SOURCES + "Sukrara/Updater/UpdateKey.cs"
 IDS_SOURCE = SOURCES + "Sukrara.Core/Identifiers.cs"
 PLACE_SOURCE = SOURCES + "Sukrara/Updater/VelopackPlace.cs"
+PAGE_SOURCE = SOURCES + "Sukrara.App/Logic/LogicJson.cs"
 FEED = "website/public/appcast-windows.xml"
 ACCOUNT = "sukrara-windows"  # the key's name in the Mac's keychain
 MIN_WINDOWS = "10.0.17763"  # Sukrara.csproj's TargetPlatformMinVersion
@@ -186,10 +192,9 @@ def file_version(data):
     return "%d.%d.%d" % (high >> 16, high & 0xFFFF, low >> 16)
 
 
-def file_problems(files, arch, version, debug):
-    """What is wrong in a build's files ({path in it: bytes})."""
+def file_problems(files, arch, version, debug, logic_arch=None):
+    """What is wrong in a build's files ({path in it: bytes}). `logic_arch`: the processor of what is in logic/."""
     out = []
-    want = ARCHS[arch][1]
     for name in PROGRAMS:
         if name not in files:
             out.append("%s is missing" % name)
@@ -202,6 +207,7 @@ def file_problems(files, arch, version, debug):
             out.append("%s: debug symbols" % name)
         # only what runs: descriptions (.winmd) and texts (.mui) are for every processor
         m = machine(data) if name.lower().endswith((".exe", ".dll")) else None
+        want = ARCHS[logic_arch if logic_arch and name.startswith(LOGIC) else arch][1]
         if m is not None and m != want and not (m == ANY_PROCESSOR and name.lower().endswith(".dll")):
             out.append("%s is for another processor (0x%x)" % (name, m))
         if os.path.basename(name).startswith("Sukrara") and m is not None:
@@ -247,6 +253,81 @@ def package_problems(path, built, pid, version, arch):
     out += ["%s isn't the one that was built" % n for n in sorted(set(have) & set(built)) if have[n] != built[n]]
     out += ["the updater is missing"] if "Squirrel.exe" not in have else []
     return out
+
+
+# MARK: the logic
+
+LOGIC = "logic/"
+# what the app starts (LogicCommand), and what its makers' makers ask to be passed on
+LOGIC_NEEDS = ("bin/java.exe", "lib/logic.jar", "THIRD-PARTY-NOTICES.txt")
+
+
+def logic_of(path, work):
+    """The logic at `path`, a folder or a zip of it, as a folder, with what it says of itself and the zip's SHA-256 (None for a
+    folder): the release session compares that with GitHub's own record of the run that built it."""
+    said_by = None
+    if os.path.isfile(path):
+        said_by = sha256(path)
+        with zipfile.ZipFile(path) as z:
+            z.extractall(work)
+        path = work
+    # GitHub's zip has the folder's content, or the folder
+    if not os.path.exists(os.path.join(path, "build.json")) and os.path.isdir(os.path.join(path, "logic")):
+        path = os.path.join(path, "logic")
+    try:
+        said = json.loads(read(path, "build.json"))
+    except (OSError, ValueError):
+        raise Refused("%s doesn't say what it is: no build.json that can be read" % path)
+    return path, said, said_by
+
+
+def logic_problems(files, said, commit, page):
+    """Why this logic ([] = it may) can't go into a release of `commit`, whose app speaks version `page` of docs/67."""
+    out = []
+    if said.get("kind") != "release":
+        out.append("it is a %s build: only a release build has no made-up readings in it" % said.get("kind"))
+    if said.get("clean") is not True:
+        out.append("it was built from a tree with changes")
+    if said.get("commit") != commit:
+        out.append("it was built from %s, the app from %s" % (str(said.get("commit"))[:8], commit[:8]))
+    if said.get("page") != page:
+        out.append("it speaks version %s of docs/67, the app %s" % (said.get("page"), page))
+    if said.get("processor") not in ARCHS:
+        out.append("it says no processor that is known: %s" % said.get("processor"))
+    out += ["it has no %s" % n for n in LOGIC_NEEDS if n not in files]
+    if not any(n.startswith("legal/") for n in files):
+        out.append("it has no legal/: Java's licences")
+    return out
+
+
+def page_version(root):
+    m = re.search(r"const int Version = (\d+);", read(root, PAGE_SOURCE))
+    if not m:
+        raise Refused("no version of docs/67 in %s: the script and the app no longer fit" % PAGE_SOURCE)
+    return int(m.group(1))
+
+
+def logics(paths, work, commit, page, dry_run):
+    """{processor of the app: (folder, what it says, its zip's SHA-256)}; arm64 without its own gets the x64 one."""
+    found = {}
+    for i, path in enumerate(paths):
+        folder, said, zipped = logic_of(path, os.path.join(work, str(i)))
+        problems = logic_problems(folder_files(folder), said, commit, page)
+        for p in problems:
+            print("the logic at %s: %s" % (path, p), flush=True)
+        if problems and not dry_run:
+            raise Refused("the logic at %s can't be released" % path)
+        if said.get("processor") in found:
+            raise Refused("two logics for %s" % said["processor"])
+        found[said.get("processor")] = (folder, said, zipped)
+    if "x64" not in found:
+        if dry_run and not paths:
+            print("no logic: this build can't read glucose or alert, and a release would be refused", flush=True)
+            return {}
+        raise Refused("no logic for x64: without one the app can't read glucose or alert (--logic)")
+    if "arm64" not in found:
+        print("arm64 gets the x64 logic, which Windows runs emulated there", flush=True)
+    return {arch: found.get(arch, found["x64"]) for arch in ARCHS}
 
 
 # MARK: the licences of what ships
@@ -353,7 +434,7 @@ def same_vpk(root):
         raise Refused("vpk is %s and the app's Velopack %s: they go together" % (tool, package and package.group(1)))
 
 
-def build(root, out, dry_run):
+def build(root, out, dry_run, logic=()):
     if os.name != "nt":
         raise Refused("the build runs on Windows only (WinUI); `sign` is the step for the Mac")
     app, version = windows_app(root), read(root, WINDOWS + "VERSION").strip()
@@ -376,6 +457,7 @@ def build(root, out, dry_run):
                DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_ROLL_FORWARD="Major")
     run([net, "tool", "restore"], windows, env)
     commit = git(root, "rev-parse", "HEAD")[1]
+    halves = logics(logic, os.path.join(out, "work", "logic"), commit, page_version(root), dry_run)
     files = []
     for arch, (platform, _) in ARCHS.items():
         work = os.path.join(out, "work", arch)
@@ -385,8 +467,11 @@ def build(root, out, dry_run):
         run([net, "publish", "src/Sukrara/Sukrara.csproj", "-c", "Release", "-v", "q", "-p:Platform=" + platform,
              "-p:ArtifactsPath=" + os.path.join(work, "build"), "-o", publish] + says, windows, env)
         write_notices(os.path.join(work, "build"), publish, "win-" + arch)
+        half = halves.get(arch)
+        if half:
+            shutil.copytree(half[0], os.path.join(publish, LOGIC))
         built = folder_files(publish)
-        stop("the %s build" % arch, file_problems(built, arch, version, debug))
+        stop("the %s build" % arch, file_problems(built, arch, version, debug, half and half[1].get("processor")))
         packed = os.path.join(work, "packed")
         # Sukrara has no code of Velopack's in Main, which vpk looks for: Velopack runs a version with a hook's argument, and
         # LaunchPlan.FromInstaller and InstallHooks answer it, tested. No desktop icon: the Start menu is enough.
@@ -405,7 +490,8 @@ def build(root, out, dry_run):
         print("%s: %d files, %.0f MB, checked" % (arch, len(built), sum(map(len, built.values())) / 1e6), flush=True)
     shutil.rmtree(os.path.join(out, "work"))
     write(os.path.join(out, "SHA256SUMS.txt"), "".join("%s  %s\n" % (f["sha256"], f["name"]) for f in files))
-    release = {"version": version, "commit": commit, "dryRun": dry_run, "files": files}
+    release = {"version": version, "commit": commit, "dryRun": dry_run, "files": files,
+               "logic": {arch: dict(said, sha256=zipped) for arch, (_, said, zipped) in halves.items()}}
     write(os.path.join(out, "release.json"), json.dumps(release, indent=2) + "\n")
     if dry_run:
         # the feed as `sign` would write it, with no signature: the app refuses it
@@ -605,6 +691,8 @@ def main(argv):
     steps = p.add_subparsers(dest="step", required=True)
     b = steps.add_parser("build", help="on Windows: build, pack and check")
     b.add_argument("--out", help="an empty folder (default: apps/windows/artifacts/release/<version>)")
+    b.add_argument("--logic", action="append", default=[], metavar="ZIP",
+                   help="the other half of the app (docs/67), built on GitHub from the same commit; once a processor")
     b.add_argument("--dry-run", action="store_true", help="from any tree, to try it; nothing in it can be released")
     s = steps.add_parser("sign", help="on the Mac with the key: sign and write the feed")
     s.add_argument("folder", help="what `build` left")
@@ -613,7 +701,7 @@ def main(argv):
     a = p.parse_args(argv)
     try:
         if a.step == "build":
-            build(ROOT, a.out, a.dry_run)
+            build(ROOT, a.out, a.dry_run, a.logic)
         else:
             sign(ROOT, a.folder, a.key_file, a.feed)
     except (Refused, ValueError) as e:

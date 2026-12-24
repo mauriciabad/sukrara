@@ -86,6 +86,73 @@ class Checks(unittest.TestCase):
         self.assertTrue(key is None or len(key) == 32)
 
 
+class Logic(unittest.TestCase):
+    """The other half of the app: only a release build of the same commit gets in."""
+    COMMIT = "ab" * 20
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home)
+
+    def folder(self, name="one", without=(), **said):
+        what = {"commit": self.COMMIT, "clean": True, "kind": "release", "processor": "x64", "page": 1, "java": "25.0.1"}
+        files = {"build.json": wr.json.dumps(dict(what, **said)), "bin/java.exe": "", "lib/logic.jar": "",
+                 "legal/java.base/LICENSE": "GPL", "THIRD-PARTY-NOTICES.txt": "MIT"}
+        for path, text in files.items():
+            if path not in without:
+                full = os.path.join(self.home, name, path)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                wr.write(full, text)
+        return os.path.join(self.home, name)
+
+    def take(self, *paths, dry_run=False):
+        return wr.logics(paths, os.path.join(self.home, "work"), self.COMMIT, 1, dry_run)
+
+    def problems(self, **said):
+        folder = self.folder(**said)
+        return wr.logic_problems(wr.folder_files(folder), wr.logic_of(folder, "")[1], self.COMMIT, 1)
+
+    def test_a_release_build_of_this_commit_gets_in(self):
+        self.assertEqual(self.problems(), [])
+        both = self.take(self.folder())
+        # Windows on ARM runs the x64 one
+        self.assertEqual({a: b[1]["processor"] for a, b in both.items()}, {"x64": "x64", "arm64": "x64"})
+        both = self.take(self.folder(), self.folder("two", processor="arm64"))
+        self.assertEqual(both["arm64"][1]["processor"], "arm64")
+
+    def test_anything_else_is_refused_and_named(self):
+        for said, word in (({"kind": "test"}, "a test build"), ({"clean": False}, "with changes"),
+                           ({"commit": "cd" * 20}, "built from cdcdcdcd"), ({"page": 2}, "version 2 of docs/67"),
+                           ({"processor": "x86"}, "x86"), ({"without": ("legal/java.base/LICENSE",)}, "Java's licences"),
+                           ({"without": ("lib/logic.jar",)}, "no lib/logic.jar")):
+            shutil.rmtree(os.path.join(self.home, "one"), ignore_errors=True)
+            found = self.problems(**said)
+            self.assertEqual(len(found), 1, said)
+            self.assertIn(word, found[0])
+            with self.assertRaises(wr.Refused):
+                self.take(os.path.join(self.home, "one"))
+        # none at all, one that says nothing, and one only for ARM
+        for paths in ([], [self.home], [self.folder("arm", processor="arm64")]):
+            with self.assertRaises(wr.Refused):
+                self.take(*paths)
+        self.assertEqual(self.take(dry_run=True), {})
+
+    def test_the_zip_github_made(self):
+        self.folder("in/logic")
+        zipped = shutil.make_archive(os.path.join(self.home, "logic-windows-x64"), "zip", os.path.join(self.home, "in"))
+        folder, said, sha = self.take(zipped)["x64"]
+        self.assertTrue(os.path.exists(os.path.join(folder, "bin", "java.exe")))
+        self.assertEqual((said["java"], sha), ("25.0.1", wr.sha256(zipped)))
+
+    def test_its_programs_are_of_its_own_processor(self):
+        files = a_build(**{"logic/bin/java.exe": program(0x8664), "Sukrara.exe": program(0xAA64),
+                           "Sukrara.Restart.exe": program(0xAA64), "Sukrara.dll": program(0xAA64),
+                           "createdump.exe": program(0xAA64)})
+        self.assertEqual(wr.file_problems(files, "arm64", "0.2.0", set(), "x64"), [])
+        self.assertEqual(wr.file_problems(files, "arm64", "0.2.0", set()),
+                         ["logic/bin/java.exe is for another processor (0x8664)"])
+
+
 class Licences(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()

@@ -13,8 +13,9 @@ namespace Sukrara.Desktop;
 /// update.</summary>
 static class OwnPrograms
 {
-    /// <summary>Their file names without <c>.exe</c>. A new one goes here.</summary>
-    public static readonly ValueList<string> Names = ["Sukrara", "Sukrara.Restart"];
+    /// <summary>Their file names without <c>.exe</c>. A new one goes here. <c>java</c>: the logic's (docs/67), of this folder like
+    /// the others; whoever else runs Java isn't meant.</summary>
+    public static readonly ValueList<string> Names = ["Sukrara", "Sukrara.Restart", "java"];
 
     /// <summary>How long the last one of them may take (s): less than the 60 s Velopack waits for the app itself.</summary>
     public const double Patience = 20;
