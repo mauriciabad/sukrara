@@ -4,6 +4,7 @@
 import SukraraAlerts
 import SukraraCore
 import SwiftUI
+import UIKit
 
 /// *Where does your glucose come from?*
 struct WhereFromPage: View {
@@ -65,7 +66,8 @@ private struct ServiceLogo: View {
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 30
 
     var body: some View {
-        Image(name)
+        // most lie in the app as files, shared with the Mac's app: only UIKit finds those by their name
+        Image(uiImage: UIImage(named: name) ?? UIImage())
             .resizable()
             .scaledToFit()
             .frame(width: side, height: side)

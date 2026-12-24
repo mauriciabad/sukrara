@@ -41,6 +41,7 @@
         var body: some View {
             if let steps = page.steps {
                 StartView(path: steps)
+                    .task { if page == .permissionsOff { await model.askToAlert(bluetooth: false) } }
             } else {
                 switch page {
                 case .add: HomeView(job: .add(focus: nil))

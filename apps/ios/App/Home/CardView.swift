@@ -19,7 +19,10 @@ struct CardView: View {
     @Environment(\.displayScale) private var scale
 
     /// The card alone keeps its size with large text: VoiceOver reads it.
-    static let height: CGFloat = 330
+    private var height: CGFloat {
+        // without a graph (warm-up, nothing read yet) it is a line
+        data.readings.isEmpty ? 90 : 330
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -42,7 +45,7 @@ struct CardView: View {
                 .position(x: pill.midX, y: pill.midY)
             }
         }
-        .frame(height: Self.height)
+        .frame(height: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             GlucoseCard.accessibilityLabel(data, unit: look.unit, surface: .test, config: look.config)
