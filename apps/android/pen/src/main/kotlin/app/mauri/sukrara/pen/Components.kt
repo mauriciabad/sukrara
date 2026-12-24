@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.MotionEvent
@@ -125,7 +126,9 @@ class PenReadActivity : ComponentActivity() {
         window.decorView
         window.setBackgroundDrawable(ColorDrawable(0))
         // the close is the app's own animation ([PenMomentClose]): no system one after it
-        overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        }
         windowManager.addCrossWindowBlurEnabledListener(blurListener)
         also =
             PenAlsoTook(
@@ -278,6 +281,10 @@ class PenReadActivity : ComponentActivity() {
                 ?.stage == PenReadState.Stage.Reading
         if (!visible && !isFinishing) module.windowRead?.let(module::showLater)
         finish()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
     }
 
     /** The countdown ended: the moment closes, but never under a pen that is being read. */

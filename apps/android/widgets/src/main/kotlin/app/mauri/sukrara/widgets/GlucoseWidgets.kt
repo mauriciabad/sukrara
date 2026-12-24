@@ -44,6 +44,7 @@ import app.mauri.sukrara.graph.GlucoseLook
 import app.mauri.sukrara.graph.GraphPalette
 import app.mauri.sukrara.graph.RoundedFont
 import app.mauri.sukrara.graph.SensorBadge
+import app.mauri.sukrara.graph.SystemColors
 import app.mauri.sukrara.graph.cardModelOf
 import app.mauri.sukrara.graph.widgetCardStyle
 import kotlin.math.min
@@ -110,9 +111,9 @@ fun widgetPalette(
     ) = context.getColor(if (dark) night else light)
     return GraphPalette.of(dark).copy(
         bg = c(android.R.color.system_accent2_50, android.R.color.system_accent2_800),
-        ink = c(android.R.color.system_on_surface_light, android.R.color.system_on_surface_dark),
-        inkSoft = c(android.R.color.system_on_surface_variant_light, android.R.color.system_on_surface_variant_dark),
-        grid = c(android.R.color.system_outline_variant_light, android.R.color.system_outline_variant_dark),
+        ink = SystemColors.onSurface(context, dark),
+        inkSoft = SystemColors.onSurfaceVariant(context, dark),
+        grid = SystemColors.outlineVariant(context, dark),
     )
 }
 

@@ -122,7 +122,7 @@ class TestTreatmentsApp :
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = TestTreatmentsApp::class)
+@Config(sdk = [33, 36], application = TestTreatmentsApp::class)
 class QuickTreatmentTest {
     private val app = ApplicationProvider.getApplicationContext<TestTreatmentsApp>()
 

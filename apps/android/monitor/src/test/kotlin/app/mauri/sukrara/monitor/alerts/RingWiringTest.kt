@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 
 /** Every notification that rings is watched, on the channel it rings on, and none that shows without sound (#372). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class RingWiringTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)

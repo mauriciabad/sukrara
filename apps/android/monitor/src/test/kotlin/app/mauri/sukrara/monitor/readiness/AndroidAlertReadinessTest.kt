@@ -42,7 +42,7 @@ import org.robolectric.annotation.Config
  * answers them, and where their buttons go.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class AndroidAlertReadinessTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val nm = app.getSystemService(NotificationManager::class.java)
@@ -122,7 +122,19 @@ class AndroidAlertReadinessTest {
         assertFalse(r.testUnlockedSound())
     }
 
-    @Test fun vibrateOnlyWhenUnlockedReadsAndroidsValueWhenItMay() {
+    @Test
+    @Config(sdk = [33])
+    fun beforeAndroid15NothingOnlyVibratesWhileUnlockedAndNothingIsAsked() {
+        Settings.System.putInt(app.contentResolver, "notification_cooldown_vibrate_unlocked", 1)
+        assertEquals(false, NotificationCooldown.vibrateOnlyWhenUnlocked(app))
+        val r = readiness()
+        settled(r)
+        assertFalse(AlertRequirement.SoundWhenUnlocked in r.readiness.value.missing)
+    }
+
+    @Test
+    @Config(sdk = [36])
+    fun vibrateOnlyWhenUnlockedReadsAndroidsValueWhenItMay() {
         // Robolectric lets the app read it (a phone throws: NotificationCooldown answers null and the person is asked)
         Settings.System.putInt(app.contentResolver, "notification_cooldown_vibrate_unlocked", 1)
         assertEquals(true, NotificationCooldown.vibrateOnlyWhenUnlocked(app))

@@ -9,6 +9,8 @@
     <string name="ds_not_available">Not available</string>
     <string name="ds_working">One moment…</string>
     <string name="ds_from_their_phone">Comes from their phone</string>
+    <!-- why something is greyed on an older phone: %1$s = Android's version ("16") -->
+    <string name="ds_needs_android">Needs Android %1$s or newer</string>
     <string name="ds_needs_switch">Needs the switch above on</string>
     <string name="ds_pick_one">Pick one first</string>
     <string name="ds_needs_time">Type a valid time</string>

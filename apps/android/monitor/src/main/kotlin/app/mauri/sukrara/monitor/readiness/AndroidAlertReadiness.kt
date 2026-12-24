@@ -17,6 +17,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
@@ -37,6 +38,7 @@ import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.monitor.alerts.AlertCategory
 import app.mauri.sukrara.monitor.alerts.AlertChannels
 import app.mauri.sukrara.monitor.notify.Channels
+import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -170,7 +172,12 @@ class AndroidAlertReadiness(
                 }
 
                 AlertRequirement.FullScreenIntent -> {
-                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)
+                    // Android 14's switch; before it nothing can refuse (fullScreenAllowed), so nothing asks
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)
+                    } else {
+                        appNotificationSettings()
+                    }
                 }
 
                 AlertRequirement.ExactAlarm -> {
@@ -235,7 +242,7 @@ class AndroidAlertReadiness(
             failedSteps = inputs.failedSteps,
             notificationsEnabled = nm.areNotificationsEnabled(),
             anyAlarmKind = alarmKinds(inputs.settings).isNotEmpty(),
-            fullScreenAllowed = nm.canUseFullScreenIntent(),
+            fullScreenAllowed = nm.fullScreenAllowed,
             // always true while the manifest holds USE_EXACT_ALARM; kept so a future switch to SCHEDULE_EXACT_ALARM is covered
             exactAlarmAllowed = ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
             batteryExempt = ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName),
@@ -371,7 +378,9 @@ class AndroidAlertReadiness(
                     addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
                     addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
                     addAction(NotificationManager.ACTION_NOTIFICATION_POLICY_CHANGED)
-                    addAction(NotificationManager.ACTION_CONSOLIDATED_NOTIFICATION_POLICY_CHANGED)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                        addAction(NotificationManager.ACTION_CONSOLIDATED_NOTIFICATION_POLICY_CHANGED)
+                    }
                     addAction(NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED)
                     addAction(NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED)
                     addAction(NotificationManager.ACTION_NOTIFICATION_CHANNEL_GROUP_BLOCK_STATE_CHANGED)

@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.NotificationIds
+import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -21,7 +22,7 @@ import org.robolectric.annotation.Config
 
 /** *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10), as Android gets it. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class SensorEndedNotificationTest {
     private val app: Context = ApplicationProvider.getApplicationContext()
     private val nm = app.getSystemService(NotificationManager::class.java)
@@ -61,7 +62,7 @@ class SensorEndedNotificationTest {
         notifier.showSensorEnded(null, sure = true, alarm = true, silent = false)
         val loud = posted()!!
         assertEquals(AlertChannels.id(app, AlertKind.NO_DATA, alarm = true), loud.channelId)
-        assertEquals(nm.canUseFullScreenIntent(), loud.fullScreenIntent != null)
+        assertEquals(nm.fullScreenAllowed, loud.fullScreenIntent != null)
         notifier.showSensorEnded(null, sure = true, alarm = true, silent = true)
         assertEquals(Notification.GROUP_ALERT_SUMMARY, posted()!!.groupAlertBehavior)
         assertNull(posted()!!.fullScreenIntent)

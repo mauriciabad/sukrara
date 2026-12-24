@@ -42,7 +42,7 @@ import org.robolectric.annotation.Config
  * entries, an activity PendingIntent to the quick treatment dialog; a muted card is silent and counts down to its end.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class AlertNotificationShapeTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)

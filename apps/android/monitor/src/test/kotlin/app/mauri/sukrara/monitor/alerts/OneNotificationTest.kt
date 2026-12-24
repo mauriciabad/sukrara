@@ -7,6 +7,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import android.os.PowerManager
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
@@ -31,6 +32,7 @@ import app.mauri.sukrara.monitor.notify.LiveNotificationContent
 import app.mauri.sukrara.monitor.notify.NotificationIds
 import app.mauri.sukrara.monitor.notify.NotificationPrefs
 import app.mauri.sukrara.monitor.notify.WarmupCountdown
+import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import app.mauri.sukrara.monitor.systemui.LockHide
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -57,7 +59,7 @@ import java.time.Instant
  * check it on the emulators.)
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class OneNotificationTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -243,7 +245,11 @@ class OneNotificationTest {
         presenter.clear(AlertGroup.LEVEL)
         val back = posted()
         assertTrue(back.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
-        assertEquals(Notification.ProgressStyle::class.java.name, back.extras.getString(Notification.EXTRA_TEMPLATE))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            assertEquals(Notification.ProgressStyle::class.java.name, back.extras.getString(Notification.EXTRA_TEMPLATE))
+        } else {
+            assertEquals(460, back.extras.getInt(Notification.EXTRA_PROGRESS))
+        }
 
         // the first reading is a low: it rings before the content that shows it is posted, without *warming up* beside it
         hub = state()
@@ -347,7 +353,7 @@ class OneNotificationTest {
         val own = separate()
         assertNotNull("a notification Android adds", own)
         // with the platform's answer (Robolectric refuses full-screen intents)
-        assertEquals("its full-screen intent", nm.canUseFullScreenIntent(), own!!.fullScreenIntent != null)
+        assertEquals("its full-screen intent", nm.fullScreenAllowed, own!!.fullScreenIntent != null)
         assertEquals(AlertChannels.id(ctx, AlertKind.LOW, true), own.channelId)
         assertTrue("it rings", own.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0)
         assertEquals(label(R.string.alert_headline_low), title(own))
@@ -384,7 +390,7 @@ class OneNotificationTest {
             n.channelId,
             c.sound,
             c.audioAttributes.usage,
-            c.vibrationEffect,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) c.vibrationEffect else c.vibrationPattern.toList(),
             c.shouldVibrate(),
             c.importance,
             c.canBypassDnd(),

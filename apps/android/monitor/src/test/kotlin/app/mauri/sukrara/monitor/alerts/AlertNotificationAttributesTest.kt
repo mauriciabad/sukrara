@@ -13,6 +13,7 @@ import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Firing
 import app.mauri.sukrara.monitor.notify.NotificationIds
+import app.mauri.sukrara.monitor.notify.fullScreenAllowed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -31,7 +32,7 @@ import org.robolectric.annotation.Config
  * where Android 15+ notification cooldown would play the second one at 30 % unless it is `CATEGORY_ALARM`.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class AlertNotificationAttributesTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -82,7 +83,7 @@ class AlertNotificationAttributesTest {
         assertEquals(Notification.CATEGORY_ALARM, low.category)
         assertEquals(AlertChannels.id(ctx, AlertKind.LOW, alarm = true), low.channelId)
         // full screen where Android allows it (Robolectric doesn't grant it)
-        assertEquals(nm.canUseFullScreenIntent(), low.fullScreenIntent != null)
+        assertEquals(nm.fullScreenAllowed, low.fullScreenIntent != null)
 
         val falling = posted(AlertKind.FALLING_FAST)
         assertEquals(Notification.CATEGORY_ALARM, falling.category)

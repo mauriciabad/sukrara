@@ -35,11 +35,11 @@ import org.robolectric.shadows.ShadowNotificationManager
  * app, which can't show over the lock screen; and their tap still opens the app. On a phone where Android allows it.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], shadows = [AlarmPageIntentTest.FullScreenAllowed::class])
+@Config(sdk = [33, 36], shadows = [AlarmPageIntentTest.FullScreenAllowed::class])
 class AlarmPageIntentTest {
     @Implements(NotificationManager::class)
     class FullScreenAllowed : ShadowNotificationManager() {
-        @Implementation
+        @Implementation(minSdk = 34)
         fun canUseFullScreenIntent(): Boolean = true
     }
 

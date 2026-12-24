@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
  * Android does for an edited one.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class AlarmChannelMoveTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -117,7 +117,10 @@ class AlarmChannelMoveTest {
         assertTrue(now.canBypassDnd())
     }
 
-    @Test fun aVibrationEffectMovesAsItIs() {
+    // a channel has an effect of its own from Android 15 on
+    @Config(sdk = [36])
+    @Test
+    fun aVibrationEffectMovesAsItIs() {
         shadowOf(nm).setNotificationPolicyAccessGranted(true)
         val effect = VibrationEffect.createWaveform(longArrayOf(0, 500, 100, 500), -1)
         nm.createNotificationChannel(

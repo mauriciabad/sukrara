@@ -8,6 +8,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.bluetooth.BluetoothManager
 import android.content.Intent
+import android.os.Build
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.model.Person
@@ -43,7 +44,7 @@ import java.time.Instant
  * one past the sensor's end (#343) goes with its sensor too.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = WarmupNotificationTest.Host::class)
+@Config(sdk = [33, 36], application = WarmupNotificationTest.Host::class)
 class WarmupNotificationTest {
     class Host :
         Application(),
@@ -71,9 +72,16 @@ class WarmupNotificationTest {
     @After
     fun tearDown() = host.graph.end()
 
+    /** Its bar: Android 16's progress card; before, the plain bar. */
     private fun counts(id: Int): Boolean =
         nm.activeNotifications.any {
-            it.id == id && it.notification.extras.getString(Notification.EXTRA_TEMPLATE) == Notification.ProgressStyle::class.java.name
+            val x = it.notification.extras
+            it.id == id &&
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                    x.getString(Notification.EXTRA_TEMPLATE) == Notification.ProgressStyle::class.java.name
+                } else {
+                    x.getInt(Notification.EXTRA_PROGRESS_MAX) > 0
+                }
         }
 
     /** The countdown is in the glucose notification ([inGlucose]), or its own: never both, never neither. */

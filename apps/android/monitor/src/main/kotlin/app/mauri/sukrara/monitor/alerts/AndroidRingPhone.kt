@@ -20,6 +20,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationAttributes
+import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
@@ -102,7 +103,7 @@ class AndroidRingPhone(
             sounds = through && sound && loud,
             vibrates = through && channel.shouldVibrate() && mode != AudioManager.RINGER_MODE_SILENT,
             sound = channel.sound,
-            vibration = read { channel.vibrationEffect },
+            vibration = vibration(channel),
             asksUs = asksUs,
             usage = usage,
             phone = phone,
@@ -110,11 +111,15 @@ class AndroidRingPhone(
     }
 
     /**
-     * One of the person's choices, null when Android doesn't say it (it refuses, or is older than the question: a channel's effect is
-     * Android 15's). Each by itself: together, one that fails would make every alert loud, also one that the person silenced.
+     * One of the person's choices, null when Android doesn't say it. Each by itself: together, one that fails would make every alert
+     * loud, also one that the person silenced.
      */
     private fun <T> read(choice: () -> T?): T? =
         runCatching(choice).onFailure { Log.w(TAG, "a choice: ${it.javaClass.simpleName}") }.getOrNull()
+
+    /** The channel's own effect. Before Android 15 a channel has only [AlertHaptics.pattern]: null, the alert's own effect plays (#371). */
+    private fun vibration(channel: NotificationChannel): VibrationEffect? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) read { channel.vibrationEffect } else null
 
     private fun groupOn(channel: NotificationChannel) =
         read { channel.group?.let { nm.getNotificationChannelGroup(it)?.isBlocked } } != true
