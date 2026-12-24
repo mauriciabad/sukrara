@@ -242,7 +242,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
 
 ### Glucose always at a glance
 
-- Your glucose in the status bar as a Live Update chip, as the notification icon (glucose and trend, glucose, trend,
+- Your glucose in the status bar as a Live Update chip (it can hide while another app shows one, app by app), as the notification icon (glucose and trend, glucose, trend,
   active insulin or just Sukrara's icon) with the graph in the notification, or with root as text anywhere in the status bar (e.g. next
   to the signal icons), its notification optional: one choice in setup and in Settings › Status bar,
   root checked and picked for you when the phone has it. Or nothing at all: monitoring and every alert keep working.

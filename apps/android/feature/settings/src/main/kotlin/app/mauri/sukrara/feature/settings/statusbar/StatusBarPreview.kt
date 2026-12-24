@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.mauri.sukrara.core.data.settings.HookPosition
+import app.mauri.sukrara.core.model.ChipBeside
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
@@ -148,20 +149,23 @@ data class BarScene(
  * Android's Live Update chip with Sukrara's icon and text in it: System UI draws it (`OngoingActivityChip`: 24 dp, the
  * small icon in a 22 dp box, labelLargeEmphasized; surfaceDim, onSurface, a 2 px outlineVariant), so only the icon and
  * the text are ours, never a colour, and the icon is always first. Both are [ChipFace]'s, as the notification posts them
- * with [shows] on this phone; nothing without a value, as there. Checked by eye on each Android version.
+ * with [shows] on this phone; nothing without a value, as there. [beside] another app's chip Android leaves only its icon:
+ * the arrow, or the number while *Hide the chip* knows of the other one ([ChipBeside.SHARES]). Checked by eye on each
+ * Android version.
  */
 @Composable
 internal fun ChipPicture(
     scene: BarScene,
     shows: BarText,
     modifier: Modifier = Modifier,
+    beside: ChipBeside? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val look = scene.look ?: return
     val face = scene.chip(shows) ?: return
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val text = remember(context, configuration, face, scene.now) { face.fit(context, scene.now) }
+    val text = remember(context, configuration, face, scene.now, beside) { if (beside == null) face.fit(context, scene.now) else null }
     val line = with(LocalDensity.current) { 2f.toDp() }
     Row(
         modifier
@@ -174,7 +178,7 @@ internal fun ChipPicture(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-            if (text == null) {
+            if (text == null && beside != ChipBeside.ALONE) {
                 val number = remember(look, scene.arrows) { ChipRoom.icon(look, scene.arrows).asImageBitmap() }
                 Image(number, null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(c.onSurface))
             } else {
@@ -191,6 +195,29 @@ internal fun ChipPicture(
                 maxLines = 1,
                 softWrap = false,
             )
+        }
+    }
+}
+
+/** Another app's chip, as directions show it: the turn, and the time to it while Android leaves the chip its text. */
+@Composable
+private fun OtherChipPicture(whole: Boolean) {
+    val c = MaterialTheme.colorScheme
+    val line = with(LocalDensity.current) { 2f.toDp() }
+    Row(
+        Modifier
+            .height(24.dp)
+            .clip(CircleShape)
+            .background(c.surfaceDim)
+            .border(line, c.outlineVariant, CircleShape)
+            .padding(start = 5.dp, end = if (whole) 8.dp else 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        SystemIcon(TURN, c.onSurface)
+        if (whole) {
+            val time = "4 min" // i18n-ok: the same in both languages
+            Text(time, color = c.onSurface, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -370,7 +397,8 @@ data class BarChoice(
 
 /**
  * A phone's status bar: the clock, what [choice] puts there, the system icons. [all]: with the VPN and Bluetooth icons the
- * placements are named after, and without the notification's icon.
+ * placements are named after, and without the notification's icon. [other]: beside another app's Live Update, with what
+ * Sukrara's chip does then ([ChipBeside.ALONE]: nothing, *Hide the chip* is off). Android shows no notification's icon then.
  */
 @Composable
 internal fun StatusBarStrip(
@@ -378,6 +406,7 @@ internal fun StatusBarStrip(
     scene: BarScene,
     modifier: Modifier = Modifier,
     all: Boolean = false,
+    other: ChipBeside? = null,
 ) {
     val ink = MaterialTheme.colorScheme.onSurface
     val inText = choice.style == NotificationStyle.Text
@@ -396,8 +425,12 @@ internal fun StatusBarStrip(
         at(HookPosition.AFTER_CLOCK)
         // the warm-up's countdown is a chip whatever the choice (#344)
         val warmup = scene.warmupEnd?.takeIf { scene.look?.state == GlucoseLook.State.WARMING_UP }
-        if (warmup != null) WarmupChipPicture(warmup - scene.now)
-        if (warmup == null && choice.style == NotificationStyle.Chip) {
+        if (other != null) {
+            OtherChipPicture(whole = other == ChipBeside.HIDES || scene.chip(choice.shows) == null)
+            if (other != ChipBeside.HIDES) ChipPicture(scene, choice.shows, beside = other)
+        }
+        if (warmup != null && other == null) WarmupChipPicture(warmup - scene.now)
+        if (warmup == null && other == null && choice.style == NotificationStyle.Chip) {
             // no value, no chip: the notification's icon alone
             if (scene.chip(choice.shows) == null) StateIcon(scene.look, ink) else ChipPicture(scene, choice.shows)
         }
@@ -423,6 +456,7 @@ internal fun StatusBarStrip(
 private const val WIFI =
     "M12.01 21.49L23.64 7c-.45-.34-4.93-4-11.64-4C5.28 3 .81 6.66.36 7l11.63 14.49.01.01.01-.01z"
 private const val SIGNAL = "M2 22h20V2z"
+private const val TURN = "M17.17 11l-1.59 1.59L17 14l4-4-4-4-1.41 1.41L17.17 9H9c-1.1 0-2 .9-2 2v9h2v-9z"
 
 @Composable
 private fun SystemIcon(

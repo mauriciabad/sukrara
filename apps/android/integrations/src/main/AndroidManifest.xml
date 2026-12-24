@@ -68,7 +68,8 @@
             </intent-filter>
         </receiver>
         <!-- MiniMed Mobile's ongoing status notification, read on this phone (minimed/MiniMedListener, docs/51): only its
-             packages, signed by Medtronic, ongoing posts only. Not direct-boot aware: MiniMed isn't,
+             packages, signed by Medtronic, ongoing posts only. Omnipod 5's too, and with *Hide the chip* on (#345) which
+             apps show a Live Update (chips/LiveUpdateWatch), never what they say. Not direct-boot aware: MiniMed isn't,
              and the cache is credential-encrypted -->
         <service
             android:name=".minimed.MiniMedListener"

@@ -5,7 +5,7 @@ description: Qué guarda Sukrara en tu móvil, qué envía y adónde (solo cuand
 
 *Sukrara para Android (la versión de Google Play y la de GitHub), Sukrara para Mac (la versión de la App Store y la de
 GitHub), Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
-Connect IQ o de GitHub) y esta web. Última modificación: 2026-12-23; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
+Connect IQ o de GitHub) y esta web. Última modificación: 2026-12-24; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
 
 **En resumen:** Sukrara no tiene cuentas, ni servidor propio, ni analíticas, ni anuncios, ni informes de fallos. Tu
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
@@ -35,11 +35,14 @@ Sukrara lo desarrolla Maurici Abad (España) como software libre
   Mobile en el móvil (la glucosa, su flecha, la insulina activa y la línea de estado de la bomba) y guarda las lecturas
   como cualquier otra. También lee las alertas de la bomba que muestra MiniMed Mobile; una que no
   conoce va al registro de diagnóstico con sus cifras ocultas, que solo sale del móvil si lo compartes. Cualquier otra
-  notificación que Android le pase, de MiniMed Mobile o de otra app, se descarta y nunca se registra.
+  notificación que Android le pase, de MiniMed Mobile o de otra app, se descarta sin leerla y nunca se registra.
 - **Las notificaciones de Omnipod 5**, si eliges *Omnipod 5* en Ajustes › Fuente › *Elegir bomba*: Sukrara lee en el móvil las
   notificaciones de la app de Omnipod 5 (el modo, la insulina activa y las alarmas de la bomba) y las guarda con los datos
   de tu bomba. Una que no puede leer va al registro de diagnóstico con sus cifras ocultas. Mientras se ve la glucosa de
   otra persona, no se guarda ni se comparte nada de ello.
+- **Qué apps muestran una Novedad en directo**, si activas Ajustes › Barra de estado › *Ocultar el chip*: Sukrara
+  comprueba si una notificación que Android le pasa es una Novedad en directo o una llamada, y de qué app, nunca lo que
+  dice. Guarda en el móvil los nombres de esas apps, para listarlas en esa página.
 - **Los datos de tu bomba de insulina**, de cualquier fuente que conectes: la insulina activa, los bolos, las dosis
   automáticas, los modos, las alarmas y lo que le queda, guardados como tus tratamientos. Llegan a quienes te siguen al
   compartir (más abajo).
@@ -95,7 +98,8 @@ Compartir › *Por internet* y *Por Bluetooth cerca* los desactivan). Todas las 
 
 Sukrara nunca pide tu ubicación, tus contactos, el micrófono ni tus archivos. La cámara solo se usa para escanear un
 código QR de invitación, en el móvil. El Bluetooth encuentra el sensor y los móviles cercanos, nunca tu ubicación. El
-acceso a notificaciones solo se pide para MiniMed Mobile como fuente y para Omnipod 5, por las notificaciones de arriba.
+acceso a notificaciones solo se pide para MiniMed Mobile como fuente, para Omnipod 5 y para *Ocultar el chip*, por lo dicho
+arriba.
 
 **Solo en la versión de GitHub** (no en la de Google Play): Sukrara pide a GitHub la lista de versiones de Sukrara una
 vez al día (Ajustes › Acerca de › Actualizaciones, activado por defecto) y al abrir Acerca de, y descarga una

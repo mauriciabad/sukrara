@@ -52,6 +52,9 @@ import app.mauri.sukrara.integrations.broadcasts.Broadcaster
 import app.mauri.sukrara.integrations.broadcasts.BroadcastsViewModel
 import app.mauri.sukrara.integrations.broadcasts.LiveReading
 import app.mauri.sukrara.integrations.broadcasts.PlatformApps
+import app.mauri.sukrara.integrations.chips.LiveUpdateApps
+import app.mauri.sukrara.integrations.chips.LiveUpdateWatch
+import app.mauri.sukrara.integrations.chips.LiveUpdatesInMemory
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
@@ -271,6 +274,8 @@ class IntegrationsModule(
     easyViewServer: Pair<String, String>? = null,
     /** The Omnipod 5 source's memory (typed state file `omnipod5`): the status, the modes running, the alarms of a day. */
     omnipod5State: StateStore<Omnipod5Memory> = Omnipod5Settings.inMemory(),
+    /** The apps that showed a Live Update while *Hide the chip* was on (typed state file `live-updates`). */
+    liveUpdateApps: StateStore<LiveUpdateApps> = LiveUpdatesInMemory(),
     /** A debug build's Omnipod 5 stand-in (Sukrara's own package, the `OMNIPOD` command), null = Omnipod 5 only (release: always). */
     omnipod5Fake: String? = null,
     /** Omnipod 5 was removed and installed again: what was said of whose pump it is doesn't hold (docs/44 "Whose pump"). */
@@ -485,6 +490,9 @@ class IntegrationsModule(
             log,
             again = omnipod5Again,
         ).also { Omnipod5App.fake = omnipod5Fake }
+
+    /** Other apps' Live Updates, for Settings › Status bar › *Hide the chip* (#345): looked at only while it is on. */
+    val liveUpdates = LiveUpdateWatch(context, miniMedPhone.access, settings, liveUpdateApps)
 
     /** Glucose from a MiniMed pump, when it is the source (docs/51): MiniMed Mobile's notification and CareLink. */
     val miniMedSource: MiniMedSource =
@@ -814,6 +822,7 @@ class IntegrationsModule(
         run("carelink", vital = true) { careLinkChannel.start(it) }
         run("carelink entries") { careLinkTreatments.start(it) }
         run("omnipod 5") { omnipod5.start(it) }
+        run("live updates") { liveUpdates.start(it) }
         run("nightscout") { nightscout.start(it) }
         run("libreview") { libreView.start(it) }
         run("tidepool") { tidepool.start(it) }

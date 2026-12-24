@@ -23,6 +23,7 @@ import android.util.Log
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import app.mauri.sukrara.core.model.CardStatus
+import app.mauri.sukrara.core.model.ChipBeside
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
@@ -376,10 +377,20 @@ class LiveNotification(
         val secret = !content.lockScreen && (content.look != null || alert != null)
         val hidden = secret && lockedNow()
         withheld = hidden
-        return if (hidden) {
-            build(content.kept(), now, null, mode, alert, secret = true, hidden = true)
-        } else {
-            build(content, now, frame, mode, alert, secret, hidden = false)
+        return when {
+            hidden -> {
+                build(content.kept(), now, null, mode, alert, secret = true, hidden = true)
+            }
+
+            // another app's Live Update shows and the person hides the chip for it: not from an alert's ring on (its state comes a
+            // moment later), but a side muted ahead isn't one
+            content.beside == ChipBeside.HIDES && (alert == null || alert.mutedUntil != null) -> {
+                build(content.withoutChip(), now, frame, mode, alert, secret, hidden = false)
+            }
+
+            else -> {
+                build(content, now, frame, mode, alert, secret, hidden = false)
+            }
         }
     }
 
@@ -471,7 +482,7 @@ class LiveNotification(
                 }
 
                 Layout.WARMUP -> {
-                    warmup != null && warmingUp(builder, warmup)
+                    warmup != null && warmingUp(builder, warmup, chip = content.beside != ChipBeside.HIDES)
                 }
 
                 Layout.TEXT -> {
@@ -487,11 +498,13 @@ class LiveNotification(
 
     /**
      * The warm-up as a Live Update: its bar and, until its last minute, the timer Android counts down (the chip's too; in the
-     * last minute the chip says it in words). Returns whether promotion was asked for.
+     * last minute the chip says it in words). Returns whether promotion was asked for: not without its [chip], hidden for
+     * another app's Live Update.
      */
     private fun warmingUp(
         b: Notification.Builder,
         warmup: LiveNotificationContent.Warmup,
+        chip: Boolean,
     ): Boolean {
         b
             .setCategory(Notification.CATEGORY_PROGRESS)
@@ -513,7 +526,7 @@ class LiveNotification(
         ) {
             b.setShortCriticalText(CardWords.of(context.resources).shortDuration(SensorEndPlan.UNTIMED))
         }
-        return promotionAllowed() && runCatching { b.setRequestPromotedOngoing(true) }.isSuccess
+        return chip && promotionAllowed() && runCatching { b.setRequestPromotedOngoing(true) }.isSuccess
     }
 
     /**
@@ -655,11 +668,12 @@ class LiveNotification(
     ): Boolean {
         val face = content.chip ?: return false
         if (Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.BAKLAVA_1) return false
-        val chip = face.fit(context, now.epochSecond)
+        // beside another app's Live Update Android draws the icon alone: it is the number then
+        val chip = if (content.beside == ChipBeside.ALONE) face.fit(context, now.epochSecond) else null
         // promoted ongoing is missing on some 36 images (NoSuchMethodError): then it stays a plain notification
         runCatching { b.setRequestPromotedOngoing(true).setShortCriticalText(chip.orEmpty()) }.onFailure { return false }
         val look = content.look ?: return true
-        // no room for the number beside the arrow: the icon is the number with the arrow, so the glucose still shows
+        // no number beside the arrow: the icon is the number with the arrow, so the glucose still shows
         if (chip == null) {
             b.setSmallIcon(
                 android.graphics.drawable.Icon

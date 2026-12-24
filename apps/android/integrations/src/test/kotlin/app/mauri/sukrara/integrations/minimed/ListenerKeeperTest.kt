@@ -6,6 +6,7 @@ package app.mauri.sukrara.integrations.minimed
 import android.app.Notification
 import android.os.Looper
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
+import app.mauri.sukrara.integrations.chips.LiveUpdatesFeed
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Feed
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -126,6 +127,7 @@ class ListenerKeeperTest {
         system.bound?.let(MiniMedFeed::left)
         MiniMedFeed.wanted.value = null
         Omnipod5Feed.wanted.value = null
+        LiveUpdatesFeed.wanted.value = null
     }
 
     /** The update from 0.25.0: no pump chosen at the start, then Omnipod 5; later MiniMed, and back. */
@@ -277,12 +279,17 @@ class ListenerKeeperTest {
     fun `the listener that unbinds itself says so, and connects again`() {
         MiniMedFeed.wanted.value = null
         Omnipod5Feed.wanted.value = null
+        LiveUpdatesFeed.wanted.value = null
         val listener = Robolectric.buildService(MiniMedListener::class.java).create()
         listener.get().onListenerConnected()
         idle()
         assertTrue("not known yet whether it is wanted", MiniMedFeed.connected.value)
         MiniMedFeed.wanted.value = false
         Omnipod5Feed.wanted.value = false
+        LiveUpdatesFeed.wanted.value = true
+        idle()
+        assertTrue("*Hide the chip* alone wants it", MiniMedFeed.connected.value)
+        LiveUpdatesFeed.wanted.value = false
         idle()
         assertFalse(MiniMedFeed.connected.value)
         assertNull(MiniMedFeed.reread)

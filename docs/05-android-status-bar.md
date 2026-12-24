@@ -199,6 +199,16 @@ the module didn't load and SystemUI kept running normally.
 LSPosed module, with the placements *With the system icons* (3a alone) and *After the VPN / Bluetooth / mobile / Wi-Fi
 icon* (3a reordered by 3b).
 
+**Beside other chips (#345, #281, 2026-12-24).** The PoC always gave its chip up for another Live Update.
+- *Added*: the same as a choice, Settings › Status bar › *Hide the chip*, off until the person turns it on, app by app, and
+  never while an alert is on. Where the chip stays, its icon is the number, since the icon is all Android leaves of it.
+- *Added*: an ongoing call counts too (its chip needs no promotion).
+- *Discarded*: a listener of its own. The one MiniMed Mobile and Omnipod 5 use looks at the flags, so one access covers the three.
+- *Discarded*: the number as the notification icon beside the other chip (this report's "keeps its icon first in the status
+  bar"). System UI hides every notification icon while any chip shows
+  ([`isNotificationIconContainerVisible`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/viewmodel/HomeStatusBarViewModel.kt),
+  the same in Android 16 QPR2 and 17 QPR2): the icon only shows while the other app is open, which hides that app's chip.
+
 **Full status bar (round f34, 2026-10-22).** With vibrate / mute / hotspot icons on, the user saw only the arrow. Cause
 (AOSP `EllipsizingRow.measureIcons`, Android 17, and the Pixel's SystemUI read with jadx): the row is fitted right to
 left, the first icon that doesn't fit becomes the overflow dot and everything left of it is hidden; external icons

@@ -607,6 +607,11 @@ part of it. The app's home page, the notification and the Mac's panel aren't wid
 The notification that stays on the phone with the glucose and the graph.
 _Avoid_: basic, persistent, ongoing notification
 
+**Live Update** · Novedad en directo:
+Android's notification for something going on now, such as directions or a delivery, by Android's own name for it in each
+language. It also shows as a chip in the status bar.
+_Avoid_: live notification · actualización en directo
+
 **Chip** · Chip:
 Glucose in a small shape in Android's status bar, from a Live Update.
 

@@ -437,6 +437,10 @@ data class SettingsKey(
                 SettingsRoute.Placement
             }
 
+            "chiphide" -> {
+                SettingsRoute.ChipHide
+            }
+
             "timeshown" -> {
                 SettingsRoute.TimeShown
             }
@@ -536,6 +540,7 @@ data class SettingsKey(
                 SettingsRoute.Pump -> SettingsKey("pump")
                 SettingsRoute.ModeNames -> SettingsKey("modenames")
                 SettingsRoute.Placement -> SettingsKey("placement")
+                SettingsRoute.ChipHide -> SettingsKey("chiphide")
                 SettingsRoute.TimeShown -> SettingsKey("timeshown")
                 SettingsRoute.InsulinShape -> SettingsKey("shape")
                 SettingsRoute.ShapeScale -> SettingsKey("scale")

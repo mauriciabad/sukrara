@@ -265,6 +265,7 @@ class MonitoringService : Service() {
                 lockScreen = inputs.lockScreen,
                 lockHide = inputs.lockHide,
                 shows = inputs.shows,
+                beside = inputs.beside,
                 // read now, also for a repost: after a swipe the countdown must not come back
                 warmup = m.notification.warmup.value,
             )

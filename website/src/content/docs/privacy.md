@@ -5,7 +5,7 @@ description: What Sukrara keeps on your phone, what it sends where (only when yo
 
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
 GitHub version), Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
-the Connect IQ store or GitHub) and this website. Last changed 2026-12-23; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
+the Connect IQ store or GitHub) and this website. Last changed 2026-12-24; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
@@ -33,11 +33,14 @@ Sukrara is made by Maurici Abad (Spain) as free software
   on the phone (the glucose, its arrow, active insulin and the pump's status line) and keeps the readings like any
   others. It also reads the pump's alerts MiniMed Mobile shows; one it doesn't know goes to the
   diagnostic log with its digits hidden, which leaves the phone only if you share it. Every other notification Android
-  passes it, of MiniMed Mobile or any other app, is dropped and never logged.
+  passes it, of MiniMed Mobile or any other app, is dropped unread and never logged.
 - **Omnipod 5's notifications**, when you choose *Omnipod 5* in Settings › Source › *Choose pump*: Sukrara reads the Omnipod 5 app's
   notifications on the phone (the mode, active insulin and the pump's alarms) and keeps them with your pump's data. One it
   can't read goes to the diagnostic log with its digits hidden. While someone else's glucose shows, nothing of it is kept
   or shared.
+- **Which apps show a Live Update**, when you turn on Settings › Status bar › *Hide the chip*: Sukrara checks whether a
+  notification Android passes it is a Live Update or a call, and from which app, never what it says. It keeps the names of
+  those apps on the phone, to list them on that page.
 - **Your insulin pump's data**, from any source you connect: active insulin, boluses, automatic doses, modes, alarms and
   what's left in it, kept like your treatments. It goes to the people who follow you as part of sharing (below).
 - **History you import** (Share with apps › Import history): a LibreView or CareLink file you choose is read on the
@@ -89,7 +92,7 @@ opt-in ones on your own phone or home network named above.
 
 Sukrara never asks for your location, contacts, microphone or files. The camera is used only to scan an invite QR code,
 on the phone. Bluetooth finds the sensor and nearby phones, never your location. Notification access is asked only for
-MiniMed Mobile as the source and for Omnipod 5, for the notifications above.
+MiniMed Mobile as the source, for Omnipod 5 and for *Hide the chip*, for what is said above.
 
 **Only in the GitHub build** (not the Google Play build): Sukrara asks GitHub for the list of Sukrara releases once a
 day (Settings › About › Updates, on by default) and when About opens, and downloads an update from GitHub when you

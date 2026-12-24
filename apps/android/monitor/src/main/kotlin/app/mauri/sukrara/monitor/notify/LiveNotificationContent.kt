@@ -4,6 +4,7 @@
 package app.mauri.sukrara.monitor.notify
 
 import androidx.annotation.StringRes
+import app.mauri.sukrara.core.model.ChipBeside
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NotMonitoringReason
@@ -70,6 +71,8 @@ data class NotificationPrefs(
     val pump: PumpGlance? = null,
     /** *What the text shows* in the chip (`pump.iobBeside`, "124 2.4u"). */
     val shows: BarText = BarText.GLUCOSE,
+    /** What the chip does beside other apps' Live Updates now (Settings › Status bar › *Hide the chip*). */
+    val beside: ChipBeside = ChipBeside.ALONE,
     /** The new sensor's warm-up countdown this notification carries ([WarmupCarrier]); null = none (off, swiped away). */
     val warmup: WarmupCountdown? = null,
 )
@@ -147,7 +150,19 @@ data class LiveNotificationContent(
     val pumpLong: Boolean = false,
     /** The warm-up's bar and timer ([Layout.WARMUP]); null = none. */
     val warmup: Warmup? = null,
+    /** What its chip does beside other apps' Live Updates; [ChipBeside.ALONE] without one. */
+    val beside: ChipBeside = ChipBeside.ALONE,
 ) {
+    /**
+     * With its chip hidden for another app's (#345): the card with the graph, as *Notification icon* posts it, whose icon
+     * is the glucose with its arrow. Android shows that icon once no chip is left, as while the other app is open.
+     */
+    fun withoutChip(): LiveNotificationContent =
+        when (layout) {
+            Layout.LIVE_UPDATE -> copy(layout = Layout.CARD, chip = null, icon = Icon.NUMBER, colorize = false)
+            else -> this
+        }
+
     /**
      * What a locked phone gets in place of a value or an alert while the person keeps the glucose off the lock screen: that
      * Sukrara is monitoring, nothing it measured, not in its icon either. Its tap and buttons stay.
@@ -256,7 +271,7 @@ data class LiveNotificationContent(
             val shown = shown(state, look, detail, why, prefs, now)
             // a value always shows, and a sensor that ended: the countdown takes only the place of the states that wait
             val waits = !look.shown && look.state != GlucoseLook.State.ENDED
-            return prefs.warmup?.takeIf { waits }?.let { warmingUp(shown, it, now) } ?: shown
+            return prefs.warmup?.takeIf { waits }?.let { warmingUp(shown, it, now, prefs.beside) } ?: shown
         }
 
         /**
@@ -268,6 +283,7 @@ data class LiveNotificationContent(
             state: LiveNotificationContent,
             w: WarmupCountdown,
             now: Instant,
+            beside: ChipBeside,
         ): LiveNotificationContent? {
             if (now.epochSecond >= w.until + SensorTiming.WARMUP_GRACE_S) return null
             val over = now.epochSecond >= w.until
@@ -285,6 +301,7 @@ data class LiveNotificationContent(
                 actions = emptyList(),
                 layout = Layout.WARMUP,
                 warmup = Warmup(Instant.ofEpochSecond(w.until).takeUnless { over }, if (over) 1000 else w.perMille, timed),
+                beside = beside,
             )
         }
 
@@ -378,6 +395,9 @@ data class LiveNotificationContent(
         ): LiveNotificationContent {
             val reading = state.latest!!
             val live = prefs.chip && prefs.promotionAllowed && !prefs.rootValue
+            // an alert that goes on brings the chip back, whatever notification it is on, until it is over
+            val alerting = state.alerts.firingKinds.isNotEmpty()
+            val beside = if (prefs.beside == ChipBeside.HIDES && alerting) ChipBeside.SHARES else prefs.beside
             val insulin = prefs.pump?.insulin
             val chip = if (live) ChipFace.of(look, reading.t.epochSecond, insulin, prefs.shows, prefs.unit) else null
             val trend = if (look.trend == TrendMark.ARROW) Icon.TREND else Icon.NO_TREND
@@ -435,7 +455,9 @@ data class LiveNotificationContent(
                 layout = if (live) Layout.LIVE_UPDATE else Layout.CARD,
                 look = look,
                 mgdl = reading.mgdl,
-                cardKey = if (live) null else prefs.cardKey,
+                // hidden for another app's Live Update, the chip's notification is the card too ([withoutChip])
+                cardKey = if (live && beside != ChipBeside.HIDES) null else prefs.cardKey,
+                beside = if (live) beside else ChipBeside.ALONE,
                 rangeWords = UiText(range?.words ?: R.string.monitor_range_in_range),
                 colorize = prefs.colorize,
                 hideUnderWidget = true,

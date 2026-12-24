@@ -13,6 +13,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
 import app.mauri.sukrara.core.model.omnipod.Omnipod5Post
+import app.mauri.sukrara.integrations.chips.LiveUpdatesFeed
 import app.mauri.sukrara.integrations.omnipod.Omnipod5App
 import app.mauri.sukrara.integrations.omnipod.Omnipod5Feed
 import kotlinx.coroutines.CoroutineScope
@@ -30,11 +31,12 @@ import java.time.Instant
  * [Omnipod5Feed], its posts handed on as they are). The class keeps MiniMed's name: renaming the component would take
  * away the access people granted. For MiniMed: only its packages
  * ([MiniMedApp.packages], Medtronic's pinned certificate); every other app's post returns on the first line and is never
- * looked at. Its ongoing status notification goes to the glucose reader (`default_filter_types` lets every type but
+ * read. With *Hide the chip* on (#345) [LiveUpdatesFeed] also looks whether it has a chip, and which app's it is, never at
+ * what it says. Its ongoing status notification goes to the glucose reader (`default_filter_types` lets every type but
  * conversations through: Android files an ongoing status notification on a default-importance channel as
  * *Notifications*, not *Real-time*; docs/51 E7), its alerting posts to the alert reader (#288: the pump's alerts). Callbacks run on the main thread and only hand off to MiniMed's looper,
  * where the layout is read ([MiniMedExtractor]) with MiniMed's words ([MiniMedVocabularyLoader]); [MiniMedSource] decides.
- * While neither MiniMed is the source nor the Omnipod 5 reader is on, the listener unbinds itself; the app rebinds it
+ * While neither MiniMed is the source, nor the Omnipod 5 reader nor *Hide the chip* is on, the listener unbinds itself; the app rebinds it
  * ([ListenerKeeper]). Read-only: it
  * never acts on, dismisses or snoozes a notification.
  */
@@ -78,9 +80,11 @@ class MiniMedListener : NotificationListenerService() {
         receiving = true
         // on the main thread, as every callback: an unbind and a new connection never cross
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope = it }
-        // not wanted (MiniMed isn't the source, the Omnipod 5 reader is off): unbind until the app asks again
+        // not wanted (MiniMed isn't the source, the Omnipod 5 reader and *Hide the chip* are off): unbind until the app asks again
         s.launch {
-            combine(MiniMedFeed.wanted, Omnipod5Feed.wanted) { m, o -> m == false && o == false }.filter { it }.first()
+            combine(MiniMedFeed.wanted, Omnipod5Feed.wanted, LiveUpdatesFeed.wanted) { m, o, l -> m == false && o == false && l == false }
+                .filter { it }
+                .first()
             android.util.Log.i(TAG, "not wanted: unbinding")
             runCatching {
                 unbindForGood(
@@ -96,6 +100,7 @@ class MiniMedListener : NotificationListenerService() {
         MiniMedFeed.joined(this) {
             val read = runCatching { activeNotifications }.getOrNull()
             val now = read.orEmpty()
+            LiveUpdatesFeed.showing(now.toList(), packageName)
             now.forEach(::handle)
             // the status post went while unbound, or with the phone's restart: what it said is over (#344: a warm-up message
             // counts only while it is up)
@@ -134,9 +139,13 @@ class MiniMedListener : NotificationListenerService() {
         super.onDestroy()
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        LiveUpdatesFeed.posted(sbn, packageName)
+        handle(sbn)
+    }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        LiveUpdatesFeed.removed(sbn.key)
         if (Omnipod5App.reads(sbn.packageName, sbn.notification.channelId)) {
             val key = sbn.key
             MiniMedFeed.post { Omnipod5Feed.receiver?.removed(key) }

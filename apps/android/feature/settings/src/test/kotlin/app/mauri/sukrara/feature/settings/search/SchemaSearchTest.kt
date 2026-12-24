@@ -148,6 +148,8 @@ class SchemaSearchTest {
             put("alerts.unlockedSound", AlertRequirement.SoundWhenUnlocked.nameRes() to page(SettingsRoute.Reliability))
             put("alerts.quietHidden", AlertRequirement.AlertChannel.nameRes() to page(SettingsRoute.Reliability))
             put("statusbar.show", DsR.string.ds_notif_style_chip to page(SettingsRoute.StatusBar))
+            put("statusbar.chipHide", R.string.st_chip_switch to page(SettingsRoute.ChipHide))
+            put("statusbar.chipStays", R.string.st_chip_no_apps to page(SettingsRoute.ChipHide))
             put("statusbar.colorize", R.string.st_statusbar_colorize to page(SettingsRoute.StatusBar))
             put("statusbar.notifIcon", R.string.st_statusbar_icon_value_trend to page(SettingsRoute.StatusBar))
             put("statusbar.lockScreen", R.string.st_statusbar_lock_screen to page(SettingsRoute.StatusBar))

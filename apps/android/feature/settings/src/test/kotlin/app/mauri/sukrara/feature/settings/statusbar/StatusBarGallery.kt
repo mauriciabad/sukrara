@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.data.settings.HookPosition
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.LiveUpdatesNow
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.SystemAccessState
@@ -78,6 +79,14 @@ class StatusBarGallery {
             "pump-bar-placement" to { BarScenes.Placement() },
             "nomodule-bar-placement" to { BarScenes.Placement(module = false) },
             "bar-widths" to { Widths() },
+            "bar-beside" to { BarScenes.Beside() },
+            "pen-bar-chip-hiding" to { BarScenes.Page(NotificationStyle.Chip, pump = false, hide = BarScenes.HIDING) },
+            "chip-hide-off" to { BarScenes.Hide(ChipHidePrefs()) },
+            "chip-hide-access" to { BarScenes.Hide(ChipHidePrefs(on = true)) },
+            "chip-hide-restricted" to { BarScenes.Hide(ChipHidePrefs(on = true, now = LiveUpdatesNow(restricted = true))) },
+            "chip-hide-on" to { BarScenes.Hide(BarScenes.HIDING) },
+            "chip-hide-own" to { BarScenes.Hide(BarScenes.HIDING, own = true) },
+            "chip-hide-icon" to { BarScenes.Hide(BarScenes.HIDING, NotificationStyle.Icon) },
         )
 
     /** Not a page: the words with short, long and missing numbers, to see that there are no gaps. */

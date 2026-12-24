@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.mauri.sukrara.core.data.settings.ChipHide
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
@@ -133,6 +134,8 @@ internal fun SourceScreen(
     val miniMedPage by graph.integrations.miniMedSource.page
         .collectAsStateWithLifecycle()
     val pageScope = rememberCoroutineScope()
+    // Settings › Status bar › *Hide the chip* uses the notification access too; not known yet: it isn't offered to be turned off
+    val hidesChip by remember(graph) { ChipHide.wanted(graph.data.settings) }.collectAsStateWithLifecycle(true)
     val untold by graph.untoldLeave.collectAsStateWithLifecycle(null)
     // a live follow found behind the source in use at start: asked here, never left unasked (link.json `behind`)
     val behind by graph.followBehind.collectAsStateWithLifecycle()
@@ -172,9 +175,10 @@ internal fun SourceScreen(
                     savedSite
                         ?.takeIf { spec?.kind != SourceKind.Nightscout }
                         ?.ifEmpty { stringResource(SettingsR.string.st_source_saved_ns) },
-                // on while nothing reads an app's notification (another source, CareLink alone, another pump than Omnipod 5)
+                // on while nothing reads an app's notification (another source, CareLink alone, another pump than Omnipod 5, no
+                // *Hide the chip*)
                 notificationAccess =
-                    miniMedPage.access && n.pump != PumpSystem.Omnipod5 &&
+                    miniMedPage.access && !hidesChip && n.pump != PumpSystem.Omnipod5 &&
                         (spec?.kind != SourceKind.MiniMed || spec.person == Person.Theirs || careLinkOnly),
                 careLink = careLink?.username?.takeIf { it.isNotEmpty() && spec?.kind != SourceKind.MiniMed },
             )

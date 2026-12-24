@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor
 import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
 import app.mauri.sukrara.core.data.settings.RootSettings
 import app.mauri.sukrara.core.data.settings.SurfaceSettings
+import app.mauri.sukrara.core.model.ChipBeside
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
@@ -46,6 +47,7 @@ internal fun notificationInputsOf(
     sharing: Flow<SharingLine?>,
     storedHistory: Flow<List<Reading>>,
     olderHistory: Flow<List<GlucosePoint>> = flowOf(emptyList()),
+    beside: Flow<ChipBeside> = flowOf(ChipBeside.ALONE),
     log: (Throwable) -> Unit,
 ): Flow<NotificationInputs> =
     combine(
@@ -71,7 +73,10 @@ internal fun notificationInputsOf(
         .combine(storedHistory.onStart { emit(emptyList()) }) { inputs, stored -> inputs.copy(stored = stored) }
         .combine(olderHistory.onStart { emit(emptyList()) }) { inputs, older -> inputs.copy(older = older) }
         .combine(settings.flow(GraphSettings.Pump.IobBeside)) { inputs, shows -> inputs.copy(shows = BarText.of(shows)) }
-        .distinctUntilChanged()
+        // while it can't be known the chip stays: the glucose never hides by mistake
+        .combine(beside.keptReading("other live updates") { ChipBeside.ALONE }.onStart { emit(ChipBeside.ALONE) }) { inputs, b ->
+            inputs.copy(beside = b)
+        }.distinctUntilChanged()
         // a failing store must never stop the foreground notification: it goes on as the card, then reads again
         .orWhileFailing(FALLBACK, log)
 
@@ -127,6 +132,8 @@ data class NotificationInputs(
     val pump: PumpState = PumpState.None,
     /** *What the text shows* in the chip (`pump.iobBeside`). */
     val shows: BarText = BarText.GLUCOSE,
+    /** What the chip does beside other apps' Live Updates now (*Hide the chip*, #345). */
+    val beside: ChipBeside = ChipBeside.ALONE,
 ) {
     /** Without what a source or the stores may have given wrong: the glucose and its alert alone. */
     fun valueOnly() = copy(treatments = emptyList(), stored = emptyList(), older = emptyList(), pump = PumpState.None)

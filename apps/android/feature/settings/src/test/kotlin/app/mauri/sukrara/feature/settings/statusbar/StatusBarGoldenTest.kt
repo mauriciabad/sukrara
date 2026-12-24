@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.settings.statusbar
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
@@ -64,6 +65,13 @@ class StatusBarGoldenTest {
 
     @Test
     fun textDark() = shot("status-bar-text-dark", dark = true, heightDp = 2500) { BarScenes.Page(NotificationStyle.Text, pump = false) }
+
+    @Test
+    fun chipHideLight() =
+        shot("status-bar-chip-hide-light", dark = false, heightDp = 1100) {
+            // the apps' icons at once, not whenever they are loaded
+            CompositionLocalProvider(LocalInspectionMode provides true) { BarScenes.Hide(BarScenes.HIDING) }
+        }
 
     @Test
     fun placementLight() = shot("status-bar-placement-light", dark = false, heightDp = 1200) { BarScenes.Placement() }

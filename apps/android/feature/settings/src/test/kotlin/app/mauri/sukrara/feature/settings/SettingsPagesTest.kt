@@ -163,6 +163,8 @@ class SettingsPagesTest {
             "source.careLinkOnly",
             // Settings › Status bar and Settings › Sensor end
             "statusbar.show",
+            "statusbar.chipHide",
+            "statusbar.chipStays",
             "statusbar.colorize",
             "statusbar.notifIcon",
             "statusbar.lockScreen",

@@ -246,6 +246,7 @@ object SettingsIndex {
             SettingsRoute.Reliability -> R.string.st_reliability_title
             SettingsRoute.StatusBar -> R.string.st_statusbar_title
             SettingsRoute.Placement -> R.string.st_root_placement
+            SettingsRoute.ChipHide -> R.string.st_chip_title
             SettingsRoute.SensorEnd -> R.string.st_sensorend_title
             SettingsRoute.About -> R.string.st_about_title
             SettingsRoute.Guides -> R.string.st_guides_title
@@ -326,7 +327,7 @@ object SettingsIndex {
                 SettingsRoute.Pump
             }
 
-            SettingsRoute.Placement -> {
+            SettingsRoute.Placement, SettingsRoute.ChipHide -> {
                 SettingsRoute.StatusBar
             }
 
@@ -1395,6 +1396,14 @@ object SettingsIndex {
                 R.string.st_statusbar_icon_app to R.string.st_statusbar_icon_app_summary,
                 R.string.st_statusbar_icon_none to R.string.st_statusbar_icon_none_summary,
             )
+            pageRow(SettingsRoute.ChipHide, null, R.string.st_chip_summary, R.string.st_chip_keywords)
+            rows(
+                SettingsRoute.ChipHide,
+                null,
+                R.string.st_chip_switch to R.string.st_chip_on,
+                R.string.st_source_saved_access to R.string.st_chip_access_off,
+            )
+            rows(SettingsRoute.ChipHide, R.string.st_chip_apps, R.string.st_chip_no_apps to R.string.st_chip_no_apps_summary)
             pageRow(SettingsRoute.Placement, DsR.string.ds_notif_style_root)
             rows(statusBar, DsR.string.ds_notif_style_root, R.string.st_root_colour to R.string.st_root_colour_summary)
             rows(

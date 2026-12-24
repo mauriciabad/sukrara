@@ -5,6 +5,7 @@ package app.mauri.sukrara.monitor
 
 import android.content.Context
 import android.os.SystemClock
+import app.mauri.sukrara.core.model.ChipBeside
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DispatcherProvider
 import app.mauri.sukrara.core.model.GlucoseHub
@@ -86,6 +87,8 @@ class MonitorModule(
     val graphConfig: Flow<GraphConfig>,
     /** The wearer's followers and nearby devices for the notification's sub text (null: not sharing). */
     sharing: Flow<SharingLine?> = flowOf(null),
+    /** What the chip does beside other apps' Live Updates (Settings › Status bar › *Hide the chip*). */
+    chipBeside: Flow<ChipBeside> = flowOf(ChipBeside.ALONE),
     /** The reading source may have changed (Settings › Source, the sensor forgotten): the service picks it again. */
     val sourceChanges: Flow<Unit> = emptyFlow(),
     /** Import history added readings: the stored days are read again at once (not at the next hourly reload). */
@@ -182,7 +185,7 @@ class MonitorModule(
      * as one value that changes when any of them does. The stored days start empty so a slow read never holds the post.
      */
     val notificationInputs: Flow<NotificationInputs> =
-        notificationInputsOf(settings, treatments, graphConfig, sharing, storedHistory, olderHistory) {
+        notificationInputsOf(settings, treatments, graphConfig, sharing, storedHistory, olderHistory, chipBeside) {
             android.util.Log.w("Sukrara.monitor", "notification inputs failed: ${it.javaClass.simpleName}")
         }
 

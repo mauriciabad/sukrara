@@ -26,6 +26,7 @@ import app.mauri.sukrara.core.data.settings.SurfaceSettings
 import app.mauri.sukrara.core.data.userUnlocked
 import app.mauri.sukrara.core.model.AlertControls
 import app.mauri.sukrara.core.model.AppUpdates
+import app.mauri.sukrara.core.model.ChipBeside
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DefaultDispatchers
 import app.mauri.sukrara.core.model.DispatcherProvider
@@ -120,6 +121,7 @@ import app.mauri.sukrara.integrations.IntegrationsModule
 import app.mauri.sukrara.integrations.aaps.AapsFeed
 import app.mauri.sukrara.integrations.broadcasts.BcState
 import app.mauri.sukrara.integrations.broadcasts.LiveReading
+import app.mauri.sukrara.integrations.chips.LiveUpdateApps
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.garmin.ConnectIq
@@ -857,6 +859,8 @@ class AppGraph(
                     ) { line, wifi -> if (line == null && !wifi) null else (line ?: SharingLine(0, 0)).copy(wifi = wifi) }
                         .distinctUntilChanged()
                 },
+            // before the unlock no other app's notification is read: the chip stays
+            chipBeside = whenUnlocked(ChipBeside.ALONE) { flow { emitAll(integrations.liveUpdates.beside) } },
             sourceChanges = sourceChanges,
             // an import added readings, or a damaged history got its rows back
             historyChanges = merge(onceUnlocked { flow { emitAll(integrations.historyAdded) } }, data.historyBroughtBack),
@@ -1071,6 +1075,7 @@ class AppGraph(
             // Settings › Metrics' coverage (a metric hidden for want of readings says why)
             stored = { from -> data.readings.window(from) },
             systemAccess = monitor.root.access,
+            liveUpdates = { integrations.liveUpdates },
             distribution = Store.distribution,
             updates = { updates },
             pensAvailable = { pens.available() },
@@ -1313,6 +1318,8 @@ class AppGraph(
             easyViewState = data.typedStore("medtrum-pump", EasyViewState.serializer(), EasyViewState(), whenCorrupt = EasyViewState()),
             // a lost one only forgets the alarms and modes said before (the stored rows stay); the next post says them again
             omnipod5State = data.typedStore("omnipod5", Omnipod5Memory.serializer(), Omnipod5Memory(), whenCorrupt = Omnipod5Memory()),
+            // a lost one only lists each app again at its next Live Update
+            liveUpdateApps = data.typedStore("live-updates", LiveUpdateApps.serializer(), LiveUpdateApps(), whenCorrupt = LiveUpdateApps()),
             omnipod5Fake = BuildVariant.omnipod5Fake(app),
             omnipod5Again = ::omnipod5Again,
             importedPump = { info, u -> monitor.pumpHubImpl.imported(info, u) },

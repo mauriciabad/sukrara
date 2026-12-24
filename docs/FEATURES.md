@@ -1880,7 +1880,8 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
 
 - **Reading the notification** (`:integrations` `minimed/`, `:core:model` `minimed/`, contracts/sources/minimed):
   `MiniMedListener` (notification access) takes only MiniMed Mobile's packages, signed by Medtronic (pinned SHA-256,
-  docs/51 E6); every other app's post returns on the first line and is never looked at. Its status layout is
+  docs/51 E6); every other app's post returns on the first line, never read (with *Hide the chip* on, only whether it has a chip
+  and whose it is). Its status layout is
   read off the main thread by view id with MiniMed's own words in every language it carries (loaded from the installed
   app, cached per version), the arrow by shape (masked before anything draws it); THE reader (`MiniMedRead`,
   `notification.json`) refuses what it can't place, never guesses. Before Sukrara trusts a MiniMed version it checks it
@@ -1940,8 +1941,8 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   as home's *Sukrara can't read notifications* · *Allow* does), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
   MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off developer options* while they are on; then
   *Sensor* and the *MiniMed CareLink* section (below). Another source in use, or the notification not read: *Also saved
-  on this phone › Notification access · Turn off*. The listener unbinds itself while MiniMed
-  isn't the source nor Omnipod 5 the pump, and is rebound as soon as one is, after a restart or an update too
+  on this phone › Notification access · Turn off* (not while *Hide the chip* needs it). The listener unbinds itself while MiniMed
+  isn't the source, nor Omnipod 5 the pump, nor *Hide the chip* on, and is rebound as soon as one is, after a restart or an update too
   (`ListenerKeeper`: `requestRebind`, again until it is bound, then the component toggle). Its system pages (notification access, App info, Developer options, MiniMed's notifications) open in a task of their
   own: Back returns to Sukrara.
 - **Sensor**: the pump reads it: Settings › Sensor says *Your pump reads this sensor. Start a new one with your pump and
@@ -4535,12 +4536,33 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   *11:58 PM* → *11:58*). With no room for the number either (a large display size with large text), the icon is the
   number with its arrow, struck through while old, and the chip has no text. **Fallback** when Live Updates are off for Sukrara (system setting) or the
   person demoted it: the same notification unpromoted (title, text, arrow icon in the shade; no chip).
-  **Beside other Live Updates** (#281): Sukrara never takes its chip away for another app's. Android shows at most
-  two chips, a screen recording, share or cast, then a call ahead of notifications (System UI
-  `OngoingActivityChipsViewModel`: a primary and a secondary chip), and hides an app's own chip while that app is on
-  screen (Google Maps' while it navigates in front: Sukrara's chip shows whole then). With two chips both show only
-  their icon, so Sukrara's shows the arrow without the number (checked on the Android 17 emulator with a call, 2026-12-13);
-  a third pushes the lowest out. Only Android decides this; *Status bar text* (root) is never pushed out or shortened.
+  **Beside other Live Updates** (#281): Android decides, and tells no app how its chip shows. At most three chips (System
+  UI `OngoingActivityChipsViewModel`, 16 QPR2 and 17): a screen recording, share or cast, then a call, then notifications,
+  the app looked at last first. From two on, a phone shows only their icons, so Sukrara's shows the arrow without the number
+  (checked on the Android 17 emulator with a call, 2026-12-13). An app's own chip is hidden while that app is on screen
+  (Google Maps' while it navigates in front: Sukrara's shows whole then). While any chip shows, every notification's icon
+  is hidden (`isNotificationIconContainerVisible`). *Status bar text* (root) is never pushed out or shortened.
+- **Hide the chip** (#345, #281; Settings › Status bar › *Hide the chip*, `statusbar.chipHide`, off by default; `ChipHide`,
+  `LiveUpdateWatch`): while another app shows a Live Update or has a call going on, Sukrara takes its chip away, so the
+  other one keeps its text (*4 min*). Android hides the notification icons then, so the glucose is not in the status bar
+  until it ends: that is why it is off until the person turns it on. Meanwhile the notification is the card with the graph,
+  as with *Notification icon*, and its icon is the glucose with its arrow: it shows while the other app is open, because
+  Android hides that app's chip then. A new sensor's warm-up countdown gives way in the same way (its bar stays in the shade).
+  - **An alert always brings the chip back**, from its ring until it is over, muted or not, also with *Separate alert
+    notifications*. A side muted ahead, without an alert, doesn't.
+  - **App by app** (`statusbar.chipStays`): each app is listed with its first Live Update while the option is on, already
+    on; turned off, the chip stays beside that app's, and since Android leaves it only the icon, the icon is the number with
+    its arrow (`ChipBeside.SHARES`). With several showing, one that hides is enough.
+  - **Android's notification access** (the one MiniMed Mobile and Omnipod 5 use, `MiniMedListener`; asked on this page only)
+    is the only way an app can know: of each notification only its flags, call type and app are looked at, never its words, and
+    only while the option is on. The apps' names stay on the phone (`live-updates`), out of the settings file. Without the
+    access, or with the listener unbound, the chip stays. An app installed from a file needs *Allow restricted settings* first,
+    and the row says so.
+  - **What can't be done:** a screen recording's or a cast's chip isn't a notification's Live Update, so the chip doesn't hide
+    for it. Whether the other app is on screen would need usage access too, so the chip hides then as well (its icon shows).
+    A call Android files as a conversation may not reach Sukrara. A watch that shows the phone's Live Updates may lose Sukrara's
+    while its chip is hidden (read in Android's documentation, not seen).
+  - `ChipHideTest`, `LiveUpdateWatchTest`, `ChipBesideTest`, `ChipHidePageTest`, golden `status-bar-chip-hide-light`.
 - **A new sensor's warm-up is in it** (#344, the owner: "i should have only 1. their content is basically the same and the
   live update is better"): while the *Warm-up countdown* runs, the glucose notification is that countdown, a Live Update
   with the bar and the timer (which is the chip) whatever *Glucose in the status bar* says, since there is no value to show
@@ -4693,6 +4715,12 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   alert that is up to the side that can carry it at once and post the glucose notification again, so turning it back on
   shows it within seconds, not at the next reading.
   Nothing else of Sukrara's changes: the widgets, the lock-screen widget, the root status bar and the app show the value.
+- **States and exits (Hide the chip)**: *Off* ↔ *On* → the page's switch. *On without the access* → the row *Hide the chip*
+  (*Needs notification access*) and the page's *Notification access* → Android's page → back (read again); turned off there,
+  the chip stays. *On, nothing showing* → the row says so. *Hidden now* → the row says for which app (*Hidden now for Maps*); it ends with the other Live Update, with
+  an alert, with that app's switch or the page's, or with another choice in *Glucose in the status bar* (all greyed then,
+  *Needs Chip*, the values kept). *Stays, with the number* (an app's switch off) → its switch. TalkBack reads each switch with
+  what the chip does.
 - **States and exits**: *Chip* ↔ *Notification icon* ↔ *Status bar text* ↔ *Nothing* → Settings › Status bar &
   notification (setup's *Glucose notification* step: the first three) (or Android's per-app Live Updates setting, or
   demote it from the chip → the card); back in the same places (*Allow Live Updates* row when Android refuses it).

@@ -93,6 +93,8 @@ import app.mauri.sukrara.feature.settings.sensorend.SensorEndContent
 import app.mauri.sukrara.feature.settings.sensorend.SensorEndViewModel
 import app.mauri.sukrara.feature.settings.sets.InfusionSetPages
 import app.mauri.sukrara.feature.settings.statusbar.BarScene
+import app.mauri.sukrara.feature.settings.statusbar.ChipHideActions
+import app.mauri.sukrara.feature.settings.statusbar.ChipHideContent
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPageActions
 import app.mauri.sukrara.feature.settings.statusbar.PlacementContent
 import app.mauri.sukrara.feature.settings.statusbar.StatusBarContent
@@ -237,6 +239,9 @@ sealed interface SettingsRoute {
     data object Reliability : SettingsRoute
 
     data object StatusBar : SettingsRoute
+
+    /** Settings › Status bar › *Hide the chip*: while other apps show a Live Update (#345). */
+    data object ChipHide : SettingsRoute
 
     data object SensorEnd : SettingsRoute
 
@@ -978,7 +983,7 @@ private fun SettingsPages(
             )
         }
 
-        SettingsRoute.StatusBar, SettingsRoute.Placement -> {
+        SettingsRoute.StatusBar, SettingsRoute.Placement, SettingsRoute.ChipHide -> {
             val vm =
                 viewModel {
                     StatusBarViewModel(
@@ -991,6 +996,7 @@ private fun SettingsPages(
                         deps.sensor,
                         deps.source,
                         deps.hiddenCountdowns,
+                        deps.liveUpdates,
                     )
                 }
             val prefs by vm.prefs.collectAsStateWithLifecycle()
@@ -1028,6 +1034,16 @@ private fun SettingsPages(
                 )
                 return
             }
+            if (route == SettingsRoute.ChipHide && shown != null) {
+                ChipHideContent(
+                    shown,
+                    pump,
+                    ChipHideActions(vm::setChipHide, vm::setChipHides, vm::openNotificationAccess),
+                    OwnPreview(choice = previewChoice),
+                    onBack,
+                )
+                return
+            }
             shown?.let {
                 StatusBarContent(
                     it,
@@ -1042,6 +1058,7 @@ private fun SettingsPages(
                         setLockScreen = vm::setLockScreen,
                         setAlertsInside = vm::setAlertsInside,
                         openPlacement = { navigate(SettingsRoute.Placement) },
+                        openChipHide = { navigate(SettingsRoute.ChipHide) },
                         setRootColor = vm::setRootColor,
                         setShows = vm::setShows,
                         openChoosePump = openChoosePump,

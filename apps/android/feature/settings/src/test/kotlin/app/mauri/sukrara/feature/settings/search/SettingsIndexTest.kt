@@ -79,6 +79,7 @@ import app.mauri.sukrara.feature.settings.NightAlertsContent
 import app.mauri.sukrara.feature.settings.NightKindContent
 import app.mauri.sukrara.feature.settings.OverviewActions
 import app.mauri.sukrara.feature.settings.OverviewSharing
+import app.mauri.sukrara.feature.settings.OwnPreview
 import app.mauri.sukrara.feature.settings.QuietKind
 import app.mauri.sukrara.feature.settings.QuietRuleContent
 import app.mauri.sukrara.feature.settings.R
@@ -159,6 +160,8 @@ import app.mauri.sukrara.feature.settings.sets.MySetsContent
 import app.mauri.sukrara.feature.settings.sets.SetBrandContent
 import app.mauri.sukrara.feature.settings.statusbar.AndroidNotification
 import app.mauri.sukrara.feature.settings.statusbar.BarScene
+import app.mauri.sukrara.feature.settings.statusbar.ChipHideActions
+import app.mauri.sukrara.feature.settings.statusbar.ChipHideContent
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPageActions
 import app.mauri.sukrara.feature.settings.statusbar.NotificationPagePrefs
 import app.mauri.sukrara.feature.settings.statusbar.PlacementContent
@@ -518,6 +521,9 @@ class SettingsIndexTest {
             },
             Scene("status bar placement", SearchTarget.Page(SettingsRoute.Placement)) {
                 PlacementContent(HookPosition.DEFAULT, true, BarScene.example(GraphConfig(), true), BarText.GLUCOSE, true, {}, {})
+            },
+            Scene("hide the chip", SearchTarget.Page(SettingsRoute.ChipHide)) {
+                ChipHideContent(notificationPrefs(NotificationStyle.Chip), PumpHere(), ChipHideActions(), OwnPreview()) {}
             },
             Scene("sensor end", SearchTarget.Page(SettingsRoute.SensorEnd)) {
                 SensorEndContent(

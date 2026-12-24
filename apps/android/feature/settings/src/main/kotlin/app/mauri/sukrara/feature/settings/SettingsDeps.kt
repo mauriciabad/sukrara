@@ -116,6 +116,9 @@ interface SettingsDeps {
     /** What the phone runs on (Settings › Source's row on the start page; docs/44 Person × Source). */
     val source: Flow<app.mauri.sukrara.core.model.SourceSpec?> get() = flowOf(null)
 
+    /** Other apps' Live Updates and Android's notification access (Settings › Status bar › *Hide the chip*, #345). */
+    val liveUpdates: app.mauri.sukrara.core.model.LiveUpdatesPort get() = app.mauri.sukrara.core.model.LiveUpdatesPort.None
+
     /** The sensor countdowns swiped away: the status bar's preview has no chip for them. */
     val hiddenCountdowns: Flow<app.mauri.sukrara.core.model.HiddenCountdowns>
         get() =

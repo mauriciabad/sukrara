@@ -93,6 +93,8 @@ class SettingsModule(
         ),
     /** The sensor and the pump now ([SettingsDeps.sourceNow]). */
     sourceNow: Flow<app.mauri.sukrara.feature.settings.source.SourceNow?> = flowOf(null),
+    /** Other apps' Live Updates ([SettingsDeps.liveUpdates]); a function: it reads the integrations. */
+    liveUpdates: () -> app.mauri.sukrara.core.model.LiveUpdatesPort = { app.mauri.sukrara.core.model.LiveUpdatesPort.None },
     /** The sensor countdowns swiped away ([SettingsDeps.hiddenCountdowns]). */
     hiddenCountdowns: Flow<app.mauri.sukrara.core.model.HiddenCountdowns> =
         flowOf(
@@ -163,6 +165,7 @@ class SettingsModule(
             override val infusionSet = infusionSet
             override val pump = pump
             override val sourceNow = sourceNow
+            override val liveUpdates by lazy { liveUpdates() }
             override val hiddenCountdowns = hiddenCountdowns
             override val pumpArrows = pumpArrows
         }

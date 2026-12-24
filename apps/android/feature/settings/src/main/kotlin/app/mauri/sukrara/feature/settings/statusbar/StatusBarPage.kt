@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.mauri.sukrara.core.data.settings.ChipHide
 import app.mauri.sukrara.core.data.settings.HookPosition
 import app.mauri.sukrara.core.data.settings.NotificationStyleSettings
 import app.mauri.sukrara.core.data.settings.RootSettings
@@ -39,6 +40,7 @@ import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.CountdownChannel
 import app.mauri.sukrara.core.model.GlucoseNotificationChannel
 import app.mauri.sukrara.core.model.HiddenCountdowns
+import app.mauri.sukrara.core.model.LiveUpdatesPort
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.Reading
@@ -110,6 +112,8 @@ data class NotificationPagePrefs(
     val yours: BarScene = BarScene(null, null, null, GraphConfig()),
     /** *Use root* is on (Settings › Advanced › Root). */
     val useRoot: Boolean = true,
+    /** *Hide the chip* while other apps show a Live Update (#345). */
+    val chipHide: ChipHidePrefs = ChipHidePrefs(),
 ) {
     /** The card's settings in use: the unit, the ranges, the arrow's look. */
     val config: GraphConfig get() = yours.config
@@ -136,6 +140,7 @@ class StatusBarViewModel(
     sensor: Flow<SensorState> = flowOf(SensorState.None),
     source: Flow<SourceSpec?> = flowOf(null),
     hidden: Flow<HiddenCountdowns> = flowOf(HiddenCountdowns()),
+    private val liveUpdates: LiveUpdatesPort = LiveUpdatesPort.None,
 ) : ViewModel() {
     /** The sensor, and the end of the warm-up the notification counts down to (the wearer's, *Warm-up countdown* on, not swiped away). */
     private val warming: Flow<Pair<SensorState, Long?>> =
@@ -178,7 +183,9 @@ class StatusBarViewModel(
                 yours = yours,
             )
         }.combine(RootSettings.on(settings, systemAccess.state)) { p, root -> p.copy(useRoot = root) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+            .combine(combine(settings.flow(ChipHide.On), ChipHide.stays(settings), liveUpdates.now, ::ChipHidePrefs)) { p, hide ->
+                p.copy(chipHide = hide)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val access: StateFlow<SystemAccessState> = systemAccess.state
 
@@ -217,6 +224,7 @@ class StatusBarViewModel(
      * choice is on and root isn't granted yet (the person may come back from allowing Sukrara in their root manager).
      */
     fun refresh() {
+        liveUpdates.refresh()
         systemAccess.refresh()
         if (!systemAccess.state.value.granted && prefs.value?.style == NotificationStyle.Text) {
             viewModelScope.launch { runCatching { systemAccess.checkRoot() } }
@@ -229,6 +237,19 @@ class StatusBarViewModel(
     ) {
         viewModelScope.launch { settings.set(spec, value) }
     }
+
+    fun setChipHide(on: Boolean) = set(ChipHide.On, on)
+
+    /** Whether the chip hides for the app [pkg]. */
+    fun setChipHides(
+        pkg: String,
+        hides: Boolean,
+    ) {
+        viewModelScope.launch { ChipHide.set(settings, pkg, hides) }
+    }
+
+    /** Android's page of Sukrara's notification access. */
+    fun openNotificationAccess() = liveUpdates.openAccess()
 
     fun setColorize(on: Boolean) = set(SurfaceSettings.Colorize, on)
 
@@ -254,6 +275,7 @@ class NotificationPageActions(
     val setLockScreen: (Boolean) -> Unit = {},
     val setAlertsInside: (Boolean) -> Unit = {},
     val openPlacement: () -> Unit = {},
+    val openChipHide: () -> Unit = {},
     val setRootColor: (Boolean) -> Unit = {},
     val setShows: (BarText) -> Unit = {},
     /** Settings › Source's *Choose pump*: active insulin needs one. */
@@ -372,6 +394,7 @@ fun StatusBarContent(
         Steps(style, android, access, busy, problem, actions)
         val needsRoot = rootNeeds(prefs.useRoot, access, actions.openRoot)
         GlucoseNotificationRows(style, actions.setStyle, offOffered = true, textNeeds = needsRoot)
+        ChipHideRow(prefs.chipHide, chip, actions.openChipHide)
         TextShows(style, shows, drawn, prefs.rootColor, insulin, roomy, actions.setShows)
         val shown = android.shown && style != NotificationStyle.Off
         val needsNotification = greyedUnless(shown, stringResource(R.string.st_bar_needs_notification))
@@ -600,7 +623,7 @@ private fun TextRows(
 
 /** The row opens one of Android's own pages. */
 @Composable
-private fun OpensAndroid(greyed: Boolean) =
+internal fun OpensAndroid(greyed: Boolean) =
     Icon(
         painterResource(DsR.drawable.ds_ic_open_in_new),
         null,

@@ -271,6 +271,8 @@ object SettingsSpec {
         SettingInfo("sharing.nostrInterval", "number", "nostrInterval", false, null, "sharing:relayInterval", "", null, "android", "The wearer's phone publishes; a Mac follower only reads", listOf()),
         SettingInfo("sharing.bleFollowers", "bool", null, false, null, "sharing:nearbySharing", "", null, "android", "The wearer's phone is the Bluetooth peripheral; the Mac connects to it when nearby", listOf()),
         SettingInfo("statusbar.show", "enum", null, false, null, "statusbar:statusShow", "", null, "android", "Android status bar and its foreground-service notification; the Mac shows the value in its menu bar always", listOf()),
+        SettingInfo("statusbar.chipHide", "bool", null, false, null, "statusbar:chipHide", "", null, "android", "Android's Live Update chips; the Mac's menu bar item has no such neighbours", listOf()),
+        SettingInfo("statusbar.chipStays", "string", null, false, null, "statusbar:chipStays", "", null, "android", "Android's Live Update chips (statusbar.chipHide)", listOf()),
         SettingInfo("statusbar.colorize", "bool", null, false, null, "statusbar:colorize", "", null, "android", "The Android glucose notification's card; the Mac has no glucose notification (the menu bar shows the value)", listOf()),
         SettingInfo("statusbar.notifIcon", "enum", null, false, null, "statusbar:notifIcon", "", null, "android", "Android status bar", listOf()),
         SettingInfo("statusbar.lockScreen", "bool", null, false, null, "statusbar:lockScreen", "", null, "android", "The Android glucose notification's lock-screen visibility; the Mac has no lock-screen notification of the value", listOf()),
@@ -439,6 +441,8 @@ object SettingsSpec {
         const val RELAY_INTERVAL = "relayInterval"
         const val NEARBY_SHARING = "nearbySharing"
         const val STATUS_SHOW = "statusShow"
+        const val CHIP_HIDE = "chipHide"
+        const val CHIP_STAYS = "chipStays"
         const val COLORIZE = "colorize"
         const val NOTIF_ICON = "notifIcon"
         const val LOCK_SCREEN = "lockScreen"
