@@ -2,4 +2,5 @@
 apps: [mac]
 kind: fix
 ---
-- **No reading or pump entry is lost when Sukrara is cut off while it saves**, by a crash or a full disk (#385).
+- **A save that a crash or a full disk cuts off takes no other reading or pump entry with it.** The next one could be lost too, and
+  pump entries that came while the disk was full (#385).

@@ -16,6 +16,9 @@ import Foundation
 /// `pump.json` and the rows the hub no longer keeps move into their months (months first, then `pump.json`, then the
 /// log goes: a crash in between leaves rows in two places, and the same key is the same row). A last line cut short
 /// by a crash is dropped; an unreadable file is copied aside (`<file>.corrupt-<unix s>`) and `issue` says so.
+///
+/// A write the disk refuses (full) throws, and what it was to keep stays in memory: the next write that works folds everything
+/// into `pump.json`. Reading never needs room on the disk.
 public actor PumpFileStore: PumpStoring {
     public static let folderName = "pump"
     static let snapshotFile = "pump.json"
@@ -53,6 +56,9 @@ public actor PumpFileStore: PumpStoring {
     private var loaded = false
     private var sources: [String: (feed: PumpFeed, attached: Bool, sealedUntil: Int64?)] = [:]
     private var lines = 0
+    /// The files aren't what the memory is (a refused write), or the log ends in a line cut short, which the next one would join:
+    /// the next write folds instead of appending.
+    private var unsaved = false
 
     public init(directory: URL, clock: any TimeSource = SystemClock()) {
         folder = directory
@@ -67,38 +73,33 @@ public actor PumpFileStore: PumpStoring {
     // MARK: - PumpStoring
 
     public func store(_ info: PumpSourceInfo, _ u: PumpUpdate) throws {
-        try load()
-        let a = PumpFeed(info: info).accept(u)
-        apply(Op(store: a, info: info))
-        if let c = a.covers, let sealed = sources[info.id]?.sealedUntil, c.from <= sealed { try cover(info.id, c) }
-        try append(Op(store: a, info: info))
+        load()
+        try keep(Op(store: PumpFeed(info: info).accept(u), info: info))
     }
 
     public func attach(_ info: PumpSourceInfo) throws {
-        try load()
-        apply(Op(info: info, attach: true))
-        try append(Op(info: info, attach: true))
+        load()
+        try keep(Op(info: info, attach: true))
     }
 
     public func detach(_ id: String) throws {
-        try load()
+        load()
         guard sources[id] != nil else { return }
-        apply(Op(detach: id))
-        try append(Op(detach: id))
+        try keep(Op(detach: id))
     }
 
     public func attached() throws -> [PumpSourceInfo] {
-        try load()
+        load()
         return sources.values.filter(\.attached).map(\.feed.info).sorted { $0.id < $1.id }
     }
 
     public func replay(_ id: String, now: Int64) throws -> PumpUpdate? {
-        try load()
+        load()
         return sources[id]?.feed.window(now).toUpdate()
     }
 
     public func rows(_ id: String) throws -> PumpUpdate? {
-        try load()
+        load()
         guard let s = sources[id] else { return nil }
         var all = PumpFeed(info: s.feed.info)
         for month in months() { if let rows = readMonth(month)[id] { all = all.merge(rows) } }
@@ -110,6 +111,7 @@ public actor PumpFileStore: PumpStoring {
     public func take(_ id: String) throws -> (info: PumpSourceInfo, rows: PumpUpdate)? {
         guard let all = try rows(id), let info = sources[id]?.feed.info else { return nil }
         sources[id] = nil
+        unsaved = true
         for month in months() {
             var stored = readMonth(month)
             if stored.removeValue(forKey: id) != nil { try writeMonth(month, stored) }
@@ -120,14 +122,16 @@ public actor PumpFileStore: PumpStoring {
 
     /// Rows taken out earlier (`take`) back in, under `info`'s source, not attached.
     public func put(_ info: PumpSourceInfo, _ rows: PumpUpdate) throws {
-        try load()
+        load()
         apply(Op(store: rows, info: info))
+        unsaved = true
         try compact()
     }
 
     public func removeAll() throws {
         sources = [:]
         lines = 0
+        unsaved = false
         loaded = true
         for url in [snapshotURL, logURL, monthsURL] { try? FileManager.default.removeItem(at: url) }
     }
@@ -152,8 +156,9 @@ public actor PumpFileStore: PumpStoring {
 
     // MARK: - files
 
-    /// Reads `pump.json` and the log once; folds a log left by an earlier run.
-    private func load() throws {
+    /// Reads `pump.json` and the log once; folds a log left by an earlier run (when the disk has room for it: until then
+    /// with the next write).
+    private func load() {
         guard !loaded else { return }
         loaded = true
         if let data = try? Data(contentsOf: snapshotURL) {
@@ -166,7 +171,9 @@ public actor PumpFileStore: PumpStoring {
                 try? FileManager.default.removeItem(at: snapshotURL)
             }
         }
-        if let text = try? String(contentsOf: logURL, encoding: .utf8) {
+        if let data = try? Data(contentsOf: logURL) {
+            // read also when it was cut in the middle of a letter
+            let text = String(decoding: data, as: UTF8.self)
             let all = text.split(separator: "\n", omittingEmptySubsequences: true)
             for (i, line) in all.enumerated() {
                 if let op = try? JSONDecoder().decode(Op.self, from: Data(line.utf8)) {
@@ -177,8 +184,21 @@ public actor PumpFileStore: PumpStoring {
                     issue = StoreFiles.quarantine(logURL, now: clock.now)
                 }
             }
+            unsaved = !all.isEmpty
         }
-        if lines > 0 { try compact() }
+        if unsaved { try? compact() }
+    }
+
+    /// `op` in memory, then in the files.
+    private func keep(_ op: Op) throws {
+        let folds = unsaved
+        unsaved = true
+        apply(op)
+        if let id = op.info?.id, let c = op.store?.covers, let sealed = sources[id]?.sealedUntil, c.from <= sealed {
+            try cover(id, c)
+        }
+        if folds { try compact() } else { try append(op) }
+        unsaved = false
     }
 
     private func append(_ op: Op) throws {
@@ -234,6 +254,7 @@ public actor PumpFileStore: PumpStoring {
         sources = next
         try? FileManager.default.removeItem(at: logURL)
         lines = 0
+        unsaved = false
     }
 
     /// A cover reaching sealed months: the months it spans drop its rows (the batch's own are in memory). Which rows go is

@@ -76,11 +76,89 @@ import Testing
             try await store.put(info, PumpUpdate(iob: [IobPoint(t: old, units: 2)]))
         }
         try DiskFull.allow(dir)
-        try await store.put(info, PumpUpdate(iob: [IobPoint(t: now - 60, units: 3)]))
+        try await store.store(info, PumpUpdate(iob: [IobPoint(t: now - 60, units: 3)]))
         #expect(try await store.rows("a")?.iob.map(\.t).sorted() == [old, now - 60, now])
         #expect(
             try await PumpFileStore(directory: dir, clock: clock()).rows("a")?.iob.map(\.t).sorted()
                 == [old, now - 60, now])
+    }
+
+    /// `n` minutes from now, as much insulin.
+    func row(_ n: Int64) -> PumpUpdate { PumpUpdate(iob: [IobPoint(t: now + n * 60, units: Double(n))]) }
+
+    func units(_ store: PumpFileStore, _ id: String = "a") async throws -> [Double] {
+        try await store.rows(id)?.iob.map(\.units).sorted() ?? []
+    }
+
+    /// #385: a disk that refuses writes (full): what comes in is there to read all the same, also when Sukrara opens with a log to
+    /// fold, and the next write that works puts it all in the files.
+    @Test func aRefusedWriteKeepsTheRowsInMemoryUntilOneWorks() async throws {
+        let dir = folder()
+        defer {
+            try? DiskFull.allow(dir)
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let info = self.info("a", [:])
+        let store = PumpFileStore(directory: dir, clock: clock())
+        try await store.attach(info)
+        try await store.store(info, row(1))
+        try DiskFull.refuse(dir)
+        await #expect(throws: (any Error).self) { try await store.store(info, row(2)) }
+        try DiskFull.allow(dir)
+        try await store.store(info, row(3))
+        try await store.store(info, row(4))
+        try DiskFull.refuse(dir)
+        let next = PumpFileStore(directory: dir, clock: clock())
+        #expect(try await next.attached().map(\.id) == ["a"])
+        await #expect(throws: (any Error).self) { try await next.store(info, row(5)) }
+        #expect(try await units(next) == [1, 2, 3, 4, 5])
+        try DiskFull.allow(dir)
+        try await next.store(info, row(6))
+        #expect(try await units(PumpFileStore(directory: dir, clock: clock())) == [1, 2, 3, 4, 5, 6])
+    }
+
+    /// #385: taken out while the disk is full, the rows of who was followed before don't come back with the next run.
+    @Test func rowsTakenOutOnAFullDiskStayOut() async throws {
+        let dir = folder()
+        defer {
+            try? DiskFull.allow(dir)
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let store = PumpFileStore(directory: dir, clock: clock())
+        try await store.store(info("a", [:]), row(1))
+        try DiskFull.refuse(dir)
+        await #expect(throws: (any Error).self) { _ = try await store.take("a") }
+        try DiskFull.allow(dir)
+        try await store.store(info("b", [:]), row(2))
+        let next = PumpFileStore(directory: dir, clock: clock())
+        #expect(try await units(next).isEmpty)
+        #expect(try await units(next, "b") == [2])
+    }
+
+    /// #385: the log's last line was cut short, by a crash or by a disk that took half of it, also in the middle of a letter: the
+    /// lines before it are there, and the next one doesn't join it.
+    @Test func aLogCutShortLosesOnlyWhatWasCut() async throws {
+        let dir = folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var info = self.info("a", [:])
+        info.model = "ö"
+        let log = dir.appending(path: "pump-log.jsonl")
+        let writer = PumpFileStore(directory: dir, clock: clock())
+        try await writer.store(info, row(1))
+        let first = try Data(contentsOf: log).count
+        try await writer.store(info, row(2))
+        let whole = try Data(contentsOf: log)
+        let letter = try #require(whole.lastIndex(of: 0xC3)) + 1
+        for cut in [first / 2, first - 1, first + 1, letter, whole.count - 2, whole.count - 1] {
+            try FileManager.default.removeItem(at: dir)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try whole.prefix(cut).write(to: log)
+            let store = PumpFileStore(directory: dir, clock: clock())
+            try await store.store(info, row(3))
+            #expect(await store.issue == nil, "cut at \(cut)")
+            let kept = try await units(PumpFileStore(directory: dir, clock: clock()))
+            #expect(kept.contains(3) && (kept.contains(1) || cut < first - 1), "cut at \(cut): \(kept)")
+        }
     }
 
     // MARK: - the cases

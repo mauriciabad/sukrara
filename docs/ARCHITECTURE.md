@@ -411,7 +411,7 @@ WidgetFeed (SukraraApp) ── glucose.json in the App Group + WidgetReloadPolic
   `state.json` (the treatments, the sensor; Juggluco: `treatments.json`, `history.json`), MiniMed's `pump/`, and `kept.json` once it isn't read. The folder's name says
   whose it is and it never becomes another's; `reads.json` beside only remembers who was read last. The pump stores (`PumpFileStore`, `pump/`, contracts/pump/README.md "The
   stores"): `pump.json` (each source and its last 15 days, the bolus details), `pump-log.jsonl` (one line per change
-  since, folded in every 500 lines and at the first read) and `pump-months/YYYY-MM.json` (older rows, every row kept);
+  since, folded in every 500 lines, at the first read, and with the first write that works after one the disk refused) and `pump-months/YYYY-MM.json` (older rows, every row kept);
   `AppModel` stores each pump update and replays the attached sources at start. An unreadable file is copied to `<name>.corrupt-<unix s>` and reported as a
   `StoreIssue` (never silent "no data"). `KeychainStore.secrets` picks the keychain from the build's entitlements:
   the data-protection keychain in group `QWUV9H4A3G.app.mauri.sukrara` when a provisioning profile granted it
