@@ -17,6 +17,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.DeadObjectException
 import android.os.Looper
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import androidx.core.net.toUri
@@ -242,13 +243,15 @@ class AndroidRingPhoneTest {
     /** What the last [play] said of itself, in order. */
     private val said = mutableListOf<OwnRing>()
 
+    /** When its sound began to come out (ms on the phone's clock). */
+    private val began = mutableListOf<Long>()
+
     /** Plays an alert whose sound is [length] ms long, on a player that needs [prepares] ms before it can start. */
     private fun play(
         length: Int,
         alarm: Boolean = true,
         prepares: Int = 0,
         vibrate: Boolean = false,
-        inCall: Boolean = false,
         on: AndroidRingPhone = phone,
         sound: Boolean = true,
         startsOver: Boolean = false,
@@ -262,7 +265,10 @@ class AndroidRingPhoneTest {
         }
         players.clear()
         said.clear()
-        on.play(facts(alarm), sound = sound, vibrate = vibrate, inCall = inCall) { said += it }
+        began.clear()
+        on.play(facts(alarm), sound = sound, vibrate = vibrate) {
+            if (it == OwnRing.COMING) began += SystemClock.elapsedRealtime() else said += it
+        }
         if (startsOver) made!!.isLooping = true
     }
 
@@ -325,6 +331,49 @@ class AndroidRingPhoneTest {
         after(2 * AndroidRingPhone.STUCK_MS + 500)
         assertEquals(listOf(OwnRing.NONE), said)
         assertTrue(players.size == 2 && players.all(::let))
+    }
+
+    /** [ShadowMediaPlayer] whose position is what the test says. */
+    @Implements(MediaPlayer::class)
+    class Positioned : ShadowMediaPlayer() {
+        @Implementation
+        protected override fun getCurrentPosition(): Int = position()
+
+        companion object {
+            var position: () -> Int = { 0 }
+        }
+    }
+
+    /**
+     * The car test, 24 December: 12 s without a step, and in the second that it took to say so the sound came out. It was cut off
+     * after 1.75 s of its 4.3 s.
+     */
+    @Test
+    @Config(shadows = [Positioned::class])
+    fun `a player that moves as it is about to be given up is left to its end, and was heard`() {
+        val from = SystemClock.elapsedRealtime()
+        var last = -1L
+        var since: Long? = null
+        // it moves between two looks of the same moment, the first of which finds that its time is over
+        Positioned.position = {
+            val now = SystemClock.elapsedRealtime()
+            if (now == last && now - from >= AndroidRingPhone.STUCK_MS) since = since ?: now
+            last = now
+            since?.let { (now - it).toInt() + 200 } ?: 0
+        }
+        play(length = 60_000)
+        after(20)
+        players.last().doStop()
+        after(AndroidRingPhone.STUCK_MS + 1_000)
+        assertEquals("said as it begins", listOf(since), began)
+        assertEquals(emptyList<OwnRing>(), said)
+        after(1_000)
+        assertEquals(listOf(OwnRing.HEARD), said)
+        assertEquals("the same player", 1, players.size)
+        assertFalse(let(players.single()))
+        after(LiveNotification.RING_WINDOW_MS)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
+        assertEquals(1, players.size)
     }
 
     @Test fun `a player that fails makes way at once, and one that was heard is over`() {
@@ -470,7 +519,7 @@ class AndroidRingPhoneTest {
         assertFalse(players.last().isReallyPlaying)
         assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
         audio.mode = AudioManager.MODE_IN_CALL
-        play(length = 2_070, startsOver = true, inCall = true)
+        play(length = 2_070, startsOver = true)
         after(AndroidRingPhone.IN_CALL_MS - 300)
         assertTrue(players.last().isReallyPlaying)
         after(700)
@@ -498,7 +547,7 @@ class AndroidRingPhoneTest {
         assertTrue(players.last().isReallyPlaying)
         after(AndroidRingPhone.IN_CALL_MS)
         assertFalse(players.last().isReallyPlaying)
-        play(length = 9_000, prepares = 3_000, inCall = true)
+        play(length = 9_000, prepares = 3_000)
         after(1_000)
         audio.mode = AudioManager.MODE_NORMAL
         after(2_000 + 4_000)
@@ -511,6 +560,42 @@ class AndroidRingPhoneTest {
         after(6_000)
         assertEquals(listOf(OwnRing.NONE), said)
         assertTrue(players.all(::let))
+    }
+
+    /** The owner, 24 December: a phone that rings isn't at the ear yet, a second later it may be. */
+    @Test fun `while the phone rings with a call it is as loud and as long as ever, until somebody picks up`() {
+        audio.mode = AudioManager.MODE_RINGTONE
+        play(length = 60_000)
+        after(LiveNotification.RING_WINDOW_MS - 500)
+        assertEquals(1f, players.last().leftVolume, 0f)
+        assertTrue(players.last().isReallyPlaying)
+        after(1_000)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
+        // picked up right away: quiet, and short from its first sound on
+        play(length = 60_000)
+        after(1_000)
+        assertEquals(1f, players.last().leftVolume, 0f)
+        audio.mode = AudioManager.MODE_IN_CALL
+        after(200)
+        assertEquals(AndroidRingPhone.IN_CALL_VOLUME, players.last().leftVolume, 0f)
+        assertEquals(AndroidRingPhone.IN_CALL_VOLUME, players.last().rightVolume, 0f)
+        assertTrue(players.last().isReallyPlaying)
+        // they hang up, the phone still at the ear
+        audio.mode = AudioManager.MODE_NORMAL
+        after(200)
+        assertEquals(AndroidRingPhone.IN_CALL_VOLUME, players.last().leftVolume, 0f)
+        after(AndroidRingPhone.IN_CALL_MS)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
+        assertFalse(players.last().isReallyPlaying)
+        // picked up after it has sounded for longer than it may in a call: it ends there
+        audio.mode = AudioManager.MODE_RINGTONE
+        play(length = 60_000)
+        after(5_000)
+        assertTrue(players.last().isReallyPlaying)
+        audio.mode = AudioManager.MODE_IN_CALL
+        after(200)
+        assertFalse(players.last().isReallyPlaying)
+        assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
     }
 
     /** Half a second of sound, of which a slow mixer has taken nothing when Android says by the clock that it is complete. */
@@ -530,7 +615,7 @@ class AndroidRingPhoneTest {
 
     @Test fun `in a call it sounds for its short time from its first sound on, however late that is`() {
         audio.mode = AudioManager.MODE_IN_CALL
-        play(length = 9_000, prepares = 6_000, inCall = true)
+        play(length = 9_000, prepares = 6_000)
         after(6_000 + 1_000)
         assertTrue(players.last().isReallyPlaying)
         after(AndroidRingPhone.IN_CALL_MS)
@@ -614,7 +699,7 @@ class AndroidRingPhoneTest {
             on = Thread.currentThread().name
             made.countDown()
         }
-        phone.play(facts(alarm = true), sound = true, vibrate = false, inCall = false) { }
+        phone.play(facts(alarm = true), sound = true, vibrate = false) { }
         assertTrue(made.await(20, TimeUnit.SECONDS))
         assertEquals("own ring", on)
 

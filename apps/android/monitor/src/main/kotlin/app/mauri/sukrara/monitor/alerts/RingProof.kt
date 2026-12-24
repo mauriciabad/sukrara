@@ -103,7 +103,10 @@ enum class Silencer(
 
 /** How far a ring of Sukrara's own has come, by what its player did, never by how long that takes (#372). */
 enum class OwnRing {
-    /** Asked for: its player prepares, starts or plays, and nothing says that it won't be heard. */
+    /**
+     * On its way: its player prepares, starts or plays, and nothing says that it won't be heard. Said once more as the first of its
+     * sound comes out: a try of its alert waits for that one, however late it began.
+     */
     COMING,
 
     /** Its sound came out, long enough to be heard, and may go on. One without a sound: it vibrates. */
@@ -134,21 +137,23 @@ interface RingPhone {
     /** How many sounds of [usage] play on the phone now, whoever plays them. */
     fun playing(usage: Int): Int
 
-    /** Whether somebody is on the phone, or it rings with a call. Apart from [silencer], whose answer may come from a stuck app. */
+    /**
+     * Whether somebody is on the phone, or it rings with a call: why Android may play nothing. Apart from [silencer], whose answer may come
+     * from a stuck app.
+     */
     fun inCall(): Boolean
 
     /** Why else Android may play nothing: a car, or [Silencer.UNLOCKED]. */
     fun silencer(): Silencer?
 
     /**
-     * Sounds and vibrates like [ring], with [sound] and [vibrate], in place of the last one. Never waits for Android: [now] is told how
-     * far it has come, each step once, from any thread, until it is over or stopped.
+     * Sounds and vibrates like [ring], with [sound] and [vibrate], in place of the last one: quiet and short while somebody is on the
+     * phone. Never waits for Android: [now] is told how far it has come, from any thread, until it is over or stopped.
      */
     fun play(
         ring: RingFacts,
         sound: Boolean,
         vibrate: Boolean,
-        inCall: Boolean,
         now: (OwnRing) -> Unit,
     )
 
@@ -206,7 +211,8 @@ class RingProof(
         /** The alert that it sounds like. */
         val ring: DueRing,
         val facts: RingFacts,
-        val askedAt: Long,
+        /** When it was asked for, or began to come out. */
+        var since: Long,
     ) {
         var now = OwnRing.COMING
 
@@ -432,12 +438,12 @@ class RingProof(
                     return CAME
                 }
                 // or is waited for once more, as is that of an alert that must be heard before this one
-                if (before != null && before.now == OwnRing.COMING && from - before.askedAt < LATEST_MS) {
+                if (before != null && before.now == OwnRing.COMING && from - before.since < LATEST_MS) {
                     before.also { it.take(all) }
                 } else {
                     Own(ring.due, facts, from).also { new ->
                         own = new
-                        phone.play(facts, facts.sounds, vibrate, why == Silencer.CALL) { told(new, it) }
+                        phone.play(facts, facts.sounds, vibrate) { told(new, it) }
                     }
                 }
             }
@@ -519,6 +525,7 @@ class RingProof(
             synchronized(this) {
                 if (own !== mine) return
                 mine.now = now
+                if (now == OwnRing.COMING) mine.since = clock()
                 if (now == OwnRing.HEARD) mine.heardAt = clock()
                 if (now == OwnRing.ENDED) mine.endedAt = clock()
                 if (now == OwnRing.HEARD) mine.left.toList() else emptyList()
@@ -637,8 +644,9 @@ class RingProof(
 
         /**
          * How long Sukrara's own sound may be on its way (ms) before a new one takes its place: a try comes a minute after the last one.
-         * Until then a try waits for the one on its way. The player itself says long before when it stands still; this is for a call into
-         * Android that doesn't return, and for a phone that fell asleep in between: nothing rings late then.
+         * Until then a try waits for the one on its way, and as long again once some of its sound has come out. The player itself says long
+         * before when it stands still; this is for a call into Android that doesn't return, and for a phone that fell asleep in between:
+         * nothing rings late then.
          */
         const val LATEST_MS = 55_000L
         private const val LOOK_MS = 100L
