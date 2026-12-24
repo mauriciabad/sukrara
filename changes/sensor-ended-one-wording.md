@@ -2,5 +2,5 @@
 apps: [android]
 kind: fix
 ---
-- **One word when nobody knows whether the sensor ended**: while your phone couldn't reach the source of someone else's glucose, a
-  notice said *No readings* and the glucose notification beside it *Sensor ended*. Now both say that there are no readings (#369).
+- **The glucose notification no longer says *Sensor ended* when nobody knows it**: while your phone can't reach the source of someone
+  else's glucose and their sensor's end has passed, it says that there are no readings (#369).
