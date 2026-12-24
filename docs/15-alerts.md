@@ -413,6 +413,11 @@ normal notification and says a Focus can hold it back.
     A tone that starts over by itself goes on until something stops it (left: with *Separate alert notifications*, for *Sensor ended* like an
     alarm, and when Android ends the app, nothing of Sukrara's does after 10 s): *Close* does, whoever plays it (the car test, 24 December: 7.3 s more
     of Argon after *Close*, as the page only closed then).
+  - **Whether an alert was heard is said of that ring, never of its group or by the clock alone.** What is on the shade is no sign: the
+    presenter shows a milder alert as a line under the one that rang less than 10 s ago, and `RingProof` says whether that one's sound did
+    for it. It did only if somebody heard it and nobody stopped it since; else the line rings by Sukrara's own player, or waits for the
+    sound that is still on its way. The end of a full-screen ring's 10 s belongs to that ring (a try has its firing's id), a post without
+    sound leaves it its time, and a swipe that is told late leaves the sound of the alert that rings by then.
   - **Only the runtime stops a sound, and before it asks Android for anything.** Taking a notification away may run seconds late, on a thread
     that was given up, when the next alert of the same place sounds already: a *Low* that became a *Very low* could silence it (found in
     the car test's log, never seen). So the presenter's calls change notifications only.

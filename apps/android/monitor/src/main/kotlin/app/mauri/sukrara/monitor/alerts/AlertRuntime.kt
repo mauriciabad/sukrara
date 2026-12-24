@@ -1715,32 +1715,32 @@ class AlertRuntime(
      * nobody has heard yet rings within a minute: a stray touch must not end an alarm. Also one that Android had only just begun to sound.
      */
     suspend fun closed() {
-        val ended = up.value.sensorEnded != null
         val groups = AlertGroup.entries.map { it.wire }
         val began = (groups + DueRing.SENSOR_ENDED).flatMap(presenter::closed).toSet()
         logEvent("an alarm's page: closed" + if (began.isEmpty()) "" else " as its sound began, tries again")
         safely {
             decided(answer = true) {
                 val m = machine ?: return@decided
-                for ((group, f) in firing.toMap()) {
-                    // it waited for this turn: a ring that began meanwhile isn't the closed page's, and must be neither cut off nor due
-                    if (presenter.rangAfterClose(group.wire)) continue
-                    val due = group.wire in began || unposted[group] == false
+                // it waited for this turn: a ring that began meanwhile isn't the closed page's, and must be neither cut off nor due
+                val closed = began.filterNot(presenter::rangAfterClose)
+                val shown = firing.filterKeys { !presenter.rangAfterClose(it.wire) }
+                for (group in shown.keys) if (group.wire in closed) unposted[group] = false
+                // the others that sound was for: *Sensor ended*, or a pump alarm, which has no page of its own
+                for (key in closed - groups.toSet()) unheard[key] = Unheard(unheard[key]?.first ?: now(), now())
+                // before the sound goes: an app that Android ends in between still owes the ring
+                saved()
+                for ((group, f) in shown) {
+                    val due = unposted[group] == false
                     // Android stops a sound when its notification goes or changes to a silent channel, not for a post without sound
                     android(Step.Notify, group) { presenter.late(group) }
                     post(m, group, f, silent = true, relaxedMin(m, group, now()))
                     // whatever was shown now, it is to ring
                     if (due) unposted[group] = false
                 }
-                // the others that sound was for: *Sensor ended*, or a pump alarm, which has no page of its own
-                for (key in began - groups.toSet()) {
-                    if (!presenter.rangAfterClose(key)) unheard[key] = Unheard(unheard[key]?.first ?: now(), now())
-                }
-                if (ended && sensorEnded.state?.visible == true && !presenter.rangAfterClose(DueRing.SENSOR_ENDED)) {
+                if (sensorEnded.state?.visible == true && !presenter.rangAfterClose(DueRing.SENSOR_ENDED)) {
                     android(Step.Notify) { presenter.clearSensorEnded() }
                     applySensorEnded(SensorEndedEffect.SHOW)
                 }
-                saved()
             }
         }
     }

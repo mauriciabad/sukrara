@@ -306,7 +306,8 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     channel without it (a re-post on the alert's channel would ring again). Two groups at once: the ring that is due is
     shown and takes the channel, the other is a line ("Also: Falling fast") and rings through the same notification on
     its turn; two rings of one reading (the ring order above puts the one that must be heard first) keep the first in
-    front on its channel, the second a line (Android would mute it anyway: one sound per app per second). The person
+    front on its channel, the second a line (Android would mute it anyway: one sound per app per second). The line shares the first one's sound only if that was heard and
+    nobody has stopped it. The person
     turned the glucose notification's channel off: Android drops every post on it, so the alerts are notifications of
     their own then, as with *Separate alert notifications* (below), what is up moved there at once, silently. With the monitoring service dead the alert's ring posts the same id itself (the service adopts it on its
     start). **Separate alert notifications** (Android setting `alerts.separate`, off by default, suggested when a watch's companion

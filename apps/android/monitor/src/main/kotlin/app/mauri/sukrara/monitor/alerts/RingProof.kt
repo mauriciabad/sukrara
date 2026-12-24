@@ -6,6 +6,7 @@ package app.mauri.sukrara.monitor.alerts
 import android.net.Uri
 import android.os.VibrationEffect
 import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.notify.SoundGap
 import kotlinx.coroutines.delay
 
@@ -205,6 +206,8 @@ class RingProof(
         val at: Long,
         /** The fewest sounds of its usage playing since: one more is a new one. */
         var playing: Int,
+        /** Only a line on the notification that another alert rings by: Android plays nothing for it. */
+        val line: Boolean = false,
     )
 
     /** Sukrara's own ring: the last one, on its way, playing or heard to its end. */
@@ -283,15 +286,26 @@ class RingProof(
 
     private var theirs: Theirs? = null
 
-    /** The last ring that was heard, and when. */
-    private var last: Pair<RingFacts, Long>? = null
+    /** A ring that was heard, and when. */
+    private class Heard(
+        val slot: String,
+        val facts: RingFacts,
+        val at: Long,
+    )
 
-    /** A post that rings on [channelId] follows. No lock around the calls into Android: any of them may never return. */
+    private var last: Heard? = null
+
+    /**
+     * A post that rings on [channelId] follows. [line]: it is only a line on the notification that a louder alert rings by. Whether that
+     * one's sound does for both is [prove]'s to say, by what became of it, never the shade's. No lock around the calls into Android: any of
+     * them may never return.
+     */
     fun expect(
         slot: String,
         channelId: String,
         kind: AlertKind,
         alarm: Boolean,
+        line: Boolean = false,
     ) {
         // a phone that can't say its settings still gets its alert, by the alert's own sound
         val facts = runCatching { phone.facts(channelId, kind, alarm) }.getOrDefault(RingFacts(kind, alarm))
@@ -303,7 +317,7 @@ class RingProof(
             posts[kind] = Post(slot, now, late = slot in hanging)
             // one that was given up before it came this far has had its ring
             if (slot in hanging) return
-            expected[slot] = Expected(facts, now, playing)
+            expected[slot] = Expected(facts, now, playing, line)
             beganAt[slot] = now
             if (own?.let { it.endedAt != null && !it.cameFor(now) } == true) own = null
         }
@@ -363,7 +377,6 @@ class RingProof(
         stop(slot, closedAt, CLOSED, "its page was closed")
         val sound = theirs?.takeIf { slot in it.slots && clock() < it.from + ENOUGH_MS } ?: return emptySet()
         theirs = null
-        last = null
         return sound.slots
     }
 
@@ -376,6 +389,10 @@ class RingProof(
         val closed = closedAt[slot] ?: return false
         return beganAt[slot].let { it != null && it >= closed }
     }
+
+    /** Whether [slot]'s newest ring was stopped, by an answer or *Close*: then no notification stays up for its sound. */
+    @Synchronized
+    fun silenced(slot: String): Boolean = beganAt[slot]?.let { stopped(slot, it) } != null
 
     private fun stop(
         slot: String?,
@@ -457,22 +474,23 @@ class RingProof(
         all: List<DueRing>,
     ): Rang {
         val seen = ring.seen
+        val line = seen?.line == true
         val from = clock()
 
         // no longer waited for then either: the answer itself waits for this to end (the runtime does one thing at a time)
         val end = { stopped(ring.due.slot, ring.since) }
         // a normal ring ends here, and nothing else is asked. One that wasn't posted in time is never Android's: its sound is cut off
-        val watched = facts.sounds && seen != null && ring.due.posted
+        val watched = facts.sounds && seen != null && !line && ring.due.posted
         if (watched && sounded(seen, from + SOON_MS, end)) return byAndroid(ring, facts, all, "rang")
         val why = if (questions.runOr(false) { phone.inCall() }) Silencer.CALL else others.runOr(null) { phone.silencer() }
         if (watched && sounded(seen, from + patience(facts, why), end)) return byAndroid(ring, facts, all, "rang")
         end()?.let { return it }
-        if (seen != null && sharesTheLast(seen)) return SHARED
-        if (!facts.sounds && ring.due.posted && why != Silencer.CALL && why != Silencer.CAR) {
+        if (seen != null && sharesTheLast(seen, all)) return SHARED
+        if (!facts.sounds && ring.due.posted && !line && why != Silencer.CALL && why != Silencer.CAR) {
             return Rang(Rang.By.ANDROID, "vibrated, without sound, as the phone is set (${facts.phone})")
         }
         // in use, a notification that is up has vibrated
-        val vibrate = facts.vibrates && !(why == Silencer.UNLOCKED && ring.due.posted)
+        val vibrate = facts.vibrates && (line || !(why == Silencer.UNLOCKED && ring.due.posted))
         // together, or an answer could come in between and find nothing to stop
         val mine =
             synchronized(this) {
@@ -493,7 +511,12 @@ class RingProof(
                     }
                 }
             }
-        val cause = if (ring.due.posted) "Android played nothing" else "Android didn't show it"
+        val cause =
+            when {
+                line -> "the louder alert didn't sound for it"
+                ring.due.posted -> "Android played nothing"
+                else -> "Android didn't show it"
+            }
         val said = cause + why?.let { ", the phone is ${it.words}" }.orEmpty() + " (${facts.phone})"
         return when (outcome(mine, all)) {
             // meanwhile the person stopped it, Android's own came after all, or another alert took its place. Whether it was stopped comes
@@ -589,7 +612,7 @@ class RingProof(
         audible: Boolean,
     ): Boolean {
         if (audible) {
-            heard(mine.facts)
+            heard(mine.ring.slot, mine.facts)
             return true
         }
         synchronized(this) {
@@ -601,18 +624,31 @@ class RingProof(
         return false
     }
 
-    private fun heard(facts: RingFacts) {
-        synchronized(this) { last = facts to clock() }
+    private fun heard(
+        slot: String,
+        facts: RingFacts,
+    ) {
+        synchronized(this) { last = Heard(slot, facts, clock()) }
     }
 
     /**
      * Android plays one sound per app and second, so it drops a ring that comes right after another alert's. That one sounds for
-     * both, as when they come together, unless the later is the one that must be heard.
+     * both, as when they come together, unless the later is the one that must be heard. A line has that one's sound for as long as it may
+     * last. Only one that was heard counts, and that nobody stopped since; never a test's. [all] share it: closed in its first moment, it
+     * was theirs too ([close]).
      */
-    private fun sharesTheLast(seen: Expected): Boolean {
-        val (before, at) = synchronized(this) { last } ?: return false
-        if (before.kind == seen.facts.kind || seen.at - at !in 0..SoundGap.GAP_MS) return false
-        return if (before.alarm != seen.facts.alarm) before.alarm else before.kind.severity >= seen.facts.kind.severity
+    @Synchronized
+    private fun sharesTheLast(
+        seen: Expected,
+        all: List<DueRing>,
+    ): Boolean {
+        val before = last?.takeIf { it.slot != DueRing.TEST && stopped(it.slot, it.at) == null } ?: return false
+        val sound = before.facts
+        if (sound.kind == seen.facts.kind) return false
+        if (seen.at - before.at !in 0..(if (seen.line) LiveNotification.RING_WINDOW_MS else SoundGap.GAP_MS)) return false
+        val louder = if (sound.alarm != seen.facts.alarm) sound.alarm else sound.kind.severity >= seen.facts.kind.severity
+        if (louder) theirs?.takeIf { before.slot in it.slots }?.let { it.slots += all.map(DueRing::slot) }
+        return louder
     }
 
     /** Android plays [ring], for [all] of its moment. Its page closed just as that began: nobody has heard it. */
@@ -629,7 +665,7 @@ class RingProof(
             theirs = sound
             sound.slots += all.map { it.slot }
         }
-        heard(facts)
+        heard(ring.due.slot, facts)
         return Rang(Rang.By.ANDROID, "$how (${facts.phone})")
     }
 
