@@ -26,7 +26,10 @@ enum AlertAction: Equatable {
 
 /// Runs the alert rules on this Mac (`SukraraAlerts`) and shows what they decide through the `Notifier`.
 ///
-/// - Own rules, or (`mirroring`) the wearer's alerts through `AlertMirror` plus this Mac's own no-data rule.
+/// - Own rules, or (`mirroring`) the wearer's alerts through `AlertMirror` plus this Mac's own no-data rule. This Mac's Mute and
+///   Remind Less of a side are kept by whichever shows its alerts (`mirrors`), so what is said of them is what is done (#385).
+/// - Every time kept here is by this Mac's clock, as the rules count it: what is dated after now counts as taken now, and a
+///   clock set back moves all of it (`moveBack`).
 /// - The no-data rule is timed by the engine's `schedule` effect (a wake), never by the next reading, and re-checked on
 ///   wake from sleep and clock changes (`tick`). No data counts from the last reading or the source's start
 ///   (`sourceStarted`), whichever is newer: a Mac with nothing set up never rings, a source that is set up but never
@@ -79,10 +82,16 @@ final class AlertController {
     @ObservationIgnored private var heardBefore: GlucoseSample?
     /// How long the Mac had slept in all at the last input (nil = not known).
     @ObservationIgnored private var asleep: TimeInterval?
-    /// #195 (SPEC §1 "Showing an alert"): the newest reading (what an alert up shows), what each group's notification says
-    /// about it (its look when last posted), when each group last rang, and the groups the person dismissed or clicked
+    /// #195 (SPEC §1 "Showing an alert"): the newest reading (what an alert up shows: `asNow`), what each group's notification
+    /// says about it (its look when last posted), when each group last rang, and the groups the person dismissed or clicked
     /// away: those stay away until the next ring (an update or a silent show never brings them back).
     @ObservationIgnored private var latest: GlucoseSample?
+    /// How many readings have come, and how many had when each group's newest alert was decided: an alert shows what came
+    /// since. By their times alone, one from before a clock was changed would pass for newer (#385).
+    @ObservationIgnored private var came = 0
+    @ObservationIgnored private var decided: [AlertGroup: (id: String, came: Int)] = [:]
+    /// The muted notes on screen, each with the end it says: it goes with the Mute, and follows it when the clock moves it.
+    @ObservationIgnored private var notes: [AlertSide: Date] = [:]
     /// The age `latest` turns old at (`GraphReading.stale`, nil = 5 min): the shown value ages as the card's (#216).
     @ObservationIgnored private var stale: TimeInterval?
     @ObservationIgnored private var shownLook: [AlertGroup: AlertLiveValue.Look] = [:]
@@ -104,8 +113,7 @@ final class AlertController {
     @ObservationIgnored private var judged: SensorWindow?
     /// When the Mac last woke, for a moment too (macOS wakes by itself): the readings get their time from there.
     @ObservationIgnored private var wokeAt: Int64?
-    /// When the newest reading came, on this Mac's clock as it is now: `latest` keeps the source's own time, which is ahead of
-    /// a clock set back since.
+    /// When the newest reading came, the one from before Sukrara opened too.
     @ObservationIgnored private var newest: Date?
     /// SPEC §9: the unexplained-high checklist on her own Mac, and her pump's set (nil = she uses no pump).
     @ObservationIgnored private var highCheck = HighCheck()
@@ -119,18 +127,25 @@ final class AlertController {
     /// Whether her *Alert sources* answer still holds (`PumpRings`): while its pump isn't the one in use or its data stopped,
     /// every alert rings as set.
     @ObservationIgnored var ringsHold: (AlertSettings) -> Bool = { _ in true }
+    /// The time zone the night's hours are read in.
+    @ObservationIgnored private let zone: () -> TimeZone
+    /// This is the wearer's own phone (SPEC §2: only there do carbs quiet a very low). A Mac never is.
+    @ObservationIgnored private let wearersOwn: Bool
 
     init(
         settings: AlertSettings, clock: any TimeSource, store: any AlertStateStoring, notifier: any AlertNotifying,
-        wake: any WakeScheduling
+        wake: any WakeScheduling, zone: @escaping () -> TimeZone = { .current }, wearersOwn: Bool = false
     ) {
         self.clock = clock
         self.store = store
         self.notifier = notifier
         self.wake = wake
+        self.zone = zone
+        self.wearersOwn = wearersOwn
         let saved = store.load()
         let (engine, effects) = AlertEngine.restore(
-            saved?.engine, context: AlertContext(settings: settings), at: clock.now)
+            saved?.engine, context: AlertContext(settings: settings, timeZone: zone(), wearersOwn: wearersOwn),
+            at: clock.now)
         self.engine = engine
         before = self.engine.takeSource()
         if let last = saved?.engine.lastNow { closed = max(0, clock.now.timeIntervalSince(last)) }
@@ -139,25 +154,37 @@ final class AlertController {
         anew = saved?.anew
         heard = saved?.heard ?? saved?.engine.recent?.last
         heardBefore = heard
-        if var m = saved?.mirror {
-            m.sanitize(at: clock.now)
+        if let m = saved?.mirror {
             mirror = m
             mirrored = saved?.mirrored ?? [:]
         }
+        for f in mirrored.values { note(decided: f) }
+        for case .resume(let f) in effects { note(decided: f) }
+        for side in AlertSide.allCases {
+            notes[side] = saved?.engine.snoozes[side]?.until ?? saved?.mirror.snoozes[side]?.until
+        }
         fence = saved?.fence
-        latest = engine.context.latest
-        newest = latest?.at
         dismissed = saved?.dismissed ?? []
         pumpAlerts = PumpAlerts(saved?.pump)
         // what was up was a follow's: it ends only when the follow's state says this Mac no longer follows
         pumpFollowing = !(saved?.pump?.up.isEmpty ?? true)
+        sensorEnded = SensorEndedNotice(saved?.sensorEnded)
+        highCheck = HighCheck(saved?.highCheck)
+        // set back while Sukrara was closed: what is kept beside the engine moves as far as the engine's
+        if engine.movedBack > 0 { moveBack(engine.movedBack) }
+        mirror.sanitize(at: clock.now)
+        // this Mac's own until the app says that it mirrors (`setMirroring`)
+        self.engine.takeMutes(from: &mirror)
+        // what was up is shown again with the last glucose from before, not with the one it rang for
+        latest = self.engine.recent.last
+        came = 1
         run(effects)
+        resumeMirrored()
+        engineWake = [engineWake, self.engine.nextCheck(after: clock.now)].compactMap { $0 }.min()
+        scheduleWake()
         // what was up shows again without sound (unless dismissed)
         presentPump(pumpAlerts.resume())
-        sensorEnded = SensorEndedNotice(saved?.sensorEnded)
-        if engine.movedBack > 0 { sensorEnded.shiftBack(Int64(engine.movedBack)) }
         presentSensorEnded(sensorEnded.resume())
-        highCheck = HighCheck(saved?.highCheck)
         presentHigh(highCheck.resume())
     }
 
@@ -188,34 +215,28 @@ final class AlertController {
     func reading(_ r: Reading, stale: TimeInterval? = nil, answered: Bool = true) {
         // still on its way from a follow or source that ended: it can't arm no data again (#128)
         if let fence, r.t <= fence { return }
-        let sample = GlucoseSample(r)
         noteClock()
+        let said = GlucoseSample(r)
+        let again = heard.map { said.at == $0.at && said.mgdl == $0.mgdl } ?? false
+        // as the rules count it: one dated after now is taken now (SPEC §1 "The clock"). Handed on again, as a follow does with
+        // every change and a source after a relaunch, it is as old as it was
+        var sample = said
+        if said.at > clock.now { sample.at = again ? latest?.at ?? clock.now : clock.now }
         if latest.map({ sample.at >= $0.at }) ?? true {
+            if latest == nil || !again { came += 1 }
             latest = sample
             self.stale = stale
             (notifier as? Notifier)?.stale = stale
         }
-        if !answered, let kept = engine.kept, knew(sample) {
+        if !answered, let kept = engine.kept, knew(said) {
             newest = max(newest ?? kept.at, kept.at)
             handle(.kept(kept))
             refreshValues()
             return
         }
-        // later than this Mac's clock (set back since) a reading counts as taken now, but not the same one again: a follow
-        // hands on its last with every change
-        if engine.context.latest != nil, sample.at > clock.now, let heard, sample.at == heard.at,
-            sample.mgdl == heard.mgdl
-        {
-            handle(.tick)
-            refreshValues()
-            return
-        }
-        if heard.map({ sample.at >= $0.at }) ?? true { heard = sample }
-        // one dated after now counts as taken now (SPEC §1 "The clock")
-        newest = max(newest ?? .distantPast, min(sample.at, clock.now))
-        if mirroring {
-            for side in mirror.reading(sample, settings, at: clock.now) { notifier.removeMuted(side) }
-        }
+        if heard.map({ said.at >= $0.at }) ?? true { heard = said }
+        newest = max(newest ?? .distantPast, sample.at)
+        endMirrorMutes(sample)
         handle(.reading(sample))
         refreshValues()
     }
@@ -225,6 +246,15 @@ final class AlertController {
     private func knew(_ r: GlucoseSample) -> Bool {
         guard let last = heardBefore else { return false }
         return r.at < last.at || (r.at == last.at && r.mgdl == last.mgdl)
+    }
+
+    /// While mirroring, a reading (nil = none) ends this Mac's Mute and Remind Less of a side that is back by the margin.
+    private func endMirrorMutes(_ r: GlucoseSample?) {
+        guard mirroring else { return }
+        for side in mirror.reading(r, settings, at: clock.now) {
+            notifier.log(AlertLog.back(side))
+            takeNote(side)
+        }
     }
 
     func treatments(_ list: [AlertTreatment]) { handle(.treatments(list)) }
@@ -271,6 +301,8 @@ final class AlertController {
 
     func settings(_ s: AlertSettings) {
         guard s != engine.settings else { return }
+        // off: the wearer's alert goes as this Mac's own do (nothing would take it away: their clear isn't heard then)
+        if !s.on { hideMirrored() }
         handle(.settings(s))
         evaluatePump()
     }
@@ -279,12 +311,36 @@ final class AlertController {
     func setMirroring(_ on: Bool) {
         guard on != mirroring else { return }
         mirroring = on
-        if !on {
-            for g in AlertGroup.allCases where mirror.isShowing(g) && g != .noData { remove(g) }
-            mirror.forgetShown()
+        // the same person's alerts: this Mac's mutes go on, with who shows them
+        if on {
+            engine.giveMutes(to: &mirror)
+        } else {
+            engine.takeMutes(from: &mirror)
+            hideMirrored()
             mirrored = [:]
         }
         handle(.scope(on ? .noDataOnly : .all))
+    }
+
+    /// The wearer's alerts that were up when Sukrara ended are shown again without sound, as this Mac's own: their glucose follows
+    /// the readings, and turns late and old when none come (#385). One whose glucose is too old to alert goes: what came of it
+    /// nobody knows here, and the wearer's phone rings again while it lasts.
+    private func resumeMirrored() {
+        for g in AlertGroup.allCases where mirror.isShowing(g) {
+            let r = mirrored[g].flatMap { asNow($0).reading }
+            if let f = mirrored[g], let r, clock.now.timeIntervalSince(r.at) <= AlertEngine.freshness {
+                present(f, sound: false, category: category(f.kind), escalated: mirror.isEscalated(g))
+            } else {
+                remove(g)
+                mirror.hide(g)
+            }
+        }
+    }
+
+    /// What this Mac shows of the wearer's alerts goes.
+    private func hideMirrored() {
+        for g in AlertGroup.allCases where mirror.isShowing(g) { remove(g) }
+        mirror.forgetShown()
     }
 
     // MARK: the unexplained-high checklist (SPEC §9)
@@ -311,7 +367,7 @@ final class AlertController {
         let effects = highCheck.evaluate(
             ringSettings, pump: mirroring || followsSomeoneElse ? nil : pumpSet, boluses: boluses,
             muteAllUntil: engine.muteAllEnd(at: clock.now),
-            now: clock.now, zone: .current)
+            now: clock.now, zone: zone())
         presentHigh(effects)
         if !effects.isEmpty { save() }
     }
@@ -345,7 +401,7 @@ final class AlertController {
     }
 
     /// Until when it is held without sound: no data is off now, by the night rule or by the day's alone (0 = it isn't).
-    private var noDataOffUntil: Int64 { settings.noDataOffUntil(clock.now, in: .current) }
+    private var noDataOffUntil: Int64 { settings.noDataOffUntil(clock.now, in: zone()) }
 
     /// With every input (a reading, Mute all, the settings, the timer) and every word of the source.
     private func evaluateSensorEnded() {
@@ -430,35 +486,30 @@ final class AlertController {
         guard mirroring, settings.on, let kind = AlertKind(rawValue: p.kind), kind != .noData else { return }
         noteClock()
         defer { expireMirror() }
-        let at = Date(timeIntervalSince1970: TimeInterval(p.at))
-        if p.fires {
+        let now = clock.now
+        if p.fires || p.shows {
             let firing = AlertFiring(
-                id: p.id, kind: kind, at: at,
+                id: p.id, kind: kind, at: Date(timeIntervalSince1970: TimeInterval(p.at)),
                 reading: p.sgv.map { sgv in
                     GlucoseSample(
-                        at: Date(timeIntervalSince1970: TimeInterval(p.t ?? p.at)), mgdl: Double(sgv), rate: p.rate)
+                        at: min(Date(timeIntervalSince1970: TimeInterval(p.t ?? p.at)), now), mgdl: Double(sgv),
+                        rate: p.rate)
                 },
                 threshold: p.threshold ?? settings[kind].threshold, n: p.count, treated: p.treatments)
             mirrored[kind.group] = firing
+            note(decided: firing)
             // #39: the wearer's very low nobody answered there, when this Mac takes escalations
             let escalated = p.esc != nil && settings.escalation.follow
-            if mirror.fire(kind, id: p.id, at: at, escalated: escalated) {
+            // this Mac's Mutes are by its own clock, not by the wearer's (#385)
+            if p.shows {
+                // #195: the wearer's alert on screen again without sound (back out of range, a milder kind)
+                if mirror.show(kind, id: p.id, at: now) { present(firing, sound: false, category: category(kind)) }
+            } else if mirror.fire(kind, id: p.id, at: now, escalated: escalated) {
                 if escalated { notifier.log(AlertLog.escalated(kind)) }
                 present(
                     firing, sound: true, category: category(kind),
                     escalated: escalated || mirror.isEscalated(kind.group))
             }
-        } else if p.shows {
-            // #195: the wearer's alert on screen again without sound (back out of range, a milder kind)
-            let firing = AlertFiring(
-                id: p.id, kind: kind, at: at,
-                reading: p.sgv.map { sgv in
-                    GlucoseSample(
-                        at: Date(timeIntervalSince1970: TimeInterval(p.t ?? p.at)), mgdl: Double(sgv), rate: p.rate)
-                },
-                threshold: p.threshold ?? settings[kind].threshold, n: p.count, treated: p.treatments)
-            mirrored[kind.group] = firing
-            if mirror.show(kind, id: p.id, at: at) { present(firing, sound: false, category: category(kind)) }
         } else if p.answered {
             // answered on the wearer's phone: shown again plain, without sound
             if let id = mirror.answered(kind), let f = mirrored[kind.group], f.id == id {
@@ -468,11 +519,25 @@ final class AlertController {
         } else if mirror.clear(kind, id: p.id) {
             remove(kind.group)
         }
+        // it turns late and old by itself (`AlertLiveValue`)
+        scheduleWake()
         save()
     }
 
     /// The wearer's newest firing per group, shown here or not (Unmute / Remind as usual shows it again).
     @ObservationIgnored private var mirrored: [AlertGroup: AlertFiring] = [:]
+
+    /// Whether this Mac's Mute and Remind Less of `side` are the mirror's: what they quiet is the wearer's alert. No data is
+    /// always this Mac's own.
+    private func mirrors(_ side: AlertSide) -> Bool { mirroring && side != .noData }
+
+    /// This Mac's Mute and Remind Less, by whoever keeps each side's (`mirrors`).
+    private func muteEnd(_ side: AlertSide) -> Date? {
+        (mirrors(side) ? mirror.snoozes : engine.snoozes).muteEnd(side, at: clock.now)
+    }
+    private func isRelaxed(_ side: AlertSide) -> Bool {
+        (mirrors(side) ? mirror.snoozes : engine.snoozes).relaxMin(side) > 0
+    }
 
     /// A user action from a notification, the panel or the menu.
     func perform(_ action: AlertAction) {
@@ -482,23 +547,41 @@ final class AlertController {
         switch action {
         case .mute(let side, let minutes):
             let until = now.addingTimeInterval(TimeInterval(minutes * 60))
-            if mirror.mute(side, until: until) { remove(side.mainKind.group) }
-            handle(.mute(side, minutes: minutes))
-            notifier.postMuted(side, until: until, category: mutedCategory(side))
+            notes[side] = until
+            if mirrors(side) {
+                if mirror.mute(side, until: until) { remove(side.mainKind.group) }
+                handle(.tick)
+            } else {
+                handle(.mute(side, minutes: minutes))
+            }
+            postNote(side, until: until)
         case .remindLess(let side):
-            mirror.remindLess(side, relaxMin: settings.notificationActions.relaxMin)
-            handle(.remindLess(side))
+            if mirrors(side) {
+                mirror.remindLess(side, relaxMin: settings.notificationActions.relaxMin)
+                handle(.tick)
+            } else {
+                handle(.remindLess(side))
+            }
             reshow(side)
         case .unmute(let side):
-            notifier.removeMuted(side)
-            showAgain(mirror.unmute(side, at: now))
-            handle(.unmute(side))
-        case .remindAsUsual(let side):
-            let shownAgain = showAgain(mirror.remindAsUsual(side, at: now))
-            let fired = handle(.remindAsUsual(side)).contains {
-                if case .fire(let f) = $0 { f.kind.side == side } else { false }
+            takeNote(side)
+            if mirrors(side) {
+                showAgain(mirror.unmute(side, at: now))
+                handle(.tick)
+            } else {
+                handle(.unmute(side))
             }
-            if !shownAgain && !fired { reshow(side) }
+        case .remindAsUsual(let side):
+            var rang = false
+            if mirrors(side) {
+                rang = showAgain(mirror.remindAsUsual(side, at: now))
+                handle(.tick)
+            } else {
+                rang = handle(.remindAsUsual(side)).contains {
+                    if case .fire(let f) = $0 { f.kind.side == side } else { false }
+                }
+            }
+            if !rang { reshow(side) }
         case .muteAll(let until):
             for g in mirror.muteAll(until: until) { remove(g) }
             handle(.muteAll(until: until))
@@ -538,13 +621,33 @@ final class AlertController {
         dismissed.remove(group)  // the person acted on it: it is on screen
         if let f = engine.showing(group), f.kind.side == side {
             present(f, sound: false, category: category(f.kind))
-        } else if mirroring, mirror.isShowing(group), let f = mirrored[group], f.kind.side == side {
+        } else if mirror.isShowing(group), let f = mirrored[group], f.kind.side == side {
             present(f, sound: false, category: category(f.kind))
-        } else if let until = [
-            engine.snoozes.muteEnd(side, at: clock.now), mirror.snoozes.muteEnd(side, at: clock.now),
-        ]
-        .compactMap({ $0 }).max() {
-            notifier.postMuted(side, until: until, category: mutedCategory(side))
+        } else if let until = muteEnd(side) {
+            postNote(side, until: until)
+        }
+    }
+
+    /// The muted note of `side`: it says until when.
+    private func postNote(_ side: AlertSide, until: Date) {
+        notes[side] = until
+        notifier.postMuted(side, until: until, category: mutedCategory(side))
+    }
+
+    private func takeNote(_ side: AlertSide) {
+        notes[side] = nil
+        notifier.removeMuted(side)
+    }
+
+    /// A muted note goes when its Mute is over, by its time too (macOS keeps it until it is taken away), and says the new
+    /// end when the clock was set back.
+    private func refreshNotes() {
+        for (side, said) in notes {
+            guard let until = muteEnd(side) else {
+                takeNote(side)
+                continue
+            }
+            if abs(until.timeIntervalSince(said)) >= 1 { postNote(side, until: until) }
         }
     }
 
@@ -573,10 +676,11 @@ final class AlertController {
     /// silence the next one's very lows). A *Settings from* change is the same person: `setMirroring` keeps them.
     func resetMonitoring() {
         for g in AlertGroup.allCases { remove(g) }
-        for side in AlertSide.allCases { notifier.removeMuted(side) }
+        for side in AlertSide.allCases { takeNote(side) }
         rangAt = [:]
         dismissed = []
         latest = nil
+        decided = [:]
         newest = nil
         before = nil
         resumesSource = false
@@ -594,7 +698,10 @@ final class AlertController {
             episodes: [], snoozes: SideSnoozes(), muteAllUntil: nil, lastNow: engine.snapshot.lastNow,
             doses: engine.snapshot.doses)
         let (fresh, effects) = AlertEngine.restore(
-            snapshot, context: AlertContext(settings: settings, scope: engine.context.scope), at: clock.now)
+            snapshot,
+            context: AlertContext(
+                settings: settings, scope: engine.context.scope, timeZone: zone(), wearersOwn: wearersOwn),
+            at: clock.now)
         engine = fresh
         presentPump(pumpAlerts.clearAll())
         presentSensorEnded(sensorEnded.clear())
@@ -609,8 +716,10 @@ final class AlertController {
         run(effects)
     }
 
-    /// The timer fired, the Mac woke, or the clock changed.
+    /// The timer fired, the Mac woke, or the clock or the time zone changed.
     func tick() {
+        noteClock()
+        endMirrorMutes(latest)
         handle(.tick)
         refreshValues()
         evaluatePump()
@@ -637,17 +746,26 @@ final class AlertController {
         return effects
     }
 
-    /// A clock set back moves the engine's kept times and this Mac's mutes on the wearer's alerts alike.
+    /// A clock set back moves the engine's kept times and what is kept beside it alike; the night's hours are those of where
+    /// this Mac is now.
     private func noteClock() {
+        engine.timeZone = zone()
         let back = engine.observeClock(clock.now, monotonic: clock.monotonic)
-        if back > 0 {
-            mirror.shiftBack(back)
-            newest?.addTimeInterval(-back)
-            sensorEnded.shiftBack(Int64(back))
-            if let said = sensorEnd?.saidAt, said != .max { sensorEnd?.saidAt = said - Int64(back) }
-            anew?.addTimeInterval(-back)
-        }
+        if back > 0 { moveBack(back) }
         noteSleep()
+    }
+
+    /// Everything kept here by this Mac's clock moves `back` with it, as the engine's: one left where it was would pass for
+    /// newer than what follows until the clock caught up (#355, #385). `heard` keeps the source's own time.
+    private func moveBack(_ back: TimeInterval) {
+        latest?.at.addTimeInterval(-back)
+        newest?.addTimeInterval(-back)
+        mirror.shiftBack(back)
+        for g in AlertGroup.allCases { mirrored[g]?.reading?.at.addTimeInterval(-back) }
+        highCheck.shiftBack(back)
+        sensorEnded.shiftBack(Int64(back))
+        if let said = sensorEnd?.saidAt, said != .max { sensorEnd?.saidAt = said - Int64(back) }
+        anew?.addTimeInterval(-back)
     }
 
     /// The Mac slept since the last input: the source is only asked again now, and no data waits for it (#353,
@@ -685,22 +803,26 @@ final class AlertController {
             case .clear(let f): remove(f.kind.group)
             case .back(let side):
                 notifier.log(AlertLog.back(side))
-                notifier.removeMuted(side)
+                takeNote(side)
             case .schedule(let at):
                 engineWake = at
             }
         }
         if effects.contains(where: { if case .schedule = $0 { true } else { false } }) { scheduleWake() }
+        refreshNotes()
         refreshUI()
         save()
     }
 
     /// Wakes at the engine's next check, or earlier at a shown value's next freshness step (its time, then the ring).
     private func scheduleWake() {
-        let step = latest.flatMap { r in
-            [AlertGroup.level, .rate].contains { g in shownLook[g] != nil && !dismissed.contains(g) }
-                ? AlertLiveValue.nextStep(r, now: clock.now, stale: stale) : nil
-        }
+        let step = [AlertGroup.level, .rate].compactMap { g -> Date? in
+            guard shownLook[g] != nil, !dismissed.contains(g), let r = onScreen(g).map({ asNow($0) })?.reading
+            else { return nil }
+            return AlertLiveValue.nextStep(r, now: clock.now, stale: stale)
+        }.min()
+        // this Mac's Mute on the wearer's alerts ends by its time
+        let muted = mirror.nextCheck(after: clock.now)
         let held = deferredAt.flatMap { $0 > clock.now ? $0 : nil }
         // a pump alarm held by Mute all rings when it ends (SPEC §8)
         let pump = pumpAlerts.nextCheckAt(muteAllUntil: pumpMuteAll, now: Int64(clock.now.timeIntervalSince1970))
@@ -712,7 +834,7 @@ final class AlertController {
                 sensorEnd, latest: newestRead, muteAllUntil: pumpMuteAll, now: Int64(clock.now.timeIntervalSince1970),
                 quietUntil: noDataOffUntil
             ).map { Date(timeIntervalSince1970: TimeInterval($0)) } : nil
-        let at = [engineWake, step, held, pump, ended].compactMap { $0 }.min()
+        let at = [engineWake, step, held, muted, pump, ended].compactMap { $0 }.min()
         nextWake = at
         wake.schedule(at: at) { [weak self] in self?.tick() }
     }
@@ -723,17 +845,37 @@ final class AlertController {
         let g = f.kind.group
         if !wanted && dismissed.contains(g) { return }
         // her Alert sources (SPEC §2): a ring they quiet is a new alert shown without sound
-        let sound = wanted && ringSettings.at(clock.now, in: .current).ring(f.kind) != .silent
+        let sound = wanted && ringSettings.at(clock.now, in: zone()).ring(f.kind) != .silent
         if wanted {
             dismissed.remove(g)
         }
         if sound {
             rangAt[g] = clock.now
         }
-        var shown = f
-        if g != .noData, let r = latest, f.reading.map({ $0.at < r.at }) ?? true { shown.reading = r }
+        note(decided: f)
+        let shown = asNow(f)
         notifier.post(shown, sound: sound, category: category, escalated: escalated)
         shownLook[g] = shown.reading.map { AlertLiveValue.look($0, now: clock.now, stale: stale) }
+    }
+
+    /// `f` is decided now, on the readings that have come so far (the same one again changes nothing).
+    private func note(decided f: AlertFiring) {
+        let g = f.kind.group
+        if decided[g]?.id != f.id { decided[g] = (f.id, came) }
+    }
+
+    /// `f` as it shows now (#195): with the newest reading, once one has come since the rules decided it. Until then the one it
+    /// rings for is the newest, whatever their times say: the wearer's clock or this Mac's may have been changed between the
+    /// two, and an alert never names another glucose than the one it rings for (#385). No data keeps its last value.
+    private func asNow(_ f: AlertFiring) -> AlertFiring {
+        let g = f.kind.group
+        guard g != .noData, let r = latest else { return f }
+        if let own = f.reading {
+            guard own.at <= r.at, let then = decided[g], then.id == f.id, came > then.came else { return f }
+        }
+        var shown = f
+        shown.reading = r
+        return shown
     }
 
     /// `g`'s alert goes (the rules ended it, a Mute, a reset).
@@ -745,20 +887,18 @@ final class AlertController {
     /// The alert of `g` on screen now (this Mac's own, or the wearer's mirrored one), or nil.
     private func onScreen(_ g: AlertGroup) -> AlertFiring? {
         if let f = engine.showing(g) { return f }
-        return mirroring && mirror.isShowing(g) ? mirrored[g] : nil
+        return mirror.isShowing(g) ? mirrored[g] : nil
     }
 
     /// #195: every alert up shows the newest reading, posted again without sound when what it says changed enough
     /// (`AlertLiveValue`: the value, the arrow, LO / HI or the freshness step changed; never right after it
     /// rang). One the person dismissed stays away; no data keeps its last value (a new reading ends it).
     private func refreshValues() {
-        guard let r = latest else { return }
         let now = clock.now
         let held = deferredAt
         deferredAt = nil
         for g in [AlertGroup.level, .rate] where !dismissed.contains(g) {
-            guard let f = onScreen(g), let shown = shownLook[g] else { continue }
-            if let fr = f.reading, fr.at > r.at { continue }
+            guard let f = onScreen(g).map({ asNow($0) }), let r = f.reading, let shown = shownLook[g] else { continue }
             let next = AlertLiveValue.look(r, now: now, stale: stale)
             guard AlertLiveValue.changed(shown, next) else { continue }
             guard AlertLiveValue.due(shown, next, rangAt: rangAt[g], now: now) else {
@@ -769,10 +909,8 @@ final class AlertController {
                 }
                 continue
             }
-            var u = f
-            u.reading = r
             notifier.post(
-                u, sound: false, category: category(f.kind), escalated: mirroring && mirror.isEscalated(g))
+                f, sound: false, category: category(f.kind), escalated: mirror.isEscalated(g))
             shownLook[g] = next
         }
         if deferredAt != held { scheduleWake() }
@@ -806,15 +944,18 @@ final class AlertController {
     /// Recomputes `ui` (also from the panel's countdown, so an ended mute disappears).
     func refreshUI() {
         var state = engine.uiState(at: clock.now)
-        if mirroring, state.muteAllUntil == nil { state.muteAllUntil = mirror.muteAllEnd(at: clock.now) }
+        if mirroring {
+            if state.muteAllUntil == nil { state.muteAllUntil = mirror.muteAllEnd(at: clock.now) }
+            // the mirror's word on the wearer's alerts, never the engine's: it holds them back
+            state.quiets += mirror.quiets(settings.at(clock.now, in: zone()), at: clock.now)
+        }
         guard state != ui else { return }
         ui = state
         onUIChange?()
     }
 
     private func category(_ kind: AlertKind) -> String {
-        let relaxed = engine.snoozes.relaxMin(kind.side) > 0 || mirror.snoozes.relaxMin(kind.side) > 0
-        return AlertNotificationIDs.category(for: kind, settings, relaxed: relaxed, canLog: canLog())
+        AlertNotificationIDs.category(for: kind, settings, relaxed: isRelaxed(kind.side), canLog: canLog())
     }
 
     private func mutedCategory(_ side: AlertSide) -> String {

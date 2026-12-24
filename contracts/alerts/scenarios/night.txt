@@ -52,3 +52,41 @@ settings night=on night.high=off
  0  glucose 200  => High glucose; follower High glucose
  1               => clear high; follower clear high     # 22:00: highs off at night
  2
+
+scenario Like an alarm where the rules of the hour say so: the night's in its hours, the day's outside them  # #385
+sound
+at 21:50
+settings night=on low.alarm=off night.low.alarm=on high.alarm=on night.high.alarm=off
+ 0  glucose 200  => High glucose (alarm)
+ 4  glucose 65   => clear high; Low glucose
+ 9               => Low glucose                  # 21:59
+14               => Low glucose (alarm)          # 22:04
+16  glucose 200  => clear low; High glucose
+17
+
+scenario A journey east into the night: its rules from the moment the zone changes, until 07:00 there  # #385
+at 21:00
+settings night=on night.high=250
+  0  glucose 200  => High glucose
+ 15               => High glucose
+ 20  zone +02:00  => clear high           # 23:20 there
+480               => High glucose         # 07:00 there, two hours before it is at home
+481
+
+scenario A journey west out of the night: the day's rules at once, and 22:00 comes later  # #385
+at 22:30
+settings night=on night.high=250
+ 0  glucose 200                           # night: in range
+ 5  zone -01:00   => High glucose         # 21:35 there
+20                => High glucose
+30                => clear high           # 22:00 there
+31
+
+scenario There and back in one night: each time the hours of where the phone is  # #385
+at 06:30
+settings night=on night.high=250
+ 0  glucose 200                           # night until 07:00
+10  zone +01:00   => High glucose         # 07:40 there
+15  zone +00:00   => clear high           # 06:45 again
+30                => High glucose         # 07:00: also its repeat, 15 min after the last one was up
+31

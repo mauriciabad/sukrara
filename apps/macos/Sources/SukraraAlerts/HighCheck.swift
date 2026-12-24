@@ -61,6 +61,12 @@ public struct HighCheck: Sendable {
         state.recent = all.filter { newest.timeIntervalSince($0.at) <= Self.fallToS }
     }
 
+    /// The clock was set back by `d`: what it keeps moves with it, as the engine's times (`AlertEngine.observeClock`).
+    public mutating func shiftBack(_ d: TimeInterval) {
+        if state.asked { state.askedAt.addTimeInterval(-d) }
+        for i in state.recent.indices { state.recent[i].at.addTimeInterval(-d) }
+    }
+
     /// The rules at `now`: `s` this device's alert settings, `pump` the wearer's pump (nil = not a pump wearer, or not
     /// her own device), `boluses` the times of the boluses she gave (rapid treatments: never an automatic dose),
     /// `muteAllUntil` this device's Mute all, `zone` for the set's days.

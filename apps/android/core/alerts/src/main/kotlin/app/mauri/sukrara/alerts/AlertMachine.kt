@@ -418,11 +418,12 @@ class AlertMachine(
         if (!settings.on || now - e.at > AlertEvent.MAX_AGE_S || e.k == AlertKind.NO_DATA) return emptyList()
         return when (e.state) {
             AlertEvent.State.FIRE -> {
-                e.toFiring(escalated = settings.escalation.follow).let { f -> if (m.fire(f)) listOf(AlertEffect.Fire(f)) else emptyList() }
+                val f = e.toFiring(escalated = settings.escalation.follow)
+                if (m.fire(f, now)) listOf(AlertEffect.Fire(f)) else emptyList()
             }
 
             AlertEvent.State.SHOW -> {
-                listOfNotNull(m.show(e.toFiring())?.let { AlertEffect.Show(it) })
+                listOfNotNull(m.show(e.toFiring(), now)?.let { AlertEffect.Show(it) })
             }
 
             AlertEvent.State.CLEAR -> {

@@ -20,7 +20,8 @@ public struct AlertContext: Equatable, Sendable {
     /// When the reading source started (following someone, Juggluco reached; nil = none): until it delivers a reading no
     /// data counts from it (or from a newer reading), so a source that never delivers a first reading alerts too.
     public var sourceStart: Date?
-    /// This Mac's time zone: the night alerts' window is read in it (SPEC §1 "Night alerts").
+    /// This Mac's time zone: the night alerts' window is read in it (SPEC §1 "Night alerts"). It changes with a journey
+    /// (`AlertEngine.timeZone`).
     public var timeZone: TimeZone
     /// The run is the wearer's own phone's: carbs may quiet very low there only (#2, SPEC §2). The Mac never is.
     public var wearersOwn: Bool
@@ -151,6 +152,11 @@ public struct AlertEngine: Sendable {
     }
 
     public var settings: AlertSettings { context.settings }
+    /// Where this Mac is: whoever feeds the engine says it with every input, and ticks it when it changes (#385).
+    public var timeZone: TimeZone {
+        get { context.timeZone }
+        set { context.timeZone = newValue }
+    }
     /// The rules in force at the moment being handled: the night set inside its window (SPEC §1 "Night alerts").
     var inForce = AlertSettings()
 

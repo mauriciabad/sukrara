@@ -15,9 +15,9 @@ Rule: every change that adds or changes a behaviour updates this file in the sam
 Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [contracts/alerts/scenarios](../contracts/alerts/scenarios/).
 
 - Every change to the alert rules adds or updates a scenario in `contracts/alerts/scenarios/*.txt`; Android
-  `AlertScenarioTest` and the Mac `ScenarioTests` (`AlertsTests`) both run all of them and must pass (SPEC §7). Mac: the pure
-  `SukraraAlerts` engine runs them in `AlertsTests` (`cd apps/macos && swift test --filter AlertsTests`, one test case
-  per scenario from `contracts/alerts/scenarios`).
+  `AlertScenarioTest` and the Mac `ScenarioTests` (`AlertsTests`) both run all of them and must pass (SPEC §7). Both apps also run
+  them through everything around the rules, up to what is on screen and the answers on a notification: Android `AlertRuntimeTest`,
+  Mac `AlertTimelineTests` (#385).
 - **LO / HI** (Android and Mac, SPEC §1): a sensor's "below / above my range" reading (`sgv < 40` / `> 400`) matches
   every low / every high kind whatever the thresholds, so the most severe one turned on (very low, extremely high)
   alerts at once instead of waiting for *No glucose data*; never a falling / rising trend through a LO / HI, and a LO / HI is
@@ -105,6 +105,17 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   measured on the monotonic clock (Android `elapsedRealtime`, Mac `CLOCK_MONOTONIC`), so a repeat, a Mute, Mute all
   and no data stay on real time to the second; a reading dated ahead counts as taken now. Both apps re-check at once
   on the system's clock-change notice.
+- **An alert names the glucose it rings for, and a Mute is what it says, whatever a clock did** (#385, SPEC §1, §2). Mac: after its
+  clock was set back, an alert that rang for 62 could say 110, the last reading from before, until the clock caught up; and so while
+  following a phone whose clock was set back. An alert now says the reading it was decided on, and a newer one once one has come. Both
+  apps: a Mute of a followed person's alerts counts by this device's clock, not by theirs, so it neither lets an alert through nor holds
+  one back after its end. Mac: the Mute lives in one place, with whoever shows the alerts (`AlertMirror`, or this Mac's rules), so the
+  panel, the card, Settings and the *Lows muted* note say what is done: the engine beside the mirror took a fall for over and said that
+  alerts were back while the mirror held them. The note goes when the Mute is over, by its time too, and says the new end when the clock
+  was set back. The checklist for an unexplained high goes by the glucose of now there too (#382). *States and exits*: those of a
+  Mute, below; alerts turned off take the followed person's alert away as well. *Sukrara opens again* with an alert up, this Mac's own or
+  the followed person's: it is there without sound, with the last glucose known, and turns late and old when none comes (the followed
+  person's kept its old glucose and looked current); one of theirs whose glucose is over 15 minutes old goes.
 - **Insulin and carbs keep their age whatever the clock does** (#359, both apps, also a device used alone or with its own rules; SPEC
   §1 "Insulin and carbs when the clock changes"): set back or ahead by hand, a wrong network time, one put right. Set back, those
   logged before were dated after the clock: a high rang as if no insulin was taken, and an hour later a low was quiet for carbs
@@ -192,7 +203,9 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   timer wakes then): a high of 200 under a night high of 250 clears at 22:00, and at 07:00 the day rules alert again.
   They are rules, so the wearer's run for the followers uses them (a follower in *Settings from: Wearer* alerts as the
   wearer's phone does and shows them read-only) and the settings event mirrors them; *like an alarm* and no data's night
-  rule stay each device's. What others do: Dexcom G7 Alert Profiles (urgent low can't be turned off, signal loss
+  rule stay each device's, and ring so in their hours (the Mac went by the day's *like an alarm* until #385). After
+  a journey the hours are the new zone's at once, on both apps: the Mac kept those of the zone Sukrara was opened in until it was opened
+  again (#385; scenarios *A journey…*). What others do: Dexcom G7 Alert Profiles (urgent low can't be turned off, signal loss
   shared), xDrip+ per-alert hours, LoopFollow day / night from 22:00. *States and exits*: *night alerts on, day now*:
   the Alerts page row says *22:00–07:00*; *night alerts apply now*: Android home under the card *Night alerts until
   7:00* (es *Alertas de noche hasta las 7:00*, `copy.json` `night`) with **Change** (opens the night page), the
@@ -276,7 +289,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
 - **States and exits** (rounds f29, f30, f31; SPEC §2 "States and exits"; scenarios `actions.txt`, `exits.txt`, `devices.txt`; Android `AlertMuteTest`, `AlertExitsTest`, `MuteAllGallery`, `QuietGallery` read back the posted notifications; Mac `NotifierTests`, `AlertControllerTests`). Every way out acts on this device only and updates history, badge, widgets and ring at once.
   - *Normal*: the alert (Android: on the glucose notification; **Treatment** first where this device can add treatments, then Remind less, Mute), the *Eat carbs* / *Take insulin* pill. Out: the episode ends.
   - *Logging carbs from the alert* (#194): Android the quick treatment dialog over what is on screen, Carbs focused, its line *Lows quiet for 15 min*; Mac Add Treatment under the menu bar, Carbs focused. Out: **Save** (→ *Quiet after carbs*, below; Android the snackbar's **Undo**, the Mac's Treatments **Undo** / ⌘Z), **Cancel** / back / tap outside / Escape (nothing saved; the alert stays and repeats as before), and the dialog's own lock-screen countdown and draft ([Treatments](#treatments) › States and exits). TalkBack / VoiceOver read the button by its name.
-  - *Side muted (N left)*: Android the glucose notification's silent *Lows muted* with its count-down and **Unmute** (es *Reactivar*; no *Change time* on the notification since #36: unmute and mute again); the tonal pill *Nm left* → sheet (**Unmute**, **Change to** 15 min / 30 min / 1 h / 2 h); Settings → Alerts → **Active now**. Mac: the passive notification with the same two, panel rows (Unmute, Change To), the pill's menu, Settings › Alerts › Active now. Out: Unmute (still out of range → alerts at once), its end (alerts at once if it still matches), back by the margin; Change = a new end from now.
+  - *Side muted (N left)*: Android the glucose notification's silent *Lows muted* with its count-down and **Unmute** (es *Reactivar*; no *Change time* on the notification since #36: unmute and mute again); the tonal pill *Nm left* → sheet (**Unmute**, **Change to** 15 min / 30 min / 1 h / 2 h); Settings → Alerts → **Active now**. Mac: the passive notification (it goes with the Mute), panel rows (Unmute, Change To), the pill's menu, Settings › Alerts › Active now. Out: Unmute (still out of range → alerts at once), its end (alerts at once if it still matches), back by the margin; Change = a new end from now.
   - *Quiet after carbs / rapid insulin*: the tonal pill and ring; the line *Lows muted after carbs · 12 min left* (ticks; Android home chip, sheet, Active now; Mac panel row, Active now); sheet / panel / Active now **Alert me anyway** (this device only), which drops the quiet everywhere at once: the pill asks for the treatment again (*Eat carbs*), the sheet closes, and the mute line and ring of the entries logged up to then end at that moment, on the app card, the widgets, the glucose notification and the Mac (`AlertUiState.lifted` → `TreatmentQuiet` / `CardAlertsMapping.muteEnd`; a treatment logged later quiets again). On a mirroring follower the wearer's phone decides (the sheet says *Low alerts muted after a treatment. The wearer's phone decides when they come back.*, *Alert settings*).
   - *Muted and quiet after a treatment at once*: the line, the sheet, Active now and the panel name the one whose end they count down to (#181): a 30 min Mute after carbs logged a minute earlier says *Low alerts muted · 29 min left* with **Unmute** / **Change time**, a 5 min Mute says *… muted after carbs · 14 min left* with **Alert me anyway** (both end the Mute and lift the treatment; `AlertMachineTest`, Mac `EngineTests`).
   - *Quiet: falling back into range* / *Quiet: rising back into range* (#193): Active now / panel **Alert me anyway**;

@@ -495,8 +495,14 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       phone out of its reach for 20 min an hour later (#358): the gap fills with values that join the line before and after it. The next value
       (an Aidex X: the second, when closed) shows at the time it is now, home says *Live*, and the sensor's end moves by as much
       as the clock.
-- [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertsTests`: the scenarios) and compare the
+- [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertTimelineTests`: the scenarios) and compare the
       headline and timing with Android.
+- [ ] Mac following the emulator, a low up there (#385): *Mute* 10 min on the Mac's notification, then the Mac's clock an hour back
+      (*Set time automatically* off). *Lows muted* in Notification Center says the new end, the panel counts the same minutes down, no
+      low rings until then; at the end the note is gone and the next one rings, with the emulator's value. Clock right again: the
+      same. *Settings from* to *This Mac's own* and back during a Mute: it goes on, and *Unmute* ends it.
+- [ ] Mac, *Night Alerts* on, System Settings › General › Date & Time, another time zone by hand so that it is night there: the panel says
+      *Night alerts until 7:00* at once; the old zone again: the line goes (#385). Neither needs Sukrara opened again.
 - [ ] Android Do Not Disturb (#184, emulator, fresh install): setup's *Do Not Disturb* shows a moon, *Sukrara doesn't
       alert in Do Not Disturb* and *Let Sukrara through*, no tick, no *Allow*, no red; home has no banner for it. Turn on
       Bedtime / a mode without alarms: home says *Do Not Disturb is on: alerts make no sound* with *Change*; *Send a

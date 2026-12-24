@@ -71,6 +71,11 @@ as far away as they were, measured exactly on a clock that never jumps (Android 
 dated after now counts as taken now. A clock set forward moves none of these: what came due alerts at once (scenarios
 `other.txt`).
 
+**An alert never names a glucose other than the one it rings for**, whatever a clock did (#385): this device's, or the phone's that
+stamps the readings, set back, ahead, or right again. It names the reading it was decided on, and a newer one only once one has
+come since (*Its value is now's*, below): by its time alone, a reading from before the change passes for newer. (Android still goes
+by the times where a follower mirrors a wearer whose clock was set back by less than the 10 min of §4.)
+
 **Insulin and carbs when the clock changes** (#359). The log keeps its times, and so does everything shown, shared and
 exported. The rules (the quiet windows and the headline of §2, an answer to a very low of §4, the checklist of §9) count each
 dose as old as it is: **a change of the clock, back or ahead, moves a dose with it**, by exactly the change (seen on the
@@ -230,7 +235,8 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
   such a band (the closest is xDrip+'s "heading in the right direction" check); a Libre reads within a few mg/dL, so
   5 (lows) to 10 (highs) is the sensible range to suggest.
 - **Night alerts** (#38, `night`; off by default): a second set of every kind's rule (on, threshold, repeat, like an
-  alarm) in force every day from `from` to `to`, local time of the device that runs the rules (the window may cross
+  alarm) in force every day from `from` to `to`, local time of the device that runs the rules, where it is now: after a journey the
+  hours are the new zone's, from the moment it changes (#385) (the window may cross
   midnight; `from` = `to` is never; 22:00–07:00 when first turned on). **Very low is always on at night** (its night
   switch isn't offered; a stored `off` reads as on); everything else (the quiet rules, the waits near a threshold, the
   notification actions, the sounds) is the same day and night. The rules switch at the window's edges: the timer wakes
@@ -249,7 +255,7 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
   they stay on?"; scenarios `notifications.txt`). An alert's notification is the episode's, kept true while it is up;
   the sounds and their timing are the rules above, unchanged:
   - **Its value is now's.** While up, a level or rate alert shows the newest reading, posted again **without sound**
-    whenever what it says changes, so it always matches the glucose notification and the card (the owner's choice): the
+    whenever a reading that came since changes what it says, so it always matches the glucose notification and the card (the owner's choice): the
     value (any change; one constant per platform, `AlertLiveValue`), the arrow, LO / HI, or the card's freshness step:
     the reading's time follows once late (`69 mg/dL ↘ · 14:05`), from 5 min it is struck through with the ring for its
     trend (Android; a Mac notification can't strike text, it shows the ring and the time) and the fast kinds drop their
@@ -565,7 +571,8 @@ other"): its notifications, its badge / pill and its history. Nothing about them
 - On a **follower that mirrors the wearer** (`source` "wearer"; a phone or the Mac) they quiet the wearer's alerts on
   that device (dropped while muted; while relaxed, a repeat shows only if `relaxMin` has passed since the last one
   shown, a more severe kind always shows). They end by the same time and margin rules on the readings that device
-  gets (not with the wearer's episode). The wearer's `clear` removes the alert shown there even when a repeat in
+  gets (not with the wearer's episode), and count by its own clock, whatever the wearer's says (#385; scenario `devices.txt`). What
+  that device says of them, everywhere, is what holds the wearer's alerts back, never what its own rules would do. The wearer's `clear` removes the alert shown there even when a repeat in
   between was skipped.
 - On a follower with its **own** rules (`source` "own") they act on its engine, like on the wearer.
 
@@ -805,12 +812,15 @@ because Notification Center didn't find the bundled file and played the default 
 ## 7. Scenarios (the regression guard)
 
 The rules are pinned down as **timelines** in [`scenarios/*.txt`](scenarios/), the one source of truth every
-implementation runs: Android `AlertScenarioTest` (JUnit, one test per scenario) and the Mac `AlertsTests`.
+implementation runs twice: over its rules alone (Android `AlertScenarioTest`, Mac `ScenarioTests`), and **through everything the
+app puts around them** (Android `AlertRuntimeTest`, Mac `AlertTimelineTests`, #385): what is posted and taken away, the answers on
+a notification, a restart over what was saved. The Mac runs them once more with a restart after every moment
+(`timelineWithARestartAfterEveryMoment`): the same rings. Another app does all of it: a fault around the rules is one no rule shows.
 **Every change to the alert rules adds or updates a scenario**, and every suite must pass:
 
 ```sh
-cd apps/android && ./gradlew :core:alerts:test
-cd apps/macos && swift test --filter AlertsTests
+cd apps/android && ./gradlew :core:alerts:test :monitor:testDebugUnitTest --tests '*AlertRuntimeTest*'
+cd apps/macos && swift test --filter AlertsTests && swift test --filter AlertTimelineTests
 ```
 
 Format (one scenario per `scenario` line; `#` starts a comment):
@@ -836,6 +846,7 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   scenario's time minus / plus the length and stamps readings and treatments with it, and it is ticked at once, as the
   system's clock-change notice
   does; expectations stay on the scenario's minutes, which are also the monotonic clock the driver passes),
+  `zone <±HH:MM>` (the wearer's device is in that time zone from now on, from UTC; ticked at once, as at the system's notice),
   `carbs <g>`, `insulin <u>` (rapid, logged now), `pump <u> <source> [<field>=<value> …]` (an insulin record from a
   pump or a loop, in the source's own marks, `_` for a space: `pump 0.6 carelink activationType=AUTOCORRECTION`,
   `pump 0.3 nightscout isSMB=true`, `pump 0.075 hub`; the driver asks the automatic-dose guard, §2: a bolus she gave is
@@ -843,7 +854,8 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   `mute <kind> [<length>]` (the notification's Mute with `muteMin` or a picked / typed length, read by the shared
   duration parser: `10`, `2h`, `1 h 30`; on a muted side: Change), `relax <kind>` (Remind less), `unmute <kind>` (Unmute /
   Alert me anyway), `unrelax <kind>` (Remind as usual), `mute all <length>|never` (Mute all), `unmute all` (Turn alerts
-  back on), `follower mute|relax|unmute|unrelax <kind> [<length>]` and `follower mute all …` / `follower unmute all`
+  back on), `follower clock back|forward <length>` (`mirror`: the follower's own clock is changed; what comes from the wearer keeps
+  the times her phone gave it), `follower mute|relax|unmute|unrelax <kind> [<length>]` and `follower mute all …` / `follower unmute all`
   (the same on the mirroring follower, `mirror` only),
   `ack <kind>` (#39: the wearer taps, swipes or opens the alert of that kind: an answer on the wearer's phone),
   `restart` (the app process restarts: a new engine, seeded with the last reading, restores the old one's snapshot).

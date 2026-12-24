@@ -267,7 +267,7 @@ SukraraAppStore (exe, App Store version) ─► SukraraApp           (no updater
 SukraraRestart (exe, helper) ─► SukraraCore                     (starts the app again after a crash, #321)
 SukraraWidget (exe, appex) ─► SukraraCore, SukraraGraph          (extension-safe only)
 sukrara-snap (exe, debug) ─► SukraraApp
-Tests: CoreTests GraphTests AlertsTests ShareTests AppTests ─► SukraraTesting (fakes, Contracts.url)
+Tests: CoreTests GraphTests AlertsTests ShareTests AppTests ─► SukraraTesting (fakes, Contracts.url, the alert timelines)
 ```
 
 - `SukraraCore`, `SukraraGraph`: nonisolated, compiled with `-application-extension` so the widget can link them.
@@ -467,8 +467,14 @@ core); the app shell owns notifications, sounds, timers and storage.
 - `AlertUIState` (`engine.uiState(at:)`) — active alert per group, quiet / relaxed sides with their exits, Mute all;
   `QuietReason` is typed, the words come from `MuteCopy` (`contracts/alerts/copy.json`, en) with `SukraraCore.Durations`.
 - `AlertNotificationIDs` — category / action / notification ids (`app.mauri.sukrara.alert…`, `app.mauri.sukrara.muted`).
-- Tests (`Tests/AlertsTests`, Swift Testing): `ScenarioTests` (one case per timeline in `contracts/alerts/scenarios`,
-  the SPEC §7 driver; also run with an `AlertMirror` for `mirror` scenarios), `SettingsCodecTests`,
+- The timelines (`contracts/alerts/scenarios`, SPEC §7): `SukraraTesting` has the format (`Scenario`), the driver
+  (`runScenario`: her readings, treatments, pump and clock, what her phone publishes, and both devices' timers) and
+  `ScenarioDevice`, what a device hears and what its person notices. `ScenarioTests` (`AlertsTests`) runs them on `RulesDevice`,
+  the rules alone; `AlertTimelineTests` (`AppTests`) on `AlertPathDevice`: `AlertController`, the real `Notifier` over a
+  Notification Center of its own, `AlertAnswers`, and a restart over what was saved. After every moment it also checks what no
+  timeline says: the glucose each alert on screen names, and that the panel and the muted notes say of every Mute what the person
+  set. An iPhone app runs them with a device of its own (roles: `wearer` is her own phone).
+- Other tests (`Tests/AlertsTests`, Swift Testing): `SettingsCodecTests`,
   `EpisodesRestoreTests`, `EngineTests` (safety invariants, effect order, clock jumps, deterministic ids),
   `MuteCopyTests`.
 

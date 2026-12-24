@@ -1383,6 +1383,14 @@ public final class AppModel {
         if readBack { loadHistory() }
     }
 
+    /// A LibreView maintenance window ahead: its one quiet heads-up an hour before (once per window).
+    private func announceMaintenance() {
+        guard libreLinkUpActive, let w = libreLinkUpSnapshot.upcoming(at: clock.now), w.start != maintenanceScheduled
+        else { return }
+        maintenanceScheduled = w.start
+        alerts?.scheduleMaintenance(w, now: clock.now)
+    }
+
     /// What the LibreLinkUp source said: its readings feed the card and the alerts while it is the source, this Mac's
     /// treatment log the marks, the quiets and the export.
     func apply(libreLinkUp snapshot: LibreLinkUpSnapshot) {
@@ -1391,11 +1399,7 @@ public final class AppModel {
         followPumpPerson()
         monitoringChanged(from: wasMonitoring)
         onLibreLinkUp?(snapshot)
-        // a LibreView maintenance window ahead: its one quiet heads-up an hour before (once per window)
-        if libreLinkUpActive, let w = snapshot.upcoming(at: clock.now), w.start != maintenanceScheduled {
-            maintenanceScheduled = w.start
-            alerts?.scheduleMaintenance(w, now: clock.now)
-        }
+        announceMaintenance()
         guard libreLinkUpActive || wasMonitoring else { return }
         applyTreatments()
         applySource()
@@ -2751,9 +2755,13 @@ public final class AppModel {
         toDexcomShare { await $0.timeChanged() }
     }
 
-    /// The clock's look changed (24-hour time, time zone): the card's times and the widgets are drawn again.
+    /// The clock's look changed (24-hour time, time zone): the card's times and the widgets are drawn again. In another zone
+    /// the night alerts have other hours from this moment on (#385), and the heads-up that waits names other times.
     func clockStyleChanged() {
         now = clock.now
+        alerts?.tick()
+        maintenanceScheduled = nil
+        announceMaintenance()
         feedWidget(settingsChanged: true)
     }
 

@@ -165,62 +165,12 @@ final class AppServices: ServiceStarting {
                 settings: settings, clock: SystemClock(), store: AlertStateFile(paths: plan.data.paths),
                 notifier: notifier, wake: TaskWake())
             alerts = controller
-            responder.handle = { [weak self] actionID, side, typed, firing in
-                // the unexplained-high checklist (SPEC §9): dismissed or clicked = away for the rest of the high
-                if side == Notifier.highCheckSide {
-                    switch actionID {
-                    case AlertNotificationIDs.highCheckChangedAction: self?.logSetChange?()
-                    case AlertNotificationIDs.highCheckOffAction: self?.highCheckOff()
-                    case UNNotificationDefaultActionIdentifier:
-                        self?.alerts?.highCheckSeen()
-                        self?.openPanel?()
-                    default: self?.alerts?.highCheckSeen()
-                    }
-                    return
-                }
-                // *Sensor ended* (SPEC §10): dismissed or clicked = seen; a click opens the panel
-                if side == Notifier.sensorEndedSide {
-                    self?.alerts?.sensorEndedSeen()
-                    if actionID == UNNotificationDefaultActionIdentifier { self?.openPanel?() }
-                    return
-                }
-                // a pump alarm (SPEC §8): dismissed or clicked = seen until its next ring; a click opens the panel
-                if let pump = side.flatMap(PumpAlertKind.init(rawValue:)) {
-                    if actionID == UNNotificationDismissActionIdentifier
-                        || actionID == UNNotificationDefaultActionIdentifier
-                    {
-                        self?.alerts?.pumpSeen(pump)
-                    }
-                    if actionID == UNNotificationDefaultActionIdentifier { self?.openPanel?() }
-                    return
-                }
-                // #195: an alert clicked or dismissed is seen: it stays away until its next ring
-                if let firing, let side = side.flatMap(AlertSide.init(rawValue:)),
-                    actionID == UNNotificationDefaultActionIdentifier
-                        || actionID == UNNotificationDismissActionIdentifier
-                {
-                    self?.alerts?.dismissed(side, firing: firing)
-                }
-                if actionID == UNNotificationDismissActionIdentifier { return }
-                if actionID == UNNotificationDefaultActionIdentifier {
-                    self?.openPanel?()
-                    return
-                }
-                if actionID == AlertNotificationIDs.updateAction {
-                    self?.updateSukrara?()
-                    return
-                }
-                guard let alerts = self?.alerts else { return }
-                if let treated = Notifier.treatment(actionID: actionID, side: side) {
-                    alerts.perform(.treatment(treated))
-                    return
-                }
-                guard
-                    let action = Notifier.action(
-                        actionID: actionID, side: side, typed: typed, settings: alerts.settings)
-                else { return }
-                alerts.perform(action)
-            }
+            let answers = AlertAnswers(
+                alerts: { [weak self] in self?.alerts }, openPanel: { [weak self] in self?.openPanel?() },
+                updateSukrara: { [weak self] in self?.updateSukrara?() },
+                logSetChange: { [weak self] in self?.logSetChange?() },
+                highCheckOff: { [weak self] in self?.highCheckOff() })
+            responder.handle = { answers.take($0, side: $1, typed: $2, firing: $3) }
         case .updater:
             guard let makeUpdater else { break }
             let updates = Updates(engine: makeUpdater())

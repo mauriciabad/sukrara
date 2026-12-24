@@ -30,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /** What a test's fake notification shade shows: one entry per group slot. */
@@ -190,6 +191,9 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
     val said = mutableListOf<String>()
     private var ids = 0
 
+    /** Where the phone is. */
+    var zone: ZoneId = ZoneOffset.UTC
+
     fun runtime(
         stored: Flow<List<Treatment>> = treatments,
         presenter: AlertPresenter = this.presenter,
@@ -209,7 +213,7 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
         newId = { "id${++ids}" },
         lockedBoot = { lockedBoot = it },
         elapsed = { elapsed },
-        zone = { ZoneOffset.UTC },
+        zone = { zone },
         locked = { locked },
         highCheckPresenter = highCheck,
         log = {
