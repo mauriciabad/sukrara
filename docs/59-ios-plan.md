@@ -13,7 +13,7 @@ Files named without a folder are in `~/sukrara-backups/ios-foundation/` (they jo
 2. **Five steps**, each one usable by somebody: **0** your iPhone shows your Pixel's glucose · **1** the family follows, and is woken · **2** an iPhone alone, with its own
    sensor · **3** the Apple Watch · **4** everything Android has, and the App Store.
 3. **What keeps the apps equal**: shared code, shared timelines run through each app's *whole* alert path, and the list of features with its check.
-4. **One thing is open**: whether the iPhone's logic is Android's Kotlin or the Mac's Swift ([below](#the-open-choice-whose-logic)). Steps, screens and tests are the same in both.
+4. **The logic is Android's Kotlin, once for all apps; everything a person sees is Swift** ([below](#whose-logic)). Six gates stand before the first line of app logic, and a point where we turn back.
 
 ## Decided
 
@@ -30,17 +30,31 @@ Files named without a folder are in `~/sukrara-backups/ios-foundation/` (they jo
 | Oldest system | iOS 26.1, watchOS 26: alarms through silent mode need AlarmKit | this plan |
 | Windows | C# windows, Android's Kotlin as logic (`DECISION-WINDOWS.md`) | this session, delegated |
 
-## The open choice: whose logic
+## Whose logic
 
-| | Swift (the Mac's) | Kotlin (Android's) |
+**Android's Kotlin** (`DECISION-APPLE.md`), after a probe and an agent that tried to refute it. It replaces the recommendation of docs/63.
+
+| | |
+|---|---|
+| **Kotlin, once** | Alert rules, the runtime as decisions, protocol, following, sources, uploads, sensor and pen protocols, stores |
+| **Swift** | Screens, card, widgets, Live Activity, the watch; Bluetooth, NFC, network transport, keychain, AlarmKit, notifications |
+| **The notification extension** | Swift checks, decrypts and schedules the wearer's alarm **first**; then Kotlin judges own rules, the plan and the state. A crash comes after the ring |
+| **What it saves**, estimated | 93,000 to 99,000 lines of logic in all apps, not 140,000 to 150,000; 4,000 to 6,500 written twice, not 53,000 to 61,000 |
+| **What it costs** | New Xcodes wait for Kotlin; harder to undo; an unexpected error ends the process |
+
+**Gates, before app logic is written**
+
+| | | How |
 |---|---|---|
-| Logic in all apps at parity, estimated | about 144,000 lines, 61,000 of them twice | about 88,000, almost nothing twice |
-| Proven | 733 of 735 tests on the simulator | 322 of 322 timelines and the sharing sequences on the simulator; builds for the watch |
-| Still to measure | — | memory in the notification extension (about 24 MB allowed), what an unexpected error does there |
-| Undo | easy | hard |
+| **K1** | A follower's timelines through Android's runtime and hub, with a restart after every step | GitHub, Linux |
+| **K2** | **One entry** for app and extension: *saved state + events + now → what rings, what is planned, new state*; two writers; every ring planned, not only *No data*; hours asleep, then fresh data | GitHub |
+| **K3** | On the iPhone 17: extension locked and cold, 200 pushes, under 15 MB, and a crash after Swift's ring loses nothing | the iPhone |
+| **K4** | Runtime, follower engine and store compile for iPhone with fewer than about 1,500 changed lines; Android's tests green | GitHub |
+| **K5** | Kotlin links with Xcode 27.3; a one-line change is on the simulator in under about 30 s | this Mac |
+| **K6** | Shared Kotlin runs its timelines on the iPhone simulator before it lands | CI |
 
-**Leaning to Kotlin**, because little drift and a small code base count most after the alarms. Decided when memory is measured and an agent that wrote none of this has tried
-to refute it. If Kotlin: the iPhone starts with it, the Mac follows later, one part at a time with both running side by side. The card stays Swift on Apple either way.
+**Turning back**: K1, K2, K4 or K5 fail → all Swift on Apple. Only K3 → Kotlin in the app, a thin Swift extension. Twice a ring lost or late because of Kotlin by the end of step 1, without a cure in a week → Swift.
+So nothing of the Mac's Swift is deleted before that. **The Mac**: Kotlin runs silently beside its Swift from step 1; rules, runtime and protocol switch before step 2 ends, or "the Mac stays Swift" is written down as a decision.
 
 ## Step by step
 
@@ -49,9 +63,9 @@ to refute it. If Kotlin: the iPhone starts with it, the Mac follows later, one p
 | | What | Done when |
 |---|---|---|
 | **F1** | **One joint change** with Windows, brought to the release session first: platforms as a list in `tools/check`, `surfaces.json`, `settings.json`, `apps.json`, `parity.json`, `gen.py`, CI; the feature list and its check switched on, blocking | All checks pass; `features.py` counts six apps |
-| **F2** | *Swift*: the four packages move to `packages/swift`. *Kotlin*: `:core:model`, `:core:alerts`, `:core:protocol` for all platforms, as the probe did; only `SukraraGraph` and `SukraraCore` move | Android, Mac and simulator tests pass |
+| **F2** | `:core:model`, `:core:alerts`, `:core:protocol` for all platforms, as the probe did, then runtime, follower and stores (K1, K2, K4). The Swift card and its types move to `packages/swift` | K1, K2, K4; Android, Mac and simulator tests pass |
 | **F3** | **Timelines for every app** ([list](#timelines-and-contracts-to-add)) through the whole alert path, also with a restart after every step | Android and Mac run them; Windows and iPhone as they arrive |
-| **F4** | **One runtime** for the iPhone and the app that shares its language: sources, restarts, clock, sleep, *No data*, what is saved when. Its core is small enough for the notification extension, which decides when the app is closed; one state file, two writers | The timelines pass through the app's entry and the extension's |
+| **F4** | **The entry in the app and in the extension** (K2, K3): one state file, two writers, Swift ringing first | The timelines pass through the app's entry and the extension's; K3 on the iPhone |
 | **F5** | **`apps/ios`** from the branch `ios-spike`: app, widget, notification extension, texts from Android's, settings from the schema, the store, picture tests, `install.sh iphone`, CI, a TestFlight build from `release.py` | It installs on the iPhone 17 |
 
 F1 waits for Android 0.27.0, 0.28.0 and Mac 0.24.0. **F2 to F5 start before that**, on the branch `ios`.
@@ -160,4 +174,4 @@ From `contracts/features/features.json`. None is missing: a script compared this
 
 ## What can still change it
 
-Memory (the open choice) · Apple's push late at night (step 1) · Apple's or Abbott's objection (step 2) · watchOS dropping the sensor (step 3). Each step before is worth having without the next.
+A gate that fails (K1 to K6) · Apple's push late at night (step 1) · Apple's or Abbott's objection (step 2) · watchOS dropping the sensor (step 3). Each step before is worth having without the next.

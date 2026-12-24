@@ -6,6 +6,9 @@ commits on top of `next` 670673308; `next` has moved on since: rebase before use
 Marks: **[ran]** run here · **[doc]** the maker's documentation · **[rep]** one person's or project's report · **[?]** assumed.
 Every number of the JVM parts is a **Mac number**: no Windows machine was available.
 
+> **Superseded on two points, 24 December, later the same day**: the iPhone's logic is Android's Kotlin ([59](59-ios-plan.md#whose-logic)), and so is that of Windows. This report argued from
+> other people's numbers for Kotlin; they were measured since. What it says about the Swift packages, the card, the folders and where drift comes from still holds.
+
 ## The answer
 
 1. **Apple stays Swift.** `SukraraCore`, `Graph`, `Alerts` and `Share` build for iPhone and Apple Watch after small edits, and 733
