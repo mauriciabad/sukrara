@@ -50,6 +50,7 @@
     <string name="sh_setup_source_change_phone_app_from_sensor">Sukrara deja de conectarse al sensor y lee Juggluco en este móvil, que debe estar abierto con su servidor web activado (Ajustes › Servidor web). El emparejamiento del sensor y el historial se quedan.</string>
     <string name="sh_setup_source_change_phone_app">Sukrara lee Juggluco en este móvil, que debe estar abierto con su servidor web activado (Ajustes › Servidor web). El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_sukrara">Sukrara muestra lo que comparte otro Sukrara, cuando acepte tu solicitud. El historial de este móvil se queda.</string>
+    <string name="sh_setup_source_change_sukrara_waits">Sukrara muestra lo que comparte otra Sukrara en cuanto le den acceso a este móvil. Hasta entonces, tu fuente y sus alertas siguen. El historial de este móvil se queda.</string>
     <string name="sh_setup_source_change_confirm">Cambiar</string>
     <string name="sh_setup_juggluco_title">Conecta Juggluco</string>
     <string name="sh_setup_juggluco_body">En Juggluco, activa su servidor web (Ajustes › Servidor web). Sukrara lo lee en este móvil; nada sale de él.</string>
@@ -58,6 +59,7 @@
     <string name="sh_setup_juggluco_open">Abrir Juggluco</string>
     <string name="sh_setup_same_person_title">¿Es la misma persona?</string>
     <string name="sh_setup_same_person_source">El historial de este móvil se queda si la fuente nueva lee a la misma persona. Si lee a otra, antes se elimina: la glucosa de dos personas nunca se mezcla.</string>
+    <string name="sh_setup_same_person_follow">El historial de este móvil se queda si sigues a la misma persona. Si es otra, se elimina en cuanto le dé acceso a este móvil: la glucosa de dos personas nunca se mezcla.</string>
     <string name="sh_setup_same_person_yes">La misma persona</string>
     <string name="sh_setup_same_person_no">Otra persona</string>
     <string name="sh_setup_site_whose_title_yours">¿Este sitio también es tuyo?</string>
@@ -66,6 +68,7 @@
     <string name="sh_setup_site_whose_mine">Es mío</string>
     <string name="sh_setup_person_delete_title">¿Borrar el historial anterior?</string>
     <string name="sh_setup_person_delete_text">Has elegido «%1$s». Esto borra lo que este móvil guardaba de antes: %2$s, %3$s. No se puede deshacer.</string>
+    <string name="sh_setup_person_delete_allowed">Has elegido «%1$s». Nada cambia hasta que le den acceso a este móvil. Entonces se borra lo que guardaba de antes: %2$s, %3$s. No se puede deshacer.</string>
     <plurals name="sh_setup_person_delete_treatments">
         <item quantity="one">%1$s tratamiento</item>
         <item quantity="many">%1$s tratamientos</item>
@@ -76,6 +79,7 @@
     <string name="sh_setup_person_delete_day">del %1$s</string>
     <string name="sh_setup_person_delete_export">Exportar CSV antes</string>
     <string name="sh_setup_person_delete_confirm">Borrar y continuar</string>
+    <string name="sh_setup_person_delete_later">Borrar al dar acceso</string>
     <string name="sh_setup_permissions_title">Que las alertas te lleguen</string>
     <string name="sh_setup_permissions_body">Tus alertas necesitan esto. La misma lista se queda en la pantalla de inicio hasta que todo esté permitido.</string>
     <string name="sh_setup_permissions_continue_anyway">Continuar igualmente</string>
@@ -433,6 +437,9 @@
     <string name="sh_join_active">Sigues a %1$s</string>
     <string name="sh_follow_code">Si %1$s te pide un código: %2$s</string>
     <string name="sh_join_waiting_note">%1$s recibe una notificación para darte acceso. Sus lecturas aparecerán en inicio en cuanto lo haga; mientras, puedes seguir con la configuración.</string>
+    <string name="sh_join_waiting_beside">%1$s recibe una notificación para darte acceso. Hasta entonces, tu fuente sigue siendo «%2$s», con sus alertas. Luego este móvil cambia por sí solo.</string>
+    <string name="sh_join_keeps">Nada cambia hasta que te den acceso: tu fuente sigue siendo «%1$s».</string>
+    <string name="sh_join_cancel_request">Cancelar la solicitud</string>
     <string name="sh_join_declined">%1$s no te ha dado acceso. Pídele un enlace nuevo y pégalo aquí.</string>
     <string name="sh_join_used">Otro dispositivo usó antes esta invitación de %1$s. Pídele un enlace nuevo y pégalo aquí.</string>
     <string name="sh_join_revoked">%1$s ha dejado de compartir contigo. Pega un enlace nuevo para volver a seguirle.</string>

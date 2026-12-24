@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mauri.sukrara.core.model.Durations
+import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
@@ -71,10 +72,18 @@ data class SourcePageState(
     val saved: AlsoSaved = AlsoSaved(),
     /** A follow this phone left whose wearer isn't told yet (their name, "" = unknown; null = none: PROTOCOL-v2 "Leave"). */
     val untold: String? = null,
+    /** A follow asked for beside the source in use, which goes on until they allow it (#392); null = none. */
+    val asked: AskedToFollow? = null,
     /** Your MiniMed read from CareLink alone. */
     val careLinkOnly: Boolean = false,
     /** A pump just taken off (*No pump*), while its *Undo* shows. */
     val removed: PumpSystem? = null,
+)
+
+/** Whom this phone asked to follow ([name], "" = unknown) and how it stands ([answer]). */
+data class AskedToFollow(
+    val name: String,
+    val answer: Link.Answer,
 )
 
 /**
@@ -102,6 +111,10 @@ class SourceActions(
     val changePump: () -> Unit = {},
     /** The service that brings the glucose: its page (the sensor's, the site's, the account's, the follow's). */
     val openSource: () -> Unit = {},
+    /** The request beside the source in use: *Follow someone*, where it waits or takes a new link. */
+    val openRequest: () -> Unit = {},
+    /** *Cancel request*, or *Not now* on one that ended: the source stays as it is. */
+    val cancelRequest: () -> Unit = {},
     /** The pump's own page. */
     val openPump: (PumpSystem) -> Unit = {},
     /** Settings › Insulin pump. */
@@ -149,6 +162,7 @@ fun SourcePageContent(
             emptyList(),
         )
     }
+    state.asked?.let { AskedStrip(it, spec, actions) }
     if (!state.answered && spec != null) {
         StateStrip(
             DsR.drawable.ds_ic_info,
@@ -592,4 +606,36 @@ private fun AlsoSavedGroup(
             )
         }
     }
+}
+
+/** The request beside the source in use: whose answer it waits for, or why it ended, that the source goes on, and the ways out. */
+@Composable
+private fun AskedStrip(
+    asked: AskedToFollow,
+    spec: SourceSpec?,
+    actions: SourceActions,
+) {
+    val name = asked.name.ifEmpty { stringResource(R.string.st_source_asked_someone) }
+    val source = spec?.let { stringResource(it.titleRes()) }.orEmpty()
+    val waits = asked.answer == Link.Answer.None || asked.answer == Link.Answer.Allowed
+    StateStrip(
+        if (waits) DsR.drawable.ds_ic_schedule else DsR.drawable.ds_ic_info,
+        when (asked.answer) {
+            Link.Answer.Declined -> stringResource(R.string.st_source_asked_declined, name, source)
+            Link.Answer.InviteUsed -> stringResource(R.string.st_source_asked_used, name, source)
+            Link.Answer.Expired -> stringResource(R.string.st_source_asked_expired, name, source)
+            Link.Answer.None, Link.Answer.Allowed, Link.Answer.Cancelled -> stringResource(R.string.st_source_asked, name, source)
+        },
+        if (waits) {
+            listOf(
+                stringResource(R.string.st_source_asked_cancel) to actions.cancelRequest,
+                stringResource(R.string.st_source_asked_see) to actions.openRequest,
+            )
+        } else {
+            listOf(
+                stringResource(R.string.st_source_asked_close) to actions.cancelRequest,
+                stringResource(R.string.st_source_asked_again) to actions.openRequest,
+            )
+        },
+    )
 }

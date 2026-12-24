@@ -53,6 +53,7 @@ import app.mauri.sukrara.protocol.PublicKeyHex
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.protocol.invite.Invite
+import app.mauri.sukrara.share.follower.AskedBeside
 import app.mauri.sukrara.share.follower.FollowState
 import app.mauri.sukrara.share.follower.InviteLookup
 import app.mauri.sukrara.share.follower.JoinResult
@@ -261,10 +262,18 @@ class SetupViewModelTest {
             override suspend fun join(
                 invite: Invite,
                 me: Profile?,
+                beside: AskedBeside?,
             ): JoinResult {
                 joinedAs = me
-                state.value = FollowState.Following(FollowStatus.Requested, Profile("Ana", null), "0420", false, null, emptyMap())
+                state.value =
+                    FollowState.Following(FollowStatus.Requested, Profile("Ana", null), "0420", false, null, emptyMap(), beside = beside)
                 return JoinResult.Joined
+            }
+
+            override suspend fun cancelRequest(): Boolean {
+                events += "cancel"
+                state.value = FollowState.NotFollowing
+                return true
             }
         }
 
@@ -544,6 +553,77 @@ class SetupViewModelTest {
             assertEquals("Bea", joinedAs?.name)
             vm.completeJoin()
             assertEquals(SetupStep.Permissions, vm.ui.first { it?.step == SetupStep.Permissions }!!.step)
+        }
+
+    /** #392: asking to follow someone stopped the source in use at once, with its glucose and alerts. */
+    @Test
+    fun `a follow asked for while a source reads waits beside it, until they allow it`() =
+        runTest {
+            roles.role.value = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            roles.loss = HistoryLoss(4 * 1440, 12, Instant.parse("2026-10-03T08:00:00Z"), Instant.parse("2026-11-10T07:00:00Z"))
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.reviewSource(SourceSpec.TheirSukrara)
+            assertTrue(
+                vm.ui
+                    .first { it?.sourceChange != null }!!
+                    .sourceChange!!
+                    .waits,
+            )
+            vm.chooseSource(SourceSpec.TheirSukrara)
+            assertEquals(SourceSpec.TheirSukrara, vm.ui.first { it?.step == SetupStep.Join }!!.connecting)
+            vm.lookUp(LINK)
+            vm.ui.first { it?.join is JoinUi.Confirm }
+            vm.join("Bea")
+            val waiting = vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }!!
+            assertEquals(SetupStep.Join, waiting.step)
+            // the history went with the question's answer before; now both wait for theirs
+            assertEquals(AskedBeside("theirs", another = true), (waiting.follow as FollowState.Following).beside)
+            assertEquals(SourceSpec(Person.Yours, SourceKind.LibreLinkUp), roles.role.value)
+            assertTrue("nothing stored, reset or deleted: $events", events.isEmpty())
+            vm.completeJoin()
+            vm.ui.first { it != null && it.step == null }
+            assertTrue(events.isEmpty())
+        }
+
+    @Test
+    fun `cancelling the request, or Back before it, leaves the source as it was`() =
+        runTest {
+            val site = SourceSpec(Person.Yours, SourceKind.Nightscout)
+            val other = SourceSpec(Person.Yours, SourceKind.Sukrara)
+            roles.role.value = site
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.chooseSource(other)
+            vm.ui.first { it?.step == SetupStep.Join }
+            vm.back {}
+            assertNull(vm.ui.first { it?.step == SetupStep.Source }!!.connecting)
+            vm.chooseSource(other)
+            vm.ui.first { it?.step == SetupStep.Join }
+            vm.lookUp(LINK)
+            vm.ui.first { it?.join is JoinUi.Confirm }
+            vm.join("")
+            // your own second phone: the same person, the history stays
+            assertEquals(AskedBeside("yours", another = false), (follower.state.value as FollowState.Following).beside)
+            vm.cancelRequest()
+            vm.ui.first { it?.follow == FollowState.NotFollowing }
+            assertEquals(listOf("cancel"), events)
+            assertEquals(site, roles.role.value)
+        }
+
+    @Test
+    fun `with nothing that reads, another Sukrara is the source at once as before`() =
+        runTest {
+            reads = { false }
+            roles.role.value = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.chooseSource(SourceSpec.TheirSukrara)
+            vm.ui.first { it?.step == SetupStep.Join }
+            assertEquals(SourceSpec.TheirSukrara, roles.role.value)
         }
 
     @Test

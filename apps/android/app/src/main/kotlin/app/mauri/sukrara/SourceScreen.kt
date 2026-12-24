@@ -48,6 +48,7 @@ import app.mauri.sukrara.feature.settings.search.SectionIcon
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsActions
 import app.mauri.sukrara.feature.settings.sensor.SensorSettingsViewModel
 import app.mauri.sukrara.feature.settings.source.AlsoSaved
+import app.mauri.sukrara.feature.settings.source.AskedToFollow
 import app.mauri.sukrara.feature.settings.source.ConnectPumpActions
 import app.mauri.sukrara.feature.settings.source.ConnectPumpContent
 import app.mauri.sukrara.feature.settings.source.ConnectPumpState
@@ -59,6 +60,7 @@ import app.mauri.sukrara.feature.settings.source.SourcePageContent
 import app.mauri.sukrara.feature.settings.source.SourcePageState
 import app.mauri.sukrara.feature.sharing.FollowBehindDialogs
 import app.mauri.sukrara.feature.sharing.LeaveFacts
+import app.mauri.sukrara.feature.sharing.asked
 import app.mauri.sukrara.feature.sharing.follower.FollowingPage
 import app.mauri.sukrara.feature.sharing.follower.FollowingViewModel
 import app.mauri.sukrara.feature.sharing.setup.MiniMedScreen
@@ -134,6 +136,8 @@ internal fun SourceScreen(
         .collectAsStateWithLifecycle()
     val pageScope = rememberCoroutineScope()
     val untold by graph.untoldLeave.collectAsStateWithLifecycle(null)
+    val follow by graph.follower.engine.state
+        .collectAsStateWithLifecycle()
     // a live follow found behind the source in use at start: asked here, never left unasked (link.json `behind`)
     val behind by graph.followBehind.collectAsStateWithLifecycle()
     behind?.let { inUse ->
@@ -184,6 +188,7 @@ internal fun SourceScreen(
                 answered = answered || stored != null,
                 saved = saved,
                 untold = untold,
+                asked = follow.asked?.let { AskedToFollow(it.name, it.answer) },
                 careLinkOnly = spec?.kind == SourceKind.MiniMed && spec.person == Person.Yours && careLinkOnly,
             ),
             now,
@@ -203,6 +208,8 @@ internal fun SourceScreen(
                     ),
                 openSensor = openSensor,
                 openImport = openImport,
+                openRequest = { openStep(SetupStep.Join) },
+                cancelRequest = { pageScope.launch { graph.setup.follower.cancelRequest() } },
                 signOutLibreLinkUp = { pageScope.launch { graph.signOut(graph.integrations.libreLinkUpSource::signOut) } },
                 signOutDexcomShare = { pageScope.launch { graph.signOut(graph.integrations.dexcomShareSource::signOut) } },
                 signOutCareLink = { pageScope.launch { graph.signOut(graph.integrations.careLinkChannel::signOut) } },

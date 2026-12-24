@@ -98,10 +98,14 @@ val FollowState.ended: Boolean
 val FollowState.following: Boolean
     get() = (this is FollowState.Following && !ended) || this is FollowState.Unreadable
 
-/** A follow asked for while another source is read here ([name] as the wearer gives it, "" = none yet) and its [answer]. */
+/**
+ * A follow asked for while another source is read here ([name] as the wearer gives it, "" = none yet) and its [answer]; [code]
+ * = this request's, to tell it from the next.
+ */
 data class AskedFollowState(
     val name: String,
     val answer: Link.Answer,
+    val code: String,
 )
 
 /** The request beside the source in use, null = none (the link is the source, or nobody is followed). */
@@ -116,5 +120,5 @@ val FollowState.asked: AskedFollowState?
                 FollowStatus.Expired -> Link.Answer.Expired
                 FollowStatus.Declined, FollowStatus.Revoked -> Link.Answer.Declined
             }
-        return AskedFollowState(Profile.shownName(f.wearer?.name.orEmpty()), answer)
+        return AskedFollowState(Profile.shownName(f.wearer?.name.orEmpty()), answer, f.code)
     }

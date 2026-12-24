@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.HiddenCountdowns
+import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.ModuleState
@@ -115,6 +116,13 @@ enum class BannerKind(val safety: Boolean) {
      */
     SharingUpdate(safety = false),
 
+    /**
+     * A follow asked for while a source is read here ([HomeEnvironment.askedFollow], #392): whose answer it waits for, or how it
+     * ended, and that the source goes on. *See request* opens Settings › Source, which has the way out; closing it hides this
+     * answer to this request only.
+     */
+    AskedFollow(safety = false),
+
     /** First-run setup isn't finished: the next step. "Later" hides it for [SETUP_LATER]. */
     FinishSetup(safety = false),
 
@@ -209,6 +217,8 @@ data class HomeEnvironment(
     val followPath: LinkPath? = null,
     /** When the sign-in was after which the Libre app stopped uploading (the LibreView upload stopped); null = it didn't. */
     val libreAppStopped: Instant? = null,
+    /** A follow asked for beside the source in use, null = none. */
+    val askedFollow: AskedFollowTip? = null,
     /** The next LibreView maintenance window of the LibreLinkUp source's region (home says it from 12 h before). */
     val maintenanceAhead: MaintenanceWindow? = null,
     /** Reading the sensor in Sukrara may be offered ([app.mauri.sukrara.core.model.MoveRules]). */
@@ -247,6 +257,8 @@ data class HomeEnvironment(
     fun garminShown(memory: BannerMemory): GarminTip? = garminOff?.takeIf { t -> t.keys.any { !memory.dismissedKey(it) } }
 
     /** What a closed Libre-app-stopped banner is remembered under: that stop (its sign-in). */
+    val askedKey: String? get() = askedFollow?.let { "${BannerKind.AskedFollow.name}:${it.code}:${it.answer.name}" }
+
     val stoppedKey: String? get() = libreAppStopped?.let { "${BannerKind.LibreAppStopped.name}:${it.epochSecond}" }
 
     /** What a closed stalled-upload banner is remembered under: that stall (its start). */
@@ -303,6 +315,13 @@ data class GarminTip(
     /** What a close remembers: each app found, so another one turning up shows the tip again. */
     val keys: List<String> get() = apps.map { "${BannerKind.GarminOff.name}:$it" }
 }
+
+/** Whom this phone asked to follow ([name], "" = unknown), the request's [code] and their [answer] so far. */
+data class AskedFollowTip(
+    val name: String,
+    val code: String,
+    val answer: Link.Answer,
+)
 
 /**
  * What home's update banner names ([BannerKind.GarminUpdate]): the app [name] (its registry [app] key: `aura`, `app`,
@@ -408,6 +427,7 @@ private val KEYED =
         BannerKind.GarminOff,
         BannerKind.GarminUpdate,
         BannerKind.SharingUpdate,
+        BannerKind.AskedFollow,
     )
 
 /** The card's main metric as the renderer decides whether to draw it (`GlucoseMetrics.SLOT_MIN_COVERAGE`). */
@@ -510,6 +530,10 @@ object HomeBanners {
 
                     BannerKind.SharingUpdate -> {
                         env.sharingUpdate != null
+                    }
+
+                    BannerKind.AskedFollow -> {
+                        env.askedKey?.let { !memory.dismissedKey(it) } == true
                     }
 
                     BannerKind.FinishSetup -> {

@@ -32,12 +32,14 @@ import app.mauri.sukrara.feature.sharing.PumpFact
 import app.mauri.sukrara.feature.sharing.SetupGarminUpdate
 import app.mauri.sukrara.feature.sharing.SetupModule
 import app.mauri.sukrara.feature.sharing.SetupWatchApp
+import app.mauri.sukrara.feature.sharing.asked
 import app.mauri.sukrara.feature.sharing.ended
 import app.mauri.sukrara.feature.sharing.following
 import app.mauri.sukrara.protocol.event.Avatar
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.invite.Invite
 import app.mauri.sukrara.share.ble.NearbyStatus
+import app.mauri.sukrara.share.follower.AskedBeside
 import app.mauri.sukrara.share.follower.FollowState
 import app.mauri.sukrara.share.follower.InviteLookup
 import app.mauri.sukrara.share.follower.JoinResult
@@ -110,6 +112,8 @@ data class SourceChange(
     val whose: HistoryLoss? = null,
     /** *Someone else* was tapped: [loss] shows as for a change of person. */
     val another: Boolean = false,
+    /** Another Sukrara while a source reads here: nothing changes, the history included, until the other person allows it. */
+    val waits: Boolean = false,
 )
 
 /**
@@ -305,6 +309,9 @@ class SetupViewModel(
             RootUi(access, said || access.rootSeen, busy, problem, style)
         }
 
+    /** The step where [spec] connects: *Follow someone* for another Sukrara, else its Connect step. */
+    private fun connectStep(spec: SourceSpec) = if (spec.stream) SetupStep.Join else SetupStep.Sensor
+
     private val inputs =
         combine(
             m.setupStore.data,
@@ -368,7 +375,10 @@ class SetupViewModel(
                     pumpSuggested = i.answers.pump?.suggested,
                     sets = i.answers.pump?.sets == true,
                 )
-            val steps = SetupMachine.steps(facts)
+            val waitingFor = waiting?.let(::specOf)?.takeIf { it != i.spec }
+            // *Follow someone* belongs to a phone that reads another Sukrara, and to one that asks for it beside its source
+            val asks = waitingFor?.stream == true || i.follow.asked != null
+            val steps = SetupMachine.steps(facts).let { if (asks && SetupStep.Join !in it) it + SetupStep.Join else it }
             val single = mode != Mode.Walk
             val step =
                 if (single) {
@@ -380,7 +390,8 @@ class SetupViewModel(
                 }
             // "Step 2 of 5" within its part (the essentials or the optional steps); Ready: none. A step opened from
             // Settings (Whose glucose, Where it comes from…) is no walk: no counter
-            val place = step?.takeIf { mode != Mode.Visit }?.let { SetupMachine.place(it, facts) }
+            val place =
+                step?.takeIf { mode != Mode.Visit && it in SetupMachine.steps(facts) }?.let { SetupMachine.place(it, facts) }
             SetupUi(
                 step = step,
                 rings = i.answers.alerts.rings,
@@ -403,7 +414,7 @@ class SetupViewModel(
                 visit = mode == Mode.Visit,
                 person = picked?.let(Person::of),
                 sourceChange = change.takeIf { step == SetupStep.Source },
-                connecting = waiting?.let(::specOf),
+                connecting = waitingFor,
                 personName = i.glucose.name?.takeIf { it.isNotBlank() && i.running?.person == Person.Theirs },
                 clinic = clinic,
                 pending =
@@ -462,7 +473,7 @@ class SetupViewModel(
         val step = u.step ?: return onLeave()
         val to = stepsUnder(u).lastOrNull()
         // a source waiting to connect: Back from its Connect step returns to the picker, nothing changed (#267)
-        if (u.connecting != null && step == SetupStep.Sensor) connecting.value = null
+        if (u.connecting != null && step == connectStep(u.connecting)) connecting.value = null
         if (u.single) {
             if (to != null) {
                 // *Choose pump* went on to the source: Back there returns to the pumps, nothing changed
@@ -493,11 +504,11 @@ class SetupViewModel(
             val first = listOfNotNull(openedOn.takeIf { u.visit && (it == SetupStep.Pump || it == SetupStep.Person) })
             return when {
                 step == SetupStep.Source -> first
-                step == SetupStep.Sensor && u.connecting != null -> first + SetupStep.Source
+                u.connecting != null && step == connectStep(u.connecting) -> first + SetupStep.Source
                 else -> emptyList()
             }
         }
-        if (step == SetupStep.Sensor && u.connecting != null) return listOf(SetupStep.Source)
+        if (u.connecting != null && step == connectStep(u.connecting)) return listOf(SetupStep.Source)
         val previous = SetupMachine.previous(step, u.facts) ?: return emptyList()
         // someone else's glucose was just picked (not stored yet): no pump was asked on the way here
         val asked = previous != SetupStep.Pump || u.person != Person.Theirs
@@ -540,6 +551,13 @@ class SetupViewModel(
      */
     fun reviewSource(spec: SourceSpec) {
         if (busy.value) return
+        // already asked, and no answer yet: that request, with its way out
+        if (spec.stream && m.follower.state.value.asked
+                ?.answer == Link.Answer.None
+        ) {
+            showConnect(spec)
+            return
+        }
         viewModelScope.launch {
             busy.value = true
             var running = false
@@ -560,7 +578,8 @@ class SetupViewModel(
                                     .first()
                                     .careLinkOnly
                             ),
-                        whose = otherSomeone(spec),
+                        whose = otherSomeone(spec, running),
+                        waits = replaces != null && spec.stream && SetupMachine.switchesWhenConnected(spec, replaces, connected(spec), running),
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -663,12 +682,16 @@ class SetupViewModel(
 
     /**
      * Someone else's glucose now, someone else's from [spec]: two people can be someone else, and no account or address says
-     * whether it is the same one, so the history asks (a Sukrara link has its own questions, and a join its own delete).
+     * whether it is the same one, so the history asks (a Sukrara link has its own questions, and a join its own delete where
+     * nothing [reads] any more).
      */
-    private suspend fun otherSomeone(spec: SourceSpec): HistoryLoss? {
+    private suspend fun otherSomeone(
+        spec: SourceSpec,
+        reads: Boolean,
+    ): HistoryLoss? {
         val running = m.sources.running.first() ?: return null
         if (running.person != Person.Theirs || spec.person != Person.Theirs) return null
-        if (running.kind == spec.kind || running.stream || spec.stream) return null
+        if (running.kind == spec.kind || running.stream || (spec.stream && !reads)) return null
         return m.sources.held()
     }
 
@@ -776,7 +799,8 @@ class SetupViewModel(
     /**
      * P10: the confirmation's OK (or, when it deletes history, *Delete and continue*): [spec] is stored, or, an online
      * source of the same person not connected yet ([SetupMachine.switchesWhenConnected]), its Connect step shows and it
-     * replaces the stored source once it connects ([switchWhenConnected]). A change of whose glucose, or of how it
+     * replaces the stored source once it connects ([switchWhenConnected]); another Sukrara while a source reads here shows
+     * *Follow someone*, and takes its place once the other person allows it ([beside]). A change of whose glucose, or of how it
      * alerts (the wearer's own alerts ↔ a stream's), resets the alert runtime first; a source change for the same
      * person keeps the episodes.
      */
@@ -785,13 +809,47 @@ class SetupViewModel(
             val change = sourceChange.value?.takeIf { it.spec == spec }
             leaving.value = change?.another == true
             samePerson.value = change?.whose != null && !change.another
-            if (SetupMachine.switchesWhenConnected(spec, m.sources.stored.first(), connected(spec))) {
+            val stored = m.sources.stored.first()
+            val reads = stored != null && m.sourceReads(stored)
+            if (SetupMachine.switchesWhenConnected(spec, stored, connected(spec), reads)) {
                 sourceChange.value = null
-                connecting.value = idOf(spec)
-                if (mode.value == Mode.Walk.name) shown.value = SetupStep.Sensor.name else alone.value = SetupStep.Sensor.name
+                showConnect(spec)
             } else {
                 storeSource(spec)
             }
+        }
+
+    /** [spec]'s own step shows while the source stored goes on. */
+    private fun showConnect(spec: SourceSpec) {
+        connecting.value = idOf(spec)
+        val step = connectStep(spec).name
+        if (mode.value == Mode.Walk.name) shown.value = step else alone.value = step
+    }
+
+    /**
+     * What a request sent now waits beside (#392): the source stored, unless it is a stream (then the link is the source at
+     * once). A new invite after a request that ended asks for the same person. Someone else's glucose after someone else's is
+     * another person's until the person said it is the same one.
+     */
+    private suspend fun beside(): AskedBeside? {
+        val stored = m.sources.stored.first()
+        if (stored == null || stored.stream) return null
+        val spec = connecting.value?.let(::specOf)?.takeIf { it.stream }
+        if (spec == null) {
+            val was = (m.follower.state.value as? FollowState.Following)?.beside ?: return null
+            // the step stays on this request, whatever becomes of it
+            connecting.value = idOf(SourceSpec(Person.of(was.person) ?: Person.Theirs, SourceKind.Sukrara))
+            samePerson.value = !was.another
+            return was
+        }
+        val same = stored.person == spec.person && (spec.person == Person.Yours || samePerson.value)
+        return AskedBeside(spec.person.id, another = !same)
+    }
+
+    /** *Cancel request* (the other person is told), or closing one that ended: the source in use goes on as it was. */
+    fun cancelRequest() =
+        act {
+            if (m.follower.cancelRequest()) connecting.value = null
         }
 
     /** [spec]'s account or site is saved and answering already: picking it is connecting it. */
@@ -813,6 +871,12 @@ class SetupViewModel(
                 m.site.connection
                     .first()
                     .let { it.saved && it.root.isNotEmpty() && it.health != OnlineHealth.SignedOut }
+            }
+
+            // following already (kept behind another source): only a request still to be answered waits
+            SourceKind.Sukrara -> {
+                m.follower.state.value
+                    .let { it.following && it.asked == null }
             }
 
             else -> {
@@ -937,7 +1001,7 @@ class SetupViewModel(
         viewModelScope.launch {
             val result =
                 try {
-                    m.follower.join(invite, profileFor(name))
+                    m.follower.join(invite, profileFor(name), beside())
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -1291,7 +1355,7 @@ class SetupViewModel(
             searching.value = null
             val result =
                 try {
-                    m.follower.joinNearby(offer, profileFor(name))
+                    m.follower.joinNearby(offer, profileFor(name), beside())
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -1323,6 +1387,8 @@ class SetupViewModel(
     fun completeJoin() {
         searching.value = null
         val facts = ui.value?.facts ?: return
+        // asked beside the source in use: the request waits by itself from here
+        connecting.value = null
         record { SetupMachine.completeJoin(it, facts) }
     }
 

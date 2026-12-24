@@ -45,6 +45,7 @@ import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.feature.home.SensorApp
 import app.mauri.sukrara.feature.home.UploadMarks
+import app.mauri.sukrara.feature.home.banners.AskedFollowTip
 import app.mauri.sukrara.feature.home.banners.BannerMemory
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.feature.home.banners.CrashNews
@@ -124,6 +125,8 @@ class HomeModule(
     private val clinicBehind: () -> Flow<Instant?> = { emptyFlow() },
     /** The sign-in after which the Libre app stopped uploading, so the LibreView upload stopped (null: it didn't). */
     private val libreAppStopped: () -> Flow<Instant?> = { emptyFlow() },
+    /** A follow asked for beside the source in use. */
+    private val askedFollow: () -> Flow<AskedFollowTip?> = { emptyFlow() },
     /** The daily update check is off (the GitHub version's suggestion banner); null = no updater in this build. */
     private val updateChecksOff: () -> Flow<Boolean?> = { emptyFlow() },
     /** What the clinic upload has of the entries (the list's cloud marks); a function: integrations start later. */
@@ -247,6 +250,7 @@ class HomeModule(
         scope.keep("home") { clinicUploadSet().collect { set -> env.update { it.copy(clinicUploadSet = set) } } }
         scope.keep("home") { clinicBehind().collect { at -> env.update { it.copy(clinicBehind = at) } } }
         scope.keep("home") { libreAppStopped().collect { at -> env.update { it.copy(libreAppStopped = at) } } }
+        scope.keep("home") { askedFollow().collect { tip -> env.update { it.copy(askedFollow = tip) } } }
         scope.keep("home") { updateChecksOff().collect { off -> env.update { it.copy(updateChecksOff = off) } } }
         scope.keep("home") { featureChecks.blocked.collect { b -> env.update { it.copy(blocked = b) } } }
         scope.keep("home") { followPath().collect { p -> env.update { it.copy(followPath = p) } } }

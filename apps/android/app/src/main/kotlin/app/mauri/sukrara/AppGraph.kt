@@ -76,6 +76,7 @@ import app.mauri.sukrara.feature.home.PenRead
 import app.mauri.sukrara.feature.home.PhoneAppProblem
 import app.mauri.sukrara.feature.home.SensorApp
 import app.mauri.sukrara.feature.home.alarm.AlarmGlucose
+import app.mauri.sukrara.feature.home.banners.AskedFollowTip
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
 import app.mauri.sukrara.feature.home.banners.HistoryPlace
@@ -1994,6 +1995,11 @@ class AppGraph(
             clinicUploadSet = { integrations.clinicUploadSet },
             clinicBehind = { integrations.libreView.glucoseBehind },
             libreAppStopped = { integrations.libreView.libreAppStopped },
+            askedFollow = {
+                onceUnlocked { flow { emitAll(follower.engine.state) } }
+                    .map { f -> f.asked?.let { AskedFollowTip(it.name, it.code, it.answer) } }
+                    .distinctUntilChanged()
+            },
             updateChecksOff = { updateSuggestion?.checksOff ?: emptyFlow() },
             clinicMarks = { integrations.libreView.entryMarks.map { m -> m?.let(::LibreViewMarks) } },
             untestedSensor =

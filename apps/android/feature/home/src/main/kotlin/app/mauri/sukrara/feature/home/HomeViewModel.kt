@@ -35,6 +35,7 @@ import app.mauri.sukrara.core.model.pump.PumpState
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentDelivery
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
+import app.mauri.sukrara.feature.home.banners.AskedFollowTip
 import app.mauri.sukrara.feature.home.banners.BannerKind
 import app.mauri.sukrara.feature.home.banners.BannerMemory
 import app.mauri.sukrara.feature.home.banners.BlockedTaps
@@ -330,6 +331,8 @@ data class HomeUiState(
     val clinicBehind: Instant? = null,
     /** The sign-in after which the Libre app stopped uploading ([BannerKind.LibreAppStopped]). */
     val libreAppStopped: Instant? = null,
+    /** Whom this phone asked to follow, and how it stands ([BannerKind.AskedFollow]). */
+    val askedFollow: AskedFollowTip? = null,
     /** The watch and the apps the Garmin tip names ([BannerKind.GarminOff]). */
     val garminTip: GarminTip? = null,
     /** Where home's history tip brings your history back from ([BannerKind.BringBackHistory]). */
@@ -461,6 +464,7 @@ class HomeViewModel(
                 unsaved = env.unsaved,
                 clinicBehind = env.clinicBehind,
                 libreAppStopped = env.libreAppStopped,
+                askedFollow = env.askedFollow,
                 garminTip = env.garminShown(memory),
                 historyPlace = env.historyPlace,
                 choosePump = env.choosePump,
@@ -576,6 +580,11 @@ class HomeViewModel(
         }
         if (kind == BannerKind.LibreAppStopped) {
             val key = deps.environment.value.stoppedKey ?: return
+            viewModelScope.launch { deps.bannerMemory.update { it.dismissKey(key, deps.clock.now()) } }
+            return
+        }
+        if (kind == BannerKind.AskedFollow) {
+            val key = deps.environment.value.askedKey ?: return
             viewModelScope.launch { deps.bannerMemory.update { it.dismissKey(key, deps.clock.now()) } }
             return
         }

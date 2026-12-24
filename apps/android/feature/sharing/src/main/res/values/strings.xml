@@ -76,6 +76,7 @@
     <string name="sh_setup_source_change_phone_app">Sukrara reads Juggluco on this phone, which must run with its web server on (Settings › Web server). The history on this phone stays.</string>
     <!-- Setup source step: switching to another Sukrara -->
     <string name="sh_setup_source_change_sukrara">Sukrara shows what another Sukrara shares, once it accepts your request. The history on this phone stays.</string>
+    <string name="sh_setup_source_change_sukrara_waits">Sukrara shows what another Sukrara shares once they allow this phone. Until then your source and its alerts go on. The history on this phone stays.</string>
     <!-- Setup source step: confirms the switch -->
     <string name="sh_setup_source_change_confirm">Switch</string>
     <!-- Setup connect step for Juggluco: title -->
@@ -90,6 +91,7 @@
     <string name="sh_setup_juggluco_open">Open Juggluco</string>
     <string name="sh_setup_same_person_title">Is it the same person?</string>
     <string name="sh_setup_same_person_source">The history on this phone stays if the new source reads the same person. If it reads someone else, the history is deleted first: two people\'s glucose never mix.</string>
+    <string name="sh_setup_same_person_follow">The history on this phone stays if you follow the same person. If it is someone else, it is deleted once they allow this phone: two people\'s glucose never mix.</string>
     <string name="sh_setup_same_person_yes">Same person</string>
     <string name="sh_setup_same_person_no">Someone else</string>
     <string name="sh_setup_site_whose_title_yours">Is this your site too?</string>
@@ -100,6 +102,7 @@
     <string name="sh_setup_person_delete_title">Delete the earlier history?</string>
     <!-- Setup person change that deletes history: %1$s = whose glucose was chosen, %2$s = what is deleted ("4 days of glucose and 12 treatments"), %3$s = when ("from 3 Oct 2026 to 10 Nov 2026") -->
     <string name="sh_setup_person_delete_text">You chose “%1$s”. This deletes what this phone kept from before: %2$s, %3$s. It can’t be undone.</string>
+    <string name="sh_setup_person_delete_allowed">You chose “%1$s”. Nothing changes until they allow this phone. Then what it keeps from before is deleted: %2$s, %3$s. It can’t be undone.</string>
     <!-- Setup person change: how many treatments (insulin, carbs) are deleted; %1$s = the number -->
     <plurals name="sh_setup_person_delete_treatments">
         <item quantity="one">%1$s treatment</item>
@@ -115,6 +118,7 @@
     <string name="sh_setup_person_delete_export">Export CSV first</string>
     <!-- Setup person change: deletes the history and stores the new source -->
     <string name="sh_setup_person_delete_confirm">Delete and continue</string>
+    <string name="sh_setup_person_delete_later">Delete when allowed</string>
     <!-- Setup checklist: title -->
     <string name="sh_setup_permissions_title">Let alerts reach you</string>
     <!-- Setup checklist: explanation -->
@@ -575,6 +579,9 @@
     <!-- Follower waiting (link): the match code the wearer types only when another device also tried the link; %1$s = wearer, %2$s = code -->
     <string name="sh_follow_code">If %1$s asks for a code: %2$s</string>
     <string name="sh_join_waiting_note">%1$s gets a notification to allow you. Their readings appear on home as soon as they do; you can continue setup meanwhile.</string>
+    <string name="sh_join_waiting_beside">%1$s gets a notification to allow you. Until then your source stays “%2$s”, with its alerts. Then this phone changes by itself.</string>
+    <string name="sh_join_keeps">Nothing changes until they allow you: your source stays “%1$s”.</string>
+    <string name="sh_join_cancel_request">Cancel request</string>
     <string name="sh_join_declined">%1$s didn\'t allow you. Ask them for a new link and paste it here.</string>
     <string name="sh_join_used">Another device used this invite from %1$s first. Ask them for a new link and paste it here.</string>
     <string name="sh_join_revoked">%1$s stopped sharing with you. Paste a new link to follow again.</string>

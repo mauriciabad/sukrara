@@ -401,15 +401,21 @@ object SetupMachine {
      * the source (#267 "Discard": the old one keeps running meanwhile and Back from Connect changes nothing). Only an
      * online source of the same person that isn't [connected] yet (a saved LibreLinkUp or Dexcom account, a saved
      * Nightscout site): a person change deletes the other person's history once confirmed (nothing left to keep
-     * running), and Juggluco or another Sukrara are only proven by being read.
+     * running), and Juggluco is only proven by being read. Another Sukrara, whosever: only the other person's answer can
+     * connect it, maybe hours later, so while the source in use is set up to read ([reads]) it goes on until then, and the
+     * history of a person change with it (#392, link.json `asked`).
      */
     fun switchesWhenConnected(
         spec: SourceSpec,
         replaces: SourceSpec?,
         connected: Boolean,
+        reads: Boolean = true,
     ): Boolean =
-        replaces != null && replaces != spec && replaces.person == spec.person && !connected &&
-            spec.kind.connectsFirst
+        when {
+            replaces == null || replaces == spec || connected -> false
+            spec.stream -> reads && !replaces.stream
+            else -> replaces.person == spec.person && spec.kind.connectsFirst
+        }
 
     /**
      * The Finish-setup walk (home's banner after the walk is over): the next skipped step that still matters, not shown
@@ -512,6 +518,9 @@ object SetupMachine {
         record: SetupRecord,
         facts: SetupFacts,
     ): SetupRecord = if (facts.following) record.done(SetupStep.Join) else record
+
+    /** A follow asked for beside the source in use was allowed and is the source now: its step is answered. */
+    fun allowedBeside(record: SetupRecord): SetupRecord = record.done(SetupStep.Join)
 
     /** The checklist step is done (missing items stay on the home reliability row). */
     fun completePermissions(record: SetupRecord): SetupRecord = record.done(SetupStep.Permissions)

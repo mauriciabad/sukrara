@@ -58,6 +58,7 @@ import app.mauri.sukrara.designsystem.source.titleRes
 import app.mauri.sukrara.feature.sharing.KeepFollowingDialog
 import app.mauri.sukrara.feature.sharing.LeaveLinkDialog
 import app.mauri.sukrara.feature.sharing.R
+import app.mauri.sukrara.feature.sharing.asked
 import app.mauri.sukrara.graph.drawable
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.share.follower.FollowState
@@ -527,7 +528,7 @@ internal fun SourceQuestions(
     if (change.whose != null && !change.another) {
         SamePersonDialog(
             title = stringResource(R.string.sh_setup_same_person_title),
-            text = stringResource(R.string.sh_setup_same_person_source),
+            text = stringResource(if (change.waits) R.string.sh_setup_same_person_follow else R.string.sh_setup_same_person_source),
             same = stringResource(R.string.sh_setup_same_person_yes),
             another = stringResource(R.string.sh_setup_same_person_no),
             onSame = { actions.chooseSource(change.spec) },
@@ -538,6 +539,7 @@ internal fun SourceQuestions(
         HistoryLossDialog(
             personName = stringResource(change.spec.person.labelRes()),
             loss = loss,
+            whenAllowed = change.waits,
             onExport = actions.exportHistory,
             onDelete = { actions.chooseSource(change.spec) },
             onCancel = actions.cancelSource,
@@ -569,6 +571,14 @@ internal fun ConnectingNotice(u: SetupUi) {
     if (u.connecting == null) return
     val stored = u.facts.spec ?: return
     NoticeCard(stringResource(R.string.sh_setup_connect_keeps, stringResource(stored.titleRes())))
+}
+
+/** *Follow someone* beside a source that reads here ([ConnectingNotice]'s for a request, #392): it goes on until they answer. */
+@Composable
+internal fun AskingNotice(u: SetupUi) {
+    val stored = u.facts.spec?.takeIf { !it.stream } ?: return
+    if (u.connecting?.stream != true && u.follow.asked == null) return
+    NoticeCard(stringResource(R.string.sh_join_keeps, stringResource(stored.titleRes())))
 }
 
 /**
@@ -653,7 +663,11 @@ internal fun sourceChangeText(
         }
 
         SourceKind.Sukrara -> {
-            if (following) R.string.sh_setup_source_change_sukrara_again else R.string.sh_setup_source_change_sukrara
+            when {
+                change.waits -> R.string.sh_setup_source_change_sukrara_waits
+                following -> R.string.sh_setup_source_change_sukrara_again
+                else -> R.string.sh_setup_source_change_sukrara
+            }
         }
     }
 }

@@ -89,6 +89,7 @@ import app.mauri.sukrara.core.model.AlertRequirement
 import app.mauri.sukrara.core.model.BlockedFeature
 import app.mauri.sukrara.core.model.DndStatus
 import app.mauri.sukrara.core.model.Durations
+import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.MaintenanceWindow
 import app.mauri.sukrara.core.model.OnlineHealth
@@ -1662,6 +1663,48 @@ private fun banner(
                 stringResource(R.string.banner_libre_app_stopped_text),
                 stringResource(R.string.banner_alerts_action),
                 open(HomeAction.OpenClinicUpload),
+                dismiss,
+                severity,
+            )
+        }
+
+        // a follow asked for beside the source in use: it goes on whatever the answer; the page has the way out
+        BannerKind.AskedFollow -> {
+            val tip = state.askedFollow ?: return null
+            val name = tip.name
+            Banner(
+                "${kind.name}:${tip.code}:${tip.answer.name}",
+                DsR.drawable.ds_ic_schedule.takeIf { tip.answer == Link.Answer.None } ?: DsR.drawable.ds_ic_info,
+                when (tip.answer) {
+                    Link.Answer.Declined -> {
+                        if (name.isEmpty()) {
+                            stringResource(R.string.banner_asked_declined_unnamed)
+                        } else {
+                            stringResource(R.string.banner_asked_declined, name)
+                        }
+                    }
+
+                    Link.Answer.InviteUsed -> {
+                        stringResource(R.string.banner_asked_used)
+                    }
+
+                    Link.Answer.Expired -> {
+                        stringResource(R.string.banner_asked_expired)
+                    }
+
+                    Link.Answer.None, Link.Answer.Allowed, Link.Answer.Cancelled -> {
+                        if (name.isEmpty()) {
+                            stringResource(R.string.banner_asked_waiting_unnamed)
+                        } else {
+                            stringResource(R.string.banner_asked_waiting, name)
+                        }
+                    }
+                },
+                stringResource(
+                    if (tip.answer == Link.Answer.None) R.string.banner_asked_waiting_text else R.string.banner_asked_ended_text,
+                ),
+                stringResource(R.string.banner_asked_action),
+                open(HomeAction.OpenSource),
                 dismiss,
                 severity,
             )

@@ -389,6 +389,15 @@
     <string name="home_pen_hint_carbs">Injected? Hold your pen to the phone.</string>
     <string name="banner_libre_app_stopped_title">The Libre app stopped uploading</string>
     <string name="banner_libre_app_stopped_text">LibreLinkUp got no glucose after Sukrara signed in to LibreView. In the Libre app, sign out and sign in again.</string>
+    <string name="banner_asked_waiting">Waiting for %1$s to allow you</string>
+    <string name="banner_asked_waiting_unnamed">Waiting for them to allow you</string>
+    <string name="banner_asked_waiting_text">Your source and its alerts go on until then.</string>
+    <string name="banner_asked_declined">%1$s didn’t allow you</string>
+    <string name="banner_asked_declined_unnamed">They didn’t allow you</string>
+    <string name="banner_asked_used">Another device used the invite first</string>
+    <string name="banner_asked_expired">The invite expired unanswered</string>
+    <string name="banner_asked_ended_text">Nothing changed: your source and its alerts go on.</string>
+    <string name="banner_asked_action">See request</string>
     <string name="reason_minimed_title">No readings from MiniMed Mobile</string>
     <string name="reason_minimed_allow">Allow</string>
     <string name="reason_minimed_open">Open MiniMed Mobile</string>

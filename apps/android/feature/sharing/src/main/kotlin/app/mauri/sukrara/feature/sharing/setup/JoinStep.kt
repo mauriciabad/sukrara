@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.designsystem.avatar.AvatarImage
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
@@ -48,6 +49,7 @@ import app.mauri.sukrara.feature.sharing.ConfirmWhenAllowed
 import app.mauri.sukrara.feature.sharing.MatchCodeLine
 import app.mauri.sukrara.feature.sharing.PairingCodeCard
 import app.mauri.sukrara.feature.sharing.R
+import app.mauri.sukrara.feature.sharing.asked
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.protocol.invite.Invite
 import app.mauri.sukrara.share.follower.FollowState
@@ -84,9 +86,9 @@ internal fun ColumnScope.JoinStep(
                 )
             }
             PairingCodeCard(pairing, name, onSame = { actions.confirmNearby(true) }, onDifferent = { actions.confirmNearby(false) })
-            if (pairing.confirmed) NoticeCard(stringResource(R.string.sh_join_waiting_note, name))
+            if (pairing.confirmed) WaitingNote(u, name)
             // never blocks: the Following page shows the same card until the codes are compared
-            StepButtons(stringResource(R.string.sh_setup_continue), onPrimary = actions.completeJoin)
+            StepButtons(stringResource(R.string.sh_setup_continue), onPrimary = actions.completeJoin, secondary = cancelRequest(u, actions))
             return
         }
         // the wearer's Allow arrives over the follow's open subscription: the card turns into "You follow Ana"
@@ -115,8 +117,8 @@ internal fun ColumnScope.JoinStep(
                 }
             }
         }
-        if (follow.status != FollowStatus.Active) NoticeCard(stringResource(R.string.sh_join_waiting_note, name))
-        StepButtons(stringResource(R.string.sh_setup_continue), onPrimary = actions.completeJoin)
+        if (follow.status != FollowStatus.Active) WaitingNote(u, name)
+        StepButtons(stringResource(R.string.sh_setup_continue), onPrimary = actions.completeJoin, secondary = cancelRequest(u, actions))
         return
     }
     if (follow is FollowState.Following) {
@@ -130,6 +132,7 @@ internal fun ColumnScope.JoinStep(
             }
         NoticeCard(stringResource(ended, name), tone = NoticeTone.Error)
     }
+    AskingNotice(u)
     var name by rememberSaveable { mutableStateOf("") }
     // kept while the confirmation shows: Cancel returns to a pasted link (an opened one leaves with the invite)
     var link by rememberSaveable(u.invite) { mutableStateOf(u.invite.orEmpty()) }
@@ -179,9 +182,42 @@ internal fun ColumnScope.JoinStep(
         stringResource(R.string.sh_join_action),
         onPrimary = { actions.lookUp(link, false) },
         greyed = greyedWhile(busy) ?: greyedUnless(link.isNotBlank(), stringResource(R.string.sh_needs_link)),
+        // a request beside the source in use that ended: what it said is closed with it
+        secondary =
+            listOfNotNull(
+                (stringResource(R.string.sh_setup_updates_not_now) to actions.cancelRequest).takeIf { u.follow.asked != null && !busy },
+            ),
     )
     FindNearby(u.nearby, name, greyed = greyedWhile(busy), actions = actions)
 }
+
+/** What happens until they allow this phone: beside a source that reads here, that it goes on ([AskingNotice]). */
+@Composable
+private fun WaitingNote(
+    u: SetupUi,
+    name: String,
+) {
+    val stored = u.facts.spec?.takeIf { u.follow.asked != null && !it.stream }
+    NoticeCard(
+        if (stored == null) {
+            stringResource(R.string.sh_join_waiting_note, name)
+        } else {
+            stringResource(R.string.sh_join_waiting_beside, name, stringResource(stored.titleRes()))
+        },
+    )
+}
+
+/** *Cancel request* while one waits beside the source in use (a link that is the source is left with *Stop following*). */
+@Composable
+private fun cancelRequest(
+    u: SetupUi,
+    actions: SetupActions,
+): List<Pair<String, () -> Unit>> =
+    if (u.follow.asked?.answer == Link.Answer.None) {
+        listOf(stringResource(R.string.sh_join_cancel_request) to actions.cancelRequest)
+    } else {
+        emptyList()
+    }
 
 /** The name the wearer will see (optional). */
 @Composable

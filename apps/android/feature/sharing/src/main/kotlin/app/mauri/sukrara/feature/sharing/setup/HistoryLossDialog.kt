@@ -43,6 +43,8 @@ internal fun HistoryLossDialog(
     onDelete: () -> Unit,
     onCancel: () -> Unit,
     zone: ZoneId = ZoneId.systemDefault(),
+    /** Another Sukrara while a source reads here: nothing goes before the other person allows this phone (#392). */
+    whenAllowed: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     AlertDialog(
@@ -50,7 +52,8 @@ internal fun HistoryLossDialog(
         title = { Text(stringResource(R.string.sh_setup_person_delete_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.sh_setup_person_delete_text, personName, lossWhat(loss), lossWhen(loss, zone)))
+                val text = if (whenAllowed) R.string.sh_setup_person_delete_allowed else R.string.sh_setup_person_delete_text
+                Text(stringResource(text, personName, lossWhat(loss), lossWhen(loss, zone)))
                 OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.sh_setup_person_delete_export))
                 }
@@ -63,7 +66,9 @@ internal fun HistoryLossDialog(
                     onDelete()
                 },
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.sh_setup_person_delete_confirm)) }
+            ) {
+                Text(stringResource(if (whenAllowed) R.string.sh_setup_person_delete_later else R.string.sh_setup_person_delete_confirm))
+            }
         },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.sh_setup_cancel)) } },
     )

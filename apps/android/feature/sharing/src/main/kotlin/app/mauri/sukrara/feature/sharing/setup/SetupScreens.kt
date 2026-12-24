@@ -257,6 +257,8 @@ data class SetupActions(
     val join: (name: String) -> Unit = {},
     /** *Cancel* on the invite shown (nothing was sent). */
     val cancelInvite: () -> Unit = {},
+    /** *Cancel request* on a follow asked for beside the source in use, or closing one that ended. */
+    val cancelRequest: () -> Unit = {},
     val clearJoinError: () -> Unit = {},
     /** *Find phones nearby* on / *Stop looking*. */
     val findNearby: (Boolean) -> Unit = {},
@@ -391,6 +393,7 @@ private fun SetupViewModel.actions(
             lookUp = ::lookUp,
             join = ::join,
             cancelInvite = ::cancelInvite,
+            cancelRequest = { cancelRequest() },
             clearJoinError = ::clearJoinError,
             findNearby = ::findNearby,
             joinNearby = ::joinNearby,

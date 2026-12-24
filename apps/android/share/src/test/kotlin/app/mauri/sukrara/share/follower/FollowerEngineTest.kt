@@ -265,6 +265,107 @@ class FollowerEngineTest {
             assertTrue(relay.published.isEmpty())
         }
 
+    /** Your own source goes on beside a request (#392): one reading and one treatment of it are here. */
+    private suspend fun ownHistory() {
+        readings.upsert(listOf(Reading(Instant.ofEpochSecond(NOW - 60), 111, null, SourceId.LibreLinkUp)))
+        treatments.replace(
+            TreatmentRecord(
+                Treatment(
+                    entryId,
+                    TreatmentKind.Carbs,
+                    30.0,
+                    Instant.ofEpochSecond(NOW - 60),
+                    modifiedAt = Instant.ofEpochSecond(NOW - 60),
+                    origin = TreatmentOrigin.Phone,
+                ),
+            ),
+        )
+    }
+
+    private suspend fun ownHistoryStays(at: String) {
+        assertEquals(at, listOf(111), readings.range(Instant.EPOCH, Instant.ofEpochSecond(NOW + 60)).map { it.mgdl })
+        assertTrue(at, treatments.get(entryId) != null)
+    }
+
+    /** Asks beside a source and connects for the answer; the request sent. */
+    private fun TestScope.askedBeside(e: FollowerEngine): SignedEvent {
+        val invite = lookedUp(e)
+        backgroundScope.launch { e.join(invite, null, AskedBeside("theirs", another = true)) }
+        runCurrent()
+        attach(e)
+        return relay.published.single { it.kind == Wire.KIND_WRAP }
+    }
+
+    private fun following(e: FollowerEngine) = e.state.value as FollowState.Following
+
+    @Test fun aRequestBesideASourceTouchesNothingOfItAndHearsOnlyTheAnswer() =
+        runTest {
+            ownHistory()
+            val e = engine()
+            val request = askedBeside(e)
+            ownHistoryStays("asked")
+            assertEquals(AskedBeside("theirs", another = true), following(e).beside)
+
+            val (wearer, published) = approve(request)
+            deliverAll(published)
+            runCurrent()
+            // allowed: nothing of theirs comes in before the app made the link the source
+            assertEquals(FollowStatus.Active, following(e).status)
+            assertEquals(setOf(FollowerEngine.INBOX), relay.subscriptions.keys)
+            val live =
+                PublishReadings(ctx)
+                    .onReadings(wearer, listOf(Reading(Instant.ofEpochSecond(NOW - 30), 123, 0.5, SourceId.Libre3)), NOW)
+                    .filter { it.kind == Wire.KIND_LIVE }
+            deliverAll(live)
+            runCurrent()
+            assertTrue(received.isEmpty())
+            ownHistoryStays("allowed")
+
+            // a restart in between finds it allowed and not taken yet
+            val again = engine()
+            again.load()
+            runCurrent()
+            assertEquals(FollowStatus.Active to AskedBeside("theirs", another = true), following(again).let { it.status to it.beside })
+
+            backgroundScope.launch { e.taken(tell = true) }
+            runCurrent()
+            assertNull(following(e).beside)
+            assertEquals(listOf(FollowerNotice.Took), notices)
+            deliverAll(published + live)
+            runCurrent()
+            assertEquals(listOf(123), received.flatten().map { it.mgdl })
+        }
+
+    @Test fun aRequestBesideASourceThatEndsOtherwiseLeavesTheHistory() =
+        runTest {
+            ownHistory()
+            val e = engine()
+            val request = askedBeside(e)
+            // a restart while it waits: still beside
+            val again = engine()
+            again.load()
+            runCurrent()
+            assertEquals(FollowStatus.Requested to AskedBeside("theirs", another = true), following(again).let { it.status to it.beside })
+
+            val handled = HandleInbox(ctx)(created.step.state, request, NOW)
+            val declined =
+                DenyRequest(ctx)(
+                    handled.step.state,
+                    handled.step.state.pending
+                        .single()
+                        .follower,
+                    NOW,
+                )!!
+            deliverAll(declined.publish)
+            runCurrent()
+            assertEquals(FollowStatus.Declined, following(e).status)
+            ownHistoryStays("declined")
+            backgroundScope.launch { assertTrue(e.unfollow(keepHistory = false)) }
+            runCurrent()
+            assertEquals(FollowState.NotFollowing, e.state.value)
+            ownHistoryStays("closed")
+        }
+
     @Test fun anInviteThatExpiredWhileThePersonDecidedIsRefused() =
         runTest {
             val e = engine()

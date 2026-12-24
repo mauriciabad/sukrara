@@ -416,6 +416,13 @@ class SetupMachineTest {
         assertFalse(m.switchesWhenConnected(llu, llu, connected = false))
         assertFalse(m.switchesWhenConnected(SourceSpec(Person.Theirs, SourceKind.LibreLinkUp), sensor, connected = false))
         assertFalse(m.switchesWhenConnected(SourceSpec(Person.Yours, SourceKind.PhoneApp), sensor, connected = false))
+        // another Sukrara, whosever: only their answer connects it, while there is a source that reads to go on (#392)
+        val theirs = SourceSpec.TheirSukrara
+        assertTrue(m.switchesWhenConnected(theirs, sensor, connected = false))
+        assertTrue(m.switchesWhenConnected(SourceSpec(Person.Yours, SourceKind.Sukrara), llu, connected = false))
+        assertFalse(m.switchesWhenConnected(theirs, llu, connected = false, reads = false))
+        assertFalse(m.switchesWhenConnected(theirs, llu, connected = true))
+        assertFalse(m.switchesWhenConnected(theirs, SourceSpec(Person.Yours, SourceKind.Sukrara), connected = false))
     }
 
     @Test
