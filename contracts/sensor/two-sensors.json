@@ -1,0 +1,42 @@
+{
+  "about": "THE sensor whose readings count when a source reads two at once (#374), one rule for both apps (Android :sensor TwoSensors, Mac SukraraShare TwoSensors); run by TwoSensorsContractTest and TwoSensorsTests. A source with two sensors is Juggluco, over the days in which the next one is already on: each has its own values, and a mix of both is no glucose of anybody. Whose values count is decided only here: another answer of the owner's (the new one from its first reading) changes `next` and these cases, nothing else.",
+  "rule": [
+    "One sensor counts at a time, from one moment to the next change: its readings are the only ones drawn, judged by the alerts, sent to followers or written anywhere. The other's stay in Juggluco.",
+    "It stays the same one while its newest reading is less than changeAfterS old, also past its planned end: a sensor ends when its readings stop (life.json).",
+    "After that the other one counts, if its own newest reading is at most stoppedAfterS (life.json) old. If none is, nothing changes: the stop is told as with one sensor (no data, Sensor ended).",
+    "changeAfterS is a minute less than stoppedAfterS, so a change comes before the first sensor would be said to have ended.",
+    "Two sensors that gave readings side by side can both be cut off, with the phone in another room. When they come back, the other one counts only once it has given readings alone for settleS: the first one's may come some seconds later. The same when they were cut off at the same moment. A run of readings is broken by a gap over runGapS. A sensor that began after the first one stopped counts at once.",
+    "The first time, with none remembered: the one that has run longest of those that give readings (a new sensor is less accurate in its first hours); if none does, the one that read last. A warm-up gives no reading, so a sensor warming up never counts.",
+    "A source that can't say now what each sensor gave (a request that failed) is no reason to change: the one that counts is taken as heard then.",
+    "The person can change to the other by hand. That one then stays by the same rule.",
+    "By itself, the other's readings count from handOverS after the first one's last: a trend never goes over a step that long (contracts/trend), so the difference between two sensors is never an arrow or a fast alert. By hand they count at once.",
+    "Ages are measured on a clock that never jumps: setting the device's clock changes nothing."
+  ],
+  "changeAfterS": 840,
+  "settleS": 180,
+  "runGapS": 660,
+  "handOverS": 751,
+  "caseFormat": "Times in seconds relative to now. 'counts' = the sensor that counted until now (null = none remembered). 'sensors' = each one's readings as [first, last, every]; 'start' = when it was started. 'expect' = the one that counts now (null = none).",
+  "cases": [
+    {"name": "one sensor", "counts": "A", "sensors": {"A": {"start": -86400, "readings": [[-1800, -30, 60]]}}, "expect": "A"},
+    {"name": "the next one is on: the first goes on", "counts": "A", "sensors": {"A": {"start": -1200000, "readings": [[-1800, -30, 60]]}, "B": {"start": -9000, "readings": [[-1810, -10, 60]]}}, "expect": "A"},
+    {"name": "after a change the new one stays, also with the old one back", "counts": "B", "sensors": {"A": {"start": -1200000, "readings": [[-300, -30, 60]]}, "B": {"start": -9000, "readings": [[-1810, -10, 60]]}}, "expect": "B"},
+    {"name": "the first is out of reach for 10 min: it stays", "counts": "A", "sensors": {"A": {"start": -1200000, "readings": [[-1800, -600, 60]]}, "B": {"start": -9000, "readings": [[-1810, -10, 60]]}}, "expect": "A"},
+    {"name": "a second before the change", "counts": "A", "sensors": {"A": {"start": -1200000, "readings": [[-1799, -839, 60]]}, "B": {"start": -9000, "readings": [[-1810, -10, 60]]}}, "expect": "A"},
+    {"name": "the first has given nothing for 14 min: the other counts", "counts": "A", "sensors": {"A": {"start": -1200000, "readings": [[-1800, -840, 60]]}, "B": {"start": -9000, "readings": [[-1810, -10, 60]]}}, "expect": "B"},
+    {"name": "past its planned end it goes on while it gives readings", "counts": "A", "sensors": {"A": {"start": -1300000, "readings": [[-1800, -30, 60]]}, "B": {"start": -90000, "readings": [[-1810, -10, 60]]}}, "expect": "A"},
+    {"name": "both stopped: nothing changes", "counts": "A", "sensors": {"A": {"start": -1200000, "readings": [[-4000, -1840, 60]]}, "B": {"start": -9000, "readings": [[-4010, -1010, 60]]}}, "expect": "A"},
+    {"name": "both cut off at once, 14 min ago, the other's last one half a minute later: nothing changes", "counts": "A", "sensors": {"A": {"start": -1200000, "readings": [[-1801, -841, 60]]}, "B": {"start": -9000, "readings": [[-1811, -811, 50]]}}, "expect": "A"},
+    {"name": "both back after 30 min, the other 20 s ago: wait for the first", "counts": "A", "sensors": {"A": {"start": -1200000, "readings": [[-5400, -1800, 60]]}, "B": {"start": -9000, "readings": [[-5410, -1810, 60], [-20, -20, 60]]}}, "expect": "A"},
+    {"name": "both back, only the other for 3 min: it counts", "counts": "A", "sensors": {"A": {"start": -1200000, "readings": [[-5400, -1800, 60]]}, "B": {"start": -9000, "readings": [[-5410, -1810, 60], [-190, -10, 60]]}}, "expect": "B"},
+    {"name": "both back, the first too", "counts": "A", "sensors": {"A": {"start": -1200000, "readings": [[-5400, -1800, 60], [-5, -5, 60]]}, "B": {"start": -9000, "readings": [[-5410, -1810, 60], [-190, -10, 60]]}}, "expect": "A"},
+    {"name": "a sensor replaced as usual: the new one's first reading counts at once", "counts": "A", "sensors": {"A": {"start": -1300000, "readings": [[-7200, -4000, 60]]}, "B": {"start": -3600, "readings": [[-5, -5, 60]]}}, "expect": "B"},
+    {"name": "nothing known of the first any more: the one that gives readings", "counts": "A", "sensors": {"B": {"start": -90000, "readings": [[-1810, -10, 60]]}}, "expect": "B"},
+    {"name": "a 5-minute sensor beside it, one reading missed", "counts": "A", "sensors": {"A": {"start": -900000, "readings": [[-3600, -900, 300]]}, "B": {"start": -9000, "readings": [[-3590, -890, 300], [-290, -290, 300]]}}, "expect": "B"},
+    {"name": "none remembered: the one that has run longest", "counts": null, "sensors": {"A": {"start": -1200000, "readings": [[-1800, -30, 60]]}, "B": {"start": -9000, "readings": [[-1810, -10, 60]]}}, "expect": "A"},
+    {"name": "none remembered, the old one stopped: the new one", "counts": null, "sensors": {"A": {"start": -1200000, "readings": [[-9000, -1800, 60]]}, "B": {"start": -9000, "readings": [[-1810, -10, 60]]}}, "expect": "B"},
+    {"name": "none remembered and none gives readings", "counts": null, "sensors": {"A": {"start": -1200000, "readings": [[-9000, -1800, 60]]}}, "expect": "A"},
+    {"name": "none remembered and none gives readings: the one that read last", "counts": null, "sensors": {"A": {"start": -2600000, "readings": [[-90000, -80000, 60]]}, "B": {"start": -1200000, "readings": [[-9000, -1800, 60]]}}, "expect": "B"},
+    {"name": "no sensor at all", "counts": null, "sensors": {}, "expect": null}
+  ]
+}

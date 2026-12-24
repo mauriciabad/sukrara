@@ -35,9 +35,11 @@ import app.mauri.sukrara.sensor.dexcom.G6Driver
 import app.mauri.sukrara.sensor.dexcom.G7Driver
 import app.mauri.sukrara.sensor.juggluco.JugglucoEntry
 import app.mauri.sukrara.sensor.juggluco.JugglucoHistory
+import app.mauri.sukrara.sensor.juggluco.JugglucoPair
 import app.mauri.sukrara.sensor.juggluco.JugglucoSink
 import app.mauri.sukrara.sensor.juggluco.JugglucoSource
 import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
+import app.mauri.sukrara.sensor.juggluco.JugglucoTurns
 import app.mauri.sukrara.sensor.libre3.Libre3Driver
 import app.mauri.sukrara.sensor.libre3.Libre3Security
 import app.mauri.sukrara.sensor.pairing.Pairing
@@ -97,6 +99,8 @@ class SourceManager internal constructor(
     private val readerApp: () -> String? = { null },
     /** Everything Juggluco holds, brought back once by itself while Juggluco is the source (null: never; tests). */
     val jugglucoHistory: JugglucoHistory? = null,
+    /** Keeps whose readings counted while Juggluco read two sensors, for the next start (#374). */
+    private val rememberTurns: suspend (JugglucoTurns) -> Unit = {},
     /** Wakes a sleeping phone for what brings a sensor gone quiet back: its reconnection, the [watchdog]. */
     private val wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
     /** The clock that runs on through the phone's sleep and never jumps (ms, `SystemClock.elapsedRealtime`). */
@@ -198,6 +202,14 @@ class SourceManager internal constructor(
      */
     val sensorGlucose: Flow<SensorGlucoseBatch> = _sensorGlucose.asSharedFlow()
 
+    private val _jugglucoPair = MutableStateFlow<JugglucoPair?>(null)
+
+    /** Which sensor's readings come from Juggluco, and the other one it reads now (#374); null = not read, or not said. */
+    val jugglucoPair: StateFlow<JugglucoPair?> = _jugglucoPair.asStateFlow()
+
+    /** [useOther] on the Juggluco being read. */
+    @Volatile private var useOtherNow: ((String) -> Unit)? = null
+
     /** Two apps on one sensor, per pairing ([twoAppsKey]): kept across restarts of the link, reset by a new pairing. */
     private var twoApps: Pair<String, TwoAppsWatch>? = null
 
@@ -276,6 +288,11 @@ class SourceManager internal constructor(
             twoApps?.second?.free()
             retry()
         }
+    }
+
+    /** *Use the other one* while Juggluco reads two sensors: [serial]'s readings count from now on, while it gives them. */
+    fun useOther(serial: String) {
+        useOtherNow?.invoke(serial)
     }
 
     /** The running sensor's events (null while no sensor is read directly): the person's answers go through it. */
@@ -757,7 +774,8 @@ class SourceManager internal constructor(
                 }
 
                 // what Juggluco names by sensor and life count, of the newest reading's sensor only (a history reaching
-                // into the sensor before must not replace the current one); the LibreView upload decides which family goes
+                // into the sensor before must not replace the current one); the LibreView upload decides which family goes.
+                // Only what counts comes here: never the other sensor's while two are on (#374)
                 override fun onSensorReadings(entries: List<JugglucoEntry>, live: Boolean) {
                     val serial = entries.maxByOrNull { it.reading.t }?.serial ?: return
                     val g =
@@ -784,15 +802,45 @@ class SourceManager internal constructor(
                         refreshSensor()
                     }
                 }
+
+                override fun onPair(pair: JugglucoPair?) {
+                    scope.launch { _jugglucoPair.value = pair }
+                }
+
+                override fun onTurns(turns: JugglucoTurns) {
+                    scope.launch {
+                        // not kept (a full disk): the next start decides again
+                        try {
+                            rememberTurns(turns)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            log("juggluco: whose readings count wasn't saved: ${e.javaClass.simpleName}")
+                        }
+                    }
+                }
             }
         // The blocking SSE read only ends when its call is cancelled: run it in its own job and cancel the call as soon
         // as this source is cancelled (a switch, a restart, stop), so the next source never waits for it.
         coroutineScope {
             val reader = launch(io) { source.run(sink) }
+            useOtherNow = { serial ->
+                launch(io) {
+                    // the change by hand can be made again: Juggluco didn't answer, or wants its API secret
+                    try {
+                        source.use(serial, sink)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        log("juggluco: the other sensor: ${e.javaClass.simpleName}")
+                    }
+                }
+            }
             val back = jugglucoHistory?.let { h -> launch(io) { h.run(source) { r -> scope.launch { deliver(r, live = false) } } } }
             try {
                 reader.join()
             } finally {
+                useOtherNow = null
                 source.cancelCall()
                 reader.cancel()
                 back?.cancel()
@@ -813,6 +861,7 @@ class SourceManager internal constructor(
         info = null
         pairedS = 0
         running = null
+        _jugglucoPair.value = null
         latestReading = null
         endedAt = null
         _status.value = SourceStatus.NotStarted

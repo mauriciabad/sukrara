@@ -190,6 +190,7 @@ import app.mauri.sukrara.sensor.SensorModule
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.SensorGlucose
 import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
+import app.mauri.sukrara.sensor.juggluco.JugglucoTurns
 import app.mauri.sukrara.sensor.pairing.PairingLoad
 import app.mauri.sukrara.sensor.pairing.ReceiverIdState
 import app.mauri.sukrara.sensor.source.ReaderApps
@@ -782,6 +783,9 @@ class AppGraph(
             jugglucoWearMin = { jugglucoWear.value },
             // a lost memory reads Juggluco's history once more (what is stored already isn't added twice)
             jugglucoHistory = data.typedStore("juggluco-history", FillMemory.serializer(), FillMemory(), whenCorrupt = FillMemory()),
+            // a lost memory: the sensor that has run longest counts, as the first time
+            jugglucoSensors =
+                data.typedStore("juggluco-sensors", JugglucoTurns.serializer(), JugglucoTurns(), whenCorrupt = JugglucoTurns()),
             wakes = wakes,
             diag = { data.diagLog.log("sensor", it) },
         )

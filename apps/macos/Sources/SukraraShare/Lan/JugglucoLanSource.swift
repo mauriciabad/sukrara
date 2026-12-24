@@ -51,6 +51,8 @@ public struct LanSnapshot: Sendable, Equatable {
     /// With `another`: when the Juggluco that is theirs last answered, with nothing recent (nil = it isn't there). So it still
     /// says that its sensor has ended.
     public var theirsAnswered: Date?
+    /// Whose readings these are, and the other sensor Juggluco reads now (#374); nil = not known.
+    public var pair: JugglucoPair?
     /// With `another`: the question opens by itself (not after a *Cancel*).
     public var asks = false
 
@@ -102,10 +104,13 @@ public protocol LanSourcing: HistoryKeeping {
     func bringBack() async
     /// *Stop* on a running read-back: it ends after its page and sticks.
     func stopBringingBack() async
+    /// *Use the other now* while Juggluco reads two sensors: `serial`'s readings count from now on, while it gives them.
+    func use(_ serial: String) async
 }
 
 extension LanSourcing {
     public func answer(_ answer: LanAnswer, host: String) async {}
+    public func use(_ serial: String) async {}
 }
 
 /// Plain-http GETs on the home network (`URLSessionLanHTTP`; tests use a fake that never touches the network).
@@ -126,6 +131,7 @@ public protocol LanHTTP: Sendable {
 /// Once connected, everything Juggluco holds comes back by itself once (#299, `HistoryFill.plan`; docs/52
 /// "Everything by itself"): every sensor it stored, newest page first, going on where it got to after the app ended,
 /// a failure or a *Stop*.
+/// Two sensors on at once (#374): one's readings count at a time (`TwoSensors`, `JugglucoSensors`), as on Android.
 public actor JugglucoLanSource: LanSourcing {
     private let http: any LanHTTP
     /// Opens a person's history.
@@ -139,6 +145,10 @@ public actor JugglucoLanSource: LanSourcing {
     private var people = LanPeople()
     /// The other Juggluco that waits for an answer, and its sensors.
     private var stranger: (host: String, sensors: Set<String>)?
+    /// Juggluco's sensors in this run, and whose readings count.
+    private var tracker = JugglucoSensors()
+    /// This Juggluco has no list of both sensors (`stream`): its history has to tell.
+    private var listless = false
     private let clock: any TimeSource
     private let interfaces: @Sendable () -> [LanInterface]
     private let sleep: @Sendable (Double) async throws -> Void
@@ -171,6 +181,9 @@ public actor JugglucoLanSource: LanSourcing {
     /// looked at for another one, and again every `lookAgain` while it stays so (a new phone, with the old one still on).
     static let recent: TimeInterval = 15 * 60
     static let lookAgain: TimeInterval = 5 * 60
+    /// Juggluco's list of both sensors: a day back at a connection, the last half hour while two are on (s).
+    static let streamFirst: Double = 86_400
+    static let streamAgain: Double = 30 * 60
     /// Probes running at once in a sweep.
     static let sweepWidth = 64
 
@@ -350,6 +363,7 @@ public actor JugglucoLanSource: LanSourcing {
             endBack()
         }
         people.sensors[who] = nil
+        people.turns?[who] = nil
         memories[who] = nil
         await histories[who]?.empty()
         await savePeople()
@@ -469,6 +483,7 @@ public actor JugglucoLanSource: LanSourcing {
         // whose it is for this run: another person starts another one (`answer`)
         let who = people.read
         let mine = history(who)
+        tracker = JugglucoSensors(people.turns?[who] ?? JugglucoTurns())
         // the ones that answered and aren't theirs, and theirs with nothing recent, while the rest of the network is looked at
         var strangers: [(base: URL, sensors: Set<String>, newest: Date?)] = []
         var idle: [(base: URL, newest: Date?)] = []
@@ -565,8 +580,11 @@ public actor JugglucoLanSource: LanSourcing {
                 }
                 guard !Task.isCancelled, gen == generation else { return }
                 var newest = entries.last?.t
+                let link = Link(base: base, headers: headers, who: who, gen: gen)
+                let counted = try await counting(entries, body, link)
+                guard !Task.isCancelled, gen == generation else { return }
                 if typed.isEmpty, looksOn(base, newest) {
-                    try await merge(entries, into: mine, gen: gen)
+                    try await merge(counted, into: mine, gen: gen)
                     idle.append((base, newest))
                     found = nil
                     continue
@@ -575,14 +593,14 @@ public actor JugglucoLanSource: LanSourcing {
                 idle = []
                 failed = []
                 stranger = nil
-                try await merge(entries, into: mine, gen: gen)
+                try await merge(counted, into: mine, gen: gen)
                 failures = 0
                 var s = current
                 s.state = .connected(host)
                 s.asks = false
                 s.monitoring = true
                 publish(s, gen: gen)
-                if !unsaid { await readSensor(base, headers: headers, who: who, gen: gen) }
+                if !unsaid { await readSensor(link) }
                 if gen == generation {
                     connectedTo = (base, headers, gen)
                     if !unsaid { startBack() }
@@ -590,7 +608,6 @@ public actor JugglucoLanSource: LanSourcing {
                 let (liveStatus, lines) = try await http.lines(JugglucoApi.liveURL(base), headers: headers)
                 try Self.check(liveStatus)
                 var parser = SseParser()
-                var sensorId: Int?
                 for try await line in lines {
                     attempt = 0
                     let read = parser.feed(line).flatMap { data in
@@ -603,16 +620,12 @@ public actor JugglucoLanSource: LanSourcing {
                             listsNothing = true
                             break
                         }
-                        try await merge([r], into: mine, gen: gen)
-                        // a new sensor in Juggluco: read its start again
-                        let id = JugglucoApi.liveSensorId(data)
-                        if let id, let seen = sensorId, id != seen {
-                            await readSensor(base, headers: headers, who: who, gen: gen)
-                        }
-                        sensorId = id ?? sensorId
-                    } else if typed.isEmpty, looksOn(base, newest) {
-                        // Juggluco sends a line every 20 s, also with nothing to say
-                        break
+                        try await onLive(r, data, link)
+                    } else {
+                        // Juggluco sends a line every 20 s, also with nothing to say: the other sensor's turn may have come
+                        if tracker.due(.init(clock)) != nil { try await both(nil, link) }
+                        await remember(link)
+                        if typed.isEmpty, looksOn(base, newest) { break }
                     }
                 }
                 guard !Task.isCancelled, gen == generation else { return }
@@ -759,7 +772,12 @@ public actor JugglucoLanSource: LanSourcing {
                 outcome = gen != generation || Task.isCancelled ? "interrupted" : "failed"
                 break
             }
-            pending += readings
+            // never the other sensor's from the days of two (#374)
+            let turns = people.turns?[who] ?? JugglucoTurns()
+            let others = Set(
+                JugglucoApi.named(body, now: now)
+                    .filter { !turns.counts($0.serial, at: $0.reading.t.timeIntervalSince1970) }.map(\.reading.t))
+            pending += others.isEmpty ? readings : readings.filter { !others.contains($0.t) }
             guard let oldest = readings.first?.t, sent.count >= JugglucoApi.historyPage, oldest < upper else { break }
             if pending.count >= Self.mergeEvery {
                 try? await store.merge(pending)
@@ -803,18 +821,181 @@ public actor JugglucoLanSource: LanSourcing {
         await refreshReadings(history(who), gen: gen)
     }
 
-    /// The running sensor's life from Juggluco (best effort: an older Juggluco or a failed request keeps the last
-    /// one known; the readings go on either way).
-    private func readSensor(_ base: URL, headers: [String: String], who: String, gen: Int) async {
-        guard let (status, body) = try? await http.get(JugglucoApi.sensorURL(base), headers: headers, timeout: 15),
-            status == 200, gen == generation
-        else { return }
+    // MARK: - two sensors at once (#374)
+
+    /// A connection: where, whose, and in which run.
+    private struct Link {
+        var base: URL
+        var headers: [String: String]
+        var who: String
+        var gen: Int
+    }
+
+    public func use(_ serial: String) async {
+        guard let to = connectedTo, to.gen == generation, tracker.pair(.init(clock))?.other == serial else { return }
+        let link = Link(base: to.base, headers: to.headers, who: people.read, gen: to.gen)
+        try? await change(to: serial, byHand: true, came: nil, link)
+        await remember(link)
+    }
+
+    private func counts(_ e: JugglucoEntry) -> Bool {
+        tracker.turns.counts(e.serial, at: e.reading.t.timeIntervalSince1970)
+    }
+
+    /// A connection's history (`readings`, from `body`): what the sensor whose turn it was gave. Juggluco answers with the one that
+    /// read last, so from its first reading on the one that counts may be missing: that comes from Juggluco's list of both.
+    private func counting(_ readings: [Reading], _ body: Data, _ link: Link) async throws -> [Reading] {
+        let named = JugglucoApi.named(body, now: clock.now)
+        // a server that doesn't name its sensors
+        guard !named.isEmpty else { return readings }
+        let list = await stream(link, seconds: Self.streamFirst)
+        guard link.gen == generation else { return [] }
+        let at = JugglucoSensors.Clock(clock)
+        tracker.forgetNumbers()
+        if let list, tracker.another(Set(list.map(\.serial))) { tracker.turns = JugglucoTurns() }
+        let fresh = tracker.counts == nil
+        if let list {
+            tracker.learn(list, at)
+        } else if fresh || listless {
+            // no list of both: Juggluco's history names the one that read last
+            tracker.learn(named, at)
+        } else {
+            // it didn't answer this time: no reason to change
+            tracker.heard(at)
+        }
+        if let next = tracker.due(at) { tracker.change(to: next, at) }
+        if fresh { tracker.sinceItsStart() }
+        let others = Set(named.filter { !counts($0) }.map(\.reading.t))
+        var out = readings.filter { !others.contains($0.t) }
+        if let from = others.min() {
+            let more = await stream(link, seconds: clock.now.timeIntervalSince(from) + 60)
+            guard link.gen == generation else { return [] }
+            // it had one a moment ago: connecting again brings what is missing
+            if more == nil, list != nil { throw JugglucoError.badAnswer }
+            out += (more ?? []).filter { $0.reading.t >= from && counts($0) }.map(\.reading)
+        }
+        await remember(link)
+        return out.sorted { $0.t < $1.t }
+    }
+
+    /// What was decided is remembered and shown.
+    private func remember(_ link: Link) async {
+        guard link.gen == generation else { return }
+        let pair = tracker.pair(.init(clock))
+        if pair != current.pair {
+            var s = current
+            s.pair = pair
+            publish(s)
+        }
+        if !tracker.turns.turns.isEmpty, people.turns?[link.who] != tracker.turns {
+            people.turns = (people.turns ?? [:]).merging([link.who: tracker.turns]) { $1 }
+            await savePeople()
+        }
+    }
+
+    /// A live value: it counts, or it is the other sensor's.
+    private func onLive(_ reading: Reading, _ data: Data, _ link: Link) async throws {
+        guard let id = JugglucoApi.liveSensorId(data) else {
+            try await merge([reading], into: history(link.who), gen: link.gen)
+            return
+        }
+        let life = JugglucoApi.liveLife(data)
+        let serial = await whose(reading, id: id, life: life, link)
+        guard link.gen == generation else { return }
+        let entry = JugglucoEntry(reading: reading, serial: serial, life: life)
+        let at = JugglucoSensors.Clock(clock)
+        if tracker.counts == nil {
+            tracker.learn([entry], live: true, at)
+            tracker.change(to: serial, at)
+        }
+        if serial == tracker.counts {
+            tracker.learn([entry], live: true, at)
+            // the reading first: a sensor without one would show as warming up
+            try await merge([reading], into: history(link.who), gen: link.gen)
+            if tracker.told != serial { await readSensor(link) }
+        } else {
+            try await both(entry, link)
+        }
+        await remember(link)
+    }
+
+    /// The sensor of a live value: by Juggluco's number for it, else Juggluco is asked which one read last, else its list.
+    private func whose(_ reading: Reading, id: Int, life: Int, _ link: Link) async -> String {
+        if let known = tracker.name(of: reading, id: id, life: life) { return known }
+        var name: String?
+        if let last = await lastSensor(link), last.life == nil || life < 0 || last.life == life { name = last.serial }
+        if name == nil {
+            name = await stream(link, seconds: Self.streamAgain)?
+                .first { $0.life == life && $0.reading.t == reading.t }?.serial
+        }
+        guard link.gen == generation, let name else { return "\(JugglucoTurns.unnamed)\(id)" }
+        tracker.name(id, name)
+        return name
+    }
+
+    /// Two sensors are on: Juggluco's list of both, which also has what the live stream left out of the one that counts (it
+    /// sends only the newest value of the two); then the other's turn may have come. `entry` = the other's value that came.
+    private func both(_ entry: JugglucoEntry?, _ link: Link) async throws {
+        let list = await stream(link, seconds: Self.streamAgain)
+        guard link.gen == generation else { return }
+        let fresh = tracker.learn(list ?? [], .init(clock))
+        // also when the list lacks it
+        if let entry { tracker.learn([entry], live: true, .init(clock)) }
+        let mine = fresh.filter { $0.serial == tracker.counts }.map(\.reading)
+        try await merge(mine, into: history(link.who), gen: link.gen)
+        guard link.gen == generation, let next = tracker.due(.init(clock)) else { return }
+        try await change(to: next, byHand: false, came: entry, link)
+    }
+
+    /// `serial`'s turn: its readings from there on, and its life. `came` = its value that is here already.
+    private func change(to serial: String, byHand: Bool, came: JugglucoEntry?, _ link: Link) async throws {
+        tracker.change(to: serial, byHand: byHand, .init(clock))
+        let from = tracker.turns.turns.last?.from ?? 0
+        let list = await stream(link, seconds: clock.now.timeIntervalSince1970 - from + 60)
+        guard link.gen == generation else { return }
+        let mine = ((list ?? []) + [came].compactMap { $0 }).filter { $0.serial == serial && counts($0) }
+        try await merge(mine.map(\.reading), into: history(link.who), gen: link.gen)
+        await readSensor(link)
+    }
+
+    /// Juggluco's list of every sensor's values of the last `seconds`; nil = it doesn't give one Sukrara can read.
+    private func stream(_ link: Link, seconds: Double) async -> [JugglucoEntry]? {
+        let now = clock.now
+        let url = JugglucoApi.streamURL(
+            link.base, from: now.timeIntervalSince1970 - seconds, now: now.timeIntervalSince1970)
+        // a Juggluco that hangs on it must not hold the live readings up
+        let timeout: TimeInterval = seconds > Self.streamFirst ? 30 : 10
+        guard let (status, body) = try? await http.get(url, headers: link.headers, timeout: timeout),
+            status == 200 || status == 404
+        else { return nil }
+        let list = status == 200 ? JugglucoApi.stream(body, now: now) : nil
+        listless = list == nil
+        return list
+    }
+
+    /// The sensor that read last: its name, its reading's minute and its life, as far as Juggluco says them.
+    private func lastSensor(_ link: Link) async -> (serial: String?, life: Int?, sensor: WearerSensor?)? {
+        guard
+            let (status, body) = try? await http.get(
+                JugglucoApi.sensorURL(link.base), headers: link.headers, timeout: 10),
+            status == 200, link.gen == generation
+        else { return nil }
         // a sensor started while this Mac was connected is the same person's
-        await learn(JugglucoApi.sensors(body), of: who)
-        guard let sensor = JugglucoApi.sensor(body), sensor != current.sensor else { return }
+        await learn(JugglucoApi.sensors(body), of: link.who)
+        let entry = JugglucoApi.named(body, now: clock.now).first
+        return (entry?.serial ?? JugglucoApi.sensors(body).first, entry?.life, JugglucoApi.sensor(body))
+    }
+
+    /// The life of the sensor whose readings count (best effort: an older Juggluco or a failed request keeps the last one
+    /// known; the readings go on either way, and it is asked again while another sensor read last).
+    private func readSensor(_ link: Link) async {
+        guard let last = await lastSensor(link), link.gen == generation else { return }
+        if let serial = last.serial, let counts = tracker.counts, serial != counts { return }
+        tracker.told = last.serial ?? tracker.counts
+        guard let sensor = last.sensor, sensor != current.sensor else { return }
         var s = current
         s.sensor = sensor
-        publish(s, gen: gen)
+        publish(s, gen: link.gen)
     }
 
     private func merge(_ readings: [Reading], into history: LanHistory, gen: Int) async throws {

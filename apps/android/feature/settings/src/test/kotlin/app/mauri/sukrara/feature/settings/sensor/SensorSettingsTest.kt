@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -34,6 +35,7 @@ import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +52,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -138,6 +141,28 @@ class SensorSettingsTest {
         compose.onNodeWithText("Change API secret").performClick()
         compose.onNodeWithText("Remove").performClick()
         assertEquals(listOf("s3cret", ""), saved)
+    }
+
+    /** #374: whose readings these are, what comes next, and the way to change it. Review image: build/outputs/roborazzi. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `two sensors in Juggluco say which one counts, and the other can be used now`() {
+        val used = mutableListOf<String>()
+        val two =
+            working.copy(
+                source = SourceChoice.Juggluco,
+                spec = SourceSpec(Person.Yours, SourceKind.PhoneApp),
+                worn = WornSensor(),
+                two = TwoSensorsNow("3MH00ABCDEF", "3MH00NEW002"),
+            )
+        show(two, SensorSettingsActions(useOther = { used += it }))
+        compose.onNodeWithText("Juggluco reads two sensors. Sukrara uses 3MH00ABCDEF until it stops, then 3MH00NEW002.").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/sensor-two-in-juggluco.png")
+        compose.onNodeWithText("Use the other now").performClick()
+        assertEquals("asked first", emptyList<String>(), used)
+        compose.onNodeWithText("Use 3MH00NEW002 now?").assertExists()
+        compose.onNodeWithText("Use it now").performClick()
+        assertEquals(listOf("3MH00NEW002"), used)
     }
 
     @Test

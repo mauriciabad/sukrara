@@ -300,6 +300,8 @@
                 ("history-running", .connected("192.168.1.23"), .running),
                 ("history-stopped", .connected("192.168.1.23"), .stopped),
                 ("history-retrying", .connected("192.168.1.23"), .retrying),
+                // the next sensor already on (#374)
+                ("two-sensors", .connected("192.168.1.23"), .fills),
             ]
             for (name, state, fill) in lanStates {
                 let m = SettingsModel(store: lanStore, follow: follow(.notFollowing), version: "0.12.0")
@@ -307,6 +309,7 @@
                 m.juggluco.state = { state }
                 var lan = LanSnapshot(state: state, readings: [], monitoring: fill != .none)
                 lan.fill = fill
+                if name == "two-sensors" { lan.pair = JugglucoPair(counts: "3MH00ABCDEF", other: "3MH00NEW002") }
                 if fill == .running { lan.bringingBackTo = Date().addingTimeInterval(-700 * 86_400) }
                 m.juggluco.snapshot = { lan }
                 m.pane = .source

@@ -20,6 +20,7 @@ import app.mauri.sukrara.sensor.ble.activeReaderApp
 import app.mauri.sukrara.sensor.juggluco.JugglucoHistory
 import app.mauri.sukrara.sensor.juggluco.JugglucoSecret
 import app.mauri.sukrara.sensor.juggluco.JugglucoSource
+import app.mauri.sukrara.sensor.juggluco.JugglucoTurns
 import app.mauri.sukrara.sensor.libre3.Libre3Crypto
 import app.mauri.sukrara.sensor.libreview.LibreViewAccount
 import app.mauri.sukrara.sensor.pairing.NfcPairing
@@ -59,6 +60,8 @@ class SensorModule(
     jugglucoWearMin: () -> Int = { 0 },
     /** The read-back of Juggluco's history's memory (typed state file `juggluco-history`, [JugglucoHistory]). */
     jugglucoHistory: StateStore<FillMemory>,
+    /** Whose readings counted when Juggluco read two sensors at once (typed state file `juggluco-sensors`, #374). */
+    jugglucoSensors: StateStore<JugglucoTurns>,
     /** THE wake-ups: a sensor gone quiet in the phone's sleep is reconnected. */
     wakes: Wakes,
     /** The diagnostic log: the link's events and states, never a value or the sensor's id. */
@@ -92,7 +95,17 @@ class SensorModule(
             security = Libre3Crypto.takeIf { it.isAvailable },
             connector = AndroidGatt(app),
             scanner = AndroidScanner(app),
-            juggluco = { JugglucoSource(http, secret = jugglucoSecret::read, wearMin = jugglucoWearMin, zone = { clock.zone }) },
+            juggluco = {
+                JugglucoSource(
+                    http,
+                    secret = jugglucoSecret::read,
+                    now = { clock.now().epochSecond },
+                    wearMin = jugglucoWearMin,
+                    remembered = { jugglucoSensors.data.first() },
+                    elapsed = { SystemClock.elapsedRealtime() / 1000 },
+                    zone = { clock.zone },
+                )
+            },
             clock = clock,
             dispatcher = dispatchers.default.limitedParallelism(1),
             io = dispatchers.io,
@@ -100,6 +113,7 @@ class SensorModule(
             probe = probe,
             readerApp = { activeReaderApp(app.packageManager) },
             jugglucoHistory = JugglucoHistory(jugglucoHistory, clock, log = log),
+            rememberTurns = { turns -> jugglucoSensors.update { turns } },
             wakes = wakes,
             elapsed = SystemClock::elapsedRealtime,
         )

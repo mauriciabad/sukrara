@@ -388,6 +388,12 @@
     <string name="st_sensor_juggluco_unreachable_text">Juggluco no responde, así que Sukrara no recibe lecturas. Abre Juggluco y activa su servidor web (Ajustes › Servidor web), o elige otra fuente en Ajustes › Fuente.</string>
     <string name="st_sensor_open_juggluco">Abrir Juggluco</string>
     <string name="st_sensor_status_juggluco_refused">Juggluco rechazó el secreto de API: no hay lecturas</string>
+    <!-- #374: %1$s = the sensor whose readings Sukrara takes, %2$s = the other one (serials) -->
+    <string name="st_sensor_two_text">Juggluco lee dos sensores. Sukrara usa %1$s hasta que pare, y luego %2$s.</string>
+    <string name="st_sensor_two_other">Usar el otro ya</string>
+    <string name="st_sensor_two_change_title">¿Usar %1$s ya?</string>
+    <string name="st_sensor_two_change_text">Dos sensores nunca leen igual del todo. Durante unos minutos tras el cambio la flecha puede ser errónea, y también Bajada rápida y Subida rápida.</string>
+    <string name="st_sensor_two_change_confirm">Usarlo ya</string>
     <string name="st_sensor_juggluco_refused_text">Juggluco rechaza a Sukrara, así que no hay lecturas: su servidor web tiene un secreto de API y el de aquí falta o es distinto. Escribe el secreto configurado en Juggluco (Ajustes › Servidor web).</string>
     <string name="st_sensor_juggluco_secret_change">Cambiar secreto de API</string>
     <string name="st_sensor_juggluco">Servidor web de Juggluco</string>

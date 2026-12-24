@@ -631,6 +631,12 @@ over nothing:
 - [ ] Unit tests: `NewSensorFlowTest` (steps after the tap, home button). Every stage: `SensorGallery` (JVM, light
       and dark, font 1× and 2×, some in Spanish; no debug command forces a stage). Emulator: home's button filled
       after `SYNTHETIC --ei endsInMin 0`, tonal with `--ei endsInMin 600`, gone otherwise.
+- [ ] Your sensor still works (#375; emulator with a sensor that gives readings, or `SensorGallery` *still-working*): *Pair new
+      sensor* → a family → *Your sensor still gives readings*, when it ends, *Wait* (leaves, readings go on) and *Pair
+      now* (goes on, not asked again on coming back from settings). After it ended or *Forget this sensor*: not asked.
+- [ ] Two sensors in Juggluco (#374; a real change with both on, Android and Mac): the line keeps to one sensor, no jump
+      of the arrow; Settings › Sensor (Mac: Source) names both, *Use the other now* changes within a minute and offers the
+      way back. When the first stops, the other's readings come 14 min later: no *No data*, no *Sensor ended*, no jump.
 - [ ] Drawings (#315): *Which sensor?* shows each family's own; Settings › Sensor's top the one Sukrara reads, with the
       time left, the name, the end and *Pair new sensor*. With a Nightscout site (or Juggluco, MiniMed) it is the plain
       one, *Your sensor*; *Choose sensor* › Dexcom G7 shows its drawing and name and *Lasts* says 10 days; *Another

@@ -24,6 +24,8 @@ public final class JugglucoModel {
     /// This run may read the network (false in dev, fixture and snapshot runs: the switch is dimmed).
     @ObservationIgnored var available: () -> Bool = { false }
     @ObservationIgnored var retry: () -> Void = {}
+    /// *Use the Other Now* while Juggluco reads two sensors (#374).
+    @ObservationIgnored var useOther: (String) -> Void = { _ in }
     /// The answer about the other Juggluco at that address (`LanState.another`).
     @ObservationIgnored var answer: (LanAnswer, String) -> Void = { _, _ in }
     /// *Answer…* opened the question.
@@ -127,6 +129,12 @@ public final class JugglucoModel {
         }
     }
 
+    /// Juggluco reads two sensors now (#374): the one whose readings these are, and the other.
+    var two: (counts: String, other: String)? {
+        guard case .connected = state(), let pair = snapshot().pair, let other = pair.other else { return nil }
+        return (pair.counts, other)
+    }
+
     /// The address *Is it the same person?* is about now: asked by itself once, then by *Answer…*.
     var asked: String? {
         guard case .another(let host) = state(), asking || (snapshot().asks && closed != host) else { return nil }
@@ -151,6 +159,15 @@ public final class JugglucoModel {
             ], cancelled: { answer(.cancel, host) })
     }
 
+    /// Two sensors never read quite the same, and a change by hand leaves no gap between them.
+    static func change(to other: String, _ use: @escaping (String) -> Void) -> Question {
+        Question(
+            title: L10n.t("Use \(other) now?"),
+            text: L10n.t(
+                "Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling fast and Rising fast."
+            ), answers: [.init(title: L10n.t("Use It Now")) { use(other) }])
+    }
+
     /// System Settings › Privacy & Security › Local Network.
     static func openLocalNetworkSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork") {
@@ -162,6 +179,8 @@ public final class JugglucoModel {
 /// The Source section's rows.
 struct JugglucoRows: View {
     @Bindable var model: JugglucoModel
+    /// *Use the Other Now* asks about this sensor.
+    @State private var changingTo: String?
 
     var body: some View {
         if !model.available() {
@@ -179,6 +198,22 @@ struct JugglucoRows: View {
                 .accessibilityElement(children: .combine)
                 if line.localNetwork {
                     Button(L10n.t("Open System Settings…"), action: JugglucoModel.openLocalNetworkSettings)
+                }
+                if let two = model.two {
+                    HStack {
+                        Label(
+                            L10n.t(
+                                "Juggluco reads two sensors. Sukrara uses \(two.counts) until it stops, then \(two.other)."
+                            ), systemImage: "2.circle"
+                        )
+                        .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button(L10n.t("Use the Other Now")) { changingTo = two.other }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .question(
+                        changingTo.map { JugglucoModel.change(to: $0, model.useOther) },
+                        isPresented: Binding(get: { changingTo != nil }, set: { if !$0 { changingTo = nil } }))
                 }
             }
             LabeledContent {

@@ -11893,6 +11893,86 @@
         }
       }
     },
+    "Juggluco reads two sensors. Sukrara uses %@ until it stops, then %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco reads two sensors. Sukrara uses %1$@ until it stops, then %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juggluco lee dos sensores. Sukrara usa %1$@ hasta que pare, y luego %2$@."
+          }
+        }
+      }
+    },
+    "Use the Other Now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the Other Now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el otro ya"
+          }
+        }
+      }
+    },
+    "Use %@ now?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use %@ now?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usar %@ ya?"
+          }
+        }
+      }
+    },
+    "Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling fast and Rising fast." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two sensors never read quite the same. For some minutes after the change the arrow can be wrong, and so can Falling fast and Rising fast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos sensores nunca leen igual del todo. Durante unos minutos tras el cambio la flecha puede ser errónea, y también Bajada rápida y Subida rápida."
+          }
+        }
+      }
+    },
+    "Use It Now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use It Now"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usarlo ya"
+          }
+        }
+      }
+    },
     "Reading Juggluco at %@" : {
       "localizations" : {
         "en" : {

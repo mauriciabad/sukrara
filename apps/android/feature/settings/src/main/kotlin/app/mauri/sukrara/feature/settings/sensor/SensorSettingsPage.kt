@@ -116,6 +116,8 @@ class SensorSettingsActions(
     val keepHere: () -> Unit = {},
     /** *Choose sensor*: which one it is, for a source that doesn't say. */
     val chooseSensor: () -> Unit = {},
+    /** *Use the other now*, of the two sensors Juggluco reads (its serial). */
+    val useOther: (String) -> Unit = {},
 )
 
 /** Settings › Sensor with its ViewModel; the "ends in" time moves every minute. */
@@ -165,6 +167,7 @@ fun SensorSettingsScreen(
             onMoveToLibreApp,
             onKeepHere,
             onChooseSensor,
+            viewModel::useOther,
         ),
         onBack,
     )
@@ -191,6 +194,7 @@ fun SensorSettingsContent(
         if (state == null) return@SettingsPage
         var confirming by rememberSaveable { mutableStateOf<SourceChoice?>(null) }
         var editingSecret by rememberSaveable { mutableStateOf(false) }
+        var changingTo by rememberSaveable { mutableStateOf<String?>(null) }
         var editingStart by rememberSaveable { mutableStateOf(false) }
         var editingWear by rememberSaveable { mutableStateOf(false) }
         val life = state.life
@@ -211,7 +215,9 @@ fun SensorSettingsContent(
         if (state.online) {
             OnlineNotice(state) { editingStart = true }
         } else {
-            StateNotice(state, actions, editSecret = { editingSecret = true }) { confirming = SourceChoice.Juggluco }
+            StateNotice(state, actions, editSecret = { editingSecret = true }, useOther = { changingTo = it }) {
+                confirming = SourceChoice.Juggluco
+            }
         }
         // Android blocks the sensor taps while *Open Sukrara when you scan a sensor* is on: the pens page's card
         if (state.source == SourceChoice.Libre3Direct && state.openOnScan?.let { it.on && it.blocked } == true) {
@@ -270,6 +276,15 @@ fun SensorSettingsContent(
                 live = { res.getString(R.string.st_sensor_lasts_live, days(res, it)) },
             ) { actions.setWear(it.toInt()) }
         }
+        changingTo?.let { other ->
+            ConfirmDialog(
+                title = stringResource(R.string.st_sensor_two_change_title, other),
+                text = stringResource(R.string.st_sensor_two_change_text),
+                confirm = stringResource(R.string.st_sensor_two_change_confirm),
+                onClose = { changingTo = null },
+                onConfirm = { actions.useOther(other) },
+            )
+        }
         if (editingSecret) {
             JugglucoSecretDialog(
                 isSet = state.jugglucoSecret == true,
@@ -319,7 +334,7 @@ private fun hasNotices(state: SensorSettingsState): Boolean {
         return life != null && (state.state == SensorState.Ended || ((life.start == null || pastEnd) && life.canSetStart))
     }
     if (state.stopped || state.moveBack?.let { it.midway || !it.viaLlu } == true) return true
-    if (state.link == SourceLink.JugglucoRefused || state.link == SourceLink.JugglucoUnreachable) return true
+    if (state.link == SourceLink.JugglucoRefused || state.link == SourceLink.JugglucoUnreachable || state.two != null) return true
     return when (state.state) {
         SensorState.None, SensorState.Ended -> false
         SensorState.CoreMissing -> state.source == SourceChoice.Libre3Direct
@@ -445,6 +460,7 @@ private fun StateNotice(
     state: SensorSettingsState,
     actions: SensorSettingsActions,
     editSecret: () -> Unit,
+    useOther: (String) -> Unit,
     useJuggluco: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -473,6 +489,14 @@ private fun StateNotice(
             stringResource(R.string.st_sensor_juggluco_unreachable_text),
             listOfNotNull(openJuggluco.takeIf { open != null }),
             warning = true,
+        )
+        return
+    }
+    state.two?.let { two ->
+        StateStrip(
+            DsR.drawable.ds_ic_dia_sensor,
+            stringResource(R.string.st_sensor_two_text, two.counts, two.other),
+            listOf(stringResource(R.string.st_sensor_two_other) to { useOther(two.other) }),
         )
         return
     }

@@ -124,6 +124,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         juggluco.state = { [weak model] in model?.lanSnapshot.state ?? .off }
         juggluco.snapshot = { [weak model] in model?.lanSnapshot ?? .off }
         juggluco.retry = { [weak model] in model?.retryLan() }
+        juggluco.useOther = { [weak model] in model?.useOtherLanSensor($0) }
         juggluco.answer = { [weak model] in model?.answerLan($0, host: $1) }
         juggluco.bringBack = { [weak model] in model?.bringBackLan() }
         juggluco.stopBringingBack = { [weak model] in model?.stopLanBringBack() }

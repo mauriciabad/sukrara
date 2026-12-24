@@ -21,6 +21,7 @@ import app.mauri.sukrara.feature.settings.sensor.SensorSettingsState
 import app.mauri.sukrara.feature.settings.sensor.SensorSummary
 import app.mauri.sukrara.feature.settings.sensor.SourceChoice
 import app.mauri.sukrara.feature.settings.sensor.SourceLink
+import app.mauri.sukrara.feature.settings.sensor.TwoSensorsNow
 import app.mauri.sukrara.feature.settings.sensor.WornSensor
 import app.mauri.sukrara.feature.settings.sensor.knowing
 import app.mauri.sukrara.sensor.SensorInfo
@@ -28,6 +29,7 @@ import app.mauri.sukrara.sensor.SensorModule
 import app.mauri.sukrara.sensor.SensorProfile
 import app.mauri.sukrara.sensor.ble.LinkStatus
 import app.mauri.sukrara.sensor.ble.NoValueReason
+import app.mauri.sukrara.sensor.juggluco.JugglucoPair
 import app.mauri.sukrara.sensor.juggluco.JugglucoStatus
 import app.mauri.sukrara.sensor.pairing.PairingLoad
 import app.mauri.sukrara.sensor.source.SensorStatus
@@ -84,6 +86,11 @@ interface SensorSettingsSensors {
 
     /** Saves Juggluco's API secret; blank removes it. */
     suspend fun saveJugglucoSecret(secret: String)
+
+    /** Whose readings come from Juggluco, and the other sensor it reads now (#374). */
+    val jugglucoPair: Flow<JugglucoPair?>
+
+    fun useOther(serial: String)
 }
 
 /** [SensorSettingsSensors] on the real [SensorModule]. */
@@ -117,6 +124,10 @@ class SensorModulePort(private val m: SensorModule) : SensorSettingsSensors {
     override suspend fun refreshJugglucoSecret() = m.jugglucoSecret.refresh()
 
     override suspend fun saveJugglucoSecret(secret: String) = m.jugglucoSecret.save(secret)
+
+    override val jugglucoPair: Flow<JugglucoPair?> = m.source.jugglucoPair
+
+    override fun useOther(serial: String) = m.source.useOther(serial)
 }
 
 /**
@@ -203,6 +214,9 @@ class SensorSettingsBridge(
         }.combine(combine(picked, lluLibre3, ::Pair)) { s, (id, libre3) ->
             if (s.spec?.readsSensor == false) s.copy(worn = wornElsewhere(s.spec, id, libre3)) else s
         }.combine(moveExtras) { s, (conflict, move, libre3) -> s.copy(conflict = conflict, moveBack = move, libre3 = libre3) }
+            .combine(sensors.jugglucoPair) { s, pair ->
+                s.copy(two = pair?.other?.takeIf { s.source == SourceChoice.Juggluco }?.let { TwoSensorsNow(pair.counts, it) })
+            }
 
     /**
      * A sensor read here whose end is known, as the hub says it: the hub moves it past its end and to its end by itself
@@ -313,6 +327,8 @@ class SensorSettingsBridge(
     override fun setStart(start: Instant?) {
         scope.launch { saveStart(start) }
     }
+
+    override fun useOther(serial: String) = sensors.useOther(serial)
 
     override fun recheck() {
         recheck.update { it + 1 }

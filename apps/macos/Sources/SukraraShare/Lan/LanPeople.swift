@@ -17,6 +17,8 @@ public struct LanPeople: Codable, Equatable, Sendable {
     public var sensors: [String: Set<String>] = [:]
     /// The sensors of a phone the person didn't want to answer about: it isn't asked by itself again.
     public var declined: Set<String> = []
+    /// Whose readings counted while Juggluco read two sensors at once (#374), by the person's key (nil = saved before that).
+    public var turns: [String: JugglucoTurns]?
 
     public init() {}
 

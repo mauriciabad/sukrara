@@ -273,8 +273,10 @@ import Testing
                     let n = asked.withLock {
                         $0 += 1; return $0
                     }
-                    let status = n == 1 ? "01-10-26 08:00 (9d)" : "09-10-26 08:05 (0d 1h)"
-                    return (200, Data(#"[{"sgv":120,"sensor_status":"\#(status)"}]"#.utf8))
+                    // at the connection and for its first live value the old one, then the new one
+                    let status = n <= 2 ? "01-10-26 08:00 (9d)" : "09-10-26 08:05 (0d 1h)"
+                    let id = n <= 2 ? "3MH00OLD001" : "3MH00NEW002"
+                    return (200, Data(#"[{"_id":"\#(id)#1","sgv":120,"sensor_status":"\#(status)"}]"#.utf8))
                 }
                 return (404, Data())
             },
@@ -283,7 +285,8 @@ import Testing
                 return (
                     200,
                     [
-                        "event: glucose", "data: {\"timestamp\": \(t - 60), \"glucoseMgDl\": 121, \"sensorId\": 1}", "",
+                        "event: glucose", "data: {\"timestamp\": \(t - 1200), \"glucoseMgDl\": 121, \"sensorId\": 1}",
+                        "",
                         "event: glucose", "data: {\"timestamp\": \(t), \"glucoseMgDl\": 122, \"sensorId\": 2}",
                     ]
                 )
@@ -294,7 +297,7 @@ import Testing
         let second = JugglucoApi.sensor(Data(#"[{"sensor_status":"09-10-26 08:05"}]"#.utf8))
         #expect(first != nil && second != nil && first != second)
         #expect(await wait(source) { $0.sensor == second } != nil)
-        #expect(asked.withLock { $0 } == 2)
+        #expect(asked.withLock { $0 } == 4)
         await source.set(nil)
         #expect(await wait(source) { $0.state == .off && $0.sensor == nil } != nil)
     }

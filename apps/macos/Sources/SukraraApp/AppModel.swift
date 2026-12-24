@@ -2013,6 +2013,12 @@ public final class AppModel {
         return await lan.write(treatment)
     }
 
+    /// *Use the Other Now* while Juggluco reads two sensors: `serial`'s readings count from now on.
+    func useOtherLanSensor(_ serial: String) {
+        guard lanSent != nil else { return }
+        toLan { await $0.use(serial) }
+    }
+
     /// *Is it the same person?* answered about the other Juggluco at `host`.
     func answerLan(_ answer: LanAnswer, host: String) {
         toLan { await $0.answer(answer, host: host) }

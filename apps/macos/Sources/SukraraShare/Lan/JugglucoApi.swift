@@ -16,6 +16,8 @@ import SukraraCore
 ///   `rateMgDlPerMinute`, `sensorId`).
 /// - `GET /sgv.json?count=1&sensor=Y` → the newest entry with `sensor_status` "dd-mm-yy HH:MM (…)": the running
 ///   sensor's start in the phone's local time (Android's Juggluco source reads the same).
+/// - `GET /x/stream?header&mg/dL&starttime=…&endtime=…` → every value of every sensor, with its name: the only answer with
+///   two sensors' values side by side (#374). The live stream has a number for the sensor, the history one sensor at a time.
 /// - The API secret travels as `api-secret: sha1hex(secret)`.
 public enum JugglucoApi {
     /// Juggluco's web server port.
@@ -133,14 +135,16 @@ public enum JugglucoApi {
             throw JugglucoError.badAnswer
         }
         if list.contains(where: { ($0["device"] as? String) == "Sukrara" }) { throw JugglucoError.notJuggluco }
-        return list.compactMap { e -> Reading? in
-            guard let ms = (e["date"] as? NSNumber)?.doubleValue, let sgv = (e["sgv"] as? NSNumber)?.doubleValue
-            else { return nil }
-            let direction = (e["direction"] as? String) ?? ""
-            let rate = direction.isEmpty ? nil : (e["delta"] as? NSNumber).map { $0.doubleValue / 5 }
-            return reading(t: ms / 1000, mgdl: sgv, rate: rate, now: now)
-        }
-        .sorted { $0.t < $1.t }
+        return list.compactMap { reading(entry: $0, now: now) }.sorted { $0.t < $1.t }
+    }
+
+    /// One Nightscout entry.
+    static func reading(entry e: [String: Any], now: Date) -> Reading? {
+        guard let ms = (e["date"] as? NSNumber)?.doubleValue, let sgv = (e["sgv"] as? NSNumber)?.doubleValue
+        else { return nil }
+        let direction = (e["direction"] as? String) ?? ""
+        let rate = direction.isEmpty ? nil : (e["delta"] as? NSNumber).map { $0.doubleValue / 5 }
+        return reading(t: ms / 1000, mgdl: sgv, rate: rate, now: now)
     }
 
     /// The short names of the sensors in a list of entries: `_id` is "3MH00ABCDE#1234" (watchserver.cpp writes the sensor's
