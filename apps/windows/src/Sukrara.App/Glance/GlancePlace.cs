@@ -109,6 +109,16 @@ static class GlancePlace
             size.Width, size.Height);
     }
 
+    /// <summary>Where the words of its size go while the mouse rests on it: in the middle above it, below it where the screen
+    /// ends, never over it.</summary>
+    public static Point Words(Rect glucose, Size words, ScreenInfo screen, double gap)
+    {
+        var above = glucose.MinY - gap - words.Height;
+        return new Point(
+            Math.Max(screen.Work.MinX, Math.Min(glucose.MidX - words.Width / 2, screen.Work.MaxX - words.Width)),
+            above >= screen.Whole.MinY ? above : glucose.MaxY + gap);
+    }
+
     /// <summary>Whether letting go of it at <paramref name="p"/> puts it back on the taskbar.</summary>
     public static bool Drops(Point p, TaskbarInfo? bar) => bar is { Hidden: false } b && b.Bar.Contains(p);
 

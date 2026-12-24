@@ -26,6 +26,10 @@ sealed class AppServices(LaunchPlan plan, Func<UpdaterEngine>? updater = null) :
             case Service.LoginItem:
                 LoginItem = new LoginItem(new RunKey(Environment.ProcessPath!));
                 break;
+            case Service.Links:
+                // without it an invite is pasted by hand
+                AppDelegate.Attempt("links don't open Sukrara", SukraraLinks.Installed.Register);
+                break;
             case Service.Updater when updater != null:
                 Updates = new Updates(updater());
                 Updates.Start();

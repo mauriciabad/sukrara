@@ -2614,6 +2614,9 @@ English, light and dark.
 - [ ] The overview: wheel, Ctrl+wheel, drag, double-click, *Now*; touch and touchpad; with *Animation effects* off.
 - [ ] Drag the glucose off the taskbar, to a second screen, back; unplug that screen; a film in full screen; a taskbar that hides.
 - [ ] Explorer ended in Task Manager and started again; another scale: the number is back and goes on changing.
+- [ ] The mouse on the glucose: words above it, on the taskbar, floating at the top of the screen, light and dark.
+- [ ] Installed app: right-click its taskbar button → four entries, each opens its place, with Sukrara running and not. A `sukrara:join#…`
+      link from a browser → the follow step, in front of the browser.
 - [ ] Setup left halfway and opened again; a wrong alert level → *Confirm levels* doesn't go on.
 - [ ] Narrator over the panel, Add treatment and a settings page; a contrast theme; 100, 150 and 200 %.
 

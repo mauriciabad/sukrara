@@ -113,12 +113,22 @@ static unsafe partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetForegroundWindow(nint hWnd);
 
+    /// <summary>Lets the process <paramref name="id"/> bring a window to the front in this one's place.</summary>
+    [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool AllowSetForegroundWindow(uint id);
+
     [LibraryImport("user32", SetLastError = true)]
     public static partial nint CreateIconIndirect(in ICONINFO info);
 
     [LibraryImport("user32")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool DestroyIcon(nint icon);
+
+    /// <summary>As which app Windows groups this process: its windows, its notifications, its list on the taskbar
+    /// button.</summary>
+    [LibraryImport("shell32", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int SetCurrentProcessExplicitAppUserModelID(string id);
 
     [LibraryImport("shell32")]
     [return: MarshalAs(UnmanagedType.Bool)]

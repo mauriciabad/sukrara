@@ -16,6 +16,8 @@ sealed unsafe partial class GlanceWindow : NativeWindow
         WM_CAPTURECHANGED = 0x215, WM_MOUSELEAVE = 0x2A3, WM_MOUSEACTIVATE = 0x21, WM_SETCURSOR = 0x20;
     const uint WS_POPUP = 0x80000000, WS_EX_LAYERED = 0x80000, WS_EX_TOOLWINDOW = 0x80, WS_EX_TOPMOST = 8,
         WS_EX_NOACTIVATE = 0x08000000;
+    /// <summary>Between the glucose and its words, points.</summary>
+    const double WordsGap = 6;
     /// <summary>How far the mouse moves before a click is a drag, points.</summary>
     const double DragFrom = 6;
 
@@ -88,17 +90,24 @@ sealed unsafe partial class GlanceWindow : NativeWindow
     /// <summary>Where it is now, screen pixels.</summary>
     public Rect At { get; private set; }
 
+    readonly HoverText? words;
+
     public GlanceWindow() : base(
         "app.mauri.sukrara.glance", WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, WS_POPUP)
     {
+        words = new HoverText(Handle, size => Taskbar.Screens().FirstOrDefault(s => s.Whole.Contains(At.Center)) is
+        { Whole.Width: > 0 } screen
+            ? GlancePlace.Words(At, size, screen, WordsGap * Native.GetDpiForWindow(Handle) / 96.0) : null);
         SetTimer(Handle, 1, 500, 0);
         RegisterShellHookWindow(Handle);
     }
 
     /// <summary>Shows <paramref name="picture"/> (premultiplied, at the screen's pixels) with its left top corner at
-    /// <paramref name="at"/>; <paramref name="spoken"/> is what Narrator says of it. False = Windows didn't take it, and the
-    /// picture before is still there.</summary>
-    public bool Show(SKBitmap picture, Point at, string spoken)
+    /// <paramref name="at"/>. False = Windows didn't take it, and the picture before is still there.</summary>
+    /// <param name="spoken">What Narrator says of it.</param>
+    /// <param name="hover">What it says when the mouse rests on it.</param>
+    /// <param name="onDark">Whether it stands on a dark taskbar.</param>
+    public bool Show(SKBitmap picture, Point at, string spoken, string hover, bool onDark)
     {
         using var bitmap = new NativeBitmap(picture, SKAlphaType.Premul);
         var dc = CreateCompatibleDC(0);
@@ -112,6 +121,7 @@ sealed unsafe partial class GlanceWindow : NativeWindow
         if (!taken) return false;
         At = new Rect(place.X, place.Y, picture.Width, picture.Height);
         SetWindowTextW(Handle, spoken);
+        words?.Set(hover, onDark);
         // without taking the focus
         if (!Visible) ShowWindow(Handle, 4);
         Visible = true;
@@ -133,6 +143,8 @@ sealed unsafe partial class GlanceWindow : NativeWindow
 
     protected override nint? Received(uint message, nint w, nint l)
     {
+        // the first messages come before there are any words
+        if (words?.Received(message, l) is { } done) return done;
         if (message == shell && shell != 0)
         {
             // 1 = a window was made, 2 = one went, 6 = its title changed
@@ -214,6 +226,7 @@ sealed unsafe partial class GlanceWindow : NativeWindow
         {
             DeregisterShellHookWindow(Handle);
             KillTimer(Handle, 1);
+            words?.Dispose();
         }
         base.Dispose();
     }

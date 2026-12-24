@@ -27,6 +27,18 @@ public class AppLinkTests
         Assert.Equal(new AppLink.Panel(), AppLink.Of("sukrara://open/"));
     }
 
+    /// <summary>What the taskbar button's list offers opens what it says.</summary>
+    [Fact]
+    public void TheTaskbarsListOpensPages()
+    {
+        Assert.Equal(new AppLink.Page(PageId.Treatments), AppLink.Of("sukrara://treatments"));
+        Assert.Equal(new AppLink.Page(PageId.Settings), AppLink.Of("sukrara://settings/"));
+        Assert.Equal(
+            [new AppLink.NewTreatment(), new AppLink.Page(PageId.Treatments), new AppLink.Page(PageId.Report),
+                new AppLink.Page(PageId.Settings)],
+            TaskbarList.Entries.Select(e => AppLink.Of(e.Link)));
+    }
+
     [Fact]
     public void EverythingElseOfOursIsAnInvite()
     {

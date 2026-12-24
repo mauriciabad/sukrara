@@ -147,15 +147,17 @@ public sealed class UpdaterPlaceTests : IDisposable
     {
         var login = new FakeLogin(LoginItem.Status.On);
         link.Set("back");
-        var notices = 0;
-        InstallHooks.Removed(login, link, () => notices++);
-        Assert.Equal((LoginItem.Status.Off, null, 1), (login.Status, link.Command, notices));
+        var (links, notices) = (0, 0);
+        InstallHooks.Removed(login, link, () => links++, () => notices++);
+        Assert.Equal((LoginItem.Status.Off, null, 1, 1), (login.Status, link.Command, links, notices));
         // switched off in Windows' own list it is still there
         login = new FakeLogin(LoginItem.Status.NeedsApproval);
-        InstallHooks.Removed(login, link, () => { });
+        InstallHooks.Removed(login, link, () => { }, () => { });
         Assert.Equal(LoginItem.Status.Off, login.Status);
         // and what fails keeps nothing else from going
-        InstallHooks.Removed(new FakeLogin(LoginItem.Status.On, fails: true), link, () => notices++);
+        InstallHooks.Removed(
+            new FakeLogin(LoginItem.Status.On, fails: true), link, () => throw new UnauthorizedAccessException(),
+            () => notices++);
         Assert.Equal(2, notices);
     }
 

@@ -701,6 +701,8 @@ version can't read glucose yet*, in the icon's tooltip and the panel, and never 
 - **The panel** opens at what was clicked, whole on that screen ([below](#sukraras-window-panel-and-settings-windows)).
 - **It never freezes on an old number**: Windows is asked each time whether the icon is there and it is put back when it isn't
   (Explorer started again, another scale), and a picture Windows didn't take is sent again after 3 s.
+- **The mouse resting on the glucose** shows the icon's kind of words above it, never over the number: its range and when it was read,
+  or why there is none.
 - A click never takes the keyboard from the app in front; Narrator reads the glucose's sentence. One Sukrara runs at a time: starting
   it again opens the window ([when it doesn't answer](#sukraras-window-panel-and-settings-windows)).
 
@@ -740,6 +742,9 @@ with made-up data; a release build says that this version can't read glucose yet
   *Settings › Source*; until then it doesn't open by itself.
 - **A Sukrara that doesn't answer**: started again (Start, or *Open Sukrara* on a notice), the new one waits 5 s for the running one, then
   offers to end it and open anew; one that is quitting is waited for. Never two at once, never ended without a yes.
+- **A right click on Sukrara's taskbar button**, or on Sukrara in the Start menu: *Add treatment*, *Treatments*, *Glucose report*,
+  *Settings*. **`sukrara:` links** open Sukrara too, started or not (`SukraraLinks`, installed app only): an invite goes to the follow step,
+  which asks before it follows anyone. Uninstalling takes that away.
 - **An installer that closes programs**: Sukrara saves, ends, and Windows opens it again when the installer is done.
 - **Back by itself after a crash**: as on the Mac ([next section](#when-sukrara-for-mac-stops)), by `Sukrara.Restart.exe`, which ends with
   *Quit*. Ended in Task Manager it stays closed. Signing out or shutting down is a quit. Settings damaged on the disk come back from

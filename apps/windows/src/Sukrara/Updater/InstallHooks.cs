@@ -17,15 +17,16 @@ static class InstallHooks
     public static int Run(IReadOnlyList<string> args)
     {
         if (args[0] == "--veloapp-uninstall")
-            Removed(new RunKey(Environment.ProcessPath!), new RegistryBackLink(), NoNotices);
+            Removed(new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister, NoNotices);
         return 0;
     }
 
     /// <summary>A person who removes Sukrara hears nothing of it again. Each step on its own: none keeps the others from
     /// happening.</summary>
+    /// <param name="links">No longer opens <c>sukrara:</c> links with this copy.</param>
     /// <param name="notices">Takes away what Sukrara left with Windows' notifications: its last word (<c>LastWord</c>), an
     /// update's notice, and what is in the list.</param>
-    internal static void Removed(LoginService login, BackLink link, Action notices)
+    internal static void Removed(LoginService login, BackLink link, Action links, Action notices)
     {
         // another copy's start with Windows is another copy's
         Attempt("Sukrara still starts with Windows", () =>
@@ -33,6 +34,7 @@ static class InstallHooks
             if (login.Status != LoginItem.Status.Off) login.Unregister();
         });
         Attempt("the button to go back stays", link.Remove);
+        Attempt("sukrara: links still ask for Sukrara", links);
         Attempt("a notice of Sukrara's stays", notices);
     }
 

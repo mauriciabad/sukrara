@@ -16,12 +16,15 @@ public static class SukraraIDs
     /// <summary>The folder's name under the person's local app data.</summary>
     public const string Folder = "Sukrara";
 
-    /// <summary>The app links a widget or a notification opens.</summary>
+    /// <summary>The app links a widget, a notification or the taskbar button's list opens.</summary>
     public static class Link
     {
         /// <summary>Quick Add treatment (it focuses carbs while low).</summary>
         public const string NewTreatment = UrlScheme + "://treatment/new";
         /// <summary>The panel at the tray.</summary>
         public const string Panel = UrlScheme + "://open";
+        /// <summary>Pages of the window.</summary>
+        public const string Treatments = UrlScheme + "://treatments", Report = UrlScheme + "://report",
+            Settings = UrlScheme + "://settings";
     }
 }

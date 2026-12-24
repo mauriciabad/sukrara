@@ -129,6 +129,9 @@ sealed class WindowCoordinator
             case AppLink.Panel:
                 windows.OpenPanel();
                 return true;
+            case AppLink.Page { Id: var page }:
+                windows.Go(page);
+                return true;
             case AppLink.Invite:
                 windows.Go(PageId.Settings, SettingsPane.Source.RawValue);
                 return SettingsPane.Source.Exists;
@@ -147,6 +150,8 @@ abstract record AppLink
     public sealed record NewTreatment : AppLink;
     /// <summary><c>sukrara://open</c>: the widget with no data asks for the app.</summary>
     public sealed record Panel : AppLink;
+    /// <summary><c>sukrara://treatments</c>…: a page of the window, from the taskbar button's list.</summary>
+    public sealed record Page(PageId Id) : AppLink;
     /// <summary>An invite link (<c>https://sukrara.mauri.app/join#…</c>, <c>sukrara:join#…</c> or any other
     /// <c>sukrara:</c> link), checked by the follow step before it reaches the relays.</summary>
     public sealed record Invite(string Link) : AppLink;
@@ -160,6 +165,9 @@ abstract record AppLink
             {
                 ("treatment", "/new") => new NewTreatment(),
                 ("open", "" or "/") => new Panel(),
+                ("treatments", "" or "/") => new Page(PageId.Treatments),
+                ("report", "" or "/") => new Page(PageId.Report),
+                ("settings", "" or "/") => new Page(PageId.Settings),
                 _ => new Invite(link),
             };
         return url.Scheme == Uri.UriSchemeHttps && url.Host == SukraraIDs.Site && url.AbsolutePath == "/join"

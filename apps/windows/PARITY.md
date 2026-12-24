@@ -14,7 +14,7 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 | Foundation | 371 lines: ReadingsFileStore | AppModel: the logic behind it (sources, link, stores, alerts), which will be Android's Kotlin in its own process (docs/67); AppServices: the sources, the notifications and the stores for the logic that isn't there |
 | Development and release builds | 2185 lines: DevOnline, KeptSecret, ShowcaseSnapshots, WindowSnapshots, CardSnapshots, ShowcaseCards, main | AppMain: the build's commit and date in the launch log |
 | Updates |  | Updates: its engine is parked until there is a key and a release; SparkleUpdater: a key and a first release |
-| Mac menu and windows | 673 lines: ShellSnapshots | AppDelegate: handing on `sukrara:` links; opening the setup by itself, once there is a source to set up |
+| Mac menu and windows | 673 lines: ShellSnapshots | AppDelegate: opening the setup by itself, once there is a source to set up |
 | First-run setup |  | SetupFlow: the same steps; SetupWindow: the phone, pump, source and follow steps, which need Settings › Source |
 | Source: whose glucose and where it comes from | 423 lines: SourcePages, SourceSwitch, SourceSnapshots | SourcePane: choosing and signing in to a source; SourceWords: the words of the sources that can't be chosen yet |
 | The map of how the glucose arrives | 47 lines: FlowSnapshots | SourceNow: its case for EasyView's pump, whose source isn't written |

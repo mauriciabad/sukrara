@@ -29,8 +29,9 @@ static class Program
                 path => Directory.Exists(path) || File.Exists(path));
             only = SingleInstance.Claim(plan.Data, () => Message.Ask(
                 L10n.T("Sukrara isn't responding"),
-                L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")));
-            if (only is null) return 0; // the running Sukrara opens its window instead
+                L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")),
+                LaunchPlan.LinkIn(args));
+            if (only is null) return 0; // the running Sukrara opens its window, or the link, instead
             settings = Settings(plan);
         }
         catch (LaunchException e)
@@ -40,14 +41,19 @@ static class Program
         using (only)
         {
             // the installed app writes its log; a dev run tells its terminal
-            if (!plan.IsOffline) RotatingFileLog.Installed(plan.Data.Paths);
+            if (!plan.IsOffline)
+            {
+                RotatingFileLog.Installed(plan.Data.Paths);
+                // before the first window: a dev run is never taken for the installed app
+                _ = Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID);
+            }
             else Log.Sink = line => Console.Error.WriteLine($"{line.Category}: {line.Text}");
             WinRT.ComWrappersSupport.InitializeComWrappers();
             Application.Start(started =>
             {
                 SynchronizationContext.SetSynchronizationContext(
                     new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
-                _ = new DesktopApp(plan, settings, only);
+                _ = new DesktopApp(plan, settings, only, LaunchPlan.LinkIn(args));
             });
             // Velopack takes the folder once this process has ended: until then no other Sukrara starts from it
             if (OwnPrograms.Awaited) OwnPrograms.WaitForTheOthers();

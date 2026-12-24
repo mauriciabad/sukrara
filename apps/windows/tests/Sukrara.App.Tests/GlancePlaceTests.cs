@@ -109,6 +109,22 @@ public class GlancePlaceTests
     public void WhileTheScreensChangeItHasNoPlace() =>
         Assert.Null(GlancePlace.Floating(new Point(500, 300), new Size(200, 60), [], 15));
 
+    /// <summary>The mouse rests on it: the words never cover the number they are about, and stay whole on its
+    /// screen.</summary>
+    [Fact]
+    public void ItsWordsStandBesideIt()
+    {
+        var screen = new ScreenInfo(new Rect(0, 0, 1920, 1080), new Rect(0, 0, 1920, 1020));
+        var words = new Size(240, 25);
+        Assert.Equal(new Point(1330, 987), GlancePlace.Words(new Rect(1400, 1020, 100, 60), words, screen, 8));
+        // at the clock's end, and floating at the top
+        Assert.Equal(new Point(1680, 987), GlancePlace.Words(new Rect(1850, 1020, 60, 60), words, screen, 8));
+        Assert.Equal(new Point(0, 68), GlancePlace.Words(new Rect(0, 0, 100, 60), words, screen, 8));
+        // beside a taskbar at the left
+        var side = screen with { Work = new Rect(80, 0, 1840, 1080) };
+        Assert.Equal(new Point(80, 667), GlancePlace.Words(new Rect(0, 700, 80, 40), words, side, 8));
+    }
+
     [Fact]
     public void LettingGoOfItOverTheTaskbarPutsItBack()
     {

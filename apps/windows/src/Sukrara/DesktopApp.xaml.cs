@@ -19,6 +19,8 @@ public sealed partial class DesktopApp : Application
     static readonly Log log = new("app");
     readonly AppDelegate app;
     readonly SingleInstance only;
+    /// <summary>The links to open, the one that started the app first.</summary>
+    readonly LinkInbox links = new();
     TrayIcon tray = null!;
     Glance glance = null!;
     DesktopWindows windows = null!;
@@ -28,9 +30,11 @@ public sealed partial class DesktopApp : Application
     /// <summary>What Windows tells, let go in this order when quitting.</summary>
     readonly List<IDisposable> watches = [];
 
-    internal DesktopApp(LaunchPlan plan, SettingsStoring settings, SingleInstance only)
+    /// <param name="link">What the app was started to open; null = nothing in particular.</param>
+    internal DesktopApp(LaunchPlan plan, SettingsStoring settings, SingleInstance only, string? link)
     {
         this.only = only;
+        if (link != null) links.Receive(link);
         // first, so that whatever fails after it is recorded and mended
         // the null: this version shows no notifications, so an update can leave none
         var services = new AppServices(plan, UpdateWindow.Updater(plan, () => app?.Model, () => null, Quit));
@@ -85,12 +89,21 @@ public sealed partial class DesktopApp : Application
         DrawTray();
 
         Watch(model);
-        only.WhenAsked(answer => queue.TryEnqueue(() => answer()), windows.OpenMain);
+        only.WhenAsked(answer => queue.TryEnqueue(() => answer()), Open);
         app.DidFinishLaunching();
         windows.Welcome();
+        foreach (var link in links.Launched()) windows.Coordinator.Open(link);
+        if (model.Plan.Services.Allows(Service.Links)) TaskbarList.Set(Environment.ProcessPath!);
 #if DEBUG
         if (Environment.GetEnvironmentVariable("SUKRARA_OPEN") is { Length: > 0 } open) windows.Try(open);
 #endif
+    }
+
+    /// <summary>Another launch asked: its link, or the window.</summary>
+    void Open(string? link)
+    {
+        if (link is null) windows.OpenMain();
+        else foreach (var ours in links.Receive(link)) windows.Coordinator.Open(ours);
     }
 
     /// <summary>What Windows tells the model: sleep, waking and the way out to the internet.</summary>

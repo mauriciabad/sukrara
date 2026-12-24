@@ -36,10 +36,12 @@ public class SingleInstanceTests
 
     /// <summary>What a second launch comes to: true = it is the Sukrara that runs.</summary>
     Task<bool> Launch(
-        Func<bool>? person = null, Action<Process>? end = null, SingleInstance.Patience? patience = null) =>
-        Launched(person, end, patience).WaitAsync(limit, Stop);
+        Func<bool>? person = null, Action<Process>? end = null, SingleInstance.Patience? patience = null,
+        string? link = null) =>
+        Launched(person, end, patience, link).WaitAsync(limit, Stop);
 
-    Task<bool> Launched(Func<bool>? person, Action<Process>? end, SingleInstance.Patience? patience) =>
+    Task<bool> Launched(
+        Func<bool>? person, Action<Process>? end, SingleInstance.Patience? patience, string? link) =>
         Elsewhere(() =>
         {
             using var claim = SingleInstance.Claim(
@@ -49,7 +51,7 @@ public class SingleInstanceTests
                     Interlocked.Increment(ref questions);
                     return person?.Invoke() ?? throw new InvalidOperationException("nobody was to be asked");
                 },
-                patience ?? quick, end ?? (_ => throw new InvalidOperationException("nothing was to be ended")));
+                link, patience ?? quick, end ?? (_ => throw new InvalidOperationException("nothing was to be ended")));
             return claim != null;
         });
 
@@ -103,7 +105,7 @@ public class SingleInstanceTests
             {
                 turns.Add(turn);
                 posted.Set();
-            }, () => opened++);
+            }, _ => opened++);
         var second = Launch(patience: quick with { Answer = 30 });
         Assert.True(posted.Wait(10_000, Stop));
         await Task.Delay(200, Stop);
@@ -111,6 +113,23 @@ public class SingleInstanceTests
         Assert.Single(turns)();
         Assert.False(await second);
         Assert.Equal((1, 0), (opened, questions));
+        first.Quit();
+    }
+
+    /// <summary>A link clicked while Sukrara runs is opened by the one that runs, once: the next launch without one opens the
+    /// window. Something too long to be a link of ours does that too.</summary>
+    [Fact]
+    public async Task ALinkIsHandedToTheOneThatRuns()
+    {
+        var first = new Running(data);
+        var opened = new List<string?>();
+        first.Claim.WhenAsked(turn => turn(), opened.Add);
+        const string invite = "sukrara:join#AAAAñ";
+        Assert.False(await Launch(link: invite));
+        Assert.False(await Launch());
+        Assert.False(await Launch(link: "sukrara:" + new string('a', SingleInstance.LongestLink)));
+        Assert.False(await Launch(link: SukraraIDs.Link.Report));
+        Assert.Equal([invite, null, null, SukraraIDs.Link.Report], opened);
         first.Quit();
     }
 
@@ -122,7 +141,7 @@ public class SingleInstanceTests
     public async Task OneThatDoesntAnswerIsEndedOnlyWithThePersonsYes(bool yes)
     {
         var first = new Running(data);
-        first.Claim.WhenAsked(_ => { }, () => { });
+        first.Claim.WhenAsked(_ => { }, _ => { });
         var ended = 0;
         var second = await Launch(() => yes, process =>
         {
@@ -141,7 +160,7 @@ public class SingleInstanceTests
     public async Task OneThatCantBeEndedIsSaid()
     {
         var first = new Running(data);
-        first.Claim.WhenAsked(_ => { }, () => { });
+        first.Claim.WhenAsked(_ => { }, _ => { });
         var error = await Assert.ThrowsAsync<LaunchException>(
             () => Launch(() => true, _ => throw new Win32Exception(5)));
         Assert.IsType<LaunchError.CannotEndTheOther>(error.Error);
@@ -154,7 +173,7 @@ public class SingleInstanceTests
     {
         var first = new Running(data);
         Action? turn = null;
-        first.Claim.WhenAsked(t => turn = t, () => { });
+        first.Claim.WhenAsked(t => turn = t, _ => { });
         Assert.False(await Launch(() =>
         {
             turn!();
@@ -170,7 +189,7 @@ public class SingleInstanceTests
     {
         var first = new Running(data);
         var opened = 0;
-        first.Claim.WhenAsked(turn => turn(), () => opened++);
+        first.Claim.WhenAsked(turn => turn(), _ => opened++);
         first.Claim.Quits(opensAgain: false);
         var second = Launch();
         await Task.Delay(1000, Stop);
@@ -186,7 +205,7 @@ public class SingleInstanceTests
     public async Task OneThatAnswersAndThenQuitsIsWaitedForToo()
     {
         var first = new Running(data);
-        first.Claim.WhenAsked(turn => turn(), () => first.Claim.Quits(opensAgain: false));
+        first.Claim.WhenAsked(turn => turn(), _ => first.Claim.Quits(opensAgain: false));
         var second = Launch();
         await Task.Delay(1500, Stop);
         Assert.False(second.IsCompleted, "it left with an answer that no longer held");
@@ -200,7 +219,7 @@ public class SingleInstanceTests
     public async Task OneThatQuitsForAnUpdateIsLeftToIt()
     {
         var first = new Running(data);
-        first.Claim.WhenAsked(turn => turn(), () => { });
+        first.Claim.WhenAsked(turn => turn(), _ => { });
         first.Claim.Quits(opensAgain: true);
         Assert.False(await Launch(patience: quick with { Answer = 30 }));
         first.Quit();
@@ -216,7 +235,7 @@ public class SingleInstanceTests
         await Task.Delay(1000, Stop);
         Assert.False(second.IsCompleted);
         var opened = 0;
-        first.Claim.WhenAsked(turn => turn(), () => opened++);
+        first.Claim.WhenAsked(turn => turn(), _ => opened++);
         Assert.False(await second);
         Assert.Equal((1, 0), (opened, questions));
         first.Quit();
@@ -227,7 +246,7 @@ public class SingleInstanceTests
     public async Task TwoLaunchesAtOnceAskOnce()
     {
         var first = new Running(data);
-        first.Claim.WhenAsked(_ => { }, () => { });
+        first.Claim.WhenAsked(_ => { }, _ => { });
         using var other = new ManualResetEventSlim();
         var second = Launch(() => other.Wait(20_000), _ => first.Kill());
         while (Volatile.Read(ref questions) == 0 && !second.IsCompleted) await Task.Delay(20, Stop);

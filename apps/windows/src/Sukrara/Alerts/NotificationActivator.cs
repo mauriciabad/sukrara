@@ -17,14 +17,11 @@ sealed class NotificationActivator(SukraraPaths paths) : NotificationActivation,
     const int IconPixels = 96;
     static readonly Log log = new("notifications");
 
-    [DllImport("shell32", CharSet = CharSet.Unicode)]
-    static extern int SetCurrentProcessExplicitAppUserModelID(string id);
-
     public void Register(Action<string, IReadOnlyDictionary<string, string>> invoked)
     {
         // the SDK registers the app under this id; without one it makes up its own, and what is posted and scheduled under
         // ours would be nobody's
-        Marshal.ThrowExceptionForHR(SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID));
+        Marshal.ThrowExceptionForHR(Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID));
         var manager = AppNotificationManager.Default;
         // before registering: the click that started Sukrara comes right after
         manager.NotificationInvoked += (_, e) => invoked(e.Argument, new Dictionary<string, string>(e.UserInput));

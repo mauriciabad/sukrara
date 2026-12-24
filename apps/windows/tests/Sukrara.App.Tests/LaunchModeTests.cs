@@ -83,6 +83,25 @@ public class LaunchModeTests
         Assert.IsType<LaunchError.DevBuildNeedsOptIn>(Refused(() => Plan(RepoRelease, [clicked])));
     }
 
+    /// <summary>A link starts the app with it, alone: a link's text can't bring an argument of its own.</summary>
+    [Fact]
+    public void ALinkOfOursStartsTheApp()
+    {
+        const string invite = "sukrara:join#AAAA";
+        Assert.Equal(Plan(Installed), Plan(Installed, [invite]));
+        Assert.Equal(invite, LaunchPlan.LinkIn([invite]));
+        Assert.Null(LaunchPlan.LinkIn([]));
+        foreach (var args in new string[][] { [invite, "x"], ["x", invite], ["https://example.com/join#AAAA"], ["sukrara"] })
+        {
+            Assert.Null(LaunchPlan.LinkIn(args));
+            Assert.IsType<LaunchError.UnknownArgument>(Refused(() => Plan(Installed, args)));
+        }
+        Assert.Equal(
+            """
+            "C:\S\Sukrara.exe" "%1"
+            """, new SukraraLinks(new UrlScheme("x", "x"), @"C:\S\Sukrara.exe").Command);
+    }
+
     /// <summary>The installer runs the app in four ways, and in no other; as a launch each of them is refused.</summary>
     [Fact]
     public void OnlyTheInstallersOwnArgumentsAreTheInstallers()

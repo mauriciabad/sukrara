@@ -65,6 +65,8 @@ public enum Service
     /// <summary>The PC's camera for the follow step's QR scanner (it runs only while the scanner is on screen).
     /// </summary>
     Camera = 1 << 14,
+    /// <summary>Windows opens <c>sukrara:</c> links with this copy, and offers its pages on the taskbar button.</summary>
+    Links = 1 << 15,
 }
 
 /// <summary>The services a launch MAY start: an upper limit. The app ANDs it with the person's settings
@@ -238,7 +240,8 @@ public sealed record LaunchPlan(
         IReadOnlyList<string> args, BuildInfo build, Func<string, string?> env, string home, string localAppData,
         Func<string, bool> exists)
     {
-        if (args.Count > 0 && !FromNotification(args)) throw new LaunchException(new LaunchError.UnknownArgument(args[0]));
+        if (args.Count > 0 && !FromNotification(args) && LinkIn(args) is null)
+            throw new LaunchException(new LaunchError.UnknownArgument(args[0]));
         if (!build.IsDevBuild(home, exists))
             return new LaunchPlan(
                 new LaunchMode.Normal(), ServicesPlan.AllFor(build.Distribution), DataScope.User(localAppData),
@@ -261,6 +264,11 @@ public sealed record LaunchPlan(
     /// add its own.</summary>
     public static bool FromNotification(IReadOnlyList<string> args) =>
         args is ["----AppNotificationActivated:"] or ["----AppNotificationActivated:", "-Embedding"];
+
+    /// <summary>The link this launch is to open (<see cref="UrlScheme"/>, the taskbar button's list); null = none. One
+    /// argument and nothing beside it: whoever writes a link writes what is in it.</summary>
+    public static string? LinkIn(IReadOnlyList<string> args) =>
+        args is [var link] && AppLink.Of(link) != null ? link : null;
 
     /// <summary>Whether the installer or the updater (Velopack) runs this version for a moment: it was installed, it took
     /// another's place, another takes its place, it is removed. It does its part and ends; no window, no service. Exactly

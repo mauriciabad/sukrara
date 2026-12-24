@@ -134,6 +134,7 @@ Every one has `q` and is answered.
 | `log` | `entry` (contracts/treatments): new, changed or deleted. `ok` = it **is in the log** on the disk |
 | `choose` | `person` (yours / theirs), `kind`, `same` (still the same person: the history stays) |
 | `signIn` | `kind`, `account`, `password`, `region`; answered `ok`, or `failed` + `why`: `refused`, `offline`, `unreachable`, `terms`, `rateLimited`, `noOne` (nobody shares with this account), `stopped`, `maintenance` |
+| `signInPage` | `kind` → `ok` with `url`, `redirect`: for a source that signs in on its own web page (MiniMed). The logic makes the address and keeps the secret part of it (PKCE); the window opens the page and catches the address it ends at. Then `signIn` with `kind` and `redirectedTo`, nothing else. The person closed the page: no second message |
 | `signOut`, `retry` | `kind` |
 | `patient` | `kind`, `id`: whom of the account |
 | `site` | `url`, `token`, `treatments` (both ways / read only) |
@@ -205,13 +206,15 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 - **Bluetooth from the phone** ("nearby"): Windows' Bluetooth is a WinRT API, so the radio stays in the C# and its frames cross as they
   are (`{"m":"nearby","from":"AB:…","frame":"base64"}`, both ways). Version 2, after the internet path works; until then `path` is
   never `nearby`.
-- **Juggluco on this network**: not on Windows in version 1. When it comes, it is written in Kotlin, once.
+- **Juggluco on this network**: not on Windows in version 1. It comes before the first release (the owner wants the full feature set), written
+  in Kotlin, once.
 - **The rule *Windows is the Mac's twin*** (CLAUDE.md) becomes: Windows' logic is Android's Kotlin, what the C# keeps is its windows, and
   the check `twins` guards only what is still ported. It changes in one step with the iPhone's shared files.
 - **"Your glucose" on a PC runs with a PC's rules**, not as the wearer's phone: carbs never quiet a very low there, as on the Mac. In
   `--test` the driver says which device a timeline is about.
-- **The rules for a computer that sleeps** go into Android's alert module, off for a phone that reads its own sensor; the ten timelines
-  stay proposals until the owner has said yes to them.
+- **The rules for a computer that sleeps** go into Android's alert module, off for a phone that reads its own sensor. The owner has said
+  yes to the ten timelines (2026-12-24, through the iOS session): they come to `contracts/` with the shared step.
+- **Added after "final"** (2026-12-24, both sides; nothing older reads otherwise, so it is still version 1): `signInPage`.
 
 ## In Sukrara
 

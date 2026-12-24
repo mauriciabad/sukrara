@@ -1,6 +1,6 @@
 # 65 — Windows: the look
 
-*2026-12-24 · design proposal, nothing built · sources: Microsoft's design and developer pages, [46](46-sugar-sense.md)
+*2026-12-24 · design, chosen by the owner and [mostly built](#in-sukrara) · sources: Microsoft's design and developer pages, [46](46-sugar-sense.md)
 (Sugar Sense on Windows), the Mac app's code and [FEATURES.md](FEATURES.md), other glucose apps for Windows · pictures:
 [`img/windows/look.html`](img/windows/look.html) (open it in a browser; made-up data) · no real health data*
 
@@ -278,6 +278,9 @@ The icons were judged at 16 pixels from screenshots of the page, by one pair of 
 tomorrow*; A3's panel with the overview, its actions greyed until they exist. Seen on a real Windows 11 PC (26300, 125 %): the
 taskbar's old inner windows no longer say where the apps' buttons are, so they are read from its accessibility tree.
 
-**Left out for now**: the tip and the setup step that get the icon out of the ^, the hover text over the glucose, alerts (A4), the
-one window (A5), Settings › Taskbar (its choices are in the right-click menus meanwhile). **Still to try on a PC**: a side
+Since then: the one window (A5) with its pages, Settings › Taskbar and the setup step about the ^; the alerts' notifications (A4), tried
+with made-up readings; the words over the glucose; the list on the taskbar button (*Add treatment*, *Treatments*, *Glucose report*,
+*Settings*); `sukrara:` links.
+
+**Left out for now**: the panel's tip about the ^. **Still to try on a PC**: a side
 taskbar, one that hides by itself, a full-screen game, a second screen, Narrator.

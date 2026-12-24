@@ -30,7 +30,7 @@
     "SukraraApp/Alerts/Sounds.swift": "Sukrara.App/Alerts/Sounds.cs",
     "SukraraApp/Alerts/TestAlertHold.swift": "Sukrara.App/Alerts/TestAlertHold.cs",
     "SukraraApp/Alerts/TimeSensitive.swift": "Sukrara.App/Alerts/TimeSensitive.cs",
-    "SukraraApp/AppDelegate.swift": {"twin": ["Sukrara.App/AppDelegate.cs", "Sukrara/DesktopApp.xaml.cs"], "todo": "handing on `sukrara:` links; opening the setup by itself, once there is a source to set up", "feature": "Mac menu and windows"},
+    "SukraraApp/AppDelegate.swift": {"twin": ["Sukrara.App/AppDelegate.cs", "Sukrara/DesktopApp.xaml.cs"], "todo": "opening the setup by itself, once there is a source to set up", "feature": "Mac menu and windows"},
     "SukraraApp/AppModel.swift": {"twin": ["Sukrara.App/AppModel.Notices.cs", "Sukrara.App/AppModel.Shown.cs", "Sukrara.App/AppModel.Values.cs", "Sukrara.App/AppModel.cs"], "todo": "the logic behind it (sources, link, stores, alerts), which will be Android's Kotlin in its own process (docs/67)", "feature": "Foundation"},
     "SukraraApp/CardAlertsMapping.swift": "Sukrara.App/CardAlertsMapping.cs",
     "SukraraApp/Identity/AvatarDrawing.swift": "Sukrara.App/Identity/AvatarDrawing.cs",

@@ -29,4 +29,19 @@ public class TrayIconTests
         Assert.Equal(0, SendMessageW(tray.Handle, 0x0016, ends, why));
         Assert.Equal(expected, string.Join(' ', done));
     }
+
+    /// <summary>The mouse on the taskbar's glucose: Windows has the newest sentence for it, whole, whatever is in
+    /// it.</summary>
+    [Fact]
+    public void TheWordsOverTheGlucoseAreTheNewestOnes()
+    {
+        using var glucose = new GlanceWindow();
+        using var words = new HoverText(glucose.Handle, _ => null);
+        Assert.Equal("", words.Text);
+        foreach (var said in new[] { "112 mg/dL, steady", "3,9 mmol/L ↘ · Ana & Pau · " + new string('x', 200) })
+        {
+            words.Set(said, onDark: true);
+            Assert.Equal(said, words.Text);
+        }
+    }
 }

@@ -136,7 +136,7 @@ sealed class Glance : IDisposable
     {
         using var picture = GlancePicture.Draw(
             p.Title, p.Height, p.Spot.At.Size, p.Scale, p.Dark, p.Spot.Room, p.Spot.Vertical, p.Floating, p.Lit);
-        return window.Show(picture, p.Spot.At.Origin, p.Title.AccessibilityLabel);
+        return window.Show(picture, p.Spot.At.Origin, p.Title.AccessibilityLabel, p.Title.Tooltip, p.Dark);
     }
 
     public void Dispose()

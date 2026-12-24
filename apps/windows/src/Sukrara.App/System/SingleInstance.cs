@@ -38,6 +38,10 @@ sealed class SingleInstance : IDisposable
     readonly EventWaitHandle ready, quitting, updating;
     /// <summary>Which process it is: its number, and when it started.</summary>
     readonly MemoryMappedFile who;
+    /// <summary>The link the asking launch was to open: its length in bytes, then UTF-8. It goes as soon as it is read, for
+    /// an invite has a key in it.</summary>
+    readonly MemoryMappedFile link;
+    internal const int LongestLink = 8 * 1024;
     bool mine;
     RegisteredWaitHandle? waiting;
 
@@ -55,22 +59,24 @@ sealed class SingleInstance : IDisposable
         quitting = Said("quitting", EventResetMode.ManualReset);
         updating = Said("updating", EventResetMode.ManualReset);
         who = MemoryMappedFile.CreateOrOpen(name + ".who", 2 * sizeof(long));
+        link = MemoryMappedFile.CreateOrOpen(name + ".link", sizeof(int) + LongestLink);
     }
 
     /// <summary>The claim, or null when there is nothing for this launch to do: another Sukrara runs and has heard it,
     /// or the person left it as it is.</summary>
     /// <param name="data">Whose data.</param>
     /// <param name="endIt">Asks the person whether to end the one that doesn't answer.</param>
+    /// <param name="link">What this launch is to open: the running one opens it instead; null = its window.</param>
     /// <param name="patience">How long it is waited for.</param>
     /// <param name="end">Ends that process, with the programs of its own.</param>
     /// <exception cref="LaunchException">It doesn't answer and Windows doesn't end it.</exception>
     public static SingleInstance? Claim(
-        DataScope data, Func<bool> endIt, Patience? patience = null, Action<Process>? end = null)
+        DataScope data, Func<bool> endIt, string? link = null, Patience? patience = null, Action<Process>? end = null)
     {
         var claim = new SingleInstance(data);
         try
         {
-            if (claim.Take(0) || claim.TakeOver(endIt, patience ?? usual, end ?? WholeProgram.End)) return claim;
+            if (claim.Take(0) || claim.TakeOver(link, endIt, patience ?? usual, end ?? WholeProgram.End)) return claim;
         }
         catch (LaunchException)
         {
@@ -102,13 +108,16 @@ sealed class SingleInstance : IDisposable
     }
 
     /// <summary>Speaks to the running one; true = it is gone, and this one is it now.</summary>
-    bool TakeOver(Func<bool> endIt, Patience patience, Action<Process> end)
+    bool TakeOver(string? opens, Func<bool> endIt, Patience patience, Action<Process> end)
     {
         // two launches at once: the other one is already asking, and this one has nothing to add
         if (!Has(asking, (int)(patience.Answer * 1000))) return false;
         try
         {
             heard.Reset(); // an answer that came too late for the last one who asked
+            HandOver(opens);
+            // the person started this one, so only this one may let the other come to the front
+            Native.AllowSetForegroundWindow((uint)Running.Id);
             asked.Set();
             var (state, since) = (State(patience), Environment.TickCount64);
             long? answered = null;
@@ -143,11 +152,41 @@ sealed class SingleInstance : IDisposable
     double State(Patience patience) =>
         quitting.WaitOne(0) ? patience.Quitting : ready.WaitOne(0) ? patience.Answer : patience.Starting;
 
+    (long Id, long Started) Running
+    {
+        get
+        {
+            using var view = who.CreateViewAccessor();
+            return (view.ReadInt64(0), view.ReadInt64(sizeof(long)));
+        }
+    }
+
+    /// <summary>For the running one to open once it hears this launch.</summary>
+    void HandOver(string? opens)
+    {
+        var text = Encoding.UTF8.GetBytes(opens ?? "");
+        // no link of ours is so long: whatever it is, only the window opens
+        if (text.Length > LongestLink) text = [];
+        using var view = link.CreateViewAccessor();
+        view.WriteArray(sizeof(int), text, 0, text.Length);
+        view.Write(0, text.Length);
+    }
+
+    /// <summary>What the asking launch handed over, once; null = nothing.</summary>
+    string? HandedOver()
+    {
+        using var view = link.CreateViewAccessor();
+        var text = new byte[Math.Clamp(view.ReadInt32(0), 0, LongestLink)];
+        view.ReadArray(sizeof(int), text, 0, text.Length);
+        view.Write(0, 0);
+        view.WriteArray(sizeof(int), new byte[text.Length], 0, text.Length);
+        return text.Length == 0 ? null : Encoding.UTF8.GetString(text);
+    }
+
     /// <summary>false = Windows didn't let it.</summary>
     bool EndRunning(Action<Process> end)
     {
-        long id, started;
-        using (var view = who.CreateViewAccessor()) (id, started) = (view.ReadInt64(0), view.ReadInt64(sizeof(long)));
+        var (id, started) = Running;
         try
         {
             using var process = Process.GetProcessById((int)id);
@@ -162,15 +201,16 @@ sealed class SingleInstance : IDisposable
     /// <summary>From now on each launch that asks is answered.</summary>
     /// <param name="post">Runs something on the UI thread: from there it is answered, so an answer means that thread
     /// lives.</param>
-    /// <param name="open">Opens the window, there too.</param>
-    public void WhenAsked(Action<Action> post, Action open)
+    /// <param name="open">Opens the link it was started with, or the window without one; there too.</param>
+    public void WhenAsked(Action<Action> post, Action<string?> open)
     {
         void Answer()
         {
             // on its way out: whoever asks waits for the end and starts
             if (quitting.WaitOne(0) || updating.WaitOne(0)) return;
+            var opens = HandedOver();
             heard.Set();
-            open();
+            open(opens);
         }
         waiting = ThreadPool.RegisterWaitForSingleObject(
             asked, (_, _) => post(Answer), null, Timeout.Infinite, false);
@@ -185,7 +225,7 @@ sealed class SingleInstance : IDisposable
     {
         waiting?.Unregister(null);
         if (mine) mutex.ReleaseMutex();
-        IDisposable[] all = [mutex, asking, asked, heard, ready, quitting, updating, who];
+        IDisposable[] all = [mutex, asking, asked, heard, ready, quitting, updating, who, link];
         foreach (var held in all) held.Dispose();
     }
 }

@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-using Microsoft.Win32;
 using Sukrara.App;
 using Sukrara.Core;
 
@@ -72,16 +71,8 @@ sealed class VersionBefore(string root, BackLink link)
 /// <summary>The link in the person's own part of the registry.</summary>
 sealed class RegistryBackLink : BackLink
 {
-    const string Key = @"Software\Classes\" + UpdateNotice.BackScheme;
+    readonly UrlScheme scheme = new(UpdateNotice.BackScheme, "Sukrara, the version before");
 
-    public void Set(string command)
-    {
-        using var scheme = Registry.CurrentUser.CreateSubKey(Key);
-        scheme.SetValue("", "URL:Sukrara, the version before");
-        scheme.SetValue("URL Protocol", "");
-        using var open = scheme.CreateSubKey(@"shell\open\command");
-        open.SetValue("", command);
-    }
-
-    public void Remove() => Registry.CurrentUser.DeleteSubKeyTree(Key, throwOnMissingSubKey: false);
+    public void Set(string command) => scheme.Set(command);
+    public void Remove() => scheme.Remove();
 }
