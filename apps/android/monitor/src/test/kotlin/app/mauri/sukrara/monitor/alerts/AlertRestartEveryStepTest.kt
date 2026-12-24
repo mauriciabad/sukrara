@@ -195,14 +195,15 @@ class AlertRestartEveryStepTest {
     private companion object {
         /**
          * Timelines whose notification differs without a ring lost or added: a very low cleared up to a minute early during a rise
-         * (the restart judges the same reading again), the value from before a correction until the next reading, and an
-         * imported one's (this driver's own way of giving it).
+         * (the restart judges the same reading again), the value from before a correction until the next reading (also shown as old
+         * from a clock put right until then), and an imported one's (this driver's own way of giving it).
          */
         val KNOWN =
             listOf(
                 "Mute all ending during a rise",
                 "The escalation from low to very low is never held",
                 "Alert me anyway during a rise",
+                "Alert me anyway while the clock is set back",
                 "Readings that arrive out of order",
                 "The newest reading corrected back into range",
                 "Import history never puts off No data",
