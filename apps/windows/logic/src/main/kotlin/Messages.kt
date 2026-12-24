@@ -253,10 +253,10 @@ data class Active(val kind: String, val firedAt: Long, val n: Int)
 data class Quiet(
     /** Exactly what is quiet: a very low beside a low quieted by carbs isn't in it. */
     val kind: String,
-    val matching: Boolean,
+    val on: Boolean,
     /** Null = only *Remind less*. */
     val reason: QuietSo?,
-    val relaxed: Int,
+    val relax: Int,
     val canRelax: Boolean,
 )
 
