@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -90,7 +91,12 @@ internal class FollowerPhone(
 
         /** An iPhone: it ends after everything that happens, each thing is a look ([AlertWakes]), and in between only the system rings. */
         LOOKS,
+
+        /** The same, and the app never comes back after its first minute: what comes is a push, to an extension without a hub. */
+        PUSHES,
     }
+
+    private val sleeps = life == Life.LOOKS || life == Life.PUSHES
 
     private val scheduler = TestCoroutineScheduler()
     private val dispatchers = TestDispatchers(StandardTestDispatcher(scheduler))
@@ -175,7 +181,7 @@ internal class FollowerPhone(
             hub.setLink(link())
             hub.expectReadings(SourceSpec.TheirSukrara)
             scheduler.runCurrent()
-            if (life == Life.LOOKS) return listen()
+            if (sleeps) return listen()
             runtime.observe(scope, hub.state, wearers, remote.receiveAsFlow(), locked, pump)
             scheduler.runCurrent()
             scope.launch { hub.attach(follow) }
@@ -295,13 +301,14 @@ internal class FollowerPhone(
         if (life == Life.STAYS) return
         process.scope.cancel()
         scheduler.runCurrent()
-        if (life == Life.ALARM_ONLY || life == Life.LOOKS) return
+        if (life == Life.ALARM_ONLY || sleeps) return
         process = Process().also { it.serve() }
     }
 
     private fun input(t: Long, block: () -> Unit) {
         until(t)
         if (life == Life.ALARM_ONLY || life == Life.LOOKS) process = Process().also { it.serve() }
+        if (life == Life.PUSHES) process = Process()
         block()
         scheduler.runCurrent()
         die()
@@ -311,6 +318,7 @@ internal class FollowerPhone(
         if (input is AlertInput.Tick || input is AlertInput.Sensor || input is AlertInput.Source) return
         input(t) {
             val alerts = process.runtime
+            if (life == Life.PUSHES) return@input process.does { push(input) }
             if (life == Life.LOOKS && input.isTheirs()) return@input process.does { look(WakeEvent.Given(input)) }
             when (input) {
                 is AlertInput.Reading -> {
@@ -335,6 +343,33 @@ internal class FollowerPhone(
         }
     }
 
+    /** Without a hub: each input as the extension gets it, and what the person does. */
+    private suspend fun push(input: AlertInput) =
+        when (input) {
+            is AlertInput.Reading -> {
+                newest = maxOf(newest ?: 0, input.reading.t)
+                look(WakeEvent.Push(listOf(readingOf(input.reading)), sensorNow(), link().source))
+            }
+
+            is AlertInput.Remote -> {
+                look(WakeEvent.Given(AlertInput.Remote(checkNotNull(AlertEvent.decode(AlertEvent.encode(input.event))))))
+            }
+
+            is AlertInput.Treatments -> {
+                look(WakeEvent.Log(input.doses))
+            }
+
+            is AlertInput.Settings -> {
+                put(input.settings)
+                look(WakeEvent.Own(store.settings.first()))
+                look(WakeEvent.Wearers(wearers.value))
+            }
+
+            else -> {
+                look(WakeEvent.Given(input))
+            }
+        }
+
     /** What the person does on this phone. */
     private fun AlertInput.isTheirs() =
         this is AlertInput.Mute || this is AlertInput.RemindLess || this is AlertInput.RemindAsUsual || this is AlertInput.Unmute ||
@@ -349,19 +384,24 @@ internal class FollowerPhone(
             r.rate?.let { ReadingTrend(it, TrendRate.plainBand(it), TrendFrom.entries.first(), r.held) },
         )
 
-    override fun pump(feed: PumpAlarmsNow, t: Long) = input(t) { pump.value = feed }
+    override fun pump(feed: PumpAlarmsNow, t: Long) =
+        input(t) {
+            pump.value = feed
+            if (life == Life.PUSHES) process.does { look(WakeEvent.Pump(feed)) }
+        }
 
     override fun sensor(end: SensorEndNow?, t: Long) =
         input(t) {
             sensorLife = end
-            heard()
+            if (life == Life.PUSHES) process.does { look(WakeEvent.Push(emptyList(), sensorNow(), link().source)) } else heard()
         }
 
     override fun restarts(t: Long) {
         until(t)
         process.scope.cancel()
         scheduler.runCurrent()
-        process = Process().also { it.serve() }
+        // nothing of the extension's outlives a push anyway
+        process = Process().also { if (life != Life.PUSHES) it.serve() }
     }
 
     override fun swipes(what: String, t: Long) =
@@ -371,7 +411,7 @@ internal class FollowerPhone(
             val kind = AlertKind.fromWire(what)
             process.does {
                 when {
-                    life == Life.LOOKS -> {
+                    sleeps -> {
                         val slot = kind?.group?.wire ?: what
                         look(WakeEvent.Seen(slot, iPhone.standing.firstOrNull { it.slot == slot }?.firing?.id))
                     }
@@ -401,7 +441,7 @@ internal class FollowerPhone(
 
     override fun ends(t: Long) {
         until(t, at = true)
-        if (life != Life.LOOKS) return
+        if (!sleeps) return
         iPhone.settle()
         said += iPhone.heard.map { t0 + it.s to it.what }
     }

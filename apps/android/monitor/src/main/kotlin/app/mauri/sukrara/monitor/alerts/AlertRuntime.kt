@@ -133,7 +133,7 @@ class AlertRuntime(
     /** Only on a computer. */
     private val asked: SourceAsked? = null,
     /** What the runtime before this one had in memory: for an app that ends after every look ([AlertWake]). */
-    private val before: InMemory? = null,
+    private val remembered: InMemory? = null,
 ) : AlertControls {
     private val mutex = Mutex()
     private var started = false
@@ -977,7 +977,7 @@ class AlertRuntime(
      * What this runtime was told and keeps only in memory. An app that runs on hears it again right after a start; one that ends after
      * every look gives it to the next runtime, whose rules would else start without it.
      */
-    internal class InMemory(
+    class InMemory(
         val wearer: AlertSettings? = null,
         val pump: PumpAlarmsNow? = null,
         val pumpSet: PumpSetNow? = null,
@@ -1067,11 +1067,11 @@ class AlertRuntime(
         dismissed += record.dismissed
         for ((key, first) in record.unheardSince) {
             val group = AlertGroup.entries.find { it.wire == key }
-            val tried = before?.tried?.get(key) ?: 0
+            val tried = remembered?.tried?.get(key) ?: 0
             if (group == null) unheard[key] = Unheard(first, tried) else unposted[group] = false
             if (group != null && tried > 0) rangAt[group] = tried
         }
-        before?.let {
+        remembered?.let {
             wearer = it.wearer
             pumpFeed = it.pump
             pumpSet = it.pumpSet

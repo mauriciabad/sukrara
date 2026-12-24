@@ -22,10 +22,14 @@ import app.mauri.sukrara.alerts.Rules
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
+import app.mauri.sukrara.core.model.LinkState
+import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
+import app.mauri.sukrara.core.model.WearerSource
 import app.mauri.sukrara.core.model.at
 import app.mauri.sukrara.core.model.nextPhaseAt
 import app.mauri.sukrara.core.model.pump.AlarmKind
@@ -34,6 +38,8 @@ import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.core.model.storage.SettingSpec
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
+import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
+import app.mauri.sukrara.monitor.hub.MonitorRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -69,6 +75,17 @@ sealed interface WakeEvent {
     ) : WakeEvent {
         constructor(state: GlucoseState) : this(AlertFeed.of(state))
     }
+
+    /**
+     * A push of the followed phone, where there is no hub (the notification extension): [readings] with their trend, what it says of
+     * its [sensor] (null = nothing new) and of its [source]. The rest is what the last look knew. What of it counts is the hub's own
+     * word ([GlucoseHubImpl.sorted], [GlucoseHubImpl.arms]).
+     */
+    data class Push(
+        val readings: List<Reading> = emptyList(),
+        val sensor: SensorState? = null,
+        val source: WearerSource? = null,
+    ) : WakeEvent
 
     /** The wearer's alert, or what the person does: *Mute*, *Unmute*, *Remind less*, *Mute all*. */
     data class Given(
@@ -418,7 +435,7 @@ private class Look(
             elapsed = { elapsed },
             zone = { zone },
             highCheckPresenter = screen.check,
-            before =
+            remembered =
                 AlertRuntime.InMemory(
                     saved.wearers?.let(AlertSettingsCodec::decode),
                     saved.pump?.now,
@@ -510,6 +527,10 @@ private class Look(
                 event = null
             }
 
+            is WakeEvent.Push -> {
+                feed = pushed(e).also { runtime.onFeed(it) }
+            }
+
             is WakeEvent.Own -> {
                 own = e.settings
                 runtime.onSettings(own)
@@ -579,6 +600,27 @@ private class Look(
         val latest = was?.latest ?: return next
         val same = was.role == next.role && was.wearerName == next.wearerName && was.monitoringStartedAt == next.monitoringStartedAt
         return if (same && next.latest.let { it == null || it.t < latest.t }) next.copy(latest = latest, staleS = was.staleS, delivered = was.delivered) else next
+    }
+
+    /** What the hub would say after [p]: the same steps, over what it said last. */
+    private fun pushed(p: WakeEvent.Push): AlertFeed {
+        val now = Instant.ofEpochSecond(wall)
+        val spec = SourceSpec.TheirSukrara
+        val valid = GlucoseHubImpl.sorted(p.readings, spec, now).second
+        val was = feed
+        val started = was?.monitoringStartedAt ?: now.takeIf { GlucoseHubImpl.arms(MonitorRecord(), valid) }
+        val next =
+            AlertFeed.of(
+                GlucoseState.Initial.copy(
+                    spec = spec,
+                    name = was?.wearerName,
+                    link = LinkState(was?.wearerName, now, active = true, source = p.source),
+                    monitoringStartedAt = started,
+                    latest = valid.maxByOrNull { it.t },
+                    sensor = (p.sensor ?: was?.sensor ?: SensorState.None).at(valid.maxOfOrNull { it.t }?.epochSecond ?: was?.latest?.t, wall),
+                ),
+            )
+        return newest(was, if (p.source == null) next.copy(says = was?.says == true) else next)
     }
 
     /** Runs on by itself; until when the plan is whole. */

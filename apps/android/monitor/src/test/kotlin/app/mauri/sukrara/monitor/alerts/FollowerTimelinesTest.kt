@@ -54,11 +54,12 @@ class FollowerTimelinesTest {
         val name = "FOLLOWER ${if (mirror) "mirror" else "own"} $life"
         val rings = all.filter { (_, t) -> t.differs(rings = true).isNotEmpty() }
         // an iPhone's system only rings: what stands is right again with the next look
-        val rest = all.filter { (_, t) -> life != Life.LOOKS && t.differs(rings = false).isNotEmpty() }
+        val iPhone = life == Life.LOOKS || life == Life.PUSHES
+        val rest = all.filter { (_, t) -> !iPhone && t.differs(rings = false).isNotEmpty() }
         println("$name: ${all.size} timelines, ${all.sumOf { (_, t) -> t.rules.size }} things said, ${rings.size} differ in a ring, ${rest.size} in the rest")
         for ((title, t) in all) {
             t.differs(rings = true).take(4).forEach { println("$name RING $title | $it") }
-            if (life != Life.LOOKS) t.differs(rings = false).take(4).forEach { println("$name REST $title | $it") }
+            if (!iPhone) t.differs(rings = false).take(4).forEach { println("$name REST $title | $it") }
             t.phone.faults.distinct().take(3).forEach { println("$name FAULT $title | $it") }
         }
         assertEquals("$name: rings", emptyList<String>(), rings.map { it.first })
@@ -80,6 +81,10 @@ class FollowerTimelinesTest {
     @Test fun theirSettingsOnAnIPhone() = compare(mirror = true, Life.LOOKS)
 
     @Test fun ownRulesOnAnIPhone() = compare(mirror = false, Life.LOOKS)
+
+    @Test fun theirSettingsByPushesOnAnIPhone() = compare(mirror = true, Life.PUSHES)
+
+    @Test fun ownRulesByPushesOnAnIPhone() = compare(mirror = false, Life.PUSHES)
 
     /**
      * contracts/alerts/proposals/followers.txt. [AT_FAULT]: what Android does wrong today; when one of them is right, take it out.

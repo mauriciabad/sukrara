@@ -347,26 +347,15 @@ class GlucoseHubImpl(
 
     private suspend fun accept(batch: List<Reading>) {
         val now = clock.now()
-        // a reading stamped ahead of the phone's clock would look fresh for too long (and the same reading delivered
-        // again can't be stored under a substitute time): dropped; the missing data then shows and alarms as no data,
-        // and home says the phone's clock is behind (#50); every LO / HI is stored as the flag (39 / 401, no rate)
-        // whichever source sent which raw number
-        // a reading still on its way from the source used before a source change is dropped: after a change of whose
-        // glucose it would be the previous person's (docs/44 edge case 15)
         val spec = state.value.spec
-        val current = batch.filter { comesFrom(it, spec) }
-        val (future, valid) = current.mapNotNull(GlucoseRange::normalise).partition { it.t.isAfter(now + FUTURE_TOLERANCE) }
+        val (future, valid) = sorted(batch, spec, now)
         noteClock(future.maxOfOrNull { it.t }, valid.maxOfOrNull { it.t }, now)
         if (valid.isEmpty()) return
         readings.upsert(valid)
         val startedAt = now.toEpochMilli()
         val of = spec?.let(::sourceId)
-        record.update {
-            // the fence is read inside the update (and saved with it): a reset landing meanwhile still holds
-            val fence = it.armAfterEpochMs?.let(Instant::ofEpochMilli)
-            val arms = fence == null || valid.any { r -> r.t.isAfter(fence) }
-            if (it.startedAtEpochMs == null && arms) MonitorRecord(startedAt, source = of) else it
-        }
+        // the fence is read inside the update (and saved with it): a reset landing meanwhile still holds
+        record.update { if (arms(it, valid)) MonitorRecord(startedAt, source = of) else it }
     }
 
     /**
@@ -475,6 +464,31 @@ class GlucoseHubImpl(
 
         /** Every reading id a source declares (contracts/sources): one of another source is dropped ([accept]). */
         private val SOURCE_READINGS = SourceKind.entries.flatMapTo(HashSet()) { it.readings }
+
+        /**
+         * [batch] as the hub takes it from [spec] at [now]: the readings from the future, then those that count.
+         *
+         * A reading stamped ahead of the phone's clock would look fresh for too long (and the same reading delivered again can't be
+         * stored under a substitute time): dropped; the missing data then shows and alarms as no data, and home says the phone's
+         * clock is behind (#50); every LO / HI is stored as the flag (39 / 401, no rate) whichever source sent which raw number. A
+         * reading still on its way from the source used before a source change is dropped: after a change of whose glucose it would
+         * be the previous person's (docs/44 edge case 15).
+         */
+        fun sorted(
+            batch: List<Reading>,
+            spec: SourceSpec?,
+            now: Instant,
+        ): Pair<List<Reading>, List<Reading>> =
+            batch.filter { comesFrom(it, spec) }.mapNotNull(GlucoseRange::normalise).partition { it.t.isAfter(now + FUTURE_TOLERANCE) }
+
+        /** [valid] readings start monitoring: it hasn't started, and one of them is newer than the fence of an ending. */
+        fun arms(
+            record: MonitorRecord,
+            valid: List<Reading>,
+        ): Boolean {
+            val fence = record.armAfterEpochMs?.let(Instant::ofEpochMilli)
+            return record.startedAtEpochMs == null && valid.any { fence == null || it.t.isAfter(fence) }
+        }
 
         /** [r] isn't another source's than [spec] (an id no source declares is anyone's). */
         fun comesFrom(
