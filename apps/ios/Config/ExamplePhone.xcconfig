@@ -1,0 +1,12 @@
+// The first builds for a person's iPhone: made-up data (marked), nothing outside the app and no capability, so that the
+// app id it shares with the Mac isn't touched. Used on top of the project:
+//   xcodebuild … -configuration Debug -sdk iphoneos -xcconfig Config/ExamplePhone.xcconfig
+CODE_SIGN_ENTITLEMENTS =
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM = QWUV9H4A3G
+INFOPLIST_KEY_NSSupportsLiveActivities = NO
+
+// no widget in the app: it isn't embedded, and so not signed either
+EXCLUDED_SOURCE_FILE_NAMES = SukraraWidget.appex
+SIGN_SukraraWidget = NO
+CODE_SIGNING_ALLOWED = $(SIGN_$(TARGET_NAME):default=YES)

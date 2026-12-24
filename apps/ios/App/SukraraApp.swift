@@ -22,6 +22,7 @@ struct SukraraApp: App {
                         RootView()
                     }
                 }
+                .modifier(ExampleMark())
                 .environment(stage.model)
                 .environment(stage)
                 .id(stage.scene)
@@ -52,6 +53,9 @@ struct RootView: View {
             guard phase == .active else { return }
             Task { await model.readPhone() }
         }
-        .modifier(OutsideTheApp())
+        #if !DEBUG
+            // made-up glucose never leaves the app: no widget, no Live Activity
+            .modifier(OutsideTheApp())
+        #endif
     }
 }

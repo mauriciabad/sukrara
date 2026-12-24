@@ -157,12 +157,12 @@ private struct WhosePage: View {
                 ChoiceRow(title: "Yours", line: "From your sensor, or an account that has it") {
                     path.append(.whereFrom)
                 } icon: {
-                    Image(systemName: "person.fill").font(.title2).foregroundStyle(.tint).frame(width: 40)
+                    Image(systemName: "person.fill").font(.title2).foregroundStyle(Color.accentColor).frame(width: 40)
                 }
                 ChoiceRow(title: "Someone else's", line: "Someone you care for, from their Sukrara") {
                     path.append(.followSomeone)
                 } icon: {
-                    Image(systemName: "person.2.fill").font(.title2).foregroundStyle(.tint).frame(width: 40)
+                    Image(systemName: "person.2.fill").font(.title2).foregroundStyle(Color.accentColor).frame(width: 40)
                 }
             } footer: {
                 Text("You can change it any time in Settings › Source.")

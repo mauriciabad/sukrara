@@ -17,10 +17,14 @@ struct HomeView: View {
     @State private var job: TreatmentJob?
     @Namespace private var plus
 
+    /// The form to open once home is there.
+    private let first: TreatmentJob?
+
     /// Opens on `route` or with a form when given.
     init(route: HomeRoute? = nil, job: TreatmentJob? = nil) {
+        first = job
         path = NavigationPath(route.map { [$0] } ?? [])
-        self.job = job
+        self.job = nil
     }
 
     var body: some View {
@@ -36,6 +40,7 @@ struct HomeView: View {
                     }
                 }
         }
+        .task { if let first { job = first } }
         .sheet(item: $job) { job in
             TreatmentEditor(job: job).zoomed(from: job, in: plus)
         }

@@ -55,6 +55,7 @@ struct LogView: View {
                     description: Text("Insulin, carbs and notes you add show here."))
             }
         }
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .navigationTitle("Log")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {

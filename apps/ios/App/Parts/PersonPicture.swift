@@ -13,16 +13,18 @@ struct PersonPicture: View {
     let side: CGFloat
 
     var body: some View {
-        Text(verbatim: name?.first.map(String.init) ?? "·")
-            .font(.system(size: side * 0.44, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: side, height: side)
-            .background(
-                LinearGradient(
-                    colors: look == .you ? [.tilePurple, .tileTeal] : [.tileOrange, .tileRed],
-                    startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: .circle
-            )
-            .accessibilityHidden(true)
+        Group {
+            if let initial = name?.first { Text(verbatim: String(initial)) } else { Image(systemName: "person.fill") }
+        }
+        .font(.system(size: side * 0.44, weight: .semibold))
+        .foregroundStyle(.white)
+        .frame(width: side, height: side)
+        .background(
+            LinearGradient(
+                colors: look == .you ? [.tilePurple, .tileTeal] : [.tileOrange, .tileRed],
+                startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: .circle
+        )
+        .accessibilityHidden(true)
     }
 }

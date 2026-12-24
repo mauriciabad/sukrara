@@ -29,6 +29,7 @@ struct SettingsView: View {
                 SettingsRows(rows: found) { page = $0 }
             }
         }
+        .listSectionSpacing(20)
         .overlay { if !search.isEmpty, found.isEmpty { ContentUnavailableView.search(text: search) } }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)

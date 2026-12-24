@@ -92,6 +92,8 @@ struct TreatmentEditor: View {
             }
         }
         .presentationDetents([size.isAccessibilitySize ? .large : .height(height)])
+        // not the system's glass: a dose is typed here, and the graph behind it would show between the numbers
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
         // a swipe down doesn't throw away what was typed; ✕ does
         .interactiveDismissDisabled(!isEditing && fields != TreatmentForm.Fields())
         .sensoryFeedback(.success, trigger: saved)
@@ -117,7 +119,7 @@ struct TreatmentEditor: View {
     /// The rows, their gaps and the bar at the ordinary text sizes.
     private var height: CGFloat {
         let rows = kinds.filter { $0 != .note }.count + (moment == .custom ? 3 : 2)
-        return 150 + CGFloat(rows) * 52
+        return 140 + CGFloat(rows) * 52
     }
 
     private func amount(_ kind: Treatment.Kind) -> Binding<String> {

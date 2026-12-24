@@ -75,7 +75,7 @@
         var sensor: SensorInfo?
         var treatments: [Treatment] = []
         var alerts = AlertFacts()
-        var link = LinkFacts()
+        var link = LinkFacts(me: "Alex")
         var source = SourceFacts(person: .yours, kind: .sensor)
 
         init(_ scene: DebugScene, now: Date) {
@@ -184,6 +184,10 @@
         /// A week that ends at `last`: calm for its last hour and a half, a low falling and a high rising.
         static func readings(until end: Date, last: Double) -> [GraphReading] {
             var week = RealisticSynthetic.readings(until: end.timeIntervalSince1970, days: 7)
+            // the days before were less calm than the last one, so that the rings differ
+            for i in week.indices.dropLast(1440) where week[i].v > 120 {
+                week[i].v += ((week[i].v - 120) * 0.6).rounded()
+            }
             let perMinute = last < 70 ? 1.3 : last > 180 ? -0.8 : 0.05
             let calm = 90.0
             let blend = 60.0
