@@ -1139,6 +1139,8 @@ object AlertScenarios {
             } else if (sc.mirror && followerTimer.let { it != null && it <= t }) {
                 follow(AlertInput.Tick)
             }
+            // a reading the computer didn't hear is no input of its rules: what was due then still is
+            if (sc.asks && wakesAt == null && timer.let { it != null && it <= t }) wearerDid(wearer(AlertInput.Tick))
             sendImports()
             if (muteAll in 1..wall()) muteAll = 0
             highEvaluate()
