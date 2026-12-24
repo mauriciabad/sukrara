@@ -426,7 +426,12 @@ class SamePersonClockTest {
         val day = at - Duration.ofHours(1)..at + Duration.ofHours(1)
         val deleted = listOf(dose.copy(deleted = true))
 
-        fun back(state: NsSourceState) = state.knowing(deleted).plan(listOf(there), deleted, day).upsert.map { it.id }
+        fun back(state: NsSourceState) =
+            state
+                .knowing(deleted)
+                .plan(listOf(there), deleted, day)
+                .upsert
+                .map { it.id }
         val state = NsSourceState(site = NEXT, device = "Sukrara-a1b2c3", deletions = emptyMap())
         assertEquals(emptyList<String>(), back(state))
         val byASite = mapOf("dose" to Deletion(FIRST, at.toEpochMilli()))
