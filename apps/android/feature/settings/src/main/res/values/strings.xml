@@ -42,7 +42,7 @@
     <string name="st_review_title">Review alert levels</string>
     <string name="st_review_confirmed">Confirmed</string>
     <string name="st_review_not_confirmed">Not confirmed yet</string>
-    <string name="st_review_intro">These levels are in use already. Changes are saved when you confirm.</string>
+    <string name="st_review_intro">Changes are saved when you confirm.</string>
     <string name="st_review_off">Off</string>
     <!-- Review alert thresholds: the no data row, after how long without a reading it alerts ("After 20 min") -->
     <string name="st_review_after">After %1$s</string>

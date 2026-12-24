@@ -56,7 +56,7 @@ data class NotificationPrefs(
     val unit: GlucoseUnit = GlucoseUnit.MGDL,
     /** How the small icon and the chip draw the trend arrow (`graph.arrowStyle`). */
     val arrows: ArrowStyle = ArrowStyle.TURNING,
-    /** The value shows on the lock screen (`statusbar.lockScreen`, #94); off = only "Monitoring" there ([LiveNotificationContent.kept]). */
+    /** The value shows on the lock screen (`statusbar.lockScreen`, #94); off = in its place only "Monitoring" ([LiveNotificationContent.kept]). */
     val lockScreen: Boolean = true,
     /**
      * The lock-screen widget is on and *Hide the notification* too (`lock.widget`, `lock.hideNotification`): the posts
@@ -121,7 +121,7 @@ data class LiveNotificationContent(
      * role; null with none of it.
      */
     val sharing: SharingLine? = null,
-    /** [NotificationPrefs.lockScreen]: public on the lock screen, else a locked phone gets [kept]. */
+    /** [NotificationPrefs.lockScreen]: public on the lock screen, else a locked phone gets [kept] in place of a value or an alert. */
     val lockScreen: Boolean = true,
     /**
      * The value's range in words for the Live Update's title on Android 17 (*In range*, *Low*, *High*…: the big value
@@ -149,8 +149,8 @@ data class LiveNotificationContent(
     val warmup: Warmup? = null,
 ) {
     /**
-     * The same notification on a locked phone while the person keeps the glucose off the lock screen: that Sukrara is monitoring,
-     * nothing it measured, not in its icon either. Its tap and buttons stay.
+     * What a locked phone gets in place of a value or an alert while the person keeps the glucose off the lock screen: that
+     * Sukrara is monitoring, nothing it measured, not in its icon either. Its tap and buttons stay.
      */
     fun kept(): LiveNotificationContent =
         LiveNotificationContent(

@@ -106,7 +106,7 @@ class LiveNotificationBuildTest {
 
     /** #94: the value on the lock screen by default; with the setting off, private behind "Sukrara · Monitoring". */
     @Test fun `the lock screen shows the value unless the person turned it off`() {
-        for (s in listOf(state(), state(mgdl = null), state(ageS = 6 * 60, sensor = SensorState.Ended))) {
+        for (s in listOf(state(), state(mgdl = 50), state(ageS = 8 * 60))) {
             assertEquals(Notification.VISIBILITY_PUBLIC, build(s).visibility)
             val private = build(s, card.copy(lockScreen = false))
             assertEquals(Notification.VISIBILITY_PRIVATE, private.visibility)
@@ -115,6 +115,31 @@ class LiveNotificationBuildTest {
             val text = public.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
             assertEquals(ctx.getString(R.string.monitor_notif_public_text), text)
             assertEquals(Channels.GLUCOSE, public.channelId)
+        }
+    }
+
+    /** #370: only a value is kept back. Whoever looks at the locked phone must not read *Monitoring* when nothing comes or is read. */
+    @Test fun `kept off the lock screen, a locked phone still says that readings stopped, the sensor ended or none is set up`() {
+        val phone = LiveNotification(ctx, locked = { true })
+
+        fun said(n: Notification) =
+            listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT).map { n.extras.getCharSequence(it)?.toString() } +
+                n.actions.orEmpty().map { it.title.toString() } + n.smallIcon.resId.toString()
+        val states =
+            mapOf(
+                state(ageS = 25 * 60) to R.string.monitor_notif_no_readings_since,
+                state(ageS = 6 * 60, sensor = SensorState.Ended) to R.string.monitor_notif_sensor_ended,
+                state(mgdl = null, sensor = SensorState.WarmingUp(now.plusSeconds(1800))) to R.string.monitor_notif_warming_up,
+                state(mgdl = null) to R.string.monitor_notif_waiting,
+                state(mgdl = null).copy(monitoringStartedAt = null) to R.string.monitor_notif_not_monitoring,
+                GlucoseState.Initial to R.string.monitor_notif_not_monitoring,
+            )
+        for ((s, title) in states) {
+            val content = LiveNotificationContent.from(s, now, LiveNotification::face, card.copy(lockScreen = false))
+            assertEquals(title, content.title.res)
+            val n = phone.build(content, now)
+            assertEquals("as with the setting on", said(build(s)), said(n))
+            assertEquals("also where Android hides sensitive notifications", Notification.VISIBILITY_PUBLIC, n.visibility)
         }
     }
 

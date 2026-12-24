@@ -42,7 +42,7 @@
     <string name="st_review_title">Revisar niveles de alerta</string>
     <string name="st_review_confirmed">Confirmados</string>
     <string name="st_review_not_confirmed">Aún sin confirmar</string>
-    <string name="st_review_intro">Estos niveles ya se usan. Los cambios se guardan cuando confirmas.</string>
+    <string name="st_review_intro">Los cambios se guardan cuando confirmas.</string>
     <string name="st_review_off">Desactivada</string>
     <!-- Revisar umbrales de alerta: la fila sin datos, tras cuánto sin lecturas avisa ("Tras 20 min") -->
     <string name="st_review_after">Tras %1$s</string>

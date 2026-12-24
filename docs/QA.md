@@ -158,7 +158,8 @@ restarted after the install): the emulators have no LSPosed. Synthetic data or c
   notifications* on and off and with *Sensitive notifications* off, and on the always-on display; off, only *Sukrara ·
   Monitoring* shows locked, with *Sensitive notifications* on and off, with Sukrara's icon in the status bar over an alarm's page or a
   call, on the always-on display and with *Notification icon* as well as *Chip*; the value is back within two seconds of unlocking (PIN,
-  fingerprint, screen lock *None*, and a PIN that locks 5 s after the screen goes off: on again before that, the value).
+  fingerprint, screen lock *None*, and a PIN that locks 5 s after the screen goes off: on again before that, the value). Off, with no
+  readings for 20 min, a sensor that ended or none set up, a locked phone says that, never *Monitoring*.
 - [ ] A sensor past its end that keeps sending (#343; emulator, `SYNTHETIC --ez on true --ei endsInMin 2`, wait 4 min): the
   value with *Sensor past its end · Replace sensor* under it, `−2m` in red on the card's hour row, *Replace sensor* beside
   the value, no *Sensor ended* anywhere; once the readings stop, *Sensor ended* with *Replace sensor* 15 min later. Mac:
@@ -879,8 +880,8 @@ afterwards). Never a hosted site, never the user's phone.
 Emulator (`medium_phone` wearer, `small_phone` follower; debug = synthetic glucose) and a Mac test build with
 throwaway data. Schema: `contracts/settings/settings.json`; `tools/check/run.sh` covers the rest.
 
-- [ ] Settings › Import and export › *Import settings*, a file with other alert levels: *Review alert levels* says that they are
-      in use already; after *Confirm levels*, and after *Cancel*, *N settings imported*, once. *Reset all settings*: *Settings
+- [ ] Settings › Import and export › *Import settings*, a file with other alert levels: *Review alert levels* says that changes
+      are saved when you confirm; after *Confirm levels*, and after *Cancel*, *N settings imported*, once. *Reset all settings*: *Settings
       reset* the same way.
 - [ ] Settings search (Android, #181), light and dark, English and Spanish: the pill opens the full-screen search with
       the recent searches; *night* lists *Night alerts* once (Alerts), opening it shows Alerts › Night alerts and Back

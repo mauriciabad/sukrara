@@ -117,6 +117,7 @@ import app.mauri.sukrara.core.graph.R as GraphR
  * ([LiveNotificationContent.kept]): Android swaps the public version in only where its own setting hides sensitive notifications,
  * and never for the small icon, which it draws from the notification itself (`IconManager`): over an alarm's page the status bar
  * said the value. [screenOff] posts it before anybody can light the locked phone, the unlock brings the value back ([unlocked]).
+ * Only a value or an alert is kept back: that readings stopped, the sensor ended or none is set up shows on a locked phone too.
  *
  * **Under the lock-screen widget** a post that says nothing the widget doesn't (no alert, no button, no extra line:
  * [LiveNotificationContent.hideUnderWidget]) carries [LockHide.EXTRA]; the System UI module then keeps it off the lock
@@ -362,7 +363,7 @@ class LiveNotification(
     /**
      * The notification for [content] with the alert it carries now; never throws for the card: a picture that fails
      * falls back to text. [mode]: a ring posts on the alert's channel without only-alert-once. Without the value while the
-     * phone is locked and the person keeps it off the lock screen.
+     * phone is locked and the person keeps it off the lock screen; what holds no value and no alert always shows.
      */
     fun build(
         content: LiveNotificationContent,
@@ -370,19 +371,28 @@ class LiveNotification(
         frame: CardFrame? = null,
         mode: Mode = Mode.UPDATE,
     ): Notification {
-        val hidden = !content.lockScreen && lockedNow()
+        // read once: an update may change it while this one is built
+        val alert = alert
+        val secret = !content.lockScreen && (content.look != null || alert != null)
+        val hidden = secret && lockedNow()
         withheld = hidden
-        return if (hidden) build(content.kept(), now, null, mode, hidden = true) else build(content, now, frame, mode, hidden = false)
+        return if (hidden) {
+            build(content.kept(), now, null, mode, alert, secret = true, hidden = true)
+        } else {
+            build(content, now, frame, mode, alert, secret, hidden = false)
+        }
     }
 
+    /** [secret]: it holds what the person keeps off the lock screen; [hidden]: [content] is without it, the phone is locked. */
     private fun build(
         content: LiveNotificationContent,
         now: Instant,
         frame: CardFrame?,
         mode: Mode,
+        alert: GlucoseAlert?,
+        secret: Boolean,
         hidden: Boolean,
     ): Notification {
-        val alert = alert
         // an alert takes the whole notification: the warm-up is its second line, never a timer that would read as the alert's
         val warmup = content.warmup.takeIf { alert == null }
         val ringing = alert != null && (mode != Mode.UPDATE || SystemClock.elapsedRealtime() < ringUntil)
@@ -423,12 +433,12 @@ class LiveNotification(
         listOfNotNull(alert?.sub.takeUnless { hidden }, content.sharing?.let(::sharingText))
             .takeIf { it.isNotEmpty() }
             ?.let { builder.setSubText(it.joinToString(" · ")) }
-        // the lock screen (#94): the value, or with the setting off only "Sukrara · Monitoring" (with an alert: its
-        // title, no value) until the phone is unlocked
-        if (content.lockScreen) {
-            builder.setVisibility(Notification.VISIBILITY_PUBLIC)
-        } else {
+        // the lock screen (#94): all of it, or with the setting off, in place of a value, only "Sukrara · Monitoring" (with
+        // an alert: its title, no value) until the phone is unlocked
+        if (secret) {
             builder.setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publicVersion(alert, channel))
+        } else {
+            builder.setVisibility(Notification.VISIBILITY_PUBLIC)
         }
         // the lock-screen widget says all of it: the System UI module may keep it off the lock screen while the widget
         // shows (never with an alert or a muted note on it: its ring, the window after it, its buttons stay)
@@ -615,8 +625,8 @@ class LiveNotification(
         }
 
     /**
-     * What the lock screen shows with *Glucose on the lock screen* off: that Sukrara is monitoring, or the alert's
-     * title (never a value) on its channel.
+     * What the lock screen shows of a value or an alert with *Glucose on the lock screen* off: that Sukrara is monitoring, or
+     * the alert's title (never a value) on its channel.
      */
     private fun publicVersion(
         alert: GlucoseAlert?,

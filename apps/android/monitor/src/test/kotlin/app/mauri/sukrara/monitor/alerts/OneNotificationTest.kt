@@ -183,6 +183,36 @@ class OneNotificationTest {
         assertTrue(title(posted()), "62" in title(posted()))
     }
 
+    /** The alert is what is kept back then: its own line has the value. */
+    @Test fun `kept off the lock screen, an alert with no value beside it shows its name only`() {
+        val warming = state().copy(latest = null, recent = emptyList(), sensor = SensorState.WarmingUp(now.plusSeconds(1800)))
+        hub = warming
+        val prefs = NotificationPrefs(chip = false, lockScreen = false)
+        firstPost(LiveNotificationContent.from(warming, now, LiveNotification::face, prefs))
+        locked = true
+        presenter(fullScreen = false, onLockScreen = false).show(fire(AlertKind.LOW), settings, silent = false, who = "Ana", relaxedMin = 0)
+        val n = posted()
+        assertEquals(label(R.string.alert_headline_low), title(n))
+        assertEquals(emptyList<CharSequence>(), texts(n))
+        assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+    }
+
+    /** *Separate alert notifications*: a watch gets these from the phone, and would say *Low* without a number. */
+    @Test fun `kept off the lock screen, an alert in a notification of its own keeps its value on a locked phone`() {
+        serviceShows(NotificationPrefs(chip = false, lockScreen = false))
+        locked = true
+        val watch = presenter(watch = true, onLockScreen = false)
+        for (silent in listOf(false, true)) {
+            watch.show(fire(AlertKind.LOW), alarmSettings, silent, who = "Ana", relaxedMin = 0)
+            val own = separate()!!
+            assertEquals("${texts(own)}", 2, texts(own).count { "62" in it || "Ana" in it })
+            // where Android hides sensitive notifications, its name
+            assertEquals(Notification.VISIBILITY_PRIVATE, own.visibility)
+            assertEquals(label(R.string.alert_headline_low), title(own.publicVersion))
+            assertEquals(emptyList<CharSequence>(), texts(own.publicVersion))
+        }
+    }
+
     @Test fun `shown on the lock screen, the screen going off changes nothing`() {
         serviceShows()
         val before = title(posted())
