@@ -1938,6 +1938,6 @@
     <string name="st_car_own_what">Tu glucosa también sin apps de música abiertas</string>
     <string name="st_car_own_cost">Tras una alerta, tus auriculares quizá no pongan música hasta que abras su app</string>
     <!-- it is on, but not shown yet: said in the place of the line above -->
-    <string name="st_car_own_waits">En espera: pon música una vez y se mostrará</string>
+    <string name="st_car_own_waits">En espera: se mostrará tras oír música de una app que los auriculares puedan iniciar</string>
     <string name="st_car_footer">Para explorar o buscar, abre tu app de música desde la lista de apps del coche.</string>
 </resources>

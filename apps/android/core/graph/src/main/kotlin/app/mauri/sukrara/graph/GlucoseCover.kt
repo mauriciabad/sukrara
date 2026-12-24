@@ -153,7 +153,7 @@ object GlucoseCover {
         drawArt(cv, picture, w, h)
         val face = CoverFace(cv, w, h, model, style(config, options), options, shape, surface)
         face.draw { shade -> darken(cv, picture, w, h, shade, if (shape.veiled) VEILED_GROUND else GROUND) }
-        return face.rec
+        return face.rec.also { GlucoseCard.observer?.invoke(it) }
     }
 
     /**

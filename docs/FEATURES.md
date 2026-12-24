@@ -5010,8 +5010,9 @@ wearer and follower, with or without a pump; no root. Off by default: a passenge
 - **Sukrara's card** never says that it plays, so it can't take the wheel's keys from the music and doesn't come to the front by itself: it
   is one swipe away. It takes the music's place 3 s after the music app ends. **What it costs**, as its row says: after an alert,
   headphones may not start music until its app is opened, because Android gives that button to the app that sounded last and has
-  a card. So it is off by default, and it stands only while Sukrara knows which app to give the button back to: until any music has played
-  once, the row says that it waits.
+  a card. So it is off by default, and it stands only while Sukrara knows which app to give the button back to. Until music has played
+  from an app that headphones can start (its media button receiver is open to other apps), the row says that it waits; music from another app
+  doesn't end that. In a call without music it waits too.
 - **Buttons and keys**: play, pause, next, previous, forward, back and the position go to the music app, from the card, the wheel and the
   headphones. **The music app's own buttons** (like, shuffle, repeat…) pass only from apps that say what a button's picture means, those built
   on Android's media3; the others' are missing on Sukrara's card, Spotify's like button among them (`MusicButtons`). The card changes when the
@@ -5045,8 +5046,8 @@ switch's line and the access row, marked; nothing in the car) → the row, or th
 row says the steps) → App info, then the row. *On, no car* (the page and its preview) → connect, or the switch. *On the music's cover* → swipe to
 another card, or the switch: the song's own cover is back at once and the music's own card 2 s later. *A look that waits for Whole cover* (the
 line under the size) → *Use Whole cover*, or another look. *The question before Whole cover* → *Cancel*, or *Use Whole cover*; back with *Fits any
-car*. *Sukrara's card* → its switch, or music that starts; *waiting* (its row) → play any
-music once, or its switch. *Swiped away* → swipe back, or the next start of the music. *Late, old, no readings, warming up, ended* (on the cover,
+car*. *Sukrara's card* → its switch, or music that starts; *waiting* (its row) → music
+from an app that headphones can start, or its switch. *Swiped away* → swipe back, or the next start of the music. *Late, old, no readings, warming up, ended* (on the cover,
 with the time) → the next reading; what needs doing is on the phone. *Access taken away* → the card closes at the next reading, song or minute
 and the music's is back; the row says it. *Disconnected, or monitoring stopped* → the card ends. *Tip open* → *Set up* or close; *closed* →
 *Undo*, *Show closed tips*. TalkBack reads the page like every settings page, and the preview with the card's own sentence; in the car the

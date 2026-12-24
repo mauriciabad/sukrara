@@ -2485,7 +2485,7 @@ redesign (the cover whole and bright). No picture goes in the repository. A rele
 - [ ] A test alert while the glucose is on the card: next, pause and a tap on the card don't stop it. Only the phone does.
 - [ ] A call and a spoken direction: the call has the screen; afterwards the music's card with the glucose, playing or paused as the music is.
 - [ ] No music app open: no card of Sukrara's. With *Sukrara's card* on: one swipe away, still there after a minute (or its row says that it
-      waits: play any music once). *Play* on it: write down what starts.
+      waits for music from an app that headphones can start). *Play* on it: write down what starts.
 - [ ] **The headphones after an alert** (docs/58, check 12): music paused, a test alert, the phone out of the car, *play* on the headphones: the
       music app starts. Once more with no music app open and *Sukrara's card* on: write down what happens.
 - [ ] Each *Look* in both sizes, by day and at night: what is cut, what the car writes over, what is read at one look from the driver's seat.

@@ -1988,6 +1988,6 @@
     <string name="st_car_own_what">Your glucose also when no music app is open</string>
     <string name="st_car_own_cost">After an alert, headphones may not start music until you open its app</string>
     <!-- it is on, but not shown yet: said in the place of the line above -->
-    <string name="st_car_own_waits">Waiting: play any music once and it shows</string>
+    <string name="st_car_own_waits">Waiting: it shows after music from an app that headphones can start</string>
     <string name="st_car_footer">To browse or search, open your music app from the car\'s app list.</string>
 </resources>

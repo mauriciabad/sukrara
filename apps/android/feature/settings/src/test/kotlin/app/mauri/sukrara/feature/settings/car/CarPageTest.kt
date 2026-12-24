@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -28,28 +29,50 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.core.data.settings.CarSettings
+import app.mauri.sukrara.core.model.AlertUiState
+import app.mauri.sukrara.core.model.AppBuild
+import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.CarPort
 import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.CoverSize
 import app.mauri.sukrara.core.model.GlucoseUnit
+import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
+import app.mauri.sukrara.feature.settings.AppOutput
+import app.mauri.sukrara.feature.settings.Distribution
+import app.mauri.sukrara.feature.settings.FakeAlertSettingsStore
+import app.mauri.sukrara.feature.settings.FakeReadiness
+import app.mauri.sukrara.feature.settings.NoSystemAccess
+import app.mauri.sukrara.feature.settings.PreviewChoice
 import app.mauri.sukrara.feature.settings.R
+import app.mauri.sukrara.feature.settings.RecordingControls
+import app.mauri.sukrara.feature.settings.SettingsDeps
+import app.mauri.sukrara.feature.settings.SettingsRoute
+import app.mauri.sukrara.feature.settings.SettingsScreen
+import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CoverLook
+import app.mauri.sukrara.graph.GlucoseCard
+import app.mauri.sukrara.graph.GlucoseCover
 import app.mauri.sukrara.graph.GraphConfig
+import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.RoundedFont
+import app.mauri.sukrara.graph.cover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -115,7 +138,7 @@ class CarPageTest {
 
     /** The page with its ViewModel, as the app shows it. */
     private fun show(car: FakeCar = FakeCar(CarState(access = true))): FakeCar {
-        val vm = CarViewModel(settings, car)
+        val vm = CarViewModel(settings, car, flowOf(false))
         compose.setContent {
             SukraraTheme {
                 CompositionLocalProvider(LocalReducedMotion provides true) {
@@ -387,7 +410,7 @@ class CarPageTest {
         compose.onNode(card).assertIsOn()
         says(R.string.st_car_own_waits)
         compose.onNodeWithText(text(R.string.st_car_now_play)).assertExists()
-        // music has played once: the card stands, and the row says its cost again
+        // such music has played: the card stands, and the row says its cost again
         ui = ui.copy(car = ui.car.copy(ownCardWaits = false, ownCard = true))
         compose.waitForIdle()
         says(R.string.st_car_own_cost)
@@ -423,6 +446,69 @@ class CarPageTest {
         row(R.string.st_preview_yours).performClick()
         compose.waitForIdle()
         compose.onNode(hasContentDescription("163", substring = true)).assertExists()
+    }
+
+    /** The arrows drawn on [surface]'s covers while [draw] runs, as the layout report names them. */
+    private fun arrows(
+        surface: CardSurface,
+        draw: () -> Unit,
+    ): Set<String> {
+        val seen = mutableSetOf<String>()
+        GlucoseCard.observer = { l -> if (l.surface == surface) l.all("value.trend").forEach { seen += it.info } }
+        try {
+            draw()
+        } finally {
+            GlucoseCard.observer = null
+        }
+        return seen
+    }
+
+    /** #289: with *Same as your pump* untouched the arrow is the pump's own. The car draws from `AppGraph.graphConfig`: the same call. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `with a MiniMed pump the page draws the arrow that the car draws`() {
+        val deps =
+            object : SettingsDeps {
+                override val settings = this@CarPageTest.settings
+                override val alertSettings = FakeAlertSettingsStore()
+                override val alertControls = RecordingControls()
+                override val alertState = flowOf(AlertUiState())
+                override val readiness = FakeReadiness()
+                override val appVersion = "0.27.0"
+                override val distribution = Distribution.GitHub
+                override val appBuild = AppBuild.Release
+                override val updates = null
+                override val clock = FakeClock()
+                override val sensor = flowOf(SensorState.None)
+                override val appsShared = flowOf(emptySet<AppOutput>())
+                override val systemAccess = NoSystemAccess
+                override val car = FakeCar(CarState(access = true))
+                override val pumpArrows = flowOf(true)
+            }
+        val config = stored { GraphSettings.config(settings, deps.pumpArrows).first() }
+        val cover = CarChoices().cover(config)
+        val car = arrows(CardSurface.MUSIC_COVER) { GlucoseCover.image(null, CarScenes.MINE, config, cover.options, cover.shape) }
+        val page =
+            arrows(CardSurface.SETTINGS_EXAMPLE) {
+                compose.setContent {
+                    SukraraTheme(dark = false, dynamic = false) {
+                        SettingsScreen(
+                            deps,
+                            SettingsRoute.AndroidAuto,
+                            navigate = {},
+                            onBack = {},
+                            openSensor = {},
+                            openSharing = {},
+                            ownCard = { CarScenes.MINE },
+                            previewChoice = PreviewChoice().apply { yours = true },
+                        )
+                    }
+                }
+                compose.waitForIdle()
+                compose.onRoot().captureToImage()
+            }
+        assertEquals("the pump's, not the turning arrow", setOf("stacked 1 down"), car)
+        assertEquals("the preview, the sizes and every look", car, page)
     }
 
     /** TalkBack hears each look by its name and what its picture shows. */

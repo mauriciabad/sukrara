@@ -4,10 +4,6 @@
      SPDX-License-Identifier: GPL-3.0-or-later -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <queries>
-        <!-- Android Auto: it tells any app whether the phone is connected to it (CarConnection) -->
-        <package android:name="com.google.android.projection.gearhead" />
-    </queries>
     <application>
         <!-- Exported without a permission on purpose: the launcher (any home app) sends the widget broadcasts and
              opens the settings screen; they only redraw / edit this placement and show nothing beyond the widget. -->

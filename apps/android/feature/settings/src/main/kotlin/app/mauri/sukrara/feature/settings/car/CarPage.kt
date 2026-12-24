@@ -88,6 +88,7 @@ import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.cover
 import app.mauri.sukrara.graph.wholeOnly
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -136,9 +137,11 @@ object NoCar : CarPort {
 class CarViewModel(
     private val settings: SettingsRepository,
     private val port: CarPort,
+    /** The readings come from a pump that sends its own arrow: the car draws that one, so the page does too. */
+    pumpArrows: Flow<Boolean>,
 ) : ViewModel() {
     val ui: StateFlow<CarUi?> =
-        combine(CarSettings.choices(settings), port.state, GraphSettings.config(settings), ::CarUi)
+        combine(CarSettings.choices(settings), port.state, GraphSettings.config(settings, pumpArrows), ::CarUi)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun <T : Any> set(

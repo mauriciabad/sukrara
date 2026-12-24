@@ -191,7 +191,7 @@ Android Auto*, and still opens.
 | **Look** · **Aspecto** | *Mini graph* (Recommended), *Big number*, *Graph*, *Lower half*, *Corner* | *Minigráfica* (Recomendado), *Número grande*, *Gráfica*, *Mitad inferior*, *Esquina* | mini graph | *Lower half*, *Corner*: *Needs Whole cover* · *Necesita Portada entera* |
 | Labels | **Axis labels** · Your range and how long ago | **Etiquetas de los ejes** · Tu rango y hace cuánto | off | Other looks: *Only on Mini graph* · *Solo en Minigráfica*. Then *Needs Whole cover*. *Graph*, whole: *Graph always has them* · *Gráfica siempre las tiene* |
 | Metrics | **Metrics shown** (`st_shown`): Same as the app, None, Only 1, Up to 2 | Its existing words | same as the app, two at most | Corner: *No room in the corner* · *No cabe en la esquina* |
-| Without music | **Sukrara's card** · Your glucose also when no music app is open. Then its cost, in both: "After an alert, headphones may not start music until you open its app"; while it waits, instead: "Waiting: play any music once and it shows" | **Tarjeta de Sukrara** · Tu glucosa también sin apps de música abiertas. "Tras una alerta, tus auriculares quizá no pongan música hasta que abras su app"; "En espera: pon música una vez y se mostrará" | off | |
+| Without music | **Sukrara's card** · Your glucose also when no music app is open. Then its cost, in both: "After an alert, headphones may not start music until you open its app"; while it waits, instead: "Waiting: it shows after music from an app that headphones can start" | **Tarjeta de Sukrara** · Tu glucosa también sin apps de música abiertas. "Tras una alerta, tus auriculares quizá no pongan música hasta que abras su app"; "En espera: se mostrará tras oír música de una app que los auriculares puedan iniciar" | off | |
 | See also | *Metrics*, *Graph*; and *Metrics shown* leads here | | | |
 | Footer | To browse or search, open your music app from the car's app list. | Para explorar o buscar, abre tu app de música desde la lista de apps del coche. | | |
 
@@ -266,7 +266,7 @@ For docs/FEATURES.md, with the engine and the page:
 | On, no car | The page and its preview | Connect; the switch |
 | On the music's cover | The car's card | Swipe to another card; the music app; the switch |
 | *Sukrara's card* | The car, one swipe away | Its switch; music that starts |
-| *Sukrara's card* on, and it waits: nobody knows whom the headphones' *play* would be taken from | Its row, in the place of the cost: "Waiting: play any music once and it shows" | Any music, once; its switch |
+| *Sukrara's card* on, and it waits: nobody knows whom the headphones' *play* would be taken from | Its row, in the place of the cost: "Waiting: it shows after music from an app that headphones can start" | Such music; its switch. An app without a media button receiver that others may name doesn't end it |
 | Value late, old, gone; sensor warming up, ended | On the cover, with the time | A new reading; the phone |
 | A music app that never shows the glucose (it casts, or has no title) | Its own card | None of ours; nothing is lost |
 | The card swiped away | The car's other cards | Swipe back; the next start of the music |
