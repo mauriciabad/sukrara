@@ -5019,9 +5019,11 @@ ages by itself from its own time with the phone away.
 - **Motion**: on a new reading in the seconds after a wrist raise or a button, the bead and its trail glide to their
   new places and the arrow turns (0.9 s, a slight overshoot); a reading that comes while the screen is dim, or with the
   face back from a menu or a notification, is simply drawn in place.
-- **It never gives way to the watch's own face** (#365): a frame that can't be drawn (no room for its pictures, data of an
-  unexpected kind) is replaced by a plain one, the time and the value in the watch's own fonts (the value only up to 5
-  min old, with its age from 90 s; none in private), and the next frame is the face again.
+- **It never gives way to the watch's own face** (#365): its pictures leave a third of the watch's graphics memory free
+  even when one look follows another at once, and a part of the phone's message that is broken is left out by itself, the
+  glucose stays. A frame that still can't be drawn is replaced by a plain one, the time and the value in the watch's own
+  fonts (the value only up to 5 min old, with its age from 90 s; none in private; always-on moves it against burn-in as
+  the face), and the next frame is the face again.
 
 **From the phone** (docs/43).
 - Sukrara's watch faces (Sukrara Aura, `contracts/watchface/aura`, the one so far) show what this phone's card and

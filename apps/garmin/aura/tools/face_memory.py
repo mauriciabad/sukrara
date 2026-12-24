@@ -12,7 +12,8 @@ input). The probe hands the face a payload of contracts/watchface/payload/cases.
 sensor's dates, a pump's active insulin and state) as its background does, a new reading every 15 frames (the dial's
 repaint, the glide, the old payload beside the new), with the default settings first, then the heaviest (lasers, both
 rails with the sensor's, weather and the second zone on top, a forecast at the bottom). The second frame is always-on,
-right after the first (#365: the graphics pool). The face's code and data count, and the probe's own (2.2 KB) too:
+right after the first (#365: the graphics pool, face_pool.py's); a frame that fails and shows the plain one fails the
+test. The face's code and data count, and the probe's own (2.2 KB) too:
 the face alone peaks that much lower. Linux (CI): under Xvfb (xvfb-run), like garmin_test.py run.
 
 Why: the owner's Descent Mk3 43 put the default face back 3 times a day, "Out Of Memory" at the bottom fields' icon
@@ -159,7 +160,8 @@ def instrument(src):
     edit("AuraView.mc", [
         ("        Link.pickUp(Time.now().value());\n", "        AuraMemProbe.start();\n        Link.pickUp(Time.now().value());\n"),
         ("        var m = new AuraModel(input());\n", "        var m = new AuraModel(input());\n        AuraMemProbe.note();\n"),
-        ("        AuraDraw.draw(dc, m, sx, sy);\n    }", "        AuraDraw.draw(dc, m, sx, sy);\n        AuraMemProbe.finish();\n    }"),
+        ("        AuraDraw.draw(dc, m, s[0], s[1]);\n", "        AuraDraw.draw(dc, m, s[0], s[1]);\n        AuraMemProbe.finish();\n"),
+        ("            AuraPlain.draw(dc);\n", "            AuraPlain.draw(dc);\n            Toybox.System.println(\"PLAIN|\" + AuraMemProbe.frame);\n"),
     ])
     # after each part of the draw (a line `part(dc, m);`) and before each drop() of the halo and the draw
     p = os.path.join(src, "AuraDraw.mc")
@@ -260,6 +262,10 @@ def report(text, lines, frames):
     if "Out Of Memory" in text or "Encountered an app crash" in text:
         print(text[-2000:])
         print("face_memory: the face crashed in the simulator (above)")
+        return 1
+    if "PLAIN|" in text:
+        print(text[-2000:])
+        print("face_memory: a frame failed and the plain one took its place (above, #365)")
         return 1
     if not lines:
         print(text[-2000:])

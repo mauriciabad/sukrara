@@ -13,7 +13,8 @@ face_memory.py's.
 Each case goes in the way real data does: the payload through the background's hand-over in storage (Link.pickUp), then
 read, laid out and drawn; the watch's own values (complications, weather) and the graphics pool's answer through a stub
 in a copy of the source, as face_memory.py's probe. A case that stops the face is named with the simulator's error, and
-the run goes on from the next one. Linux (CI): under Xvfb (xvfb-run), like garmin_test.py run.
+the run goes on from the next one; so is one that leaves the plain frame (AuraPlain) in the face's place, but for the two
+where the pool gives no pictures. Linux (CI): under Xvfb (xvfb-run), like garmin_test.py run.
 """
 import argparse
 import copy
@@ -109,8 +110,10 @@ def cases():
     out.append({"n": "settings no list has", "p": base, "s": {"dial": 99, "halo": -1, "topField": 999, "field1": -7, "tz2": 500}})
     out.append({"n": "always-on", "p": base, "x": "aod"})
     out.append({"n": "a draw after always-on", "p": base})
-    out.append({"n": "the dial's picture gone", "p": base, "x": "gone"})
-    out.append({"n": "no graphics memory for the dial", "p": put(base, "g.v", 240), "x": "full"})
+    out.append({"n": "the pool gives no pictures", "p": base, "x": "gone"})
+    out.append({"n": "a draw after that", "p": base})
+    out.append({"n": "no graphics memory", "p": put(base, "g.v", 240), "x": "full"})
+    out.append({"n": "a draw after that one", "p": put(base, "g.v", 240)})
     out.append({"n": "storage full", "p": put(base, "g.v", 130), "x": "store"})
     out.append({"n": "a usual reading after all that", "p": put(base, "g.v", 118)})
     return out
@@ -162,6 +165,10 @@ class AuraOddView extends AuraView {
 
     function onUpdate(dc as Graphics.Dc) as Void {
         if (AuraOdd.start()) {
+            if (AuraOdd.on("store")) {
+                AuraView.onUpdate(dc); // a report that finds no room may cost one frame, never the next ones too
+            }
+            AuraOdd.plain = false;
             AuraView.onUpdate(dc);
             AuraOdd.finish();
         }
@@ -171,6 +178,7 @@ class AuraOddView extends AuraView {
 module AuraOdd {
     var k = null; // the case drawn now
     var at as Number = 0;
+    var plain as Boolean = false; // the draw showed the plain frame
     const NEXT = "odd%(run)d"; // where the next case waits; this run's own (the simulator keeps an app's storage)
 
     // the cases' times moved to the watch's now
@@ -235,7 +243,7 @@ module AuraOdd {
     }
 
     function finish() as Void {
-        System.println("DREW|" + at);
+        System.println((plain ? "PLAIN|" : "DREW|") + at);
         k = null;
     }
 
@@ -300,7 +308,8 @@ def instrument(src, link):
     edit(os.path.join(src, "AuraWatch.mc"), [("AuraComp.vals[type]", "AuraOdd.comp(type)"),
                                              ("Weather.getCurrentConditions()", "AuraOdd.weather()"),
                                              ("Weather.getDailyForecast()", "AuraOdd.days()")])
-    edit(os.path.join(src, "AuraDial.mc"), [("(cache as Graphics.BufferedBitmapReference).get()", "AuraOdd.bitmap(cache)")])
+    edit(os.path.join(src, "AuraDraw.mc"), [("r.get()", "AuraOdd.bitmap(r)")])
+    edit(os.path.join(src, "AuraPlain.mc"), [('AuraWatch.drew("p");', 'AuraWatch.drew("p"); AuraOdd.plain = true;')])
     edit(os.path.join(link, "Link.mc"), [("Application.Storage.setValue(", "AuraOdd.store(")])
 
 
@@ -343,7 +352,7 @@ def run(keep, only):
 
 def simulate(todo, prg, work):
     """Runs the cases; a stopped face is started again and goes on with the next one (its place is in its storage)."""
-    drew, failed, idle, runs = set(), {}, 0, 0
+    drew, plain, failed, idle, runs = set(), set(), {}, 0, 0
     while len(drew) + len(failed) < len(todo) and idle < 3:
         if not gt.simulator_running():
             gt.start_simulator()
@@ -357,15 +366,16 @@ def simulate(todo, prg, work):
                 text = open(log, encoding="utf-8", errors="replace").read()
                 if len(text) != size:
                     size, still = len(text), time.time()
-                if "DONE" in text or "Error:" in text or "app crash" in text:
+                if "DONE" in text or "app crash" in text:
                     time.sleep(1)
                     break
             gt.end(proc)
         text = open(log, encoding="utf-8", errors="replace").read()
         before = len(drew) + len(failed)
-        drew |= {int(l.split("|")[1]) for l in text.splitlines() if l.startswith("DREW|")}
+        drew |= {int(l.split("|")[1]) for l in text.splitlines() if l.startswith(("DREW|", "PLAIN|"))}
+        plain |= {int(l.split("|")[1]) for l in text.splitlines() if l.startswith("PLAIN|")}
         began = [int(l.split("|")[1]) for l in text.splitlines() if l.startswith("ODD|")]
-        crashed = "Error:" in text or "app crash" in text
+        crashed = "app crash" in text  # a caught error prints its own "Error:", too
         if crashed and began and began[-1] not in drew:
             failed[began[-1]] = text[text.rindex("ODD|"):].split("\n", 1)[1]
         idle = 0 if len(drew) + len(failed) > before else idle + 1
@@ -376,8 +386,12 @@ def simulate(todo, prg, work):
     missing = [i for i in range(len(todo)) if i not in drew and i not in failed]
     if missing:
         print("face_odd: %d cases not drawn, the first \"%s\"" % (len(missing), todo[missing[0]]["n"]))
-    print("face_odd: %d cases, %d drawn, %d stopped the face" % (len(todo), len(drew), len(failed)))
-    return 1 if failed or missing else 0
+    # the plain frame is for a pool that gives nothing; data that always brings it would hide the face for good
+    hidden = [i for i in sorted(plain) if todo[i].get("x") not in ("gone", "full")]
+    for i in hidden:
+        print("face_odd: the plain frame in the face's place by \"%s\"" % todo[i]["n"])
+    print("face_odd: %d cases, %d drawn (%d of them plain), %d stopped the face" % (len(todo), len(drew), len(plain), len(failed)))
+    return 1 if failed or missing or hidden else 0
 
 
 def main(argv):

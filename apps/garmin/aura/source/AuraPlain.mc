@@ -10,22 +10,25 @@ import Toybox.Time;
 // nothing of the graphics pool or the layout. The value only while it is current or late (its age beside it then), never
 // in private: an old value has no strike-through here, so it doesn't show.
 module AuraPlain {
+    // Whatever fails here ends the frame with what is drawn by then, the time first: nothing leaves it.
     function draw(dc as Graphics.Dc) as Void {
-        var c = System.getClockTime();
-        var y = dc.getHeight() / 2;
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
-        dc.setColor(AuraWatch.lowPower ? 0x7A7A80 : 0xFFFFFF, Graphics.COLOR_TRANSPARENT);
-        text(dc, y - 50, Graphics.FONT_NUMBER_MEDIUM, AuraMath.hm(c.hour, c.min, System.getDeviceSettings().is24Hour));
         try {
-            AuraWatch.drew("p"); // the phone's log says it (docs/43 "The screen")
+            var low = AuraWatch.lowPower;
+            // always-on's walk against burn-in, as the face's
+            var at = low ? AuraWatch.shift() : [0, 0];
+            var c = System.getClockTime();
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+            dc.clear();
+            dc.setColor(low ? 0x7A7A80 : 0xFFFFFF, Graphics.COLOR_TRANSPARENT);
+            text(dc, at, -50, Graphics.FONT_NUMBER_MEDIUM, AuraMath.hm(c.hour, c.min, System.getDeviceSettings().is24Hour));
             var s = value(Time.now().value());
             if (s != null) {
-                text(dc, y + 50, Graphics.FONT_LARGE, s);
+                text(dc, at, 50, Graphics.FONT_LARGE, s);
             }
         } catch (e) {
-            // the time alone
+            e.printStackTrace();
         }
+        AuraWatch.drew("p"); // the phone's log says it (docs/43 "The screen")
     }
 
     function value(now as Number) as String? {
@@ -37,7 +40,7 @@ module AuraPlain {
         return s != null && x.freshness == SukraraFace.LATE ? s + " · " + x.ageS / 60 + " min" : s;
     }
 
-    function text(dc as Graphics.Dc, y as Number, font as Graphics.FontDefinition, s as String) as Void {
-        dc.drawText(dc.getWidth() / 2, y, font, s, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    function text(dc as Graphics.Dc, at as Array, y as Number, font as Graphics.FontDefinition, s as String) as Void {
+        dc.drawText(dc.getWidth() / 2 + (at[0] as Number), dc.getHeight() / 2 + (at[1] as Number) + y, font, s, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
