@@ -81,7 +81,7 @@ class FakePresenter : AlertPresenter {
         log += (if (silent) "plain resume " else "plain ") + firing.kind.wire
     }
 
-    override fun showProblem(group: AlertGroup, silent: Boolean) {
+    override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) {
         slots[group] = "problem"
         log += (if (silent) "problem resume " else "problem ") + group.wire
     }
@@ -178,17 +178,25 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
 
     /** The diagnostic log's lines. */
     val logged = mutableListOf<String>()
+
+    /** The diagnostic log's events: what rang and how. */
+    val said = mutableListOf<String>()
     private var ids = 0
 
     fun runtime(
         stored: Flow<List<Treatment>> = treatments,
+        presenter: AlertPresenter = this.presenter,
+        calls: AndroidCalls = AndroidCalls.Direct,
+        alarmCalls: AndroidCalls = AndroidCalls.Direct,
+        alarm: AlertAlarm = this.alarm,
+        events: AlertEventSink = AlertEventSink { },
         ringsHold: (String, Long) -> Boolean = { _, _ -> true },
     ) = AlertRuntime(
         store,
         stored,
         presenter,
         alarm,
-        { },
+        events,
         { published = it },
         clock,
         newId = { "id${++ids}" },
@@ -201,7 +209,13 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
             logged += it
             SentLog.line(it)
         },
+        logEvent = {
+            said += it
+            SentLog.line(it)
+        },
         ringsHold = ringsHold,
+        calls = calls,
+        alarmCalls = alarmCalls,
     )
 
     fun reading(mgdl: Int, at: Instant = clock.now()) = Reading(at, mgdl, null, SourceId.Libre3)

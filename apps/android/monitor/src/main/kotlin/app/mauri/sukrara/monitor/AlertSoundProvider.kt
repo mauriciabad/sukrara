@@ -10,6 +10,8 @@ import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Binder
+import android.os.Process
 import android.provider.OpenableColumns
 import android.provider.Settings
 import app.mauri.sukrara.alerts.AlertKind
@@ -41,6 +43,10 @@ class AlertSoundProvider : ContentProvider() {
         val ctx = context ?: return null
         val kind = uri.lastPathSegment?.let(AlertKind::fromWire) ?: return null
         val module = ctx.alertsModuleNow
+        // System UI asks: Android sounds this alert. Not where Sukrara, which reads its own sound here too, just did (RingProof).
+        // Android's system process may look at a sound that it then doesn't play: no sign of anything
+        val caller = Binder.getCallingUid()
+        if (caller != Process.myUid() && caller != Process.SYSTEM_UID && module?.rings?.asked(kind) == false) return null
         val sounds =
             module?.sounds?.value
                 ?: if (!ctx.userUnlocked) {

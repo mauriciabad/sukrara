@@ -103,7 +103,7 @@ class AlertsModule(
     private val pumpAlarms: Flow<PumpAlarmsNow?> = emptyFlow(),
     /** The diagnostic log (`DiagLog`, a report's *Recent activity*): what failed and its exception class, never values. */
     diagLog: (String) -> Unit = {},
-    /** The diagnostic log too: what rang (with how loud the phone was, [PhoneSound]) and what the person answered. */
+    /** The diagnostic log too: what rang, by whom and how loud the phone was ([Rang]), and what the person answered. */
     private val logEvent: (String) -> Unit = {},
     /** Whether this phone can add entries now (the quick treatment dialog opens): an alert offers *Treatment*. */
     canLogTreatments: () -> Boolean = { false },
@@ -170,14 +170,26 @@ class AlertsModule(
             .keptReading("alerts on the lock screen") { false }
             .stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** Whether each ring sounded; `AlertSoundProvider` tells it when Android plays one. */
+    val rings =
+        RingProof(
+            AndroidRingPhone(
+                ctx,
+                onlyVibratesUnlocked = {
+                    // a ringing alert in a process that just started may come before the store answered: read it then
+                    val answer = unlockedNow.value ?: runBlocking { unlockedAnswer.first() }
+                    NotificationCooldown.appPlays(NotificationCooldown.vibrateOnlyWhenUnlocked(ctx), answer)
+                },
+                noSound = { kind -> sounds.value?.soundOf(kind) == AlertSoundPicker.NONE },
+            ),
+            clock = android.os.SystemClock::elapsedRealtime,
+            calls = TimedCalls(OWN_RING_MS),
+        )
+
     val notifier =
         AlertNotifier(
             ctx,
-            UnlockedAlertSound(ctx) {
-                // a ringing alert in a process that just started may come before the store answered: read it then
-                val answer = unlockedNow.value ?: runBlocking { unlockedAnswer.first() }
-                NotificationCooldown.appPlays(NotificationCooldown.vibrateOnlyWhenUnlocked(ctx), answer)
-            },
+            rings,
             unit = { unitNow.value },
             canLog = canLogTreatments,
             // LibreView's maintenance, from the source: no data says why (docs/45; the timing is the engine's, unchanged)
@@ -201,7 +213,10 @@ class AlertsModule(
         )
 
     /** Settings' sound preview and *Send a test alert*. */
-    val tryOut = AlertTryOut(ctx, notifier)
+    val tryOut =
+        AlertTryOut(ctx, notifier) { test ->
+            scope.launch { notifier.prove(listOf(test)).forEach { logEvent("test alert, ${test.kind.wire}: ${it.words}") } }
+        }
 
     /** *Separate alert notifications* now (off until the store answered: the glucose notification carries the alert). */
     private val separateNow =
@@ -238,7 +253,9 @@ class AlertsModule(
             hub::setAlerts,
             clock,
             log = log,
-            logEvent = { line -> logEvent(if (line.endsWith("rang")) "$line (${PhoneSound.now(ctx)})" else line) },
+            logEvent = logEvent,
+            calls = TimedCalls(POST_MS),
+            alarmCalls = TimedCalls(ALARM_MS),
             lockedBoot = LockedBootStore.of(ctx)::write,
             elapsed = { android.os.SystemClock.elapsedRealtime() / 1000 },
             locked = { runCatching { PhoneLock.now(ctx) }.getOrDefault(true) },
@@ -289,7 +306,7 @@ class AlertsModule(
             unlockedAnswer,
             { alertSettings.set(UNLOCKED_SOUND, it.wire) },
             // the unlocked test: Android's behaviour alone, without Sukrara's own unlocked sound (#183)
-            { kind, settings -> notifier.showTest(kind, settings, ownUnlockedSound = false) },
+            { kind, settings -> notifier.showTest(kind, settings, ownSound = false) },
             // the quiet-alerts warning hidden on purpose (schema `alerts.quietHidden`)
             alertSettings
                 .flow(QUIET_HIDDEN)
@@ -412,6 +429,14 @@ class AlertsModule(
 
         /** How long a check waits for the set as it is now (before the first unlock it can't be read) before the saved one. */
         private const val SET_READ_MS = 3_000L
+
+        /**
+         * How long Android may take to show an alert, to set the alarm and to start Sukrara's own player (ms). A post draws the
+         * graph and takes some 0.1 s, a second on a busy phone. All of them together end within a check's broadcast (9 s).
+         */
+        private const val POST_MS = 3_000L
+        private const val ALARM_MS = 1_000L
+        private const val OWN_RING_MS = 2_000L
 
         /** After a check that was cut off, the next one (s). */
         private const val AGAIN_S = 60L

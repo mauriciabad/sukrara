@@ -56,9 +56,9 @@ class AlertEffectIsolationTest {
             inner.showPlain(firing, settings, silent, who)
         }
 
-        override fun showProblem(group: AlertGroup, silent: Boolean) {
+        override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) {
             if (failing) throw SecurityException("refused")
-            inner.showProblem(group, silent)
+            inner.showProblem(group, kind, silent)
         }
 
         override fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long) {

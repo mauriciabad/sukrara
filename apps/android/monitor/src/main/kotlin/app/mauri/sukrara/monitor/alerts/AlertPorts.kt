@@ -59,12 +59,22 @@ interface AlertPresenter {
 
     /**
      * The last resort when [showPlain] failed too: "Sukrara couldn't show an alert · Open Sukrara" on the `status`
-     * channel (*Monitoring problems*), in [group]'s slot (a later alert replaces it, [clear] removes it).
+     * channel (*Monitoring problems*), in [group]'s slot (a later alert replaces it, [clear] removes it). [kind]: the alert's.
      */
-    fun showProblem(group: AlertGroup, silent: Boolean)
+    fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean)
 
     /** Right before an alert rings: waits (a second at most) until nothing of the app's can mute its sound. */
     suspend fun beforeRing() = Unit
+
+    /**
+     * Waits until the rings of one moment have sounded, those of [due] in their order, and sounds what Android didn't play:
+     * how each came out ([RingProof]). Only then does a ring count as rung.
+     */
+    suspend fun prove(due: List<DueRing>): List<Rang> =
+        due.map { if (it.posted) Rang(Rang.By.ANDROID, "rang") else Rang(Rang.By.NOBODY, "couldn't be shown") }
+
+    /** A loud post of [group] that had been given up returned after all: it rang another way, so its sound stops. */
+    fun late(group: AlertGroup) = Unit
 
     /** Replaces the group's slot with "[side] alerts muted · until [until]" (count-down, Unmute, Change time). */
     fun showMuted(group: AlertGroup, side: Side, kind: AlertKind, until: Long, settings: AlertSettings, now: Long)
@@ -79,6 +89,9 @@ interface AlertPresenter {
     fun showPump(kind: PumpAlertKind, cause: PumpAlarm, who: String?, silent: Boolean) = Unit
 
     fun clearPump(kind: PumpAlertKind) = Unit
+
+    /** One was swiped away: a sound of Sukrara's own stops. */
+    fun pumpSeen() = Unit
 
     /**
      * *Sensor ended* on a phone that doesn't read your own glucose (SPEC §10), sounding as no data does here, like an

@@ -411,6 +411,13 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       USE_FULL_SCREEN_INTENT deny`): the ring as a heads-up, Settings › Alerts › Very low says so with *Allow*. The sound and
       the vibration are the same in each (`logcat -b events -s notification_alert`). Turned, largest text, TalkBack (it says
       the alert, then the card), Spanish, light and dark.
+- [ ] Alerts in the car (#372; Android Auto's Desktop Head Unit on an emulator, then a real car, parked): connected, `ALERTS --es
+      kinds very_low`, `low`, `no_data`, one at a time: Android's own log says mute reason 256 (`logcat -b events -s
+      notification_alert`) and `logcat -s SukraraDebug` says `SUKRARA` 1 to 3 s later, once; not connected: `ANDROID` at once.
+      The same from the rules (`SYNTHETIC --ei cycle 135`), *Send a test alert*, during a call (`adb emu gsm call 5551234`: quiet
+      and short), and with a sound chosen in Android's settings. Music in the car stops for an alarm and comes back. Do Not
+      Disturb without alarms, *Silent* on the channel, volume 0, silent mode at notification volume: nothing sounds. A swipe or
+      *Mute* stops the sound. *Recent activity* says who sounded it.
 - [ ] Quiet while heading back into range (#193): emulator `SYNTHETIC --ei cycle 135` (the trough now): *Very low
       glucose* rings; about 10 min later, rising, its repeat doesn't come and Active now / the home sheet say *Low
       alerts muted while rising back into range* with **Alert me anyway** (es *… mientras sube hacia el rango*);

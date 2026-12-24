@@ -1,0 +1,276 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.alerts
+
+import app.mauri.sukrara.alerts.AlertEvent
+import app.mauri.sukrara.alerts.AlertGroup
+import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.Firing
+import app.mauri.sukrara.alerts.Side
+import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.pump.AlarmKind
+import app.mauri.sukrara.core.model.pump.PumpAlarm
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
+import app.mauri.sukrara.core.testing.SentLog
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+
+/**
+ * #361, #367, #372 in the runtime: the followers are told first; a ring is saved as rung once it has sounded; a post that never
+ * returns costs neither its own sound nor the next alert.
+ */
+class AlertProvenRingTest {
+    /** Every line logged here could go in a report (#312). */
+    @get:Rule
+    val sentLog = SentLog()
+
+    private val rig = AlertRig()
+    private val t0 = rig.clock.now()
+
+    /** Everything in the order it happened. */
+    private val order = CopyOnWriteArrayList<String>()
+
+    /** A phone that shows [inner] and says how each ring came out. */
+    private inner class Proving(
+        private val inner: FakePresenter,
+    ) : AlertPresenter by inner {
+        val due = mutableListOf<DueRing>()
+        var by = Rang.By.ANDROID
+
+        /** At the proof, before its answer. */
+        var proving: suspend () -> Unit = {}
+
+        override fun show(
+            firing: Firing,
+            settings: AlertSettings,
+            silent: Boolean,
+            who: String?,
+            relaxedMin: Int,
+            now: Long,
+        ) {
+            order += "post"
+            inner.show(firing, settings, silent, who, relaxedMin, now)
+        }
+
+        override suspend fun prove(due: List<DueRing>): List<Rang> {
+            order += "prove"
+            this.due += due
+            proving()
+            return due.map { Rang(by, "said") }
+        }
+
+        override fun late(group: AlertGroup) {
+            order += "late"
+        }
+    }
+
+    private val phone = Proving(rig.presenter)
+
+    private val low get() = rig.wearerState(rig.reading(60))
+
+    /** The value the saved alerts were last judged by. */
+    private suspend fun savedReading(): Int? =
+        rig.record.data
+            .first()
+            .machine
+            ?.local
+            ?.last
+            ?.mgdl
+
+    private fun later(min: Long) {
+        rig.clock.instant = rig.clock.now().plusSeconds(min * 60)
+    }
+
+    @Test fun `followers are told before this phone shows anything`() =
+        runTest {
+            rig.runtime(presenter = phone, events = { order += "told" }).onState(low)
+            assertEquals(listOf("told", "post", "prove"), order.take(3))
+        }
+
+    @Test fun `a ring is saved once it has sounded, and what is up is told before`() =
+        runTest {
+            phone.proving = {
+                assertEquals("not saved yet", null, savedReading())
+                assertEquals("a minute away until then", t0.epochSecond + 60, rig.alarm.at)
+                assertEquals(setOf("low"), rig.published.firingKinds)
+            }
+            rig.runtime(presenter = phone).onState(low)
+            assertEquals(listOf(DueRing("level", AlertKind.LOW, AlertSettings().rule(AlertKind.LOW).alarm)), phone.due)
+            assertEquals("saved with its ring", 60, savedReading())
+            assertTrue(rig.alarm.at!! > t0.epochSecond + 60)
+            assertEquals(listOf("low: said"), rig.said)
+        }
+
+    @Test fun `an app that ends between the post and the proof rings again when it is back`() =
+        runTest {
+            rig.runtime(presenter = phone).onState(rig.wearerState(rig.reading(120)))
+            later(1)
+            val before = rig.record.data.first()
+            var alarm: Long? = null
+            phone.proving = { alarm = rig.alarm.at }
+            rig.runtime(presenter = phone).onState(low)
+            // as Android left it: the state from before, and the alarm of that moment
+            rig.record.update { before }
+            assertEquals(rig.clock.now().epochSecond + 60, alarm)
+            rig.presenter.log.clear()
+            later(1)
+            rig.runtime(presenter = phone).onState(low)
+            assertEquals(listOf("show low"), rig.presenter.log)
+        }
+
+    @Test fun `a ring that nobody sounded rings again in a minute, until it is heard`() =
+        runTest {
+            val runtime = rig.runtime(presenter = phone)
+            phone.by = Rang.By.NOBODY
+            runtime.onState(low)
+            assertEquals(t0.epochSecond + 60, rig.alarm.at)
+            assertTrue(rig.published.failedSteps.toString(), rig.published.failedSteps.any { it.startsWith("Prove") })
+            phone.by = Rang.By.SUKRARA
+            later(1)
+            runtime.tick()
+            assertEquals(2, rig.presenter.log.count { it == "show low" })
+            assertTrue(rig.published.failedSteps.isEmpty())
+            later(1)
+            runtime.tick()
+            assertEquals("heard: no more", 2, rig.presenter.log.count { it == "show low" })
+        }
+
+    @Test fun `Sensor ended and a pump alarm are proven too, a silent show never`() =
+        runTest {
+            val runtime = rig.runtime(presenter = phone)
+            val old = rig.reading(120, t0.minusSeconds(3600))
+            val state = rig.followerState(old).copy(sensor = SensorState.PastEnd(t0.minusSeconds(4000)))
+            runtime.onState(state.copy(monitoringStartedAt = t0.minusSeconds(7200)))
+            assertEquals(listOf("no_data" to AlertKind.NO_DATA), phone.due.map { it.slot to it.kind })
+            phone.due.clear()
+            runtime.onPumpAlarms(
+                PumpAlarmsNow(t0.epochSecond, 3600, listOf(PumpAlarm(AlarmKind.Occlusion, "occlusion", t0.epochSecond))),
+            )
+            assertEquals(listOf(DueRing(DueRing.PUMP, AlertKind.NO_DATA, alarm = false)), phone.due)
+            assertEquals(listOf("sensor ended, not sure: said", "pump alert: said"), rig.said)
+            phone.due.clear()
+            val again = AlertRig()
+            again.runtime(presenter = phone).onState(again.wearerState(again.reading(60)))
+            phone.due.clear()
+            again.runtime(presenter = phone).tick()
+            assertEquals("a restart shows it without sound", emptyList<DueRing>(), phone.due)
+        }
+
+    // Android hangs: a call into it never returns
+
+    private val hang = CountDownLatch(1)
+
+    @After fun release() = hang.countDown()
+
+    /** The phone's shade from the moment [hangs]: every call into it waits for [hang]. */
+    private inner class Hanging : AlertPresenter {
+        @Volatile var hangs = true
+        val shown = CopyOnWriteArrayList<String>()
+        val due = CopyOnWriteArrayList<DueRing>()
+
+        private fun call(what: String) {
+            if (hangs) hang.await()
+            shown += what
+        }
+
+        override fun show(
+            firing: Firing,
+            settings: AlertSettings,
+            silent: Boolean,
+            who: String?,
+            relaxedMin: Int,
+            now: Long,
+        ) = call((if (silent) "resume " else "show ") + firing.kind.wire)
+
+        override fun isShowing(group: AlertGroup): Boolean = true.also { call("showing") }
+
+        override fun showPlain(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?) = call("plain")
+
+        override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) = call("problem")
+
+        override fun showMuted(
+            group: AlertGroup,
+            side: Side,
+            kind: AlertKind,
+            until: Long,
+            settings: AlertSettings,
+            now: Long,
+        ) = call("muted")
+
+        override fun clear(group: AlertGroup) = call("clear")
+
+        override suspend fun prove(due: List<DueRing>): List<Rang> {
+            this.due += due
+            return due.map { Rang(if (it.posted) Rang.By.ANDROID else Rang.By.SUKRARA, "said") }
+        }
+
+        override fun late(group: AlertGroup) {
+            shown += "late ${group.wire}"
+        }
+    }
+
+    @Test fun `a post that never returns still tells the followers, rings and is saved, and so does the next alert`() =
+        runTest {
+            val shade = Hanging()
+            val told = CopyOnWriteArrayList<String>()
+            val calls = TimedCalls(100)
+            val sharing = AlertEventSink { e -> if (e.state == AlertEvent.State.FIRE) told += e.k.wire }
+            val runtime = rig.runtime(presenter = shade, calls = calls, events = sharing)
+            runtime.onState(low)
+            assertEquals(listOf("low"), told)
+            assertEquals(listOf(false), shade.due.map { it.posted })
+            assertEquals(listOf("low: said"), rig.said)
+            assertNotNull(
+                rig.record.data
+                    .first()
+                    .machine,
+            )
+            assertTrue(calls.stuck)
+            later(1)
+            runtime.onState(rig.wearerState(rig.reading(45)))
+            assertEquals(listOf("low", "very_low"), shade.due.map { it.kind.wire })
+            assertEquals(listOf("low", "very_low"), told)
+            // it comes back: the late post is put right first, then the alert shows, without another sound
+            shade.hangs = false
+            hang.countDown()
+            while (calls.stuck) Thread.sleep(5)
+            assertEquals(listOf("show low", "late level"), shade.shown.toList())
+            later(1)
+            runtime.onState(rig.wearerState(rig.reading(44)))
+            assertEquals("resume very_low", shade.shown.last { it != "showing" })
+            assertEquals("no more rings", 2, shade.due.size)
+        }
+
+    @Test fun `an alarm that can't be set because Android hangs stops nothing, and is set right when it can`() =
+        runTest {
+            val set = CopyOnWriteArrayList<Long?>()
+            val alarm =
+                AlertAlarm {
+                    hang.await()
+                    set += it
+                }
+            val calls = TimedCalls(50)
+            val runtime = rig.runtime(presenter = phone, alarm = alarm, alarmCalls = calls)
+            runtime.onState(low)
+            assertEquals(listOf("show low"), rig.presenter.log)
+            assertNotNull(
+                rig.record.data
+                    .first()
+                    .machine,
+            )
+            hang.countDown()
+            while (calls.stuck) Thread.sleep(5)
+            assertEquals("the old one, then what is wanted now", 2, set.size)
+            assertTrue(set.last()!! > t0.epochSecond + 60)
+        }
+}

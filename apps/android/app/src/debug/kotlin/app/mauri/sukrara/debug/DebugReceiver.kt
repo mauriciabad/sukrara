@@ -20,6 +20,7 @@ import app.mauri.sukrara.graph
 import app.mauri.sukrara.integrations.aaps.AapsReceiver
 import app.mauri.sukrara.monitor.MonitoringService
 import app.mauri.sukrara.monitor.alerts.AlertChannels
+import app.mauri.sukrara.monitor.alerts.DueRing
 import app.mauri.sukrara.monitor.service.StartReason
 import app.mauri.sukrara.pen.PenReadActivity
 import app.mauri.sukrara.pen.opennov.PenDose
@@ -763,7 +764,8 @@ object DebugFakes {
      * real presenter (the glucose notification rings, docs/36), one after another [gapMs] apart, with the alert settings in use (each kind's alarm, sound,
      * channel). Outside the alert runtime: their actions change nothing, and they replace a real alert showing in the
      * same slot (emulator only). For checking how Android plays alerts that
-     * come close together (`adb logcat -b events -s notification_alert`: politeness state and mute reason).
+     * come close together (`adb logcat -b events -s notification_alert`: politeness state and mute reason), and whether
+     * Android or Sukrara's own player sounded them (`adb logcat -s SukraraDebug`: `ALERTS: low SUKRARA: …`, #372).
      * `reminder`: plain notifications on the same channels as `CATEGORY_REMINDER` instead (the comparison).
      */
     private fun alerts(
@@ -790,6 +792,14 @@ object DebugFakes {
                         }
                     }
                 }
+            val due = mutableListOf<DueRing>()
+
+            // as the runtime does: Sukrara plays what Android didn't (RingProof), and says which it was
+            suspend fun prove() {
+                val how = notifier.prove(due)
+                due.zip(how).forEach { (ring, rang) -> Log.i("SukraraDebug", "ALERTS: ${ring.kind.wire} ${rang.by}: ${rang.words}") }
+                due.clear()
+            }
             kinds.forEachIndexed { i, kind ->
                 if (i > 0 && gap > 0) kotlinx.coroutines.delay(gap)
                 val now = graph.clock.now().epochSecond
@@ -813,8 +823,11 @@ object DebugFakes {
                         who = null,
                         relaxedMin = 0,
                     )
+                    due += DueRing(kind.group.wire, kind, settings.rule(kind).alarm)
+                    if (gap > 0) prove()
                 }
             }
+            prove()
         }
     }
 

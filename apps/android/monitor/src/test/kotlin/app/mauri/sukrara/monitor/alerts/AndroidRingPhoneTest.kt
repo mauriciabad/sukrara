@@ -1,0 +1,178 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.alerts
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.media.AudioManager
+import androidx.core.net.toUri
+import androidx.test.core.app.ApplicationProvider
+import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.core.model.UnlockedSound
+import app.mauri.sukrara.monitor.readiness.NotificationCooldown
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** What Sukrara's own ring goes by (#372): each choice of the person that keeps an alert quiet keeps it quiet here too. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class AndroidRingPhoneTest {
+    private val ctx: Context = ApplicationProvider.getApplicationContext()
+    private val nm = ctx.getSystemService(NotificationManager::class.java)
+    private val audio = ctx.getSystemService(AudioManager::class.java)
+    private val phone = AndroidRingPhone(ctx)
+
+    @Before fun setUp() {
+        shadowOf(nm).setNotificationPolicyAccessGranted(true)
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        audio.ringerMode = AudioManager.RINGER_MODE_NORMAL
+        for (stream in listOf(AudioManager.STREAM_ALARM, AudioManager.STREAM_NOTIFICATION)) audio.setStreamVolume(stream, 5, 0)
+        AlertChannels.ensure(ctx)
+    }
+
+    private fun facts(alarm: Boolean) = phone.facts(AlertChannels.id(ctx, AlertKind.LOW, alarm), AlertKind.LOW, alarm)
+
+    private fun sounds(alarm: Boolean) = facts(alarm).sounds
+
+    private fun vibrates(alarm: Boolean) = facts(alarm).vibrates
+
+    /** The channel as the person changed it in Android's settings. */
+    private fun changed(
+        alarm: Boolean,
+        change: NotificationChannel.() -> Unit,
+    ) {
+        val id = AlertChannels.id(ctx, AlertKind.LOW, alarm)
+        nm.getNotificationChannel(id).change()
+    }
+
+    @Test fun `as Sukrara sets it up, an alert sounds and vibrates`() {
+        for (alarm in listOf(true, false)) {
+            val facts = facts(alarm)
+            assertTrue(facts.sounds && facts.vibrates && facts.asksUs)
+            assertEquals(AlertChannels.audioAttributes(alarm).usage, facts.usage)
+        }
+    }
+
+    @Test fun `a channel turned off or below sound is quiet`() {
+        for (importance in listOf(NotificationManager.IMPORTANCE_NONE, NotificationManager.IMPORTANCE_LOW)) {
+            changed(alarm = true) { this.importance = importance }
+            assertFalse(sounds(alarm = true) || vibrates(alarm = true))
+        }
+    }
+
+    @Test fun `Sukrara's notifications turned off are quiet`() {
+        shadowOf(nm).setNotificationsEnabled(false)
+        assertFalse(sounds(alarm = true) || vibrates(alarm = true))
+    }
+
+    @Test fun `no sound on the channel only vibrates, no vibration only sounds`() {
+        changed(alarm = true) { setSound(null, null) }
+        assertFalse(sounds(alarm = true))
+        assertTrue(vibrates(alarm = true))
+        changed(alarm = false) { enableVibration(false) }
+        assertTrue(sounds(alarm = false))
+        assertFalse(vibrates(alarm = false))
+    }
+
+    @Test fun `No sound chosen in Sukrara only vibrates`() {
+        val quiet = AndroidRingPhone(ctx, noSound = { it == AlertKind.LOW })
+        val low = quiet.facts(AlertChannels.id(ctx, AlertKind.LOW, alarm = true), AlertKind.LOW, alarm = true)
+        assertFalse(low.sounds)
+        assertTrue(low.vibrates)
+        assertTrue(quiet.facts(AlertChannels.id(ctx, AlertKind.HIGH, alarm = true), AlertKind.HIGH, alarm = true).sounds)
+    }
+
+    @Test fun `a sound the person chose is played, and isn't one that asks us`() {
+        val chosen = "content://media/internal/audio/media/42".toUri()
+        changed(alarm = true) { setSound(chosen, AlertChannels.audioAttributes(alarm = true)) }
+        val facts = facts(alarm = true)
+        assertEquals(chosen, facts.sound)
+        assertFalse(facts.asksUs)
+    }
+
+    @Test fun `silent mode and vibrate mode quiet what rings at notification volume, not an alarm`() {
+        audio.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+        assertFalse(sounds(alarm = false))
+        assertTrue(vibrates(alarm = false))
+        assertTrue(sounds(alarm = true) && vibrates(alarm = true))
+        audio.ringerMode = AudioManager.RINGER_MODE_SILENT
+        assertFalse(sounds(alarm = false) || vibrates(alarm = false))
+        assertTrue(sounds(alarm = true))
+        assertFalse(vibrates(alarm = true))
+    }
+
+    @Test fun `a volume at zero is quiet`() {
+        audio.setStreamVolume(AudioManager.STREAM_ALARM, 0, 0)
+        assertFalse(sounds(alarm = true))
+        assertTrue(vibrates(alarm = true))
+    }
+
+    @Test fun `Do Not Disturb without the alarm exception is quiet`() {
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
+        assertFalse(sounds(alarm = true) || vibrates(alarm = true))
+        nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS)
+        assertTrue(sounds(alarm = true))
+        assertFalse(sounds(alarm = false) || vibrates(alarm = false))
+    }
+
+    @Test fun `Do Not Disturb lets the sound through exactly where Android lets the alert through`() {
+        fun through(
+            filter: Int,
+            alarm: Boolean,
+            bypass: Boolean = false,
+            alarms: Boolean = false,
+            reminders: Boolean = false,
+        ) = AndroidRingPhone.dndLetsThrough(AlertCategory.Dnd(filter, alarms, reminders), alarm, bypass)
+        val priority = NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        assertTrue(through(NotificationManager.INTERRUPTION_FILTER_ALL, alarm = false))
+        assertTrue(through(NotificationManager.INTERRUPTION_FILTER_ALARMS, alarm = true))
+        assertFalse(through(NotificationManager.INTERRUPTION_FILTER_ALARMS, alarm = false, bypass = true))
+        assertFalse(through(NotificationManager.INTERRUPTION_FILTER_NONE, alarm = true, bypass = true))
+        assertFalse("no alarm exception", through(priority, alarm = true, reminders = true))
+        assertTrue(through(priority, alarm = true, alarms = true))
+        assertFalse(through(priority, alarm = false, alarms = true))
+        assertTrue(through(priority, alarm = false, reminders = true))
+        assertTrue("the person let it through", through(priority, alarm = true, bypass = true))
+        assertTrue("Android can't say: an alarm rings", AndroidRingPhone.dndLetsThrough(null, alarm = true, channelBypassesDnd = false))
+        assertFalse(AndroidRingPhone.dndLetsThrough(null, alarm = false, channelBypassesDnd = false))
+    }
+
+    @Test fun `an alert at notification volume is that loud on the alarm volume, never louder than it`() {
+        assertEquals(1f, AndroidRingPhone.volumeFor(wantedDb = -10f, alarmDb = -10f), 0.001f)
+        assertEquals(0.5f, AndroidRingPhone.volumeFor(wantedDb = -16f, alarmDb = -10f), 0.01f)
+        assertEquals("the alarm volume is the quieter one", 1f, AndroidRingPhone.volumeFor(wantedDb = -5f, alarmDb = -20f), 0.001f)
+        assertEquals("never silent", 0.05f, AndroidRingPhone.volumeFor(wantedDb = Float.NEGATIVE_INFINITY, alarmDb = 0f), 0.001f)
+    }
+
+    /** #129, #183: Android's answer wins when it gives one, else the person's. */
+    @Test fun `whether Android only vibrates while the phone is in use`() {
+        assertTrue(NotificationCooldown.appPlays(vibrateOnly = true, answer = UnlockedSound.Heard))
+        assertFalse(NotificationCooldown.appPlays(vibrateOnly = false, answer = UnlockedSound.OnlyVibrated))
+        assertTrue(NotificationCooldown.appPlays(vibrateOnly = null, answer = UnlockedSound.OnlyVibrated))
+        assertFalse(NotificationCooldown.appPlays(vibrateOnly = null, answer = UnlockedSound.Heard))
+        assertFalse(NotificationCooldown.appPlays(vibrateOnly = null, answer = UnlockedSound.Unchecked))
+    }
+
+    @Test fun `stored answers read back, anything else is not answered`() {
+        UnlockedSound.entries.forEach { assertEquals(it, UnlockedSound.of(it.wire)) }
+        assertEquals(UnlockedSound.Unchecked, UnlockedSound.of("app"))
+    }
+
+    @Test fun `in a call it is a call, whatever else`() {
+        audio.mode = AudioManager.MODE_IN_CALL
+        assertEquals(Silencer.CALL, phone.silencer())
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        assertEquals("an app left it so, nobody talks", null, phone.silencer())
+        audio.mode = AudioManager.MODE_NORMAL
+        assertEquals(null, phone.silencer())
+    }
+}

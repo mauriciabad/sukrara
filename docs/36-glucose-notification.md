@@ -221,7 +221,7 @@ While an alert is up, the glucose notification is the alert. There is no second 
   - The headline goes into the card's pill and the title: *Low glucose · Eat carbs*.
   - The alert's actions are added: *Mute…*, *Remind less*, *Log carbs*.
   - Alarm-level kinds add the full-screen intent.
-  - `UnlockedAlertSound`, `SoundGap`, `AlertRingOrder` and the one-sound-per-second rule stay as they are.
+  - `UnlockedAlertSound` (`RingProof` since #372), `SoundGap`, `AlertRingOrder` and the one-sound-per-second rule stay as they are.
 - **During the ring window** (the existing 10 s; the sound's length if longer), every update stays on the alert
   channel with `setOnlyAlertOnce`, so the sound keeps playing (§4). A *Mute* or a *clear* in that window switches to
   the silent channel, which stops the sound at once (§4); that is what Mute should do.

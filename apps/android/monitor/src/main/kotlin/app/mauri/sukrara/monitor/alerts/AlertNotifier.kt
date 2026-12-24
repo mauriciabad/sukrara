@@ -60,8 +60,8 @@ import java.util.Locale
  */
 class AlertNotifier(
     private val ctx: Context,
-    /** The alert sound Sukrara plays itself while Android only vibrates (*Vibrate only when unlocked*). */
-    private val unlocked: UnlockedAlertSound? = null,
+    /** Whether each ring sounded, and the alert's sound where Android played none (#372). */
+    private val rings: RingProof? = null,
     /** The person's glucose unit now (`general.unit`): the alert's value and rate are written in it. */
     private val unit: () -> GlucoseUnit = { GlucoseUnit.MGDL },
     /**
@@ -141,9 +141,10 @@ class AlertNotifier(
         } else if (part.alarm && !silent && nm.canUseFullScreenIntent()) {
             b.setFullScreenIntent(openAlarm(kind, part.title), true)
         }
+        if (!silent) expect(kind.group.wire, part.channel, kind, part.alarm)
         post(kind.group, b.build(), part.channel)
         // the app's info notifications wait until Android's one-sound-per-second limit can't mute this one
-        if (!silent) rang(kind.group, part.channel, part.alarm)
+        if (!silent) rang()
     }
 
     /**
@@ -286,20 +287,28 @@ class AlertNotifier(
         return AlertButton.Treatment
     }
 
-    /** A ring went out on [channel]: info sounds wait (one sound per second), Sukrara's own unlocked sound starts. */
-    fun rang(
-        group: AlertGroup,
+    /** A post that rings on [channel] follows: what the person chose for it is read now, and whether it sounds is watched. */
+    fun expect(
+        slot: String,
         channel: String,
+        kind: AlertKind,
         alarm: Boolean,
     ) {
-        SoundGap.shared.alertRang()
-        unlocked?.ringing(group, channel, alarm)
+        rings?.expect(slot, channel, kind, alarm)
     }
 
-    /** Sukrara's own unlocked sound of [group] stops (a mute, a clear, a swipe). */
+    /** A ring went out: info sounds wait (one sound per second). */
+    fun rang() = SoundGap.shared.alertRang()
+
+    override suspend fun prove(due: List<DueRing>): List<Rang> = rings?.prove(due) ?: super.prove(due)
+
+    /** Sukrara's own sound of [group] stops (a mute, a clear, a swipe). */
     fun stopSound(group: AlertGroup) {
-        unlocked?.stop(group)
+        rings?.stop(group.wire)
     }
+
+    /** It rang by Sukrara's own player meanwhile: this one goes, and its alert shows again without sound. */
+    override fun late(group: AlertGroup) = clearSlot(group)
 
     /** The words now, for the glucose notification's alert (read once per post). */
     fun wordsNow(): AlertWords = words()
@@ -329,13 +338,9 @@ class AlertNotifier(
         plainValue(firing, unit())?.let(b::setContentText)
         who?.let(b::setSubText)
         if (alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(kind, title), true)
+        if (!silent) expect(kind.group.wire, channel, kind, alarm)
         post(kind.group, b.build(), channel)
-        if (!silent) {
-            runCatching {
-                SoundGap.shared.alertRang()
-                unlocked?.ringing(kind.group, channel, alarm)
-            }
-        }
+        if (!silent) runCatching { rang() }
     }
 
     /**
@@ -344,7 +349,7 @@ class AlertNotifier(
      * [group]'s slot but outside the alerts group, so a later alert replaces it and [clear] removes it. A silent
      * re-post doesn't sound again.
      */
-    override fun showProblem(group: AlertGroup, silent: Boolean) {
+    override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) {
         Channels.createCore(ctx)
         val open = openApp()
         val n =
@@ -360,6 +365,8 @@ class AlertNotifier(
                 .setOnlyAlertOnce(silent)
                 .setAutoCancel(true)
                 .build()
+        // Monitoring problems' own sound: Sukrara plays it where Android doesn't
+        if (!silent) expect(group.wire, Channels.STATUS, kind, alarm = false)
         nm.notify(idOf(group), n)
     }
 
@@ -380,7 +387,7 @@ class AlertNotifier(
                 .setOnlyAlertOnce(true)
                 .setTimeoutAfter(((until - now) * 1000).coerceAtLeast(1_000))
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
-        unlocked?.stop(group)
+        stopSound(group)
         post(group, b.build(), part.channel)
     }
 
@@ -390,10 +397,11 @@ class AlertNotifier(
      * and without Mute / Remind actions, so it can't touch the alert runtime, replace a real alert or be taken for one.
      * No full-screen intent (the person is in the app). It goes away on a tap, a swipe or after [TEST_TIMEOUT_MS].
      * Same category rule as the real alert ([AlertCategory]), so it rings at full volume after another alert.
-     * [ownUnlockedSound] false: the checklist's unlocked test, which must show what Android does while the phone is
-     * unlocked, so Sukrara doesn't add its own sound (#183).
+     * The caller [prove]s it like a real one, so it tells the person what an alert would do here and now. [ownSound] false:
+     * the checklist's unlocked test, which must show what Android does while the phone is unlocked, so Sukrara doesn't add its
+     * own sound (#183).
      */
-    fun showTest(kind: AlertKind, settings: AlertSettings, ownUnlockedSound: Boolean = true) {
+    fun showTest(kind: AlertKind, settings: AlertSettings, ownSound: Boolean = true) {
         val alarm = settings.rule(kind).alarm
         val n =
             base(kind, alarm, silent = false)
@@ -403,9 +411,10 @@ class AlertNotifier(
                 .setAutoCancel(true)
                 .setTimeoutAfter(TEST_TIMEOUT_MS)
                 .build()
-        post(NotificationIds.ALERT_TEST, n, AlertChannels.id(ctx, kind, alarm))
-        SoundGap.shared.alertRang()
-        if (ownUnlockedSound) unlocked?.ringing(kind.group, AlertChannels.id(ctx, kind, alarm), alarm)
+        val channel = AlertChannels.id(ctx, kind, alarm)
+        if (ownSound) expect(DueRing.TEST, channel, kind, alarm)
+        post(NotificationIds.ALERT_TEST, n, channel)
+        rang()
     }
 
     /** The body with its stale value struck through (the card's look from 5 min). */
@@ -438,11 +447,17 @@ class AlertNotifier(
                 .setGroup(NotificationGroups.Group.ALERTS.key)
                 .apply { if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
         who?.let(b::setSubText)
+        if (!silent) expect(DueRing.PUMP, Channels.ALERT_PUMP, AlertKind.NO_DATA, alarm = false)
         post(NotificationIds.pumpAlert(kind.ordinal), b.build(), Channels.ALERT_PUMP)
-        if (!silent) runCatching { SoundGap.shared.alertRang() }
+        if (!silent) runCatching { rang() }
+    }
+
+    override fun pumpSeen() {
+        rings?.stop(DueRing.PUMP)
     }
 
     override fun clearPump(kind: PumpAlertKind) {
+        pumpSeen()
         NotificationGroups.cancel(ctx, NotificationIds.pumpAlert(kind.ordinal), NotificationGroups.Group.ALERTS)
     }
 
@@ -485,8 +500,9 @@ class AlertNotifier(
                 .apply { if (quiet) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
         who?.let(b::setSubText)
         if (loud && !quiet && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(null, title), true)
+        if (!quiet) expect(AlertGroup.NO_DATA.wire, channel, AlertKind.NO_DATA, loud)
         post(NotificationIds.SENSOR_ENDED_THERE, b.build(), channel)
-        if (!quiet) runCatching { rang(AlertGroup.NO_DATA, channel, loud) }
+        if (!quiet) runCatching { rang() }
     }
 
     override fun clearSensorEnded() {
@@ -510,7 +526,7 @@ class AlertNotifier(
     override fun isShowing(group: AlertGroup): Boolean = nm.activeNotifications.any { it.id == idOf(group) }
 
     override fun clear(group: AlertGroup) {
-        unlocked?.stop(group)
+        stopSound(group)
         clearSlot(group)
     }
 

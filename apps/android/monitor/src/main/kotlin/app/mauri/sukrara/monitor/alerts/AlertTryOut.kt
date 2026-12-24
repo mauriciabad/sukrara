@@ -26,6 +26,8 @@ import app.mauri.sukrara.alerts.AlertSettings
 class AlertTryOut(
     context: Context,
     private val notifier: AlertNotifier,
+    /** The test alert sounds as a real one would here and now: by Sukrara where Android plays nothing ([AlertNotifier.prove]). */
+    private val prove: (DueRing) -> Unit = {},
 ) {
     private val ctx = context.applicationContext
     private var player: MediaPlayer? = null
@@ -98,7 +100,10 @@ class AlertTryOut(
     fun sendTest(
         kind: AlertKind,
         settings: AlertSettings,
-    ) = notifier.showTest(kind, settings)
+    ) {
+        notifier.showTest(kind, settings)
+        prove(DueRing(DueRing.TEST, kind, settings.rule(kind).alarm))
+    }
 
     fun channelId(
         kind: AlertKind,

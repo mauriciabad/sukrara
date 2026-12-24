@@ -99,6 +99,8 @@ class GlucoseAlertPresenter(
 
     override fun clearPump(kind: PumpAlertKind) = separate.clearPump(kind)
 
+    override fun pumpSeen() = separate.pumpSeen()
+
     override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) =
         separate.showSensorEnded(who, sure, alarm, silent)
 
@@ -147,8 +149,9 @@ class GlucoseAlertPresenter(
             // the ring: in front, posted at once (a failure throws, so the runtime shows the plain stand-in)
             front = part.group
             frontRangAt = clock()
+            separate.expect(part.group.wire, part.channel, part.kind, part.alarm)
             glucose.alert(current(), GlucoseAlertSink.Post.RING)
-            separate.rang(part.group, part.channel, part.alarm)
+            separate.rang()
         } else {
             glucose.alert(current(), GlucoseAlertSink.Post.UPDATE)
         }
@@ -162,7 +165,17 @@ class GlucoseAlertPresenter(
     override fun showPlain(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?) =
         separate.showPlain(firing, settings, silent, who)
 
-    override fun showProblem(group: AlertGroup, silent: Boolean) = separate.showProblem(group, silent)
+    override fun showProblem(group: AlertGroup, kind: AlertKind, silent: Boolean) = separate.showProblem(group, kind, silent)
+
+    override suspend fun prove(due: List<DueRing>): List<Rang> = separate.prove(due)
+
+    /** Its sound stops with a post on the silent channel; the alert itself stays. */
+    @Synchronized
+    override fun late(group: AlertGroup) {
+        separate.late(group)
+        fullScreen.remove(group)
+        if (group in parts) glucose.alert(current(), GlucoseAlertSink.Post.QUIET)
+    }
 
     override suspend fun beforeRing() = separate.beforeRing()
 

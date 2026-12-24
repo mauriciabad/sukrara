@@ -1,0 +1,366 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.monitor.alerts
+
+import android.net.Uri
+import android.os.VibrationEffect
+import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.monitor.notify.SoundGap
+import kotlinx.coroutines.delay
+
+/**
+ * A ring the rules decided, once its notification was [posted] (false: Android refused it or didn't answer in time). [slot]:
+ * whose sound it is, an alert group's wire name, [PUMP] or [TEST]; an answer stops the sound of its slot.
+ */
+data class DueRing(
+    val slot: String,
+    val kind: AlertKind,
+    val alarm: Boolean,
+    val posted: Boolean = true,
+) {
+    companion object {
+        const val PUMP = "pump"
+        const val TEST = "test"
+    }
+}
+
+/** How a ring came out, and in [words] what *Recent activity* says of it. */
+data class Rang(
+    val by: By,
+    val words: String,
+) {
+    enum class By {
+        /** Android played it from its notification, as ever. */
+        ANDROID,
+
+        /** Android played nothing, so Sukrara did. */
+        SUKRARA,
+
+        /** Nothing was to sound: the person's own choice, or another alert of the same moment that sounds for both. */
+        QUIET,
+
+        /** It should have been heard and wasn't: it rings again. */
+        NOBODY,
+    }
+}
+
+/** What a ring is to sound like, by the choices of the person, read right before it is posted. */
+data class RingFacts(
+    val kind: AlertKind,
+    val alarm: Boolean,
+    /** The channel has a sound, and neither Do Not Disturb, silent mode nor the volume keeps it quiet. */
+    val sounds: Boolean = true,
+    val vibrates: Boolean = true,
+    /** The channel's sound (null: not known, the alert's own). */
+    val sound: Uri? = null,
+    val vibration: VibrationEffect? = null,
+    /** [sound] is one of Sukrara's, which System UI asks Sukrara for each time it plays it. */
+    val asksUs: Boolean = true,
+    /** The channel's `AudioAttributes` usage, null = not known. */
+    val usage: Int? = null,
+    /** How loud the phone is, for the log. */
+    val phone: String = "volume unknown",
+)
+
+/** Why Android may have played nothing. */
+enum class Silencer(
+    val words: String,
+) {
+    CALL("in a call"),
+    CAR("connected to Android Auto"),
+
+    /** *Vibrate only when unlocked*: it vibrates, without the sound. */
+    UNLOCKED("in use, where it only vibrates"),
+}
+
+/** What [RingProof] needs of the phone ([AndroidRingPhone]). */
+interface RingPhone {
+    /** The person's choices for a ring on [channelId] now; keeps the phone awake until the ring is over. */
+    fun facts(
+        channelId: String,
+        kind: AlertKind,
+        alarm: Boolean,
+    ): RingFacts
+
+    /** How many sounds of [usage] play on the phone now, whoever plays them. */
+    fun playing(usage: Int): Int
+
+    fun silencer(): Silencer?
+
+    /** Sounds and vibrates like [ring], with [sound] and [vibrate]; false when it couldn't. [heard]: it played to its end. */
+    fun play(
+        ring: RingFacts,
+        sound: Boolean,
+        vibrate: Boolean,
+        inCall: Boolean,
+        heard: () -> Unit,
+    ): Boolean
+
+    /** Android lets this app be heard now. */
+    fun audible(): Boolean
+
+    fun stop()
+}
+
+/**
+ * THE answer to "has it rung?" (#361, #367, #372). An alert sounds through its notification's channel, and Android can drop that
+ * sound without a word: connected to Android Auto, in a call, for a watch's app that asks for quiet, a second within the last
+ * one, or because it hangs. So a ring counts as rung only once
+ * - System UI has asked for its sound ([asked]: every alert's sound is served by Sukrara, `AlertSoundProvider`), or, for a sound
+ *   the person chose in Android's settings, a sound of its usage started; or else
+ * - Sukrara has played it itself.
+ *
+ * [expect] runs right before the post and reads what the person chose: what they silenced stays silent. [prove] waits for the
+ * sign, which on a normal ring comes at once, and plays the alert when there is none. One sound for all the alerts of one moment,
+ * the first of them, as Android does.
+ *
+ * What can't be seen: whether Android vibrated. A ring that only vibrates is vibrated by Sukrara too in a call or a car (which
+ * Android Auto tells some seconds late), and trusted otherwise: a second vibration with every alert would be worse. Nor, for a
+ * sound the person chose, whether the sound that started is that one: another app's of the same usage in those seconds passes
+ * for it.
+ */
+class RingProof(
+    private val phone: RingPhone,
+    /** A clock in ms that never jumps. */
+    private val clock: () -> Long,
+    /** The phone's own calls that could hang: never the ones of the notifications, which may hang already. */
+    private val calls: AndroidCalls = AndroidCalls.Direct,
+) {
+    private class Expected(
+        val facts: RingFacts,
+        val at: Long,
+        /** The fewest sounds of its usage playing since: one more is a new one. */
+        var playing: Int,
+    )
+
+    /** Sukrara's own ring: the last one, playing or [heard] to its end. */
+    private class Own(
+        val slot: String,
+        val kind: AlertKind,
+    ) {
+        var heardAt: Long? = null
+    }
+
+    private val expected = HashMap<String, Expected>()
+    private val known = HashMap<Pair<AlertKind, Boolean>, RingFacts>()
+    private val stoppedAt = HashMap<String, Long>()
+    private val askedAt = HashMap<AlertKind, Long>()
+
+    /** System UI does ask on this phone: then a sound that merely plays isn't taken for the alert's. */
+    private var asks = false
+    private var own: Own? = null
+
+    /** The last ring that was heard, and when. */
+    private var last: Pair<RingFacts, Long>? = null
+
+    /** A post that rings on [channelId] follows. No lock around the calls into Android: any of them may never return. */
+    fun expect(
+        slot: String,
+        channelId: String,
+        kind: AlertKind,
+        alarm: Boolean,
+    ) {
+        // a phone that can't say its settings still gets its alert, by the alert's own sound
+        val facts = runCatching { phone.facts(channelId, kind, alarm) }.getOrDefault(RingFacts(kind, alarm))
+        val playing = facts.usage?.let { runCatching { phone.playing(it) }.getOrNull() } ?: 0
+        synchronized(this) {
+            known[kind to alarm] = facts
+            expected[slot] = Expected(facts, clock(), playing)
+            if (own?.heardAt != null) own = null
+        }
+    }
+
+    /**
+     * System UI asks for [kind]'s sound; false = give it none. Of two sounds the second yields: Sukrara's own stops when Android's
+     * comes while it plays, and Android's doesn't play when Sukrara's was just heard to its end.
+     */
+    fun asked(kind: AlertKind): Boolean {
+        synchronized(this) {
+            askedAt[kind] = clock()
+            asks = true
+            val ours = own ?: return true
+            val heard = ours.heardAt
+            if (heard != null) return ours.kind != kind || clock() - heard >= LATE_MS
+            own = null
+        }
+        phone.stop()
+        return true
+    }
+
+    /** The person answered [slot]'s alert, or it is over: its sound stops, and one that hasn't started doesn't. */
+    fun stop(slot: String) {
+        synchronized(this) {
+            stoppedAt[slot] = clock()
+            if (own?.slot != slot) return
+            own = null
+        }
+        phone.stop()
+    }
+
+    private class Ring(
+        val due: DueRing,
+        /** null = posted without a sound of its own: another alert of the same moment is louder. */
+        val facts: RingFacts?,
+        val seen: Expected?,
+    )
+
+    /** How each ring of [due] came out, the one to be heard first; waits up to [PLAYS_MS] and plays what Android didn't. */
+    suspend fun prove(due: List<DueRing>): List<Rang> {
+        val rings =
+            due.map { d ->
+                val seen = synchronized(this) { expected.remove(d.slot) }
+                Ring(d, seen?.facts ?: if (d.posted) null else unread(d), seen)
+            }
+        val first = rings.firstOrNull { it.facts?.sounds == true } ?: rings.firstOrNull { it.facts?.vibrates == true }
+        val lead = first?.facts ?: return rings.map { Rang(Rang.By.QUIET, quiet(it.facts)) }
+        val how = prove(first, lead)
+        return rings.map { r ->
+            // the person silenced this one, not the other
+            val silenced = r.facts?.sounds == false && lead.sounds
+            when {
+                silenced -> Rang(Rang.By.QUIET, quiet(r.facts))
+                r === first || how.by == Rang.By.NOBODY -> how
+                else -> SHARED
+            }
+        }
+    }
+
+    /** What to ring by when Android didn't even say the person's choices: as last read, else the alert's own sound. */
+    private fun unread(d: DueRing): RingFacts = synchronized(this) { known[d.kind to d.alarm] } ?: RingFacts(d.kind, d.alarm)
+
+    private fun quiet(facts: RingFacts?) = "shown without sound, as the phone is set" + facts?.let { " (${it.phone})" }.orEmpty()
+
+    private suspend fun prove(
+        ring: Ring,
+        facts: RingFacts,
+    ): Rang {
+        val seen = ring.seen
+        val from = clock()
+        // a normal ring ends here, and nothing else is asked
+        val watched = facts.sounds && seen != null
+        if (watched && sounded(ring, seen, if (ring.due.posted) from + SOON_MS else from)) return byAndroid(facts)
+        val why = calls.runOr(null) { phone.silencer() }
+        if (watched && ring.due.posted && sounded(ring, seen, from + patience(facts, why))) return byAndroid(facts)
+        if (seen != null && synchronized(this) { stoppedAt[ring.due.slot]?.let { it > seen.at } == true }) return ANSWERED
+        if (seen != null && sharesTheLast(seen)) return SHARED
+        if (!facts.sounds && ring.due.posted && why != Silencer.CALL && why != Silencer.CAR) {
+            return Rang(Rang.By.ANDROID, "vibrated, without sound, as the phone is set (${facts.phone})")
+        }
+        val mine = Own(ring.due.slot, facts.kind)
+        synchronized(this) { own = mine }
+        val played =
+            calls.runOr(false) {
+                // in use, a notification that is up has vibrated
+                val vibrate = facts.vibrates && !(why == Silencer.UNLOCKED && ring.due.posted)
+                val started = phone.play(facts, facts.sounds, vibrate, why == Silencer.CALL) { ended(mine) }
+                if (gone(mine)) phone.stop()
+                started
+            }
+        // while it started: Android's own came after all, or the person answered
+        if (gone(mine)) {
+            return if (seen != null && signOf(ring, seen)) Rang(Rang.By.ANDROID, "rang late (${facts.phone})") else ANSWERED
+        }
+        val cause = if (ring.due.posted) "Android played nothing" else "Android didn't show it"
+        val said = cause + why?.let { ", the phone is ${it.words}" }.orEmpty() + " (${facts.phone})"
+        if (played && calls.runOr(true) { phone.audible() }) {
+            heard(facts)
+            return Rang(Rang.By.SUKRARA, "rang with Sukrara's own player: $said")
+        }
+        synchronized(this) { if (own === mine) own = null }
+        return Rang(Rang.By.NOBODY, "couldn't sound, tries again: $said")
+    }
+
+    /** [mine] was stopped while it started, or took too long to start: it must not go on. */
+    private fun gone(mine: Own): Boolean = synchronized(this) { own !== mine && mine.heardAt == null }
+
+    private fun ended(mine: Own) {
+        synchronized(this) { mine.heardAt = clock() }
+    }
+
+    private fun heard(facts: RingFacts) {
+        synchronized(this) { last = facts to clock() }
+    }
+
+    /**
+     * Android plays one sound per app and second, so it drops a ring that comes right after another alert's. That one sounds for
+     * both, as when they come together, unless the later is the one that must be heard.
+     */
+    private fun sharesTheLast(seen: Expected): Boolean {
+        val (before, at) = synchronized(this) { last } ?: return false
+        if (before.kind == seen.facts.kind || seen.at - at !in 0..SoundGap.GAP_MS) return false
+        return if (before.alarm != seen.facts.alarm) before.alarm else before.kind.severity >= seen.facts.kind.severity
+    }
+
+    private fun byAndroid(facts: RingFacts): Rang {
+        heard(facts)
+        return Rang(Rang.By.ANDROID, "rang (${facts.phone})")
+    }
+
+    /** How long Android's sound may take, when [why] says that none is likely to come or nothing does. */
+    private fun patience(
+        facts: RingFacts,
+        why: Silencer?,
+    ): Long =
+        when {
+            why == Silencer.UNLOCKED && facts.vibrates -> EXPECTED_MS
+            facts.asksUs && (why == Silencer.CAR || why == Silencer.CALL) -> EXPECTED_MS
+            facts.asksUs -> ASKS_MS
+            else -> PLAYS_MS
+        }
+
+    /** Whether there is a sign that Android plays [ring], looked for [until] then (at least once). */
+    private suspend fun sounded(
+        ring: Ring,
+        seen: Expected,
+        until: Long,
+    ): Boolean {
+        while (true) {
+            if (signOf(ring, seen)) return true
+            if (clock() >= until) return false
+            delay(STEP_MS)
+        }
+    }
+
+    private suspend fun signOf(
+        ring: Ring,
+        seen: Expected,
+    ): Boolean {
+        val byAsking =
+            synchronized(this) {
+                if (askedAt[seen.facts.kind]?.let { it >= seen.at } == true) return true
+                seen.facts.asksUs && asks
+            }
+        // Android hangs: no more questions
+        if (byAsking || !ring.due.posted) return false
+        val usage = seen.facts.usage ?: return false
+        val now = calls.runOr(seen.playing) { phone.playing(usage) }
+        if (now > seen.playing) return true
+        seen.playing = now
+        return false
+    }
+
+    companion object {
+        /**
+         * How long System UI may take to ask for a sound after the post (ms): 0.2 to 0.6 s, and up to 2.5 s on a very busy phone
+         * (measured, #372). Only a ring that Android drops comes this much later; one it plays costs nothing. When Android is
+         * slower still, Sukrara's sound stops as Android's starts ([asked]).
+         */
+        const val ASKS_MS = 3_000L
+
+        /** Nearly every ring that Android plays has asked by then (ms). */
+        const val SOON_MS = 600L
+
+        /** The wait (ms) where Android is known to be quiet: a call, a car, *Vibrate only when unlocked*. */
+        const val EXPECTED_MS = 1_000L
+
+        /** How long a sound that doesn't ask us may take to start (ms): System UI first turns the music down, up to 1.2 s. */
+        const val PLAYS_MS = 4_000L
+
+        /** After Sukrara's own ring was heard, Android's of the same alert is late, not a new one (ms). */
+        const val LATE_MS = 10_000L
+        private const val STEP_MS = 50L
+        private val SHARED = Rang(Rang.By.QUIET, "shown, one sound with the other alert")
+        private val ANSWERED = Rang(Rang.By.QUIET, "answered before it sounded")
+    }
+}

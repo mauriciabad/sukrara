@@ -345,12 +345,38 @@ normal notification and says a Focus can hold it back.
   `android.settings.MANAGE_ADAPTIVE_NOTIFICATIONS` for `PoliteNotificationsPreferenceFragment`). In Sukrara: the
   checklist item *Sound while the phone is unlocked* (`NotificationCooldown` tries the read; null → the person answers
   from a test alert, see #183 below, schema `alerts.unlockedSound`, Android-only); with *It only vibrated* (or Android
-  saying it's on) `UnlockedAlertSound` plays the channel's own sound itself while the user is present (screen on, past
-  the keyguard), only for a ringing post on a channel that sounds and vibrates and only where Do Not Disturb lets the
-  alert through, one per second, stopped by Clear / Mute. Left out: playing the sound when nobody answered (it would
+  saying it's on) Sukrara plays the channel's own sound itself while the user is present (screen on, past the keyguard;
+  since #372 through `RingProof`, below, which also notices it without the answer: the answer only says that Android has
+  already vibrated). Left out: playing the sound when nobody answered (it would
   ring twice for everyone with the setting off, the 2026-10-18 double-sound bug); following later changes to the setting
   (Android sends nothing an app may read; the answer stays changeable in Settings › Alert reliability). Not checked on
   a device yet (QA Q8: setting on, phone unlocked, *Test the sound*).
+- **Has it rung? (#361, #367, #372; 2026-12-24, from the Android 16 and 17 source and a bench with a real Android Auto).**
+  Android can drop a notification's sound without telling the app that posted it
+  ([`NotificationAttentionHelper.shouldMuteNotificationLocked`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-17.0.0_r1/services/core/java/com/android/server/notification/NotificationAttentionHelper.java)):
+  a listener that asks for quiet (`HINT_HOST_DISABLE_NOTIFICATION_EFFECTS`: Android Auto while connected, a Pebble watch's
+  app if set so), a phone call (`callState`; in an internet call it plays its own soft beep instead), one sound per app and
+  second, the cooldown, an app that records. The same request blocks an app's own sounds and vibrations of a notification's
+  usage (`ZenModeHelper.applyRestrictions`); `USAGE_ALARM` gets through, and plays on the phone's speaker.
+  - **`RingProof` is the one answer.** Every alert's sound is served by Sukrara (`AlertSoundProvider`), so System UI asking for
+    it is the sign that Android plays it (0.2 to 0.6 s after the post; up to 2.5 s on a busy phone). For a sound the person
+    chose in Android's settings the sign is a new playback of its usage. No sign in 3 s (4 s for a chosen one; 1 s in a call, a known car, or where the person said that Android only vibrates): Sukrara plays
+    the channel's sound and vibration itself, once, by the choices it read right before the post (channel, Do Not Disturb,
+    silent mode, volume, Sukrara's notifications). Android's sound after all: Sukrara's stops; and Android gets none for 10 s
+    after Sukrara's was heard to its end.
+  - **How it sounds then:** always `USAGE_ALARM` (Android 17 also asks for a foreground service and `USE_EXACT_ALARM`:
+    [background audio](https://developer.android.com/about/versions/17/changes/bg-audio)), as quiet as the notification
+    volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:
+    an eighth of the volume, as Android's Clock, 2.5 s at most, with the vibration.
+  - **A ring is saved as rung only after that.** The followers are told first; the alarm stays a minute away until then. A ring
+    nobody could sound rings again a minute later.
+  - **Android that hangs:** a post, the alarm and Sukrara's player have a time limit (`TimedCalls`: 3, 1 and 2 s). When a post's
+    is over Sukrara rings at once; a post that lands late is made silent.
+  - **Compared:** always Sukrara's own player (needs channels without sound: everybody's choices lost, and no sound at all when
+    the app dies after the post); only where a car is known (`CarConnection` says so 7 s late, and it misses calls, watches and
+    a hang).
+  - **Not seen:** whether Android vibrated. A ring that only vibrates is vibrated again only in a call or a known car. The
+    wearer's own sensor notices, the set's reminders, the checklist and the alarm before the first unlock aren't proven.
 - **Ask from a test alert, not from Android's settings (#183, 2026-11-11, the owner on the phone).** The first version
   (*Open the setting*, then *It's off* / *Keep it on*) was misread: *Open the setting* lands on Android's *Use
   notification cooldown*, not on the switch the text names; the two answers weren't a pair (one describes Android's

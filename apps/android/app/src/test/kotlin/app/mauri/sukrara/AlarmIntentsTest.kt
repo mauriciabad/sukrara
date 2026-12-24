@@ -161,7 +161,7 @@ class AlarmIntentsTest {
     }
 
     @Test fun `what else rings or reminds opens something too`() {
-        notifier.showProblem(AlertKind.LOW.group, silent = false)
+        notifier.showProblem(AlertKind.LOW.group, AlertKind.LOW, silent = false)
         check("couldn't show an alert", posted())
         for (kind in PumpAlertKind.entries) {
             notifier.showPump(kind, PumpAlarm(AlarmKind.entries.first(), t = 1_000), who = "Ana", silent = false)
