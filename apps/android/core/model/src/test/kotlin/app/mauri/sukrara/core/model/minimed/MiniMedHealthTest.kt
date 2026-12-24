@@ -4,6 +4,7 @@
 package app.mauri.sukrara.core.model.minimed
 
 import app.mauri.sukrara.core.model.OnlineHealth
+import app.mauri.sukrara.core.model.notifications.AppCheck
 import app.mauri.sukrara.core.testing.Contracts
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -46,7 +47,7 @@ class MiniMedHealthTest {
                 MiniMedFacts(
                     access = f.getValue("access").jsonPrimitive.boolean,
                     installed = f.getValue("installed").jsonPrimitive.boolean,
-                    check = MiniMedCheck.entries.single { it.id == f["check"].str() },
+                    check = AppCheck.entries.single { it.id == f["check"].str() },
                     removed = f.getValue("removed").jsonPrimitive.boolean,
                     lastPostAge = f["lastPostAge_s"].str()?.let { Duration.ofSeconds(it.toLong()) },
                     lastPost = f["lastPost"].str()?.let(posts::getValue),

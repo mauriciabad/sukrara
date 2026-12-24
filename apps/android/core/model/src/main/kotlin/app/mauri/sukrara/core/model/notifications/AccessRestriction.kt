@@ -1,7 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.mauri.sukrara.core.model.minimed
+package app.mauri.sukrara.core.model.notifications
 
 /**
  * Android's *restricted settings* on Sukrara's notification access (docs/51 "Restricted settings", #216), as far as the

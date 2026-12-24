@@ -107,7 +107,5 @@ class MiniMedAlertsTest {
                 "title \"Low SG #\", text \"Check 'pump' ⏎ now\", texts {notification_header=\"Low SG #,#\", notification_time=\"#:#\"}",
             line,
         )
-        // any script's digits: an Arabic MiniMed Mobile's "٦٥" is a value too
-        assertEquals("SG # · #,#", MiniMedDiagnostic.mask("SG \u0666\u0665 · \u06f7,\u06f4"))
     }
 }

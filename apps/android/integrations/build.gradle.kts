@@ -19,7 +19,7 @@ dependencies {
     implementation(project(":core:graph"))
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
-    // MiniMed's looper (minimed/MiniMedFeed)
+    // the notification readers' looper (notifications/AppNotifications)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

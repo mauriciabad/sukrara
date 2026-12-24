@@ -1,7 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.mauri.sukrara.integrations.minimed
+package app.mauri.sukrara.integrations.notifications
 
 import android.app.NotificationManager
 import android.content.ComponentName
@@ -12,7 +12,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
+import app.mauri.sukrara.integrations.minimed.MiniMedListener
 
 /**
  * Sukrara's notification access (docs/51 "Access", "Restricted settings", "Rebind after process death or an update"):

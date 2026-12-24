@@ -8,7 +8,7 @@ import android.content.Intent
 import app.mauri.sukrara.core.data.carelink.CareLinkRole
 import app.mauri.sukrara.core.model.GlucoseUnit
 import app.mauri.sukrara.core.model.NavTargets
-import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.core.model.notifications.AppCheck
 import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.feature.sharing.setup.MiniMedScreen
@@ -18,9 +18,9 @@ import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.integrations.minimed.AndroidMiniMedPhone
 import app.mauri.sukrara.integrations.minimed.CareLinkChannel
 import app.mauri.sukrara.integrations.minimed.MiniMedApp
-import app.mauri.sukrara.integrations.minimed.MiniMedReport
 import app.mauri.sukrara.integrations.minimed.MiniMedSource
 import app.mauri.sukrara.integrations.minimed.connected
+import app.mauri.sukrara.integrations.notifications.SelfCheckReport
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -56,7 +56,7 @@ class AppMiniMedSetup(
                 restriction = p.restriction,
                 installed = p.pkg != null,
                 version = p.versionName,
-                check = p.check?.takeIf { p.checking == null } ?: if (p.checking != null) MiniMedCheck.Checking else null,
+                check = p.check?.takeIf { p.checking == null } ?: if (p.checking != null) AppCheck.Checking else null,
                 checking = p.checking?.let { it.done to it.total },
                 passed = p.result?.passed ?: 0,
                 total = p.result?.total ?: 0,
@@ -95,12 +95,17 @@ class AppMiniMedSetup(
                 MiniMedScreen.DevOptions -> phone.devWatch.page()
                 MiniMedScreen.MiniMed -> pkg?.let { MiniMedApp.open(context, it) }
                 MiniMedScreen.Notifications -> pkg?.let(MiniMedApp::notifications)
-                MiniMedScreen.Report -> MiniMedReport.intent(context, source.page.value, appVersion)
+                MiniMedScreen.Report -> report()
                 MiniMedScreen.Update -> Intent(NavTargets.ACTION_UPDATE_SUKRARA).setClass(context, MainActivity::class.java)
             }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         intent ?: return
         // the access page may be missing on some phones: every app's list instead
         if (screen == MiniMedScreen.Access) context.openPage(intent, phone.access.list()) else context.openPage(intent)
+    }
+
+    private fun report(): Intent {
+        val p = source.page.value
+        return SelfCheckReport.intent(context, MiniMedApp, p.pkg, p.versionName, p.result, p.channel.id, appVersion)
     }
 
     override suspend fun setCareLinkOnly(on: Boolean) = storeCareLinkOnly(on)

@@ -1,10 +1,10 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.mauri.sukrara.integrations.minimed
+package app.mauri.sukrara.integrations.notifications
 
 import android.content.pm.PackageInstaller
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -6,7 +6,8 @@ package app.mauri.sukrara.integrations.omnipod
 import android.content.Context
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.keep
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.DiagnosticLines
 import app.mauri.sukrara.core.model.omnipod.Omnipod5Diagnostic
 import app.mauri.sukrara.core.model.omnipod.Omnipod5Post
 import app.mauri.sukrara.core.model.omnipod.Omnipod5Read
@@ -17,11 +18,12 @@ import app.mauri.sukrara.core.model.pump.PumpSource
 import app.mauri.sukrara.core.model.pump.PumpSourceInfo
 import app.mauri.sukrara.core.model.pump.PumpUpdate
 import app.mauri.sukrara.core.model.storage.StateStore
-import app.mauri.sukrara.integrations.minimed.ListenerAccess
-import app.mauri.sukrara.integrations.minimed.ListenerKeeper
-import app.mauri.sukrara.integrations.minimed.MiniMedFeed
+import app.mauri.sukrara.integrations.notifications.AndroidReaderPhone
+import app.mauri.sukrara.integrations.notifications.AppNotifications
+import app.mauri.sukrara.integrations.notifications.ListenerAccess
+import app.mauri.sukrara.integrations.notifications.ListenerKeeper
+import app.mauri.sukrara.integrations.notifications.ReaderPhone
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -36,100 +38,35 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * The hand-off from the notification listener (`MiniMedListener`, which reads MiniMed Mobile and Omnipod 5) to the
- * Omnipod 5 source: whether the source wants the listener bound ([wanted]: the reader is on; null until it knows) and
- * where posts go ([receiver]). Calls come on the listener's looper and only hand off.
- */
-object Omnipod5Feed {
-    interface Receiver {
-        /** A post of Omnipod 5 ([pkg]: its package, or the debug stand-in), [key] = the notification's key. */
-        fun posted(
-            pkg: String,
-            key: String,
-            post: Omnipod5Post,
-        )
-
-        /** The post [key] went away (dismissed on the phone or by the app). */
-        fun removed(key: String)
-
-        /** Omnipod 5's posts showing now ([keys]), handed again at the listener's connect. */
-        fun showing(keys: Set<String>)
-    }
-
-    val wanted = MutableStateFlow<Boolean?>(null)
-
-    @Volatile var receiver: Receiver? = null
-}
-
 /** What the phone tells the Omnipod 5 source (Android's; a fake in tests). */
-interface Omnipod5Phone {
-    /** The package read (Omnipod 5, or the debug stand-in), null = none installed. */
-    fun installed(): String?
-
-    fun versionCode(pkg: String): Long?
-
-    fun versionName(pkg: String): String?
-
+interface Omnipod5Phone : ReaderPhone {
     /** When [pkg] was installed (ms); an update keeps it. */
     fun installedAt(pkg: String): Long?
-
-    fun accessGranted(): Boolean
-
-    fun restriction(): AccessRestriction
 
     /** [pkg]'s words at [versionCode] (on [worker]), null when they can't be read. */
     fun words(
         pkg: String,
         versionCode: Long,
     ): Omnipod5Words?
-
-    /** The listener is bound. */
-    val connected: StateFlow<Boolean>
-
-    val worker: CoroutineDispatcher
-
-    fun rebind()
-
-    fun toggle()
 }
 
-/** [Omnipod5Phone] on Android: the package manager, Sukrara's notification access, the listener's looper. */
+/** [Omnipod5Phone] on Android: Omnipod 5's words and its installation, besides what every reader asks. */
 class AndroidOmnipod5Phone(
-    private val context: Context,
-    private val access: ListenerAccess = ListenerAccess(context),
-) : Omnipod5Phone {
-    private val loader = Omnipod5Loader(context)
-
-    override fun installed(): String? = Omnipod5App.installed(context.packageManager)
-
-    override fun versionCode(pkg: String): Long? = Omnipod5App.versionCode(context.packageManager, pkg)
-
-    override fun versionName(pkg: String): String? = Omnipod5App.versionName(context.packageManager, pkg)
-
+    context: Context,
+    access: ListenerAccess = ListenerAccess(context),
+) : AndroidReaderPhone(context, Omnipod5App, access),
+    Omnipod5Phone {
     override fun installedAt(pkg: String): Long? = Omnipod5App.installedAt(context.packageManager, pkg)
-
-    override fun accessGranted(): Boolean = access.granted()
-
-    override fun restriction(): AccessRestriction = access.restriction()
 
     override fun words(
         pkg: String,
         versionCode: Long,
-    ): Omnipod5Words? = loader.load(pkg, versionCode)
-
-    override val connected: StateFlow<Boolean> = MiniMedFeed.connected
-
-    override val worker: CoroutineDispatcher get() = MiniMedFeed.dispatcher
-
-    override fun rebind() = access.rebind()
-
-    override fun toggle() = access.toggle()
+    ): Omnipod5Words? = Omnipod5Loader.load(context, pkg, versionCode)
 }
 
 /**
  * What Settings › Source › Omnipod 5 shows: the reader [on] (it is the pump chosen), Omnipod 5's version installed (null = not on this
- * phone), the notification access ([access]; [restricted] = Android may block it, an install from a file), the
+ * phone), the notification access ([access]; [restriction] = whether Android blocks it, an install from a file), the
  * listener bound ([connected]), whether its words loaded ([words]: null = not looked yet), the status line last read,
  * the newest open alarm's title and the newest post's time (epoch s, null = none yet).
  */
@@ -137,7 +74,7 @@ data class Omnipod5View(
     val on: Boolean = false,
     val installed: String? = null,
     val access: Boolean = false,
-    val restricted: Boolean = false,
+    val restriction: AccessRestriction = AccessRestriction.None,
     val connected: Boolean = false,
     val words: Boolean? = null,
     val status: Omnipod5Status? = null,
@@ -184,7 +121,7 @@ class Omnipod5Source(
     private val events = Channel<Event>(Channel.UNLIMITED)
     private val updates = MutableSharedFlow<PumpUpdate>(replay = 1, extraBufferCapacity = 16)
     private val viewFlow = MutableStateFlow(Omnipod5View())
-    private val logged = LinkedHashSet<String>()
+    private val diagnostics = DiagnosticLines(log)
     private var wanted = false
     private val keeper = ListenerKeeper({ phone.accessGranted() }, phone.connected, { phone.rebind() }, { phone.toggle() })
     private var words: Triple<String, Long, Omnipod5Words?>? = null
@@ -228,7 +165,7 @@ class Omnipod5Source(
                 wanted = w
                 Omnipod5Feed.wanted.value = w
                 // the posts showing now: the listener hands them again
-                if (w) MiniMedFeed.reread?.invoke()
+                if (w) AppNotifications.reread?.invoke(null)
                 events.trySend(Event.Refresh)
             }
         }
@@ -337,7 +274,7 @@ class Omnipod5Source(
                 on = wanted,
                 installed = pkg?.let { phone.versionName(it) ?: "" },
                 access = phone.accessGranted(),
-                restricted = phone.restriction() == AccessRestriction.Restricted,
+                restriction = phone.restriction(),
                 connected = phone.connected.value,
                 words = m.wordsOk,
                 status = m.status,
@@ -355,15 +292,9 @@ class Omnipod5Source(
         why: String,
         version: String,
         post: Omnipod5Post,
-    ) {
-        val line = Omnipod5Diagnostic.line(why, version, post)
-        if (!logged.add(line)) return
-        if (logged.size > MAX_LOGGED) logged.remove(logged.first())
-        log(line)
-    }
+    ) = diagnostics.add(Omnipod5Diagnostic.line(why, version, post))
 
     private companion object {
         const val TICK_MS = 60_000L
-        const val MAX_LOGGED = 64
     }
 }

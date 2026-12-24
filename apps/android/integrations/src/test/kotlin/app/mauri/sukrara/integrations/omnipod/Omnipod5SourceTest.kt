@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.omnipod
 
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
 import app.mauri.sukrara.core.model.omnipod.Omnipod5Post
 import app.mauri.sukrara.core.model.omnipod.Omnipod5Read
 import app.mauri.sukrara.core.model.omnipod.Omnipod5Words

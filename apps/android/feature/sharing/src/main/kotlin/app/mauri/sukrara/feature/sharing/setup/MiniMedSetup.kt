@@ -4,11 +4,10 @@
 package app.mauri.sukrara.feature.sharing.setup
 
 import app.mauri.sukrara.core.model.GlucoseUnit
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
-import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
-import app.mauri.sukrara.core.model.minimed.RestrictedPhase
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AppCheck
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import java.time.Instant
@@ -24,7 +23,7 @@ data class MiniMedSetup(
     val restriction: AccessRestriction = AccessRestriction.None,
     val installed: Boolean = false,
     val version: String? = null,
-    val check: MiniMedCheck? = null,
+    val check: AppCheck? = null,
     val checking: Pair<Int, Int>? = null,
     val passed: Int = 0,
     val total: Int = 0,
@@ -51,49 +50,7 @@ data class MiniMedSetup(
     val careLinkOnly: Boolean = false,
 ) {
     /** The version can be read: its check passed (or passed reduced, the text only). */
-    val trusted: Boolean get() = check == MiniMedCheck.Passed || check == MiniMedCheck.Reduced
-}
-
-/**
- * The steps past Android's restricted settings to notification access (docs/51 "Restricted settings", #216), in place
- * of the checklist's access line: [tried] Android refused once (*App was denied access*: only then App info's ⋮ has the
- * way past it), [allowed] *Allow restricted settings* done, [access] on. Each step's button shows while it is the one to
- * do ([tryAllow], [appInfo], [allow]).
- */
-data class RestrictedSteps(
-    val tried: Boolean,
-    val allowed: Boolean,
-    val access: Boolean,
-) {
-    val tryAllow: Boolean get() = !tried
-
-    val appInfo: Boolean get() = tried && !allowed
-
-    val allow: Boolean get() = allowed && !access
-
-    companion object {
-        /**
-         * The steps for [restriction] at [phase], or null for the plain access line: not restricted, already on, or (an
-         * installer that may be restricted) not known to be until a return without access. [shown]: the steps were on this
-         * screen already (they stay to the end, ticking).
-         */
-        fun of(
-            restriction: AccessRestriction,
-            phase: RestrictedPhase,
-            access: Boolean,
-            shown: Boolean,
-        ): RestrictedSteps? {
-            val restricted =
-                restriction == AccessRestriction.Restricted ||
-                    (restriction == AccessRestriction.Unsure && phase != RestrictedPhase.Start)
-            if (!shown && (access || !restricted)) return null
-            return RestrictedSteps(
-                tried = access || phase != RestrictedPhase.Start,
-                allowed = access || phase == RestrictedPhase.Allowed,
-                access = access,
-            )
-        }
-    }
+    val trusted: Boolean get() = check == AppCheck.Passed || check == AppCheck.Reduced
 }
 
 /**

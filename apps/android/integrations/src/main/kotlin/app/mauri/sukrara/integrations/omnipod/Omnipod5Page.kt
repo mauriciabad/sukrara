@@ -6,15 +6,12 @@ package app.mauri.sukrara.integrations.omnipod
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -25,6 +22,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.icons.Service
@@ -34,13 +32,14 @@ import app.mauri.sukrara.designsystem.motion.Motion
 import app.mauri.sukrara.designsystem.openPage
 import app.mauri.sukrara.designsystem.rows.FooterText
 import app.mauri.sukrara.designsystem.rows.InfoRow
-import app.mauri.sukrara.designsystem.rows.NavigationRow
 import app.mauri.sukrara.designsystem.rows.OpenRow
 import app.mauri.sukrara.designsystem.rows.SettingsGroup
+import app.mauri.sukrara.designsystem.source.NotificationAccessSteps
 import app.mauri.sukrara.designsystem.source.WhosePumpGroup
 import app.mauri.sukrara.designsystem.source.WhosePumpState
 import app.mauri.sukrara.integrations.R
-import app.mauri.sukrara.integrations.minimed.ListenerAccess
+import app.mauri.sukrara.integrations.notifications.ListenerAccess
+import app.mauri.sukrara.integrations.notifications.NotificationAccessRow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -77,11 +76,9 @@ class Omnipod5ViewModel(
     fun actions() =
         Omnipod5Actions(
             answerPump = { pump, same -> viewModelScope.launch { answer(pump, same) } },
-            openAccess = {
-                val restricted = source.view.value.restricted
-                context.openPage(if (restricted) access.appInfo() else access.page(), access.list())
-            },
-            openOmnipod = { Omnipod5App.open(context)?.let { context.openPage(it) } },
+            openAccess = { context.openPage(access.page(), access.list()) },
+            openAppInfo = { context.openPage(access.appInfo()) },
+            openOmnipod = { Omnipod5App.open(context, Omnipod5App.PACKAGE)?.let { context.openPage(it) } },
             refresh = source::refresh,
         )
 
@@ -90,8 +87,10 @@ class Omnipod5ViewModel(
 
 class Omnipod5Actions(
     val answerPump: (pump: String, same: Boolean) -> Unit = { _, _ -> },
-    /** Sukrara's notification access page (*Allow*, *Turn off*); App info first where Android blocks it. */
+    /** Sukrara's notification access page (*Allow*, *Turn off*). */
     val openAccess: () -> Unit = {},
+    /** Sukrara's App info (*⋮ › Allow restricted settings*, there once Android refused the access). */
+    val openAppInfo: () -> Unit = {},
     val openOmnipod: () -> Unit = {},
     /** The page came back: the access may have changed on Android's page. */
     val refresh: () -> Unit = {},
@@ -159,8 +158,8 @@ private fun units(u: Double): String =
 /**
  * Settings › Source › Omnipod 5 (docs/54 I4, #292): why it isn't on the card and whose pump it is while that needs saying,
  * what Sukrara read last (or why it can't), the alarm showing, the notification access (allow, or turn off on Android's
- * page) and the app. Another pump, or none, is *Choose pump*'s: no switch here turns the pump off. The footer says it isn't
- * confirmed with a real Omnipod 5 yet.
+ * page; where Android blocks it, the steps past that over the rest) and the app. Another pump, or none, is *Choose
+ * pump*'s: no switch here turns the pump off. The footer says it isn't confirmed with a real Omnipod 5 yet.
  */
 @Composable
 fun Omnipod5Content(
@@ -172,6 +171,19 @@ fun Omnipod5Content(
 ) = Column(modifier) {
     val reduced = LocalReducedMotion.current
     whose?.let { WhosePumpGroup(it, actions.answerPump) }
+    // Android may block the access as a restricted setting: the way past it is a walk, not a row
+    val steps = !view.access && view.restriction != AccessRestriction.None
+    if (steps) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            NotificationAccessSteps(
+                view.access,
+                view.restriction,
+                stringResource(R.string.in_op5_access_why),
+                actions.openAccess,
+                actions.openAppInfo,
+            )
+        }
+    }
     SettingsGroup {
         // without the access the row below is the state, and the fix
         if (view.access) {
@@ -189,20 +201,7 @@ fun Omnipod5Content(
         view.alarm?.let {
             InfoRow(stringResource(R.string.in_op5_alarm), summary = it, icon = DsR.drawable.ds_ic_warning)
         }
-        NavigationRow(
-            stringResource(R.string.in_op5_access),
-            actions.openAccess,
-            summary =
-                stringResource(
-                    when {
-                        view.access -> R.string.in_op5_access_on
-                        view.restricted -> R.string.in_op5_access_restricted
-                        else -> R.string.in_op5_access_off
-                    },
-                ),
-            icon = if (view.access) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
-            warning = !view.access,
-        )
+        if (!steps) NotificationAccessRow(Omnipod5App, Omnipod5App.PACKAGE, view.access, view.restriction, actions.openAccess)
         if (view.installed != null) {
             OpenRow(stringResource(R.string.in_op5_open), actions.openOmnipod, leading = { ServiceIcon(Service.Omnipod5) })
         }

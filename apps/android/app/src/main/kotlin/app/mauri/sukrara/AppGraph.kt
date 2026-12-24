@@ -50,7 +50,7 @@ import app.mauri.sukrara.core.model.endsAt
 import app.mauri.sukrara.core.model.flow.FlowClinic
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
 import app.mauri.sukrara.core.model.orAgain
 import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.MySet

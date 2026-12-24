@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.omnipod
 
+import app.mauri.sukrara.core.model.notifications.PostDiagnostic.quoted
 import app.mauri.sukrara.core.model.pump.AlarmKind
 
 /** What one of Omnipod 5's posts is (contracts/sources/omnipod5/reader.json, #292). */
@@ -336,27 +337,11 @@ object Omnipod5Read {
  * it leaves the phone only when the person sends the report. The first real post confirms or corrects reader.json.
  */
 object Omnipod5Diagnostic {
-    private val DIGITS = Regex("\\p{Nd}+")
-    private val BREAKS = Regex("[\\r\\n]+")
-
-    const val MAX_TEXT = 160
-
-    fun mask(s: String): String = DIGITS.replace(s, "#")
-
-    private fun q(s: String?): String =
-        if (s ==
-            null
-        ) {
-            "null"
-        } else {
-            "\"" + mask(BREAKS.replace(s, " ⏎ ")).take(MAX_TEXT).replace("\"", "'") + "\""
-        }
-
     fun line(
         why: String,
         version: String,
         p: Omnipod5Post,
     ): String =
         "omnipod5 post not read whole ($why): version $version, ongoing ${p.ongoing}, channel ${p.channel ?: "null"}, " +
-            "title ${q(p.title)}, text ${q(p.text)}, bigText ${q(p.bigText)}"
+            "title ${quoted(p.title)}, text ${quoted(p.text)}, bigText ${quoted(p.bigText)}"
 }

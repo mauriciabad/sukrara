@@ -387,6 +387,13 @@
     <string name="ds_step_todo">To do</string>
     <string name="ds_step_working">Working</string>
     <string name="ds_step_failed">Failed</string>
+    <!-- Notification access and the steps past Android's restricted settings (NotificationAccessSteps) -->
+    <string name="ds_access">Notification access</string>
+    <string name="ds_access_try">Try it once</string>
+    <string name="ds_access_try_text">Tap Allow, then Allow notification access. Android blocks apps installed from a file and says “App was denied access”: tap Close and come back.</string>
+    <string name="ds_access_restricted">Allow restricted settings</string>
+    <string name="ds_access_restricted_text">App info › ⋮ (top right) › Allow restricted settings, then your screen lock. Back here, notification access opens again.</string>
+    <string name="ds_access_app_info">Open App info</string>
     <!-- The followed person's source status (#265, contracts/sources/status.json): what their phone says -->
     <string name="ds_wearer_title_source">No readings from %1$s</string>
     <string name="ds_wearer_title_not_arriving">Readings aren\'t arriving</string>

@@ -713,13 +713,7 @@
     <string name="sh_setup_carelink_body_yours">Sukrara lee tu glucosa de CareLink, donde la sube MiniMed Mobile: unos 2 minutos tarde, las últimas 24 horas, con los bolos y comidas puestos en la bomba. Tu bomba se queda el sensor y sus alarmas.</string>
     <string name="sh_setup_carelink_body">Sukrara lee su glucosa de CareLink, donde la sube MiniMed Mobile: unos 2 minutos tarde, las últimas 24 horas, con los bolos y comidas puestos en la bomba.</string>
     <string name="sh_setup_minimed_body">Sukrara lee la glucosa que MiniMed Mobile muestra en su notificación, aquí en este teléfono, y CareLink añade las últimas 24 horas, los bolos y las comidas. Tu bomba se queda el sensor y sus alarmas.</string>
-    <string name="sh_setup_minimed_access">Acceso a notificaciones</string>
     <string name="sh_setup_minimed_access_why">Sukrara solo lee la notificación de MiniMed Mobile.</string>
-    <string name="sh_setup_minimed_try">Pruébalo una vez</string>
-    <string name="sh_setup_minimed_try_text">Toca Permitir y luego Permitir acceso a las notificaciones. Android bloquea las apps instaladas desde un archivo y dice «Se ha denegado el acceso a la aplicación»: toca Cerrar y vuelve.</string>
-    <string name="sh_setup_minimed_restricted">Permitir ajustes restringidos</string>
-    <string name="sh_setup_minimed_restricted_text">Información de la aplicación › ⋮ (arriba a la derecha) › Permitir ajustes restringidos y luego tu bloqueo de pantalla. Al volver, se abre otra vez el acceso a las notificaciones.</string>
-    <string name="sh_setup_minimed_app_info">Abrir información de la aplicación</string>
     <string name="sh_setup_minimed_check">Comprobar MiniMed Mobile %1$s</string>
     <string name="sh_setup_minimed_check_why">Sukrara comprueba que lee bien esta versión antes de mostrar un valor de ella.</string>
     <string name="sh_setup_minimed_checking">Comprobando MiniMed Mobile %1$s…</string>

@@ -3,24 +3,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.minimed
 
-import android.os.Handler
-import android.os.HandlerThread
-import app.mauri.sukrara.core.model.Survived
+import android.content.Context
+import android.content.res.Resources
+import android.service.notification.StatusBarNotification
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.android.asCoroutineDispatcher
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
+import app.mauri.sukrara.integrations.notifications.AppFeed
+import app.mauri.sukrara.integrations.notifications.PerVersion
+import java.time.Instant
 
 /**
- * The process-wide hand-off from [MiniMedListener] (bound by the system) to [MiniMedSource] (built by the app):
- * whether the listener is [connected], whether the app wants it bound ([wanted]: MiniMed is the source, or its setup
- * step is open; null until the app knows), and where posts go ([receiver]). One looper ([dispatcher]) does MiniMed's
- * work off the main thread: inflating its layout, masking its arrows, the self-check.
+ * MiniMed Mobile's notifications on their way to [MiniMedSource] (docs/51): each post's layout read ([MiniMedExtractor]) with
+ * MiniMed's own words ([MiniMedVocabularyLoader]). Its ongoing status notification goes to the glucose reader (the listener
+ * lets every type but conversations through: Android files an ongoing status notification on a default-importance channel as
+ * *Notifications*, not *Real-time*; docs/51 E7), its alerting posts to the alert reader (#288: the pump's alerts).
  */
-object MiniMedFeed {
-    /** What the listener tells the source. Every call comes on MiniMed's looper and only hands off. */
+object MiniMedFeed : AppFeed<MiniMedFeed.Receiver>(MiniMedApp) {
+    /** What the listener tells the source. Every call comes on the readers' looper and only hands off. */
     interface Receiver {
         /** A post of a trusted package, [snapshot] read with [vocabulary] (its words at its [versionCode]). */
         fun posted(
@@ -59,57 +58,70 @@ object MiniMedFeed {
         fun updated(pkg: String)
     }
 
-    private val bound = MutableStateFlow(false)
+    /** MiniMed's resources, for its view ids' names in the diagnostic line. */
+    private val names = PerVersion<Resources>()
 
-    /** The listener is bound, so posts arrive. [joined] and [left] say it. */
-    val connected: StateFlow<Boolean> = bound.asStateFlow()
-
-    /** The listener bound now: an older one's late goodbye says nothing about it (main thread). */
-    private var listener: Any? = null
-
-    /** [by] is bound; [again] hands its current posts. */
-    fun joined(
-        by: Any,
-        again: () -> Unit,
+    override fun posted(
+        context: Context,
+        receiver: Receiver,
+        sbn: StatusBarNotification,
     ) {
-        listener = by
-        reread = again
-        bound.value = true
-    }
-
-    /** [by] isn't bound any more: it asked to be unbound (Android doesn't say so then), or the system ended it. */
-    fun left(by: Any) {
-        if (listener !== by) return
-        listener = null
-        reread = null
-        bound.value = false
-    }
-
-    val wanted = MutableStateFlow<Boolean?>(null)
-
-    @Volatile var receiver: Receiver? = null
-
-    /** Hands the listener's current posts again (a receiver that came after the listener connected), null = not bound. */
-    @Volatile var reread: (() -> Unit)? = null
-        private set
-
-    private val thread: HandlerThread by lazy { HandlerThread("minimed").apply { start() } }
-
-    val handler: Handler by lazy { Handler(thread.looper) }
-
-    /**
-     * Runs [work] (one post, one removal) on MiniMed's looper. One that fails is noted and the next one goes on: an error
-     * thrown on a looper ends the process, at every post again while MiniMed's notification shows (#315).
-     */
-    fun post(work: () -> Unit) {
-        handler.post {
-            try {
-                work()
-            } catch (e: Throwable) {
-                Survived.report("minimed post", e)
-            }
+        val pkg = sbn.packageName
+        val ongoing = sbn.isOngoing
+        val version = MiniMedApp.versionCode(context.packageManager, pkg) ?: return
+        val read =
+            runCatching {
+                val v = MiniMedVocabularyLoader.load(context, pkg, version)
+                val ids = runCatching { names.get(pkg, version) { context.createPackageContext(pkg, 0).resources } }.getOrNull()
+                v to MiniMedExtractor.snapshot(context, sbn.notification, ongoing, Instant.ofEpochMilli(sbn.postTime), v, ids)
+            }.getOrNull()
+        when {
+            read == null -> untrusted(receiver, sbn)
+            ongoing -> receiver.posted(pkg, version, read.second, read.first)
+            else -> receiver.alert(pkg, version, sbn.key, read.second, read.first)
         }
     }
 
-    val dispatcher: CoroutineDispatcher by lazy { handler.asCoroutineDispatcher("minimed") }
+    /** Only the status post says so: an alert that can't be read or trusted is skipped. */
+    override fun untrusted(
+        receiver: Receiver,
+        sbn: StatusBarNotification,
+    ) {
+        if (sbn.isOngoing) receiver.refused(sbn.packageName)
+    }
+
+    override fun removed(
+        receiver: Receiver,
+        sbn: StatusBarNotification,
+    ) = when {
+        !sbn.isOngoing -> receiver.alertRemoved(sbn.key)
+        isStatus(sbn) -> receiver.removed()
+        else -> Unit
+    }
+
+    private fun isStatus(sbn: StatusBarNotification) =
+        sbn.isOngoing &&
+            sbn.notification.channelId
+                .orEmpty()
+                .startsWith(MiniMedVocabulary.STATUS_CHANNEL)
+
+    /**
+     * An alert that went while the listener was unbound is over, and so is what a status post said that went then or with the
+     * phone's restart (#344: a warm-up message counts only while it is up).
+     */
+    override fun showing(
+        receiver: Receiver,
+        posts: List<StatusBarNotification>,
+    ) {
+        if (posts.none(::isStatus)) receiver.removed()
+        receiver.alertsShowing(posts.filter { !it.isOngoing }.map { it.key }.toSet())
+    }
+
+    override fun updated(
+        receiver: Receiver,
+        pkg: String,
+    ) {
+        names.forget()
+        receiver.updated(pkg)
+    }
 }

@@ -10,20 +10,19 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.RemoteViews
 import android.widget.TextView
 import app.mauri.sukrara.core.model.minimed.MiniMedAlerts
 import app.mauri.sukrara.core.model.minimed.MiniMedPicture
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.core.model.minimed.MiniMedView
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
+import app.mauri.sukrara.integrations.notifications.PostViews
 import java.time.Instant
 
 /**
  * One post of MiniMed's notification → [MiniMedSnapshot] (the snapshot notification.json's reader takes): its
- * custom layout inflated ([RemoteViews.apply], off the main thread, on the MiniMed looper), each of MiniMed's views by id
+ * custom layout inflated ([PostViews.inflate], off the main thread, on the readers' looper), each of MiniMed's views by id
  * with whether it shows up to the layout's root, its text, and for the arrow the name of MiniMed's arrow picture it
  * matches by shape. The arrow is masked before anything draws the inflated view (docs/49 rule 4); nothing here draws it.
  * Alerting posts (#288) are read the same way, by the alert layout's view ids ([MiniMedAlerts.VIEWS]); every text a post
@@ -39,7 +38,7 @@ object MiniMedExtractor {
         names: Resources? = null,
     ): MiniMedSnapshot {
         val rv = n.bigContentView ?: n.contentView
-        val root = rv?.let { r -> runCatching { r.apply(context, FrameLayout(context)) }.getOrNull() }
+        val root = rv?.let { r -> runCatching { PostViews.inflate(context, r) }.getOrNull() }
         val big = n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
         return MiniMedSnapshot(
             ongoing = ongoing,
@@ -62,11 +61,11 @@ object MiniMedExtractor {
         (MiniMedVocabulary.VIEWS + MiniMedAlerts.VIEWS)
             .mapNotNull { name ->
                 val view = v.id(name).takeIf { it != 0 }?.let { root.findViewById<View>(it) } ?: return@mapNotNull null
-                val shown = shown(view, root)
+                val shown = PostViews.shown(view, root)
                 name to
                     when (view) {
                         is TextView -> MiniMedView(shown, text = view.text?.toString())
-                        is ImageView -> MiniMedView(shown, drawable = if (name == "sg_trend") arrow(view, v) else null)
+                        is ImageView -> MiniMedView(shown, drawable = if (name == "sg_trend") PostViews.picture(view, v.masks) else null)
                         else -> MiniMedView(shown)
                     }
             }.toMap()
@@ -79,7 +78,7 @@ object MiniMedExtractor {
         MiniMedPicture.VIEWS
             .mapNotNull { name ->
                 val image = v.id(name).takeIf { it != 0 }?.let { root.findViewById<View>(it) } as? ImageView ?: return@mapNotNull null
-                if (!shown(image, root)) return@mapNotNull null
+                if (!PostViews.shown(image, root)) return@mapNotNull null
                 runCatching { picture(image) }.getOrNull()?.let { name to it }
             }.toMap()
 
@@ -131,31 +130,5 @@ object MiniMedExtractor {
         }
         walk(root)
         return out
-    }
-
-    /** Visible up to [root]: every parent shows too. */
-    private fun shown(
-        view: View,
-        root: View,
-    ): Boolean {
-        var x: View? = view
-        while (x != null) {
-            if (x.visibility != View.VISIBLE) return false
-            if (x === root) return true
-            x = x.parent as? View
-        }
-        return true
-    }
-
-    /** The name of MiniMed's arrow picture [image] shows, exactly by shape; null = none matches. */
-    private fun arrow(
-        image: ImageView,
-        v: LoadedVocabulary,
-    ): String? {
-        val d = image.drawable ?: return null
-        val bits = MiniMedVocabularyLoader.mask(d)
-        return v.masks.entries
-            .firstOrNull { (_, m) -> m.contentEquals(bits) }
-            ?.key
     }
 }

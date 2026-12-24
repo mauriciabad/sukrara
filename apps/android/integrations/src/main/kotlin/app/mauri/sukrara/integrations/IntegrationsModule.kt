@@ -484,7 +484,7 @@ class IntegrationsModule(
             clock,
             log,
             again = omnipod5Again,
-        ).also { Omnipod5App.fake = omnipod5Fake }
+        ).also { Omnipod5App.standIn = omnipod5Fake }
 
     /** Glucose from a MiniMed pump, when it is the source (docs/51): MiniMed Mobile's notification and CareLink. */
     val miniMedSource: MiniMedSource =
@@ -500,7 +500,7 @@ class IntegrationsModule(
             wakes = wakes,
             elapsed = SystemClock::elapsedRealtime,
         ).also {
-            MiniMedApp.extra = miniMedPackage
+            MiniMedApp.standIn = miniMedPackage
         }
 
     /** The pump's manual boluses and meals from CareLink, read-only in the log (D4; *Boluses and meals from the pump*). */

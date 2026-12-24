@@ -4,16 +4,13 @@
 package app.mauri.sukrara.integrations.minimed
 
 import android.content.Context
-import android.content.res.Configuration
-import android.content.res.Resources
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.drawable.Drawable
 import app.mauri.sukrara.core.model.minimed.MiniMedAlertWords
 import app.mauri.sukrara.core.model.minimed.MiniMedAlerts
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
+import app.mauri.sukrara.integrations.notifications.AppResources
+import app.mauri.sukrara.integrations.notifications.PerVersion
+import app.mauri.sukrara.integrations.notifications.PostViews
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -67,42 +64,37 @@ class LoadedVocabulary(
  * package and `longVersionCode` in `cacheDir/minimed/` (a new version loads again). Nothing here is a table of
  * MiniMed's texts: every word comes from the app, in every language it carries.
  */
-class MiniMedVocabularyLoader(
-    private val context: Context,
-) {
-    @Volatile private var memory: LoadedVocabulary? = null
+object MiniMedVocabularyLoader {
+    private val memory = PerVersion<LoadedVocabulary>()
 
-    private val dir get() = File(context.cacheDir, "minimed")
+    private fun dir(context: Context) = File(context.cacheDir, "minimed")
 
     /** [pkg]'s vocabulary at [versionCode]: from memory, the cache, or MiniMed's resources. */
     fun load(
+        context: Context,
+        pkg: String,
+        versionCode: Long,
+    ): LoadedVocabulary = memory.get(pkg, versionCode) { stored(context, pkg, versionCode) }
+
+    private fun stored(
+        context: Context,
         pkg: String,
         versionCode: Long,
     ): LoadedVocabulary {
-        memory?.takeIf { it.pkg == pkg && it.versionCode == versionCode }?.let { return it }
+        val dir = dir(context)
         val file = File(dir, "$pkg-$versionCode.json")
         val cached = runCatching { fromCache(JSON.decodeFromString(Cached.serializer(), file.readText())) }.getOrNull()
         // a cache written before the alert layout's views were looked up loads MiniMed's words again (no alert words
         // in it: its decoding fails above)
-        val v =
-            cached?.takeIf { it.pkg == pkg && it.versionCode == versionCode && it.ids.keys.containsAll(ALL_VIEWS) }
-                ?: fresh(pkg, versionCode).also { save(it, file) }
-        memory = v
-        return v
+        return cached?.takeIf { it.pkg == pkg && it.versionCode == versionCode && it.ids.keys.containsAll(ALL_VIEWS) }
+            ?: fresh(AppResources(context, pkg), versionCode).also { save(it, dir, file) }
     }
 
     private fun fresh(
-        pkg: String,
+        app: AppResources,
         versionCode: Long,
     ): LoadedVocabulary {
-        val pctx = context.createPackageContext(pkg, 0)
-        val res = pctx.resources
-
-        fun rid(
-            name: String,
-            type: String,
-        ) = res.getIdentifier(name, type, pkg)
-        val ids = ALL_VIEWS.associateWith { rid(it, "id") }
+        val ids = ALL_VIEWS.associateWith { app.id(it, "id") }
         val mg = HashSet<String>()
         val mmol = HashSet<String>()
         val high = HashMap<String, Int>()
@@ -111,11 +103,11 @@ class MiniMedVocabularyLoader(
         val messageLangs = HashMap<String, MutableList<String>>()
         val translated = ArrayList<String>()
         val alertTexts = ArrayList<Map<String, String>>()
-        val updatingDefault = rid("BC_STATUS_UPDATING", "string").takeIf { it != 0 }?.let { res.getString(it) }
-        for (tag in listOf("") + pctx.assets.locales.filter { it.isNotEmpty() }) {
-            val lr = localised(pctx, res, tag)
+        val updatingDefault = app.id("BC_STATUS_UPDATING", "string").takeIf { it != 0 }?.let { app.res.getString(it) }
+        for (tag in app.languages) {
+            val lr = app.localised(tag)
 
-            fun str(name: String) = rid(name, "string").takeIf { it != 0 }?.let { runCatching { lr.getString(it) }.getOrNull() }
+            fun str(name: String) = app.string(lr, name)
             val mgU = str("BC_UNITS_MG_PER_DL") ?: continue
             val mmolU = str("BC_UNITS_MMOL_PER_L") ?: continue
             mg += MiniMedVocabulary.norm(mgU)
@@ -145,8 +137,8 @@ class MiniMedVocabularyLoader(
         }
         val masks = HashMap<String, BooleanArray>()
         for (name in MiniMedVocabulary.ARROWS.keys) {
-            val id = rid(name, "drawable")
-            if (id != 0) runCatching { masks[name] = mask(res.getDrawable(id, null)) }
+            val id = app.id(name, "drawable")
+            if (id != 0) runCatching { masks[name] = PostViews.mask(app.res.getDrawable(id, null)) }
         }
         val words =
             MiniMedVocabulary(
@@ -158,11 +150,12 @@ class MiniMedVocabularyLoader(
                 messages = messages,
                 alerts = MiniMedAlerts.words(alertTexts),
             )
-        return LoadedVocabulary(pkg, versionCode, ids, words, masks, translated, rid(LAYOUT, "layout") != 0, messageLangs)
+        return LoadedVocabulary(app.pkg, versionCode, ids, words, masks, translated, app.id(LAYOUT, "layout") != 0, messageLangs)
     }
 
     private fun save(
         v: LoadedVocabulary,
+        dir: File,
         file: File,
     ) {
         runCatching {
@@ -232,68 +225,40 @@ class MiniMedVocabularyLoader(
         )
     }
 
-    companion object {
-        /** MiniMed's status layout. */
-        const val LAYOUT = "system_status_notification"
+    /** MiniMed's status layout. */
+    const val LAYOUT = "system_status_notification"
 
-        /** The view ids looked up: the status layout's and the alert layout's (#288). */
-        val ALL_VIEWS: List<String> = MiniMedVocabulary.VIEWS + MiniMedAlerts.VIEWS
+    /** The view ids looked up: the status layout's and the alert layout's (#288). */
+    val ALL_VIEWS: List<String> = MiniMedVocabulary.VIEWS + MiniMedAlerts.VIEWS
 
-        // phrase resource → the limit it stands for, in mg/dL (MiniMed shows 40–400 mg/dL, 2.2–22.2 mmol/L)
-        private val HIGH = mapOf("BC_STATUS_ABOVE_400_MG_DL" to 400, "BC_STATUS_ABOVE_22_2_MMOL_L" to 400)
-        private val LOW =
-            mapOf(
-                "BC_STATUS_BELOW_40_MG_DL" to 40,
-                "BC_STATUS_BELOW_50_MG_DL" to 50,
-                "BC_STATUS_BELOW_2_2_MMOL_L" to 40,
-                "BC_STATUS_BELOW_2_8_MMOL_L" to 50,
-            )
+    // phrase resource → the limit it stands for, in mg/dL (MiniMed shows 40–400 mg/dL, 2.2–22.2 mmol/L)
+    private val HIGH = mapOf("BC_STATUS_ABOVE_400_MG_DL" to 400, "BC_STATUS_ABOVE_22_2_MMOL_L" to 400)
+    private val LOW =
+        mapOf(
+            "BC_STATUS_BELOW_40_MG_DL" to 40,
+            "BC_STATUS_BELOW_50_MG_DL" to 50,
+            "BC_STATUS_BELOW_2_2_MMOL_L" to 40,
+            "BC_STATUS_BELOW_2_8_MMOL_L" to 50,
+        )
 
-        /**
-         * MiniMed's sensor / pump messages by resource name → their kind (MiniMed Mobile 3.4.0's string names, docs/49;
-         * the fake has `BC_STATUS_WARM_UP` and `BC_STATUS_NO_SENSOR_SIGNAL`). A name the app lacks is skipped; a message
-         * of no known kind (or one with a number in it: *Warm-up 1 h 20 min*) still reads as MiniMed's own words.
-         */
-        val MESSAGES: Map<String, MiniMedMessageKind> =
-            mapOf(
-                "BC_STATUS_WARM_UP" to MiniMedMessageKind.WarmUp,
-                "BC_STATUS_WAITING_WARM_UP" to MiniMedMessageKind.WarmUp,
-                "BC_STATUS_SENSOR_STARTING" to MiniMedMessageKind.WarmUp,
-                "BC_STATUS_NO_SENSOR_SIGNAL" to MiniMedMessageKind.NoSignal,
-                "BC_STATUS_SEARCHING_FOR_SENSOR_SIGNAL" to MiniMedMessageKind.NoSignal,
-                "BC_STATUS_CALIBRATION_REQIRED" to MiniMedMessageKind.Calibration,
-                "BC_STATUS_ENTER_BG_NOW" to MiniMedMessageKind.Calibration,
-                "BC_STATUS_DELIVERY_SUSPEND" to MiniMedMessageKind.Suspended,
-                "BC_STATUS_SUSPENDED_BEFORE_LOW" to MiniMedMessageKind.Suspended,
-                "BC_STATUS_SUSPENDED_ON_LOW" to MiniMedMessageKind.Suspended,
-            )
+    /**
+     * MiniMed's sensor / pump messages by resource name → their kind (MiniMed Mobile 3.4.0's string names, docs/49;
+     * the fake has `BC_STATUS_WARM_UP` and `BC_STATUS_NO_SENSOR_SIGNAL`). A name the app lacks is skipped; a message
+     * of no known kind (or one with a number in it: *Warm-up 1 h 20 min*) still reads as MiniMed's own words.
+     */
+    val MESSAGES: Map<String, MiniMedMessageKind> =
+        mapOf(
+            "BC_STATUS_WARM_UP" to MiniMedMessageKind.WarmUp,
+            "BC_STATUS_WAITING_WARM_UP" to MiniMedMessageKind.WarmUp,
+            "BC_STATUS_SENSOR_STARTING" to MiniMedMessageKind.WarmUp,
+            "BC_STATUS_NO_SENSOR_SIGNAL" to MiniMedMessageKind.NoSignal,
+            "BC_STATUS_SEARCHING_FOR_SENSOR_SIGNAL" to MiniMedMessageKind.NoSignal,
+            "BC_STATUS_CALIBRATION_REQIRED" to MiniMedMessageKind.Calibration,
+            "BC_STATUS_ENTER_BG_NOW" to MiniMedMessageKind.Calibration,
+            "BC_STATUS_DELIVERY_SUSPEND" to MiniMedMessageKind.Suspended,
+            "BC_STATUS_SUSPENDED_BEFORE_LOW" to MiniMedMessageKind.Suspended,
+            "BC_STATUS_SUSPENDED_ON_LOW" to MiniMedMessageKind.Suspended,
+        )
 
-        private val JSON = Json { ignoreUnknownKeys = true }
-
-        /** [pctx]'s resources in the language [tag] ("" = the app's default). */
-        fun localised(
-            pctx: Context,
-            res: Resources,
-            tag: String,
-        ): Resources {
-            val conf = Configuration(res.configuration)
-            conf.setLocale(if (tag.isEmpty()) Locale.ROOT else Locale.forLanguageTag(tag))
-            return pctx.createConfigurationContext(conf).resources
-        }
-
-        /** The arrow masks' size: every picture is compared at this size, never at the view's (docs/49 rule 4). */
-        const val M = 48
-
-        /** [d]'s shape at [M] × [M] (alpha > 127), drawn from a copy so the view's own drawable is never drawn first. */
-        fun mask(d: Drawable): BooleanArray {
-            val bmp = Bitmap.createBitmap(M, M, Bitmap.Config.ARGB_8888)
-            val copy = d.constantState?.newDrawable()?.mutate() ?: d
-            copy.setBounds(0, 0, M, M)
-            copy.draw(Canvas(bmp))
-            val px = IntArray(M * M)
-            bmp.getPixels(px, 0, M, 0, 0, M, M)
-            bmp.recycle()
-            return BooleanArray(M * M) { Color.alpha(px[it]) > 127 }
-        }
-    }
+    private val JSON = Json { ignoreUnknownKeys = true }
 }

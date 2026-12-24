@@ -122,7 +122,7 @@ dialog → *allow* after App info. The app can't read that op (`setRestrictRead`
 (a `@SystemApi`), only its own `InstallSourceInfo.packageSource` ([R3]). So:
 - `ListenerAccess.restriction()`: `LOCAL_FILE` / `DOWNLOADED_FILE` → *Restricted*; `STORE` or a known store installer
   → *None*; anything else (adb, Obtainium, an installer the phone's maker may not trust [R4]) → *Unsure*.
-- The checklist (`MiniMedStep` `AccessRows`): *Restricted* puts three self-ticking steps in the access line's place at
+- The checklist (`NotificationAccessSteps`, the same for every app Sukrara reads): *Restricted* puts three self-ticking steps in the access line's place at
   once, so the refusal is expected, not a scare; *Unsure* only after a return from the access page without access (that
   refusal counts as the first step done); *None* keeps the one line.
   1. *Try it once* · *Tap Allow, then Allow notification access. Android blocks apps installed from a file and says
@@ -137,7 +137,7 @@ dialog → *allow* after App info. The app can't read that op (`setRestrictRead`
   a la aplicación*, *Cerrar*, *Información de la aplicación*, *Permitir ajustes restringidos*, *Permitir acceso a las
   notificaciones*), read from the emulator's Settings and PermissionController resources; *⋮* stays a symbol (OEM menus
   differ in name, not in look: One UI and HyperOS keep App info › ⋮ [R5]).
-- Settings › Source's *Notification access* row: restricted and off → *Off: Android blocks it for apps installed from
+- Settings › Source's *Notification access* row (`NotificationAccessRow`; on, it names every app Sukrara reads now): restricted and off → *Off: Android blocks it for apps installed from
   a file. Allow restricted settings first*, and the tap opens the checklist (*Unsure*: the plain *Off*, the same
   tap); home's *Sukrara can't read notifications* · **Allow** opens the checklist the same way. Otherwise both open
   the access page directly.
@@ -448,12 +448,13 @@ actually the same, simply displayed as 2 in the source picker"):
 | `:core:data` | **`carelink/CareLink.kt`** | OkHttp client: discovery, token, refresh, `users/me`, `links/patients`, `display/message`, revoke. https only, hosts from discovery checked against the allow-list, redirects never followed; loopback only from tests or the debug `CARELINK` command |
 | | **`carelink/CareLinkParse.kt`**, **`CareLinkAuth.kt`** | pure parsing and time anchoring; PKCE, authorize URL, redirect parse |
 | | `secure/KeystoreSecureStore.kt` | `SecretName.CARELINK_SOURCE` (atomic writes already) |
-| `:integrations` | **`minimed/MiniMedListener.kt`** | the `NotificationListenerService` (below) |
+| `:integrations` | **`notifications/`** | since #230 what every app's reader shares is there ([ARCHITECTURE](ARCHITECTURE.md)): `AppNotificationListener` (below), `AppNotifications`, `AppFeed`, `ReadApp`, `SelfChecks` |
+| | **`minimed/MiniMedListener.kt`** | the component Android knows, an empty subclass of it: its name holds the granted access |
 | | **`minimed/MiniMedExtractor.kt`** | `RemoteViews.apply` (off the main thread, on one `HandlerThread` looper) → snapshot: views by id, visibility up the parent chain, `ImageView` → arrow name by alpha mask against the 12 `sg_rate_*` masks only (the spike's whole-table scan is dropped) |
 | | **`minimed/MiniMedVocabularyLoader.kt`** | `createPackageContext` → ids, unit words and phrases in every locale MiniMed carries, arrow masks; cached per `longVersionCode` in `cacheDir` |
 | | **`minimed/MiniMedSelfCheck.kt`** | port of `SelfTestActivity`: MiniMed's real layout filled with its own strings × locales × units × arrows × states + refusals. Runs **before trusting** a new `longVersionCode` (checked on every post; `PACKAGE_REPLACED` / `ADDED` are not delivered to manifest receivers since API 26, so a context-registered receiver lives in the listener). Fail → `notRecognised`; no resource names (layers 1–2 gone) → text-only, "reduced" |
-| | **`minimed/MiniMedFeed.kt`** | the process-wide hand-off from listener to source (a `StateFlow` of posts plus the connected flag); last post kept in the typed state `minimed-source` |
-| | **`minimed/ListenerAccess.kt`** | granted? (`NotificationManager.isNotificationListenerAccessGranted`); `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`; App info; `restriction()` from `getInstallSourceInfo().packageSource` ("Restricted settings"); rebind watchdog |
+| | **`minimed/MiniMedFeed.kt`** | the hand-off from listener to source; last post kept in the typed state `minimed-source` |
+| | **`notifications/ListenerAccess.kt`** | granted? (`NotificationManager.isNotificationListenerAccessGranted`); `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`; App info; `restriction()` from `getInstallSourceInfo().packageSource` ("Restricted settings"); rebind watchdog |
 | | **`minimed/DevOptionsWatch.kt`** | `Settings.Global.DEVELOPMENT_SETTINGS_ENABLED` / `ADB_ENABLED` + `ContentObserver`, read-only (MiniMed's blocker, docs/49) |
 | | **`minimed/CareLinkChannel.kt`** | poll loop (timed like `LluPoll`, every 5 min: the pump's data comes only from CareLink, docs/54 I2), single-flight refresh `Mutex`, write-before-use |
 | | **`minimed/CareLinkAccount.kt`**, **`CareLinkTreatments.kt`** | secure store; markers → `TreatmentRecord` via `carelink` (upsert by id, a moving 24 h window, never deleted when the window leaves) |
@@ -469,7 +470,7 @@ actually the same, simply displayed as 2 in the source picker"):
 
 #### Notification listener, in detail
 
-- **Where**: `:integrations` `app.mauri.sukrara.integrations.minimed.MiniMedListener`. `exported=true`, `permission=BIND_NOTIFICATION_LISTENER_SERVICE`. Meta-data `default_filter_types="ongoing|alerting|silent"` (E7; since #288 the alerting posts are read too). `directBootAware=false`: MiniMed isn't direct-boot aware and the cache is credential-encrypted.
+- **Where**: `:integrations` `app.mauri.sukrara.integrations.minimed.MiniMedListener` (the body in `notifications/AppNotificationListener`). `exported=true`, `permission=BIND_NOTIFICATION_LISTENER_SERVICE`. Meta-data `default_filter_types="ongoing|alerting|silent"` (E7; since #288 the alerting posts are read too). `directBootAware=false`: MiniMed isn't direct-boot aware and the cache is credential-encrypted.
 - **Filter**: package ∈ {`com.medtronic.diabetes.minimedmobile.eu`, `.us`} (both signed by one Medtronic key); every other app's post returns on the first line and is never looked at. Ongoing posts with `sg_value` in the layout or a channel starting with `STATUS_CHANNEL_ID` go to the glucose reader; since #288 alerting posts go to the alert reader (`MiniMedAlerts`, [49](49-minimed.md) "Its other notifications"), and every MiniMed post neither reader recognises writes one diagnostic line (channel id, title, text and the layout's texts by view id, digits masked as `#`; once per distinct line). And Medtronic's signing certificate pinned (`hasSigningCertificate`, the SHA-256 from E6); a mismatch → `notRecognised`: no other app can post a glucose Sukrara would read.
 - **Callbacks** run on the main thread and only hand off: the work goes to one background looper.
 - **Lifecycle**:
@@ -477,7 +478,7 @@ actually the same, simply displayed as 2 in the source picker"):
   - `onNotificationRemoved` for the status notification → `notPosting`.
   - While MiniMed isn't the source: `requestUnbind()`. When it becomes the source: `requestRebind(component)`.
     Android snoozes the listener then without calling `onListenerDisconnected` (seen on Android 17, #315), so the
-    listener itself says that it isn't bound any more (`MiniMedFeed.left`).
+    listener itself says that it isn't bound any more (`AppNotifications.left`).
   - Right before each `requestUnbind()`: `requestRebind(component)` (`unbindForGood`). Android binds a snoozed listener again by itself 10 s after an app update (`ManagedServices.reregisterService`) and then ignores a second unbind (`setComponentState`: already snoozed), so the service stays bound and deaf and every later rebind answers "already bound". Seen on the emulator at the update from 0.25.0 (#315).
 - **Rebind after process death or an update**:
   - `onListenerDisconnected` isn't called when the process dies, and `requestRebind` only undoes `requestUnbind`.

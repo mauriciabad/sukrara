@@ -16,11 +16,9 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.keep
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedAlertState
 import app.mauri.sukrara.core.model.minimed.MiniMedAlerts
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
-import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.minimed.MiniMedDiagnostic
 import app.mauri.sukrara.core.model.minimed.MiniMedFacts
 import app.mauri.sukrara.core.model.minimed.MiniMedHealth
@@ -33,6 +31,9 @@ import app.mauri.sukrara.core.model.minimed.MiniMedSlots
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.core.model.minimed.MiniMedState
 import app.mauri.sukrara.core.model.minimed.MiniMedVia
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AppCheck
+import app.mauri.sukrara.core.model.notifications.DiagnosticLines
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.IobPoint
 import app.mauri.sukrara.core.model.pump.PumpAlarm
@@ -40,8 +41,16 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.integrations.nightscout.site.NsSensor
 import app.mauri.sukrara.integrations.nightscout.site.NsSensorLife
+import app.mauri.sukrara.integrations.notifications.AppCheckRecord
+import app.mauri.sukrara.integrations.notifications.AppCheckResult
+import app.mauri.sukrara.integrations.notifications.AppChecking
+import app.mauri.sukrara.integrations.notifications.AppNotifications
+import app.mauri.sukrara.integrations.notifications.ListenerKeeper
+import app.mauri.sukrara.integrations.notifications.ReaderPhone
+import app.mauri.sukrara.integrations.notifications.SelfChecks
+import app.mauri.sukrara.integrations.notifications.keeping
+import app.mauri.sukrara.integrations.notifications.recordOf
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -67,20 +76,7 @@ import java.util.Locale
 import kotlin.math.abs
 
 /** What the phone tells the source of MiniMed Mobile and Sukrara's notification access (Android's; a fake in tests). */
-interface MiniMedPhone {
-    /** The MiniMed Mobile installed, null = none. */
-    fun installed(): String?
-
-    fun versionCode(pkg: String): Long?
-
-    fun versionName(pkg: String): String?
-
-    /** Sukrara's notification access. */
-    fun accessGranted(): Boolean
-
-    /** Android's restricted settings on the access (an install from a file): the steps past them show. */
-    fun restriction(): AccessRestriction
-
+interface MiniMedPhone : ReaderPhone {
     /** MiniMed's words at [versionCode] (on [worker]), null when they can't be loaded. */
     fun vocabulary(
         pkg: String,
@@ -91,7 +87,7 @@ interface MiniMedPhone {
     fun check(
         v: LoadedVocabulary,
         progress: (Int, Int) -> Unit,
-    ): MiniMedCheckResult
+    ): AppCheckResult
 
     /** Developer options are on (MiniMed's blocker). */
     fun devOptionsOn(): Boolean
@@ -101,30 +97,7 @@ interface MiniMedPhone {
 
     /** Developer options turned on or off. */
     val devOptions: Flow<Boolean>
-
-    /** The listener is bound. */
-    val connected: StateFlow<Boolean>
-
-    /** Where MiniMed's work runs: its looper. */
-    val worker: CoroutineDispatcher
-
-    fun rebind()
-
-    fun toggle()
 }
-
-/** The check of one MiniMed version as stored. */
-@Serializable
-data class MiniMedCheckRecord(
-    val pkg: String,
-    val versionCode: Long,
-    val versionName: String = "",
-    val check: String,
-    val passed: Int = 0,
-    val total: Int = 0,
-    val failed: List<String> = emptyList(),
-    val atS: Long = 0,
-)
 
 /**
  * One of the pump's alerts from MiniMed Mobile's alerting posts (#288), as stored: the notification's [key], the alarm
@@ -156,7 +129,7 @@ data class MiniMedPendingPost(
  */
 @Serializable
 data class MiniMedSourceState(
-    val checks: List<MiniMedCheckRecord> = emptyList(),
+    val checks: List<AppCheckRecord> = emptyList(),
     val lastPostS: Long = 0,
     val lastState: String? = null,
     val message: String? = null,
@@ -189,15 +162,6 @@ data class MiniMedSourceState(
     val shown: String? = null,
 )
 
-/** A self-check running now: of [versionName], [done] of [total] cases. */
-data class MiniMedChecking(
-    val pkg: String,
-    val versionCode: Long,
-    val versionName: String,
-    val done: Int,
-    val total: Int,
-)
-
 /**
  * What the pages show of the notification channel (setup's *Read MiniMed Mobile*, Settings › Source, home's reason):
  * notification [access] and whether the listener is bound; MiniMed installed ([pkg], [versionName]); its version's check
@@ -210,9 +174,9 @@ data class MiniMedPage(
     val restriction: AccessRestriction = AccessRestriction.None,
     val pkg: String? = null,
     val versionName: String? = null,
-    val check: MiniMedCheck? = null,
-    val checking: MiniMedChecking? = null,
-    val result: MiniMedCheckRecord? = null,
+    val check: AppCheck? = null,
+    val checking: AppChecking? = null,
+    val result: AppCheckRecord? = null,
     val devOptions: Boolean = false,
     val channel: MiniMedChannelState = MiniMedChannelState.NotPosting,
     val health: MiniMedHealth = MiniMedHealth.combine(MiniMedChannelState.NotPosting, null),
@@ -338,7 +302,7 @@ class MiniMedSource(
     /** What the pages show. */
     val page: StateFlow<MiniMedPage> = pageFlow.asStateFlow()
 
-    private val checking = MutableStateFlow<MiniMedChecking?>(null)
+    private val checks = SelfChecks("minimed", phone, clock, log)
 
     /**
      * The pump's alarms from MiniMed Mobile's alerts (#288): showing, and cleared in the last [ALERTS_KEEP_S]. The
@@ -357,8 +321,7 @@ class MiniMedSource(
      */
     val pumpIob: Flow<IobPoint> = iobOut.asSharedFlow()
 
-    /** The diagnostic lines already written in this process: one line per distinct post. */
-    private val logged = LinkedHashSet<String>()
+    private val diagnostics = DiagnosticLines(log)
 
     /**
      * The sensor's life (sources.json `maybeEnd`): CareLink's end less the wear length, or a manual start with it (the
@@ -434,7 +397,7 @@ class MiniMedSource(
     /** The question answered, for the pages. */
     val unitAsked: Flow<Boolean> = store.data.map { it.unitAsked }.distinctUntilChanged()
 
-    // MARK: MiniMedFeed.Receiver (MiniMed's looper: hand off only)
+    // MARK: MiniMedFeed.Receiver (the readers' looper: hand off only)
 
     override fun posted(
         pkg: String,
@@ -478,7 +441,7 @@ class MiniMedSource(
     /** Runs for the app's life: posts are decided whether or not the hub collects (it gets them when it does). */
     fun start(scope: CoroutineScope) {
         MiniMedFeed.receiver = this
-        MiniMedFeed.reread?.invoke()
+        AppNotifications.reread?.invoke(null)
         scope.keep("minimed") {
             combine(source, holds) { s, h -> s || h > 0 }.distinctUntilChanged().collect { w ->
                 MiniMedFeed.wanted.value = w
@@ -509,7 +472,7 @@ class MiniMedSource(
             }
         }
         scope.keep("minimed") { life.collect { events.trySend(Event.Refresh) } }
-        scope.keep("minimed") { checking.collect { events.trySend(Event.Refresh) } }
+        scope.keep("minimed") { checks.running.collect { events.trySend(Event.Refresh) } }
         scope.keep("minimed") {
             slots = slotsOf(store.data.first())
             while (true) {
@@ -559,10 +522,11 @@ class MiniMedSource(
             is Event.Check -> {
                 val pkg = phone.installed() ?: return
                 val code = phone.versionCode(pkg) ?: return
-                if (!e.force && record(store.data.first(), pkg, code) != null) return
+                val checked = store.data.first().checks
+                if (!e.force && checked.recordOf(pkg, code) != null) return
                 val v = withContext(phone.worker) { phone.vocabulary(pkg, code) }
                 if (v == null) {
-                    save(MiniMedCheckRecord(pkg, code, phone.versionName(pkg).orEmpty(), MiniMedCheck.Failed.id, 0, 1, listOf("words")))
+                    save(AppCheckRecord(pkg, code, phone.versionName(pkg).orEmpty(), AppCheck.Failed.id, 0, 1, listOf("words")))
                 } else {
                     check(v)
                 }
@@ -603,9 +567,9 @@ class MiniMedSource(
                 )
             }
         }
-        val rec = record(st, e.pkg, e.versionCode) ?: check(e.vocabulary)
+        val rec = st.checks.recordOf(e.pkg, e.versionCode) ?: check(e.vocabulary)
         st = store.data.first()
-        if (rec.check == MiniMedCheck.Failed.id) {
+        if (rec.check == AppCheck.Failed.id) {
             // nothing it posts is read: the check failed (AppChanged), MiniMed is still posting
             store.update { it.copy(lastPostS = t, removed = false) }
             return
@@ -677,8 +641,9 @@ class MiniMedSource(
      */
     private suspend fun alert(e: Event.Alert) {
         if (careLinkOnly.value) return
-        val rec = record(store.data.first(), e.pkg, e.versionCode)
-        if (rec == null || rec.check == MiniMedCheck.Failed.id) return
+        val checked = store.data.first().checks
+        val rec = checked.recordOf(e.pkg, e.versionCode)
+        if (rec == null || rec.check == AppCheck.Failed.id) return
         val a = MiniMedAlerts.decide(e.snapshot, e.vocabulary.words.alerts)
         if (a.state == MiniMedAlertState.NotRecognised || a.state == MiniMedAlertState.NotAlert) {
             diagnostic("alert ${a.state.name}", e.versionCode, e.snapshot)
@@ -723,52 +688,15 @@ class MiniMedSource(
         why: String,
         versionCode: Long,
         snapshot: MiniMedSnapshot,
-    ) {
-        val line = MiniMedDiagnostic.line(why, versionCode, snapshot)
-        if (!logged.add(line)) return
-        if (logged.size > MAX_LOGGED) logged.remove(logged.first())
-        log(line)
-    }
+    ) = diagnostics.add(MiniMedDiagnostic.line(why, versionCode, snapshot))
 
     /** Runs the self-check of [v], stores and returns its record. */
-    private suspend fun check(v: LoadedVocabulary): MiniMedCheckRecord {
-        val name = phone.versionName(v.pkg).orEmpty()
-        checking.value = MiniMedChecking(v.pkg, v.versionCode, name, 0, 0)
-        val r =
-            try {
-                withContext(phone.worker) {
-                    phone.check(v) { done, total -> checking.value = MiniMedChecking(v.pkg, v.versionCode, name, done, total) }
-                }
-            } finally {
-                checking.value = null
-            }
-        log("minimed check ${v.pkg} version ${v.versionCode}: ${r.check.id}, ${r.passed} of ${r.total} checks")
-        val rec =
-            MiniMedCheckRecord(
-                v.pkg,
-                v.versionCode,
-                name,
-                r.check.id,
-                r.passed,
-                r.total,
-                r.failed.take(MAX_FAILED),
-                clock.now().epochSecond,
-            )
-        save(rec)
-        return rec
-    }
+    private suspend fun check(v: LoadedVocabulary): AppCheckRecord =
+        checks.run(v.pkg, v.versionCode) { progress -> phone.check(v, progress) }.also { save(it) }
 
-    private suspend fun save(rec: MiniMedCheckRecord) {
-        store.update { st ->
-            st.copy(checks = (st.checks.filterNot { it.pkg == rec.pkg && it.versionCode == rec.versionCode } + rec).takeLast(KEEP_CHECKS))
-        }
+    private suspend fun save(rec: AppCheckRecord) {
+        store.update { it.copy(checks = it.checks.keeping(rec)) }
     }
-
-    private fun record(
-        st: MiniMedSourceState,
-        pkg: String?,
-        code: Long?,
-    ): MiniMedCheckRecord? = st.checks.lastOrNull { it.pkg == pkg && it.versionCode == code }
 
     private suspend fun flush() {
         if (slots.state.pending == null) return
@@ -830,15 +758,15 @@ class MiniMedSource(
         val connected = phone.connected.value
         val pkg = phone.installed()
         val code = pkg?.let(phone::versionCode)
-        val rec = record(st, pkg, code)
-        val running = checking.value?.takeIf { it.pkg == pkg && it.versionCode == code }
+        val rec = st.checks.recordOf(pkg, code)
+        val running = checks.running.value?.takeIf { it.pkg == pkg && it.versionCode == code }
         val check =
             if (running !=
                 null
             ) {
-                MiniMedCheck.Checking
+                AppCheck.Checking
             } else {
-                rec?.check?.let { id -> MiniMedCheck.entries.firstOrNull { it.id == id } }
+                rec?.check?.let { id -> AppCheck.entries.firstOrNull { it.id == id } }
             }
         val last = st.lastState?.let { s -> MiniMedState.entries.firstOrNull { it.name == s } }
         val kind = MiniMedMessageKind.of(st.messageKind)
@@ -846,7 +774,7 @@ class MiniMedSource(
             MiniMedFacts(
                 access = access,
                 installed = pkg != null,
-                check = check ?: MiniMedCheck.Checking,
+                check = check ?: AppCheck.Checking,
                 removed = st.removed,
                 lastPostAge =
                     st.lastPostS.takeIf { it > 0 }?.let {
@@ -936,10 +864,7 @@ class MiniMedSource(
         /** The clock moved by more than this between two posts: changed. The slots' windows forgive less. */
         private const val JUMP_MS = 15_000L
         private const val BUFFERED_BATCHES = 64
-        private const val KEEP_CHECKS = 3
-        private const val MAX_FAILED = 20
         private const val MAX_ALERTS = 50
-        private const val MAX_LOGGED = 64
         private const val IOB_VIEW = "message_active_insulin_value"
 
         /** The states in which MiniMed Mobile shows the pump as it is now. */

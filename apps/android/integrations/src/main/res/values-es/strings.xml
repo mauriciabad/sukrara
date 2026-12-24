@@ -578,16 +578,15 @@
     <string name="in_lv_send_again_text">Primero, en la app Libre, cierra sesión y vuelve a iniciarla con la misma cuenta. Cuando LibreLinkUp vuelva a recibir tu glucosa, Sukrara volverá a enviar tus tratamientos, y parará otra vez si la app Libre para.</string>
     <string name="in_lv_send_again">Enviar de nuevo</string>
     <string name="in_minimed_listener">MiniMed Mobile y Omnipod 5</string>
-    <string name="in_minimed_report_subject">Sukrara no puede leer MiniMed Mobile %1$s</string>
+    <string name="in_app_report_subject">Sukrara no puede leer %1$s %2$s</string>
     <string name="in_minimed_read_notification">Leer la notificación de MiniMed Mobile</string>
     <string name="in_minimed_read_on">Sin internet, como 1 min tarde. Apagado: solo CareLink</string>
     <string name="in_minimed_read_off">Apagado: solo CareLink. Encendido: sin internet y como un minuto antes</string>
     <string name="in_minimed_read_missing">Apagado: MiniMed Mobile no está en este teléfono</string>
     <string name="in_minimed_title">MiniMed Mobile</string>
-    <string name="in_minimed_access">Acceso a notificaciones</string>
-    <string name="in_minimed_on">Activado</string>
-    <string name="in_minimed_off">Desactivado: Sukrara no puede leer MiniMed Mobile</string>
-    <string name="in_minimed_off_restricted">Desactivado: Android lo bloquea en apps instaladas desde un archivo. Permite antes los ajustes restringidos</string>
+    <string name="in_access_on">Activado · Sukrara solo lee %1$s</string>
+    <string name="in_access_off">Desactivado: Sukrara no puede leer %1$s</string>
+    <string name="in_access_restricted">Desactivado: Android lo bloquea en apps instaladas desde un archivo. Permite antes los ajustes restringidos</string>
     <string name="in_minimed_notifications">Sus notificaciones</string>
     <string name="in_minimed_dev_title">Desactivar las opciones para desarrolladores</string>
     <string name="in_minimed_dev_summary">Están activadas: MiniMed Mobile no se abrirá tras reiniciar o actualizarse.</string>
@@ -692,7 +691,7 @@
     <string name="in_mt_footer">Se lee como lo lee EasyFollow. Los bolos no se muestran: EasyView no dice cuáles fueron automáticos.</string>
     <string name="in_op5_state">Estado</string>
     <string name="in_op5_state_missing">Omnipod 5 no está en este teléfono</string>
-    <string name="in_op5_state_access">Necesita acceso a las notificaciones</string>
+    <string name="in_op5_state_access">Necesita acceso a notificaciones</string>
     <string name="in_op5_state_changed">No puede leer Omnipod 5 %1$s: sus textos cambiaron</string>
     <string name="in_op5_state_connecting">Conectando…</string>
     <string name="in_op5_state_waiting">Esperando la notificación de estado de Omnipod 5</string>
@@ -700,10 +699,7 @@
     <string name="in_op5_mode_iob">%1$s · %2$s U activa</string>
     <string name="in_op5_no_pod">Ningún Pod activo</string>
     <string name="in_op5_alarm">Alarma en pantalla</string>
-    <string name="in_op5_access">Acceso a las notificaciones</string>
-    <string name="in_op5_access_on">Activado</string>
-    <string name="in_op5_access_off">Desactivado: Sukrara no puede leer tu bomba</string>
-    <string name="in_op5_access_restricted">Android lo bloquea en apps instaladas desde un archivo: antes, en Información de la aplicación, ⋮ › Permitir ajustes restringidos</string>
+    <string name="in_op5_access_why">Sukrara solo lee las notificaciones de la app Omnipod 5.</string>
     <string name="in_op5_open">App Omnipod 5</string>
     <string name="in_op5_footer">Sukrara lee tu bomba en las notificaciones de la app Omnipod 5, sin internet. Aún sin probar con un Omnipod 5 real: fíate siempre de su app.</string>
 </resources>

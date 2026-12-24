@@ -14,9 +14,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.SourceKind
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
-import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AppCheck
 import app.mauri.sukrara.designsystem.agoText
 import app.mauri.sukrara.designsystem.icons.Service
 import app.mauri.sukrara.designsystem.icons.ServiceIcon
@@ -31,6 +31,7 @@ import app.mauri.sukrara.designsystem.source.iconRes
 import app.mauri.sukrara.designsystem.source.miniMedStateText
 import app.mauri.sukrara.graph.ClockText
 import app.mauri.sukrara.integrations.R
+import app.mauri.sukrara.integrations.notifications.NotificationAccessRow
 import java.time.Instant
 import app.mauri.sukrara.core.designsystem.R as DsR
 
@@ -176,19 +177,12 @@ private fun MiniMedChannelRows(
         // where Android may block it as a restricted setting, the checklist with the steps past it
         if (page.pkg != null) {
             val restricted = !page.access && page.restriction != AccessRestriction.None
-            NavigationRow(
-                stringResource(R.string.in_minimed_access),
+            NotificationAccessRow(
+                MiniMedApp,
+                page.pkg,
+                page.access,
+                page.restriction,
                 if (restricted) actions.openChecklist else actions.openAccess,
-                summary =
-                    stringResource(
-                        when {
-                            page.access -> R.string.in_minimed_on
-                            page.restriction == AccessRestriction.Restricted -> R.string.in_minimed_off_restricted
-                            else -> R.string.in_minimed_off
-                        },
-                    ),
-                icon = if (page.access) DsR.drawable.ds_ic_notifications else DsR.drawable.ds_ic_notifications_off,
-                warning = !page.access,
             )
         }
         if (page.pkg != null) {
@@ -202,7 +196,7 @@ private fun MiniMedChannelRows(
                     )
                 }
 
-                page.check == MiniMedCheck.Failed -> {
+                page.check == AppCheck.Failed -> {
                     NavigationRow(
                         stringResource(DsR.string.ds_minimed_send_report),
                         actions.sendReport,
@@ -226,7 +220,7 @@ private fun MiniMedChannelRows(
                         stringResource(R.string.in_minimed_checked_with),
                         actions.checkAgain,
                         summary =
-                            if (page.check == MiniMedCheck.Reduced) {
+                            if (page.check == AppCheck.Reduced) {
                                 stringResource(DsR.string.ds_minimed_reduced)
                             } else {
                                 stringResource(R.string.in_minimed_checked_summary, version, page.result?.total ?: 0)

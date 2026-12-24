@@ -374,6 +374,12 @@
     <string name="ds_step_todo">Por hacer</string>
     <string name="ds_step_working">En curso</string>
     <string name="ds_step_failed">Ha fallado</string>
+    <string name="ds_access">Acceso a notificaciones</string>
+    <string name="ds_access_try">Pruébalo una vez</string>
+    <string name="ds_access_try_text">Toca Permitir y luego Permitir acceso a las notificaciones. Android bloquea las apps instaladas desde un archivo y dice «Se ha denegado el acceso a la aplicación»: toca Cerrar y vuelve.</string>
+    <string name="ds_access_restricted">Permitir ajustes restringidos</string>
+    <string name="ds_access_restricted_text">Información de la aplicación › ⋮ (arriba a la derecha) › Permitir ajustes restringidos y luego tu bloqueo de pantalla. Al volver, se abre otra vez el acceso a las notificaciones.</string>
+    <string name="ds_access_app_info">Abrir información de la aplicación</string>
     <!-- The followed person's source status (#265, contracts/sources/status.json): what their phone says -->
     <string name="ds_wearer_title_source">Sin lecturas de %1$s</string>
     <string name="ds_wearer_title_not_arriving">Las lecturas no llegan</string>

@@ -6,30 +6,19 @@ package app.mauri.sukrara.feature.sharing.setup
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
-import app.mauri.sukrara.core.model.minimed.MiniMedCheck
-import app.mauri.sukrara.core.model.minimed.RestrictedPhase
+import app.mauri.sukrara.core.model.notifications.AppCheck
 import app.mauri.sukrara.designsystem.banner.NoticeAction
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
@@ -38,19 +27,18 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.rows.StepRow
 import app.mauri.sukrara.designsystem.rows.greyedUnless
 import app.mauri.sukrara.designsystem.source.MiniMedLanes
+import app.mauri.sukrara.designsystem.source.NotificationAccessSteps
 import app.mauri.sukrara.designsystem.source.miniMedStateText
 import app.mauri.sukrara.feature.sharing.R
 import app.mauri.sukrara.graph.ClockText
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import app.mauri.sukrara.core.designsystem.R as DsR
 
 /**
  * *Read MiniMed Mobile and CareLink* (docs/51 "Android, setup"): the two are one setup, the way MiniMed is used. How
  * the glucose travels (the pump → MiniMed Mobile → Sukrara, on the phone), then a checklist that ticks by itself:
  * notification access (*Allow* opens Sukrara's own access page; Android blocks it for an install from a file: the steps
- * past restricted settings in its place, [AccessRows]), MiniMed's version checked on the phone (a ring filling as the
- * checks run, the count beside it; failed: the error mark, *Send report*, *Check for updates*), MiniMed's next reading.
+ * past restricted settings in its place, [NotificationAccessSteps]), MiniMed's version checked on the phone (a ring
+ * filling as the checks run, the count beside it; failed: the error mark, *Send report*, *Check for updates*), MiniMed's next reading.
  * Developer options on: a warning with *Turn off*. MiniMed's unit differs: *Show mmol/L in Sukrara too?* once. Then
  * CareLink's sign-in in the same step ([CareLinkPlace.Paired]). *Continue* once access is on and the check passed, or
  * CareLink reads (a reading isn't needed: the last line says why it's still waiting); *Later* keeps it on home's
@@ -97,7 +85,13 @@ internal fun ColumnScope.MiniMedStep(
         )
         return
     }
-    AccessRows(m, actions)
+    NotificationAccessSteps(
+        m.access,
+        m.restriction,
+        stringResource(R.string.sh_setup_minimed_access_why),
+        openAccess = { actions.miniMedOpen(MiniMedScreen.Access) },
+        openAppInfo = { actions.miniMedOpen(MiniMedScreen.AppInfo) },
+    )
     CheckRow(m, actions)
     val received = m.channel == MiniMedChannelState.Live && m.newest != null
     StepRow(
@@ -149,88 +143,6 @@ internal fun ColumnScope.MiniMedStep(
     )
 }
 
-/**
- * Notification access: one line (*Allow* opens Sukrara's own access page), or, where Android blocks it as a restricted
- * setting (an install from a file; another installer only after a return without access), the three steps past it in
- * its place (docs/51 "Restricted settings", #216): *Try it once* (Android refuses: *App was denied access*), *Allow
- * restricted settings* (App info › ⋮), *Notification access*. They tick from what the person did (Android's state is
- * hidden from apps); back from App info, the access page opens again by itself after a beat (the tick seen first). Back
- * from the access page still without access after App info: that step to do again.
- */
-@Composable
-private fun AccessRows(
-    m: MiniMedSetup,
-    actions: SetupActions,
-) {
-    var phase by rememberSaveable { mutableStateOf(RestrictedPhase.Start) }
-    // where the person went: back from there (the step resumed), the phase moves on
-    var away by rememberSaveable { mutableStateOf<MiniMedScreen?>(null) }
-    var shown by rememberSaveable { mutableStateOf(false) }
-    val access by rememberUpdatedState(m.access)
-    val reduced = LocalReducedMotion.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-
-    fun go(screen: MiniMedScreen) {
-        away = screen
-        actions.miniMedOpen(screen)
-    }
-    var back by remember { mutableStateOf<MiniMedScreen?>(null) }
-    LifecycleResumeEffect(Unit) {
-        back = away
-        away = null
-        onPauseOrDispose { }
-    }
-    // the access re-read on resume lands first, then the step ticks (or the App info step is to do again)
-    LaunchedEffect(back) {
-        val from = back ?: return@LaunchedEffect
-        delay(SETTLE_MS)
-        phase = phase.back(fromAppInfo = from == MiniMedScreen.AppInfo, access = access)
-        back = null
-    }
-    val steps = RestrictedSteps.of(m.restriction, phase, m.access, shown)
-    LaunchedEffect(steps != null) { if (steps != null) shown = true }
-    // back from App info: the access page again once the tick has shown (none if access came meanwhile)
-    LaunchedEffect(phase) {
-        if (phase != RestrictedPhase.Allowed || access) return@LaunchedEffect
-        delay(if (reduced) 0L else REOPEN_MS)
-        lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-        if (!access && phase == RestrictedPhase.Allowed && away == null) go(MiniMedScreen.Access)
-    }
-    if (steps == null) {
-        StepRow(
-            stringResource(R.string.sh_setup_minimed_access),
-            stringResource(R.string.sh_setup_minimed_access_why),
-            done = m.access,
-            action = stringResource(R.string.sh_setup_allow) to { go(MiniMedScreen.Access) },
-        )
-        return
-    }
-    StepRow(
-        stringResource(R.string.sh_setup_minimed_try),
-        stringResource(R.string.sh_setup_minimed_try_text),
-        done = steps.tried,
-        action = (stringResource(R.string.sh_setup_allow) to { go(MiniMedScreen.Access) }).takeIf { steps.tryAllow },
-    )
-    StepRow(
-        stringResource(R.string.sh_setup_minimed_restricted),
-        stringResource(R.string.sh_setup_minimed_restricted_text),
-        done = steps.allowed,
-        action = (stringResource(R.string.sh_setup_minimed_app_info) to { go(MiniMedScreen.AppInfo) }).takeIf { steps.appInfo },
-    )
-    StepRow(
-        stringResource(R.string.sh_setup_minimed_access),
-        stringResource(R.string.sh_setup_minimed_access_why),
-        done = steps.access,
-        action = (stringResource(R.string.sh_setup_allow) to { go(MiniMedScreen.Access) }).takeIf { steps.allow },
-    )
-}
-
-/** Back from another page: the wait for the access read again on resume. */
-private const val SETTLE_MS = 400L
-
-/** Back from App info: the wait before the access page opens again, so the step's tick is seen. */
-private const val REOPEN_MS = 600L
-
 /** The check of MiniMed's version: to do, running (the ring fills, the count beside it), passed (its count), failed. */
 @Composable
 private fun CheckRow(
@@ -239,7 +151,7 @@ private fun CheckRow(
 ) {
     val version = m.version.orEmpty()
     val running = m.checking
-    val failed = m.check == MiniMedCheck.Failed
+    val failed = m.check == AppCheck.Failed
     StepRow(
         stringResource(
             when {
@@ -252,7 +164,7 @@ private fun CheckRow(
         when {
             running != null -> null
             failed -> stringResource(DsR.string.ds_minimed_changed, version)
-            m.check == MiniMedCheck.Reduced -> stringResource(DsR.string.ds_minimed_reduced)
+            m.check == AppCheck.Reduced -> stringResource(DsR.string.ds_minimed_reduced)
             m.trusted -> stringResource(R.string.sh_setup_minimed_checks, m.total)
             else -> stringResource(R.string.sh_setup_minimed_check_why)
         },

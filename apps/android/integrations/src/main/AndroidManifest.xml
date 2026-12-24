@@ -67,9 +67,10 @@
                 <action android:name="info.nightscout.androidaps.status" />
             </intent-filter>
         </receiver>
-        <!-- MiniMed Mobile's ongoing status notification, read on this phone (minimed/MiniMedListener, docs/51): only its
-             packages, signed by Medtronic, ongoing posts only. Not direct-boot aware: MiniMed isn't,
-             and the cache is credential-encrypted -->
+        <!-- THE notification listener, for every app whose notifications Sukrara reads (notifications/AppFeeds, docs/51): no
+             other app's is looked at, and a pinned app's only when signed as it must be. The component keeps MiniMed's
+             name: renamed, people would lose the access they granted it. Not direct-boot aware: the apps aren't, and the
+             cache is credential-encrypted -->
         <service
             android:name=".minimed.MiniMedListener"
             android:exported="true"
@@ -80,7 +81,7 @@
             </intent-filter>
             <!-- every type but conversations: MiniMed's ongoing status notification, on a default-importance channel,
                  is filed as "Notifications" (alerting), not "Real-time" (docs/51 E7, seen with tools/minimed-fake);
-                 the listener itself takes only ongoing posts of MiniMed's packages -->
+                 the listener itself takes only the posts of the apps it reads -->
             <meta-data
                 android:name="android.service.notification.default_filter_types"
                 android:value="ongoing|alerting|silent" />

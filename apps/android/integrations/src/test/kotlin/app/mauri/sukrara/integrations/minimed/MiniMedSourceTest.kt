@@ -9,16 +9,16 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceProblem
 import app.mauri.sukrara.core.model.SourceStatus
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedAlerts
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
-import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.minimed.MiniMedMessageKind
 import app.mauri.sukrara.core.model.minimed.MiniMedPath
 import app.mauri.sukrara.core.model.minimed.MiniMedPicture
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.core.model.minimed.MiniMedView
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AppCheck
 import app.mauri.sukrara.core.model.pump.AlarmKind
 import app.mauri.sukrara.core.model.pump.IobPoint
 import app.mauri.sukrara.core.model.pump.PumpAlarm
@@ -26,6 +26,7 @@ import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.SentLog
+import app.mauri.sukrara.integrations.notifications.AppCheckResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -84,7 +85,7 @@ class MiniMedSourceTest {
     ) : MiniMedPhone {
         var access = true
         var code = 1L
-        var result = MiniMedCheck.Passed
+        var result = AppCheck.Passed
         var checks = 0
         var rebinds = 0
         var pkg: String? = PKG
@@ -108,11 +109,11 @@ class MiniMedSourceTest {
         override fun check(
             v: LoadedVocabulary,
             progress: (Int, Int) -> Unit,
-        ): MiniMedCheckResult {
+        ): AppCheckResult {
             checks++
             progress(1, 2)
             progress(2, 2)
-            return MiniMedCheckResult(result, if (result == MiniMedCheck.Failed) 1 else 2, 2)
+            return AppCheckResult(result, if (result == AppCheck.Failed) 1 else 2, 2)
         }
 
         override fun devOptionsOn() = false
@@ -292,7 +293,7 @@ class MiniMedSourceTest {
     @Test
     fun `a version whose check failed is never read, and says MiniMed changed`() =
         runTest {
-            val phone = Phone(UnconfinedTestDispatcher(testScheduler)).apply { result = MiniMedCheck.Failed }
+            val phone = Phone(UnconfinedTestDispatcher(testScheduler)).apply { result = AppCheck.Failed }
             val r = run(phone)
             post(r, 65, value("120 mg/dL"))
             settle(r)
@@ -301,7 +302,7 @@ class MiniMedSourceTest {
             assertEquals(SourceProblem.PumpAppChanged, (r.source.status.value as SourceStatus.Interrupted).problem)
             // an update of MiniMed is checked again; a pass reads its posts
             phone.code = 2
-            phone.result = MiniMedCheck.Passed
+            phone.result = AppCheck.Passed
             post(r, 300, value("124 mg/dL"))
             settle(r)
             assertEquals(listOf(124), r.got.map { it.mgdl })
@@ -629,12 +630,12 @@ class MiniMedSourceTest {
     @Test
     fun `alerts are never read for CareLink alone, nor from a version whose check failed`() =
         runTest {
-            val phone = Phone(UnconfinedTestDispatcher(testScheduler)).apply { result = MiniMedCheck.Failed }
+            val phone = Phone(UnconfinedTestDispatcher(testScheduler)).apply { result = AppCheck.Failed }
             val r = run(phone)
             post(r, 65, value("120 mg/dL"))
             alert(r, 10, "k1", "Pump said something")
             assertEquals(emptyList<PumpAlarm>(), alarms(r))
-            phone.result = MiniMedCheck.Passed
+            phone.result = AppCheck.Passed
             phone.code = 2
             post(r, 300, value("124 mg/dL"))
             r.source.setCareLinkOnly(true)

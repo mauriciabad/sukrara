@@ -31,7 +31,8 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.flow.FlowPlace
-import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AppCheck
 import app.mauri.sukrara.core.model.pump.AapsSystem
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.designsystem.icons.Service
@@ -407,7 +408,7 @@ private fun AccountService(
                         scope.launch { graph.readMiniMedNotification(on) }
                         val ready =
                             miniMedPage.access &&
-                                (miniMedPage.check == MiniMedCheck.Passed || miniMedPage.check == MiniMedCheck.Reduced)
+                                (miniMedPage.check == AppCheck.Passed || miniMedPage.check == AppCheck.Reduced)
                         if (on && !ready) openStep(SetupStep.Sensor)
                     },
                 ),
@@ -501,6 +502,8 @@ internal fun ConnectPumpScreen(
     /** The pump goes on to a glucose source: that step, which stores both once it is there. */
     openSource: (review: SourceSpec?, pump: PumpSystem?) -> Unit,
     openImport: () -> Unit,
+    /** Omnipod 5's page, over what follows: the steps past Android's restricted settings are there. */
+    openOmnipod: () -> Unit,
     /** The pump is the one in use now. */
     onConnect: () -> Unit,
     onBack: () -> Unit,
@@ -522,9 +525,12 @@ internal fun ConnectPumpScreen(
             now,
             ConnectPumpActions(
                 connect = { from ->
-                    val access = graph.integrations.miniMedPhone.access
-                    if (system == PumpSystem.Omnipod5 && !omnipod.access) {
-                        context.openPage(if (omnipod.restricted) access.appInfo() else access.page(), access.list())
+                    val needsAccess = system == PumpSystem.Omnipod5 && !omnipod.access
+                    // Android may block it as a restricted setting: steps to walk then, not one page to open
+                    val steps = needsAccess && omnipod.restriction != AccessRestriction.None
+                    if (needsAccess && !steps) {
+                        val access = graph.integrations.miniMedPhone.access
+                        context.openPage(access.page(), access.list())
                     }
                     when (from) {
                         GlucoseWith.Now -> {
@@ -548,6 +554,7 @@ internal fun ConnectPumpScreen(
                             openSource(SourceSpec(Person.Yours, SourceKind.MiniMed), system)
                         }
                     }
+                    if (steps) openOmnipod()
                 },
                 // the pump in use brings the glucose: another source first, and both change together
                 openSource = { openSource(null, system.takeIf { n.together && n.pump != system }) },

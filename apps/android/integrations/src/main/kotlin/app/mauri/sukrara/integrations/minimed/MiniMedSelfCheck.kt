@@ -5,25 +5,21 @@ package app.mauri.sukrara.integrations.minimed
 
 import android.content.Context
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.RemoteViews
-import app.mauri.sukrara.core.model.minimed.MiniMedCheck
 import app.mauri.sukrara.core.model.minimed.MiniMedPost
 import app.mauri.sukrara.core.model.minimed.MiniMedRead
 import app.mauri.sukrara.core.model.minimed.MiniMedSnapshot
 import app.mauri.sukrara.core.model.minimed.MiniMedState
 import app.mauri.sukrara.core.model.minimed.MiniMedVocabulary
+import app.mauri.sukrara.core.model.notifications.AppCheck
+import app.mauri.sukrara.integrations.notifications.AppCheckResult
+import app.mauri.sukrara.integrations.notifications.AppResources
+import app.mauri.sukrara.integrations.notifications.PostViews
+import app.mauri.sukrara.integrations.notifications.SelfCheckCase
+import app.mauri.sukrara.integrations.notifications.runSelfCheck
 import java.text.DecimalFormatSymbols
 import java.time.Instant
 import java.util.Locale
-
-/** How the check of one MiniMed version ended: its [check], the cases that [passed] of [total], the names of those that failed. */
-data class MiniMedCheckResult(
-    val check: MiniMedCheck,
-    val passed: Int,
-    val total: Int,
-    val failed: List<String> = emptyList(),
-)
 
 /**
  * The on-phone check before Sukrara trusts a MiniMed Mobile version (docs/49 SelfTest, docs/51): MiniMed's real status
@@ -31,7 +27,7 @@ data class MiniMedCheckResult(
  * every arrow, plus high / low in their three forms, no value, updating, reconnecting, a sensor message, the inputs the
  * reader must refuse and the text-only path, each read back through the extractor and THE reader. Needs only MiniMed's
  * installed resources: MiniMed never runs. No status layout or unit words by name (MiniMed stripped its resource names):
- * only the text path is checked, and a pass is [MiniMedCheck.Reduced].
+ * only the text path is checked, and a pass is [AppCheck.Reduced].
  */
 class MiniMedSelfCheck(
     private val context: Context,
@@ -48,18 +44,12 @@ class MiniMedSelfCheck(
     fun run(
         v: LoadedVocabulary,
         progress: (done: Int, total: Int) -> Unit = { _, _ -> },
-    ): MiniMedCheckResult {
-        val pctx = context.createPackageContext(v.pkg, 0)
-        val res = pctx.resources
-
-        fun rid(
-            n: String,
-            type: String,
-        ) = res.getIdentifier(n, type, v.pkg)
-        val layout = rid(MiniMedVocabularyLoader.LAYOUT, "layout")
+    ): AppCheckResult {
+        val app = AppResources(context, v.pkg)
+        val layout = app.id(MiniMedVocabularyLoader.LAYOUT, "layout")
         // the status layout gone by name: MiniMed stripped its resource names, only the text path is left
         val reduced = layout == 0
-        if (v.words.mgdl.isEmpty() || v.words.mmol.isEmpty()) return MiniMedCheckResult(MiniMedCheck.Failed, 0, 1, listOf("unit words"))
+        if (v.words.mgdl.isEmpty() || v.words.mmol.isEmpty()) return AppCheckResult(AppCheck.Failed, 0, 1, listOf("unit words"))
         val cases = ArrayList<Case>()
         val arrows =
             listOf(0 to null) +
@@ -70,9 +60,9 @@ class MiniMedSelfCheck(
                 }
         for (tag in listOf("") + v.translated) {
             val locale = if (tag.isEmpty()) Locale.ENGLISH else Locale.forLanguageTag(tag)
-            val lr = MiniMedVocabularyLoader.localised(pctx, res, tag)
+            val lr = app.localised(tag)
 
-            fun s(n: String): String? = rid(n, "string").takeIf { it != 0 }?.let { runCatching { lr.getString(it) }.getOrNull() }
+            fun s(n: String): String? = app.string(lr, n)
             val sep = DecimalFormatSymbols.getInstance(locale).decimalSeparator
             val mg = s("BC_UNITS_MG_PER_DL") ?: continue
             val mmol = s("BC_UNITS_MMOL_PER_L") ?: continue
@@ -106,7 +96,7 @@ class MiniMedSelfCheck(
                 message?.let { m -> v.id("message").takeIf { it != 0 }?.let { rv.setTextViewText(it, m) } }
                 value?.let { m -> v.id("sg_value").takeIf { it != 0 }?.let { rv.setTextViewText(it, m) } }
                 if (trend != null) {
-                    v.id("sg_trend").takeIf { it != 0 }?.let { rv.setImageViewResource(it, rid(trend, "drawable")) }
+                    v.id("sg_trend").takeIf { it != 0 }?.let { rv.setImageViewResource(it, app.id(trend, "drawable")) }
                 }
                 vis("sg_trend", trend != null)
                 vis("auto_mode_shield", true)
@@ -168,35 +158,25 @@ class MiniMedSelfCheck(
             s("BC_STATUS_ABOVE_400_MG_DL")?.let { cases += Case("$l text high", null, it, null, "HIGH 400") }
             cases += Case("$l text words", null, "MiniMed™ Mobile", null, REFUSED)
         }
-        var pass = 0
-        val failed = ArrayList<String>()
-        for ((i, c) in cases.withIndex()) {
-            val got =
-                try {
-                    val root = c.rv?.apply(context, FrameLayout(context))
-                    val snap =
-                        MiniMedSnapshot(
-                            ongoing = true,
-                            channel = MiniMedVocabulary.STATUS_CHANNEL,
-                            postTime = Instant.EPOCH,
-                            title = c.title,
-                            text = c.text,
-                            views = root?.let { MiniMedExtractor.views(it, v) },
-                        )
-                    describe(MiniMedRead.decide(snap, v.words))
-                } catch (e: Exception) {
-                    "CRASH ${e.javaClass.simpleName}"
-                }
-            if (got == c.expect) pass++ else failed += c.name
-            progress(i + 1, cases.size)
-        }
-        val check =
-            when {
-                failed.isNotEmpty() || cases.isEmpty() -> MiniMedCheck.Failed
-                reduced -> MiniMedCheck.Reduced
-                else -> MiniMedCheck.Passed
-            }
-        return MiniMedCheckResult(check, pass, cases.size, failed)
+        return runSelfCheck(cases.map { c -> SelfCheckCase(c.name) { read(c, v) == c.expect } }, reduced, progress)
+    }
+
+    /** What the reader says of a made-up post. */
+    private fun read(
+        c: Case,
+        v: LoadedVocabulary,
+    ): String {
+        val root = c.rv?.let { PostViews.inflate(context, it) }
+        val snap =
+            MiniMedSnapshot(
+                ongoing = true,
+                channel = MiniMedVocabulary.STATUS_CHANNEL,
+                postTime = Instant.EPOCH,
+                title = c.title,
+                text = c.text,
+                views = root?.let { MiniMedExtractor.views(it, v) },
+            )
+        return describe(MiniMedRead.decide(snap, v.words))
     }
 
     private fun describe(p: MiniMedPost): String =

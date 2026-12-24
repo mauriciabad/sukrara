@@ -11,9 +11,9 @@ import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
-import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AppCheck
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.share.owner.OwnerShareState
@@ -84,7 +84,7 @@ class MiniMedStepGoldenTest {
                 restriction = if (restricted) AccessRestriction.Restricted else AccessRestriction.None,
                 installed = true,
                 version = "1.0",
-                check = MiniMedCheck.Passed,
+                check = AppCheck.Passed,
                 passed = 282,
                 total = 282,
                 devOptions = true,

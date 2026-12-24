@@ -1401,6 +1401,7 @@ fun SukraraNavigation(
                                     backStack.push(SetupStepRoute(SetupStep.Source, review = review?.kind?.id, pump = pump?.id))
                                 },
                                 openImport = { backStack.push(ImportRoute) },
+                                openOmnipod = { backStack.push(Omnipod5Route) },
                                 // AAPS: what to turn on there stays on screen until its first data comes
                                 onConnect = { if (system != PumpSystem.Aaps) backStack.leavePumpLists() },
                                 onBack = { backStack.pop(key) },

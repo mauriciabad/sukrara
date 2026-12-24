@@ -23,9 +23,9 @@ import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SourceGroup
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
-import app.mauri.sukrara.core.model.minimed.AccessRestriction
 import app.mauri.sukrara.core.model.minimed.MiniMedChannelState
-import app.mauri.sukrara.core.model.minimed.MiniMedCheck
+import app.mauri.sukrara.core.model.notifications.AccessRestriction
+import app.mauri.sukrara.core.model.notifications.AppCheck
 import app.mauri.sukrara.share.owner.OwnerShareState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -72,7 +72,7 @@ class MiniMedStepTest {
                 installed = installed,
                 careLinkOnly = careLinkOnly,
                 version = "1.0",
-                check = MiniMedCheck.Passed,
+                check = AppCheck.Passed,
                 passed = 282,
                 total = 282,
                 channel = MiniMedChannelState.NoReading,

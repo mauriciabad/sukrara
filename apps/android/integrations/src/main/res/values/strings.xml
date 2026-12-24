@@ -594,16 +594,16 @@
     <string name="in_lv_send_again_text">First, in the Libre app, sign out and sign in again with the same account. Once LibreLinkUp gets your glucose again, Sukrara sends your treatments again, and stops again if the Libre app does.</string>
     <string name="in_lv_send_again">Send again</string>
     <string name="in_minimed_listener">MiniMed Mobile and Omnipod 5</string>
-    <string name="in_minimed_report_subject">Sukrara can\'t read MiniMed Mobile %1$s</string>
+    <string name="in_app_report_subject">Sukrara can\'t read %1$s %2$s</string>
     <string name="in_minimed_read_notification">Read MiniMed Mobile\'s notification</string>
     <string name="in_minimed_read_on">Offline, about 1 min late. Off: CareLink alone</string>
     <string name="in_minimed_read_off">Off: CareLink alone. On: offline and about a minute sooner</string>
     <string name="in_minimed_read_missing">Off: MiniMed Mobile isn\'t on this phone</string>
     <string name="in_minimed_title">MiniMed Mobile</string>
-    <string name="in_minimed_access">Notification access</string>
-    <string name="in_minimed_on">On</string>
-    <string name="in_minimed_off">Off: Sukrara can\'t read MiniMed Mobile</string>
-    <string name="in_minimed_off_restricted">Off: Android blocks it for apps installed from a file. Allow restricted settings first</string>
+    <!-- Notification access on each app's page (NotificationAccessRow): %1$s = the apps read now, or this page's -->
+    <string name="in_access_on">On · Sukrara reads only %1$s</string>
+    <string name="in_access_off">Off: Sukrara can\'t read %1$s</string>
+    <string name="in_access_restricted">Off: Android blocks it for apps installed from a file. Allow restricted settings first</string>
     <string name="in_minimed_notifications">Its notifications</string>
     <!-- Settings › Source › MiniMed while Developer options are on (docs/51 D9): the row opens them -->
     <string name="in_minimed_dev_title">Turn off developer options</string>
@@ -725,10 +725,7 @@
     <string name="in_op5_mode_iob">%1$s · %2$s U active</string>
     <string name="in_op5_no_pod">No active Pod</string>
     <string name="in_op5_alarm">Alarm showing</string>
-    <string name="in_op5_access">Notification access</string>
-    <string name="in_op5_access_on">On</string>
-    <string name="in_op5_access_off">Off: Sukrara can\'t read your pump</string>
-    <string name="in_op5_access_restricted">Android blocks it for apps installed from a file: in App info, ⋮ › Allow restricted settings first</string>
+    <string name="in_op5_access_why">Sukrara reads only the Omnipod 5 app\'s notifications.</string>
     <string name="in_op5_open">Omnipod 5 app</string>
     <string name="in_op5_footer">Sukrara reads your pump from the Omnipod 5 app\'s notifications, without internet. Not yet checked with a real Omnipod 5: always trust its app.</string>
 </resources>

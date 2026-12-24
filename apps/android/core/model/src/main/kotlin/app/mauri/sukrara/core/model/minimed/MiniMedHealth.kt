@@ -6,6 +6,7 @@ package app.mauri.sukrara.core.model.minimed
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceProblem
+import app.mauri.sukrara.core.model.notifications.AppCheck
 import java.time.Duration
 
 /**
@@ -48,20 +49,6 @@ enum class MiniMedChannelState(
 }
 
 /**
- * The on-phone check of an installed MiniMed Mobile version (docs/49 SelfTest, docs/51 MiniMedSelfCheck): [Passed]; [Reduced] =
- * its resource names are gone, only the text path reads (no arrow picture, no states); [Failed] = Sukrara can't read it.
- * [Checking] = the check runs (a new version: nothing is trusted until it ends).
- */
-enum class MiniMedCheck(
-    val id: String,
-) {
-    Checking("checking"),
-    Passed("passed"),
-    Reduced("reduced"),
-    Failed("failed"),
-}
-
-/**
  * What the phone knows of the notification channel (health.json `facts`): notification [access]; MiniMed [installed];
  * its version's [check]; the status notification [removed]; the newest post's age ([lastPostAge], null = none since the
  * listener connected), its state ([lastPost]) and message kind; how many posts in a row Sukrara couldn't read.
@@ -69,7 +56,7 @@ enum class MiniMedCheck(
 data class MiniMedFacts(
     val access: Boolean,
     val installed: Boolean,
-    val check: MiniMedCheck,
+    val check: AppCheck,
     val removed: Boolean,
     val lastPostAge: Duration?,
     val lastPost: MiniMedState?,
@@ -114,7 +101,7 @@ data class MiniMedHealth(
             return when {
                 !f.access -> MiniMedChannelState.AccessNeeded
                 !f.installed -> MiniMedChannelState.AppMissing
-                f.check == MiniMedCheck.Failed -> MiniMedChannelState.AppChanged
+                f.check == AppCheck.Failed -> MiniMedChannelState.AppChanged
                 f.removed || age == null || age > (if (warmUp) WARM_UP_NOT_POSTING else NOT_POSTING) -> MiniMedChannelState.NotPosting
                 f.lastPost == MiniMedState.Reconnecting -> MiniMedChannelState.PumpOutOfRange
                 f.refusedInARow >= 2 -> MiniMedChannelState.NotRecognised
