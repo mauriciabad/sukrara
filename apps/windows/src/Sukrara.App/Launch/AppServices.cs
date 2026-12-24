@@ -73,6 +73,7 @@ sealed class AppServices(
             LoginItem = LoginItem,
             Updates = Updates,
             FirstUse = firstUse,
+            Bluetooth = plan.Services.Allows(Service.Ble) ? () => new WindowsBluetooth(plan.Services) : null,
         };
         model.Hear(Answers);
         return model;

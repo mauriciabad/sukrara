@@ -320,7 +320,7 @@
     "SukraraShare/Medtrum/EasyViewApi.swift": {"pending": "Insulin pump"},
     "SukraraShare/Medtrum/EasyViewPumpSource.swift": {"pending": "Insulin pump"},
     "SukraraShare/Nearby/BleProtocol.swift": {"pending": "Sharing over Bluetooth"},
-    "SukraraShare/Nearby/NearbyCentral.swift": {"pending": "Sharing over Bluetooth"},
+    "SukraraShare/Nearby/NearbyCentral.swift": {"twin": ["Sukrara.App/Nearby/NearbyRadio.cs", "Sukrara.App/Nearby/WindowsBluetooth.cs"], "todo": "greeting a phone again, what a frame means and whose phone it is: the logic's (docs/67)", "feature": "Sharing over Bluetooth"},
     "SukraraShare/Nearby/NearbyLink.swift": {"pending": "Sharing over Bluetooth"},
     "SukraraShare/Nightscout/NightscoutApi.swift": {"twin": "Sukrara.Share/Nightscout/NightscoutApi.cs", "todo": "its tests; no source uses it yet", "feature": "Nightscout as a source"},
     "SukraraShare/Nightscout/NightscoutSource.swift": {"pending": "Nightscout as a source"},

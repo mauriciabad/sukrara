@@ -100,6 +100,15 @@ sealed partial class LogicModel
             case FromLogic.Ring m: rings.Ring(m); break;
             case FromLogic.Clear m: rings.Clear(m.Slot); break;
             case FromLogic.Muted m: rings.Muted(m); break;
+            case FromLogic.Radio m:
+                UseRadio(m.On);
+                return;
+            case FromLogic.Send m:
+                radio?.Write(m.Phone, m.Frame);
+                return;
+            case FromLogic.Leave m:
+                radio?.Leave(m.Phone, m.For);
+                return;
             case FromLogic.Damaged m:
                 log.Error($"a file was damaged: {m.What}");
                 Damaged = LogicText.Damaged(m.What);
@@ -131,6 +140,8 @@ sealed partial class LogicModel
         history.Clear();
         rules = null;
         rings.Forsaken();
+        // the next run asks for it again
+        UseRadio(false);
         Redraw();
     }
 
@@ -273,8 +284,7 @@ sealed partial class LogicModel
 
     public override LinkState Link => states.Link is { } link ? LogicWhy.Link(link) : new LinkState.NotFollowing();
     public override bool KeychainUnreadable => states.Link?.KeysUnreadable == true;
-    /// <summary>Nobody is followed over Bluetooth yet (docs/67 "Settled").</summary>
-    public override bool BluetoothBlocked => false;
+    public override bool BluetoothBlocked => nearby == NearbyState.Refused;
     public override string? LinkName => states.Link?.Name;
     public override Profile? Me => states.Link?.Me?.Profile;
     public override WearerSettings? Wearer => wearer;

@@ -26,6 +26,19 @@ abstract partial record ToLogic
     /// <param name="Why">For <c>nobody</c>.</param>
     public sealed record Rang(int Q, string Id, HeardBy Heard, Unheard? Why) : ToLogic;
 
+    /// <summary>The Bluetooth way to a phone: <c>open</c> and <c>closed</c>, with <paramref name="Phone"/>, or why there is
+    /// none (<see cref="NearbyState"/>).</summary>
+    /// <param name="Phone">Its address of now: it names a connection, nobody.</param>
+    /// <param name="Mtu">Of one that opened: the ATT MTU.</param>
+    public sealed record Nearby(string State, string? Phone, int? Mtu) : ToLogic;
+
+    /// <summary>A frame of <paramref name="Phone"/>'s.</summary>
+    public sealed record Frame(string Phone, [property: JsonPropertyName("frame")] byte[] Bytes) : ToLogic;
+
+    /// <summary>The oldest <see cref="FromLogic.Send"/> not answered yet reached the phone, or didn't. After <c>closed</c>
+    /// none is answered.</summary>
+    public sealed record Wrote(string Phone, bool Ok) : ToLogic;
+
     /// <summary>A question of the logic's that this version doesn't know.</summary>
     public sealed record Failed(int Q, string Why) : ToLogic;
 

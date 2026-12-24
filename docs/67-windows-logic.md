@@ -69,7 +69,9 @@ window → {"m":"quit","q":9}   logic → {"m":"ok","q":9}   and it ends
 | A saved file of the logic is damaged | It sets the file aside, sends `{"m":"damaged","what":"treatments"}` and goes on; the window tells the person |
 
 **A ring counts as rung only once it was heard**, and only then goes to the disk. Saved before, a crash in between would lose the
-alarm. So after a start of either side a `ring` may come for one that already sounded: it is played. Twice, never not at all.
+alarm. So after a start of either side a `ring` with a sound may come again, **only when the logic never got `rang` for it**: nobody can
+know that it was heard, and it is played. One that was heard comes back with `sound: false`, an alarm too: a restart never rings (SPEC; the
+owner, 2026-12-24).
 
 ## From the logic: states
 
@@ -121,6 +123,27 @@ window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
 - *Send test alert* is the window's alone: nothing of it crosses.
 - What the person does is a message like any other (below); the window stops the sound **first**, whatever the logic says.
 - The window puts back by itself what Windows takes away when a button is used: it still has the last `ring` of the slot.
+
+After a start the logic sends `clear` for each of a pump's slots, `sensor_ended` and `high_check` that isn't up, before `ready`: for those the
+window can't tell by `alerts.active` that they ended meanwhile.
+
+## The phone nearby
+
+Bluetooth is the way to the wearer's phone without internet (contracts/protocol "Bluetooth link"). Windows' radio is a WinRT API, so **the
+window finds a phone, connects and moves frames** (`NearbyRadio`), one phone at a time; **the logic knows what they mean**: cutting and joining
+them, greeting, whose phone it is, what to send again, when a silence is too long. `phone` is the address it has now: it names a connection,
+nobody. None of these has a `q`.
+
+| | |
+|---|---|
+| logic → `radio` | `on`: look for phones, or stop. Off until it is said, and again whenever the logic starts |
+| logic → `send` | `phone`, `frame` (base64): one frame, written after those before it |
+| logic → `leave` | `phone`, `for` (s): another person's; avoided for so long |
+| window → `nearby` | `state`: `searching`, `off`, `refused` (Windows doesn't let Sukrara), `missing` (this PC has none); `open` with `phone` and `mtu`: connected and listening; `closed` with `phone` |
+| window → `frame` | `phone`, `frame` |
+| window → `wrote` | `phone`, `ok`: the oldest `send` not answered yet. After `closed` none is answered |
+
+The window avoids a phone that doesn't connect within 25 s, or isn't a share link, for 60 s, and looks again 3 s after a disconnection.
 
 ## From the window
 
@@ -203,9 +226,8 @@ In the Kotlin this is one seam: `FollowerSettingsBridge.own` over a map filled b
 ## Settled
 
 - The engine's run ahead, the beat's loop and the sleep rules are new Kotlin, in Android's alert module.
-- **Bluetooth from the phone** ("nearby"): Windows' Bluetooth is a WinRT API, so the radio stays in the C# and its frames cross as they
-  are (`{"m":"nearby","from":"AB:…","frame":"base64"}`, both ways). Version 2, after the internet path works; until then `path` is
-  never `nearby`.
+- **Bluetooth from the phone** ("nearby"): the radio stays in the C# and its frames cross as they are ([above](#the-phone-nearby)); agreed with the
+  Kotlin side 2026-12-24, which has the rest once for Windows and the iPhone. Still version 1: a logic that never says `radio` has none.
 - **Juggluco on this network**: not on Windows in version 1. It comes before the first release (the owner wants the full feature set), written
   in Kotlin, once.
 - **The rule *Windows is the Mac's twin*** (CLAUDE.md) becomes: Windows' logic is Android's Kotlin, what the C# keeps is its windows, and
@@ -229,6 +251,7 @@ page and [`contracts/windows/logic.json`](../contracts/windows/logic.json). Noth
 | `LogicGuard` | the times of *A run*, and *When one of them dies* |
 | `LogicModel`, `LogicWhy`, `LogicAlerts`, `LogicHistory`, `LogicSettings` | the states as `AppModel` says them, what it asks, the settings |
 | `LogicRings` | *Rings*: through the `Notifier`, each answered with who was heard |
+| `NearbyRadio`, `WindowsBluetooth` (`Nearby/`) | *The phone nearby*: the rules of finding and leaving, over fakes in the tests; Windows' Bluetooth itself, never tried with a phone yet |
 
 What the page leaves open and how it was taken is said at the top of `logic.json`. Its command is one constant (`LogicCommand`).
 

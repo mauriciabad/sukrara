@@ -26,6 +26,8 @@
     "- 'stored' brings the sensor's own rate, as the export wants it (export/), and no band;",
     "- 'given': 'end' (what the source says of its sensor's end), 'pump' and 'pumpSet' beside the page's five, for the timelines",
     "  of *Sensor ended*, the pump's alarms and the unexplained-high checklist; 'device' begins a timeline with nothing saved;",
+    "- 'radio', 'send', 'leave', 'nearby', 'frame', 'wrote' = the phone nearby (docs/67): 'frame' is base64, 'phone' the address",
+    "  the phone has now, and none of them has a 'q';",
     "- 'time' only sets the clock: 'clock' is what makes the rules look, so that a reading of the same moment comes first."
   ],
   "v": 1,
@@ -87,7 +89,11 @@
     {"m": "ring", "q": 36, "id": "check-1", "slot": "high_check", "kind": "high_check", "side": "high", "sound": true, "alarm": false, "escalated": false, "treated": 0, "n": 1, "at": 1798135200, "threshold": null, "reading": null, "who": null, "relaxed": 0, "canRelax": false, "because": null, "sure": null},
     {"m": "clear", "slot": "level"},
     {"m": "muted", "side": "low", "until": 1798137000},
-    {"m": "muted", "side": "low", "until": null}
+    {"m": "muted", "side": "low", "until": null},
+
+    {"m": "radio", "on": true},
+    {"m": "send", "phone": "4D3C2B1A0F0E", "frame": "AAEAAAABbWFkZSB1cA=="},
+    {"m": "leave", "phone": "4D3C2B1A0F0E", "for": 600}
   ],
   "answers": [
     {"to": "stored", "ok": {"m": "ok", "q": 11, "list": [[1640995200, 104, 0.4, null], [1640995500, 106, null, null]]}},
@@ -101,6 +107,12 @@
     {"m": "rang", "q": 32, "id": "5f1c2d3e4f5a6b7e", "heard": "windows", "why": null},
     {"m": "rang", "q": 33, "id": "5f1c2d3e4f5a6b7f", "heard": "nobody", "why": "notifications_off"},
     {"m": "failed", "q": 40, "why": "unknown"},
+    {"m": "nearby", "state": "searching", "phone": null, "mtu": null},
+    {"m": "nearby", "state": "refused", "phone": null, "mtu": null},
+    {"m": "nearby", "state": "open", "phone": "4D3C2B1A0F0E", "mtu": 185},
+    {"m": "nearby", "state": "closed", "phone": "4D3C2B1A0F0E", "mtu": null},
+    {"m": "frame", "phone": "4D3C2B1A0F0E", "frame": "AAEAAAABbWFkZSB1cA=="},
+    {"m": "wrote", "phone": "4D3C2B1A0F0E", "ok": true},
     {"m": "quit", "q": 1},
     {"m": "ends", "q": 2},
     {"m": "sleeps", "q": 3},

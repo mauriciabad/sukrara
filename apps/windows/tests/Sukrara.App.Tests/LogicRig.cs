@@ -79,6 +79,7 @@ sealed class LogicRig
     public InMemorySettingsStore Settings { get; } = new();
     public LogicModel Model { get; }
     public NotificationResponder Answers { get; } = new();
+    public FakeBluetooth Bluetooth { get; } = new();
 
     /// <summary>Runs <paramref name="test"/> over a model whose logic plays <paramref name="script"/>, and ends all of
     /// it.</summary>
@@ -106,7 +107,10 @@ sealed class LogicRig
             new(new LaunchMode.Test(), ServicesPlan.None, DataScope.Isolated(folder)), Settings,
             LogicCommand.Of(program ?? Program, $"\"{script}\""),
             new AlertDelivery(Center, Player, () => Sound, new AlertText(AppLanguage.En)), Clock, Time.Sleep,
-            () => Zone, (_, body) => body());
+            () => Zone, (_, body) => body())
+        {
+            Bluetooth = () => Bluetooth,
+        };
         Model.Hear(Answers);
     }
 

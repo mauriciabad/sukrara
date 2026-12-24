@@ -29,7 +29,7 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 | Sensor life | 204 lines: SensorLifeRows |  |
 | Settings | 380 lines: AlsoSaved, PickRow |  |
 | Mac widgets | 418 lines: CombinedWidget, GraphWidget, SnapshotProvider, SukraraWidgetBundle, ValueWidget, WidgetEntryView, WidgetWords | WidgetFeed: only its interface: the Widgets board needs a packaged version |
-| Sharing over Bluetooth | 751 lines: BleProtocol, NearbyCentral, NearbyLink |  |
+| Sharing over Bluetooth | 414 lines: BleProtocol, NearbyLink | NearbyCentral: greeting a phone again, what a frame means and whose phone it is: the logic's (docs/67) |
 | Juggluco on this network | 2123 lines: JugglucoRows, JugglucoApi, JugglucoLanSource, JugglucoSensors, LanPeople, TwoSensors |  |
 
 ## Only on the Mac

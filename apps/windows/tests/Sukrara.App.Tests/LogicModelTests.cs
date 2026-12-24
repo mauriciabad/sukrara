@@ -83,6 +83,66 @@ public sealed class LogicModelTests
         Assert.Equal("What the alerts remembered was damaged", rig.Model.Damaged?.Title);
     });
 
+    /// <summary>The phone nearby: looked for only when the logic says so, its frames cross both ways, and it is left when the
+    /// logic goes.</summary>
+    [Fact]
+    public Task ThePhoneNearby() => With(LogicRig.Works + """
+
+        on opened
+        say {"m":"radio","on":true}
+        on nearby
+        on nearby
+        say {"m":"send","phone":"0000000000A1","frame":"AQI="}
+        on wrote
+        on frame
+        say {"m":"leave","phone":"0000000000A1","for":600}
+        on nearby
+        say {"m":"damaged","what":"readings"}
+        on opened
+        die 3
+        """, async rig =>
+    {
+        var phones = rig.Bluetooth;
+        Assert.Equal(0, phones.Looks);
+        rig.Model.Opened();
+        await MainThread.Until(() => phones.Found != null);
+        phones.Found!(new("0000000000A1", 0xA1, true));
+        await MainThread.Until(() => phones.Asked.Count == 1);
+        var phone = phones.Answers();
+        await MainThread.Until(() => phone.Written.Count == 1);
+        Assert.Equal([1, 2], phone.Written[0]);
+        phone.Answers.Dequeue().SetResult(true);
+        phones.Asked[0].Received([3]);
+        await MainThread.Until(() => phone.Left);
+        await rig.Said();
+        // the logic goes: nobody looks for a phone any more, until the next one asks
+        rig.Time.Pass(NearbyRadio.Again);
+        await MainThread.Until(() => phones.Found != null);
+        rig.Model.Opened();
+        await MainThread.Until(() => phones.Found == null);
+        Assert.Null(phones.Found);
+    });
+
+    /// <summary>Windows doesn't let Sukrara use Bluetooth: the panel says so, only while a phone is looked for.</summary>
+    [Fact]
+    public Task BluetoothThatIsRefusedIsSaid() => With(LogicRig.Works + """
+
+        on opened
+        say {"m":"radio","on":true}
+        on nearby
+        on opened
+        say {"m":"radio","on":false}
+        """, async rig =>
+    {
+        rig.Bluetooth.Why = NearbyState.Refused;
+        Assert.False(rig.Model.BluetoothBlocked);
+        rig.Model.Opened();
+        await MainThread.Until(() => rig.Model.BluetoothBlocked);
+        rig.Model.Opened();
+        await MainThread.Until(() => !rig.Model.BluetoothBlocked);
+        Assert.False(rig.Model.BluetoothBlocked);
+    });
+
     /// <summary>A reading newer than the last minute's look would else be one of the future.</summary>
     [Fact]
     public Task WhatComesIsShownAtItsOwnMoment() => With(LogicRig.Works + """

@@ -109,6 +109,7 @@ sealed partial class LogicModel : AppModel
         minutes?.Cancel();
         // without Sukrara nothing alerts, which the person knows who quits it
         lastWord.Closed();
+        if (radio != null) await radio.Stop();
         await guard.Stop(QuitWithin);
     }
 
@@ -209,6 +210,44 @@ sealed partial class LogicModel : AppModel
     {
         if (before?.Awaits == false || !Rules.On || !Rules.At(clock.Now, zone())[AlertKind.NoData].On) return;
         rings.Notifier.RingStopped(LogicText.Of(Standing).Body!, sound: !(before?.MuteAll > clock.Now));
+    }
+
+    // MARK: the phone nearby
+
+    /// <summary>Makes what finds phones over Bluetooth; null = this run doesn't use it.</summary>
+    public Func<BluetoothPhones>? Bluetooth { get; init; }
+    NearbyRadio? radio;
+    /// <summary>Why no phone is connected over Bluetooth; null = one is, or nobody looks for one.</summary>
+    NearbyState? nearby;
+
+    void UseRadio(bool on)
+    {
+        if (!on)
+        {
+            nearby = null;
+            _ = radio?.Stop();
+        }
+        else if (Bluetooth is null) Tell(new NearbyEvent.State(NearbyState.Missing));
+        else (radio ??= new NearbyRadio(Bluetooth(), Tell, sleep, clock)).Start();
+    }
+
+    void Tell(NearbyEvent said)
+    {
+        switch (said)
+        {
+            case NearbyEvent.State { Now: var now }:
+                nearby = now;
+                guard.Send(new ToLogic.Nearby(now.RawValue, null, null));
+                Touch();
+                break;
+            case NearbyEvent.Open o:
+                nearby = null;
+                guard.Send(new ToLogic.Nearby("open", o.Phone, o.Mtu));
+                break;
+            case NearbyEvent.Closed c: guard.Send(new ToLogic.Nearby("closed", c.Phone, null)); break;
+            case NearbyEvent.Frame f: guard.Send(new ToLogic.Frame(f.Phone, f.Bytes)); break;
+            case NearbyEvent.Wrote w: guard.Send(new ToLogic.Wrote(w.Phone, w.Ok)); break;
+        }
     }
 
     // MARK: how it is

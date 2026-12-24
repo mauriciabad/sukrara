@@ -75,6 +75,18 @@ abstract partial record FromLogic
 
     /// <summary>The note that a side is muted, and its end (<paramref name="Until"/> null).</summary>
     public sealed record Muted(AlertSide Side, long? Until) : FromLogic;
+
+    // MARK: the phone nearby
+
+    /// <summary>Whether a phone is to be looked for over Bluetooth (<see cref="NearbyRadio"/>). Off until it says
+    /// so.</summary>
+    public sealed record Radio(bool On) : FromLogic;
+
+    /// <summary>A frame for <paramref name="Phone"/>, answered with <see cref="ToLogic.Wrote"/>.</summary>
+    public sealed record Send(string Phone, byte[] Frame) : FromLogic;
+
+    /// <summary>Leaves <paramref name="Phone"/>, another person's, and avoids it for so long (s).</summary>
+    public sealed record Leave(string Phone, int For) : FromLogic;
 }
 
 /// <summary>A reading in a message.</summary>
