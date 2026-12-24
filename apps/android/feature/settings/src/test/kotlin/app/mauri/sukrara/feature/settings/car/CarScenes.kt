@@ -22,6 +22,10 @@ internal object CarScenes {
     val OFF = CarUi()
     val NO_ACCESS = CarUi(CarChoices(on = true))
     val IN_CAR = ON.copy(car = ON.car.copy(connected = true, onMusicOf = "Spotify"))
+
+    /** *Sukrara's card* on and not standing yet: which app the headphones' play button starts isn't known. */
+    val CARD_WAITS =
+        ON.copy(choices = ON.choices.copy(ownCard = true), car = ON.car.copy(connected = true, ownCardWaits = true))
     val NOT_HERE = CarUi(car = CarState(installed = false))
 
     /** *Lower half* chosen, then *Fits any car*. */
@@ -69,6 +73,7 @@ internal object CarScenes {
             "on-pump" to { Page(ON, pump = true) },
             "in-car" to { Page(IN_CAR, own = true) },
             "waits" to { Page(WAITS) },
+            "card-waits" to { Page(CARD_WAITS) },
             "whole" to { Page(WHOLE, pump = true) },
             "corner" to { Page(CORNER) },
             "graph" to { Page(GRAPH) },

@@ -271,7 +271,12 @@ fun CarContent(
                     stringResource(R.string.st_car_own),
                     choices.ownCard,
                     actions.setOwnCard,
-                    summary = stringResource(R.string.st_car_own_what) + "\n" + stringResource(R.string.st_car_own_cost),
+                    // while it waits, how it comes says more than what it costs
+                    summary =
+                        stringResource(R.string.st_car_own_what) + "\n" +
+                            stringResource(
+                                if (choices.ownCard && ui.car.ownCardWaits) R.string.st_car_own_waits else R.string.st_car_own_cost,
+                            ),
                     icon = DsR.drawable.ds_ic_status_sukrara,
                 )
             }

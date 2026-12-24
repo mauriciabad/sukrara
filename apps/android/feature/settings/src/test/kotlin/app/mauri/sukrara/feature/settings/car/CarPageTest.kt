@@ -7,6 +7,8 @@ import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -271,6 +274,27 @@ class CarPageTest {
         assertEquals(1, got)
         // See also works all the same
         row(R.string.st_metrics_title).assertIsEnabled()
+    }
+
+    @Test fun `Sukrara's card says its cost, and while it waits how it comes instead`() {
+        var ui by mutableStateOf(CarScenes.CARD_WAITS)
+        compose.setContent { SukraraTheme { CarScenes.Page(ui) } }
+
+        // its switch: *In the car now* says the card's name too once it stands
+        val card = isToggleable() and hasText(text(R.string.st_car_own))
+
+        fun says(line: Int) = compose.onNode(card).assert(hasText(text(line), substring = true))
+        compose.onNode(card).assertIsOn()
+        says(R.string.st_car_own_waits)
+        compose.onNodeWithText(text(R.string.st_car_now_nothing)).assertExists()
+        // music has played once: the card stands, and the row says its cost again
+        ui = ui.copy(car = ui.car.copy(ownCardWaits = false, ownCard = true))
+        compose.waitForIdle()
+        says(R.string.st_car_own_cost)
+        // off, it waits for nothing
+        ui = CarScenes.CARD_WAITS.copy(choices = CarScenes.ON.choices)
+        compose.waitForIdle()
+        says(R.string.st_car_own_cost)
     }
 
     @Test fun `it says what the car has now`() {

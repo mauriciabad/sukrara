@@ -1932,6 +1932,8 @@
     <string name="st_car_own">Tarjeta de Sukrara</string>
     <string name="st_car_own_what">La misma imagen en una tarjeta propia cuando no hay ninguna app de música abierta</string>
     <string name="st_car_own_cost">Tras una alerta en el coche, el botón de reproducir de tus auriculares puede no hacer nada hasta que abras tu app de música</string>
+    <!-- it is on, but not shown yet: said in the place of the line above -->
+    <string name="st_car_own_waits">En espera: pon música una vez y se mostrará. Hasta entonces, Sukrara no sabe qué app inicia el botón de reproducir de tus auriculares</string>
     <string name="st_car_wheel">Detrás del volante</string>
     <string name="st_car_wheel_what">Tu glucosa también en la pantalla junto a la velocidad, si tu coche muestra ahí la portada</string>
     <string name="st_car_wheel_needs">Necesita una prueba con el coche aparcado, aún no está lista</string>
