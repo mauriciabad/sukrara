@@ -11,7 +11,7 @@
     <string name="tile_unavailable">Open Sukrara to set up</string>
     <string name="treatment_title">Add treatment</string>
     <string name="treatment_edit_rapid">Edit rapid insulin</string>
-    <string name="treatment_edit_long">Edit long insulin</string>
+    <string name="treatment_edit_long">Edit long-acting insulin</string>
     <string name="treatment_edit_carbs">Edit carbs</string>
     <string name="treatment_edit_note">Edit note</string>
     <string name="treatment_edit_site">Edit set change</string>
