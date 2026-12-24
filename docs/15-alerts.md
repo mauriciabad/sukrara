@@ -371,8 +371,14 @@ normal notification and says a Focus can hold it back.
     volume for an alert set to that. An alarm asks the music to stop for its seconds, any other alert to go down. In a call:
     an eighth of the volume, as Android's Clock, 2.5 s at most, with the vibration. While the phone only rings with a call it is as loud and as
     long as ever, since nobody has it at the ear; each 0.1 s it looks whether somebody has picked up (`AudioManager.mode`), and then goes
-    down at once, or ends when 2.5 s of it are out. It never goes up again as they hang up. Android's own sound of an alert can't follow a
-    call: it goes on for its 4 s at most.
+    down at once, or ends when 2.5 s of it are out. It never goes up again as they hang up. That is so on every phone, not only in the car:
+    Android plays no alert from the first ring of a call on (`callState`), only one that began before the call goes on, for its 4 s at most.
+    `MODE_RINGTONE` says nothing of an internet call beside it: the phone's own mode comes first
+    ([`AudioService`](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/services/core/java/com/android/server/audio/AudioService.java)).
+    So a call's sound or microphone (`VOICE_COMMUNICATION`) of any app makes it quiet and short there too. And a call that Android
+    screened rings on in `MODE_CALL_SCREENING`
+    ([`CallAudioModeStateMachine`](https://android.googlesource.com/platform/packages/services/Telecomm/+/refs/tags/android-16.0.0_r1/src/com/android/server/telecom/CallAudioModeStateMachine.java)):
+    a ringing call as any.
   - **Started isn't heard, and late isn't failed:** Android calls a player *started* seconds before anything sounds. On the bench, an
     emulator on a Mac at a load of 43 to 61, players needed 0.4 to 4 s to start and then 0.8 s to more than 2.5 s to sound, and the mixer
     took 3 s for 1.2 s of sound. With a limit of 2 s to start and 3 s to sound, two alerts were stopped while Android made their decoders,

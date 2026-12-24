@@ -12,6 +12,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -144,11 +145,24 @@ class AndroidRingPhone(
             else -> true
         }
 
-    /** The phone may be at somebody's ear: [inCall], but not while it only rings with a call that nobody has picked up. */
-    private fun atTheEar() = audio.mode != AudioManager.MODE_RINGTONE && inCall()
+    /**
+     * The phone may be at somebody's ear: [inCall], but not while it only rings with a call that nobody has picked up. A call that Android
+     * has screened rings on in that mode. While a phone call rings Android names no other mode, so an internet call that somebody is on
+     * beside it is known by its voices alone.
+     */
+    private fun atTheEar() =
+        when (audio.mode) {
+            AudioManager.MODE_RINGTONE, AudioManager.MODE_CALL_SCREENING -> voices()
+            else -> inCall()
+        }
 
     private fun talking() =
         audio.activeRecordingConfigurations.isNotEmpty() || playing(AudioAttributes.USAGE_VOICE_COMMUNICATION) > 0
+
+    /** Whether some app has a call's sound or microphone. Not any microphone: a ringing phone may listen for *answer*. */
+    private fun voices() =
+        playing(AudioAttributes.USAGE_VOICE_COMMUNICATION) > 0 ||
+            audio.activeRecordingConfigurations.any { it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION }
 
     /**
      * What Android Auto says of itself to any app (`androidx.car.app.connection.CarConnection`): 2 = on a car's screen. Asked through an
