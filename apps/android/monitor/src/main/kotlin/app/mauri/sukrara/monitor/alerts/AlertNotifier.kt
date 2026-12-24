@@ -297,14 +297,15 @@ class AlertNotifier(
         return AlertButton.Treatment
     }
 
-    /** A post that rings on [channel] follows: what the person chose for it is read now, and whether it sounds is watched. */
+    /** A post that rings on [channel] follows, or a [line] of one: the person's choices for it are read now, and its sound is watched. */
     fun expect(
         slot: String,
         channel: String,
         kind: AlertKind,
         alarm: Boolean,
+        line: Boolean = false,
     ) {
-        rings?.expect(slot, channel, kind, alarm)
+        rings?.expect(slot, channel, kind, alarm, line)
     }
 
     /** A ring went out: info sounds wait (one sound per second). */
@@ -319,6 +320,9 @@ class AlertNotifier(
     override fun closed(slot: String) = rings?.close(slot).orEmpty()
 
     override fun rangAfterClose(slot: String) = rings?.rangAfterClose(slot) == true
+
+    /** [group]'s newest ring was stopped ([RingProof.silenced]). */
+    fun silenced(group: AlertGroup) = rings?.silenced(group.wire) == true
 
     override fun landed() {
         rings?.landed()

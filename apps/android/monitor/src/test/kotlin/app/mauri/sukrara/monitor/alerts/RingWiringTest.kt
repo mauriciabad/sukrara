@@ -101,31 +101,123 @@ class RingWiringTest {
         assertEquals(emptyList<String>(), quiet)
     }
 
-    @Test fun `the glucose notification's ring is watched, and one under a louder ring isn't`() {
-        val presenter =
-            GlucoseAlertPresenter(
-                notifier,
-                object : GlucoseAlertSink {
-                    override fun alert(
-                        alert: GlucoseAlert?,
-                        how: GlucoseAlertSink.Post,
-                    ) = Unit
+    private val falling = Firing(AlertKind.FALLING_FAST, "f", 1, AlertReading(1_000, 62, -2.5), 2.0, 1_000)
 
-                    override fun showing() = true
-                },
-                watch = { false },
-                canFullScreen = { false },
-                onPage = { false },
-                later = { _, _ -> },
-            )
-        val falling = Firing(AlertKind.FALLING_FAST, "f", 1, AlertReading(1_000, 62, -2.5), 2.0, 1_000)
+    /** Whether the louder one sounds for both is the proof's to say, so it must know the person's choices for each. */
+    @Test fun `the glucose notification's ring is watched, and so is a line under a louder one`() {
+        val presenter = presenter(notifier, Glucose())
         val rings =
             reads {
                 presenter.show(low, settings, silent = false, who = null, relaxedMin = 0, now = 1_000)
                 presenter.show(falling, settings, silent = false, who = null, relaxedMin = 0, now = 1_000)
             }
-        assertEquals(listOf(lowChannel), rings)
+        assertEquals(listOf(lowChannel, AlertChannels.id(ctx, AlertKind.FALLING_FAST, alarm = false)), rings)
     }
+
+    /** The app's presenter, its clock and its ring windows moved by hand. */
+    private fun presenter(
+        notifier: AlertNotifier,
+        glucose: Glucose,
+        fullScreen: Boolean = false,
+        later: MutableList<() -> Unit> = mutableListOf(),
+        clock: () -> Long = { 0 },
+    ) = GlucoseAlertPresenter(
+        notifier,
+        glucose,
+        watch = { false },
+        clock = clock,
+        canFullScreen = { fullScreen },
+        onPage = { false },
+        later = { _, run -> later += run },
+    )
+
+    private fun GlucoseAlertPresenter.show(
+        firing: Firing,
+        silent: Boolean = false,
+    ) = show(firing, settings, silent, who = null, relaxedMin = 0, now = 1_000)
+
+    /** Less than 10 s after the low's ring *Falling fast* is a line under it. That one's sound does for both, but only while it lasts. */
+    @Test fun `a milder alert rings by itself where the louder one's sound was stopped`() =
+        runTest {
+            val stops =
+                listOf<Pair<String, (RingProof) -> Unit>>(
+                    "nothing" to { },
+                    "Close" to { it.close(AlertGroup.LEVEL.wire) },
+                    "an answer" to { it.stop(AlertGroup.LEVEL.wire) },
+                )
+            for ((what, stop) in stops) {
+                sounds.stop("the next one")
+                sounds.played.clear()
+                val proof = RingProof(sounds, clock = { currentTime })
+                val glucose = Glucose()
+                val presenter = presenter(AlertNotifier(ctx, proof), glucose, clock = { currentTime })
+                launch {
+                    delay(200)
+                    proof.asked(AlertKind.LOW)
+                }
+                presenter.show(low)
+                assertEquals(Rang.By.ANDROID, presenter.prove(listOf(DueRing("level", AlertKind.LOW, alarm = true))).single().by)
+                delay(3_000)
+                stop(proof)
+                delay(2_000)
+                presenter.show(falling)
+                val rang = presenter.prove(listOf(DueRing("rate", AlertKind.FALLING_FAST, alarm = false))).single()
+                val itself = what != "nothing"
+                assertEquals(what, if (itself) Rang.By.SUKRARA else Rang.By.QUIET, rang.by)
+                assertEquals(what, listOf(AlertKind.FALLING_FAST).filter { itself }, sounds.played.map { it.kind })
+                assertEquals("$what: shown as a line", AlertKind.LOW to GlucoseAlertSink.Post.UPDATE, glucose.posts.last())
+            }
+        }
+
+    /** The end of a ring's 10 s is that ring's: a try has the same firing. */
+    @Test fun `the end of a closed ring's window leaves the next try's notification`() {
+        val later = mutableListOf<() -> Unit>()
+        val presenter = presenter(notifier, Glucose(), fullScreen = true, later)
+        presenter.show(low)
+        presenter.late(AlertGroup.LEVEL)
+        assertEquals(emptyList<String>(), up())
+        presenter.show(low)
+        later[0]()
+        assertEquals(listOf(lowChannel), up())
+        later[1]()
+        assertEquals("its own does", emptyList<String>(), up())
+    }
+
+    /** Android plays a full-screen ring for as long as its own notification is up. */
+    @Test fun `a post without sound leaves a full-screen ring its time, unless it was stopped`() {
+        for (answered in listOf(false, true)) {
+            nm.cancelAll()
+            var now = 0L
+            val proof = RingProof(sounds, clock = { now })
+            val later = mutableListOf<() -> Unit>()
+            val presenter = presenter(AlertNotifier(ctx, proof), Glucose(), fullScreen = true, later)
+            presenter.show(low)
+            now += 1_000
+            if (answered) proof.stop(AlertGroup.LEVEL.wire)
+            presenter.show(low, silent = true)
+            assertEquals("answered $answered", if (answered) emptyList<String>() else listOf(lowChannel), up())
+            later.single()()
+            assertEquals(emptyList<String>(), up())
+        }
+    }
+
+    /** The swipe is told late: by then another alert has brought the glucose notification back, and rings by it. */
+    @Test fun `a swipe that is told late leaves the sound of the alert that rings by then`() {
+        var now = 0L
+        val glucose = Glucose()
+        val presenter = presenter(notifier, glucose, clock = { now })
+        presenter.show(low)
+        now += 60_000
+        presenter.show(falling)
+        now += 100
+        presenter.swiped(AlertKind.LOW, "e")
+        assertEquals(AlertKind.FALLING_FAST to GlucoseAlertSink.Post.UPDATE, glucose.posts.last())
+        now += 60_000
+        presenter.swiped(AlertKind.LOW, "older")
+        assertEquals("nothing rings", AlertKind.FALLING_FAST to GlucoseAlertSink.Post.QUIET, glucose.posts.last())
+    }
+
+    private fun up() = nm.activeNotifications.filter { !it.notification.isGroupSummary() }.map { it.notification.channelId }
 
     /** The pump's occlusion is over as it reports that it stopped: one pass takes the one away and rings the other. */
     @Test fun `what goes takes only its own ring along`() {
@@ -207,7 +299,6 @@ class RingWiringTest {
                         later = { _, _ -> },
                     )
 
-                fun up() = nm.activeNotifications.filter { !it.notification.isGroupSummary() }.map { it.notification.channelId }
                 var stopped: List<String>? = null
                 val android =
                     object : AlertPresenter by presenter {

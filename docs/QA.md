@@ -451,7 +451,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       3400`, not connected): one whole ring, `SUKRARA`. Android Auto's process stopped (`kill -STOP`): `SUKRARA` all the same.
       The emulator under heavy load: each alert sounds once, to its end, however late (`logcat -s Sukrara.alerts`: *own ring … heard*).
       An alert said to be not out yet, and *heard* a little later, is right; two *own ring* numbers *heard* for one alert aren't.
-      *Low* and *Falling fast* of one reading: one sound, *Low*'s, and nothing a minute later; a *Very low* right after has its own.
+      *Low* and *Falling fast* of one reading: one sound, *Low*'s, and nothing a minute later; with *Close* on the *Low*'s page before the
+      *Falling fast* comes, less than 10 s after the *Low*: that one sounds too (`own ring`, also without the car); a *Very low* right after has its own.
       *Recent activity* says who sounded it.
 - [ ] An alarm never answers itself (#372; screen lock *None*, Sukrara left in front, the screen off): *Very low* rings to its end ten
       times of ten, and *Recent activity* never says *answered before it sounded*. The same with the lock's delay at 30 min, with the

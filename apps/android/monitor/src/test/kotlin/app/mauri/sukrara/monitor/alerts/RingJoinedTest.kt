@@ -24,7 +24,9 @@ import app.mauri.sukrara.core.testing.trended
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
@@ -99,6 +101,7 @@ class RingJoinedTest {
         ) {
             if (!silent && alarm != null) proof.expect(DueRing.SENSOR_ENDED, "channel", AlertKind.NO_DATA, alarm)
             inner.showSensorEnded(who, sure, alarm, silent)
+            if (!silent) endedRings()
         }
 
         override suspend fun prove(due: List<DueRing>) = proof.prove(due)
@@ -112,8 +115,13 @@ class RingJoinedTest {
         override fun landed() = proof.landed()
 
         override fun late(group: AlertGroup) {
+            soundGoes()
             inner.log += "late ${group.wire}"
         }
+
+        /** What happens as *Sensor ended* is posted, and right before an alert's sound is taken away. */
+        var endedRings: () -> Unit = {}
+        var soundGoes: () -> Unit = {}
     }
 
     /** Gives a [Slow] post up after 3 s; it lands [lands] ms later, and [then]. */
@@ -321,6 +329,26 @@ class RingJoinedTest {
             }
             assertEquals("heard", 2, loud())
             assertEquals(emptyList<Any>(), phone.played)
+        }
+
+    /** An app that Android ends as it takes the sound away rings again when it is back. */
+    @Test fun `what a Close leaves due is saved before the sound goes`() =
+        runTest {
+            val proof = proof()
+            val shade = Shade(rig.presenter, proof)
+            val saved = mutableListOf<Set<String>>()
+            shade.soundGoes = {
+                val record = runBlocking { rig.record.data.first() }
+                saved.add(record.unheardSince.keys)
+            }
+            val runtime = rig.runtime(presenter = shade)
+            launch {
+                delay(200)
+                proof.asked(AlertKind.LOW)
+            }
+            runtime.onState(low)
+            runtime.closed()
+            assertEquals(listOf(setOf(AlertGroup.LEVEL.wire)), saved)
         }
 
     /** The car test, 24 December: Argon, which starts over by itself, sounded on for 7.3 s after *Close* 3.1 s into it. */
@@ -541,6 +569,25 @@ class RingJoinedTest {
             }
             assertEquals("heard", 2, rings())
             assertEquals(emptyList<Any>(), phone.played)
+        }
+
+    /** *Close* comes some ms after its post, before anybody was told that it is up. */
+    @Test fun `Close right after Sensor ended was posted takes its sound away too`() =
+        runTest {
+            var passed = 0L
+            val proof = RingProof(phone, clock = { currentTime + passed })
+            val shade = Shade(rig.presenter, proof)
+            val runtime = rig.runtime(presenter = shade)
+            runtime.onState(ended())
+            rig.clock.instant = rig.clock.now().plusSeconds(901)
+            shade.endedRings = {
+                passed += 5
+                launch(start = CoroutineStart.UNDISPATCHED) { runtime.closed() }
+            }
+            runtime.tick()
+            advanceUntilIdle()
+            assertEquals(listOf("ring Ana", "clear", "show Ana"), rig.presenter.endedLog)
+            assertEquals("due again", rig.clock.now().epochSecond + 60, rig.alarm.at)
         }
 
     /** It rings once for each stop: cut off by a *Close* that was meant for the ring before, it would never ring again. */
