@@ -119,7 +119,8 @@ The built behaviour, without the probe (QA.md Q8 "Before the first unlock" repea
 **Storage split.** `:core:data` `DeviceProtected` lists what moved to device-protected storage, outright (no
 migration: a phone updated to this version starts those fresh: role, alert settings, unit, graph and status-bar
 settings, and the sensor must be scanned again): the settings stores `alerts`, `settings` (unit, source), `graph`,
-`sensor`, `statusbar`; the typed state `role`, `role-backup`, `monitor-record`, `alert_state`, `sensor_end`, `earlier-clock`; the secret
+`sensor`, `statusbar`; the typed state `role`, `role-backup`, `monitor-record`, `alert_state` (with the wearer's alert settings that a
+follower's rules run with, #390), `sensor_end`, `earlier-clock`; the secret
 `sensor` (the pairing; its Keystore key `sukrara.sensor` has no user authentication, so it opens then, section 3);
 `recent-readings.json` (this phone's own readings of the last 3 h, rewritten with every reading, also unlocked, so a
 restart starts with the card's and the rates' recent past) and `locked-readings.csv` (every reading taken before the

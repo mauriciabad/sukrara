@@ -13,6 +13,7 @@ import app.mauri.sukrara.alerts.AlertMachine
 import app.mauri.sukrara.alerts.AlertReading
 import app.mauri.sukrara.alerts.AlertRole
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.alerts.AlertSource
 import app.mauri.sukrara.alerts.AlertState
 import app.mauri.sukrara.alerts.AlertStatus
@@ -1049,6 +1050,8 @@ class AlertRuntime(
         started = true
         monitoring = record.monitoring
         who = record.who
+        // whether it is night is theirs to say, and they come only once the follow is read (#390)
+        wearer = record.theirs?.takeIf { settings.source == AlertSource.WEARER }?.let(AlertSettingsCodec::decode)
         notes = record.notes
         muteAllSeen = record.muteAllUntil
         dismissed.clear()
@@ -1816,6 +1819,7 @@ class AlertRuntime(
                 machine = snapshot,
                 monitoring = monitoring,
                 who = who,
+                theirs = wearer?.let(AlertSettingsCodec::encode),
                 sensor = sensor?.let(::SavedSensor),
                 notes = notes,
                 muteAllUntil = muteAllSeen,

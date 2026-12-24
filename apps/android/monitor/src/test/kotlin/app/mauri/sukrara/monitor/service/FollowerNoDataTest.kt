@@ -27,6 +27,7 @@ import app.mauri.sukrara.monitor.hub.MonitorRecord
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -67,6 +68,10 @@ class FollowerNoDataTest {
     ) {
         private val rig = AlertRig(clock).apply { elapsed = 5_000 }
         private val dispatchers = TestDispatchers(StandardTestDispatcher(test.testScheduler))
+        private val readings = InMemoryReadingsRepository()
+        private val record = InMemoryStateStore(MonitorRecord())
+        private lateinit var process: CoroutineScope
+        private lateinit var herSettings: MutableSharedFlow<AlertSettings?>
         private val events = MutableSharedFlow<AlertEvent>()
         private val stream = Stream()
         private lateinit var runtime: AlertRuntime
@@ -75,21 +80,41 @@ class FollowerNoDataTest {
         val now: Instant get() = rig.clock.now()
         val alarmAt: Instant? get() = rig.alarm.at?.let(Instant::ofEpochSecond)
 
-        /** The service runs and follows her. */
-        suspend fun start() {
+        /** The process starts, the service runs and follows her. [reads]: what she set is read at once, else when [readsHers] says. */
+        suspend fun start(reads: Boolean = true) {
             rig.store.setSettings(own.copy(source = source))
             val outer = test.backgroundScope.coroutineContext
-            val process = CoroutineScope(outer + dispatchers.dispatcher + Job(outer[Job]))
-            val record = InMemoryStateStore(MonitorRecord())
-            val hub =
-                GlucoseHubImpl(process, dispatchers, rig.clock, InMemoryReadingsRepository(), record, flowOf(SourceSpec.TheirSukrara))
+            process = CoroutineScope(outer + dispatchers.dispatcher + Job(outer[Job]))
+            herSettings = MutableSharedFlow(replay = 1)
+            if (reads) readsHers()
+            val hub = GlucoseHubImpl(process, dispatchers, rig.clock, readings, record, flowOf(SourceSpec.TheirSukrara))
             hub.start()
             hub.setLink(LinkState("Ana", null, active = true))
             test.runCurrent()
             runtime = rig.runtime()
-            runtime.observe(process, hub.state, flowOf(hers.takeIf { source == AlertSource.WEARER }), events)
+            runtime.observe(process, hub.state, herSettings, events)
             test.runCurrent()
             process.launch { hub.attach(stream) }
+            test.runCurrent()
+        }
+
+        suspend fun readsHers() {
+            herSettings.emit(hers.takeIf { source == AlertSource.WEARER })
+            test.runCurrent()
+        }
+
+        /** Android ends the process. */
+        fun ends() {
+            process.cancel()
+            test.runCurrent()
+        }
+
+        /** The alarm starts a process of its own, and Android refuses the service: the alerts run alone. */
+        suspend fun alarmAlone() {
+            if (rig.alarm.at.let { it == null || it > now.epochSecond }) return
+            rig.alarm.at = null
+            runtime = rig.runtime()
+            runtime.tick()
             test.runCurrent()
         }
 
@@ -249,6 +274,38 @@ class FollowerNoDataTest {
             assertEquals(listOf(AlertKind.NO_DATA to Duration.ofMinutes(270)), rang)
         }
     }
+
+    /** What she set comes only once the follow is read, after the rules have started (#390). */
+    @Test
+    fun `a restart in the night never rings a No data that is off for the night`() =
+        night(noDataAtNight = false) {
+            reading()
+            for (minutes in listOf(30L, 1L, 45L)) {
+                passes(Duration.ofMinutes(minutes))
+                ends()
+                start(reads = false)
+                assertEquals("before her settings are read", emptyList<Pair<AlertKind, Duration>>(), rang)
+                readsHers()
+                alarm()
+                assertEquals(emptyList<Pair<AlertKind, Duration>>(), rang)
+            }
+            // at 7:00 her night is over
+            passes(Duration.between(now, Instant.parse("2026-10-09T07:00:00Z")))
+            alarm()
+            assertEquals(listOf(AlertKind.NO_DATA to Duration.ofMinutes(270)), rang)
+        }
+
+    /** The other way round: off by day and on in her night, which a process of its own knows only by what was saved. */
+    @Test
+    fun `the alarm alone rings a No data that is on only at night`() =
+        night(noDataAtNight = true) {
+            reading()
+            passes(Duration.ofMinutes(5))
+            ends()
+            passes(Duration.ofMinutes(15))
+            alarmAlone()
+            assertEquals(listOf(AlertKind.NO_DATA to due), rang)
+        }
 
     /** The readings came back: neither phone's old alarm rings on. */
     @Test
