@@ -25,7 +25,9 @@ enum StartStep: Hashable {
 /// The first start: one question a page, iOS's own back button, and no way to a silent low by accident.
 struct StartView: View {
     @Environment(AppModel.self) private var model
-    @State private var path: [StartStep] = []
+    @State private var path: [StartStep]
+
+    init(path: [StartStep] = []) { self.path = path }
 
     var body: some View {
         NavigationStack(path: $path) {

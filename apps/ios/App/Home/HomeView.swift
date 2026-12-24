@@ -13,9 +13,15 @@ enum HomeRoute: Hashable {
 /// Home, one page: the glucose, what needs an answer, the log; the actions under the thumb.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @State private var path = NavigationPath()
+    @State private var path: NavigationPath
     @State private var job: TreatmentJob?
     @Namespace private var plus
+
+    /// Opens on `route` or with a form when given.
+    init(route: HomeRoute? = nil, job: TreatmentJob? = nil) {
+        path = NavigationPath(route.map { [$0] } ?? [])
+        self.job = job
+    }
 
     var body: some View {
         NavigationStack(path: $path) {

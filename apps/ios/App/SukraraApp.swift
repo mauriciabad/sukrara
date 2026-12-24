@@ -15,7 +15,16 @@ struct SukraraApp: App {
         WindowGroup {
             #if DEBUG
                 // another scene is another model: everything on screen starts anew
-                RootView().environment(stage.model).environment(stage).id(stage.scene)
+                Group {
+                    if let page = DebugPage.atLaunch {
+                        DebugPageView(page: page).task { await stage.model.readPhone() }
+                    } else {
+                        RootView()
+                    }
+                }
+                .environment(stage.model)
+                .environment(stage)
+                .id(stage.scene)
             #else
                 RootView().environment(model)
             #endif
