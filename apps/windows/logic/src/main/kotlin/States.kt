@@ -8,14 +8,20 @@ import app.mauri.sukrara.alerts.AlertSettingsCodec
 import app.mauri.sukrara.alerts.Side
 import app.mauri.sukrara.core.model.AlertQuietReason
 import app.mauri.sukrara.core.model.AlertQuietSide
+import app.mauri.sukrara.core.data.settings.MirroredGraph
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkUpdate
 import app.mauri.sukrara.core.model.Person
+import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SourceKind
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.graph.stats.toPoint
+import app.mauri.sukrara.integrations.librelinkup.LluSourceView
 import app.mauri.sukrara.monitor.alerts.AlertsUp
 import app.mauri.sukrara.monitor.alerts.NoDataWhy
+import app.mauri.sukrara.protocol.event.SettingsPayload
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +30,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 
 /** The states: each whole, once before `ready` ([once]) and then whenever it changes ([follow]). */
@@ -46,6 +54,9 @@ class States(
             combine(logic.hub.state, minutes) { s, _ -> whyOf(s, logic.moment.clock.now()) },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
             combine(logic.follower.engine.state, logic.hub.state, ::linkOf),
+            logic.hub.state.map { sensorOf(it.sensor) },
+            logic.follower.engine.wearerSettings.map(::sharedOf),
+            combine(logic.spec, logic.libreLinkUp.view, ::sourcesOf),
         ).map { it.distinctUntilChanged() }
 
     /** What was sent last of each. */
@@ -154,6 +165,48 @@ class States(
                 AlertQuietReason.RisingBack -> QuietSo("rising_back")
             }
         }
+
+        /** The hub's word of the sensor; its kind, its start and who typed it come with the sources (part 2). */
+        fun sensorOf(s: SensorState): ToWindow =
+            when (s) {
+                is SensorState.Active -> Sensor(id = s.id, end = s.endsAt?.epochSecond)
+                is SensorState.PastEnd -> Sensor(id = s.id, end = s.endedAt.epochSecond)
+                is SensorState.WarmingUp -> Sensor(id = s.id, start = s.from?.epochSecond, warmUntil = s.readyAt?.epochSecond)
+                else -> Sensor()
+            }
+
+        /** By schema id, as `start` brings this PC's own. */
+        fun sharedOf(p: SettingsPayload?): ToWindow =
+            WearerShares(
+                p?.let {
+                    val graph = MirroredGraph.ids.mapNotNull { id -> it.graph[MirroredGraph.wireKey(id)]?.let { v -> id to v } }
+                    JsonObject(graph.toMap() + ("alerts" to it.alerts))
+                },
+            )
+
+        fun sourcesOf(
+            spec: SourceSpec?,
+            llu: LluSourceView,
+        ): ToWindow =
+            Sources(
+                chosen = spec?.let { Chosen(it.person.id, it.kind.id) },
+                list =
+                    listOf(
+                        SourceSetUp(
+                            kind = SourceKind.LibreLinkUp.id,
+                            account = llu.email.ifEmpty { null },
+                            state = llu.health.name.id().takeIf { llu.signedIn },
+                            people = llu.people.map { Someone(it.id, it.name) },
+                            last = llu.newest?.epochSecond,
+                            reads = llu.patient.ifEmpty { null },
+                            waits = llu.pending?.let { Waits(it.id, it.name, glucose = true, other = llu.held.isNotEmpty() && llu.held != it.id) },
+                            held = llu.held.ifEmpty { null },
+                            until = llu.until?.epochSecond,
+                            ahead = llu.ahead?.let { Ahead(it.start.epochSecond, it.end.epochSecond) },
+                        ),
+                        SourceSetUp(kind = SourceKind.Sukrara.id),
+                    ),
+            )
 
         fun linkOf(
             f: FollowState,

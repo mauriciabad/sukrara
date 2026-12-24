@@ -95,6 +95,9 @@ fun main(args: Array<String>) {
             is Question -> questions.trySend(m)
 
             is Start -> Unit
+
+            // the phone nearby: this side of it isn't written yet, and `radio` is never asked for
+            is Nearby, is Frame, is Wrote -> Unit
         }
     }
 }
@@ -134,5 +137,5 @@ private suspend fun begin(
     readings.first { step("readings") }
     states.follow(logic.scope)
     logic.follow()
-    logic.scope.launch { readings.follow(logic.hub.state.map { it.recent }, logic.trends, logic.data.historyBroughtBack) }
+    logic.scope.launch { readings.follow(logic.hub.state.map { it.recent }, logic.trends, logic.data.historyBroughtBack, logic.histories) }
 }

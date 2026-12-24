@@ -94,6 +94,99 @@ class ProcessTest {
             assertEquals(pump + "sensor_ended" + "high_check", cleared)
         }
 
+    /**
+     * A disk with 90 days, an account whose server never answers, a connection that is there: each state goes out before `ready`,
+     * whole, for nobody asks again.
+     */
+    @Test fun everyStateBeforeReady() =
+        FakeLibreLinkUp().use { server ->
+            fill(90)
+            theirs(server).use { p ->
+                p.ready()
+                p.signIn()
+                p.await("a reading") { it is Glucose && it.reading != null }
+                assertNull(p.ask { Quit(it) })
+                p.ended(3)
+            }
+            server.slow = 60_000
+            theirs(server).use { p ->
+                val ready = p.ready()
+                val before = p.got.filter { it.at < ready.at }.map { it.m }
+                for (state in listOf(Glucose::class, Why::class, Sensor::class, Alerts::class, Link::class, WearerShares::class, Sources::class, Plan::class)) {
+                    assertTrue("no $state before ready", before.any { state.isInstance(it) })
+                }
+                assertTrue(before.any { it is Readings && it.list.isNotEmpty() })
+                assertEquals(Chosen("theirs", "libreLinkUp"), before.filterIsInstance<Sources>().single().chosen)
+                assertEquals("ana@example.com", before.filterIsInstance<Sources>().single().list.first().account)
+                println("SLOW: ready after ${p.ms(ready)} ms with a server that doesn't answer")
+            }
+        }
+
+    /** Another person while the older days are still going out: from the new history's first line on, no line of the one before. */
+    @Test fun anotherPersonEndsTheOldHistory() =
+        FakeLibreLinkUp().use { server ->
+            fill(90)
+            theirs(server).use { p ->
+                p.ready()
+                p.signIn()
+                p.await("a reading") { it is Glucose && it.reading != null }
+                assertNull(p.ask { Quit(it) })
+                p.ended(3)
+            }
+            theirs(server).use { p ->
+                p.ready()
+                assertNull(p.ask { Choose(it, "yours", "libreLinkUp", same = false) })
+                val first = p.rows()
+                Thread.sleep(8_000)
+                val sent = p.got.mapNotNull { it.m as? Readings }
+                val numbers = sent.map { it.history }
+                assertEquals("a line of an older history after a newer one: $numbers", numbers.sorted(), numbers)
+                assertTrue("no new history: $numbers", numbers.last() > numbers.first())
+                val old = sent.filter { it.history == numbers.first() }.sumOf { it.list.size }
+                val new = sent.filter { it.history == numbers.last() }.flatMap { it.list }
+                println("ANOTHER PERSON: $old rows of the one before had gone out, $first at the answer; ${new.size} of the new one")
+                assertTrue("the older days had all gone out: nothing was cut off", old < 129_000)
+                assertTrue("${new.size} rows of the person before", new.size < 100)
+            }
+        }
+
+    /** The account that was there, or none, is there again, whether the sign-in was on its way or had just succeeded. */
+    @Test fun aSignInCalledOff() =
+        FakeLibreLinkUp().use { server ->
+            theirs(server).use { p ->
+                p.ready()
+                assertNull(p.ask { Choose(it, "theirs", "libreLinkUp", same = false) })
+                server.slow = 2_000
+                p.send(SignIn(700, "libreLinkUp", "ana@example.com", "right"))
+                Thread.sleep(500)
+                assertNull(p.ask { CancelSignIn(it, "libreLinkUp") })
+                val answer = p.got.map { it.m }.single { it is Failed && it.q == 700 }
+                assertEquals(Failed(700, "cancelled"), answer)
+                Thread.sleep(6_000)
+
+                fun account() = p.got.mapNotNull { it.m as? Sources }.last().list.first { it.kind == "libreLinkUp" }
+                assertNull("a late success signed in", account().account)
+                assertTrue(p.got.none { (it.m as? Glucose)?.reading != null })
+                // it had just succeeded
+                server.slow = 0
+                assertNull(p.ask { SignIn(it, "libreLinkUp", "ana@example.com", "right") })
+                assertNull(p.ask { CancelSignIn(it, "libreLinkUp") })
+                Thread.sleep(1_500)
+                assertNull(account().account)
+                // the one before is back
+                assertNull(p.ask { SignIn(it, "libreLinkUp", "ana@example.com", "right") })
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT) })
+                server.slow = 1_000
+                p.send(SignIn(701, "libreLinkUp", "bea@example.com", "right"))
+                Thread.sleep(300)
+                assertNull(p.ask { CancelSignIn(it, "libreLinkUp") })
+                Thread.sleep(3_000)
+                assertEquals("ana@example.com", account().account)
+                assertEquals(FakeLibreLinkUp.PATIENT, account().reads)
+                assertNull(p.ask { CancelSignIn(it, "libreLinkUp") }) // nothing to call off
+            }
+        }
+
     @Test fun anotherVersion() =
         LogicProcess(dir, version = VERSION + 1).use { p ->
             assertTrue(p.await("hello", 10) { true }.m is Hello)

@@ -12,6 +12,8 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluConnectResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.TimeZone
@@ -21,7 +23,33 @@ class Answers(
     private val logic: Logic,
     private val send: (ToWindow) -> Unit,
 ) {
+    /** The sign-in of each source that is on its way or was the last thing done to its account, and what puts the account back. */
+    private class SigningIn(
+        val job: Job,
+        val before: suspend () -> Unit,
+    )
+
+    private val signingIn = HashMap<String, SigningIn>()
+
     suspend fun answer(m: Question) {
+        if (m is SignIn && m.kind == SourceKind.LibreLinkUp.id) {
+            // a second try takes the place of the first, whose account before is still the one to go back to
+            val was = signingIn.remove(m.kind)?.takeIf { it.job.isActive }
+            was?.job?.cancelAndJoin()
+            val before = was?.before ?: logic.libreLinkUpAsIs()
+            was?.before?.invoke()
+            signingIn[m.kind] = SigningIn(logic.scope.launch { answered(m) }, before)
+            return
+        }
+        if (m is CancelSignIn) {
+            signingIn.remove(m.kind)?.let {
+                it.job.cancelAndJoin()
+                it.before()
+            }
+            return send(Ok(m.q))
+        }
+        // what the person does with the account next stands on the sign-in: there is no way back behind it
+        if (m is Choose || m is Patient || m is SignOut || m is Retry) signingIn.values.removeAll { !it.job.isActive }
         if (m is SignIn || m is Retry || m is Patient || m is Awake) logic.scope.launch { answered(m) } else answered(m)
     }
 
@@ -30,6 +58,7 @@ class Answers(
             try {
                 act(m)
             } catch (e: CancellationException) {
+                send(Failed(m.q, "cancelled"))
                 throw e
             } catch (e: Exception) {
                 logic.log("window", "${m.javaClass.simpleName} failed: ${e.javaClass.simpleName}")

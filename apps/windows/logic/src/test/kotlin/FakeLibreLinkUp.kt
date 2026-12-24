@@ -14,12 +14,16 @@ import java.util.Locale
 class FakeLibreLinkUp : AutoCloseable {
     @Volatile var mgdl = 120
 
+    /** How long it takes to answer (ms). */
+    @Volatile var slow = 0L
+
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val url get() = "http://127.0.0.1:${server.address.port}"
 
     init {
         server.createContext("/") { x ->
             x.requestBody.readBytes()
+            Thread.sleep(slow)
             val path = x.requestURI.path
             val data =
                 when {
@@ -52,10 +56,10 @@ class FakeLibreLinkUp : AutoCloseable {
 
     override fun close() = server.stop(0)
 
-    private companion object {
-        const val ACCOUNT = "11111111-1111-4111-8111-111111111111"
+    companion object {
+        private const val ACCOUNT = "11111111-1111-4111-8111-111111111111"
         const val PATIENT = "22222222-2222-4222-8222-222222222222"
-        val TICKET = """{"token":"synthetic.token","expires":${System.currentTimeMillis() / 1000 + 15_552_000},"duration":15552000000}"""
-        val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("M/d/yyyy h:mm:ss a", Locale.US)
+        private val TICKET = """{"token":"synthetic.token","expires":${System.currentTimeMillis() / 1000 + 15_552_000},"duration":15552000000}"""
+        private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("M/d/yyyy h:mm:ss a", Locale.US)
     }
 }

@@ -9,7 +9,10 @@ import app.mauri.sukrara.core.model.TrendUse
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.monitor.hub.GlucoseHistory
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.json.JsonArray
@@ -67,7 +70,9 @@ class ReadingsOut(
         while (at < to) {
             step()
             val end = minOf(to, at + Duration.ofDays(1))
-            out(of.range(at, end))
+            val day = of.range(at, end)
+            currentCoroutineContext().ensureActive()
+            out(day)
             at = end
         }
     }
@@ -84,9 +89,24 @@ class ReadingsOut(
 
     /**
      * [recent]: the hub's last day, with every reading that comes; [trends]: how their trend is worked out; [back]: rows of a damaged
-     * database came back, which may all be older than a day.
+     * database came back, which may all be older than a day. [histories]: whose readings these are, null while the person before's are
+     * being deleted: what is on its way of theirs, the older days too, ends there, before a line of the new history.
      */
     suspend fun follow(
+        recent: Flow<List<Reading>>,
+        trends: Flow<TrendUse>,
+        back: Flow<Unit>,
+        histories: Flow<Int?>,
+    ) {
+        var sentOf: Int? = 0
+        histories.collectLatest { whose ->
+            if (whose != sentOf && whose != null) first()
+            sentOf = whose
+            if (whose != null) goOn(recent, trends, back)
+        }
+    }
+
+    private suspend fun goOn(
         recent: Flow<List<Reading>>,
         trends: Flow<TrendUse>,
         back: Flow<Unit>,

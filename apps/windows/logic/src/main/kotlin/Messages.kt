@@ -27,8 +27,8 @@ val Wire =
 
 /** [message] as its line: what an `ok` brings ([Ok.result]) are fields of its own. */
 fun lineOf(message: ToWindow): String {
-    if ((message as? Ok)?.result == null) return Wire.encodeToString(ToWindow.serializer(), message)
-    return JsonObject(mapOf("m" to JsonPrimitive("ok"), "q" to JsonPrimitive(message.q)) + message.result).toString()
+    val brings = (message as? Ok)?.result ?: return Wire.encodeToString(ToWindow.serializer(), message)
+    return JsonObject(mapOf("m" to JsonPrimitive("ok"), "q" to JsonPrimitive(message.q)) + brings).toString()
 }
 
 /** The other way round. */
@@ -111,6 +111,10 @@ class SignIn(
     val region: String? = null,
     val redirectedTo: String? = null,
 ) : Question
+
+/** Ends the `signIn` of [kind] that is on its way: nothing of it stays, the account is as before, also when it had just succeeded. */
+@Serializable @SerialName("cancelSignIn")
+data class CancelSignIn(override val q: Int, val kind: String) : Question
 
 /** The page a source signs in on: [PageToSignIn]. */
 @Serializable @SerialName("signInPage")

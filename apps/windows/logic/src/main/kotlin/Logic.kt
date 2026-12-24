@@ -71,6 +71,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -196,11 +197,12 @@ class Logic(
 
             override suspend fun set(settings: LluSourceSettings) = source.update { it.copy(libreLinkUpPatient = settings.patient) }
         }
+    private val lluState by lazy { data.typedStore("librelinkup-source", LluSourceState.serializer(), LluSourceState(), LluSourceState()) }
     val libreLinkUp: LibreLinkUpSource by lazy {
         LibreLinkUpSource(
             lluConfig,
             LluAccount(data.secureStore, start.lluServer?.let { (s, h) -> LibreLinkUp(data.http, s, h) { h } } ?: LibreLinkUp(data.http), clock),
-            data.typedStore("librelinkup-source", LluSourceState.serializer(), LluSourceState(), LluSourceState()),
+            lluState,
             network,
             clock,
             dispatchers.io,
@@ -261,6 +263,10 @@ class Logic(
         flow { emitAll(data.treatments.since(clock.now() - Duration.ofDays(2))) }.keptReading("treatments") { emptyList() }
 
     val pumpArrowsNow: StateFlow<Boolean> by lazy { pumpArrows.stateIn(scope, SharingStarted.Eagerly, false) }
+
+    /** Whose readings are here, by a number; null while those of the person before are being deleted. */
+    val histories = MutableStateFlow<Int?>(0)
+    private var history = 0
 
     /** The loop that runs the rules by the time. */
     val loop = RulesLoop(clock, { alerts }, send) { log("alerts", it) }
@@ -400,6 +406,7 @@ class Logic(
     suspend fun startTest() {
         data.ready()
         data.unlock()
+        follower.engine.load()
     }
 
     private suspend fun attach(s: ReadingSource) =
@@ -431,11 +438,31 @@ class Logic(
     }
 
     private suspend fun anotherPerson() {
-        data.readings.deleteAll()
-        data.treatments.deleteAll()
-        data.pumpStore.deleteAll()
-        alerts.reset()
-        hub.resetMonitoring()
+        histories.value = null
+        try {
+            data.readings.deleteAll()
+            data.treatments.deleteAll()
+            data.pumpStore.deleteAll()
+            alerts.reset()
+            hub.resetMonitoring()
+        } finally {
+            histories.value = ++history
+        }
+    }
+
+    /** LibreLinkUp's account as it is now: what it gives puts it back, whatever a sign-in did meanwhile. */
+    suspend fun libreLinkUpAsIs(): suspend () -> Unit {
+        val secret = data.secureStore.read(LluAccount.NAME)
+        val patient = source.data.first().libreLinkUpPatient
+        val state = lluState.data.first()
+        return {
+            if (secret == null) data.secureStore.delete(LluAccount.NAME) else data.secureStore.write(LluAccount.NAME, secret)
+            libreLinkUp.account.load()
+            libreLinkUp.keepPerson()
+            lluState.update { state }
+            source.update { it.copy(libreLinkUpPatient = patient) }
+            libreLinkUp.kick()
+        }
     }
 
     companion object {
