@@ -162,6 +162,13 @@ class AlertsModule(
             .keptReading("alert unit") { GlucoseUnit.MGDL }
             .stateIn(scope, SharingStarted.Eagerly, GlucoseUnit.MGDL)
 
+    /** *Glucose on the lock screen* (#94); null until the store answered: no value there meanwhile. */
+    private val lockScreenNow =
+        alertSettings
+            .flow(SurfaceSettings.LockScreen)
+            .keptReading("alerts on the lock screen") { false }
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
     val notifier =
         AlertNotifier(
             ctx,
@@ -189,6 +196,7 @@ class AlertsModule(
                     ?.toPoint()
                     ?.staleS
             },
+            onLockScreen = { lockScreenNow.value == true },
         )
 
     /** Settings' sound preview and *Send a test alert*. */

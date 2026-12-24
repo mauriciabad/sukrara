@@ -98,6 +98,39 @@ class AlarmPageIntentTest {
         )
     }
 
+    /** #370: the value was there for whoever looks at the locked phone, for as long as the alarm rang. */
+    @Test fun `with glucose kept off the lock screen a locked phone reads the alert's name only`() {
+        for (hides in listOf<() -> Boolean>({ false }, { error("not read yet") })) {
+            val off = AlertNotifier(ctx, onLockScreen = hides)
+            val shows =
+                listOf<(AlertNotifier) -> Unit>(
+                    { it.show(low(), settings, silent = false, who = "Ana", relaxedMin = 0) },
+                    { it.showPlain(low(), settings, silent = false, who = "Ana") },
+                )
+            for (show in shows) {
+                show(notifier)
+                val open = posted(AlertNotifier.idOf(AlertKind.LOW.group))
+                assertEquals("on: as it was", Notification.VISIBILITY_PUBLIC, open.visibility)
+                show(off)
+                val n = posted(AlertNotifier.idOf(AlertKind.LOW.group))
+                assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
+                val locked = n.publicVersion.extras
+                assertEquals("Low", locked.getCharSequence(Notification.EXTRA_TITLE).toString())
+                assertEquals(
+                    "no value, no name",
+                    listOf(null, null, null),
+                    listOf(Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT, Notification.EXTRA_SUB_TEXT).map(locked::getCharSequence),
+                )
+                assertTrue("the value once unlocked", "62" in n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+                assertEquals(
+                    "it rings and opens the page the same",
+                    listOf(open.channelId, open.category, open.groupAlertBehavior, open.flags, open.fullScreenIntent),
+                    listOf(n.channelId, n.category, n.groupAlertBehavior, n.flags, n.fullScreenIntent),
+                )
+            }
+        }
+    }
+
     @Test fun `the page says what the notification says, and offers a treatment where one can be logged`() {
         val log = AlertNotifier(ctx, canLog = { true })
         val up = AlertsUp.Alert(low(), settings, who = "Ana", relaxedMin = 0)

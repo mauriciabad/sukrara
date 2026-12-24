@@ -88,6 +88,8 @@ class AlertNotifier(
     private val followLink: () -> LinkState? = { null },
     /** The age (s) the newest reading turns old at ([GlucosePoint.staleS]): the value's look is the card's. */
     private val staleS: () -> Long? = { null },
+    /** *Glucose on the lock screen* (`statusbar.lockScreen`, #94): off, a locked phone gets the alert's name without a value. */
+    private val onLockScreen: () -> Boolean = { true },
 ) : AlertPresenter {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
 
@@ -120,6 +122,7 @@ class AlertNotifier(
                 .setWhen((reading?.t ?: firing.at) * 1000)
                 .setShowWhen(true)
                 .setAutoCancel(true)
+                .lockScreen(part.channel, part.title)
         part.sub?.let(b::setSubText)
         part.buttons.forEach { b.addAction(actions.action(kind, it, words, promoted = false)) }
         if (part.alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(kind.wire, part.title), true)
@@ -299,18 +302,18 @@ class AlertNotifier(
         val alarm = settings.rule(kind).alarm || firing.escalated
         val channel = AlertChannels.id(ctx, kind, alarm)
         val open = openApp()
+        val title = ctx.getString(headlineRes(kind))
         val b =
             base(kind, alarm, silent, firing.id)
-                .setContentTitle(ctx.getString(headlineRes(kind)))
+                .setContentTitle(title)
                 .setWhen(firing.at * 1000)
                 .setShowWhen(true)
                 .setAutoCancel(true)
                 .addAction(Notification.Action.Builder(null, ctx.getString(R.string.monitor_action_open_app), open).build())
+                .lockScreen(channel, title)
         plainValue(firing, unit())?.let(b::setContentText)
         who?.let(b::setSubText)
-        if (alarm && !silent && nm.canUseFullScreenIntent()) {
-            b.setFullScreenIntent(openAlarm(kind.wire, ctx.getString(headlineRes(kind))), true)
-        }
+        if (alarm && !silent && nm.canUseFullScreenIntent()) b.setFullScreenIntent(openAlarm(kind.wire, title), true)
         post(kind.group, b.build(), channel)
         if (!silent) {
             runCatching {
@@ -456,7 +459,7 @@ class AlertNotifier(
                 .Builder(ctx, channel)
                 .setSmallIcon(ctx.applicationInfo.icon)
                 .setCategory(if (alarm == null) Notification.CATEGORY_REMINDER else AlertCategory.of(loud, AlertCategory.Dnd.of(nm)))
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .lockScreen(channel, title)
                 .setContentIntent(openApp())
                 .setDeleteIntent(sensorEndedSeenIntent())
                 .setContentTitle(title)
@@ -538,6 +541,25 @@ class AlertNotifier(
             // silent = what NotificationCompat.setSilent does: a child that defers alerting to the summary, which never
             // alerts (GROUP_ALERT_CHILDREN); a ringing alert keeps GROUP_ALERT_ALL and rings as a child
             .apply { if (silent) setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
+
+    /**
+     * What a locked phone shows of it, as the glucose notification ([app.mauri.sukrara.monitor.LiveNotification]) and an
+     * alarm's page do: all of it, or with *Glucose on the lock screen* off only [title], neither the value nor whose it is
+     * (#370). Not known (the settings aren't read yet) counts as off. What rings is the same: [channel] is the alert's.
+     */
+    private fun Notification.Builder.lockScreen(
+        channel: String,
+        title: String,
+    ): Notification.Builder {
+        if (runCatching(onLockScreen).getOrDefault(false)) return setVisibility(Notification.VISIBILITY_PUBLIC)
+        return setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(
+            Notification
+                .Builder(ctx, channel)
+                .setSmallIcon(ctx.applicationInfo.icon)
+                .setContentTitle(title)
+                .build(),
+        )
+    }
 
     private fun clockTime(epochS: Long): String = ClockText.time(epochS)
 

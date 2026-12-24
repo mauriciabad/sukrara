@@ -4625,7 +4625,9 @@ Android (`:monitor`, `LiveNotification` = registered surface `notification-text`
   - **Notification**: *Glucose notification* (opens Android's page of its channel; always on with the chip and the icon),
     *Coloured background* (not with the chip: Android draws it), *On the lock screen* (#94, default on: the night glance
     and the hurry before a meal are when unlocking gets in the way. Off, for a phone lying on a desk at work: private, and
-    the lock screen says only that Sukrara is monitoring. Android's *Don't show any notifications* still hides it; QA checks
+    the lock screen says only that Sukrara is monitoring, or the name of an alert that is up without its value or whose it
+    is, also while it rings as a notification of its own (#370, `AlarmPageIntentTest`). Android hides it only where its own
+    setting hides sensitive notifications on the lock screen; an alarm's page hides it always. Android's *Don't show any notifications* still hides it; QA checks
     a real phone) and **Alerts in the notification** (the second place of Alerts › *Separate alert notifications*, the
     other way round). `GlucoseNotificationPageTest`, `NotificationStyleSettingsTest`, goldens `status-bar-*`.
 - **The words stand tight together and nothing beside them moves with a reading** (#315, the owner: "some gaps"):
