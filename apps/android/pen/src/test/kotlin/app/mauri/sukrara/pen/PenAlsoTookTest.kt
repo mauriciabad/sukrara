@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performImeAction
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.KindFacts
 import app.mauri.sukrara.core.model.SourceSpec
@@ -23,6 +25,7 @@ import app.mauri.sukrara.feature.treatments.TreatmentsHost
 import app.mauri.sukrara.feature.treatments.TreatmentsModule
 import app.mauri.sukrara.pen.opennov.PenDose
 import app.mauri.sukrara.pen.opennov.PenRead
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,6 +51,12 @@ class PenKeepsApp :
     TreatmentsHost {
     val stored = InMemoryTreatmentsRepository()
 
+    /** false: this phone can't log now, so an *Undo* is refused. */
+    var writes = true
+
+    /** What is written waits for this. */
+    var slow: CompletableDeferred<Unit>? = null
+
     override val log =
         object : PenLog {
             private var kept: String? = null
@@ -56,12 +65,13 @@ class PenKeepsApp :
 
             override suspend fun all() = stored.changedSince(Instant.EPOCH).filter { it.treatment.kind != TreatmentKind.Carbs }
 
-            override fun canWrite() = true
+            override fun canWrite() = writes
 
             override suspend fun commit(
                 ledger: String,
                 records: List<TreatmentRecord>,
             ) {
+                slow?.await()
                 kept = ledger
                 records.forEach { stored.upsertIfNewer(it) }
             }
@@ -183,6 +193,49 @@ class PenAlsoTookTest {
         a.leave(animated = false)
         draw()
         assertEquals(emptyList<Double>(), logged(TreatmentKind.Carbs))
+    }
+
+    /** The undo is written in the background, after the pens' lock and a look at the log: a hand can be faster. */
+    @Test fun `left right after the tap on Undo, nothing typed is saved`() {
+        val a = typed().get()
+        val written = CompletableDeferred<Unit>().also { app.slow = it }
+        a.act(PenAction.Undo, app.pens.pens.read.value!!)
+        assertEquals(
+            "not written yet",
+            false,
+            app.pens.pens.read.value!!
+                .undone,
+        )
+        a.leave(animated = false)
+        written.complete(Unit)
+        draw()
+        assertEquals("the dose is taken back all the same", emptyList<Double>(), logged(TreatmentKind.RapidInsulin))
+        assertEquals(emptyList<Double>(), logged(TreatmentKind.Carbs))
+    }
+
+    @Test fun `the keyboard's Done right after the tap on Undo saves nothing, and Save does`() {
+        val a = typed().get()
+        val written = CompletableDeferred<Unit>().also { app.slow = it }
+        a.act(PenAction.Undo, app.pens.pens.read.value!!)
+        compose.onNodeWithTag("pen-also-carbs").performImeAction()
+        draw()
+        assertEquals("the moment stays", false, a.leaving)
+        a.leave(animated = false, bySave = true)
+        written.complete(Unit)
+        draw()
+        assertEquals(listOf(45.0), logged(TreatmentKind.Carbs))
+    }
+
+    @Test fun `an Undo that was refused takes nothing along`() {
+        val a = typed().get()
+        app.writes = false
+        a.act(PenAction.Undo, app.pens.pens.read.value!!)
+        draw()
+        app.writes = true
+        a.leave(animated = false)
+        draw()
+        assertEquals(listOf(6.0), logged(TreatmentKind.RapidInsulin))
+        assertEquals(listOf(45.0), logged(TreatmentKind.Carbs))
     }
 
     @Test fun `home after Undo saves nothing either, and the next pen has nothing of it`() {

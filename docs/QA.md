@@ -1150,7 +1150,7 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       read, then `-5:1`) → *9.5u* with *2 doses · one injection (7 min apart)*, the 1u marked *since the last read*.
 - [ ] *Also took*: tap Carbs → number pad, the countdown stops (also with nothing typed yet), the number shrinks; type
       45 → *Save 45g carbs*; *Save* (or the keyboard's Done) → it closes, home's list has 45g carbs at the injection's
-      time. Again with Back after typing → saved too. Type 45, *Undo*, then Back or Home → nothing saved, and lows aren't quiet; the keyboard's
+      time. Again with Back after typing → saved too. Type 45, *Undo*, then Back or Home, also as fast as a hand can → nothing saved, and lows aren't quiet; the keyboard's
       Done only closes the keyboard; *Save 45g carbs* saves it. 600 g → red field and the limits line, *Save* disabled. After a
       long pen the fields are Rapid + Carbs; while low, Carbs comes first.
 - [ ] *Undo* on the moment → *Undone · Nothing from this read is logged.*, then it closes; a merged typed treatment is

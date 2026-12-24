@@ -34,6 +34,7 @@ import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.theme.SukraraTheme
 import app.mauri.sukrara.feature.treatments.TreatmentsHost
 import app.mauri.sukrara.feature.treatments.TreatmentsModule
+import app.mauri.sukrara.pen.engine.UndoRecord
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -112,6 +113,13 @@ class PenReadActivity : ComponentActivity() {
 
     /** The countdown ended while a pen was being read without a word: what comes of it decides ([came]). */
     private var timeUp = false
+
+    /**
+     * The read whose *Undo* was tapped: it counts as undone from the touch on, though writing that takes a moment ([undone]). null
+     * again once it was refused.
+     */
+    @Volatile
+    private var undoing: UndoRecord? = null
 
     /** Waiting for a pen that was lost ([waitForPen]); null = not. */
     private var waiting: Job? = null
@@ -205,6 +213,7 @@ class PenReadActivity : ComponentActivity() {
                         nowS = nowS,
                         onAction = { act(it, s) },
                         onDone = { leave(animated = true, bySave = true) },
+                        onKeyboardAction = { if (!undone(s)) leave(animated = true) },
                         onTimeUp = ::timeUp,
                         modifier = with(close) { Modifier.screen() },
                         penName = s.serial?.let { Pens.displayName(it, s.ledger.pens) },
@@ -316,7 +325,7 @@ class PenReadActivity : ComponentActivity() {
         bySave: Boolean = false,
     ) {
         val t = treatments ?: return
-        val saves = PenMoment.leave(also.typed(kinds), undone = st?.undone == true, bySave = bySave) == PenMoment.Leave.Save
+        val saves = PenMoment.leave(also.typed(kinds), undone = undone(st), bySave = bySave) == PenMoment.Leave.Save
         val entries = if (saves) also.valid(kinds) else emptyList()
         also.clear()
         if (entries.isEmpty()) return
@@ -329,6 +338,9 @@ class PenReadActivity : ComponentActivity() {
                 ?.let(Instant::ofEpochSecond),
         )
     }
+
+    /** The person has taken [st]'s doses back, or is just doing so. */
+    private fun undone(st: PenReadState?) = st != null && (st.undone || (st.undo != null && st.undo == undoing))
 
     /** What [i] brings: a tag Android found, or the read Sukrara has just made itself ([LAST]). */
     private fun start(i: Intent) {
@@ -484,7 +496,7 @@ class PenReadActivity : ComponentActivity() {
     }
 
     /** The moment's buttons, in the module's scope (closing it never cancels an answer half way). */
-    private fun act(
+    internal fun act(
         a: PenAction,
         st: PenReadState,
     ) {
@@ -514,6 +526,7 @@ class PenReadActivity : ComponentActivity() {
             }
         }
         val module = module
+        if (a == PenAction.Undo) undoing = st.undo
         module.scope.launch {
             val done =
                 runCatching {
@@ -535,6 +548,8 @@ class PenReadActivity : ComponentActivity() {
                     }
                 }.onFailure { Log.e(TAG, "pen action failed", it) }
                     .getOrDefault(false)
+            // the dose stays, and so does what was typed beside it
+            if (a == PenAction.Undo && !done && undoing == st.undo) undoing = null
             // a refused button (too late, the question changed) is felt, never silent
             view.post { PenHaptics.play(view, if (done) PenHaptics.Moment.Undo else PenHaptics.Moment.Failure) }
             runCatching { module.syncNotices() }
