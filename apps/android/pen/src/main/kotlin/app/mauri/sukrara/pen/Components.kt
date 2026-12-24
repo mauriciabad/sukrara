@@ -73,7 +73,7 @@ class PenTapActivity : Activity() {
  * *Decide later*. With *Notification after each read* on (off by default) the result also goes to *Pen reads*, as
  * before the moment ([PenNotices.read]). Every exit (*Done* /
  * *Save*, the countdown, Back, Home, the screen going off) runs [leave] once: what was typed in *Also took* is saved at
- * the injection's time. A tag that never answers the pen's selection (a bank card) shows nothing at all.
+ * the injection's time, after *Undo* only by *Save*. A tag that never answers the pen's selection (a bank card) shows nothing at all.
  *
  * With one of Sukrara's own pages open the page reads the pen itself, and this window only shows the result ([LAST]):
  * opening it for the reading would end the page's reader mode, and with it the pen's connection (#234).
@@ -94,10 +94,12 @@ class PenReadActivity : ComponentActivity() {
     /** THE kinds' order now (*Also took*'s fields follow it), read once the window opens. */
     private val order = MutableStateFlow(KindOrder.USUAL)
 
-    private lateinit var also: PenAlsoTook
+    internal lateinit var also: PenAlsoTook
+        private set
 
     /** The fields the moment offers now: every exit saves what they hold. */
-    private var fields: List<TreatmentKind> = emptyList()
+    internal var fields: List<TreatmentKind> = emptyList()
+        private set
 
     /** An exit ran: later exits do nothing (a read still running goes on in the module's scope). */
     private var left = false
@@ -162,7 +164,7 @@ class PenReadActivity : ComponentActivity() {
                     val m = remember(s, canUndo) { PenMoment.of(s, text.card(s), text, canUndo) }
                     val t = treatments
                     val offered = if (t != null && t.canAdd()) PenMoment.fields(m.penKind, kinds) else emptyList()
-                    // after *Undo* the fields stay only for what was already typed (never lost)
+                    // after *Undo* the fields stay only for what was already typed, to *Save* it or let it go
                     val f = if (m.stage == PenMoment.Stage.Dose || (s.undone && also.typed(offered))) offered else emptyList()
                     SideEffect { fields = f }
                     val glucose = t?.glucose?.collectAsState()
@@ -202,7 +204,7 @@ class PenReadActivity : ComponentActivity() {
                         text = text,
                         nowS = nowS,
                         onAction = { act(it, s) },
-                        onDone = { leave(animated = true) },
+                        onDone = { leave(animated = true, bySave = true) },
                         onTimeUp = ::timeUp,
                         modifier = with(close) { Modifier.screen() },
                         penName = s.serial?.let { Pens.displayName(it, s.ledger.pens) },
@@ -261,13 +263,16 @@ class PenReadActivity : ComponentActivity() {
     }
 
     /**
-     * The moment leaves (once): what was typed is saved ([PenMoment.leave]), then the close plays ([animated]: *Done*,
-     * the countdown) or the window just goes.
+     * The moment leaves (once): what was typed is saved ([PenMoment.leave]; [bySave]: by the button that says so), then the close
+     * plays ([animated]: *Done*, the countdown) or the window just goes.
      */
-    internal fun leave(animated: Boolean) {
+    internal fun leave(
+        animated: Boolean,
+        bySave: Boolean = false,
+    ) {
         if (left) return
         left = true
-        saveTyped(module.pens.read.value)
+        saveTyped(module.pens.read.value, bySave = bySave)
         if (animated && !isFinishing) closing.value = true else gone()
     }
 
@@ -301,16 +306,18 @@ class PenReadActivity : ComponentActivity() {
     }
 
     /**
-     * *Also took* saved (any exit with something typed: never lost), at the read's newest injection's time, through
-     * Add treatment's own save (afterwards it is in the treatment list, where a swipe or its sheet deletes it).
+     * *Also took* saved (any exit with something typed: never lost, but for a read that was undone: [PenMoment.leave]), at the read's newest
+     * injection's time, through Add treatment's own save (afterwards it is in the treatment list, where a swipe or its sheet deletes it).
+     * Saved or not, it goes with its read: a pen that comes now has nothing of it.
      */
     private fun saveTyped(
         st: PenReadState?,
         kinds: List<TreatmentKind> = fields,
+        bySave: Boolean = false,
     ) {
         val t = treatments ?: return
-        if (PenMoment.leave(also.typed(kinds)) != PenMoment.Leave.Save) return
-        val entries = also.valid(kinds)
+        val saves = PenMoment.leave(also.typed(kinds), undone = st?.undone == true, bySave = bySave) == PenMoment.Leave.Save
+        val entries = if (saves) also.valid(kinds) else emptyList()
         also.clear()
         if (entries.isEmpty()) return
         t.save(
