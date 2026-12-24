@@ -123,9 +123,42 @@ class CarDecisionsTest {
 
     /** Until the bench has shown that card and car take different pictures, no number stands in a car that wasn't checked. */
     @Test fun `what a release knows of Android Auto and the car is the strictest`() {
-        assertEquals(CarFacts(PictureWay.Together, WheelCheck.Unchecked, null, unopenedCloses = false), CarFacts())
+        assertEquals(CarFacts(PictureWay.Together, WheelCheck.Unchecked, null, AwayCard.Waits), CarFacts())
         assertEquals(nowhere, CarFacts().faces)
         assertFalse(CarFacts().shows)
+    }
+
+    @Test fun `a glucose that the car holds while it opens no newer one is old from the first of them on`() {
+        val shows = HeldCover().posted("124", 0).opened("124", 100)
+        assertNull("the newest is up", shows.behindMs)
+        val next = shows.posted("120", 60_000)
+        assertEquals(60_000L, next.behindMs)
+        assertEquals("more news doesn't put it off", 60_000L, next.posted("115", 69_000).behindMs)
+        assertNull("opened late: it is in front", next.opened("120", 69_000).behindMs)
+        assertEquals("it opens, one behind", 62_000L, next.posted("115", 61_000).opened("120", 62_000).behindMs)
+    }
+
+    @Test fun `no number is old while nothing newer says so`() {
+        assertNull("a car that opens no cover holds none", HeldCover().posted("124", 0).posted("120", 1).behindMs)
+        val shows = HeldCover().posted("124", 0).opened("124", 100)
+        assertNull("only the song changed", shows.posted("124", 5_000).behindMs)
+        val plain = shows.posted(null, 5_000)
+        assertEquals("another person's, which had to go", 5_000L, plain.behindMs)
+        assertNull("a new song's own cover, then the same glucose again", plain.posted("124", 5_500).behindMs)
+        assertNull("the song's own cover is up", plain.opened(null, 5_100).posted("120", 5_500).behindMs)
+    }
+
+    @Test fun `music that starts doesn't wait, and a call is no choice of the driver's`() {
+        val shows = HeldCover().posted("124", 0).opened("124", 100)
+        assertFalse(shows.oldAtStart(999_999))
+        val next = shows.posted("62", 60_000)
+        assertFalse(next.oldAtStart(64_999))
+        assertTrue(next.oldAtStart(65_000))
+        assertFalse(next.inCall)
+        val call = shows.posted("120", 60_000, inCall = true)
+        assertTrue(call.inCall)
+        assertTrue("as it was at the first", call.posted("119", 65_000, inCall = false).inCall)
+        assertFalse(next.posted("61", 65_000, inCall = true).inCall)
     }
 
     @Test fun `a picture is too old half a minute after its own next step`() {

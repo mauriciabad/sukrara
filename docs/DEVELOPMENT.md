@@ -448,7 +448,7 @@ loaded by name like Omnipod 5's: `--es post status|alarm`, `--es mode auto|limit
 release build takes as unknown about Android Auto and the car, kept over a restart of the app: `--ez on true|false` the
 *Glucose in the car* switch, `--es way apart|together` whether the card's picture and the car's own screens' go apart,
 `--es wheel unchecked|works|stays|nocover` the parked check's answer, `--es shape any|cropped|tall|whole` the form of the card's
-picture, `--ez unopened true|false` whether a picture the car doesn't open in time closes the card, `--es letter A|off` the parked check's letter; it logs `CAR: …`, what counts and what the car shows). The Mac's:
+picture, `--es away stays|gone|waits` what happens to a card that was swiped away and holds an old number, `--es letter A|off` the parked check's letter; it logs `CAR: …`, what counts and what the car shows). The Mac's:
 `sukrara-snap card|windows|shell|pump|flow|showcase|showcase-low <dir>` (`-es` for Spanish; `showcase` = the website's and stores' example day) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` (a debug dev run's
 QR scanner reads the made-up `SyntheticCamera` feed, never the Mac's camera; its *Stop Following* with *Keep it* writes
 the made-up week as a kept history). A debug dev run walks the online sources against servers on this Mac (docs/44

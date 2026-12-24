@@ -29,8 +29,11 @@ internal class AndroidCardSession(
     private var song: Song? = null
     private var play: Play? = null
 
-    /** The buttons' way now: a session that is opened again during its goodbye gets the new drive's. */
+    /** The buttons' way now. */
     private var remote: MusicRemote? = null
+
+    /** It says goodbye: the next [open] makes another. */
+    private var closing = false
     private val end = Runnable { release() }
 
     @Suppress("DEPRECATION") // the one that replaced it names only Sukrara's own receivers
@@ -39,7 +42,7 @@ internal class AndroidCardSession(
         keys: PendingIntent?,
         remote: MusicRemote,
     ) {
-        handler.removeCallbacks(end)
+        if (closing) release()
         this.remote = remote
         val s = session ?: MediaSession(context, TAG).also { it.setCallback(Buttons(), handler) }
         session = s
@@ -72,6 +75,7 @@ internal class AndroidCardSession(
 
     override fun close() {
         if (session == null) return
+        closing = true
         // first: it ends whatever fails below
         handler.removeCallbacks(end)
         handler.postDelayed(end, CardSession.GOODBYE_MS)
@@ -79,8 +83,14 @@ internal class AndroidCardSession(
         song?.let { post(it, plainPictures(it, shelf)) }
     }
 
+    override fun drop() {
+        if (session != null) release()
+    }
+
     @Suppress("TooGenericExceptionCaught")
     private fun release() {
+        handler.removeCallbacks(end)
+        closing = false
         try {
             session?.isActive = false
             session?.release()

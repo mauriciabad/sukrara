@@ -26,6 +26,8 @@ Nothing to do at each start.
    F-Droid](#google-play-and-f-droid)).
 4. No pop-up over the map for now ([A low while driving](#a-low-while-driving)).
 5. No key, button or tap in the car answers an alert.
+6. A card that the driver swiped away never keeps an old glucose: a new one takes its place, behind the card they chose ([A card
+   that was swiped away](#a-card-that-was-swiped-away)).
 
 **What would make it worse than nothing:** an old value that looks current; a play button that does nothing; an update
 refused by Google Play, which also holds back fixes to the alerts; a driver who trusts the card and turns the alerts down.
@@ -40,6 +42,19 @@ Each has a rule here and a check in [Before it ships](#before-it-ships).
 | What does the card do to the cover? | The current design cuts a square to its middle 59 %, greys it to about 27 % of its strength and writes over its lower part [B]. The redesign, in beta since December, shows it whole and bright ([pictures](https://www.androidauthority.com/android-auto-redesign-ui-first-look-apk-teardown-3743306/)) [R] |
 | Can Sukrara tell which one a car has? | No. What Android Auto tells a media app says nothing about the screen [R] |
 | Does the mirror work? | Yes: it takes the front, and next, pause and like reach the music [B] |
+
+**24 December, evening**, the built app on the same bench, readings a minute apart, the Mac very busy (all [B]):
+
+| Question | Answer |
+|---|---|
+| Does Android Auto open Sukrara's covers? | Yes, 0 to 2.5 s after each is posted, while our card is in front; also under Google Maps over the whole screen (4 of 4). Nobody else asks for one |
+| With another card swiped in front | **None is opened** until ours is swiped back; then the newest, within about a second |
+| What does our card show at that moment? | **The picture it held**: 167 of 6:55 PM in full colour at 6:57, for about 5 s, until 162 was there. The title was already the new song's |
+| Coming back from Maps | The song's own cover (the bitmap) first, then the current value. So the bitmap seems to stand in where Android Auto has no picture of a card (seen once) |
+| An ended session's card | **Android Auto keeps it for 3 s** (its log, 3 of 3: "Scheduling removal … in 3000ms"). In that time a new session of the same app may take the card over ("Replaced items", seen once with the test player) instead of getting its own ("Added new items") |
+| Our session, new and "playing" | In front within a second, its cover opened at once (twice) |
+| Closing the card when a cover isn't opened for 30 s (the rule tried first) | It was back 1 s later, "playing", **in front of the card the driver had chosen** (twice) |
+| The buttons | Play / pause, next and previous from the card and from the wheel: all 100 obeyed; so were a double press and presses after off and on within 0.4 to 1.7 s |
 
 ## The design
 
@@ -58,6 +73,7 @@ never more.**
 | Another music app starts | "paused", then "playing" with the new app's song | Ours [U] | Forwarded to the new one |
 | Call, navigation, assistant | Whatever the music says (it pauses, or goes on quieter) | The call's card, by Android Auto | The call has them |
 | The music app ends | "paused" at once if it played; three seconds later as without music | | |
+| Plays, and the driver has another card in front | "paused", from the moment our card holds an old glucose until they swipe back ([below](#a-card-that-was-swiped-away)) | The driver's card; ours one swipe away | To the music's own session [U] |
 | A message we can't pass on (search, browse, queue) | Not offered | | |
 
 - **Never "playing" alone.** With ours "playing" while the music was paused, the second press went to us and the music didn't
@@ -127,6 +143,74 @@ puts **A**, then **B**, then **C** on that cover, ten seconds each: letters, nev
 Anything else leaves it off and says why. Which car it is comes from the car's Bluetooth connection [U]; a car that can't be
 told apart is an unchecked one, so a rental never inherits the yes.
 
+### A card that was swiped away
+
+Android Auto opens the covers of the card in front only, and shows a card that comes back with the picture it held, until the newest is
+there [B]. After forty minutes away that would be a number forty minutes old, in full colour. Nobody can change a picture in the car
+from outside, so **the card goes, and the picture with it**:
+
+1. **Noticed.** The car holds a glucose of ours and hasn't opened the cover that replaces it for 10 s (a card in front takes 2.5 s at
+   most [B]). So another card is in front, or something else keeps Android Auto from opening covers (check 13).
+2. **Replaced.** Our session gets the song's own cover and goes on as it was for 2 s: a press in that moment still means what the card says,
+   and reaches the music. Should the car open that cover, the driver has just come back: the glucose follows, and nothing is replaced.
+   Else the session ends. Android Auto keeps its card for 3 s more [B], so the new session comes 4 s later: any sooner it might take over the
+   old card, with its picture. It is "paused" and has the song's own cover; 2 s later it gets the glucose. A new session is a new card, because Android Auto lists sessions, not apps
+   ([media3](https://github.com/androidx/media/blob/release/libraries/session/src/main/java/androidx/media3/session/MediaSession.java)
+   [P]), and one that is "paused" from its start stays behind [B, with the test app].
+3. **Swiped back.** The new card holds no number. The car opens the newest cover, and that is the sign. A second later Sukrara posts the
+   same cover once more. Opened at once: the driver is still there, and the session says again what the music says. Not opened: they only
+   passed by on the way to another card, and ours stays "paused".
+
+| The driver | What they see |
+|---|---|
+| Swipes away and back before anything new has come | The current value, at once |
+| Comes back within about 15 s of the first newer cover (10 to notice, 2 with the song's cover, 3 in which Android Auto keeps the old card) | For a moment the value before, with its time |
+| Comes back in the second or two after that | No card of ours yet, only the music's own |
+| Comes back later, after 2 minutes or 40 | The song's cover, then the current value; the button turns from *play* to *pause* a second or two later |
+| Stays away; the song changes, or the music pauses and goes on, by hand or for an alarm | Once ours waits, their own card, whatever happens. Before that, music that goes on after a pause still brings ours to the front |
+| Is in a call as a reading comes, and Android Auto shows the call | Ours comes back with the music, with the current value |
+| Starts another music app | Ours in front with it, as at each start |
+| Opens Maps over everything | No change: covers are opened there |
+| Turns the switch off, or leaves the car | Nothing of ours |
+
+- **Out of date** is the held picture as soon as a cover would be drawn otherwise in anything but the song: a newer reading, the next step
+  of its age (91 s, 5 min, 20 min), a metric. Another song alone replaces nothing. So a number that looks new there is less than two
+  minutes old, whatever the source's rhythm.
+- **How often:** once each time the driver leaves. The new card holds no glucose until they come back, so nothing gets old there. That is
+  what the song's own cover is for, first: should Android Auto load the first picture of a new card that nobody looks at [U], it has no
+  number.
+- **"Paused" while the music plays** is less than the truth, never more, so the law holds. The media keys stay with the music's own session,
+  in Android (ours makes no sound) and in Android Auto (the app that started last [B]). On our card *play* stands only until the second
+  look has answered. Pressed then, it goes to the music, which plays already, and the session says the truth at once: somebody believed it.
+  It isn't turned into *pause*: Android Auto may send *play* by itself, and that would stop the music.
+- **Music that goes on, or another app that starts, while it is being noticed** (an alarm pauses the music for some seconds) would bring ours
+  to the front, with the old number. Then 5 s without the cover being opened are enough, and ours doesn't start until it is replaced.
+- **For the 4 s without a session** there is no card of ours: nothing of ours can be swiped to, shown or pressed, and after a call or with
+  another music app the glucose comes that much later. The buttons of the driver's own card and the wheel's keys go straight to the music; ours isn't
+  between them.
+- **A car that takes 5 s or more for every cover** would be asked without end whether the driver is still there: its second late answer counts as
+  one.
+- **A call** is one that rings or that somebody is on, as the alerts ask it: some apps leave the phone in that mode without one.
+- **It waits by app, not by session:** some music apps begin a new session for each song.
+- **No session that said goodbye is used again** (the switch off and on within 2 s, a picture that came too late): the car may hold an old
+  picture of it.
+- **A car that opens no cover at all** holds no glucose either: nothing is ever replaced.
+- **What it costs:** music that goes on after a pause no longer brings the glucose back to a driver who swiped it away. They swipe, or
+  start another music app.
+
+**Compared, and left out:**
+
+| What | Why not |
+|---|---|
+| No card until the music starts or resumes | No old number either, but no way back: in a long podcast the glucose would be gone for an hour. The next best, if the new card doesn't stay behind (`CAR --es away gone`) |
+| Closing it after 30 s, open again with the next picture (`unopenedCloses`, removed) | It came back "playing", in front of the driver's card, at each reading [B] |
+| A picture that can't mislead when it is held | Nothing tells that the driver is about to swipe, so every picture would have to be harmless: no number at all. One that is animated and turns grey by itself: nothing says that Android Auto plays it, least of all on a card that isn't shown [U] |
+| Another title, another artist | Our card had the new song's title over the old picture [B] |
+| A media id, extras | No sign that Android Auto drops a picture for one: nothing in Media3's documentation or in other apps' reports. Not tried [U] |
+| Only the bitmap while away, no address | The card might come back with the song's own cover at once. But the opened address is the only sign that the driver is back: the glucose would stay away until the next reading |
+| The same session made inactive and active again | Android Auto may know it by its token, and its picture too [U] |
+| Another cover every few seconds, to notice it sooner | Drawing and loading all through the drive, for the ten seconds of one swipe |
+
 ### The journey
 
 | Moment | What happens | What the person does |
@@ -136,6 +220,7 @@ told apart is an unchecked one, so a rental never inherits the yes.
 | **Starts driving** | Music that starts by itself brings the card to the front | Nothing |
 | **No music** | Nothing of Sukrara's. With *Sukrara's card* on, it is one swipe away, and stays after it | One swipe, or nothing |
 | **Browses or searches** | Not on our card. The music app is in the car's app list, as always, and voice goes to it. What it starts gets the glucose again | Opens the music app |
+| **Wants another card in front** | It stays there. Ours is one swipe away, and never shows an old value | Swipes; swipes back for the glucose |
 | **A call** | The call's card, by Android Auto. Afterwards ours says what the music says | Nothing |
 | **A low** | [Below](#a-low-while-driving) | Stops, treats; the phone answers the alert |
 | **No readings, sensor ended, warming up** | The cover says it as every card does: *no readings since 14:32*, *Sensor ended* | Nothing in the car. The fix is on the phone, parked |
@@ -269,7 +354,7 @@ For docs/FEATURES.md, with the engine and the page:
 | *Sukrara's card* on, and it waits: nobody knows whom the headphones' *play* would be taken from | Its row, in the place of the cost: "Waiting: it shows after music from an app that headphones can start" | Such music; its switch. An app without a media button receiver that others may name doesn't end it |
 | Value late, old, gone; sensor warming up, ended | On the cover, with the time | A new reading; the phone |
 | A music app that never shows the glucose (it casts, or has no title) | Its own card | None of ours; nothing is lost |
-| The card swiped away | The car's other cards | Swipe back; the next start of the music |
+| The card swiped away | The car's other cards; ours waits behind them, "paused", with the current value | Swipe back; another music app that starts; the switch |
 | Tip open, closed | Home | *Set up*, close, *Undo*, *Show closed tips* |
 | Behind the wheel: not checked, on, a letter stayed, no cover there (second part) | Its row and page | Check again; its switch |
 
@@ -319,7 +404,7 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
 
 | Part | What it does |
 |---|---|
-| `CarCard`, `PlayPosts`, `MusicChoice`, `CarFaces`, `PictureAge` | Every decision, pure |
+| `CarCard`, `PlayPosts`, `MusicChoice`, `CarFaces`, `PictureAge`, `HeldCover` | Every decision, pure |
 | `CarController` | When: one coroutine on the car thread, from the first car to its end |
 | `CarModule` : `CarPort` | Built by `AppGraph`, started once storage is ready; off means nothing runs but a receiver that hears a car connect |
 | `AndroidCarLink` | `androidx.car.app.connection.action.CAR_CONNECTION_UPDATED`, then the query with an *unstable* client. The one follower of the connection: the widgets on the car's screen take it from `CarState.connected`. `:monitor`'s `AndroidRingPhone.inCar()` (#372) asks for itself as an alert rings: an alert depends on nothing here |
@@ -348,7 +433,8 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
   orange and the magenta are lighter there, on black: every range has 2.1 to 2.3 (white 2.9), very low no less than in range. The play
   button keeps the app's colour (`accent`).
 - **An address nobody opens** within 10 s is written to the log (never the song, never a value). The bitmap doesn't take the
-  glucose instead: that could be the screen behind the wheel.
+  glucose instead: that could be the screen behind the wheel. If the car holds an older glucose, the card is replaced ([A card that was
+  swiped away](#a-card-that-was-swiped-away)).
 - **Battery:** only while a car is connected, when the phone draws the car's whole screen anyway; a picture per reading.
 - **A tap on *Sukrara's card*** opens Sukrara on the phone with `byItself()`: opened that way it answers no alert. The intent
   is given to the module by `AppGraph`.
@@ -372,7 +458,7 @@ search, the page's gallery in both languages, the surface `music-cover` in the l
 | **Cover** (`car-graph`, running) | `:core:graph`, `CardSurface`, `surfaces.json`, `ExampleCard.cover` | |
 | **Engine** | `apps/android/car/**`, `settings.gradle.kts`, `AppGraph.kt`, `CarMusicAccess.kt`, `ManifestTest`, `allow.json`, `in_minimed_listener`, debug commands in `src/debug`, docs/ARCHITECTURE.md | `:monitor`, `:integrations` but for that one string |
 | **Page and words** | `settings.json` and the generated spec, `feature/settings/car/**`, start page, search, `SettingsDeps`, home's tip, FEATURES, README, website (Features tile, privacy policy; English and Spanish), QA, `changes/android-auto.md` | `AppGraph.kt`: the engine passes the `CarPort` in |
-| **Behind the wheel**, after the bench | The check's page, `WheelCheck` by car | |
+| **Behind the wheel**, after the bench | The check's page, `WheelCheck` by car; a card that waits behind another says the truth as the check begins | |
 
 Order: engine and page side by side now; the page draws the preview once `car-graph` is merged into `car`; the last part only
 after check 1 below. An agent that drew none of it goes through docs/SETTINGS.md §8 before the owner sees the page. `:car`
@@ -386,8 +472,8 @@ On the emulator, in this order. **1 decides the rest.**
    different pictures by address and bitmap: which one does the card take, and which one the head unit's own media data? *Apart* →
    `PictureWay.Apart`. *Together* or unclear → no release without the parked check.
 2. The same song, five pictures a minute apart: does the card change each time, and does Android Auto send the car each one
-   or only at a new title? Again with another app open over the dashboard: are the addresses still opened? Only if they are may
-   `CarFacts.unopenedCloses` become the rule.
+   or only at a new title? Again with another app open over the dashboard: are the addresses still opened? *(24 December: yes.
+   Not with another card in front: check 13.)*
 3. The access given and the listener *unbound*: does `getActiveSessions` answer?
 4. The wheel's keys and the card's buttons, 20 each, with the mirror up: play, pause, twice quickly, next, during a new song,
    after an app change. The music must obey each. Then the switch off and on within 2 s, and *next* and *pause* on the card.
@@ -407,6 +493,22 @@ On the emulator, in this order. **1 decides the rest.**
     (`adb shell input keyevent KEYCODE_MEDIA_PLAY`): the music app starts. The same without music and with *Sukrara's card* on; then both after a
     restart of the phone. `adb shell settings get secure media_button_receiver` and `dumpsys media_session` ("Last MediaButtonReceiver") before
     and after each. What passes decides the default of *Sukrara's card*.
+13. **Swiped away** ([the rule](#a-card-that-was-swiped-away)), with `CAR --es away stays`, then `waits`, and `gone` if `waits` fails:
+    - **First, with ours in front and nobody swiping:** does anything else keep covers from being opened? One reading each with the car's own screen
+      over Android Auto (`focus video off` in the head unit, then `focus video on`), the app list, the music app's own page, the assistant. The rule takes
+      "not opened for 10 s" for "swiped away", and only Maps was measured. If one of them does it too, the driver would find the music's card in
+      front after each such visit. **Then notice after 4 minutes instead of 10 s** (`HeldCover.AWAY_MS`): the held number is then at most some
+      5½ minutes old, about where every surface strikes it through.
+    - At the replacement, `adb logcat -s Gh.ComposeMediaSwitcher`: *Item removed after timeout* for our old card, then **`Added new items`** with
+      `app.mauri.sukrara`, never `Replaced items`. The same line, and the first picture, after off and on within 2 s, where the new session comes at once.
+    - Away over one reading and 20 s more, then back: what stands in the first pictures? Never the old number. The same after 10 minutes.
+    - While away, at the replacement: does the driver's card stay in front? Is a cover of the new session opened before the swipe? Is ours
+      one swipe away afterwards?
+    - The wheel's *play / pause* and *next*, 5 each, while ours waits, and in the 6 s of the replacement. The music obeys each. *Play pressed on
+      the waiting card* in the log without a touch on it: Android Auto sends the wheel's keys, or a *play* of its own, to ours.
+    - Off, 0.4 / 1.0 / 1.7 s, on, then *next* and *pause* on the card, once more: a new session answers now, not the old one.
+    - Back: how long until *pause* stands there? A swipe over ours to the next card: does that one stay?
+    - Away, then a pause of 20 s and *play* on the music's card; an own alarm; a call: which card is in front afterwards?
 
 **How to run them** (a debug build with synthetic glucose; `debug` = `adb shell am broadcast -n
 app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.`…): `SYNTHETIC --ez on true`, then
@@ -417,8 +519,9 @@ disallow_listener`. For 7, `SYNTHETIC --ez frozen true`. For 8, `CAR --es shape 
 --ei cycle 135` (its lowest point). What Sukrara says: `adb shell dumpsys media_session` (session `SukraraCar`) and `adb logcat -s
 SukraraDebug Sukrara.car`: `CAR` alone logs what counts and what the car shows; `Sukrara.car` follows every cover by the end of its random
 name: *posted* (with the reading's age), *opened after … s*, *not opened after 10 s* (*replaced* when a newer one is up), *after 30 s*, and every
-other app that asked for one. `CAR --ez unopened true` tries the rule that closes the card at those 30 s, counted from the first cover not
-opened since the last one that was.
+other app that asked for one. For 13 it also says *card away with an old cover*, *card new, paused, waiting*, *play pressed on the waiting card* and *card back in front*.
+`CAR --es away stays|gone|waits` compares what happens to such a card: nothing, none until the music starts, or the new one (what a release
+does); the two that lose go from the code once this is decided.
 
 **In a real car, parked, before the number may stand behind the wheel by default** (until then it is each person's choice
 after the check):
@@ -454,6 +557,12 @@ taken back [B]).
 
 ## Open points
 
+- **[U] The new card behind the driver's** (check 13): that it stays behind and theirs in front, that its cover isn't loaded before the
+  swipe, what stands there until then, and who gets the wheel's keys as the old one ends.
+- **[U] The car's own screen in front of Android Auto** (its radio, the camera for reversing), the app list, the music app's page: if no cover is
+  opened there, the music's card is in front afterwards and the glucose one swipe away, although nobody swiped. Check 13 says what to do then.
+- **Two values on one card** [B]: if the app that plays is another glucose app with a silent player, ours stands on the cover and theirs is the
+  title ("88 → · 1.2 U" under Sukrara's 173). To decide: whether such an app counts as music.
 - [U] Which picture goes where; everything about real cars.
 - [U] The older card's veil by night and with other covers: measured with one cover, by day.
 - [U] Whether the redesign takes the address or the bitmap.

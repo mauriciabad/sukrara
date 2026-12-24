@@ -200,15 +200,36 @@ class AndroidCardSessionTest {
         assertEquals("a late picture finds nothing", emptyList<String>(), new())
     }
 
-    @Test fun `opened again during the goodbye it stays`() {
+    @Test fun `opened again during the goodbye it is another one, of which the car holds no picture`() {
         up()
+        val old = buttons!!
         session.close()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS / 2))
+        new()
+        val address = up()
+        assertEquals(listOf("inactive", "released", "state ${PlaybackState.STATE_PLAYING}", "song", "active"), new())
+        assertTrue(buttons !== old)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS * 2))
+        assertEquals("the goodbye was the old one's", emptyList<String>(), new())
+        assertSame(drawn, shelf.open(address))
+        buttons!!.onPause()
+        assertEquals(listOf<CarCommand>(CarCommand.Pause), sent)
+    }
+
+    @Test fun `dropped, it ends at once, and the next one is another`() {
         up()
         new()
+        session.drop()
+        assertEquals(listOf("inactive", "released"), new())
+        assertEquals(1, gone)
+        session.drop()
+        session.close()
+        session.post(playing)
+        assertEquals("there is none", emptyList<String>(), new())
+        up()
+        assertEquals(listOf("state ${PlaybackState.STATE_PLAYING}", "song", "active"), new())
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CardSession.GOODBYE_MS * 2))
         assertEquals(emptyList<String>(), new())
-        assertEquals(0, gone)
     }
 
     @Test fun `opened again with another drive's music, the buttons are that one's`() {
