@@ -99,12 +99,8 @@ class GlucoseAlertPresenter(
 
     override fun clearPump(kind: PumpAlertKind) = separate.clearPump(kind)
 
-    override fun pumpSeen(kind: PumpAlertKind) = separate.pumpSeen(kind)
-
     override fun showSensorEnded(who: String?, sure: Boolean, alarm: Boolean?, silent: Boolean) =
         separate.showSensorEnded(who, sure, alarm, silent)
-
-    override fun sensorEndedSeen() = separate.sensorEndedSeen()
 
     override fun clearSensorEnded() = separate.clearSensorEnded()
 
@@ -171,6 +167,8 @@ class GlucoseAlertPresenter(
 
     override fun answered(slot: String?) = separate.answered(slot)
 
+    override fun closed(slot: String) = separate.closed(slot)
+
     override fun landed() = separate.landed()
 
     /** Its sound stops with a post on the silent channel; the alert itself stays. */
@@ -192,7 +190,6 @@ class GlucoseAlertPresenter(
         parts[group] = separate.mutedAlert(side, kind, until, settings)
         redo[group] = { separate.showMuted(group, side, kind, until, settings, now) }
         if (wasRinging) front = null
-        separate.stopSound(group)
         dropFullScreen(group)
         // a mute stops the sound at once: the silent channel
         glucose.alert(current(), if (wasRinging) GlucoseAlertSink.Post.QUIET else GlucoseAlertSink.Post.UPDATE)
@@ -225,7 +222,7 @@ class GlucoseAlertPresenter(
             parts.remove(group)
             redo.remove(group)
             if (front == group) front = null
-            separate.stopSound(group)
+            separate.answered(group.wire)
             dropFullScreen(group)
         }
         glucose.alert(current(), GlucoseAlertSink.Post.QUIET)

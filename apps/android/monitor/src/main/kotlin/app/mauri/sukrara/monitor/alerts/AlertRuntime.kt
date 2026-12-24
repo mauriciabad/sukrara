@@ -428,7 +428,7 @@ class AlertRuntime(
         // a second reset for the same change still knows the first one's start
         waiting = (hubStart ?: waiting?.start)?.let { Waiting(it, now()) }
         before = fedReading ?: before
-        (firing.keys + mutedCards.keys).forEach { g -> android(Step.Notify, g) { presenter.clear(g) } }
+        (firing.keys + mutedCards.keys).forEach { clear(it) }
         applyPump(pumpAlerts.clearAll())
         pumpAlerts = PumpAlerts()
         pumpFeed = null
@@ -842,7 +842,6 @@ class AlertRuntime(
         decided(answer = true) {
             pumpAlerts.seen(alarm)
             unheard.remove(kind)
-            android(Step.Notify) { presenter.pumpSeen(alarm) }
             saved()
         }
     }
@@ -924,6 +923,7 @@ class AlertRuntime(
             }
 
             SensorEndedEffect.CLEAR -> {
+                presenter.answered(DueRing.SENSOR_ENDED)
                 android(Step.Notify) { presenter.clearSensorEnded() }
             }
 
@@ -959,7 +959,6 @@ class AlertRuntime(
         decided(answer = true) {
             sensorEnded.seen()
             unheard.remove(DueRing.SENSOR_ENDED)
-            android(Step.Notify) { presenter.sensorEndedSeen() }
             sensorEndedStep(now())
             saved()
             attempt(Step.Publish) { publishUi(now()) }
@@ -981,6 +980,7 @@ class AlertRuntime(
                 }
 
                 is PumpAlertEffect.Clear -> {
+                    presenter.answered(e.kind.wire)
                     android(Step.Notify) { presenter.clearPump(e.kind) }
                 }
             }
@@ -1098,7 +1098,7 @@ class AlertRuntime(
             return
         }
         // a new role: the old role's notifications go; the machine drops a saved state of another role
-        firing.keys.toList().forEach { g -> android(Step.Notify, g) { presenter.clear(g) } }
+        firing.keys.toList().forEach { clear(it) }
         if (alertRole == AlertRole.WEARER) applyPump(pumpAlerts.clearAll())
         firing.clear()
         lastFired.clear()
@@ -1245,7 +1245,7 @@ class AlertRuntime(
                         shownLook.remove(group)
                         onWrist.remove(group)
                         onScreen.remove(group)
-                        android(Step.Notify, group) { presenter.clear(group) }
+                        clear(group)
                     }
                 }
 
@@ -1396,6 +1396,15 @@ class AlertRuntime(
             }
         }
         return again
+    }
+
+    /**
+     * [group]'s alert is over: its sound stops here and now, and Android is asked to take its notification away, no more. That may happen
+     * late, also once it was given up, and by then the group's next alert may sound.
+     */
+    private suspend fun clear(group: AlertGroup) {
+        presenter.answered(group.wire)
+        android(Step.Notify, group) { presenter.clear(group) }
     }
 
     /** The group whose alert [effect] rings, shows, answers or ends. */
@@ -1693,6 +1702,35 @@ class AlertRuntime(
     }
 
     /**
+     * *Close* on an alarm's page: what sounds for the alerts it can show stops, here and in Android, and they stay on their notifications.
+     * No more than that. It is no answer (SPEC §4), so the followers' wait goes on, each alert repeats as it would have, and one that
+     * nobody has heard yet rings a minute later: a stray touch must not end an alarm.
+     */
+    suspend fun closed() {
+        // a ring that comes before this has its turn isn't the closed page's
+        val rang = rung.mapValues { it.value.id }
+        val ended = up.value.sensorEnded != null
+        for (group in AlertGroup.entries) presenter.closed(group.wire)
+        presenter.closed(DueRing.SENSOR_ENDED)
+        logEvent("an alarm's page: closed")
+        safely {
+            decided(answer = true) {
+                val m = machine ?: return@decided
+                for ((group, f) in firing.toMap()) {
+                    if (rang[group] != f.id) continue
+                    // Android stops a sound when its notification goes or changes to a silent channel, not for a post without sound
+                    android(Step.Notify, group) { presenter.late(group) }
+                    post(m, group, f, silent = true, relaxedMin(m, group, now()))
+                }
+                if (ended && sensorEnded.state?.visible == true) {
+                    android(Step.Notify) { presenter.clearSensorEnded() }
+                    applySensorEnded(SensorEndedEffect.SHOW)
+                }
+            }
+        }
+    }
+
+    /**
      * The phone was unlocked (#248): the person saw what is up, so it leaves the wrist, and locking again doesn't bring
      * it back: only its next ring with the phone locked does.
      */
@@ -1766,7 +1804,7 @@ class AlertRuntime(
             val rang = how.getOrNull(i) ?: Rang(Rang.By.NOBODY, "not known whether it sounded")
             logEvent("${r.what}: ${rang.words}")
             r.other?.let { key ->
-                if (rang.by == Rang.By.NOBODY) {
+                if (rang.again) {
                     unheard[key] = Unheard(unheard[key]?.first ?: now(), now())
                 } else {
                     unheard.remove(key)
@@ -1774,7 +1812,7 @@ class AlertRuntime(
             }
             val group = r.group?.takeIf { it in firing } ?: return@forEachIndexed
             // not heard: again, with its sound; heard but not shown: it still has to show, without a second one
-            if (rang.by == Rang.By.NOBODY && !(rang.vibrated && vibratedEnough(group))) {
+            if (rang.again && !(rang.vibrated && vibratedEnough(group))) {
                 unposted[group] = false
             } else if (!r.ring.posted) {
                 unposted[group] = true
