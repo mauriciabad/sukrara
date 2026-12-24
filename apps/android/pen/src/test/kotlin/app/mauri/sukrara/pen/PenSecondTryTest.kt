@@ -45,7 +45,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /** The app around the read's window: a wearer's phone with NFC, nothing read yet. */
-class PenTestApp :
+open class PenTestApp :
     Application(),
     PensHost {
     val settings = InMemorySettingsRepository()
@@ -55,22 +55,25 @@ class PenTestApp :
     @Volatile
     var pen: PenTagRead.Exchange? = null
 
+    /** What the pens write: kept nowhere. */
+    open val log: PenLog =
+        object : PenLog {
+            override suspend fun ledger(): String? = null
+
+            override suspend fun all() = emptyList<TreatmentRecord>()
+
+            override fun canWrite() = true
+
+            override suspend fun commit(
+                ledger: String,
+                records: List<TreatmentRecord>,
+            ) = Unit
+        }
+
     override val pens by lazy {
         PensModule(
             context = this,
-            log =
-                object : PenLog {
-                    override suspend fun ledger(): String? = null
-
-                    override suspend fun all() = emptyList<TreatmentRecord>()
-
-                    override fun canWrite() = true
-
-                    override suspend fun commit(
-                        ledger: String,
-                        records: List<TreatmentRecord>,
-                    ) = Unit
-                },
+            log = log,
             settings = settings,
             clock = FakeClock(Instant.parse("2026-10-20T13:30:00Z")),
             roleSource = flowOf(SourceSpec.YourSensor),

@@ -239,6 +239,13 @@ class PenMomentTest {
         assertEquals(PenMoment.Leave.Close, PenMoment.leave(typed = false))
     }
 
+    /** The owner, 24 December (#234): carbs that nobody ate would quiet the lows. */
+    @Test fun onceUndoneOnlySaveSavesWhatWasTyped() {
+        assertEquals(PenMoment.Leave.Close, PenMoment.leave(typed = true, undone = true))
+        assertEquals(PenMoment.Leave.Save, PenMoment.leave(typed = true, undone = true, bySave = true))
+        assertEquals(PenMoment.Leave.Close, PenMoment.leave(typed = false, undone = true, bySave = true))
+    }
+
     @Test fun undoIsOnTheMomentOnlyWhileTheReadCanBeUndone() {
         val st = done(Report("P1", created = listOf("a")), listOf(entry("a", 8.5)))
         assertTrue(moment(st).undo)
