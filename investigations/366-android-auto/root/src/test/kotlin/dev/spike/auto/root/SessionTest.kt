@@ -335,6 +335,46 @@ class SessionTest {
         pass(6_000)
         assertEquals(after, heard.size)
     }
+
+    @Test fun `with the cover off a player's listener hears nothing, and after it was on the real cover comes back once`() {
+        val callback = ears()
+        set(Setup.ON to true, Setup.BAR to true, *demo(DemoKind.LOW))
+        val bar = region(Session.BAR, 80, 720)!!
+        session()
+        pass(3_000)
+        assertEquals(said.toString(), 1, ours(bar.window!!.decorView).size)
+        set(*demo(DemoKind.HIGH))
+        pass(30_000)
+        assertEquals("only the taskbar is on", 0, callback.heard.size)
+        set(Setup.COVER to true)
+        pass(6_000)
+        val on = callback.heard.size
+        assertTrue(on > 0)
+        set(Setup.COVER to false)
+        pass(6_000)
+        assertEquals("the real cover", on + 1, callback.heard.size)
+        set(*demo(DemoKind.LOW))
+        pass(30_000)
+        // the drive ends, for us
+        set(Setup.BAR to false)
+        pass(6_000)
+        assertTrue(said.toString(), said.any { it.startsWith("car: nothing to show") })
+        assertEquals("nothing more", on + 1, callback.heard.size)
+    }
+
+    @Test fun `when the car goes the real cover comes back once`() {
+        val callback = ears()
+        set(Setup.ON to true, Setup.COVER to true, *demo(DemoKind.LOW))
+        region("Dashboard", 410, 700, window = false)
+        session()
+        pass(3_000)
+        val on = callback.heard.size
+        assertTrue(on > 0)
+        ShadowDisplayManager.removeDisplay(displays.getValue("Dashboard"))
+        pass(30_000)
+        assertTrue(said.toString(), "car: gone" in said)
+        assertEquals(on + 1, callback.heard.size)
+    }
 }
 
 /** Kept for a look: build/pictures. */

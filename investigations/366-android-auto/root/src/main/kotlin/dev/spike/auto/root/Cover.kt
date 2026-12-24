@@ -90,15 +90,14 @@ class Cover(
     private fun playerOf(callback: Any?) =
         synchronized(listeners) { listeners.find { it.callback.get() === callback }?.controller?.get() }?.packageName
 
+    /** Like [stop], for what Android Auto asks from now on. What it already has changes with [refresh]. */
     fun start(look: () -> Look?) {
         if (!disabled) drawn = look
-        refresh()
     }
 
     fun stop() {
         drawn = null
         synchronized(cache) { cache.clear() }
-        refresh()
     }
 
     /** Off until this process ends. */

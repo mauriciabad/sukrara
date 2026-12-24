@@ -2,8 +2,9 @@
 
 The root half of [investigation 366](../README.md) ([#366](https://github.com/mauriciabad/sukrara/issues/366)): an LSPosed
 module for Android Auto and nothing else, for the owner's own rooted phone. Not part of Sukrara; nothing in `apps/`
-depends on it, and it never touches Sukrara, System UI or Google Play services. **Never run in Android Auto yet.** The
-first version's tests passed in a stand-in; what a safety review changed since is **not compiled yet**.
+depends on it, and it never touches Sukrara, System UI or Google Play services. **Never run in Android Auto yet.** Up to
+the first safety review it is compiled, and its tests pass in a stand-in; what the second one changed (when Android Auto
+hears of the cover, which exits the brake counts) is **not compiled yet**.
 
 | Part | How | What it depends on |
 |---|---|---|
@@ -14,17 +15,23 @@ first version's tests passed in a stand-in; what a safety review changed since i
 
 - Everything is off after installing. The main switch off = nothing is hooked at Android Auto's next start. On, the module
   loads whenever a process of Android Auto starts, also at boot and at a Bluetooth connection: off when nobody is testing.
-- Cover, taskbar and card do nothing until a car display exists, and take everything back when the last one goes.
+- Cover, taskbar and card do nothing until a car display exists, and take everything back when the last one goes. The cover's
+  hooks are in even with its switch off: then they change nothing, and Android Auto isn't told of new readings.
+- **A grey, struck value can mean that the glucose is below 40 or above 400: look at the phone.** Sukrara sends no reading
+  outside 40 to 400 mg/dL. So the car keeps the last number (41, say): as if it were current for up to 5 minutes, then grey
+  and struck through, after 20 minutes none. That is also what a lost signal looks like.
 - **Age**, as in Sukrara, except that the reading's time is on every picture, a fresh one too (a car may keep a picture).
   After 5 minutes, or from the future: grey, struck through, no arrow. After 20: no number. Each place draws itself again
   every 5 seconds, whatever else of ours fails.
 - **Made-up values** have to be chosen, are violet (no real value is), say *demo* and leave the car after an hour. Choosing
-  them ends the real ones and the other way round. mg/dL only; LO and HI outside 40 to 400.
+  them ends the real ones and the other way round. mg/dL only. The drawing knows *LO* and *HI*, but no reading from
+  Sukrara gets there.
 - **The cover** keeps everything in its middle 54 % and upper two thirds: the dashboard's card cuts the rest away (the bench:
   "124" read as "24"). Its number is white, because the card leaves about 27 % of a cover's strength.
 - **The brake**: a failing hook gives Android Auto its own answer. After three crashes or hangs of Android Auto in two hours,
   in any of its processes, ours stays out and turns the main switch off. It reads Android's own list of how those processes
-  ended (`getHistoricalProcessExitReasons`), so `am force-stop` doesn't count, and it works without this app.
+  ended (`getHistoricalProcessExitReasons`), so `am force-stop` doesn't count, and it works without this app. A process that
+  ended itself with `exit` counts when its status isn't 0, or when Android had noted a crash before.
 - **Readings only from Sukrara**: `SukraraReceiver` asks the sender for `app.mauri.sukrara.permission.SYSTEMUI_STATE`, which
   Sukrara declares and holds and Android gives to its signature only. `getSentFromPackage` can't do it: it is empty unless
   the sender shares its name, and Sukrara's broadcasts don't. A debug build of Sukrara has another name and isn't accepted.

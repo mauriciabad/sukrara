@@ -117,14 +117,21 @@ class CarModuleTest {
     }
 
     /** Android's list of how Android Auto's processes ended. */
-    private fun crashed(times: Int) {
+    private fun crashed(
+        times: Int,
+        reason: Int = ApplicationExitInfo.REASON_CRASH,
+        status: Int = 0,
+        note: String? = null,
+    ) {
         val list = shadowOf(app.getSystemService(ActivityManager::class.java))
         repeat(times) {
             list.addApplicationExitInfo(
                 ShadowActivityManager.ApplicationExitInfoBuilder
                     .newBuilder()
                     .setProcessName("$GEARHEAD:shared")
-                    .setReason(ApplicationExitInfo.REASON_CRASH)
+                    .setReason(reason)
+                    .setStatus(status)
+                    .setDescription(note)
                     .setTimestamp(System.currentTimeMillis())
                     .build(),
             )
@@ -193,6 +200,18 @@ class CarModuleTest {
         assertTrue(told(Wire.BRAKED).single().getStringExtra("why")!!.startsWith("Android Auto crashed or hung 3 times"))
     }
 
+    @Test fun `Android's list says which of Android Auto's own exits were crashes`() {
+        on(Setup.CARD, Setup.REAL)
+        crashed(5, ApplicationExitInfo.REASON_EXIT_SELF)
+        crashed(2, ApplicationExitInfo.REASON_EXIT_SELF, status = 10)
+        crashed(1, ApplicationExitInfo.REASON_EXIT_SELF, note = "crash")
+        module("$GEARHEAD:projection")
+        appStarts()
+        car()
+        assertEquals(emptyList<Any>(), told(Wire.HELLO))
+        assertTrue(told(Wire.BRAKED).single().getStringExtra("why")!!.startsWith("Android Auto crashed or hung 3 times"))
+    }
+
     /** The widgets' switches, with stand-ins for the classes that the search finds. */
     private fun widgets() {
         on(Setup.WIDGETS)
@@ -247,7 +266,9 @@ class BrakeTest {
         n: Int,
         reason: Int = ApplicationExitInfo.REASON_CRASH,
         ago: Long = 60_000,
-    ) = List(n) { Exit(now - ago - it, reason) }
+        status: Int = 0,
+        note: String = "",
+    ) = List(n) { Exit(now - ago - it, reason, status, note) }
 
     private fun stops(
         exits: List<Exit>,
@@ -259,6 +280,17 @@ class BrakeTest {
         assertTrue(stops(exits(3)))
         assertTrue(stops(exits(1) + exits(1, ApplicationExitInfo.REASON_ANR, 40 * 60_000L) + exits(1, ApplicationExitInfo.REASON_CRASH_NATIVE, 90 * 60_000L)))
         assertTrue(stops(exits(3, ApplicationExitInfo.REASON_SIGNALED)))
+    }
+
+    @Test fun `Android Auto ending itself counts when it or Android says that it crashed`() {
+        val itself = ApplicationExitInfo.REASON_EXIT_SELF
+        assertTrue(stops(exits(3, itself, status = 1)))
+        // Android knew of the crash, and the exit after it wrote over the reason
+        assertTrue(stops(exits(3, itself, note = "crash")))
+        assertFalse(stops(exits(9, itself) + exits(2, itself, status = 10)))
+        assertTrue(stops(exits(9, itself) + exits(2, itself, status = 10) + exits(1)))
+        // a number alone says nothing about the other ends
+        assertFalse(stops(exits(9, ApplicationExitInfo.REASON_USER_REQUESTED, status = 9)))
     }
 
     @Test fun `closing Android Auto on purpose, an update or a lack of memory never count`() {

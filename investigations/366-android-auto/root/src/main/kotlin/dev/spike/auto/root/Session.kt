@@ -31,6 +31,8 @@ class Session(
     @Volatile private var running = false
     @Volatile private var real = Snap(emptyList(), null, demo = false)
     private val places = Places(::snap, { draw }, ::moved, say)
+
+    /** What the cover showed at the last look. Null: the player's own. */
     private var shown: Any? = null
 
     /** Waits for a car. Until then this is one listener. */
@@ -100,6 +102,7 @@ class Session(
         app.registerReceiver(feed, IntentFilter(Wire.READINGS), Wire.PERMISSION, main, Context.RECEIVER_EXPORTED)
         hello()
         cover.start { snap()?.takeIf { setup().cover }?.let { Cover.Look(draw, it) } }
+        redraw()
     }
 
     private fun end(why: String) {
@@ -108,7 +111,11 @@ class Session(
         main.removeCallbacks(tick)
         runCatching { app.unregisterReceiver(feed) }
         places.clear()
-        guarded("the real cover") { cover.stop() }
+        guarded("the real cover") {
+            cover.stop()
+            // on now, or at the last look: Android Auto may have ours
+            if (shown != null || setup().cover) cover.refresh()
+        }
         shown = null
         real = Snap(emptyList(), null, demo = false)
     }
@@ -131,13 +138,14 @@ class Session(
 
     /**
      * Our own views at every look: they are small, and it costs nothing. The cover only when what it shows changed (a new
-     * reading, or the last one became old): Android Auto takes each one for the player's news.
+     * reading, the last one became old, its switch): Android Auto takes each [Cover.refresh] for the player's news. So
+     * with the cover off it hears nothing, except once when it was on at the last look: the real cover comes back.
      */
     private fun redraw() {
         if (!running) return
         places.redraw()
         val at = System.currentTimeMillis()
-        val now = snap()?.let { listOf(it.now, it.trend, it.old(at), it.gone(at), it.demo, setup().cover) }
+        val now = snap()?.takeIf { setup().cover }?.let { listOf(it.now, it.trend, it.old(at), it.gone(at), it.demo) }
         if (now == shown) return
         cover.refresh()
         shown = now

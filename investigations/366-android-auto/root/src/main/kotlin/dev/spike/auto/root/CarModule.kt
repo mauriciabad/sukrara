@@ -167,7 +167,7 @@ class CarModule :
             .getHistoricalProcessExitReasons(null, 0, 0)
             // where Android can't tell, a kill for lack of memory looks like any other
             .filter { it.reason != ApplicationExitInfo.REASON_SIGNALED || ActivityManager.isLowMemoryKillReportSupported() }
-            .map { Exit(it.timestamp, it.reason) }
+            .map { Exit(it.timestamp, it.reason, it.status, it.description.orEmpty()) }
 
     /** Asks the app for the readings, and tells it what was found from now on. */
     private fun hello(
@@ -262,10 +262,15 @@ class CarModule :
     }
 }
 
-/** One end of a process of Android Auto: when, and one of [ApplicationExitInfo]'s reasons. */
+/**
+ * One end of a process of Android Auto: when, one of [ApplicationExitInfo]'s reasons, the number it gave to `exit` (or the
+ * signal's), and what Android noted about it.
+ */
 class Exit(
     val at: Long,
     val reason: Int,
+    val status: Int = 0,
+    val note: String = "",
 )
 
 /**
@@ -288,13 +293,22 @@ object Brake {
             ApplicationExitInfo.REASON_SIGNALED,
         )
 
+    /**
+     * A process that ends itself with `exit` is a crash if it says so (any status but 0), or if Android had heard of a crash
+     * before. Android 17 writes `EXIT_SELF` and the status over whatever reason it had filed, a crash too, but leaves its
+     * note, "crash" (AppExitInfoTracker.updateExistingExitInfoRecordLocked, AppErrors.crashApplicationInner). With status 0
+     * and no such note it is a normal end. So a crash that Android Auto hides, ending with 0, isn't counted.
+     */
+    private fun crashed(e: Exit) =
+        e.reason in bad || (e.reason == ApplicationExitInfo.REASON_EXIT_SELF && (e.status != 0 || "crash" in e.note))
+
     /** Null: go on. */
     fun why(
         exits: List<Exit>,
         since: Long,
         now: Long,
     ): String? {
-        val count = exits.count { it.reason in bad && it.at >= since && now - it.at in 0..WITHIN_MS }
+        val count = exits.count { crashed(it) && it.at >= since && now - it.at in 0..WITHIN_MS }
         return if (count < MANY) null else "Android Auto crashed or hung $count times in two hours"
     }
 }
