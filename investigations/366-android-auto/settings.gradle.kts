@@ -33,4 +33,4 @@ plugins {
 }
 
 rootProject.name = "AndroidAutoLab"
-include(":app", ":player")
+include(":app", ":player", ":probe")

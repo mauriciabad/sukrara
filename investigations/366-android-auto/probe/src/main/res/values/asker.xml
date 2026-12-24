@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <!-- art_qualified: night (black / white), width (red < 600 dp, yellow, green >= 1000 dp), car mode (blue / purple) -->
+    <color name="asker_night">#FFFFFF</color>
+    <color name="asker_width">#E53935</color>
+    <color name="asker_mode">#1E88E5</color>
+</resources>

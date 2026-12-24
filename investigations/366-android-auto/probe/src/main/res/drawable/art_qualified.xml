@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="320dp" android:height="320dp">
+        <shape><solid android:color="@color/asker_night" /></shape>
+    </item>
+    <item android:width="160dp" android:height="320dp" android:gravity="start">
+        <shape><solid android:color="@color/asker_width" /></shape>
+    </item>
+    <item android:width="60dp" android:height="60dp" android:gravity="center">
+        <shape><solid android:color="@color/asker_mode" /></shape>
+    </item>
+</layer-list>
