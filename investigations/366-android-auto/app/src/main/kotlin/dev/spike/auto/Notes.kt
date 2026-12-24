@@ -31,11 +31,13 @@ object Notes {
     private const val NAV = 15
     private const val LOUD = "loud"
     private const val QUIET = "quiet"
+    private const val SILENT = "silent"
     private const val HELD = "hold"
     private const val SHORTCUT = "glucose"
 
     private lateinit var draw: Draw
     private val shown = HashMap<Int, String>()
+    private val born = System.currentTimeMillis()
 
     fun init(context: Context) {
         draw = Draw(context)
@@ -44,6 +46,7 @@ object Notes {
             listOf(
                 NotificationChannel(LOUD, "Glucose, popping up", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(QUIET, "Glucose, ongoing", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) },
+                NotificationChannel(SILENT, "Glucose, silent", NotificationManager.IMPORTANCE_LOW),
                 NotificationChannel(HELD, "The lab is running", NotificationManager.IMPORTANCE_MIN),
             ),
         )
@@ -169,8 +172,12 @@ object Notes {
         val style =
             NotificationCompat
                 .MessagingStyle(Person.Builder().setName("Me").build())
-                .addMessage(s.line, s.now?.t ?: System.currentTimeMillis(), glucose)
-        return base(context, LOUD, s)
+                .addMessage(
+                    if (Lab.sameMessage) "Glucose" else s.line,
+                    if (Lab.sameMessage) born else s.now?.t ?: System.currentTimeMillis(),
+                    glucose,
+                )
+        return base(context, if (Lab.quiet) SILENT else LOUD, s)
             .setStyle(style)
             .setShortcutId(SHORTCUT)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)

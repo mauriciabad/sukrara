@@ -276,14 +276,92 @@ class Draw(
         look: Look,
     ): Bitmap = bitmap(w, h) { cv -> chart(cv, RectF(w * .03f, h * .06f, w * .97f, h * .94f), s, look) }
 
-    /** The album art's looks: the whole card, a band across the cover's bottom, a badge in its corner. */
-    enum class Art { FULL, BAND, CORNER }
+    /**
+     * The album art's looks: the whole card, a band across the cover's bottom, a badge in its corner; everything inside
+     * what Android Auto's narrow card shows of a square cover; a measuring grid with known colours.
+     */
+    enum class Art { FULL, BAND, CORNER, CARD, TEST }
+
+    /** What lies under the measuring grid: the other cover, or one plain colour; CLEAR = see-through. */
+    enum class Ground { COVER, GREY, BLACK, WHITE, CLEAR }
 
     /**
-     * Square album art. [cover] = the other player's, null for our own. The car crops, rounds and dims covers, so
-     * everything that matters stays off the outer 8 %.
+     * Album art. [cover] = the other player's, null for our own. The car crops, rounds and dims covers, so everything
+     * that matters stays off the outer 8 %; [Art.CARD] stays inside the card's crop. [Art.CARD] and [Art.TEST] may have
+     * any shape, the others are squares.
      */
     fun art(
+        w: Int,
+        h: Int,
+        s: Snap,
+        cover: Bitmap?,
+        kind: Art,
+        ground: Ground = Ground.COVER,
+    ): Bitmap =
+        when (kind) {
+            Art.CARD -> bitmap(w, h) { cv -> narrow(cv, w.toFloat(), h.toFloat(), s, cover) }
+            Art.TEST -> bitmap(w, h) { cv -> grid(cv, w.toFloat(), h.toFloat(), cover, ground) }
+            else -> square(min(w, h), s, cover, kind)
+        }
+
+    /** Android Auto's card is 410x700 with texts over its lower quarter: the value, insulin and chart above them. */
+    private fun narrow(
+        cv: Canvas,
+        w: Float,
+        h: Float,
+        s: Snap,
+        cover: Bitmap?,
+    ) {
+        val look = Look(dark = true)
+        cv.drawColor(look.bg)
+        if (cover != null) {
+            cover(cv, cover, RectF(0f, 0f, w, h))
+            cv.drawColor(0xA0101012.toInt())
+        }
+        val seen = min(w, h * CARD) * .88f
+        val a = RectF(w / 2 - seen / 2, h * .11f, w / 2 + seen / 2, h * .70f)
+        val head = a.top + a.height() * .34f
+        value(cv, RectF(a.left, a.top, a.right, head), s, look, center = true)
+        val line = h * .075f
+        insulin(cv, a.left, head + line * 1.1f, line, s, look)
+        since(cv, a.left, head + line * 1.1f, line * .8f, s, look)
+        demo(cv, a.right, head + line * .8f, h * .035f, s, look)
+        chart(cv, RectF(a.left, head + line * 2.1f, a.right, a.bottom), s, look, axis = false, fill = cover == null)
+    }
+
+    /** Lines at every tenth, and squares of known colours in the middle: what does the car cut, and how much does it dim? */
+    private fun grid(
+        cv: Canvas,
+        w: Float,
+        h: Float,
+        cover: Bitmap?,
+        ground: Ground,
+    ) {
+        when (ground) {
+            Ground.COVER -> if (cover != null) cover(cv, cover, RectF(0f, 0f, w, h)) else cv.drawColor(0xFF1C1C1E.toInt())
+            Ground.GREY -> cv.drawColor(0xFF808080.toInt())
+            Ground.BLACK -> cv.drawColor(0xFF000000.toInt())
+            Ground.WHITE -> cv.drawColor(0xFFFFFFFF.toInt())
+            Ground.CLEAR -> Unit
+        }
+        val p = text(0xFFFF00FF.toInt(), h * .035f)
+        p.strokeWidth = h * .004f
+        for (i in 0..10) {
+            val x = w * i / 10
+            val y = h * i / 10
+            cv.drawLine(x, 0f, x, h, p)
+            cv.drawLine(0f, y, w, y, p)
+            cv.drawText("${i * 10}", x + w * .01f, h * .545f, p)
+            cv.drawText("${i * 10}", w * .51f, y - h * .01f, p)
+        }
+        val side = min(w, h) * .09f
+        listOf(0xFFFFFFFF, 0xFF3DD47A, 0xFF808080, 0xFF000000).forEachIndexed { i, c ->
+            val x = w / 2 + (i - 2) * side * 1.05f
+            cv.drawRect(RectF(x, h * .32f, x + side, h * .32f + side), paint(c.toInt()))
+        }
+    }
+
+    private fun square(
         size: Int,
         s: Snap,
         cover: Bitmap?,
@@ -329,6 +407,8 @@ class Draw(
                     if (s.demo) cv.drawRoundRect(RectF(k * .73f, k * .84f, k - m, k - m), k * .03f, k * .03f, paint(0xE6101012.toInt()))
                     demo(cv, k * .905f, k * .855f, k * .04f, s, look)
                 }
+
+                else -> {}
             }
         }
 
@@ -338,10 +418,12 @@ class Draw(
         to: RectF,
     ) {
         val soft = if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
-        val side = min(soft.width, soft.height)
-        val x = (soft.width - side) / 2
-        val y = (soft.height - side) / 2
-        cv.drawBitmap(soft, android.graphics.Rect(x, y, x + side, y + side), to, Paint(Paint.FILTER_BITMAP_FLAG))
+        val k = min(soft.width / to.width(), soft.height / to.height())
+        val w = (to.width() * k).toInt()
+        val h = (to.height() * k).toInt()
+        val x = (soft.width - w) / 2
+        val y = (soft.height - h) / 2
+        cv.drawBitmap(soft, android.graphics.Rect(x, y, x + w, y + h), to, Paint(Paint.FILTER_BITMAP_FLAG))
     }
 
     private inline fun bitmap(
@@ -355,5 +437,8 @@ class Draw(
         const val CAP = .72f
         const val GAP = .08f
         const val MARK = .62f
+
+        /** Width by height of Android Auto's media card on a wide screen (410x700). */
+        const val CARD = .586f
     }
 }

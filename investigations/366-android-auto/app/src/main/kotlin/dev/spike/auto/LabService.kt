@@ -24,9 +24,12 @@ import androidx.lifecycle.Observer
  * - `--ei every 6` seconds between made-up readings
  * - `--es source demo|sukrara`
  * - `--es look auto|full|map|pane|grid|message|sections` the car app
- * - `--es art full|band|corner`, `--es text none|title|subtitle`, `--ez artbitmap true` the media card
+ * - `--es artsize 820x1400`, `--es ground cover|grey|black|white|clear` for the covers `card` and `test`
+ * - `--es art full|band|corner|card|test`, `--es text none|title|subtitle`, `--ez artbitmap true` the media card
  * - `--ez play true|false`, `--ez sound true` our own media card; `--ez bare true` its session without the car's service
  * - `--ez alert true` every reading pops up again
+ * - `--es ring alarm|notification|player` one alert: as a notification, or played by the app itself (#372)
+ * - `--ez quiet true` the conversation in a silent channel, `--ez samemessage true` its message keeps its time
  * - `--ez caronly false` the icon carries the value without a car too
  * - `--ez templates true` builds every template of the car app once and logs the ones that fail
  * - `--ez stop true` everything off, and the service ends
@@ -84,6 +87,10 @@ class LabService : Service() {
         i.getStringExtra("source")?.let { s -> entry<Source>(s)?.let { source(it) } }
         i.getStringExtra("look")?.let { s -> entry<CarLook>(s)?.let { Lab.look = it } }
         i.getStringExtra("art")?.let { s -> entry<Draw.Art>(s)?.let { Lab.art = it } }
+        i.getStringExtra("artsize")?.let { s ->
+            Regex("(\\d{2,4})x(\\d{2,4})").matchEntire(s)?.let { m -> Lab.artSize = m.groupValues[1].toInt() to m.groupValues[2].toInt() }
+        }
+        i.getStringExtra("ground")?.let { s -> entry<Draw.Ground>(s)?.let { Lab.ground = it } }
         i.getStringExtra("text")?.let { s -> entry<CardText>(s)?.let { Lab.text = it } }
         if (i.hasExtra("every")) Lab.every = i.getIntExtra("every", 6)
         if (i.hasExtra("artbitmap")) Lab.artBitmap = i.getBooleanExtra("artbitmap", false)
@@ -91,6 +98,13 @@ class LabService : Service() {
         if (i.getBooleanExtra("templates", false)) Templates.check(this)
         if (i.hasExtra("sound")) Lab.sound = i.getBooleanExtra("sound", false)
         if (i.hasExtra("alert")) Lab.alert = i.getBooleanExtra("alert", false)
+        when (i.getStringExtra("ring")) {
+            "alarm" -> Ring.post(this, alarm = true)
+            "notification" -> Ring.post(this, alarm = false)
+            "player" -> Ring.play(this)
+        }
+        if (i.hasExtra("quiet")) Lab.quiet = i.getBooleanExtra("quiet", false)
+        if (i.hasExtra("samemessage")) Lab.sameMessage = i.getBooleanExtra("samemessage", false)
         if (i.hasExtra("caronly")) Lab.carOnly = i.getBooleanExtra("caronly", true)
         if (i.hasExtra("play")) Cards.play(i.getBooleanExtra("play", true))
         if (i.getBooleanExtra("move", false)) Hub.held = null

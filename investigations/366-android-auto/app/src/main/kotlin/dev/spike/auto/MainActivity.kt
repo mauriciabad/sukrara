@@ -113,7 +113,7 @@ class MainActivity : Activity() {
         banner.setBackgroundColor(if (s.demo) 0xFFF5A524.toInt() else 0xFFDADADF.toInt())
         val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         card.setImageBitmap(draw.cardBitmap(960, 520, s, Draw.Look(night), ground = false))
-        art.setImageBitmap(draw.art(480, s, if (Cards.mirroring) Cards.mirrored?.cover else null, Lab.art))
+        art.setImageBitmap(draw.art(480, 480, s, if (Cards.mirroring) Cards.mirrored?.cover else null, Lab.art, Lab.ground))
         icon.setImageDrawable(Lab.icon(this))
         for ((e, v) in switches) if (v.isChecked != Lab.has(e)) v.isChecked = Lab.has(e)
         texts.forEach { it() }

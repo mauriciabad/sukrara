@@ -65,6 +65,14 @@ object Lab {
     var art: Draw.Art
         get() = pick("art", Draw.Art.BAND)
         set(v) = put("art", v)
+
+    /** The cover's size, "640x640"; only the looks CARD and TEST follow another shape. */
+    var artSize: Pair<Int, Int>
+        get() = prefs.getString("artSize", "640x640")!!.split("x").map { it.toInt() }.let { it[0] to it[1] }
+        set(v) = prefs.edit { putString("artSize", "${v.first}x${v.second}") }
+    var ground: Draw.Ground
+        get() = pick("ground", Draw.Ground.COVER)
+        set(v) = put("ground", v)
     var text: CardText
         get() = pick("text", CardText.SUBTITLE)
         set(v) = put("text", v)
@@ -93,6 +101,16 @@ object Lab {
     var alert: Boolean
         get() = flag("alert", false)
         set(v) = keep("alert", v)
+
+    /** The conversation in a silent channel. */
+    var quiet: Boolean
+        get() = flag("quiet", false)
+        set(v) = keep("quiet", v)
+
+    /** The conversation's one message keeps its time and text; only its sender (the value) changes. */
+    var sameMessage: Boolean
+        get() = flag("sameMessage", false)
+        set(v) = keep("sameMessage", v)
 
     /** The icon carries the value only while the car is connected. */
     var carOnly: Boolean
