@@ -12,8 +12,10 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.DeadObjectException
 import android.os.Looper
@@ -596,6 +598,56 @@ class AndroidRingPhoneTest {
         after(200)
         assertFalse(players.last().isReallyPlaying)
         assertEquals(listOf(OwnRing.HEARD, OwnRing.ENDED), said)
+    }
+
+    /** Calls that Android doesn't know as one, by the app that has them: its voices as they are heard ([audible]) or its microphone. */
+    private fun internetCall(
+        on: Boolean,
+        audible: Boolean = true,
+    ) {
+        val voices = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).build()
+        shadowOf(audio).setActivePlaybackConfigurationsFor(listOf(voices).filter { on && audible })
+        val microphone = MediaRecorder.AudioSource.VOICE_COMMUNICATION
+        shadowOf(audio).setActiveRecordingConfigurations(if (on && !audible) listOf(records(microphone)) else emptyList(), false)
+    }
+
+    private fun records(source: Int) = shadowOf(audio).createActiveRecordingConfiguration(1, source, "some.app")
+
+    /** Android says that the phone rings, also while somebody talks in another app: its own calls come first. */
+    @Test fun `while a call rings beside an internet call it is quiet and short, never loud at the ear`() {
+        for (audible in listOf(true, false)) {
+            audio.mode = AudioManager.MODE_RINGTONE
+            internetCall(on = true, audible)
+            play(length = 60_000)
+            after(200)
+            assertEquals(AndroidRingPhone.IN_CALL_VOLUME, players.last().leftVolume, 0f)
+            assertTrue(players.last().isReallyPlaying)
+            after(AndroidRingPhone.IN_CALL_MS + 300)
+            assertFalse(players.last().isReallyPlaying)
+            // they start to talk only as it sounds
+            internetCall(on = false)
+            play(length = 60_000)
+            after(1_000)
+            assertEquals(1f, players.last().leftVolume, 0f)
+            internetCall(on = true, audible)
+            after(200)
+            assertEquals(AndroidRingPhone.IN_CALL_VOLUME, players.last().leftVolume, 0f)
+            internetCall(on = false)
+        }
+    }
+
+    /** Telecom leaves the mode as it was while a screened call rings on. */
+    @Test fun `a screened call that rings on is a ringing call`() {
+        audio.mode = AudioManager.MODE_CALL_SCREENING
+        // the phone listens for "answer"
+        shadowOf(audio).setActiveRecordingConfigurations(listOf(records(MediaRecorder.AudioSource.VOICE_RECOGNITION)), false)
+        play(length = 60_000)
+        after(LiveNotification.RING_WINDOW_MS - 500)
+        assertEquals(1f, players.last().leftVolume, 0f)
+        assertTrue(players.last().isReallyPlaying)
+        audio.mode = AudioManager.MODE_IN_CALL
+        after(200)
+        assertFalse("picked up", players.last().isReallyPlaying)
     }
 
     /** Half a second of sound, of which a slow mixer has taken nothing when Android says by the clock that it is complete. */
