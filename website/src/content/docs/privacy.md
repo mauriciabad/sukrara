@@ -5,7 +5,7 @@ description: What Sukrara keeps on your phone, what it sends where (only when yo
 
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
 GitHub version), Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
-the Connect IQ store or GitHub) and this website. Last changed 2026-12-23; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
+the Connect IQ store or GitHub) and this website. Last changed 2026-12-24; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
@@ -38,6 +38,11 @@ Sukrara is made by Maurici Abad (Spain) as free software
   notifications on the phone (the mode, active insulin and the pump's alarms) and keeps them with your pump's data. One it
   can't read goes to the diagnostic log with its digits hidden. While someone else's glucose shows, nothing of it is kept
   or shared.
+- **What plays on your phone**, with *Glucose in the car* on (Settings › Android Auto) and only while Android Auto is connected: Sukrara sees
+  which music app plays, the title, artist, album, cover and position, and its buttons. It shows them again with your glucose and passes the
+  buttons you press on to that app. Android lets an app see this only with notification access; Sukrara reads no notification for it.
+  What plays is never stored or written to the diagnostic log. Sukrara keeps only that a car was connected once and, for each car you
+  checked (*Behind the wheel*), the result and what tells that car from another, its Bluetooth connection.
 - **Your insulin pump's data**, from any source you connect: active insulin, boluses, automatic doses, modes, alarms and
   what's left in it, kept like your treatments. It goes to the people who follow you as part of sharing (below).
 - **History you import** (Share with apps › Import history): a LibreView or CareLink file you choose is read on the
@@ -75,6 +80,7 @@ it.
 | **Nightscout as the source** (setup or Settings › Source, phone or Mac) | Your access token (exchanged for a short-lived sign-in) or your API secret (sent only as its SHA-1 hash), kept encrypted on the device; Sukrara reads glucose and treatments from the site and, with *Treatments both ways*, writes the insulin, carbs and notes you log here with a random device name. Only to an `https://` address. Nothing that came from the site is uploaded back to it. | Your own (or the person's) Nightscout site |
 | **Health Connect** (Share with apps › Health Connect) | Your glucose readings (write only; Sukrara reads nothing from Health Connect). They stay in Health Connect if you turn this off; delete them there. | Health Connect, on your phone |
 | **Sukrara on your Garmin watch** (Share with apps › Garmin, on whenever Garmin Connect is installed) | To each Sukrara app on your watch (watch faces, the watch app, the data field), only what it shows: each reading and the recent hours (up to 24), the state of your alerts and the one ringing now, your treatments (up to 24 hours) and usual amounts, time in range and the glucose report's numbers, the sensor's dates and the display settings; to the watch app also a key that signs what it sends back. Each app also fetches the same from this phone (127.0.0.1:17582), which opens only while a watch is known to have a Sukrara app: then any app on this phone can read it too, and other watch faces on your watch can read the watch faces' part the same way (read only). Back from the watch app, through Garmin Connect on this phone to Sukrara on it (127.0.0.1): the treatments you log and the mutes you set there, each signed, so no other app can add them. The data field saves your glucose in the activity (on by default, a setting of the field turns it off); your watch syncs it to your Garmin account with the rest of the activity. The switch *Send to Sukrara on your watch* turns all of it off. | Your Garmin watch, through Garmin Connect on this phone; an activity's glucose, with the activity, to your Garmin account |
+| **Android Auto** (Settings › Android Auto › *Glucose in the car*) | A picture with your glucose (or that of the person you follow), its arrow, the last hours and the metrics you chose, on the cover of what plays. Sukrara gives it to Android Auto on this phone, which shows it on the car's screen: everyone in the car sees it. Only after you do the *Behind the wheel* check in a car, the car also gets it for the screens it draws itself, and apps on this phone with notification access could see it too. Sukrara sends nothing over the internet for this. | Android Auto (Google's app) on this phone, and the car it is connected to |
 | **Apps on this phone** (Share with apps: broadcasts, xDrip+ server, Nightscout API) | Each new reading (and the sensor's number) to the apps you pick, one by one. The xDrip+ server lets any app on this phone read the last 24 hours of glucose while it is on; the Nightscout API (readings and treatments) needs its secret, and *Also on this Wi-Fi* serves it unencrypted to devices on your home network. With Juggluco as the source, Sukrara reads it on the phone itself. | Apps on this phone; devices on your Wi-Fi if you allow it |
 | **Sensor end in your calendar** (Settings › Sensor end) | An event when the sensor ends, with its number. In Sukrara's own calendar on the phone by default; if you pick one of your accounts' calendars, that account syncs it. | Your calendar |
 | **Backup** (Settings › Backup) | Your sharing key, saved as a password in the password manager you choose, or shown as a recovery code protected by your own password. | Your password manager |
@@ -89,7 +95,8 @@ opt-in ones on your own phone or home network named above.
 
 Sukrara never asks for your location, contacts, microphone or files. The camera is used only to scan an invite QR code,
 on the phone. Bluetooth finds the sensor and nearby phones, never your location. Notification access is asked only for
-MiniMed Mobile as the source and for Omnipod 5, for the notifications above.
+MiniMed Mobile as the source and for Omnipod 5, for the notifications above, and for Android Auto, to see what plays and pass its buttons
+on: no notification is read for that.
 
 **Only in the GitHub build** (not the Google Play build): Sukrara asks GitHub for the list of Sukrara releases once a
 day (Settings › About › Updates, on by default) and when About opens, and downloads an update from GitHub when you
