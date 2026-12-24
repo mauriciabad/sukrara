@@ -403,7 +403,8 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       (`adb emu gsm call 5551234`) and a clock alarm on the lock screen: the notification on top, the call can be answered.
       With the page up for a low, a very low (`--ei level 62`, then `45`; *Low* set to *Like an alarm*): the page turns to it
       and nothing comes down over it, with the same sound and vibration as without the page. *Open Sukrara* with the app left in Settings:
-      the glucose.
+      the glucose; left on Settings › Sharing › *How you appear* with the name changed: the glucose, and Back is that page with
+      the name as it was typed.
       *Glucose on the lock screen* off (Settings › Status
       bar): the alert's name and the buttons, no value, and none on the alert's notification behind it (Android's own
       *Sensitive notifications* hidden). *Treatment* saved with carbs: *Lows muted after carbs*, never *The

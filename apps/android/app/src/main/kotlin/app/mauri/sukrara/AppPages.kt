@@ -36,7 +36,9 @@ fun parentOf(route: AppRoute): AppRoute? =
             null
         }
 
-        SetupRoute, NewSensorKey, DataProblemsRoute, TreatmentsRoute, PumpRoute, is InviteHereRoute, MoveBackKey, KeepHereKey -> {
+        SetupRoute, NewSensorKey, DataProblemsRoute, TreatmentsRoute, PumpRoute, is InviteHereRoute, MoveBackKey, KeepHereKey,
+        GlucoseRoute,
+        -> {
             HomeRoute
         }
 
@@ -126,7 +128,8 @@ internal fun AppRoute.keepsWork(): Boolean =
             true
         }
 
-        HomeRoute, SharingRoute, is InviteHereRoute, NearbyRoute, DataProblemsRoute, AppsRoute, TreatmentsRoute, PumpRoute,
+        HomeRoute, GlucoseRoute, SharingRoute, is InviteHereRoute, NearbyRoute, DataProblemsRoute, AppsRoute, TreatmentsRoute,
+        PumpRoute,
         LibreViewRoute, NightscoutApiRoute, BroadcastsRoute, GarminRoute, is GarminWatchRoute, XdripRoute, HealthConnectRoute,
         SensorSettingsKey, ChooseSensorKey, SourceKey, SourceServiceKey,
         -> {
@@ -179,10 +182,18 @@ class AppBackStack(
         keys.addAll(path.drop(same))
     }
 
-    /** The glucose, for an alarm: everything over home closes, but something half-way ([keepsWork]) stays as it is. */
+    /**
+     * The glucose, for an alarm, whatever page the app was left on: the pages over home close. Something half-way
+     * ([keepsWork]) stays as it is, with the glucose on top of it ([GlucoseRoute]): Back returns there.
+     */
     fun showHome() {
-        if (routes.any { it.keepsWork() }) return
-        while (keys.size > 1) keys.removeAt(keys.lastIndex)
+        val work = routes.indexOfLast { it.keepsWork() }
+        if (work >= 0 && last() == GlucoseRoute) return
+        while (keys.size > work + 1 && keys.size > 1) keys.removeAt(keys.lastIndex)
+        if (work < 0) return
+        // one at a time: an earlier alarm's, under what was opened since
+        keys.remove(GlucoseRoute)
+        keys.add(GlucoseRoute)
     }
 
     /** Only home with [route] over it: the source was cleared, everything open spoke of it. */

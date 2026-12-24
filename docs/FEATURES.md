@@ -235,8 +235,8 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   Before the first unlock after a restart the page can't open (the app's data is locked): the notification rings alone.
   - **States and exits**: *Ringing or up* → *Treatment* (saved: the alert ends as from anywhere), *Mute* → a length, or
     *Cancel* back to the page; *Close* or back: the lock screen, the alert still on its notification; *Open Sukrara*:
-    Android's unlock, then the app on the glucose, wherever it was left (a setup or another half-done page stays;
-    cancelled: the page stays). *A second alert, or a worse one*: the page turns to the one that rang last, the other is the
+    Android's unlock, then the app on the glucose, whatever page it was left on: a setup or another half-done page stays
+    under it, and Back returns there (cancelled: the alarm's page stays). *A second alert, or a worse one*: the page turns to the one that rang last, the other is the
     line; the lengths of the one before close if this one is worse or of another side. *A very low that is a low now* keeps the page, also when *Low* doesn't ring like
     an alarm. *Quiet* → *Lows muted*, *Until 3:34* and **Unmute**, or *Lows muted after carbs · 15 min left* (the mute lines)
     and **Alert me anyway**, for 4 s (longer with TalkBack and *Time to take action*), then it closes. *Over* → *The alert
@@ -4280,6 +4280,9 @@ compile without its parent, check `back` fails for a page with a back handler, a
   notification's About → Settings → home, wherever Sukrara was before. The exceptions:
   - *Something half-way is open* (setup, the new-sensor flow, a sign-in, an import or export, Share, an alert review not
     confirmed yet, a set being made…: `AppRoute.keepsWork`): the page from outside opens over it and Back returns to it, so nothing is lost.
+    So does the glucose for an alarm's *Open Sukrara* (`GlucoseRoute`, home once more), the only thing somebody very low
+    must find there (`AppBackStack.showHome`, `ScreenMotionTest`). In both cases a password, a token or a recovery code
+    half typed is typed again, as after a rotation: they are never kept.
   - *A settings search result* opens with the pages above it, so Back walks up them as from the menus: it is the row's
     place that was searched for.
   - *A setup step* or the *new-sensor flow* goes back one step first (its Back is its Cancel); while a sensor tap is
