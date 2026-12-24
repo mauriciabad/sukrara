@@ -117,13 +117,35 @@ class PenDuplicateTest {
             val long = NewEntry(TreatmentKind.LongInsulin, 15.0)
             val rapid = NewEntry(TreatmentKind.RapidInsulin, 5.5)
             app.penNearKind = "rapid"
-            assertNull(m.penDuplicate(listOf(long), null))
-            assertNull(m.penDuplicate(listOf(long, NewEntry(TreatmentKind.Carbs, 30.0)), null))
-            assertEquals(rapid, m.penDuplicate(listOf(long, rapid), null)?.first)
+
+            suspend fun asks(vararg typed: NewEntry) = m.loggedAlready(typed.toList(), null).map { it.kind }
+            assertEquals(emptyList<TreatmentKind>(), asks(long))
+            assertEquals(emptyList<TreatmentKind>(), asks(long, NewEntry(TreatmentKind.Carbs, 30.0)))
+            assertEquals(listOf(TreatmentKind.RapidInsulin), asks(long, rapid))
             app.penNearKind = "long"
-            assertNull(m.penDuplicate(listOf(rapid), null))
-            assertEquals(long, m.penDuplicate(listOf(rapid, long), null)?.first)
+            assertEquals(emptyList<TreatmentKind>(), asks(rapid))
+            assertEquals(listOf(TreatmentKind.LongInsulin), asks(rapid, long))
         }
+
+    /**
+     * #389: both insulins, each logged by its pen, typed again. The question names both, as *Log anyway* logs both; *Cancel* saves
+     * nothing and everything typed stays.
+     */
+    @Test fun twoPensAndBothDosesTypedAgain() {
+        app.penNearKind = null
+        ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Home)).use {
+            compose.onNodeWithText(app.getString(R.string.treatment_long)).performTextInput("14")
+            typeAndSave(amount = "4")
+            compose.onNodeWithText(title).assertExists()
+            compose.onNodeWithText("8.5u rapid insulin", substring = true).assertExists()
+            compose.onNodeWithText("8.5u long insulin", substring = true).assertExists()
+            compose.onAllNodesWithText(app.getString(R.string.treatment_cancel))[1].performClick()
+            settle()
+            compose.onNodeWithText(title).assertDoesNotExist()
+            for (typed in listOf("4", "14")) compose.onNodeWithText(typed).assertExists()
+            assertEquals(emptyList<Any>(), runBlocking { app.repo.changedSince(Instant.EPOCH) })
+        }
+    }
 
     @Test fun longActingTypedAfterARapidPenReadIsSavedWithoutAsking() {
         ActivityScenario.launch<QuickTreatmentActivity>(QuickTreatmentIntents.open(app, QuickSource.Home)).use { scenario ->
@@ -153,7 +175,10 @@ class PenDuplicateTest {
         val d =
             PenDuplicate(
                 listOf(NewEntry(TreatmentKind.RapidInsulin, 8.0), NewEntry(TreatmentKind.Note, 0.0, "lunch")),
-                PenNearEntry("pen-1", 8.5, 1000),
+                listOf(
+                    LoggedAlready(TreatmentKind.RapidInsulin, PenNearEntry("pen-1", 8.5, 1000)),
+                    LoggedAlready(TreatmentKind.RapidInsulin, PenNearEntry("pump", 3.0, 900), pump = true),
+                ),
                 Instant.ofEpochMilli(5000),
             )
         val b = Bundle().also(d::save)

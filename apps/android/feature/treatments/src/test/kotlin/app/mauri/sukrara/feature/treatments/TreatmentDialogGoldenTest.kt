@@ -275,7 +275,8 @@ class TreatmentDialogGoldenTest {
                         quiet = QuietRules(afterInsulinMin = 60, afterCarbsMin = 30),
                         modifier = Modifier.padding(16.dp),
                     )
-                    PenDuplicateDialog(PenNearEntry("p1", 5.5, now.minusSeconds(1080).epochSecond), onCancel = {}, onLog = {})
+                    val pen = PenNearEntry("p1", 5.5, now.minusSeconds(1080).epochSecond)
+                    PenDuplicateDialog(listOf(LoggedAlready(TreatmentKind.RapidInsulin, pen)), onCancel = {}, onLog = {})
                 }
             }
         }
@@ -292,7 +293,8 @@ class TreatmentDialogGoldenTest {
         compose.setContent {
             SukraraTheme(dark = false, dynamic = false) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    PenDuplicateDialog(PenNearEntry("pump", 3.0, now.minusSeconds(600).epochSecond), onCancel = {}, onLog = {}, pump = true)
+                    val bolus = PenNearEntry("pump", 3.0, now.minusSeconds(600).epochSecond)
+                    PenDuplicateDialog(listOf(LoggedAlready(TreatmentKind.RapidInsulin, bolus, pump = true)), onCancel = {}, onLog = {})
                 }
             }
         }

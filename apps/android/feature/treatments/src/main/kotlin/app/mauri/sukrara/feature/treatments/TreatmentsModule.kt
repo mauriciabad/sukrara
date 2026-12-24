@@ -281,21 +281,25 @@ class TreatmentsModule(
     }
 
     /**
-     * The pen entry that already logged one of [entries]' insulin doses at [at] (null = now), if any: the dialog asks
-     * before logging it twice. A failure to look is no warning (the dose is the user's to log).
+     * Every insulin dose of [entries] at [at] (null = now) that may be in the log already: what a pen logged near each, then the
+     * pump's bolus near the rapid one ([pumpDuplicate]). The dialog asks before logging any of them twice, and names them all:
+     * *Log anyway* logs all that is typed (#389). A failure to look is no warning (the dose is the user's to log).
      */
-    suspend fun penDuplicate(
+    suspend fun loggedAlready(
         entries: List<NewEntry>,
         at: Instant?,
-    ): Pair<NewEntry, PenNearEntry>? {
+    ): List<LoggedAlready> {
         val t = (at ?: clock.now()).epochSecond
-        return entries
-            .filter { it.kind == TreatmentKind.RapidInsulin || it.kind == TreatmentKind.LongInsulin }
-            .firstNotNullOfOrNull { e ->
-                runCatching { penDuplicates.near(if (e.kind == TreatmentKind.LongInsulin) "long" else "rapid", t) }
-                    .getOrNull()
-                    ?.let { e to it }
-            }
+        val pens =
+            entries
+                .map { it.kind }
+                .filter { it == TreatmentKind.RapidInsulin || it == TreatmentKind.LongInsulin }
+                .mapNotNull { kind ->
+                    runCatching { penDuplicates.near(if (kind == TreatmentKind.LongInsulin) "long" else "rapid", t) }
+                        .getOrNull()
+                        ?.let { LoggedAlready(kind, it) }
+                }
+        return pens + listOfNotNull(pumpDuplicate(entries, at)?.let { LoggedAlready(TreatmentKind.RapidInsulin, it, pump = true) })
     }
 
     /**
@@ -347,7 +351,8 @@ class TreatmentsModule(
             if (!canAdd()) return@withLock FromWatch.Off
             val entry = NewEntry(kind, value)
             val t = minOf(at, now)
-            if (!force) penDuplicate(listOf(entry), t)?.let { return@withLock FromWatch.Pen(it.second) }
+            // the pens' only: the watch has no question about a pump's bolus
+            if (!force) loggedAlready(listOf(entry), t).firstOrNull { !it.pump }?.let { return@withLock FromWatch.Pen(it.dose) }
             val stored =
                 runCatching { log.add(listOf(entry), t, id, TreatmentRecord.FROM_WATCH) }.getOrNull() ?: return@withLock FromWatch.Off
             FromWatch.Stored(stored.single())

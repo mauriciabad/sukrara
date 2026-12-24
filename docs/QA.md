@@ -1142,7 +1142,8 @@ only on the user's phone, by the user. The full checklist is `poc/spikes/novopen
       moment + home card + notification, *Log 1.5u* clears all three.
 - [ ] Pen treatment sheet: flip a dose → header updates, *Save* → snackbar *Treatment changed · Undo*; all priming → *Remove from
       log*; TalkBack reads one node per dose with *Mark as injected / priming*.
-- [ ] Type 8u rapid within 45 min of a pen treatment → *Already logged by your pen?*; carbs in the same save are saved.
+- [ ] Type 8u rapid within 45 min of a pen treatment → *Already logged by your pen?*; *Log anyway* saves carbs of the same save too, *Cancel*
+      saves nothing and keeps all of it typed. Both insulins typed after two pens logged both: the question names both.
       Rotate with the question open: it is asked again. Over the lock screen the countdown ring stands still while it is
       open; *Cancel* → the form, the ring runs again.
 - [ ] Light and dark (`adb shell cmd uimode night yes|no`, #181): the read's moment over home and over another app

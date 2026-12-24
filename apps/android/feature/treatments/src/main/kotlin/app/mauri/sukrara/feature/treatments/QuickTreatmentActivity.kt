@@ -78,7 +78,6 @@ import app.mauri.sukrara.core.data.nfc.ReaderMode
 import app.mauri.sukrara.core.model.AmountText
 import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.PenFill
-import app.mauri.sukrara.core.model.PenNearEntry
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.pump.QuickSide
@@ -362,7 +361,7 @@ class QuickTreatmentActivity : ComponentActivity() {
                 )
             }
             duplicate?.let { d ->
-                PenDuplicateDialog(d.pen, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) }, pump = d.pump)
+                PenDuplicateDialog(d.near, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) })
             }
         }
     }
@@ -483,7 +482,7 @@ class QuickTreatmentActivity : ComponentActivity() {
             )
         }
         duplicate?.let { d ->
-            PenDuplicateDialog(d.pen, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) }, pump = d.pump)
+            PenDuplicateDialog(d.near, onCancel = { cancelDuplicate() }, onLog = { store(d.entries, d.at) })
         }
     }
 
@@ -592,12 +591,10 @@ class QuickTreatmentActivity : ComponentActivity() {
         }
         saved = true
         lifecycleScope.launch {
-            // a pen entry first, then a pump bolus near a rapid dose (the same insulin never twice)
-            val d =
-                module.penDuplicate(entries, at)?.let { PenDuplicate(entries, it.second, at) }
-                    ?: module.pumpDuplicate(entries, at)?.let { PenDuplicate(entries, it, at, pump = true) }
-            if (d != null) {
-                duplicate = d
+            // near a pen's entry or a pump bolus: the same insulin never twice without asking
+            val near = module.loggedAlready(entries, at)
+            if (near.isNotEmpty()) {
+                duplicate = PenDuplicate(entries, near, at)
                 countdown?.pause(SystemClock.elapsedRealtime())
             } else {
                 store(entries, at)
@@ -1092,28 +1089,31 @@ class QuickTreatmentActivity : ComponentActivity() {
  */
 @Composable
 internal fun PenDuplicateDialog(
-    pen: PenNearEntry,
+    near: List<LoggedAlready>,
     onCancel: () -> Unit,
     onLog: () -> Unit,
-    pump: Boolean = false,
 ) {
-    val amount = AmountText.units(pen.units, LocalConfiguration.current.locales[0])
+    val locale = LocalConfiguration.current.locales[0]
+    val pump = near.all { it.pump }
+    // one dose: its amount says which; more: each by its insulin, one a line
+    val lines =
+        near.map { n ->
+            val units = AmountText.units(n.dose.units, locale)
+            val insulin = if (n.kind == TreatmentKind.LongInsulin) R.string.treatment_entry_long else R.string.treatment_entry_rapid
+            stringResource(
+                if (n.pump) R.string.treatment_pump_duplicate_text else R.string.treatment_pen_duplicate_text,
+                if (near.size == 1) units else stringResource(insulin, units),
+                app.mauri.sukrara.graph.ClockText
+                    .time(n.dose.t),
+            )
+        }
     AlertDialog(
         onDismissRequest = onCancel,
         title = {
             DialogScrim()
             Text(stringResource(if (pump) R.string.treatment_pump_duplicate_title else R.string.treatment_pen_duplicate_title))
         },
-        text = {
-            Text(
-                stringResource(
-                    if (pump) R.string.treatment_pump_duplicate_text else R.string.treatment_pen_duplicate_text,
-                    amount,
-                    app.mauri.sukrara.graph.ClockText
-                        .time(pen.t),
-                ),
-            )
-        },
+        text = { Text(lines.joinToString("\n")) },
         confirmButton = { Button(onClick = onLog) { Text(stringResource(R.string.treatment_pen_duplicate_log)) } },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.treatment_cancel)) } },
     )

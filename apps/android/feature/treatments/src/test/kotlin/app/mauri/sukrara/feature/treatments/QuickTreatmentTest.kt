@@ -79,8 +79,8 @@ class TestTreatmentsApp :
     /** The pen entry *Already logged by your pen?* names (null = no pen entry near the typed dose). */
     var penNear: app.mauri.sukrara.core.model.PenNearEntry? = null
 
-    /** The insulin [penNear] is ("rapid" / "long"): only a typed dose of that kind finds it, like the pens' log. */
-    var penNearKind = "rapid"
+    /** The insulin [penNear] is ("rapid" / "long", null = one of each): only a typed dose of that kind finds it, like the pens' log. */
+    var penNearKind: String? = "rapid"
 
     /** The pump the hub would report (none: a pen user), and the new reservoir nobody answered about. */
     val pump = MutableStateFlow(PumpState())
@@ -116,7 +116,7 @@ class TestTreatmentsApp :
             hints,
             penDuplicates =
                 app.mauri.sukrara.core.model
-                    .PenDuplicates { kind, _ -> penNear?.takeIf { kind == penNearKind } },
+                    .PenDuplicates { kind, _ -> penNear?.takeIf { penNearKind == null || kind == penNearKind } },
             newestPenRead = { penRead },
             pump = pump,
             pendingRefill = { refill },
