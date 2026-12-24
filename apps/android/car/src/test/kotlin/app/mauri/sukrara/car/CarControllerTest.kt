@@ -293,7 +293,8 @@ class CarControllerTest {
     @Test fun `a reading is a new picture of the same song, a heartbeat isn't`() =
         car { run ->
             driving(run)
-            run.controller.scene(scene.copy(glucose = scene.glucose.copy(monitoringStartedAt = Instant.EPOCH)))
+            val same = scene.glucose.copy(monitoringStartedAt = Instant.EPOCH, sensorOf = SourceSpec.YourSensor)
+            run.controller.scene(scene.copy(glucose = same))
             runCurrent()
             assertEquals(emptyList<String>(), run.card.new())
             advanceTimeBy(60_000)
