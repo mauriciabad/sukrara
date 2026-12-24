@@ -2484,11 +2484,13 @@ LaunchServices entry (`lsregister -u`).
 FEATURES.md *Android Auto*, [docs/58](58-android-auto.md). First the emulator with Android Auto's Desktop Head Unit: docs/58 *Before it
 ships*, in its order. Then here: **parked**, a second person to hold the phone if there is one, in this order. Write down the car and its
 year, cable or wireless, Android Auto's version, and whether the music's card is the older one (the cover grey under the title) or the
-redesign (the cover whole and bright). No picture goes in the repository.
+redesign (the cover whole and bright). No picture goes in the repository. Each answer goes into docs/58's table *What it does and doesn't*;
+*Nobody has tried it in a real car yet* leaves the website, the README and FEATURES.md only once this list has been walked in one.
 
 - [ ] **An alert first.** Connected, *Glucose in the car* off, music at driving volume: Settings › Alerts › Very low › *Send a test alert*,
-      then *Low*. Each is heard from the driver's seat, within a few seconds. Write down where it sounds and what the music does. Not
-      heard: stop here, that is #372 and goes before everything below.
+      then *Low*. Each is heard from the driver's seat, within a few seconds: from the phone's own speaker, not the car's. Once more with Do
+      Not Disturb on, alarms allowed. Write down where it sounds and what the music does. Not heard: stop here, that is #372 and goes before
+      everything below.
 - [ ] The car as it is without Sukrara: does the screen behind the wheel show the song's cover? Keep a photo to compare.
 - [ ] Set up on the phone: the switch → the question → *Not now*: the switch stays off. Again → *Continue* → Android's page → back: on, and
       *Allowed*. Music on: within seconds the card has the phone's value, arrow and time; the title, the artist, play, pause and next are the
@@ -2498,7 +2500,8 @@ redesign (the cover whole and bright). No picture goes in the repository.
 - [ ] The card's buttons and the wheel's keys: pause, play, next, previous, next twice quickly; during a new song; after changing to
       another music app. The music obeys every one, and the card says what the music does.
 - [ ] Swipe to the music's own card, wait for two readings, swipe back: the song's cover, then the current value, never the old one, and *pause*
-      within two seconds. Meanwhile the other card stayed in front, and the wheel's keys worked. Once more with the car's own screen (its
+      within two seconds. (Back within some 15 s of the first of them, the reading before may stand there for a moment, with its time.) Meanwhile
+      the other card stayed in front, and the wheel's keys worked. Once more with the car's own screen (its
       radio, the camera) in front of Android Auto over a reading: write down which card is there afterwards.
 - [ ] A test alert while the glucose is on the card: next, pause and a tap on the card don't stop it. Only the phone does.
 - [ ] A call and a spoken direction: the call has the screen; afterwards the music's card with the glucose, playing or paused as the music is.
