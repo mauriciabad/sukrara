@@ -2189,6 +2189,8 @@ class AppGraph(
             lockLook = SurfaceSettings.lockLook(data.settings),
             olderHistory = monitor.olderHistory,
             pump = monitor.pumpHub.state,
+            // `car` is built only as this is collected: the widgets don't need it to stand
+            connected = flow { emitAll(car.port.state.map { it.connected }) },
         )
     }
 

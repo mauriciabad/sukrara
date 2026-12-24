@@ -7,19 +7,12 @@ import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
-import android.database.Cursor
-import android.database.MatrixCursor
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
-import android.net.Uri
 import android.os.Bundle
-import android.os.Looper
 import android.util.SizeF
 import android.view.Display
 import android.view.View
@@ -38,17 +31,12 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.graph.GraphConfig
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -56,11 +44,10 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDisplayManager
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The widgets on a car's screen (#366): Android Auto shows the phone's own, from Android 17 on. The car picks the day's or the
- * night's picture, a tap does nothing, the phone's own widgets stay as they are, and Android Auto is asked whether it is there.
+ * night's picture, a tap does nothing, and the phone's own widgets stay as they are.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -200,91 +187,10 @@ class CarWidgetTest {
         assertEquals(listOf(AlarmManager.RTC_WAKEUP), alarms.scheduledAlarms.map { it.getType() })
     }
 
-    /** Android Auto as other apps see it. */
-    class Auto : ContentProvider() {
-        @Volatile var state = 0
-        val asked = AtomicInteger()
-
-        override fun onCreate() = true
-
-        override fun query(
-            uri: Uri,
-            projection: Array<String>?,
-            selection: String?,
-            selectionArgs: Array<String>?,
-            sortOrder: String?,
-        ): Cursor {
-            asked.incrementAndGet()
-            return MatrixCursor(arrayOf("CarConnectionState")).apply { addRow(arrayOf(state)) }
-        }
-
-        override fun getType(uri: Uri): String? = null
-
-        override fun insert(
-            uri: Uri,
-            values: ContentValues?,
-        ): Uri? = null
-
-        override fun delete(
-            uri: Uri,
-            selection: String?,
-            selectionArgs: Array<String>?,
-        ) = 0
-
-        override fun update(
-            uri: Uri,
-            values: ContentValues?,
-            selection: String?,
-            selectionArgs: Array<String>?,
-        ) = 0
-    }
-
-    private fun waitFor(
-        what: String,
-        until: () -> Boolean,
-    ) {
-        val end = System.currentTimeMillis() + 10_000
-        while (!until() && System.currentTimeMillis() < end) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
-        assertTrue(what, until())
-    }
-
-    @Test
-    fun `Android Auto says when the phone is in a car, and a goodbye that never came is noticed`() {
-        val auto = Robolectric.setupContentProvider(Auto::class.java, "androidx.car.app.connection")
-        val scope = CoroutineScope(Dispatchers.Default)
-        try {
-            val car = CarConnection(context)
-            scope.launch { car.watch() }
-            waitFor("asked as it starts") { auto.asked.get() == 1 }
-            assertFalse(car.connected.value)
-            // out of a car the phone's screen asks nothing: it would start Android Auto each time
-            context.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
-            auto.state = 2
-            context.sendBroadcast(Intent("androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"))
-            waitFor("in the car") { car.connected.value }
-            assertEquals(2, auto.asked.get())
-            auto.state = 0
-            context.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
-            waitFor("out of it, without a word from Android Auto") { !car.connected.value }
-        } finally {
-            scope.cancel()
-        }
-    }
-
     @Test
     @Config(sdk = [36])
-    fun `before Android 17 a car shows no widgets, so nobody asks`() {
-        val auto = Robolectric.setupContentProvider(Auto::class.java, "androidx.car.app.connection")
-        auto.state = 2
-        val car = CarConnection(context)
-        runBlocking { car.watch() }
-        assertFalse(car.connected.value)
-        assertEquals(0, auto.asked.get())
+    fun `before Android 17 a car shows no widgets`() =
         assertEquals(WidgetScreen.PHONE, WidgetScreen.of(context, Bundle().apply { putInt("appWidgetDisplayId", PRIVATE) }, inCar = true))
-    }
 
     private companion object {
         /** The card beside the map: 330 to 390 dp (docs/12). */

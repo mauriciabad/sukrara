@@ -171,9 +171,10 @@ The glucose on the cover of whatever music plays, on the car's screen only ([doc
 (the module list's one exception besides vendored code), because it must be able to go without touching anything: Android Auto may stop
 showing undeclared media sessions. It depends on `:core:model` and `:core:graph` alone; `AppGraph` hands it flows (`CarInflow`), the
 state file `car` (a car was seen once) and Sukrara's one notification access (`:app` `CarMusicAccess`, the only file of it that names
-`ListenerAccess`). The manifests of both builds say no word about cars (`ManifestTest`).
+`ListenerAccess`). The manifests of both builds say no word about cars (`ManifestTest`). The widgets take one thing from it, whether the
+phone is connected to Android Auto (`CarState.connected`): should `:car` go, `AndroidCarLink` stays for them.
 - **Life.** `CarModule.start()` (after the unlock) registers one receiver (`AndroidCarLink`: Android Auto's connection broadcast, then its
-  provider with an unstable client). With the switch on and a car connected, everything runs in one coroutine on a thread of its own
+  provider with an unstable client; asked again as the phone's screen goes on or off, for a goodbye that never came). With the switch on and a car connected, everything runs in one coroutine on a thread of its own
   (`drive()`); the car's end, the switch or a failure ends it and takes the card away. No service, no wake lock, no alarm of its own; with
   the monitoring service gone the card goes too, because nothing would bring the next reading. Whatever throws is reported (`Survived`) and closes the card:
   the alerts ring in this process.
@@ -218,7 +219,7 @@ state file `car` (a car was seen once) and Sukrara's one notification access (`:
 **Widgets: `:widgets`** (Glance). `WidgetsModule` (one line in `AppGraph`; the `Application` is its `WidgetsHost`)
 combines the hub's state, treatments, `GraphConfig`, per-placement `WidgetOverrides` and monitor's freshness ticks in
 `WidgetUpdater`, which publishes a `WidgetFrame` and calls `GlanceAppWidget.update` per placed id when the draw key
-changes (only while the phone's screen is on or, from Android 17, the phone is connected to Android Auto: `CarConnection`). Each `CardWidget` composes that frame at `LocalSize` through `renderWidget` →
+changes (only while the phone's screen is on or, from Android 17, the phone is connected to Android Auto: `:car`'s `CarState.connected`, handed in by `AppGraph`). Each `CardWidget` composes that frame at `LocalSize` through `renderWidget` →
 `GlucoseCard.draw` with `widgetCardStyle` (in `:core:graph`, shared with `CardLayoutTest`) and `cardModelOf`
 (`GlucoseState` → `CardModel`). The lock-screen widget (`LockWidget`, hosted by System UI's module) composes the same
 frame through `renderLockWidget` (`lockWidgetCardStyle`, `lockWidgetBoxes`), updated by the ids it keeps in

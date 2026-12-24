@@ -329,6 +329,22 @@ class CarModuleTest {
             assertFalse("two are", port.state.value.connected)
         }
 
+    @Test fun `a goodbye that never came is noticed as the phone's screen goes off, and out of a car that asks nothing`() =
+        runTest {
+            val port = module().port
+            settle()
+            val questions = asked
+            app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+            settle()
+            assertEquals("it would start Android Auto each time", questions, asked)
+            screen(AndroidCarLink.PROJECTION)
+            assertTrue(port.state.value.connected)
+            screen = 0
+            app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+            settle()
+            assertFalse("without a word from Android Auto", port.state.value.connected)
+        }
+
     @Test fun `switched off, a connected car is all that is looked at`() =
         runTest {
             val port = module().port

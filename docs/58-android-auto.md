@@ -307,7 +307,7 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
 | `CarCard`, `PlayPosts`, `MusicChoice`, `CarFaces`, `PictureAge` | Every decision, pure |
 | `CarController` | When: one coroutine on the car thread, from the first car to its end |
 | `CarModule` : `CarPort` | Built by `AppGraph`, started once storage is ready; off means nothing runs but a receiver that hears a car connect |
-| `AndroidCarLink` | `androidx.car.app.connection.action.CAR_CONNECTION_UPDATED`, then the query with an *unstable* client, as `AndroidRingPhone.inCar()` (#372). The two become one after both have landed |
+| `AndroidCarLink` | `androidx.car.app.connection.action.CAR_CONNECTION_UPDATED`, then the query with an *unstable* client. The one follower of the connection: the widgets on the car's screen take it from `CarState.connected`. `:monitor`'s `AndroidRingPhone.inCar()` (#372) asks for itself as an alert rings: an alert depends on nothing here |
 | `SessionWatch` : `MusicWatch` | `getActiveSessions(listener)` with its listener, the key session with its listener, one callback per session. A `SecurityException` = no access |
 | `AndroidCardSession` : `CardSession` | The framework's `MediaSession`, not media3: exact control of each state, no service |
 | `CoverPainter` | `GlucoseCover.image`; one at a time off the main thread, the newest wins |

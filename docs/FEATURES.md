@@ -3791,7 +3791,7 @@ TalkBack reads the renderer's value sentence plus, with a chart, its summary.
 - **In a car** (#366, docs/12 "In a car"; `WidgetScreen.kt`, `CarWidgetTest`, `WidgetShotsTest.car`): Google has announced that Android
   Auto will show the phone's widgets on the car's screen, on Android 17 and later; it isn't out, and nobody has seen ours there. A widget
   whose host says it is on another display than the phone's (`OPTION_APPWIDGET_DISPLAY_ID`), while the phone is connected to Android Auto
-  (`CarConnection`), is a car's: **the car picks the day's or the night's picture** by its own setting (both are sent), drawn at 2 px per
+  (`:car`'s `CarState.connected`), is a car's: **the car picks the day's or the night's picture** by its own setting (both are sent), drawn at 2 px per
   dp (Android Auto lets no app see its displays, so their density can't be asked); **a tap does nothing** (what it opens is on the
   phone, and Android Auto would tell the driver to try there); it is never blanked to measure it. **It follows every reading with the
   phone's screen off**: while the phone is connected each change is drawn at once, and the redraw alarm wakes the phone, so an old value is

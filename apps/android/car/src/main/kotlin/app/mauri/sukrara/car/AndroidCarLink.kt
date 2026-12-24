@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
@@ -27,6 +28,9 @@ import kotlinx.coroutines.launch
  * library): a broadcast says that something changed, its provider says what. The broadcast can come from any app, so it only makes
  * Sukrara ask. An *unstable* client, as in `:monitor`'s `AndroidRingPhone.inCar`: an Android Auto that crashes while it is asked
  * doesn't take Sukrara with it.
+ *
+ * The one place that follows it, for the music's cover and for the widgets on the car's screen alike (`CarState.connected`).
+ * `AndroidRingPhone` asks for itself, at the moment an alert rings: the alerts depend on nothing here.
  */
 internal class AndroidCarLink(
     private val context: Context,
@@ -34,6 +38,14 @@ internal class AndroidCarLink(
 ) : CarLink {
     private val looks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
+    /** The last answer. */
+    @Volatile private var inCar = false
+
+    /**
+     * Asked at the start and whenever Android Auto says that something changed. In a car also as the phone's screen goes on or off: a
+     * goodbye that never came would keep the widgets drawing for nobody. Out of one that asks nothing: it would start Android Auto
+     * each time.
+     */
     override val connected: Flow<Boolean> =
         callbackFlow {
             val receiver =
@@ -42,15 +54,19 @@ internal class AndroidCarLink(
                         context: Context,
                         intent: Intent,
                     ) {
-                        trySend(Unit)
+                        if (intent.action == UPDATED || inCar) trySend(Unit)
                     }
                 }
-            context.registerReceiver(receiver, IntentFilter(UPDATED), Context.RECEIVER_EXPORTED)
+            val news = IntentFilter(UPDATED)
+            news.addAction(Intent.ACTION_SCREEN_ON)
+            news.addAction(Intent.ACTION_SCREEN_OFF)
+            context.registerReceiver(receiver, news, Context.RECEIVER_EXPORTED)
             launch { looks.collect { trySend(Unit) } }
             trySend(Unit)
             awaitClose { context.unregisterReceiver(receiver) }
         }.conflate()
             .map { onScreen() ?: onceMore() ?: false }
+            .onEach { inCar = it }
             .distinctUntilChanged()
             .flowOn(io)
 

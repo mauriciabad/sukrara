@@ -390,7 +390,7 @@
   },
   "queries": {
     "package:com.google.android.calendar": "open the sensor-end event in Google Calendar (:monitor, :app, :feature:settings)",
-    "package:com.google.android.projection.gearhead": "Android Auto silences alerts: whether the phone is connected to it, so Sukrara vibrates itself and Recent activity says why it rang (#372; :monitor AndroidRingPhone); the glucose on the music's cover in the car, and the widgets follow each reading while they may be on the car's screen (#366; :car AndroidCarLink, :widgets CarConnection)",
+    "package:com.google.android.projection.gearhead": "Android Auto silences alerts: whether the phone is connected to it, so Sukrara vibrates itself and Recent activity says why it rang (#372; :monitor AndroidRingPhone); the glucose on the music's cover in the car, and the widgets follow each reading while they may be on the car's screen (#366; :car AndroidCarLink)",
     "package:tk.glucodata": "Juggluco: pens through Juggluco, Settings › Sensor's Open Juggluco and Juggluco's own icon on its rows (:pen, :feature:settings, :core:designsystem AppIcons)",
     "package:com.eveningoutpost.dexdrip": "xDrip+'s own icon on the xDrip+ server row when it is installed (:core:designsystem AppIcons)",
     "package:com.google.android.healthconnect.controller": "Health Connect's own icon on its row (Google's builds; :core:designsystem AppIcons)",
