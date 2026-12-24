@@ -33,6 +33,7 @@ class FollowerNotifications(
                 FollowerNotice.Declined -> R.string.share_follow_declined_title to R.string.share_follow_declined_text
                 FollowerNotice.Revoked -> R.string.share_follow_revoked_title to R.string.share_follow_revoked_text
                 FollowerNotice.Expired -> R.string.share_follow_expired_title to R.string.share_follow_expired_text
+                FollowerNotice.Took -> R.string.share_follow_took_title to R.string.share_follow_took_text
             }
         val body = context.getString(text, name)
         val builder =

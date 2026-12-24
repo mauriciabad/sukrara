@@ -4,9 +4,11 @@
 package app.mauri.sukrara
 
 import app.mauri.sukrara.feature.sharing.FollowerSharing
+import app.mauri.sukrara.feature.sharing.asked
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.invite.Invite
 import app.mauri.sukrara.share.ble.NearbyStatus
+import app.mauri.sukrara.share.follower.AskedBeside
 import app.mauri.sukrara.share.follower.FollowState
 import app.mauri.sukrara.share.follower.FollowerEngine
 import app.mauri.sukrara.share.follower.InviteLookup
@@ -19,7 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * The follower role for setup and the Following page, with what the rest of the app does around it: a join starts
  * monitoring afresh (no alarm armed from a previous role: the alert state and "monitoring since" are reset, then the
- * service connects and sends the request). Leaving is [AppLink]'s (one person, one link).
+ * service connects and sends the request). One asked for beside the source in use changes nothing here ([AskedFollow]).
+ * Leaving is [AppLink]'s (one person, one link).
  */
 class AppFollowerSharing(
     private val engine: FollowerEngine,
@@ -46,17 +49,25 @@ class AppFollowerSharing(
     override suspend fun join(
         invite: Invite,
         me: Profile?,
-    ): JoinResult = started(engine.join(invite, me))
+        beside: AskedBeside?,
+    ): JoinResult = started(engine.join(invite, me, beside), beside)
+
+    override suspend fun cancelRequest(): Boolean = engine.state.value.asked != null && engine.unfollow(keepHistory = true)
 
     override fun findNearby(): Flow<NearbySearch> = engine.findNearby()
 
     override suspend fun joinNearby(
         offer: NearbyOffer,
         me: Profile?,
-    ): JoinResult = started(engine.joinNearby(offer, me))
+        beside: AskedBeside?,
+    ): JoinResult = started(engine.joinNearby(offer, me, beside), beside)
 
-    private suspend fun started(result: JoinResult): JoinResult {
-        if (result == JoinResult.Joined) {
+    /** Beside a source that is read here nothing of its monitoring changes: [AskedFollow] sends the request and hears the answer. */
+    private suspend fun started(
+        result: JoinResult,
+        beside: AskedBeside?,
+    ): JoinResult {
+        if (result == JoinResult.Joined && beside == null) {
             resetMonitoring(false)
             startMonitoring()
         }
@@ -64,9 +75,11 @@ class AppFollowerSharing(
     }
 
     override suspend fun confirmNearby(same: Boolean): Boolean {
+        val beside = engine.state.value.asked != null
         val done = engine.confirmNearby(same)
-        // the codes differed: the join is gone, nothing was ever trusted; the role stays (setup's join step again)
-        if (done && !same) resetMonitoring(true)
+        // the codes differed: the join is gone, nothing was ever trusted; the role stays (setup's join step again), and so
+        // does a source the request waited beside
+        if (done && !same && !beside) resetMonitoring(true)
         return done
     }
 }

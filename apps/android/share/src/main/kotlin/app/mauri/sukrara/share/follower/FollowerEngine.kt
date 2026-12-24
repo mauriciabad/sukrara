@@ -114,6 +114,8 @@ sealed interface FollowState {
         val pairing: PairingCheck? = null,
         /** What the wearer's phone last said about its source (#265); null = nothing yet. */
         val source: WearerSource? = null,
+        /** Asked for while another source is read here, which goes on until this one is allowed; null = the link is the source. */
+        val beside: AskedBeside? = null,
     ) : FollowState
 }
 
@@ -152,7 +154,15 @@ sealed interface InviteLookup {
 }
 
 /** What the wearer told this follower (a notification on the info channel). */
-enum class FollowerNotice { InviteUsed, Declined, Revoked, Expired }
+enum class FollowerNotice {
+    InviteUsed,
+    Declined,
+    Revoked,
+    Expired,
+
+    /** Allowed, and the link took the place of the source this phone read until then ([AskedBeside]). */
+    Took,
+}
 
 /**
  * A wearer's phone in Bluetooth range with *Pair nearby* open ([phone] = its current address). [update]: its offer is of
@@ -416,14 +426,16 @@ class FollowerEngine(
      * The person tapped *Follow* on the invite [lookUp] found: makes a new follower key F and saves the record. The
      * access request goes out once the monitoring service connects. A follow that ended (declined, used by another
      * phone, removed) is replaced; a running one isn't. An invite that expired while the person decided is refused.
+     * [beside]: another source is read here and goes on until the wearer allows this one ([AskedBeside]).
      */
     suspend fun join(
         invite: Invite,
         me: Profile?,
+        beside: AskedBeside? = null,
     ): JoinResult {
         if (invite.expiry <= now()) return JoinResult.Expired
         if (!canJoin()) return JoinResult.AlreadyFollowing
-        return joinWith(invite, me)
+        return joinWith(invite, me, beside = beside)
     }
 
     /**
@@ -522,7 +534,7 @@ class FollowerEngine(
      * Joins the wearer whose phone offered *Pair nearby* (no relay lookup: the offer is the invite). The request
      * carries a fresh pairing nonce made now, after the offer's commitment was read (PROTOCOL-v2 §Nearby pairing).
      */
-    suspend fun joinNearby(offer: NearbyOffer, me: Profile?): JoinResult {
+    suspend fun joinNearby(offer: NearbyOffer, me: Profile?, beside: AskedBeside? = null): JoinResult {
         when (offer.update) {
             FollowUpdate.ThisApp -> return JoinResult.UpdateToJoin
             FollowUpdate.Wearer -> return JoinResult.InviterUpdates
@@ -531,7 +543,7 @@ class FollowerEngine(
         val p = offer.pairing
         if (p.expiry <= now()) return JoinResult.Expired
         if (!canJoin()) return JoinResult.AlreadyFollowing
-        return joinWith(Invite(p.identity, p.token, p.expiry, p.relays, p.profile), me, p.commit)
+        return joinWith(Invite(p.identity, p.token, p.expiry, p.relays, p.profile), me, p.commit, beside)
     }
 
     /**
@@ -575,7 +587,12 @@ class FollowerEngine(
         }
     }
 
-    private suspend fun joinWith(invite: Invite, me: Profile?, commit: String? = null): JoinResult =
+    private suspend fun joinWith(
+        invite: Invite,
+        me: Profile?,
+        commit: String? = null,
+        beside: AskedBeside? = null,
+    ): JoinResult =
         locked {
             if (!canJoinLocked()) return@locked JoinResult.AlreadyFollowing
             val f = crypto.generate()
@@ -596,9 +613,10 @@ class FollowerEngine(
                     wearer = invite.profile,
                     joinedAt = now(),
                     inviteExpiry = invite.expiry,
+                    beside = beside,
                 )
-            // never mix a previous person's history in
-            wipeData()
+            // never mix a previous person's history in; asked beside a source, the history is that source's until the change
+            wipeData(history = beside == null)
             if (!store.save(r)) return@locked JoinResult.KeyStoreFailed
             loaded = true
             treatmentCreatedAt.clear()
@@ -610,6 +628,22 @@ class FollowerEngine(
                 connect(out)
             }
             JoinResult.Joined
+        }
+
+    /**
+     * The link is this phone's source now (the wearer allowed a follow asked for beside another one, and the app changed the
+     * source): what the wearer sends counts from here on. [tell]: the person hears of the change, once.
+     */
+    suspend fun taken(tell: Boolean) =
+        locked {
+            val r = record?.takeIf { it.beside != null } ?: return@locked
+            commit(r.copy(beside = null), force = true)
+            if (tell) onNotice(FollowerNotice.Took, r.wearer)
+            // attached already: connected anew for all of it
+            sink?.let { out ->
+                disconnect()
+                connect(out)
+            }
         }
 
     private suspend fun canJoin() = locked { canJoinLocked() }
@@ -644,7 +678,8 @@ class FollowerEngine(
             // saved before the key goes: a crash after the delete can't lose it
             leave?.let { leaves?.add(it.first) }
             // the data first: a crash before the key delete is healed by the next unfollow / join
-            wipeData(history = !keepHistory)
+            // (the history of a source that went on beside a request is never the link's to delete)
+            wipeData(history = !keepHistory && record?.beside == null)
             val deleted = store.delete()
             if (deleted) {
                 // the wearer's phone nearby takes it at once (still connected here); the relays get it either way
@@ -711,7 +746,10 @@ class FollowerEngine(
 
     // ------------------------------------------------------------------------------------------------ the source
 
-    /** Collected by the hub while the monitoring service runs: connected exactly that long. */
+    /**
+     * Collected by the hub while the monitoring service runs: connected exactly that long. While a request waits beside
+     * another source the app collects it instead: only the wearer's answer comes through then ([besideHears]), no reading.
+     */
     override val readings: Flow<List<Reading>> =
         channelFlow {
             locked { connect(this) }
@@ -720,9 +758,12 @@ class FollowerEngine(
             } finally {
                 withContext(NonCancellable) {
                     locked {
-                        // what changed since the last save (last heard, alerts seen) survives the stop
-                        record?.let { commit(it, force = true) }
-                        disconnect()
+                        // another collector took the connection over (a request allowed: the service reads the link now)
+                        if (sink === this@channelFlow) {
+                            // what changed since the last save (last heard, alerts seen) survives the stop
+                            record?.let { commit(it, force = true) }
+                            disconnect()
+                        }
                     }
                 }
             }
@@ -744,6 +785,7 @@ class FollowerEngine(
 
     private suspend fun connect(out: ProducerScope<List<Reading>>) {
         loadLocked()
+        if (sink != null && sink !== out) disconnect()
         sink = out
         val r = record
         if (r == null) {
@@ -772,9 +814,11 @@ class FollowerEngine(
         networkWatch?.close()
         networkWatch = network.watch(::reconnectNow)
         startNearby(out, r)
-        pump.start(out, r.pump)
         checks.value = 0
-        if (r.stream.status == FollowStatus.Active) watchLink(MAX_GAP_S + OVERDUE_S)
+        if (r.beside == null) {
+            pump.start(out, r.pump)
+            if (r.stream.status == FollowStatus.Active) watchLink(MAX_GAP_S + OVERDUE_S)
+        }
         if (!expireIfUnanswered() && (r.stream.status == FollowStatus.New || r.stream.status == FollowStatus.Requested)) {
             sendRequest()
             watchExpiry(out, r.inviteExpiry)
@@ -949,7 +993,8 @@ class FollowerEngine(
             )
         val sid = s.sid
         val identity = s.identity
-        if (sid == null || identity == null || s.status != FollowStatus.Active) return out
+        // beside another source only the answer is asked for
+        if (sid == null || identity == null || s.status != FollowStatus.Active || record?.beside != null) return out
         out[ROSTER] = RelayFilter(kinds = listOf(Wire.KIND_DATA), authors = listOf(identity.hex), d = listOf(Wire.rosterD(sid)))
         if (s.devices.isEmpty()) return out
         val devices = s.devices.sorted()
@@ -1001,7 +1046,11 @@ class FollowerEngine(
     /** Ids of our own pending treatment events → entry id (marked Delivered when a relay accepts). */
     private val pendingEvents = HashMap<String, Pair<String, Instant>>()
 
+    /** Beside another source this phone hears the wearer's messages to it alone (the answer, a removal): nothing of theirs yet. */
+    private fun besideHears(ev: SignedEvent) = record?.beside == null || ev.kind == Wire.KIND_WRAP
+
     private suspend fun receive(ev: SignedEvent, relay: String) {
+        if (!besideHears(ev)) return
         val f = follower ?: return
         val r = record ?: return
         val before = f.state
@@ -1299,7 +1348,7 @@ class FollowerEngine(
 
     /** Every entry still on its way (*Sending…* or *Not sent*) goes again: pending, and watched like a first send. */
     private suspend fun resendPending() {
-        if (record?.canWrite != true) return
+        if (record?.canWrite != true || record?.beside != null) return
         treatments
             .changedSince(Instant.ofEpochSecond(now() - Wire.TTL_TREATMENT))
             .filter { it.onItsWay() }
@@ -1413,6 +1462,7 @@ class FollowerEngine(
                         ?.takeIf { r.stream.status == FollowStatus.New || r.stream.status == FollowStatus.Requested }
                         ?.let { PairingCheck(it.code, it.confirmed) },
                 source = r.status?.let(::wearerSource),
+                beside = r.beside,
             )
         val update =
             when (r.stream.update) {

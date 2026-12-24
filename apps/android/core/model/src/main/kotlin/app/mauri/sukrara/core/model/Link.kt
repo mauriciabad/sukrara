@@ -52,6 +52,36 @@ object Link {
             Linked.Ended -> Behind.Leave
         }
 
+    /** How a request to follow stands (link.json `asked.answer`); [Cancelled]: the person, or different codes nearby. */
+    enum class Answer { None, Allowed, Declined, InviteUsed, Expired, Cancelled }
+
+    /** What a request to follow does to this phone (link.json `asked`): [linkIsSource], and what shows of the [request]. */
+    data class Asked(
+        val linkIsSource: Boolean,
+        val request: Request,
+    )
+
+    /** [Waits]: shown, with a way to cancel it; [Told]: why it ended, until closed or asked again; [Gone]: nothing. */
+    enum class Request { Waits, Told, Gone }
+
+    /**
+     * A follow asked for while a source is set up to read here ([reads]) leaves it as it is, readings, alerts and history,
+     * until the wearer allows it (#392): only then the link is the source. With nothing that reads, it is from the start.
+     */
+    fun asked(
+        reads: Boolean,
+        answer: Answer,
+    ): Asked =
+        Asked(
+            linkIsSource = !reads || answer == Answer.Allowed,
+            request =
+                when (answer) {
+                    Answer.None -> Request.Waits
+                    Answer.Allowed, Answer.Cancelled -> Request.Gone
+                    Answer.Declined, Answer.InviteUsed, Answer.Expired -> Request.Told
+                },
+        )
+
     /** The wearer's mirrored settings this phone holds (link.json `leave.theirs`). */
     enum class Theirs { None, Defaults, Differ }
 

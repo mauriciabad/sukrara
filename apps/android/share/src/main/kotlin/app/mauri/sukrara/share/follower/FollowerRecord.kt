@@ -69,12 +69,21 @@ data class FollowerRecord(
      * source comes back from it at the next start. Null = none yet.
      */
     val pump: PumpPayload? = null,
+    /** Asked for while another source is read here, which goes on until the wearer allows this one; null = the link is the source. */
+    val beside: AskedBeside? = null,
 ) {
     /** May add entries: active and F is one of the roster's writers. */
     val canWrite: Boolean get() = stream.status == FollowStatus.Active && stream.follower.public.hex in stream.writers
 
     override fun toString() = "FollowerRecord(${stream.status}, epochs=${stream.epochs.values.map { it.n }})"
 }
+
+/**
+ * A follow asked for beside the source in use (contracts/sources/link.json `asked`, #392): nothing changes on this phone until
+ * the wearer allows it. Then the app makes the link the source ([FollowerEngine.taken]): [person] = whose glucose it brings (the
+ * app's own id), [another] = not the person shown until then, whose history goes at that moment.
+ */
+data class AskedBeside(val person: String, val another: Boolean)
 
 /** The wearer's source status as heard: what it said and when (its `created_at`, unix s). */
 data class HeardStatus(val status: StatusPayload, val at: Long)
@@ -215,6 +224,15 @@ internal object FollowerCodec {
             put("settings", r.settings?.let { JsonPrimitive(SettingsCodec.encode(it)) } ?: JsonNull)
             put("pump", r.pump?.let { JsonPrimitive(PumpCodec.encode(it)) } ?: JsonNull)
             put(
+                "beside",
+                r.beside?.let {
+                    buildJsonObject {
+                        put("person", it.person)
+                        put("another", it.another)
+                    }
+                } ?: JsonNull,
+            )
+            put(
                 "sourceStatus",
                 r.status?.let { h ->
                     buildJsonObject {
@@ -302,6 +320,10 @@ internal object FollowerCodec {
                 settings = settings,
                 status = (o["sourceStatus"] as? JsonObject)?.let(::status),
                 pump = pump,
+                beside =
+                    (o["beside"] as? JsonObject)?.let { b ->
+                        AskedBeside(b.str("person")!!, b["another"]?.jsonPrimitive?.booleanOrNull ?: true)
+                    },
             )
         }.getOrNull()
 

@@ -96,6 +96,7 @@ import app.mauri.sukrara.feature.sharing.SetupModule
 import app.mauri.sukrara.feature.sharing.SetupPens
 import app.mauri.sukrara.feature.sharing.SetupPump
 import app.mauri.sukrara.feature.sharing.SharingDeps
+import app.mauri.sukrara.feature.sharing.asked
 import app.mauri.sukrara.feature.sharing.ended
 import app.mauri.sukrara.feature.sharing.setup.SetupMachine
 import app.mauri.sukrara.feature.sharing.setup.SetupRecord
@@ -439,7 +440,8 @@ class AppGraph(
         val open = unlocked.value
         val found =
             inferredSource(
-                following = { open && follower.engine.isFollowing() },
+                // one asked for beside a source isn't the source until it is allowed ([askedFollow])
+                following = { open && follower.engine.isFollowing() && follower.engine.state.value.asked == null },
                 readings = if (open) data.readings else null,
                 paired = { sensor.pairings.exists() },
                 jugglucoAfterSetup = {
@@ -1626,6 +1628,8 @@ class AppGraph(
     private suspend fun followFoundBehind() {
         val stored = source.data.first().spec
         val state = follower.engine.state.value
+        // asked for beside the source in use: it waits, or says why it ended, until the person closes it ([askedFollow])
+        if (state.asked != null) return
         when (AppLink.behind(stored, follower.engine.isFollowing(), state.ended)) {
             Link.Behind.KeepFollowing -> {
                 _followBehind.value = stored
@@ -1642,6 +1646,20 @@ class AppGraph(
                 Unit
             }
         }
+    }
+
+    /** A follow asked for beside the source in use: it takes its place once the wearer allows this phone (#392). */
+    private val askedFollow: AskedFollow by lazy {
+        AskedFollow(
+            follow = follower.engine.state,
+            sources = setup.sources,
+            listen = { follower.engine.readings.collect {} },
+            taken = follower.engine::taken,
+            resetAlerts = alerts::reset,
+            resetMonitoring = { resetMonitoring() },
+            startMonitoring = { startMonitoring(StartReason.App) },
+            joined = { setup.setupStore.update(SetupMachine::allowedBeside) },
+        )
     }
 
     /** *Keep following* on a follow found behind the source in use: the link is the source again (that source's account kept). */
@@ -2616,6 +2634,7 @@ class AppGraph(
                 // a `leave` a previous run couldn't send goes now (and its notification while it waits)
                 followUntoldLeaves()
                 // a follow that ended (declined, invite used, removed) arms no "no data" alarm for a stream that won't come
+                scope.keep("asked follow", vital = true) { askedFollow.run() }
                 scope.keep("follower") {
                     follower.engine.state.map { it.ended }.distinctUntilChanged().collect { ended ->
                         if (ended && spec.first()?.stream == true) resetMonitoring(fence = true)

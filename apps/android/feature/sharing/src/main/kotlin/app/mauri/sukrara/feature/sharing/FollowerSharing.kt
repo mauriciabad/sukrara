@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.feature.sharing
 
+import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.protocol.invite.Invite
 import app.mauri.sukrara.share.ble.NearbyStatus
+import app.mauri.sukrara.share.follower.AskedBeside
 import app.mauri.sukrara.share.follower.FollowState
 import app.mauri.sukrara.share.follower.InviteLookup
 import app.mauri.sukrara.share.follower.JoinResult
@@ -28,11 +30,21 @@ interface FollowerSharing {
     /** Opens the invite behind [link] (reads only): who is inviting, for the person to confirm before anything is sent. */
     suspend fun lookUp(link: String): InviteLookup
 
-    /** The person tapped *Follow* on [invite]: asks the wearer for access as [me]. */
+    /**
+     * The person tapped *Follow* on [invite]: asks the wearer for access as [me]. [beside]: another source is read here and
+     * goes on, with its alerts, until the wearer allows this phone (contracts/sources/link.json `asked`).
+     */
     suspend fun join(
         invite: Invite,
         me: Profile?,
+        beside: AskedBeside? = null,
     ): JoinResult
+
+    /**
+     * *Cancel request* on a follow asked for beside the source in use (the wearer is told), or closing one that ended: it goes,
+     * the source and its history stay as they are. False when the key store refused.
+     */
+    suspend fun cancelRequest(): Boolean = false
 
     /** The Bluetooth link to the wearer's phone (following goes on over the internet in every state). */
     val nearby: StateFlow<NearbyStatus> get() = MutableStateFlow(NearbyStatus.Stopped)
@@ -46,10 +58,11 @@ interface FollowerSharing {
     /** *Find phones nearby* (join step): while collected, the phones in Bluetooth range offering *Pair nearby*. */
     fun findNearby(): Flow<NearbySearch> = flowOf(NearbySearch(NearbyStatus.Unsupported, emptyList()))
 
-    /** Asks the wearer whose phone made [offer] for access as [me] (no link, no relay lookup). */
+    /** Asks the wearer whose phone made [offer] for access as [me] (no link, no relay lookup); [beside] as [join]. */
     suspend fun joinNearby(
         offer: NearbyOffer,
         me: Profile?,
+        beside: AskedBeside? = null,
     ): JoinResult = JoinResult.NotFound
 
     /**
@@ -69,6 +82,7 @@ interface FollowerSharing {
                 override suspend fun join(
                     invite: Invite,
                     me: Profile?,
+                    beside: AskedBeside?,
                 ) = JoinResult.NotFound
             }
     }
@@ -83,3 +97,24 @@ val FollowState.ended: Boolean
 /** Following someone (waiting for approval or active); an unreadable key counts: never "not following" on a Keystore hiccup. */
 val FollowState.following: Boolean
     get() = (this is FollowState.Following && !ended) || this is FollowState.Unreadable
+
+/** A follow asked for while another source is read here ([name] as the wearer gives it, "" = none yet) and its [answer]. */
+data class AskedFollowState(
+    val name: String,
+    val answer: Link.Answer,
+)
+
+/** The request beside the source in use, null = none (the link is the source, or nobody is followed). */
+val FollowState.asked: AskedFollowState?
+    get() {
+        val f = (this as? FollowState.Following)?.takeIf { it.beside != null } ?: return null
+        val answer =
+            when (f.status) {
+                FollowStatus.New, FollowStatus.Requested -> Link.Answer.None
+                FollowStatus.Active -> Link.Answer.Allowed
+                FollowStatus.InviteUsed -> Link.Answer.InviteUsed
+                FollowStatus.Expired -> Link.Answer.Expired
+                FollowStatus.Declined, FollowStatus.Revoked -> Link.Answer.Declined
+            }
+        return AskedFollowState(Profile.shownName(f.wearer?.name.orEmpty()), answer)
+    }
