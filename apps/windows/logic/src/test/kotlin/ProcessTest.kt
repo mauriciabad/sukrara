@@ -232,7 +232,12 @@ class ProcessTest {
                 p.ready()
                 val now = p.values()
                 assertTrue("mixed: $now", now == setOf(FakeLibreLinkUp.BEAS) || now.all { it in ana })
-                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history) })
+                // the change that was cut off may be done only now, behind `ready`: then the window asks anew
+                val answer = p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history) }
+                if (answer != null) {
+                    assertEquals("changed", answer)
+                    assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = p.history) })
+                }
                 p.shows(120)
                 assertTrue("${p.values()}", p.values().all { it in ana })
                 assertTrue("${p.rows()} rows of hers came back", p.rows() > 4_000)
