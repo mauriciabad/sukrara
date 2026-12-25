@@ -222,6 +222,28 @@ class WindowRadioTest {
         assertEquals(1, heard.count { it is NearbyEvent.Event })
     }
 
+    /** From her yes on nothing more is taken from the connection that waited for it: the next one, over her history, brings it all. */
+    @Test fun whatComesBehindHerYesIsLeftForTheNextConnection() {
+        val waits = radio.create(NearbyLink.Identity(crypto.generate().public, null, me))
+        val heard = waits.heard()
+        waits.start()
+        opens(anas)
+        val (before, behind) = listOf(event("before"), event("behind").copy(id = "3".repeat(64)))
+        anas.publish(before)
+        moves(anas)
+        until("one") { heard.any { it is NearbyEvent.Event } }
+        waits.update(NearbyLink.Identity(crypto.generate().public, ana.sid, me))
+        anas.publish(behind)
+        moves(anas)
+        waits.stop()
+        val next = following()
+        val now = next.heard()
+        next.start()
+        opensAgain()
+        until("it all") { now.count { it is NearbyEvent.Event } == 1 && now.last() == NearbyEvent.Event(behind) }
+        assertEquals(listOf(NearbyEvent.Event(before)), heard.filterIsInstance<NearbyEvent.Event>())
+    }
+
     @Test fun aSilentPhoneIsGreetedThenLeft() {
         val t = following()
         t.start()

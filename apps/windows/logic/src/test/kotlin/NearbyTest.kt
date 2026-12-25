@@ -5,6 +5,7 @@ package app.mauri.sukrara.desktop
 
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -25,6 +26,9 @@ class NearbyTest {
 
     private fun LogicProcess.values() =
         got.mapNotNull { it.m as? Readings }.let { all -> all.filter { it.history == all.last().history }.flatMap { it.list } }.map { it[1].jsonPrimitive.int }.toSet()
+
+    private fun LogicProcess.times() =
+        got.mapNotNull { it.m as? Readings }.let { all -> all.filter { it.history == all.last().history }.flatMap { it.list } }.map { it[0].jsonPrimitive.long }.toSet()
 
     private fun LogicProcess.until(
         what: String,
@@ -86,7 +90,7 @@ class NearbyTest {
     @Test fun withoutInternet() {
         val phone = PhoneNearby("A1")
         Wearer("Ana", null, phone).use { ana ->
-            ana.reads(HERS)
+            ana.reads(HERS, minutes = DAY)
             ana.isFollowed()
             LogicProcess(dir, radio = MadeUpRadio(phone)).use { p ->
                 p.ready()
@@ -105,6 +109,7 @@ class NearbyTest {
                 p.link("following")
                 p.path("nearby")
                 p.shows(HERS)
+                p.until("her whole day, without a hole") { p.times().size >= DAY }
                 assertEquals("Ana", p.last<Link>().name)
                 assertEquals(2, ana.followers())
                 // out of reach, and back with what came meanwhile
@@ -292,5 +297,8 @@ class NearbyTest {
         const val OWN = 120
         const val HERS = 143
         const val BEAS = 211
+
+        /** In minutes, whole hours of which the wearer's phone gives a new follower. */
+        const val DAY = 22 * 60
     }
 }

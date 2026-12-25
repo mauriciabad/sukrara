@@ -16,6 +16,7 @@ import java.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /**
@@ -170,7 +171,16 @@ class WindowRadio(
                     override fun reconnect() = hangUp(core.failed())
                 },
             )
-        override val events get() = core.events
+
+        /** A follow whose wearer hasn't said yes. */
+        private val waits = identity.identity != null && identity.sid == null
+
+        /**
+         * She has: this connection goes ([Following]), and the next one brings everything again, over her history. The engine never takes the same
+         * event twice, so what it still took from this one would be missing there for good.
+         */
+        @Volatile private var saidYes = false
+        override val events = core.events.filter { !saidYes }
         override val status get() = core.status
         private var ended = false
         private var checks: Job? = null
@@ -213,7 +223,9 @@ class WindowRadio(
                 }
             }
 
-        override fun update(identity: NearbyLink.Identity) = core.update(identity)
+        override fun update(identity: NearbyLink.Identity) {
+            if (waits && identity.sid != null) saidYes = true else core.update(identity)
+        }
 
         override suspend fun send(event: SignedEvent) = core.send(event)
 
