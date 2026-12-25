@@ -108,6 +108,12 @@ class FollowerTimelinesTest {
          */
         SERVICE_GONE,
 
+        /**
+         * A fault of today (proposals/restart.txt): a Mute all that ends while the process is gone is forgotten as the next one starts
+         * (AlertEngine.restore), so a low that lasts rings at its repeat, not at the Mute's end.
+         */
+        MUTE_ENDED_MEANWHILE,
+
         /** The timeline's device sleeps, a computer; an iPhone's system rings the plan's No data on time also with everything asleep. */
         NEVER_ASLEEP,
 
@@ -125,6 +131,7 @@ class FollowerTimelinesTest {
             life == Life.LOOKS && "Turned off on this device it says nothing" in title -> Why.AFTER_A_START
             life == Life.PUSHES && t.phone.restarted -> Why.NO_SOURCE_TO_START
             life == Life.ALARM_ONLY && title.startsWith("treatments.txt: The carbs' window ends") -> Why.CARBS_AGE_UNKNOWN
+            life == Life.ALARM_ONLY && title.startsWith("missed.txt: A gap shorter than their repeats") -> Why.MUTE_ENDED_MEANWHILE
             life == Life.ALARM_ONLY && ("sensor-ended.txt" in title || t.phone.sensorEnds) -> Why.SERVICE_GONE
             t.firstOther()?.let { it in t.phone.heardAt } == true -> Why.SAME_SECOND
             else -> null
@@ -214,6 +221,11 @@ class FollowerTimelinesTest {
         if (title.startsWith("The follower's clock set back an hour")) {
             return missing.isNotEmpty() &&
                 missing.all { it.startsWith("No glucose data") }
+        }
+        // a fault of today (proposals/restart.txt): the awake phone's rules forgot its own low as it started, and nobody takes it away;
+        // an iPhone's screen is told whole at every look
+        if (!awake.mirror && title == "Sukrara starts again here with a glucose over 15 minutes old: their low goes") {
+            return more.isEmpty() && missing.all { it == "Low glucose at 65" }
         }
         val rings = here.rings().any { (s, what) -> what == "Sensor ended" && s - t in 0..LATE_S }
         return more.isEmpty() && missing.all { it in FollowerPhone.ENDED } && (rings || here.stands.lastKey() - t < LATE_S)
@@ -367,6 +379,15 @@ class FollowerTimelinesTest {
                 }
             }
         assertEquals(emptySet<String>(), wrong.toSet())
+    }
+
+    /** contracts/alerts/proposals/restart.txt, each still wrong. A cured one goes into `scenarios`, and its exception here goes. */
+    @Test fun faultsOfToday() {
+        val file = AlertScenarios.dir().resolveSibling("proposals/restart.txt")
+        val all = AlertScenarios.parse(file.name, file.readText()).associate { it.title to AlertScenarios.run(it) }
+        all.forEach { (title, wrong) -> println("FOLLOWER fault of today: $title | $wrong") }
+        assertEquals("faults", 2, all.size)
+        assertEquals("cured", emptySet<String>(), all.filterValues { it.isEmpty() }.keys)
     }
 
     /** The wearer's own No data comes in the second this phone's is due, before its alarm is through: No data rings all the same (#394). */

@@ -1,0 +1,17 @@
+# Sukrara: what an alert does as the app starts again after a while without a process. PROPOSALS: Android gets both wrong today, on the
+# wearer's own phone and on one that follows by its own rules, and FollowerTimelinesTest.faultsOfToday says so until they are cured.
+# In both nothing ran in between: the driver starts the app in the second in which its timer was due.
+
+scenario The app starts again with a glucose over 15 minutes old: its low goes
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose
+ 2  sensor off
+16:01  restart                      => clear low              # today it stays, still at 65, also once the glucose is back in range
+17
+
+scenario Mute all ends while the app is closed: a low that lasts rings as it starts again
+settings low.repeat=30
+ 0  glucose 65                      => Low glucose
+20  mute all 5                      => clear low
+25  restart                         => Low glucose            # today without sound, until its repeat; with repeats off, never
+26

@@ -76,7 +76,7 @@ import java.util.TreeMap
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class FollowerPhone(
     /** *Their settings* (it mirrors the wearer's alerts), or this phone's own rules. */
-    private val mirror: Boolean,
+    val mirror: Boolean,
     settings: AlertSettings,
     private val t0: Long,
     private val life: Life,
@@ -422,21 +422,29 @@ internal class FollowerPhone(
         if (off) alarmAt = null
         until(t)
         off = !look.done
-        if (look.events.isEmpty()) process.does { process.runtime.tick() }
         for (e in look.events) {
             when (e) {
                 is WakeEvent.Push -> reads(e.readings)
+
                 is WakeEvent.Log -> treatments.value = treatmentsOf(e.doses)
+
                 is WakeEvent.Own -> process.does { store.setSettings(e.settings) }
+
                 is WakeEvent.Wearers -> wearers.value = e.settings
+
                 // until when, not for how long
                 is WakeEvent.Given if e.input is AlertInput.MuteAll -> process.does { process.runtime.process(e.input) }
+
                 is WakeEvent.Given -> applies(e.input)
+
                 // how it began, which this one hears from its own hub
                 else -> Unit
             }
             scheduler.runCurrent()
         }
+        // a look looks at its rules whatever came: also for a reading that this one's hub keeps from them, impossible or an older one
+        val last = look.events.lastOrNull()
+        if (last !is WakeEvent.Given && last !is WakeEvent.Log) process.does { process.runtime.tick() }
     }
 
     private fun reads(new: List<Reading>) {

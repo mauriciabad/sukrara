@@ -142,7 +142,8 @@ class AlertWakeChaosTest {
     ): Pair<List<String>, List<Pair<WakePhone.Heard, Why>>> {
         val off = offs(log)
         val missing = same.toMutableList()
-        val extra = heard.filterNot { missing.remove(Rang(it.ring.elapsed, it.what)) }
+        // a look's own rings first: with the plan's of the same words in that second, the plan's is the one too many
+        val extra = heard.sortedBy { it.planned }.filterNot { missing.remove(Rang(it.ring.elapsed, it.what)) }
 
         fun why(h: WakePhone.Heard): Why? {
             val s = h.ring.elapsed
@@ -261,7 +262,12 @@ class AlertWakeChaosTest {
     }
 
     private fun around(wrong: List<String>, same: List<Rang>, heard: List<WakePhone.Heard>, log: List<Looked>): String {
-        val near = Regex("\\d+").find(wrong.first())!!.value.toLong().let { it - 6000..it + 900 }
+        val near =
+            Regex("\\d+")
+                .find(wrong.first())!!
+                .value
+                .toLong()
+                .let { it - 6000..it + 900 }
         val rang = heard.filter { it.s in near }.joinToString { "${it.s} ${it.what}${if (it.planned) " (plan)" else ""}" }
         val awake = same.filter { it.s in near }.joinToString { "${it.s} ${it.what}" }
         return "told the same $awake | asleep $rang | looks ${told(log, near)}"
