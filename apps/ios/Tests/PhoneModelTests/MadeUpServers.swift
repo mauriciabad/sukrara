@@ -62,11 +62,11 @@ final class MadeUpServers {
         return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
     }
 
-    func desk(sensor: (any SensorSource)? = nil) -> SourceDesk {
+    func desk(sensor: (any SensorSource)? = nil, clock: any TimeSource = SystemClock()) -> SourceDesk {
         SourceDesk(
             places: .fake(
                 host: "127.0.0.1", home: home, secrets: secrets, libreLinkUp: port(.libreLinkUp),
-                dexcomShare: port(.dexcomShare), relay: port(.relay))!, sensor: sensor)
+                dexcomShare: port(.dexcomShare), relay: port(.relay))!, sensor: sensor, clock: clock)
     }
 }
 
@@ -105,7 +105,7 @@ final class Told {
         case .pump(let it): pump = it
         case .wearer(let it): wearer = it
         case .wearerAlert(let it): alerts.append(it)
-        case .answered, .forgotten: break
+        case .answered, .forgotten, .pumpAlarms: break
         }
     }
 

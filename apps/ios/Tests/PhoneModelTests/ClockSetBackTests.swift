@@ -10,6 +10,9 @@ import Testing
 
 /// This iPhone's clock set back, by hand or by the network: the reading that came last is the newest, whatever its time.
 struct ClockSetBackTests {
+    /// Not a whole second, nor a whole millisecond: after a restart the store's time must still be the same one.
+    private func world() -> LiveWorld { LiveWorld(at: Date(timeIntervalSince1970: 1_800_000_000.123_456_7)) }
+
     private func inRange(_ world: LiveWorld, minutes: Int) async {
         for _ in 0..<minutes {
             await world.reading(120)
@@ -18,7 +21,7 @@ struct ClockSetBackTests {
     }
 
     @Test(arguments: [2.0, 4, 30, 60, 1440]) func aLowRingsAtOnce(minutesBack: Double) async {
-        let world = LiveWorld()
+        let world = world()
         await world.start()
         await inRange(world, minutes: 50)
         world.clock.set(forward: -minutesBack * 60)
@@ -29,7 +32,7 @@ struct ClockSetBackTests {
 
     /// iOS told of the change before the next reading: what shows then is old, never the values that are ahead.
     @Test func whatIsAheadLeavesTheCard() async {
-        let world = LiveWorld()
+        let world = world()
         await world.start()
         await inRange(world, minutes: 50)
         world.clock.set(forward: -30 * 60)
@@ -42,7 +45,7 @@ struct ClockSetBackTests {
     }
 
     @Test(arguments: [false, true]) func alsoWithTheAppEnded(before: Bool) async {
-        let world = LiveWorld()
+        let world = world()
         await world.start()
         await inRange(world, minutes: 50)
         if before {
@@ -55,6 +58,7 @@ struct ClockSetBackTests {
         }
         await world.start()
         await world.pass(minutes: 1)
+        #expect(!world.seen.values.contains(120))
         await world.reading(62)
         #expect(world.notifier.rang == ["low"])
         #expect(world.seen.values.last == 62)
@@ -62,10 +66,9 @@ struct ClockSetBackTests {
         #expect(await world.desk.newest("me").map { $0 <= world.clock.now } == true)
     }
 
-    /// An hour of readings, the clock an hour back for ten minutes, and right again: those of the hour are there again, and
-    /// each time has one reading.
+    /// An hour of readings, the clock an hour back for ten minutes, and right again: those of the hour are there again.
     @Test func putForwardAgainTheyAreBack() async {
-        let world = LiveWorld()
+        let world = world()
         await world.start()
         await inRange(world, minutes: 60)
         world.clock.set(forward: -3600)
@@ -76,14 +79,15 @@ struct ClockSetBackTests {
         #expect(world.seen.values == Array(repeating: 100, count: 10))
         world.clock.set(forward: 3600)
         await inRange(world, minutes: 45)
-        #expect(world.seen.values.filter { $0 == 120 }.count > 90)
-        #expect(world.seen.values.count < 60 + 10 + 45 + 1)
+        // but the ten minutes after the last one of the wrong clock (`EarlierClock.again`), as on Android
+        #expect(world.seen.values.filter { $0 == 120 }.count == 40 + 45)
+        #expect(world.seen.values.filter { $0 == 100 }.count == 10)
         #expect(world.notifier.rang.isEmpty)
     }
 
     /// An online source says its own times: this iPhone's clock changes nothing of them.
     @Test func anotherSourceKeepsItsTimes() async {
-        let world = LiveWorld()
+        let world = world()
         await world.start(SourceFacts(person: .yours, kind: .libreLinkUp))
         await inRange(world, minutes: 5)
         let real = world.clock.now

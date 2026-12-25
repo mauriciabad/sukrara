@@ -194,7 +194,7 @@ struct LiveLogicTests {
         #expect(seen.alerts.relaxed[.low] == AlertSettings().notificationActions.relaxMin)
         #expect(seen.alerts.muteAll != nil)
         #expect(world.notifier.rang.isEmpty)
-        #expect(!seen.isReady)
+        #expect(seen.isReady)
     }
 
     /// No data goes on counting from the last reading, whatever the app did meanwhile.

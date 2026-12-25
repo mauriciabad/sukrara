@@ -21,7 +21,9 @@ struct SensorView: View {
                     if isPaired {
                         if let sensor = model.sensor {
                             LabeledContent("Started") { date(sensor.start) }
-                            LabeledContent(sensor.endedAt == nil ? "Ends" : "Ended") { date(sensor.endedAt ?? sensor.end) }
+                            LabeledContent(sensor.endedAt == nil ? "Ends" : "Ended") {
+                                date(sensor.endedAt ?? sensor.end)
+                            }
                         } else {
                             Text("Its days show once it has answered.").foregroundStyle(.secondary)
                         }

@@ -138,6 +138,44 @@ import Testing
         await desk.end()
     }
 
+    /// iOS gives a sleeping app some seconds now and then: each source brings what is new within them.
+    @Test(arguments: [PhoneModel.SourceKind.libreLinkUp, .dexcomShare, .nightscout])
+    func oneWakeInTheBackgroundBringsWhatIsNew(_ kind: PhoneModel.SourceKind) async throws {
+        let servers = MadeUpServers()
+        let server: MadeUpServers.Server =
+            switch kind {
+            case .dexcomShare: .dexcomShare
+            case .nightscout: .nightscout
+            default: .libreLinkUp
+            }
+        try await servers.start(server)
+        try await servers.set(server, "lag=1500")
+        let told = Told()
+        let clock = LaterClock()
+        let desk = servers.desk(clock: clock)
+        desk.begin(told)
+        _ = await told.until { !$0.histories.isEmpty }
+        let login: SourceLogin =
+            switch kind {
+            case .dexcomShare: .dexcomShare(region: .ous, name: "alex", password: "right")
+            case .nightscout: .nightscout(address: "http://127.0.0.1:\(servers.port(.nightscout))", token: "")
+            default: .libreLinkUp(email: "alex@example.org", password: "right")
+            }
+        _ = await desk.signIn(login)
+        _ = await desk.choose(.yours, kind)
+        _ = await told.until { !$0.readings.isEmpty }
+        #expect(Date.now.timeIntervalSince(told.newest!) > 1400)
+
+        await desk.rest()
+        try await servers.set(server, "lag=20")
+        clock.by = 1200
+        let began = ContinuousClock.now
+        await desk.refresh(within: 20)
+        #expect(ContinuousClock.now - began < .seconds(15))
+        #expect(Date.now.timeIntervalSince(told.newest!) < 400)
+        await desk.end()
+    }
+
     @Test func newTermsAndNobodySharingAreSaidAndTriedAgainWithoutThePassword() async throws {
         let servers = MadeUpServers()
         try await servers.start(.libreLinkUp)
@@ -537,4 +575,10 @@ import Testing
         #expect(told.history == mine && told.name != "Ana")
         await desk.end()
     }
+}
+
+/// This Mac's clock, some time later.
+nonisolated private final class LaterClock: TimeSource, @unchecked Sendable {
+    var by: TimeInterval = 0
+    var now: Date { .now + by }
 }

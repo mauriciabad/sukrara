@@ -34,7 +34,10 @@ final class LiveLogic: Logic {
     private var why = WhyFacts()
     private var pump = PumpState.none
     private var link = LinkFacts()
-    private(set) var look = LookFacts()
+    /// As it shows: the person's own unit, and the card as the followed person set it (*Settings from*).
+    var look: LookFacts { LookFacts(unit: ownLook.unit, config: theirLook ?? ownLook.config) }
+    private var ownLook = LookFacts()
+    private var theirLook: GraphConfig?
     /// The person's own settings; the rules run `inUse`.
     private var own: AlertSettings
     private var wearer: FollowerSnapshot?
@@ -111,7 +114,7 @@ final class LiveLogic: Logic {
 
     /// Goes on where the app was ended: what was kept is shown and judged by before the source has said a word.
     private func resume() async {
-        look = await lookFile.load() ?? LookFacts()
+        ownLook = await lookFile.load() ?? LookFacts()
         tell(.look(look))
         tell(.source(state.source))
         if let id = state.history { await open(id) }
@@ -157,6 +160,9 @@ final class LiveLogic: Logic {
         case .pump(let now):
             pump = now
             tell(.pump(pump))
+        case .pumpAlarms(let now):
+            alerts.setPumpFollowing(state.source.isLinked)
+            alerts.pumpAlarms(now)
         case .link(let now):
             let ended = link.state == .following && ![.following, .none].contains(now.state)
             link = now
@@ -238,15 +244,18 @@ final class LiveLogic: Logic {
         readings.every = kind == .dexcomShare || kind == .careLink ? 300 : nil
         readings.open(stored, files.log.earlier ?? EarlierClock(), now: now, monotonic: clock.monotonic)
         await keepEarlier()
-        // whose it is, their settings and their log come before anything that may ring (#395)
+        // in the Mac's order (`AppModel`): the source that is read first, else a No data that is up would go for a moment, and
+        // its alarm with it; then whose it is, their log and their settings, before a reading may ring (#395)
+        alerts.sourceStarted(id)
         applyPerson()
         applyLog()
         applySettings()
-        alerts.sourceStarted(id)
         applySensor()
-        // from before the app was opened: no data counts from it, nothing rings about it
         if let newest = readings.newest {
-            alerts.reading(newest, stale: readings.graph.last?.stale, answered: false)
+            // this iPhone's own sensor said it: a low that is up goes on ringing without a new one. An older one, or another
+            // source's, is from before the app was opened: no data counts from it, nothing rings about it
+            let isNow = kind == .sensor && now.timeIntervalSince(newest.t) <= 15 * 60
+            alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow)
         }
     }
 
@@ -255,7 +264,7 @@ final class LiveLogic: Logic {
         if state.source.isLinked, wearer == nil { return early += new }
         await lookAtClock()
         let before = readings.newest
-        let changed = readings.add(new, now: clock.now)
+        let changed = readings.add(new.map(\.asKept), now: clock.now)
         guard !changed.isEmpty else { return }
         if let newest = readings.newest, newest.t != before?.t || newest.mgdl != before?.mgdl {
             alerts.sourceAnswered()
@@ -297,6 +306,7 @@ final class LiveLogic: Logic {
         alerts.asksSource = state.source.mustBeAsked
         alerts.setFollowsSomeoneElse(state.source.person == .theirs)
         alerts.setWearersOwn(state.source.person != .theirs)
+        if !state.source.isLinked { alerts.setPumpFollowing(false) }
     }
 
     private func applySettings() {
@@ -305,6 +315,9 @@ final class LiveLogic: Logic {
         alerts.settings(own.inUse(from: linked && own.source == .wearer ? .wearer : .custom, wearer: theirs))
         // what a mute held back may ring as soon as this phone mirrors: not before their settings are here
         alerts.setMirroring(linked && history != nil && wearer != nil && own.source == .wearer)
+        let before = theirLook
+        theirLook = linked && history != nil && own.source == .wearer ? .theirs(theirs) : nil
+        if theirLook != before { lookChanged() }
     }
 
     /// Whoever reads the sensor says when it ends; of any other source only an answer after the end does.
@@ -343,8 +356,9 @@ final class LiveLogic: Logic {
         applySensorEnd()
     }
 
+    /// *Sensor ended* is for who doesn't read the sensor (SPEC §10): never on the iPhone that does.
     private func applySensorEnd() {
-        guard history != nil else { return }
+        guard history != nil, state.source.kind != .sensor else { return }
         var known = sensor
         if let end = known?.end, let anew = alerts.anew, end <= anew.timeIntervalSince1970 { known = nil }
         let said: Int64? =
@@ -375,7 +389,12 @@ final class LiveLogic: Logic {
     }
 
     private func timeMoved() {
-        line.add { [weak self] in await self?.lookAtClock() }
+        line.add { [weak self] in
+            guard let self else { return }
+            await lookAtClock()
+            tellAlerts()
+            tellOutside()
+        }
         alerts.tick()
         tellAlerts()
         tellOutside()
@@ -456,17 +475,22 @@ final class LiveLogic: Logic {
     }
 
     func set(look new: LookFacts) async -> Answer {
-        do { try await lookFile.save(new) } catch { return .failure(.notStored) }
-        look = new
-        tell(.look(look))
-        if readings.trend != new.config.usedTrend {
-            readings.trend = new.config.usedTrend
-            readings.workAll()
-            tell(.readings(readings.graph))
-        }
+        // the card's look is the followed person's while it shows: only the unit is chosen here
+        let mine = LookFacts(unit: new.unit, config: theirLook == nil ? new.config : ownLook.config)
+        do { try await lookFile.save(mine) } catch { return .failure(.notStored) }
+        ownLook = mine
+        lookChanged()
         tellAlerts()
         tellOutside()
         return .success(())
+    }
+
+    private func lookChanged() {
+        tell(.look(look))
+        guard readings.trend != look.config.usedTrend else { return }
+        readings.trend = look.config.usedTrend
+        readings.workAll()
+        tell(.readings(readings.graph))
     }
 
     // MARK: whose glucose, and from where
@@ -535,7 +559,9 @@ final class LiveLogic: Logic {
     }
 
     /// All that came so far is handled and on the disk.
-    func settled() async { await line.answer(()) {} }
+    func settled() async {
+        repeat { await line.answer(()) {} } while isSensorDue
+    }
 
     // MARK: telling
 

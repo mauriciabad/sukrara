@@ -105,19 +105,27 @@ final class HubDevice: ScenarioDevice {
         news.append(.treatments(LogFacts(entries: entries)))
         if let reading { news.append(.readings([reading])) }
         if let answered { news.append(.answered(answered)) }
+        if let pumpAlarms { news.append(.pumpAlarms(pumpAlarms)) }
         return news + [.wearer(wearer)]
     }
 
     private var wearer: FollowerSnapshot {
         var snapshot = FollowerSnapshot.empty
-        snapshot.wearerSettings = MirroredSettings(u: 1, json: String(decoding: settings.encoded(), as: UTF8.self))
+        var all = (try? JSONSerialization.jsonObject(with: settings.encoded())) as? [String: Any] ?? [:]
+        if let look = trend {
+            var graph = all["graph"] as? [String: Any] ?? [:]
+            graph["trend"] = look.trend.rawValue
+            graph["trendSame"] = look.trendSame.rawValue
+            all["graph"] = graph
+        }
+        let json = (try? JSONSerialization.data(withJSONObject: all)) ?? Data()
+        snapshot.wearerSettings = MirroredSettings(u: 1, json: String(decoding: json, as: UTF8.self))
         return snapshot
     }
 
     private func tell(_ news: [SourceNews]) async {
         news.forEach(desk.tell)
         await logic?.settled()
-        if let pumpAlarms, role != .wearer { logic?.alerts.pumpAlarms(pumpAlarms) }
     }
 
     /// The source is there: whose glucose comes is known.
@@ -141,7 +149,7 @@ final class HubDevice: ScenarioDevice {
             }
         }
         let logic = if let logic = self.logic { logic } else { await open() }
-        await followTrend(monotonic)
+        await followTrend()
         if role != .wearer { await read() }
         switch input {
         case .reading(let r):
@@ -196,7 +204,7 @@ final class HubDevice: ScenarioDevice {
         case .wearer(let event): await tell([.wearerAlert(try event.payload(now: now))])
         case .pumpAlarms(let alarms):
             pumpAlarms = alarms
-            logic.alerts.pumpAlarms(alarms)
+            await tell([.pumpAlarms(alarms)])
         case .pumpSet: post.wrong("an iPhone knows no infusion set")
         case .swiped(let what): swipe(what, logic)
         case .restart: await restart()
@@ -207,6 +215,8 @@ final class HubDevice: ScenarioDevice {
     func settle(now: Date, monotonic: TimeInterval) async throws -> [ScenarioSaw] {
         pass(to: now, monotonic)
         guard let logic else { return [] }
+        // the followed phone is there, and goes on saying so
+        if saysEnded { await tell([.answered(clock.now)]) }
         for _ in 0..<3 {
             guard let at = wake.at, at <= now else { break }
             wake.ring()
@@ -237,7 +247,15 @@ final class HubDevice: ScenarioDevice {
         for f in swiped where logic?.alerts.dismissed.contains(f.kind.group) == true { post.saw.append(.resumed(f.kind, id: f.id)) }
     }
 
-    func nextCheck(after now: Date) -> Date? { wake.at }
+    func nextCheck(after now: Date) -> Date? {
+        saysEnded ? [wake.at, now.addingTimeInterval(60)].compactMap(\.self).min() : wake.at
+    }
+
+    /// A followed phone whose sensor has ended.
+    private var saysEnded: Bool {
+        guard role != .wearer, history != nil, let sensor else { return false }
+        return min(sensor.end, sensor.endedAt ?? .infinity) <= clock.now.timeIntervalSince1970
+    }
 
     /// Time passes, and the clock may have been changed.
     private func pass(to now: Date, _ monotonic: TimeInterval) {
@@ -249,14 +267,20 @@ final class HubDevice: ScenarioDevice {
         if abs(jump) > 0.001 { clock.set(forward: jump) }
     }
 
-    /// The person chose another *Trend arrow*.
-    private func followTrend(_ monotonic: TimeInterval) async {
-        let passed = Int(monotonic - (started ?? monotonic))
-        guard let logic, let now = trends.filter({ $0.key <= passed }).max(by: { $0.key < $1.key })?.value,
-            now != logic.look.config
-        else { return }
-        _ = await logic.set(look: LookFacts(config: now))
+    /// The *Trend arrow* of this moment, as the wearer chose it.
+    private var trend: GraphConfig? {
+        let passed = Int((monotonic ?? 0) - (started ?? 0))
+        return trends.filter { $0.key <= passed }.max { $0.key < $1.key }?.value
     }
+
+    /// The person chose another *Trend arrow*; who mirrors them hears it from their phone.
+    private func followTrend() async {
+        guard let logic, let now = trend, now != told else { return }
+        told = now
+        _ = await logic.set(look: LookFacts(config: now))
+        if role == .mirroring, history != nil { await tell([.wearer(wearer)]) }
+    }
+    private var told: GraphConfig?
 
     /// The log as it is now: what is new in it, and what was deleted.
     private func log(_ list: [AlertTreatment], _ logic: LiveLogic) async {

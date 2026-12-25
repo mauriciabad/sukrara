@@ -29,7 +29,8 @@ struct SourceView: View {
                 Section {
                     Button(model.source.kind == nil ? "Choose Source" : "Change Source") { change = .whose }
                 } footer: {
-                    if model.source.kind != nil {
+                    // the one that waits says it already
+                    if model.source.kind != nil, model.source.next == nil {
                         Text("The one in use goes on, with its alerts, until the new one gives glucose.")
                     }
                 }
@@ -284,7 +285,7 @@ struct WhosePeopleView: View {
                             Text(verbatim: Words.person(person))
                             Spacer()
                             if person.id == model.accounts[kind]?.reads {
-                                Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
+                                Image(systemName: "checkmark").foregroundStyle(Color.accentColor).fontWeight(.semibold)
                             }
                         }
                         .contentShape(.rect)

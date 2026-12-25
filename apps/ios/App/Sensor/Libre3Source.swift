@@ -66,7 +66,8 @@ final class Libre3Source: SensorSource {
     private func take(_ news: ReaderNews) {
         switch news {
         case .readings(let readings):
-            newest = max(newest ?? .distantPast, readings.map(\.t).max() ?? .distantPast)
+            // no reading is of a time to come: that one is from before the clock was set back
+            newest = max(min(newest ?? .distantPast, .now), readings.map(\.t).max() ?? .distantPast)
             tell?(.readings(readings))
         case .heard(let at): tell?(.answered(at))
         case .facts(let facts):
@@ -97,7 +98,7 @@ final class Libre3Source: SensorSource {
             tell?(.why(WhyFacts(state: .connecting)))
             sayQuiet(in: 300)
         case .searching(isFirst: false), .connecting(isFirst: false):
-            sayQuiet(in: max(0, Self.quietAfter + (newest?.timeIntervalSinceNow ?? 0)))
+            sayQuiet(in: max(0, Self.quietAfter + min(0, newest?.timeIntervalSinceNow ?? 0)))
         case .warmingUp(let until): tell?(.why(WhyFacts(state: .warmUp, until: until)))
         case .ended(let at): tell?(.why(WhyFacts(state: .sensorEnded, since: at)))
         case .taken: tell?(.why(WhyFacts(state: .sensorTaken, since: newest)))

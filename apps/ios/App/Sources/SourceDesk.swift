@@ -301,7 +301,8 @@ final class SourceDesk: Desk, Accounts {
 
     var facts: SourceFacts {
         SourceFacts(
-            person: choice.current?.person, kind: choice.current?.kind, pairing: choice.pairing, next: choice.next?.kind,
+            person: choice.current?.person, kind: choice.current?.kind, pairing: choice.pairing,
+            next: choice.next?.kind,
             nextPerson: choice.next?.person)
     }
 
@@ -490,9 +491,13 @@ final class SourceDesk: Desk, Accounts {
             next.read.kind != .sukrara || follow.link.isFollowing,
             // no sensor is paired yet: silence isn't a reason to leave a source that may come back
             next.read.kind != .sensor || choice.pairing == .paired,
-            Self.takesOver(old: old.newest, new: next.newest, now: clock.now),
-            change({ ($0.current, $0.next) = (next.read, nil) })
+            // a sensor that warms up gives nothing for an hour: whatever is there goes on, also when it is silent now
+            Self.takesOver(
+                old: next.read.kind == .sensor ? clock.now : old.newest, new: next.newest, now: clock.now)
         else { return }
+        // on a full disk it is kept with the next change: the new one's lows don't wait for that
+        (choice.current, choice.next) = (next.read, nil)
+        try? save()
         self.next = nil
         current = next
         let leaves = old.read.kind == .sukrara
@@ -714,7 +719,9 @@ final class SourceDesk: Desk, Accounts {
         switch answer {
         case .connected(let people, let picked):
             if let picked {
-                guard change({ $0.picks[SourceKind.libreLinkUp.rawValue] = picked }) else { return .failure(.notStored) }
+                guard change({ $0.picks[SourceKind.libreLinkUp.rawValue] = picked }) else {
+                    return .failure(.notStored)
+                }
                 return .success(.ready)
             }
             return .success(.choose(people.map { Account.Person(id: $0.id, name: $0.name.orNil) }))

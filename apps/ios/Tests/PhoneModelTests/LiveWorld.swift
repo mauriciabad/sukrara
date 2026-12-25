@@ -62,8 +62,9 @@ final class LiveWorld {
         await logic.settled()
     }
 
+    /// Stamped as a sensor's: a time with any fraction of a second.
     func reading(_ mgdl: Int, minutesAgo: Double = 0) async {
-        let t = Date(timeIntervalSince1970: (clock.now.timeIntervalSince1970 - minutesAgo * 60).rounded())
+        let t = clock.now.addingTimeInterval(-minutesAgo * 60)
         await tell([.answered(clock.now), .readings([Reading(t: t, mgdl: mgdl)])])
     }
 
