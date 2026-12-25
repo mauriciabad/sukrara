@@ -542,8 +542,8 @@
         "kind": "card",
         "entry": "CardWidgetView.card (GlucoseCard.widgetImage); GlucoseLiveActivity's LockScreenCard (CardPicture, GlucoseCard.draw)",
         "parts": ["all"],
-        "size": "the Home Screen widget's content on the smallest and the largest iPhone (small, medium, large, 16 pt margins off); the Live Activity on the Lock Screen: 371 or 408 pt less 12 on each side, 128 tall, 108 under the line with a name or an old reading's age. Not in 'sizes': the Lock Screen's rectangular widget, Apple's 157 x 72 to 172 x 76, in one ink: with two lines in the value's place (the sensor ended, a pill) the card has no room left for its graph there, and the layout rules want one",
-        "sizes": [[123, 123], [138, 138], [297, 123], [332, 138], [297, 313], [332, 350], [347, 128], [347, 108]],
+        "size": "the Home Screen widget's content on the smallest and the largest iPhone (small, medium, large, 16 pt margins off); the Live Activity on the Lock Screen: 371 or 408 pt less 12 on each side, 128 tall, 108 under the line with a name or an old reading's age. The Lock Screen's rectangular widget, Apple's 157 x 72 to 172 x 76, in one ink: so low that the hours and the treatments' amounts under the plot give way to the line",
+        "sizes": [[157, 72], [172, 76], [123, 123], [138, 138], [297, 123], [332, 138], [297, 313], [332, 350], [347, 128], [347, 108]],
         "files": ["apps/ios/Widget/CardWidget.swift", "apps/ios/Widget/GlucoseLiveActivity.swift", "apps/ios/Widget/CardPictures.swift"]
       },
       {

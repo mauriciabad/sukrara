@@ -184,6 +184,26 @@ enum DefaultAlertRules {
         try checkAllSurfaces(words: .es, android: nil)
     }
 
+    /// The iPhone's rectangular Lock Screen widget is the lowest card with a graph: its line is there whatever stands in the value's
+    /// place and whatever was logged, instead of an empty strip.
+    @Test(arguments: [CGSize(width: 157, height: 72), CGSize(width: 172, height: 76)])
+    func aLowCardKeepsItsLine(_ size: CGSize) {
+        let scenes = (GraphFixtures.object("layout/scenes.json")["scenes"] as? [[String: Any]] ?? []).map(Self.scene)
+        var withGraph = 0
+        for sc in scenes {
+            let lay = GlucoseCard.draw(
+                cardContext(size), size: size, readings: sc.readings, marks: sc.marks, now: now,
+                CardSurface.widgetCombined.style(
+                    GraphConfig(), sensor: sc.sensor, pause: sc.pause, pump: sc.pump, words: .en),
+                GraphPalette.of(dark: false), surface: .widgetCombined, part: .all,
+                alerts: DefaultAlertRules.alerts(sc.readings, sc.marks, now: now))
+            guard lay.first("chart") != nil else { continue }  // no reading for 3 h: the value's face alone
+            withGraph += 1
+            #expect((lay.first("chart.plot")?.box?.height ?? 0) >= GlucoseGraph.minPlot, "\(sc.id)")
+        }
+        #expect(withGraph > 10)
+    }
+
     /// The widgets look like the PoC's (#181, contracts/graph/widgets/poc.json, the PoC's own widget cards): each case
     /// drawn with the Mac widget's style at the same card size, scene and settings shows the same value, time, trend,
     /// slots (their numbers without "%"), chart window and % column. The boxes are Android's to match (SF Pro is

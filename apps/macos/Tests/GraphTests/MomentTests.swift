@@ -146,7 +146,7 @@ import Testing
         }
         #expect(day(now) == nil)
         let box = try #require(day(now - 26 * 3600))
-        #expect(box.height == 24 && box.width > 60)
+        #expect(box.height == GlucoseGraph.nowPill && box.width > 60)
     }
 
     /// After three hours without a reading every card has the value's face instead of its chart, but the one somebody can
@@ -172,7 +172,7 @@ import Testing
         #expect(there.first("chart.plot") != nil && there.first("chart.sensor") != nil)
         // and it says that there is no value now
         #expect(there.first("value.number") == nil)
-        #expect(there.elements.contains { $0.info.contains("No reading") }, "\(there.elements.map(\.info))")
+        #expect(there.first("value.none")?.info == "NO_READINGS")
     }
 
     @Test func daysHaveTheirNames() {
@@ -205,11 +205,17 @@ import Testing
         let part = data.showing(from: from, to: end, of: [Array(all[..<900]), Array(all[900...])], slots: slots)
         #expect(part.readings.count < 900)
         let view = ChartView(end: end, now: 1)
-        let whole = GlucoseCard.picture(
-            surface: .test, size: size, config: config, data: data, unit: .mgdl, dark: false, view: view)
-        let less = GlucoseCard.picture(
-            surface: .test, size: size, config: config, data: part, unit: .mgdl, dark: false, view: view)
-        #expect(whole.image?.dataProvider?.data == less.image?.dataProvider?.data)
+        func drawn(_ data: CardData) throws -> CFData {
+            let picture = GlucoseCard.picture(
+                surface: .test, size: size, config: config, data: data, unit: .mgdl, dark: false, view: view)
+            return try #require(picture.image?.dataProvider?.data)
+        }
+        #expect(
+            try drawTheSame {
+                try drawn(data)
+            } _: {
+                try drawn(part)
+            })
     }
 
     // MARK: said

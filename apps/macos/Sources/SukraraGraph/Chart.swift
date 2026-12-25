@@ -25,6 +25,8 @@ enum GlucoseGraph {
     }
     /// The hour labels' row under the plot, and a treatment label's box (pt, at the chart's text scale; `TEXT_ROW_DP`).
     static let textRow: CGFloat = 14
+    /// The smallest plot that is drawn, each way (pt; `MIN_PLOT_DP`).
+    static let minPlot: CGFloat = 20
     /// `alerts` = the rules behind the treatments' mute lines (nil = no lines). `sensor` = the life badge to put in the
     /// hour-label row (`sensorTop`); only `GlucoseCard` decides that (`GlucoseCard.sensorSpot`), so only it calls this
     /// (tools/check `graph-surface`).
@@ -78,15 +80,18 @@ enum GlucoseGraph {
             } : []
         // the pump's parts stacked on the sensor badge, and the dent they take from the bottom part (`PumpDent`): a
         // pump card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
-        let partItems =
-            labels ? pump.map { PumpBadges.items($0.parts, words: st.words, st) } ?? [] : []
+        let badges = labels ? pump.map { PumpBadges.items($0.parts, words: st.words, st) } ?? [] : []
         // the pump's alarms with an icon in the window: the treatment row is there for them too
         let alarms = (pumpChart?.alarms ?? []).filter { TimeInterval($0.t) >= from && TimeInterval($0.t) <= end }
-        let lane =
-            shownMarks0.contains { show.has($0.k, MarkShow.point) || mutes($0) } || !partItems.isEmpty
-            || !alarms.isEmpty
+        let marked = shownMarks0.contains { show.has($0.k, MarkShow.point) || mutes($0) } || !alarms.isEmpty
+        // A chart too low for its line and the row of words under it (the iPhone's Lock Screen: 36 pt in all) keeps the
+        // line: no hours, no amounts, no badges, no empty place either.
+        let hasRow =
+            area.height - (3 + (marked || !badges.isEmpty ? 12 : 0)) * d - Self.textRow * t - strip >= Self.minPlot * d
+        let partItems = hasRow ? badges : []
+        let lane = marked || !partItems.isEmpty
         let dent: PumpDent? =
-            pump != nil && labels
+            pump != nil && labels && hasRow
             ? PumpDent.of(
                 partItems, minX: area.minX, maxY: area.maxY, lane1: 0, under: band ? under : nil, sensor: sensor?.label,
                 d: d, ts: ts)
@@ -128,14 +133,14 @@ enum GlucoseGraph {
                 dent?.clearOfLane(left + CGFloat(($0.t - from) / st.window) * (right - left), d: d) ?? true
             }
             let layout =
-                shownMarks.isEmpty
+                shownMarks.isEmpty || !hasRow
                 ? nil
                 : TreatmentMarks.layout(
                     shownMarks, x: { left + CGFloat(($0 - from) / st.window) * (right - left) }, now: now,
                     minX: area.minX, maxX: area.maxX, lanes: lanes(area.height, d: d), d: d, show: show,
                     words: st.words, textScale: ts, reserve: dent?.hourX, looks: looks)
             let lane1: CGFloat = layout?.twoLanes == true ? TreatmentMarks.laneH * t : 0
-            let textRow = labels || !(layout?.labels.isEmpty ?? true)
+            let textRow = hasRow && (labels || !(layout?.labels.isEmpty ?? true))
             let top = area.minY + 3 * d
             let bottom = area.maxY - (textRow ? Self.textRow * t : 0) - lane1
             let plotBottom = (lane ? bottom - 12 * d : bottom) - strip
@@ -153,9 +158,10 @@ enum GlucoseGraph {
         // A scrolling surface eases the plot's bottom (the treatment lane and the second label row come and go with the
         // marks in the window and the zoom) instead of letting the plot jump: `view.plotInset` is the distance from the
         // area's bottom it draws at; the marker lane and the label rows follow it (GlucoseGraph.kt).
-        let plotBottom = view?.plotInset.map { min(max(area.maxY - $0, top + 20 * d), area.maxY) } ?? g.plotBottom
+        let plotBottom =
+            view?.plotInset.map { min(max(area.maxY - $0, top + Self.minPlot * d), area.maxY) } ?? g.plotBottom
         let eased = view?.plotInset != nil
-        let textRow = labels || !(layout?.labels.isEmpty ?? true)
+        let textRow = hasRow && (labels || !(layout?.labels.isEmpty ?? true))
         let lane1: CGFloat =
             !eased
             ? g.lane1
@@ -168,7 +174,7 @@ enum GlucoseGraph {
         func x(_ t: TimeInterval) -> CGFloat { left + CGFloat((t - from) / st.window) * (right - left) }
         rec.add("chart", area, "\(Int(st.window / 3600))h")
         if end < now { rec.add("chart.window", nil, "\(Int((from - now) / 60))m..\(Int((end - now) / 60))m") }
-        guard right - left >= 20 * d, plotBottom - top >= 20 * d else {
+        guard right - left >= Self.minPlot * d, plotBottom - top >= Self.minPlot * d else {
             rec.add("chart.tooSmall", area)
             if let sensor { rec.add("chart.sensor", nil, "\(sensor.label) (no room)") }
             return
@@ -243,7 +249,7 @@ enum GlucoseGraph {
         // 1.95u, #216)
         // (a pump card's: the dent's hour row, the badge stack's room)
         let badgeEnd: CGFloat? =
-            labels
+            labels && hasRow
             ? dent.map(\.hourX)
                 ?? sensor.map { area.minX + SensorBadge.width($0, h: Self.sensorDp * t) + Self.badgeCut * d } : nil
         while hour.timeIntervalSince1970 <= end {
@@ -257,7 +263,7 @@ enum GlucoseGraph {
                     ctx.strokeLineSegments(between: [CGPoint(x: gx, y: top), CGPoint(x: gx, y: gb)])
                     if fade < 1 { ctx.setStrokeColor(pal.grid.a(pal.decor)) }
                 }
-                if labels {
+                if labels && hasRow {
                     let s =
                         step >= 24
                         ? Clock.dayLabel(hour) : Clock.hourLabel(cal.component(.hour, from: hour))
@@ -608,7 +614,9 @@ enum GlucoseGraph {
         // user, 2026-10-19/21), drawn last, over whatever passes under it: its outline is erased (`.destinationOut`,
         // `badgeCut` around it) from the treatment and hour labels, which are laid out as if it weren't there, so it
         // never pushes a label into a second row or makes anything jump while the chart scrolls (the user, 2026-10-22).
-        if let sensor, labels {
+        if let sensor, labels, !hasRow {
+            rec.add("chart.sensor", nil, "\(sensor.label) (no room)")
+        } else if let sensor, labels {
             let sy = sensorTop(area.maxY, lane1: lane1, d: d, textScale: ts)
             let box = CGRect(x: area.minX, y: sy, width: sensorWidth(sensor.label, d: t), height: sensorDp * t)
             let c = Self.badgeCut * d, cut = box.insetBy(dx: -c, dy: -c)
