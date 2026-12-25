@@ -4,7 +4,12 @@
 package app.mauri.sukrara
 
 import android.app.Activity
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Intent
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertKind
@@ -12,6 +17,7 @@ import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.debug.SyntheticSource
 import app.mauri.sukrara.monitor.alerts.AlertRuntime
+import app.mauri.sukrara.monitor.notify.AppActivities
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +47,39 @@ import java.time.Instant
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33, 36], application = App::class)
 class AnswerOutlivesScreenTest {
+    /** Android Auto's side of `CarConnection`. */
+    class Auto : ContentProvider() {
+        override fun onCreate() = true
+
+        override fun query(
+            uri: Uri,
+            projection: Array<out String>?,
+            selection: String?,
+            args: Array<out String>?,
+            sort: String?,
+        ): Cursor = MatrixCursor(arrayOf("CarConnectionState")).apply { addRow(arrayOf(onScreen)) }
+
+        override fun getType(uri: Uri): String? = null
+
+        override fun insert(
+            uri: Uri,
+            values: ContentValues?,
+        ): Uri? = null
+
+        override fun update(
+            uri: Uri,
+            values: ContentValues?,
+            selection: String?,
+            args: Array<out String>?,
+        ) = 0
+
+        override fun delete(
+            uri: Uri,
+            selection: String?,
+            args: Array<out String>?,
+        ) = 0
+    }
+
     private val app: App = ApplicationProvider.getApplicationContext()
     private val running = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -55,8 +94,13 @@ class AnswerOutlivesScreenTest {
 
     private fun answered() = waiting()?.optBoolean("answered") == true
 
-    private fun until(what: () -> Boolean): Boolean {
-        val end = System.nanoTime() + 15_000_000_000L
+    private fun until(what: () -> Boolean) = until(seconds = 15, what)
+
+    private fun until(
+        seconds: Long,
+        what: () -> Boolean,
+    ): Boolean {
+        val end = System.nanoTime() + seconds * 1_000_000_000L
         while (System.nanoTime() < end) {
             shadowOf(Looper.getMainLooper()).idle()
             if (what()) return true
@@ -104,11 +148,55 @@ class AnswerOutlivesScreenTest {
         assertTrue("the answer of ${screen.simpleName} counts", until(::answered))
     }
 
-    @Test fun `a tap on the alert`() = turnedAtOnce(MainActivity::class.java, Intent(app, MainActivity::class.java))
+    @Test fun `a tap on the alert`() = turnedAtOnce(MainActivity::class.java, AppActivities.launch(app))
+
+    /** What the phone's icon sends, and Android Auto for a tap on the music's card in the car. */
+    private fun launcher() = requireNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName))
+
+    private fun opened(intent: Intent) {
+        Robolectric.buildActivity(MainActivity::class.java, intent).create().destroy()
+    }
+
+    /** SPEC §4 "The car's screen is not the phone", through everything between Android Auto's word and the alerts. */
+    @Test fun `opened by its icon it is an answer, but not while a car may have done it`() {
+        fun carSays(state: Int) {
+            onScreen = state
+            app.sendBroadcast(Intent("androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"))
+        }
+
+        fun mayTap() = app.graph.car.port.carMayTap.value
+        assertTrue("no car", until { mayTap() == false })
+        Robolectric.setupContentProvider(Auto::class.java, "androidx.car.app.connection")
+        carSays(PROJECTION)
+        assertTrue("in the car", until { mayTap() == true })
+        opened(launcher())
+        assertFalse("a tap in the car", until(seconds = 2, ::answered))
+        // the car has only just gone
+        carSays(0)
+        assertTrue(until { !app.graph.car.port.state.value.connected })
+        opened(launcher())
+        assertFalse("its last tap", until(seconds = 2, ::answered))
+        opened(AppActivities.launch(app))
+        assertTrue("a tap on the alert, on the phone", until(::answered))
+    }
+
+    @Test fun `without a car its icon is an answer`() {
+        assertTrue("no car", until { app.graph.car.port.carMayTap.value == false })
+        opened(launcher())
+        assertTrue(until(::answered))
+    }
 
     @Test fun `the lengths of Mute`() =
         turnedAtOnce(
             MuteAlertActivity::class.java,
             Intent(app, MuteAlertActivity::class.java).putExtra(NavTargets.EXTRA_ALERT_KIND, AlertKind.VERY_LOW.wire),
         )
+
+    private companion object {
+        /** On a car's screen, in `CarConnection`'s words. */
+        const val PROJECTION = 2
+
+        /** What [Auto] says. */
+        @Volatile var onScreen = 0
+    }
 }
