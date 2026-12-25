@@ -1,0 +1,89 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+#if DEBUG
+    import Foundation
+    import SukraraCore
+    import SukraraGraph
+    import SukraraShare
+
+    /// Made-up glucose through the real hub: whatever is chosen, a sensor is on at once and sends a reading a minute
+    /// (`-example live`; `everySeconds` for a hurry). Its files are apart from the real app's, and the yellow top says what
+    /// it is.
+    final class ExampleDesk: Desk {
+        private var tell: (SourceNews) -> Void = { _ in }
+        private var source: SourceFacts
+        private let every: Double
+        private var sending: Task<Void, Never>?
+        private let began = Date.now
+
+        init(chosen: SourceFacts = SourceFacts(person: .yours, kind: .sensor, pairing: .paired), every: Double = 60) {
+            source = chosen
+            self.every = every
+        }
+
+        func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void) {
+            self.tell = tell
+            tell(.source(source))
+            Task { await begin(since: newest("example")) }
+        }
+
+        private func begin(since: Date?) {
+            sending?.cancel()
+            guard source.kind != nil, source.kind != .sensor || source.pairing == .paired else { return tell(.history(nil)) }
+            tell(.history("example"))
+            let now = Date.now
+            tell(
+                .sensor(
+                    SensorInfo(
+                        start: now.timeIntervalSince1970 - 5 * 86_400, end: now.timeIntervalSince1970 + 9 * 86_400,
+                        warmupEnd: now.timeIntervalSince1970 - 5 * 86_400 + 3600, renew: .here)))
+            let from = max(since ?? .distantPast, now.addingTimeInterval(-86_400))
+            let missed = stride(from: 0.0, to: now.timeIntervalSince(from), by: 60).map { now.addingTimeInterval(-$0) }
+            tell(.readings(missed.map(reading)))
+            sending = Task { [weak self, every] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(every))
+                    guard !Task.isCancelled else { return }
+                    self?.send()
+                }
+            }
+        }
+
+        private func send() {
+            tell(.why(WhyFacts()))
+            tell(.answered(.now))
+            tell(.readings([reading(at: .now)]))
+        }
+
+        /// Up and down between 62 and 218 in three hours.
+        private func reading(at t: Date) -> Reading {
+            let wave = sin(t.timeIntervalSince1970 / 10_800 * 2 * .pi) + 0.25 * sin(t.timeIntervalSince1970 / 2_900)
+            // `-value 50`: always that
+            let fixed = UserDefaults.standard.integer(forKey: "value")
+            if fixed > 0 { return Reading(t: Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded()), mgdl: fixed) }
+            return Reading(t: Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded()), mgdl: Int(135 + 66 * wave))
+        }
+
+        func look() {}
+
+        func choose(_ person: Whose, _ kind: SourceKind) async -> Answer {
+            source = SourceFacts(person: person, kind: kind)
+            tell(.source(source))
+            begin(since: nil)
+            return .success(())
+        }
+        func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { .failure(.noLogic) }
+        func forgetInvite() async {}
+        func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { .failure(.noLogic) }
+        func stopFollowing() async -> Answer { .failure(.noLogic) }
+        func scanSensor() async -> Result<ScanOutcome, Refusal> {
+            source.pairing = .paired
+            tell(.source(source))
+            begin(since: nil)
+            return .success(.paired)
+        }
+        func signInToLibreView(email: String, password: String) async -> Answer { .failure(.noLogic) }
+        func log(_ entries: [Treatment]) async -> Answer? { nil }
+    }
+#endif

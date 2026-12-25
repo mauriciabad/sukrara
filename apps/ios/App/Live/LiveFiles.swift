@@ -1,0 +1,82 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import CryptoKit
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraGraph
+
+/// What the hub keeps of one person's log beside the readings.
+nonisolated struct KeptLog: Codable, Sendable {
+    var v = 1
+    /// Logged on this iPhone, deleted ones too.
+    var own = TreatmentLog()
+    /// What came with the glucose, as last told.
+    var given: [Treatment] = []
+    var locks: [String: LogFacts.Lock] = [:]
+    var name: String?
+    var sensor: SensorInfo?
+}
+
+/// What was read when the app ended.
+nonisolated struct KeptSource: Codable, Equatable, Sendable {
+    var v = 1
+    var source = SourceFacts()
+    /// Whose glucose (`SourceNews.history`); nil = nobody's.
+    var history: String?
+}
+
+/// The hub's files, in the app's own container. Every one can be read and written with the iPhone locked, from the first
+/// time it was unlocked on: iOS wakes the app in a pocket.
+nonisolated struct LiveFiles: Sendable {
+    let paths: SukraraPaths
+
+    private var folder: URL { paths.appSupport.appending(path: "live", directoryHint: .isDirectory) }
+    /// One folder per person (`SourceNews.history`): two histories never share a file.
+    private var histories: URL { folder.appending(path: "histories", directoryHint: .isDirectory) }
+    private var sourceFile: URL { file("source.json") }
+    var alertSettings: URL { file("alerts.json") }
+
+    private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
+
+    func source(_ clock: any TimeSource) -> JSONFileStore<KeptSource> { JSONFileStore(url: sourceFile, clock: clock) }
+    func look(_ clock: any TimeSource) -> JSONFileStore<LookFacts> {
+        JSONFileStore(url: file("look.json"), clock: clock)
+    }
+
+    /// A folder's name says whose it is, and can hold any id (an address, a key).
+    static func folderName(_ history: String) -> String {
+        let hash = SHA256.hash(data: Data(history.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        let safe = history.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(40)
+        return String(safe) + "-" + hash
+    }
+
+    func open(_ history: String, _ clock: any TimeSource) async -> OpenHistory<KeptLog> {
+        await .open(Self.folderName(history), new: KeptLog(), in: histories, clock: clock)
+    }
+
+    func prepare() {
+        let fm = FileManager.default
+        for folder in [paths.appSupport, folder, histories] {
+            try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            #if os(iOS)
+                // what is written in a folder gets its protection
+                try? fm.setAttributes(
+                    [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: folder.path
+                )
+            #endif
+        }
+    }
+
+    /// The iPhone was started and not unlocked yet: what is kept can't be read, and must not be taken for nothing.
+    var isLocked: Bool {
+        FileManager.default.fileExists(atPath: sourceFile.path) && (try? Data(contentsOf: sourceFile)) == nil
+    }
+
+    func loadAlertSettings() -> AlertSettings {
+        (try? Data(contentsOf: alertSettings)).map(AlertSettings.decode) ?? AlertSettings()
+    }
+
+    func save(_ settings: AlertSettings) throws { try StoreFiles.write(settings.encoded(), to: alertSettings) }
+}

@@ -5,34 +5,6 @@ import AppKit
 import SwiftUI
 @preconcurrency import UserNotifications
 
-/// Whether macOS lets Sukrara post Time Sensitive notifications on this Mac. Decided from the build's entitlement
-/// (`Entitlements.timeSensitive`: only a build with a provisioning profile has it) and what the person allows
-/// (`UNNotificationSettings.timeSensitiveSetting`), re-read at launch, on activation and when the panel opens. Whether
-/// Sukrara uses it is the person's choice ([FocusStatus], #184).
-enum TimeSensitive: Equatable {
-    /// Sukrara may post Time Sensitive notifications.
-    case on
-    /// The build may post Time Sensitive, but the person turned it off for Sukrara (System Settings › Notifications).
-    case turnedOff
-    /// The build has no Time Sensitive entitlement (built without a provisioning profile).
-    case unavailable
-
-    /// `setting` is the system's answer, `entitled` the build's entitlement, `permission` whether notifications were
-    /// asked for yet: before that the system's answer means nothing, and an entitled build may post Time Sensitive. An
-    /// entitled build the system still reports as not supported is told the truth: it can't.
-    init(setting: UNNotificationSetting, entitled: Bool, permission: NotificationPermission) {
-        if setting == .enabled {
-            self = .on
-        } else if !entitled {
-            self = .unavailable
-        } else if permission == .notAsked {
-            self = .on
-        } else {
-            self = setting == .disabled ? .turnedOff : .unavailable
-        }
-    }
-}
-
 /// Where Sukrara stands with a Focus (Do Not Disturb, Sleep…), the Mac's side of Android's *Do Not Disturb* item
 /// (#184). By default a Focus holds Sukrara's alerts back like any app's: no Time Sensitive, nothing around it. Letting
 /// Sukrara through is the person's choice (schema `alerts.throughFocus`), through macOS's own exception: the alerts that

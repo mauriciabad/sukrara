@@ -1,0 +1,365 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraTesting
+import Testing
+@preconcurrency import UserNotifications
+
+@testable import PhoneModel
+
+/// iOS as Sukrara sees it: what waits in it rings at its time by itself, whether Sukrara runs or not.
+private final class MadeUpIOS: SystemRings {
+    struct Waiting {
+        var request: UNNotificationRequest
+        var at: Date
+    }
+    /// Everything that sounded, in order: `kind` by which way.
+    var sounded: [String] = []
+    var delivered: [String: UNNotificationContent] = [:]
+    var toCome: [String: Waiting] = [:]
+    var alarmsToCome: [UUID: AlarmToSet] = [:]
+    var ringing: [UUID: AlarmToSet] = [:]
+    /// Every change asked for, in order.
+    var asked: [String] = []
+    var timeSensitiveAllowed = true
+    var alarmsAllowed = true
+    var refusesAlarms = false
+    var mostAlarms = 100
+    let clock: FakeClock
+
+    init(_ clock: FakeClock) { self.clock = clock }
+
+    /// The time goes to now: what was due happens.
+    func pass() {
+        for (id, w) in toCome.sorted(by: { $0.value.at < $1.value.at }) where w.at <= clock.now {
+            toCome[id] = nil
+            show(w.request)
+        }
+        for (id, a) in alarmsToCome where a.at <= clock.now {
+            alarmsToCome[id] = nil
+            ringing[id] = a
+            sounded.append("alarm \(a.title)")
+        }
+    }
+
+    private func show(_ r: UNNotificationRequest) {
+        delivered[r.identifier] = r.content
+        if r.content.sound != nil { sounded.append("notification \(r.content.title)") }
+    }
+
+    func add(_ request: UNNotificationRequest) async -> (any Error)? {
+        if let trigger = request.trigger as? UNTimeIntervalNotificationTrigger {
+            asked.append("plan")
+            toCome[request.identifier] = Waiting(
+                request: request, at: clock.now.addingTimeInterval(trigger.timeInterval))
+        } else {
+            show(request)
+        }
+        return nil
+    }
+    func waiting() async -> [UNNotificationRequest] { toCome.values.map(\.request) }
+    func removeWaiting(_ ids: [String]) {
+        asked.append("remove")
+        for id in ids { toCome[id] = nil }
+    }
+    func removeDelivered(_ ids: [String]) { for id in ids { delivered[id] = nil } }
+    func alarms() -> [UUID: Bool]? {
+        alarmsToCome.mapValues { _ in false }.merging(ringing.mapValues { _ in true }) { $1 }
+    }
+    struct Refused: Error {}
+    func setAlarm(_ alarm: AlarmToSet) async throws {
+        guard !refusesAlarms, alarmsToCome.count + ringing.count < mostAlarms else { throw Refused() }
+        alarmsToCome[alarm.id] = alarm
+    }
+    func endAlarm(_ id: UUID) {
+        alarmsToCome[id] = nil
+        ringing[id] = nil
+    }
+}
+
+private final class MadeUpBook: BookStoring {
+    var book: PhoneCenter.Book?
+    func load() -> PhoneCenter.Book? { book }
+    func save(_ book: PhoneCenter.Book) { self.book = book }
+}
+
+private final class KeptState: AlertStateStoring {
+    var state: AlertState?
+    func load() -> AlertState? { state }
+    func save(_ state: AlertState) { self.state = state }
+}
+
+/// The rules, the notifier and the center together over a made-up iOS. Sukrara runs only in `wake`; time passes in
+/// `sleep`, as in a pocket.
+@MainActor private final class Pocket {
+    let clock = FakeClock(steady: true)
+    let ios: MadeUpIOS
+    private let book = MadeUpBook()
+    private let state = KeptState()
+    private var settings: AlertSettings
+    private(set) var alerts: AlertController!
+    private var center: PhoneCenter!
+
+    private final class NoWake: WakeScheduling {
+        func schedule(at date: Date?, _ fire: @escaping @MainActor () -> Void) {}
+    }
+
+    init(_ settings: AlertSettings = AlertSettings()) async {
+        self.settings = settings
+        ios = MadeUpIOS(clock)
+        await launch()
+    }
+
+    /// iOS starts the app, also after it ended it.
+    func launch() async {
+        center = PhoneCenter(system: ios, clock: clock, store: book)
+        weak var made: AlertController?
+        let kept = settings
+        let notifier = Notifier(
+            center: center, sounds: nil, text: AlertText(language: .en), clock: clock, throughFocus: { true }
+        ) { made?.ringSettings ?? kept }
+        alerts = AlertController(settings: settings, clock: clock, store: state, notifier: notifier, wake: NoWake())
+        made = alerts
+        alerts.plansAhead = true
+        alerts.sourceStarted("sensor")
+        await center.settled()
+    }
+
+    func read(_ mgdl: Int) async {
+        alerts.reading(Reading(t: clock.now, mgdl: mgdl, sensorRate: 0))
+        await center.settled()
+    }
+
+    func wake(_ what: (AlertController) -> Void) async {
+        what(alerts)
+        await center.settled()
+    }
+
+    /// Nothing of Sukrara's runs; iOS goes on.
+    func sleep(_ seconds: Int) {
+        for _ in 0..<seconds {
+            clock.advance(by: 1)
+            ios.pass()
+        }
+    }
+
+    func stopAlarm() async {
+        ios.ringing = [:]
+        center.alarmAnswered()
+        await wake { $0.tick() }
+    }
+
+    var shown: [String] { ios.delivered.values.map(\.title).sorted() }
+}
+
+@MainActor @Suite struct PhoneCenterTests {
+    private var likeAnAlarm: AlertSettings {
+        var s = AlertSettings()
+        s[.noData].alarm = true
+        return s
+    }
+
+    @Test func aHighRingsByNotificationAVeryLowByTheAlarmAlone() async {
+        let p = await Pocket()
+        await p.read(200)
+        await p.wake { _ in }
+        p.sleep(3)
+        #expect(!p.ios.sounded.contains { $0.hasPrefix("alarm") })
+        let before = p.ios.sounded.count
+        p.sleep(57)
+        await p.read(50)
+        p.sleep(3)
+        #expect(Array(p.ios.sounded.dropFirst(before)) == ["alarm Very low"])
+        #expect(p.shown == ["Very low"])
+        #expect(p.ios.delivered.values.first?.interruptionLevel == .timeSensitive)
+    }
+
+    @Test func theAlarmGoesWithTheLow() async {
+        let p = await Pocket()
+        await p.read(50)
+        p.sleep(60)
+        #expect(p.ios.ringing.count == 1)
+        await p.read(95)
+        #expect(p.ios.ringing.isEmpty && p.shown.isEmpty)
+        #expect(!p.ios.toCome.values.contains { $0.request.content.title != "No data" })
+    }
+
+    @Test func aMuteEndsItAndWhatWasToCome() async {
+        let p = await Pocket()
+        await p.read(50)
+        p.sleep(10)
+        await p.wake { $0.perform(.mute(.low, minutes: 60)) }
+        #expect(p.ios.ringing.isEmpty)
+        #expect(p.shown.count == 1)  // the muted note
+        #expect(p.ios.toCome.values.allSatisfy { $0.at >= p.clock.now.addingTimeInterval(19 * 60) })
+        #expect(p.ios.alarmsToCome.values.allSatisfy { $0.at >= p.clock.now.addingTimeInterval(19 * 60) })
+    }
+
+    /// Asleep from the reading on: iOS rings the repeat at its minute, the next reading adds no ring.
+    @Test func theRepeatRingsInItsMinuteOnceWhetherSukraraRunsOrNot() async {
+        let p = await Pocket()
+        await p.read(50)
+        p.sleep(20)
+        await p.stopAlarm()
+        p.sleep(300)
+        #expect(
+            p.ios.sounded == ["alarm Very low", "notification Very low"]
+                || p.ios.sounded == ["alarm Very low", "alarm Very low"])
+        await p.read(49)
+        p.sleep(20)
+        #expect(p.ios.sounded.count == 2)
+        #expect(p.shown == ["Very low"])
+    }
+
+    /// A reading a minute for half an hour at 50, every alarm stopped by hand: one ring each five minutes.
+    @Test func aLongLowRingsAtItsRepeatsAndNoMore() async {
+        let p = await Pocket()
+        for _ in 0..<30 {
+            await p.read(50)
+            p.sleep(15)
+            await p.stopAlarm()
+            p.sleep(45)
+        }
+        #expect(p.ios.sounded.count == 6)
+    }
+
+    /// Nobody stops the first alarm: it rings on, and never a second beside it.
+    @Test func neverTwoAlarmsAtOnce() async {
+        let p = await Pocket()
+        for _ in 0..<12 {
+            await p.read(50)
+            for _ in 0..<60 {
+                p.sleep(1)
+                #expect(p.ios.ringing.count <= 1)
+            }
+        }
+    }
+
+    @Test func noDataRingsWithSukraraDead() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(110)
+        p.sleep(19 * 60)
+        #expect(p.ios.sounded.isEmpty)
+        p.sleep(90)
+        #expect(p.ios.sounded == ["alarm No data"])
+        p.sleep(3600)
+        #expect(p.ios.sounded.count == 2)
+    }
+
+    @Test func eachReadingMovesNoDataOn() async {
+        let p = await Pocket()
+        for _ in 0..<60 {
+            await p.read(110)
+            p.sleep(60)
+        }
+        #expect(p.ios.sounded.isEmpty)
+        #expect(p.ios.toCome.count == 12)
+        #expect(p.ios.toCome.values.map(\.at).min() == p.clock.now.addingTimeInterval(19 * 60))
+    }
+
+    /// Ended by iOS, started again by the sensor 25 min later: what rang isn't rung again, and goes with the reading.
+    @Test func aRestartAfterTheRing() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(110)
+        p.sleep(25 * 60)
+        #expect(p.ios.sounded.count == 1)
+        await p.launch()
+        p.sleep(30)
+        #expect(p.ios.sounded.count == 1)
+        #expect(p.shown == ["No data"])
+        await p.read(112)
+        #expect(p.ios.ringing.isEmpty && p.shown.isEmpty)
+        #expect(p.ios.toCome.values.map(\.at).min() == p.clock.now.addingTimeInterval(20 * 60))
+    }
+
+    @Test func aRestartBeforeTheRingPlansNothingTwice() async {
+        let p = await Pocket()
+        await p.read(110)
+        p.sleep(300)
+        await p.launch()
+        #expect(p.ios.toCome.count == 12)
+        p.sleep(16 * 60)
+        #expect(p.ios.sounded == ["notification No data"])
+    }
+
+    /// The new ring is there before the old one goes: Sukrara may be ended in between.
+    @Test func theNewPlanComesBeforeTheOldOneGoes() async {
+        let p = await Pocket()
+        await p.read(110)
+        p.sleep(60)
+        p.ios.asked = []
+        await p.read(110)
+        let removed = p.ios.asked.firstIndex(of: "remove") ?? 0
+        #expect(removed > 0 && !p.ios.asked[removed...].contains("plan"))
+    }
+
+    @Test func anUnchangedPlanIsNotTouched() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(110)
+        p.ios.asked = []
+        await p.wake { $0.tick() }
+        #expect(p.ios.asked.isEmpty)
+    }
+
+    @Test func withoutPermissionForAlarmsTheNotificationSounds() async {
+        let p = await Pocket(likeAnAlarm)
+        p.ios.alarmsAllowed = false
+        await p.read(50)
+        #expect(p.ios.sounded == ["notification Very low"])
+        #expect(p.ios.delivered.values.first?.interruptionLevel == .timeSensitive)
+        await p.read(110)
+        p.sleep(21 * 60)
+        #expect(p.ios.sounded.last == "notification No data")
+    }
+
+    @Test func anAlarmIOSRefusesSoundsAsANotification() async {
+        let p = await Pocket(likeAnAlarm)
+        p.ios.refusesAlarms = true
+        await p.read(50)
+        #expect(p.ios.sounded == ["notification Very low"])
+        await p.read(110)
+        p.sleep(21 * 60)
+        #expect(p.ios.sounded.last == "notification No data")
+    }
+
+    /// Room for three alarms only: the rest of the night rings by notification.
+    @Test func tooManyAlarms() async {
+        let p = await Pocket(likeAnAlarm)
+        p.ios.mostAlarms = 3
+        await p.read(110)
+        p.sleep(4 * 3600 + 1260)
+        #expect(p.ios.sounded.count == 5)
+        #expect(p.ios.sounded.filter { $0.hasPrefix("alarm") }.count >= 1)
+    }
+
+    /// The clock put forward an hour: iOS's notification hasn't come, so Sukrara rings now, once.
+    @Test func theClockPutForward() async {
+        let p = await Pocket()
+        await p.read(110)
+        p.clock.set(forward: 3600)
+        await p.wake { $0.tick() }
+        p.sleep(5)
+        #expect(p.ios.sounded == ["notification No data"])
+    }
+
+    @Test func theSourceStoppedLeavesNothing() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(50)
+        p.sleep(5)
+        await p.wake { $0.resetMonitoring() }
+        #expect(p.ios.toCome.isEmpty && p.ios.alarmsToCome.isEmpty && p.ios.ringing.isEmpty && p.shown.isEmpty)
+    }
+
+    /// No data while an alarm of a low rings nobody stopped: the low's stays, never both.
+    @Test func theWorseAlarmStays() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(50)
+        p.sleep(22 * 60)
+        #expect(p.ios.ringing.count <= 2)
+        await p.wake { $0.tick() }
+        #expect(p.ios.ringing.count <= 1)
+    }
+}

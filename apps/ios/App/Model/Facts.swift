@@ -11,7 +11,7 @@ import SukraraGraph
 // there is no value arrive decided.
 
 /// Whose glucose this iPhone shows.
-nonisolated enum Whose: Hashable, Sendable { case yours, theirs }
+nonisolated enum Whose: String, Codable, Hashable, Sendable { case yours, theirs }
 
 /// `glucose`: whose it is. The value itself is the newest of `readings`.
 nonisolated struct GlucoseFacts: Equatable, Sendable {
@@ -53,7 +53,7 @@ nonisolated struct WhyFacts: Equatable, Sendable {
 
 /// `treatments`: the log, and which of its entries this phone can't change.
 nonisolated struct LogFacts: Equatable, Sendable {
-    enum Lock: Equatable, Sendable {
+    enum Lock: String, Codable, Equatable, Sendable {
         /// Someone else logged it: only they and the wearer may change it (PROTOCOL-v2 "Writer scope").
         case others
         /// The pump gave it.
@@ -145,14 +145,14 @@ nonisolated struct InviteFacts: Hashable, Sendable {
 }
 
 /// Where the glucose can come from (`contracts/sources`): the choices of the first start.
-nonisolated enum SourceKind: String, Hashable, CaseIterable, Sendable {
+nonisolated enum SourceKind: String, Codable, Hashable, CaseIterable, Sendable {
     case sensor, libreLinkUp, dexcomShare, careLink, nightscout, sukrara
 }
 
 /// `sources`: what was chosen; nil = not answered.
-nonisolated struct SourceFacts: Equatable, Sendable {
+nonisolated struct SourceFacts: Codable, Equatable, Sendable {
     /// How far the pairing of the first sensor is. Once `paired` it stays so: a later scan only answers.
-    enum Pairing: Equatable, Sendable {
+    enum Pairing: String, Codable, Equatable, Sendable {
         case none
         /// The Libre app has the sensor, and its account is still to be given.
         case libreAppHasIt
@@ -173,7 +173,7 @@ nonisolated struct SourceFacts: Equatable, Sendable {
 }
 
 /// How the values are shown: settings this phone keeps.
-nonisolated struct LookFacts: Equatable, Sendable {
+nonisolated struct LookFacts: Codable, Equatable, Sendable {
     var unit = GlucoseUnit.mgdl
     var config = GraphConfig()
 }
@@ -187,6 +187,15 @@ nonisolated struct PhoneFacts: Equatable, Sendable {
     var bluetooth = Permission.notAsked
     /// The first start was over once: its levels and permissions aren't asked again.
     var setUp = false
+    /// Notifications are allowed, but the person turned this off for Sukrara in Settings: their sound, their banners, or
+    /// that what rings like an alarm goes through a Focus (*Time Sensitive Notifications*).
+    var sounds = true
+    var banners = true
+    var throughFocus = true
+    /// Low Power Mode is on: iOS doesn't open Sukrara by itself to look for readings. A sensor's still come.
+    var lowPower = false
+    /// *Background App Refresh* is on for Sukrara (and for the iPhone).
+    var refreshes = true
 
     /// Nothing the alerts need was refused.
     func canAlert(readsSensor: Bool) -> Bool {

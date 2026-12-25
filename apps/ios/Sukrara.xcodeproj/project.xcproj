@@ -42,6 +42,7 @@
         { "path": "<PROJECT>/Sensor" },
       ],
     },
+    { "kind": "folder", "path": "../../contracts/alerts/sounds/mac", "target-membership": [ "Sukrara" ] },
     { "kind": "folder", "path": "../macos/Sources/SukraraApp/Resources/ServiceIcons", "target-membership": [ "Sukrara" ] },
     { "kind": "folder", "path": "Shared", "target-membership": [ "Sukrara", "SukraraWidget" ] },
     { "kind": "folder", "path": "Widget", "target-membership": [ "SukraraWidget" ] },
