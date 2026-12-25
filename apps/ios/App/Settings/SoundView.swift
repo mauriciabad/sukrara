@@ -22,12 +22,22 @@ struct SoundView: View {
             } footer: {
                 if let allOff {
                     Text(allOff.reason)
-                } else if let kind {
-                    if let how = Words.howItRings(day: reach(kind, atNight: false), night: reach(kind, atNight: true)) {
-                        Text(verbatim: how)
-                    }
                 } else {
-                    Text("For every alert without a sound of its own. Here you hear the one of a low.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        // a very low's own page says it below, where it is tried
+                        if rules.silencesVeryLow, kind == nil {
+                            Text("A very low makes no sound now, by day or at night: you only see it.")
+                                .foregroundStyle(.low)
+                        } else if let kind,
+                            let how = Words.howItRings(
+                                day: reach(kind, atNight: false), night: reach(kind, atNight: true))
+                        {
+                            Text(verbatim: how)
+                        }
+                        if kind == nil {
+                            Text("For every alert without a sound of its own. Here you hear the one of a low.")
+                        }
+                    }
                 }
             }
             if let kind, allOff == nil {
@@ -44,7 +54,7 @@ struct SoundView: View {
     }
 
     private func reach(_ kind: AlertKind, atNight: Bool) -> Reach {
-        draft.rules.reach(kind, atNight: atNight, alarmsAllowed: model.phone.alarms != .denied)
+        draft.rules.reach(kind, atNight: atNight, alarmsAllowed: model.phone.alarms == .allowed)
     }
 
     /// nil = the same as the pack.

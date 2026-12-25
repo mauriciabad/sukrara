@@ -36,8 +36,16 @@ struct AlertView: View {
             Section {
                 Toggle(isOn: rule.on) { Text(verbatim: Words.alert(kind)) }.greyed(nightOff ?? always ?? theirs)
             } footer: {
-                if let why = nightOff ?? always ?? theirs { Text(why.reason) }
+                if let why = nightOff ?? always ?? theirs {
+                    Text(why.reason)
+                } else if isNight, draft.rules.night.applies {
+                    Text(
+                        "Only from \(Words.time(ofDay: draft.rules.night.from)) to \(Words.time(ofDay: draft.rules.night.to))."
+                    )
+                }
             }
+            // in the evening somebody looks here for what rings tonight
+            if !isNight, draft.rules.night.applies { atNight }
             LevelSection(
                 kind: kind, unit: model.look.unit, level: rule.threshold, greyed: nightOff ?? theirs ?? off)
             Section {
@@ -73,6 +81,29 @@ struct AlertView: View {
         .navigationTitle(Text(verbatim: isNight ? Words.alertAtNight(kind) : Words.alert(kind)))
         .navigationBarTitleDisplayMode(.inline)
         .problemAlert($draft.problem)
+    }
+
+    /// The night has a rule of its own for this alert: which, and the way there.
+    private var atNight: some View {
+        let night = draft.rules.night
+        let hours = (from: Words.time(ofDay: night.from), to: Words.time(ofDay: night.to))
+        return Section {
+            NavigationLink {
+                AlertView(kind: kind, isNight: true, draft: draft)
+            } label: {
+                LabeledContent {
+                    if night[kind].on {
+                        Text(verbatim: Words.level(kind, night[kind].threshold, model.look.unit))
+                    } else {
+                        Text("Off")
+                    }
+                } label: {
+                    Text(verbatim: Words.alertAtNight(kind))
+                }
+            }
+        } footer: {
+            Text("From \(hours.from) to \(hours.to) this one applies. The rest of this page is for the day.")
+        }
     }
 
     /// The presets, and the value in force when it is another.

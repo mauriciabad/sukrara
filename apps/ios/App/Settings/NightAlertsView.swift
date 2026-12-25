@@ -30,10 +30,9 @@ struct NightAlertsView: View {
                     if let until = model.alerts.nightUntil { Text("On now · until \(Clock.time(until))") }
                 }
                 .greyed(allOff ?? theirs)
-                DatePicker("Starts", selection: $draft.rules.night.from.timeOfDay, displayedComponents: .hourAndMinute)
-                    .greyed(allOff ?? theirs ?? .bySwitch(night.on))
-                DatePicker("Ends", selection: $draft.rules.night.to.timeOfDay, displayedComponents: .hourAndMinute)
-                    .greyed(allOff ?? theirs ?? .bySwitch(night.on))
+                TimeRow(
+                    title: "Starts", minute: $draft.rules.night.from, greyed: allOff ?? theirs ?? .bySwitch(night.on))
+                TimeRow(title: "Ends", minute: $draft.rules.night.to, greyed: allOff ?? theirs ?? .bySwitch(night.on))
             } footer: {
                 if let why = allOff ?? theirs {
                     Text(why.reason)
@@ -55,6 +54,10 @@ struct NightAlertsView: View {
                 Text("What Rings at Night")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
+                    if alarmsMissing {
+                        Text("Alarms aren't allowed for Sukrara, so none of these rings like one.").foregroundStyle(
+                            .low)
+                    }
                     if !night.applies { Text("The same as by day, while Night Alerts are off.") }
                     Text(
                         "An alarm rings in silent mode and Focus too, until you stop it. A notification sounds once, and silent mode or a Focus like Sleep keeps it quiet."
@@ -68,7 +71,29 @@ struct NightAlertsView: View {
         .problemAlert($draft.problem)
     }
 
-    private var alarmsAllowed: Bool { model.phone.alarms != .denied }
+    /// An alert should ring like an alarm at night, and iOS lets none.
+    private var alarmsMissing: Bool {
+        model.phone.isKnown && !alarmsAllowed
+            && AlertKind.allCases.contains { draft.rules.reach($0, atNight: true, alarmsAllowed: true) == .alarm }
+    }
+
+    /// Never asked for, iOS lets none ring either.
+    private var alarmsAllowed: Bool { model.phone.alarms == .allowed }
+}
+
+/// A time of the day. iOS draws a picker that is off as one that is on: greyed, its time is only read.
+private struct TimeRow: View {
+    let title: LocalizedStringKey
+    @Binding var minute: Int
+    let greyed: Greyed?
+
+    var body: some View {
+        if let greyed {
+            LabeledContent(title) { Text(verbatim: Words.time(ofDay: minute)) }.greyed(greyed)
+        } else {
+            DatePicker(title, selection: $minute.timeOfDay, displayedComponents: .hourAndMinute)
+        }
+    }
 }
 
 /// "Low · Below 70 mg/dL · every 5 min", and at the right how it comes: *Alarm*, *Notification*, *Off*.
@@ -81,19 +106,24 @@ private struct NightRowLabel: View {
     var body: some View {
         let rule = rules.night.applies ? rules.night[kind] : rules[kind]
         let reach = rules.reach(kind, atNight: true, alarmsAllowed: alarmsAllowed)
-        LabeledContent {
-            Text(verbatim: Words.reach(reach))
-        } label: {
-            Label {
-                Text(verbatim: Words.alert(kind))
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                // beside the name alone: beside both lines it fits in some rows and not in others
+                LabeledContent {
+                    Text(verbatim: Words.reach(reach))
+                } label: {
+                    Text(verbatim: Words.alert(kind))
+                }
                 if reach != .off {
                     Text(
                         verbatim:
-                            "\(Words.level(kind, rule.threshold, unit)) · \(Words.repeats(short: rule.repeatMin))")
+                            "\(Words.level(kind, rule.threshold, unit)) · \(Words.repeats(short: rule.repeatMin))"
+                    )
+                    .font(.subheadline).foregroundStyle(.secondary)
                 }
-            } icon: {
-                IconTile(mark: kind.mark, colour: kind.tile)
             }
+        } icon: {
+            IconTile(mark: kind.mark, colour: kind.tile)
         }
     }
 }

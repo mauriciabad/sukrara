@@ -374,7 +374,10 @@ final class LiveLogic: Logic {
     private func applySettings() {
         let linked = state.source.isLinked
         let theirs = wearer?.wearerSettings.flatMap { WearerSettings(json: $0.json, wearer: nil) }
-        alerts.settings(own.inUse(from: linked && own.source == .wearer ? .wearer : .custom, wearer: theirs))
+        let mirrors = linked && own.source == .wearer
+        var mine = own
+        if mirrors { mine.night = own.nightOrDay }
+        alerts.settings(mine.inUse(from: mirrors ? .wearer : .custom, wearer: theirs))
         // what a mute held back may ring as soon as this phone mirrors: not before their settings are here
         alerts.setMirroring(linked && history != nil && wearer != nil && own.source == .wearer)
         let before = theirLook
@@ -541,8 +544,9 @@ final class LiveLogic: Logic {
         } else if alerts.mirroring,
             let before = WearerSettings(own)
         {
-            // the page showed the wearer's levels: one's own stay as they were
+            // the page showed the wearer's levels: one's own stay as they were, and a night nobody set here isn't set by it
             mine = new.mirroring(before)
+            if new.night == alerts.settings.night { mine.night = own.night }
         }
         do { try files.save(mine) } catch { return .failure(.notStored) }
         own = mine

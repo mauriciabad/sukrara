@@ -21,6 +21,8 @@ private final class Evening {
         .standardized
 
     let clock = FakeClock(Evening.nine, steady: true)
+    /// Where the person is.
+    var zone = Evening.utc
     let ios: MadeUpIOS
     let home = URL.temporaryDirectory.appending(path: "evening-" + UUID().uuidString, directoryHint: .isDirectory)
     private(set) var logic: LiveLogic!
@@ -53,13 +55,13 @@ private final class Evening {
         let kept = files.loadAlertSettings()
         let notifier = Notifier(
             center: center, sounds: SoundLibrary(source: Self.sounds, paths: paths), text: AlertText(language: .en),
-            clock: clock, throughFocus: { true }, zone: { Self.utc }
+            clock: clock, throughFocus: { true }, zone: { [unowned self] in zone }
         ) { made?.alerts.ringSettings ?? kept }
         desk = HandDesk()
         seen = Seen()
         logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: nil, clock: clock, wake: HandWake(),
-            zone: { Self.utc })
+            zone: { [unowned self] in zone })
         made = logic
         logic.alerts.plansAhead = true
         let seen = seen
@@ -98,11 +100,16 @@ private final class Evening {
     }
 
     /// What a page does with the settings it shows.
-    func set(_ change: (inout AlertSettings) -> Void) async {
+    /// `before`: what of the outcome (its second) isn't as it was set.
+    func set(
+        _ change: (inout AlertSettings) -> Void,
+        before compare: (inout AlertSettings, AlertSettings) -> Void = { _, _ in }
+    ) async {
         var rules = seen.alerts.rules
         change(&rules)
         #expect(await logic.set(alerts: rules).isDone)
         await settled()
+        compare(&rules, seen.alerts.rules)
         #expect(seen.alerts.rules == rules)
     }
 
@@ -218,6 +225,68 @@ private final class Evening {
         world.pass(minutes: 1)
         await world.read(50)
         #expect(!world.alarms("Very low").isEmpty || !world.planned("Very low").isEmpty)
+    }
+
+    /// What is planned for a whole night goes by the rule in force at each ring: over both edges of the night and midnight,
+    /// for a night that begins after midnight, in another time zone, with the clock put back, and after a restart.
+    @Test func whatIsPlannedGoesByTheNightItFallsIn() async {
+        let world = await Evening()
+        await world.set {
+            $0[.noData].alarm = true
+            $0.night.on = true
+            $0.night[.noData] = AlertRule(on: false, threshold: 20, repeatMin: 60)
+        }
+        await world.read(110)
+        /// Every ring of *No data*, by a notification or an alarm, minutes from 21:00 on.
+        func rings() -> [Int] {
+            let gone = Int((world.clock.now.timeIntervalSince(Evening.nine) / 60).rounded())
+            return Set(world.planned("No data") + world.alarms("No data")).map { $0 + gone }.sorted()
+        }
+        func quiet(_ night: Range<Int>, _ line: Int = #line) {
+            let all = rings()
+            #expect(all.first == 20 && all.contains { $0 >= night.upperBound }, "line \(line): \(all)")
+            #expect(all.allSatisfy { !night.contains($0) }, "line \(line): \(all)")
+        }
+        quiet(60..<600)
+        // half past midnight to 6:00
+        await world.set { ($0.night.from, $0.night.to) = (30, 6 * 60) }
+        quiet(210..<540)
+        #expect(rings().contains { (60..<210).contains($0) })
+        let before = rings()
+        await world.launch()
+        #expect(rings() == before)
+        // two hours further east the same night comes two hours sooner
+        world.zone = TimeZone(secondsFromGMT: 2 * 3600)!
+        world.logic.alerts.tick()
+        await world.settled()
+        quiet(90..<420)
+        // the clock put back an hour: the minutes that pass until the first ring are the same, the night's an hour later
+        world.zone = Evening.utc
+        world.clock.set(forward: -3600)
+        world.logic.alerts.tick()
+        await world.settled()
+        let back = Set(world.planned("No data") + world.alarms("No data")).sorted()
+        #expect(back.first == 20, "\(back)")
+        #expect(back.allSatisfy { !(270..<600).contains($0) } && back.contains { $0 >= 600 }, "\(back)")
+    }
+
+    /// The first night by the two ways, as the owner's table has it: the iPhone's begins as the day, the other apps' with the
+    /// defaults.
+    @Test(arguments: [false, true]) func theFirstNight(asTheDay: Bool) async {
+        let world = await Evening()
+        // the first start's page with *Ring Like an Alarm*, and its two switches as they are
+        await world.set { for kind in [AlertKind.low, .veryLow, .noData] { $0[kind].alarm = true } }
+        await world.set {
+            $0.night.from = 21 * 60
+            if asTheDay { $0.turnNight(on: true) } else { $0.night.on = true }
+        }
+        await world.read(65)
+        #expect(world.alarms("Low").isEmpty != asTheDay)
+        #expect(!world.alarms("No data").contains { $0 < 600 } != asTheDay)
+        world.pass(minutes: 1)
+        await world.read(50)
+        world.pass(minutes: 1)
+        #expect(world.ios.ringing.values.map(\.title) == ["Very low"])
     }
 
     // MARK: quiet by itself
@@ -410,6 +479,53 @@ private final class Evening {
         #expect(kept.sounds.kinds == ["low": "kart"] && kept.night[.low].alarm)
     }
 
+    /// Their night is on and none was ever set here: a low and *No Readings* ring as was chosen on this iPhone, also after
+    /// something else was changed; one that was set here stays.
+    @Test func aFollowersNightRingsAsWasChosenHere() async throws {
+        var hers = AlertSettings()
+        hers.night.on = true
+        hers.night.from = 21 * 60
+        hers.night[.low].threshold = 65
+        var snapshot = FollowerSnapshot.empty
+        snapshot.wearerSettings = MirroredSettings(
+            u: 1, json: #"{"alerts":\#(String(decoding: hers.encoded(), as: UTF8.self))}"#)
+        let world = await Evening([
+            .source(SourceFacts(person: .theirs, kind: .sukrara)), .history("Ana"),
+            .link(LinkFacts(state: .following)), .wearer(snapshot),
+        ])
+        await world.set {
+            $0[.low].alarm = true
+            $0[.noData] = AlertRule(on: true, threshold: 45, repeatMin: 30, alarm: true)
+        } before: {
+            $0.night = $1.night
+        }
+        func night() -> NightSettings { world.seen.alerts.rules.night }
+        #expect(night()[.low] == AlertRule(on: true, threshold: 65, repeatMin: 5, alarm: true))
+        #expect(night()[.noData] == AlertRule(on: true, threshold: 45, repeatMin: 30, alarm: true))
+        // their phone says a low, at 21:00
+        await world.read(60)
+        let now = Int(world.clock.now.timeIntervalSince1970)
+        let low =
+            #"{"v":\#(Wire.version),"type":"alert","id":"low-1","k":"low","state":"fire","at":\#(now),"t":\#(now),"sgv":60,"th":65}"#
+        await world.tell([.wearerAlert(try AlertPayload.decode(low))])
+        #expect(world.alarms("Low") == [0], "\(world.ios.sounded)")
+        // another sound sets no night: the next choice for the day still counts at night
+        await world.set { $0.sounds.kinds["low"] = "kart" }
+        #expect(LiveFiles(paths: world.paths).loadAlertSettings().night == NightSettings())
+        await world.set {
+            $0[.low].alarm = false
+        } before: {
+            $0.night = $1.night
+        }
+        #expect(!night()[.low].alarm)
+        await world.launch()
+        #expect(!night()[.low].alarm && night()[.noData].alarm)
+        // chosen for the night, it is the night's own
+        await world.set { $0.night[.low].alarm = true }
+        await world.set { $0[.low].alarm = false }
+        #expect(night()[.low].alarm && night()[.low].threshold == 65)
+    }
+
     // MARK: what the pages say
 
     @Test func aPageSaysWhatRingsAtNightAndHow() {
@@ -425,8 +541,13 @@ private final class Evening {
         rules.night[.high].on = false
         #expect(at(.low) == .alarm && at(.low, night: false) == .notification)
         #expect(at(.high) == .off && at(.high, night: false) == .notification)
+        #expect(!rules.silencesVeryLow)
+        rules.sounds.pack = "none"
+        #expect(rules.silencesVeryLow && at(.veryLow) == .silent)
+        rules.sounds.kinds["very_low"] = "quest"
+        #expect(!rules.silencesVeryLow && at(.veryLow) == .alarm)
         rules.sounds.kinds["very_low"] = "none"
-        #expect(at(.veryLow) == .silent)
+        #expect(rules.silencesVeryLow && at(.veryLow) == .silent)
         rules.on = false
         #expect(at(.low) == .off)
         #expect(Words.howItRings(day: .off, night: .off) == nil)

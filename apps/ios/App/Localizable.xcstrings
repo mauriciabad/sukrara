@@ -294,6 +294,16 @@
         }
       }
     },
+    "A very low makes no sound now, by day or at night: you only see it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una muy baja no suena ahora, ni de día ni de noche: solo se ve."
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "es" : {
@@ -380,6 +390,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las alarmas de Sukrara están desactivadas."
+          }
+        }
+      }
+    },
+    "Alarms aren't allowed for Sukrara, so none of these rings like one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alarmas no están permitidas para Sukrara, así que ninguna de estas suena como una."
           }
         }
       }
@@ -1344,6 +1364,16 @@
         }
       }
     },
+    "From %@ to %@ this one applies. The rest of this page is for the day." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %@ a %@ se aplica esta. El resto de esta página es para el día."
+          }
+        }
+      }
+    },
     "From an insulin pump" : {
       "localizations" : {
         "es" : {
@@ -1970,6 +2000,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bloquea el iPhone y espera: suena tan fuerte como la de verdad."
+          }
+        }
+      }
+    },
+    "Lock your iPhone and wait: you only see it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquea el iPhone y espera: solo se ve."
           }
         }
       }
@@ -2780,6 +2820,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "una vez"
+          }
+        }
+      }
+    },
+    "Only from %@ to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo de %@ a %@."
           }
         }
       }

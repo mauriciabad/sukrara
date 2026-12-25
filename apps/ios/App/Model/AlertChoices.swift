@@ -27,11 +27,24 @@ nonisolated extension AlertSettings {
 }
 
 nonisolated extension AlertSettings {
+    /// *No Sound* is in force for a very low, by its own choice or the pack's: said where it is chosen.
+    var silencesVeryLow: Bool { soundPack(for: .veryLow) == "none" }
+
     /// *Night Alerts* turned on or off. While nothing was set for the night yet, it begins as the day is: that a low rings
     /// like an alarm, chosen at the first start, must not be lost by it, nor a high ring that was put higher by day.
     mutating func turnNight(on: Bool) {
-        if on, !night.on, night.rules == NightSettings().rules { night.rules = rules }
+        if on, !night.on { night = nightOrDay }
         night.on = on
+    }
+
+    /// The night, its rules as the day's while nothing was set for it here. A follower's too: the wearer's night may be on
+    /// though this iPhone never had one, and what is each device's own at night (*Ring Like an Alarm*, *No Readings*) must
+    /// not be other than what was chosen here.
+    var nightOrDay: NightSettings {
+        guard night.rules == NightSettings().rules else { return night }
+        var night = night
+        night.rules = rules
+        return night
     }
 }
 
