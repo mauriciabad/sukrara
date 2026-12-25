@@ -2403,6 +2403,7 @@ class AppGraph(
             pumpParams = graphConfig.map { it.pumpParams() }.distinctUntilChanged(),
             // the reservoir prompt's refill, unanswered: the quick actions dialog opens on *Set* at its time
             pendingRefill = { alerts.setCare?.pendingRefill?.first() },
+            leftAt = { leftAt.first() },
         )
     }
 

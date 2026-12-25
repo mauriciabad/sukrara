@@ -24,6 +24,7 @@ import app.mauri.sukrara.monitor.hub.MonitorRecord
 import app.mauri.sukrara.protocol.event.AlertPayload
 import app.mauri.sukrara.share.owner.OwnerEngine
 import app.mauri.sukrara.share.owner.followSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -253,6 +254,52 @@ class ChangeOfPersonTest {
                 assertEquals("$step: each once", parts.sorted(), app.did.sorted())
                 app.scope.cancel()
             }
+        }
+
+    /** A cancellation from inside (a database closed under a query, a timeout that escaped), or no memory left. */
+    @Test
+    fun `whatever a step fails with, it is tried again while the app runs`() =
+        listOf(CancellationException("closed"), OutOfMemoryError("test")).forEach { failure ->
+            parts.forEach { step ->
+                runTest {
+                    val app = anaRead()
+                    var fails = 1
+                    app.before[step] = { if (fails-- > 0) throw failure }
+                    app.sources.set(SourceSpec.YourSensor)
+                    pass(Duration.ofSeconds(20))
+                    val where = "$step, ${failure.javaClass.simpleName}"
+                    assertTrue(
+                        "$where: over",
+                        app.phone.source.data
+                            .first()
+                            .settled,
+                    )
+                    assertTrue(where, app.engine.running)
+                    app.nothingOut(where)
+                    app.scope.cancel()
+                }
+            }
+        }
+
+    @Test
+    fun `another change while the one before is still tried again is finished too`() =
+        runTest {
+            val app = anaRead()
+            var fails = 4
+            app.before["treatments"] = { if (fails-- > 0) throw IOException("disk full") }
+            app.sources.set(SourceSpec.YourSensor)
+            pass(Duration.ofSeconds(6))
+            app.sources.set(anas)
+            app.sources.set(SourceSpec.YourSensor)
+            pass(Duration.ofMinutes(1))
+            assertTrue(
+                app.phone.source.data
+                    .first()
+                    .settled,
+            )
+            assertTrue(app.engine.running)
+            app.nothingOut("after three changes")
+            app.scope.cancel()
         }
 
     @Test

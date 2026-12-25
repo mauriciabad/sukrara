@@ -173,10 +173,13 @@ class HubReadings(
         to: Instant?,
     ): StoredSpan = if (open.value) room.span(from, to) else StoredSpan.EMPTY
 
-    /** The recent ones all go also with [before]: they are only what the next restart begins with. */
+    /**
+     * The recent ones all go also with [before]: they are only what the next restart begins with. Any that stays is a failure like
+     * the history's: [takenAgain] and [unlock] would put it back in the history (#402).
+     */
     override suspend fun deleteAll(before: Instant?): Int =
         mutex.withLock {
-            keep("recent readings") { recent.deleteAll() }
+            recent.deleteAll()
             late.update { all -> if (before == null) emptyList() else all.filter { !it.t.isBefore(before) } }
             if (open.value) room.deleteAll(before) else 0
         }

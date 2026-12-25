@@ -18,7 +18,6 @@ import app.mauri.sukrara.feature.sharing.HistoryLoss
 import app.mauri.sukrara.feature.sharing.SourcePort
 import app.mauri.sukrara.feature.sharing.setup.AlertSettingsAccess
 import app.mauri.sukrara.monitor.alerts.AlertStateStore
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -155,18 +154,21 @@ class AppSources(
         finishOrLater(first = true)
     }
 
-    @Suppress("TooGenericExceptionCaught") // whatever it is: until the change is over nothing leaves this phone
+    /**
+     * Whatever [finish] fails with is tried again, or nothing would leave this phone until the next start. A cancellation too: nobody
+     * can cancel a [change], so it comes from inside (a database closed under a query, a timeout).
+     */
+    @Suppress("TooGenericExceptionCaught") // no memory left, too
     private suspend fun finishOrLater(first: Boolean) {
         try {
             finish(first)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             val scope = scope ?: throw e
             Survived.report(UNFINISHED, e)
             // only the history is left: the new person's alerts don't wait for it
             if (done > 0) runCatching { letGo() }
-            if (again?.isActive == true) return
+            // one that still waits for its turn starts over; one that just ended would try nothing more
+            again?.cancel()
             again =
                 scope.keep(UNFINISHED, first = AGAIN, most = AGAIN_MOST) {
                     delay(AGAIN)

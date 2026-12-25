@@ -980,8 +980,9 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   after it reads. What had waited for a connection, or was held to go up later, goes too. The new source is read, shown and rings
   meanwhile; the other person's insulin mutes nothing and isn't on the card. The same for another person in the same LibreLinkUp or
   CareLink account and for another site or Dexcom account of someone else. A year of minutes takes a few seconds (deleted in
-  parts, so it needs about 4 MB free, not the 36 MB it takes up). A delete that fails is tried again after 5 seconds, then slower, every
-  2 minutes at most, and at the next start; what you read and logged since the change stays. What you log for someone else is never
+  parts, so it needs about 4 MB free, not the 36 MB it takes up). A delete that fails, also of the last hours kept for a restart, is
+  tried again after 5 seconds, then slower, every 2 minutes at most, and at the next start; what you read and logged since the change
+  stays, and a treatment of the other person that is still listed can't be changed. What you log for someone else is never
   signed as yours (`ChangeOfPersonTest`, `OnlyYourDosesTest`). *States and exits*: *the earlier history is still on this phone* (home
   says so after 20 seconds) → by itself once it is deleted, sooner with *Free up space*.
   Then: another Sukrara not joined yet → *Follow someone*; a change of whose glucose, or a sensor, Juggluco or site
