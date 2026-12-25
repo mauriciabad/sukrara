@@ -29,16 +29,21 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         /// The threshold it rang at, and the time of the glucose known here when it came (`lasts`; nil = not kept yet).
         var threshold: Double?
         var since: Date?
+        /// #39: nobody answered it on the wearer's phone (nil = no).
+        var escalated: Bool?
     }
 
-    /// What `look` did: the groups whose alert leaves the screen, and what rings now, as the kind it is now.
+    /// What `look` did: the groups whose alert leaves the screen, what rings now, as the kind it is now, and the groups whose alert is
+    /// there again without sound.
     public struct Looked: Equatable, Sendable {
         public struct Ring: Equatable, Sendable {
             public var id: String
             public var kind: AlertKind
+            public var escalated: Bool
         }
         public var gone: [AlertGroup] = []
         public var rings: [Ring] = []
+        public var shows: [AlertGroup] = []
     }
 
     public internal(set) var snoozes = SideSnoozes()
@@ -56,6 +61,8 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     private var escalated: Set<AlertGroup> = []
     /// Groups whose newest firing this device held back: it shows once nothing holds it, if it isn't over (nil = none).
     private var owed: Set<AlertGroup>?
+    /// The alerts that a start took off the screen, as nobody knew whether they last: up again once somebody does (nil = none).
+    private var hidden: [AlertGroup: Newest]?
 
     /// Remind less counts from one alert's arrival here to the next one's, and the first may have been longer on its way: the
     /// repeat that is due isn't left for the one after it. The wearer's repeats are whole minutes apart (#385).
@@ -80,8 +87,13 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         let side = kind.side
         let g = kind.group
         let breaks = on && esc && !escalated.contains(g)
-        if newest[g]?.id == f.id && !breaks { return false }  // the same firing again (BLE and several relays)
+        if newest[g]?.id == f.id && !breaks {  // the same firing again (BLE and several relays)
+            // with alerts off here: nobody has answered it on the wearer's phone meanwhile
+            if !on && esc && !newestCleared.contains(g) { newest[g]?.escalated = true }
+            return false
+        }
         note(f, at: at, last: last)
+        if esc { newest[g]?.escalated = true }
         if breaks {
             escalated.insert(g)
             shown[g] = newest[g]
@@ -143,6 +155,9 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     /// again plain and without sound (nil: none escalated here, or it isn't showing).
     public mutating func answered(_ kind: AlertKind) -> String? {
         let g = kind.group
+        newest[g]?.escalated = nil
+        shown[g]?.escalated = nil
+        hidden?[g]?.escalated = nil
         guard escalated.remove(g) != nil else { return nil }
         return shown[g]?.id
     }
@@ -159,6 +174,7 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     public mutating func mute(_ side: AlertSide, until: Date) -> Bool {
         snoozes.mute(side, until: until)
         let g = side.mainKind.group
+        if hidden?[g]?.kind.side == side { hidden?[g] = nil }
         guard shown[g]?.kind.side == side else { return false }
         shown[g] = nil
         return true
@@ -191,13 +207,18 @@ public struct AlertMirror: Codable, Equatable, Sendable {
 
     /// The one place that ends the wearer's alerts without the wearer's word, and that rings what this device held back (SPEC §4
     /// "How long theirs lasts here", #395). It comes after everything that this device hears or does, and when a Mute all ends.
-    /// `last`: the newest reading here, `s`: the rules in force.
+    /// `last`: the newest reading here, `s`: the rules in force, `doses`: the log, which the wearer shares.
     ///
-    /// - One that is over by the glucose (`lasts`) goes, shown or not: its end may have been missed.
+    /// - One that is over by the glucose (`lasts`) goes, shown or not: its end may have been missed. So does a low once the wearer's
+    ///   phone says high.
     /// - With alerts off or in a *Mute all* nothing of the wearer's rings, and all of it is owed.
-    /// - Then what is owed rings, if it lasts, as the level that is now. While nobody knows it waits for a glucose that says so.
-    ///   What the side's own Mute still holds back is left to the wearer's next ring, as at the end of that Mute.
-    public mutating func look(_ last: GlucoseSample?, _ s: AlertSettings, at t: Date) -> Looked {
+    /// - Then what is owed rings, if it lasts, as the level that is now. While nobody knows it waits for a glucose that says so, and
+    ///   while a treatment quiets it for the wearer's phone's next ring. What the side's own Mute still holds back is left to that
+    ///   ring too, as at the end of that Mute.
+    /// - What a start took away (`dropOld`) is there again, without sound, as it has rung.
+    public mutating func look(
+        _ last: GlucoseSample?, _ s: AlertSettings, doses: [AlertTreatment] = [], at t: Date
+    ) -> Looked {
         var out = Looked(gone: endOver(last, s, at: t))
         if !s.on {
             out.gone += AlertGroup.allCases.filter { shown[$0] != nil }
@@ -205,6 +226,7 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         }
         guard s.on, muteAllEnd(at: t) == nil else {
             owed = newest.isEmpty ? nil : Set(newest.keys)
+            hidden = nil
             return out
         }
         muteAllUntil = nil
@@ -215,28 +237,71 @@ public struct AlertMirror: Codable, Equatable, Sendable {
                 owed?.remove(g)
                 continue
             }
-            guard lasts(n, last, s, at: t) == true else { continue }
-            owed?.remove(g)
             // the wearer's word that it got worse or better may have been missed: a very low never rings as a low because its first
             // alert didn't get here
-            if let r = news(n, last, at: t), let now = AlertEngine.level(of: r, s, at: t), g == .level,
-                now.side == n.kind.side, now != n.kind
-            {
+            let now = kindNow(n, last, s, at: t)
+            guard lasts(n, last, s, at: t) == true, !treated(now, since: n.since, s, doses, at: t) else { continue }
+            owed?.remove(g)
+            if now != n.kind {
                 n.kind = now
                 n.threshold = s[now].threshold
+                if now != .veryLow { n.escalated = nil }
                 newest[g] = n
             }
             shown[g] = n
             lastShown[g] = Shown(at: t, kind: n.kind)
-            out.rings.append(.init(id: n.id, kind: n.kind))
+            if n.escalated == true { escalated.insert(g) }
+            out.rings.append(.init(id: n.id, kind: n.kind, escalated: n.escalated == true))
         }
         if owed?.isEmpty == true { owed = nil }
+        for g in AlertGroup.allCases {
+            guard let was = hidden?[g] else { continue }
+            guard let n = newest[g], !newestCleared.contains(g), shown[g] == nil, n.kind.side == was.kind.side else {
+                hidden?[g] = nil
+                continue
+            }
+            guard lasts(n, last, s, at: t) == true,
+                !treated(kindNow(n, last, s, at: t), since: n.since, s, doses, at: t)
+            else { continue }
+            hidden?[g] = nil
+            shown[g] = was
+            if was.escalated == true { escalated.insert(g) }
+            out.shows.append(g)
+        }
+        if hidden?.isEmpty == true { hidden = nil }
         return out
     }
 
-    /// The wearer's alerts that are over by the glucose count as cleared: the groups of those that showed here (they go).
+    /// The level that the wearer's firing `n` is now: its own, or that of the `last` reading on its side.
+    private func kindNow(_ n: Newest, _ last: GlucoseSample?, _ s: AlertSettings, at t: Date) -> AlertKind {
+        guard n.kind.group == .level, let now = AlertEngine.level(of: news(n, last, at: t), s, at: t),
+            now.side == n.kind.side
+        else { return n.kind }
+        return now
+    }
+
+    /// A treatment logged after `since` quiets `kind` at `t`, or did until a minute ago: the wearer's phone, which rings when that is
+    /// over, is heard first (SPEC §2 "Treatment mutes": a treatment quiets the followers alike).
+    private func treated(
+        _ kind: AlertKind, since: Date?, _ s: AlertSettings, _ doses: [AlertTreatment], at t: Date
+    ) -> Bool {
+        var theirs = s
+        theirs.wearersOwn = false
+        guard let by = theirs.quietedBy(kind) else { return false }
+        let window = TimeInterval(s.quietRule(by).min * 60) + Self.onItsWay
+        return doses.contains {
+            $0.kind == by && $0.at > since ?? .distantPast && $0.at <= t && t.timeIntervalSince($0.at) < window
+        }
+    }
+
+    /// The wearer's alerts that are over by the glucose count as cleared: the groups of those that showed here (they go). So does one
+    /// whose group says the other side now: its end was missed, and that one may be muted here.
     public mutating func endOver(_ last: GlucoseSample?, _ s: AlertSettings, at t: Date) -> [AlertGroup] {
         AlertGroup.allCases.filter { g in
+            if let up = shown[g], let n = newest[g], n.kind.side != up.kind.side {
+                shown[g] = nil
+                return true
+            }
             guard let n = newest[g], !newestCleared.contains(g), lasts(n, last, s, at: t) == false else { return false }
             return clear(n.kind, id: n.id)
         }
@@ -246,9 +311,7 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     /// alert and is newer than its glucose can end it: by their times alone one from before would, once the wearer's clock was
     /// changed. While there is none it lasts as long as its glucose is fresh.
     private func lasts(_ n: Newest, _ last: GlucoseSample?, _ s: AlertSettings, at t: Date) -> Bool? {
-        if let r = news(n, last, at: t), let said = stillHolds(n.kind, n.threshold ?? s[n.kind].threshold, at: r, s) {
-            return said
-        }
+        if let r = news(n, last, at: t) { return stillHolds(n.kind, n.threshold ?? s[n.kind].threshold, at: r, s) }
         return n.since.map { t.timeIntervalSince($0) <= AlertEngine.freshness } == true ? true : nil
     }
 
@@ -273,6 +336,7 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         for g in AlertGroup.allCases {
             newest[g]?.since?.addTimeInterval(-d)
             shown[g]?.since?.addTimeInterval(-d)
+            hidden?[g]?.since?.addTimeInterval(-d)
         }
     }
 
@@ -301,11 +365,14 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     }
 
     /// The wearer's alert of `group` doesn't show here any more.
-    public mutating func hide(_ group: AlertGroup) { shown[group] = nil }
+    public mutating func hide(_ group: AlertGroup) {
+        shown[group] = nil
+        hidden?[group] = nil
+    }
 
     /// After a start at `t`: what was up here goes when its newest glucose, its own or the `last` reading, is too old to alert (the
-    /// groups of those that go). Whether it is over nobody knows here, as the wearer's word may have been missed: the wearer's phone
-    /// rings again while it lasts, and until a glucose says that it does no way out of a Mute brings it back (`look`).
+    /// groups of those that go). Whether it is over nobody knows here, as the wearer's word may have been missed: with the first
+    /// glucose that says that it lasts it is there again, without sound (`look`).
     public mutating func dropOld(_ last: GlucoseSample?, at t: Date) -> [AlertGroup] {
         let old = AlertGroup.allCases.filter { g in
             guard let up = shown[g] else { return false }
@@ -313,6 +380,7 @@ public struct AlertMirror: Codable, Equatable, Sendable {
                 .contains { t.timeIntervalSince($0) <= AlertEngine.freshness }
         }
         for g in old {
+            hidden = (hidden ?? [:]).merging([g: shown[g]].compactMapValues { $0 }) { $1 }
             shown[g] = nil
             escalated.remove(g)
         }
@@ -330,6 +398,7 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         newestCleared = []
         escalated = []
         owed = nil
+        hidden = nil
     }
 }
 

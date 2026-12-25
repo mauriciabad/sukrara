@@ -770,22 +770,25 @@ expiration now + 1 h, content NIP-44 `D → G_n`:
   - **It is over** once a reading that came after the alert, newer than its glucose and at most 15 min old, no longer has its side out
     of range, by the rules in force here and by the alert's own `th` (settings may still be on their way); a fast change once such
     a reading's held rate no longer matches. It goes, and counts as cleared. *In range* is the threshold, as for the wearer's
-    own `clear`, not the margin that ends a Mute.
+    own `clear`, not the margin that ends a Mute. A low that is up also goes once the wearer's phone says high, and the other way
+    round, also when that side is muted here.
   - **It lasts** while such a reading has it out of range, or while its own glucose is at most 15 min old and none came after it.
-  - **Else nobody knows here** (the glucose is too old, or a reading has no held rate for a fast change). It rings nothing. What is up
-    stays, looking old.
+  - **Else nobody knows here** (the glucose is too old, or that reading has no held rate for a fast change). It rings nothing. What is
+    up stays, looking old.
   - **What this device held back** (*Mute all*, alerts turned off here, a side's Mute that *Unmute* ended, a repeat that *Remind as usual*
     lets through) rings once nothing holds it, if it lasts: with the glucose of now and as the level that is now, because the word that it got
     worse may have been missed too. While nobody knows, it waits, over a restart as well, for the first glucose that says so.
-    What a side's own Mute still holds then is left to the wearer's next ring, as at the end of that Mute.
+    While a treatment logged after the alert quiets it (§2), and a minute longer, it waits too: the wearer's phone rings when that is
+    over. What a side's own Mute still holds then is left to the wearer's next ring, as at the end of that Mute.
   - **With alerts turned off here nothing of the wearer's shows or rings**, not at the end of a *Mute all* nor escalated. It is still
     heard, so that an alert that lasts rings when they are turned on again, as this device's own do.
 
   So with *Mute all* until 7:30 and her low over at 23:20, unheard: at 7:30 nothing rings with a glucose in range, *Low* (or *Very low*) rings
-  if she is still low, and without a glucose the follower's own *No data* rings, and the low with the first glucose that has it.
+  if she is still low, and without a glucose the low waits for the first one that has it: up to the wearer's sending interval, when it is
+  only sent every so often. Meanwhile the follower's own *No data* rings if it is on here and due.
 - **After a start of the app** (#385, #399) the wearer's alerts that were up on the follower and aren't over are shown again without sound, as
-  its own are, with its newest glucose. One whose newest glucose is over 15 min old (no reading alerts then, §1) goes instead: nobody
-  knows whether it lasts, and the wearer's phone rings again while it does.
+  its own are, with its newest glucose. One whose newest glucose is over 15 min old (no reading alerts then, §1) goes instead, as nobody
+  knows whether it lasts. It is there again, still without sound, with the first glucose that says so.
 - Followers subscribe with `{"kinds":[21078,21079], "authors": roster.devices, "since": now − 120}`.
 
 **No answer to a very low** (#39, `escalation`; scenarios `escalation.txt`). The followers already get every very low at

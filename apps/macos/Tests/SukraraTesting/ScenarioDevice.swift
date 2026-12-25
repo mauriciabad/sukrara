@@ -150,8 +150,11 @@ final class WristShade {
     private var published: [String: AlertFiring] = [:]
     /// The wearer's alert on screen here, by group.
     private var up: [AlertGroup: AlertFiring] = [:]
+    /// The alerts that were up as it last started, by their id.
+    private var away: [AlertGroup: String] = [:]
     /// The newest reading heard, for the margin between readings.
     private var latest: GlucoseSample?
+    private var doses: [AlertTreatment] = []
     private var muteAll: Int64 = 0
     // SPEC §8
     private var pumpAlerts = PumpAlerts()
@@ -178,14 +181,24 @@ final class WristShade {
     /// The wearer's alerts here, after everything that comes in (`AlertMirror.look`).
     private func look(_ now: Date) -> [ScenarioSaw] {
         guard role == .mirroring else { return [] }
-        let did = mirror.look(latest, s.at(now, in: zone), at: now)
-        return gone(did.gone)
-            + did.rings.map { ring -> ScenarioSaw in
-                guard var f = published[ring.id] else { return .wrong("rings an alert nobody sent") }
-                f.kind = ring.kind
-                up[f.kind.group] = f
-                return .rang(f.kind, id: f.id, treated: f.treated, escalated: false, how: .notification)
+        let did = mirror.look(latest, s.at(now, in: zone), doses: doses, at: now)
+        var out = gone(did.gone)
+        for ring in did.rings {
+            guard var f = published[ring.id] else {
+                out.append(.wrong("rings an alert nobody sent"))
+                continue
             }
+            f.kind = ring.kind
+            up[f.kind.group] = f
+            out.append(
+                .rang(f.kind, id: f.id, treated: f.treated, escalated: ring.escalated, how: .notification))
+        }
+        for g in did.shows {
+            guard let id = away[g], let f = published[id] else { continue }
+            up[g] = f
+            out.append(.resumed(f.kind, id: id))
+        }
+        return out
     }
 
     private func did(_ input: ScenarioInput, now: Date, monotonic: TimeInterval) throws -> [ScenarioSaw] {
@@ -206,7 +219,9 @@ final class WristShade {
             if latest.map({ sample.at >= $0.at }) ?? true { latest = sample }
             if role == .wearer { highCheck.reading(sample) }
             return role == .mirroring ? margin(sample, now: now) : run(.reading(sample))
-        case .treatments(let list): return run(.treatments(list))
+        case .treatments(let list):
+            doses = list
+            return run(.treatments(list))
         case .sensor(let w): return run(.sensor(w))
         case .sensorEnd(let e):
             sensorEnd = e
@@ -274,6 +289,7 @@ final class WristShade {
         if role == .mirroring {
             mirror = try saved(mirror)
             mirror.sanitize(at: now)
+            away = up.mapValues(\.id)
             out += gone(mirror.endOver(latest, s.at(now, in: zone), at: now) + mirror.dropOld(latest, at: now))
             out += AlertGroup.allCases.compactMap { up[$0] }.map { .resumed($0.kind, id: $0.id) }
         }

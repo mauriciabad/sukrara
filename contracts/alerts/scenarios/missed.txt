@@ -59,10 +59,9 @@ mirror
  0  glucose 65                      => Low glucose; follower Low glucose
  2  follower offline
  5                                  => Low glucose
-10                                  => Low glucose
-12  glucose 90                      => clear low
-20  follower online                 => follower clear low
-21
+ 8  glucose 90                      => clear low
+12  follower online                 => follower clear low
+13
 
 scenario A gap shorter than their repeats: their low stays up, and no ring is lost
 mirror
@@ -115,9 +114,19 @@ settings low.repeat=0
  0  glucose 65                      => Low glucose; follower Low glucose
  2  follower offline
 12  glucose 90                      => clear low
-20  follower restart                => follower clear low
+17  follower restart                => follower clear low     # the last glucose here is from minute 1
 30  follower online
 31
+
+scenario Sukrara starts again here with a glucose over 15 minutes old: their low that lasts is there again once it is known
+mirror
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  follower offline
+17  follower restart                => follower clear low
+30  follower online                 => follower resume low
+40  glucose 90                      => clear low; follower clear low
+41
 
 scenario Mute all ends just after Sukrara started here, with nothing heard yet: their low that is over never rings
 mirror
@@ -196,3 +205,21 @@ settings falling_fast=on falling_fast.repeat=0
 16                                  => clear falling_fast
 30  follower online
 52
+
+scenario Insulin logged while this device had no connection: the high it quiets doesn't ring when Mute all ends
+mirror
+settings high.repeat=0
+ 0  glucose 240                     => High glucose; follower High glucose
+ 2  follower mute all 30            => follower clear high
+ 3  follower offline
+10  insulin 4                       => clear high
+20  follower online
+70                                  => High glucose · still high after insulin; follower High glucose · still high after insulin
+71
+
+scenario Nobody answers their very low while alerts are turned off here: turned on again, it rings as that
+mirror
+settings very_low.repeat=0
+ 0  follower alerts off, glucose 50 => Very low glucose
+10  follower alerts on              => follower Very low glucose · no response
+11

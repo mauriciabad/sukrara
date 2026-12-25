@@ -264,6 +264,15 @@ object Rules {
     }
 
     /**
+     * A treatment logged after [since] quiets [kind] at [now], or did until a minute ago: the wearer's phone, which rings when that is
+     * over, is heard first (SPEC §2 "Treatment mutes": a treatment quiets the followers alike).
+     */
+    fun treated(kind: AlertKind, s: AlertSettings, d: Doses, since: Long, now: Long): Boolean {
+        val by = s.mutedBy(kind) ?: return false
+        return d.of(by).any { it in since + 1..now && now - it < s.quietSeconds(by) + 60 }
+    }
+
+    /**
      * [r] keeps a level episode of [side] out of range (SPEC §1 "Back by the margin", #37): fresh, and not yet
      * `persistence.marginMgdl` inside the side's threshold. No margin (0, the default): never, today's behaviour.
      */

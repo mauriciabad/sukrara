@@ -397,6 +397,7 @@ final class AlertPathDevice: ScenarioDevice {
             if content.title != title { wrong("\(title) says \(content.title)") }
             let rings = content.interruptionLevel != .passive
             if rings != sound || rings != (content.sound != nil) { wrong("\(title): rang \(rings), decided \(sound)") }
+            let there = up[group] != nil
             up[group] = f
             defer { known.insert(f.id) }
             if rings {
@@ -405,7 +406,8 @@ final class AlertPathDevice: ScenarioDevice {
                     .rang(
                         f.kind, id: f.id, treated: f.treated, escalated: escalated,
                         how: content.interruptionLevel == .timeSensitive ? .alarm : .notification))
-            } else if opening {
+            } else if opening || (!there && known.contains(f.id)) {
+                // after a start, or once a glucose confirmed what the start had taken away
                 saw.append(.resumed(f.kind, id: f.id))
             } else if !known.contains(f.id) {
                 saw.append(.shown(f.kind, id: f.id, treated: f.treated))
