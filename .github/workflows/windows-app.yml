@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # ONLY for the branch windows-app, until it is merged: then this file goes, with the line in checks.yml that leaves the
 # branch out. The branch also changes contracts/, for which checks.yml would start the Android and Mac jobs at every push,
-# and the one Mac runner is needed for releases. The jobs are checks.yml's `windows` and `website`, step for step, its tools' tests, and the
+# and the one Mac runner is needed for releases. The jobs are checks.yml's `windows` and `website`, step for step, its tools' and Android's tests, and the
 # website once more as it will be on the day Windows is out.
 name: Windows (branch)
 on:
@@ -127,6 +127,19 @@ jobs:
           ./gradlew --continue test > test.log 2>&1 && exit 0
           text=$(grep -E -A6 ' FAILED$|went wrong' test.log | head -c 6000); echo "$text"; text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
           echo "::error title=logic tests::$text"; exit 1
+
+  # no Android code changes here, but its tests read contracts/, and settings, surfaces and formats have Windows' rows now
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: test
+      - name: ./gradlew check -x lint
+        working-directory: apps/android
+        run: ./gradlew --no-daemon --continue check -x lint
 
   # what checks.yml's `rules` runs of what this branch changes: some of these tests need sh and openssl, and can't run on Windows
   tools:
