@@ -16,10 +16,16 @@ final class FileDesk {
     @ObservationIgnored private unowned let logic: LiveLogic
     @ObservationIgnored private let shelf: ImportShelf
     @ObservationIgnored private let clock: any TimeSource
+    /// The settings a file's took the place of, for as long as they are offered back.
+    private(set) var before: SettingsBefore?
+    @ObservationIgnored private let beforeFile: JSONFileStore<SettingsBefore>
     /// Where the files wait for the share sheet: only the last one of each kind, and none after a start.
     private nonisolated let outbox: URL
 
-    init(_ logic: LiveLogic, _ shelf: ImportShelf, clock: any TimeSource, outbox: URL = .temporaryDirectory) {
+    init(
+        _ logic: LiveLogic, _ shelf: ImportShelf, before: URL, clock: any TimeSource, outbox: URL = .temporaryDirectory
+    ) {
+        beforeFile = JSONFileStore(url: before, clock: clock)
         self.logic = logic
         self.shelf = shelf
         self.clock = clock
@@ -27,7 +33,12 @@ final class FileDesk {
         try? FileManager.default.removeItem(at: self.outbox)
     }
 
-    func look() async { imports = await shelf.kept() }
+    func look() async {
+        imports = await shelf.kept()
+        let kept = await beforeFile.load()
+        before = kept.flatMap { clock.now.timeIntervalSince($0.at) < SettingsBefore.stays ? $0 : nil }
+        if kept != nil, before == nil { try? await beforeFile.save(nil) }
+    }
 
     // MARK: in
 
@@ -39,6 +50,8 @@ final class FileDesk {
 
     /// Reads `file` and says what of it is new. Nothing changes until `add`.
     func read(_ file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> ImportShelf.Waiting {
+        // the file may have started the app: whose glucose is here is known once what was kept is read
+        await logic.settled()
         if let refusal { throw refusal }
         guard let own = await logic.ownHistory() else { throw ImportRefusal.noSource }
         let shelf = shelf
@@ -48,10 +61,13 @@ final class FileDesk {
                     $0, zone: .current, beside: .init(readings: own.readings, entries: own.log.entries),
                     progress: progress)
             }
-        } catch HistoryFile.Problem.notGlucoseData { throw ImportRefusal.notGlucoseData } catch HistoryFile.Problem
-            .unknownDates(let first)
-        { throw ImportRefusal.unknownDates(first) } catch HistoryFile.Problem.unreadable {
-            throw ImportRefusal.unreadable
+        } catch let problem as HistoryFile.Problem {
+            throw switch problem {
+            case .notGlucoseData: ImportRefusal.notGlucoseData
+            case .unknownDates(let first): ImportRefusal.unknownDates(first)
+            case .tooMuch: ImportRefusal.tooMuch
+            case .unreadable: ImportRefusal.unreadable
+            }
         }
     }
 
@@ -166,6 +182,7 @@ final class FileDesk {
     // MARK: the settings
 
     func writeSettings() async throws -> URL {
+        await logic.settled()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let file = outbox.appending(path: SettingsFile.name(clock.now))
         do { try StoreFiles.write(SettingsFile.write(logic.ownSettings, app: version), to: file) } catch {
@@ -176,6 +193,7 @@ final class FileDesk {
 
     /// What the file would change; `take` does it.
     func readSettings(_ file: URL) async throws -> SettingsFile.Found {
+        await logic.settled()
         let now = logic.ownSettings
         do {
             return try await PickedFile.open(file) { url in
@@ -189,8 +207,35 @@ final class FileDesk {
 
     var settings: OwnSettings { logic.ownSettings }
 
-    /// These settings from here on: a file's, or those before it (*Undo*).
-    func take(_ settings: OwnSettings) async -> Answer { await logic.set(settings) }
+    /// A file's settings from here on. Those before them are on the disk first: they can come back after the app was
+    /// ended too.
+    func take(_ settings: OwnSettings) async -> Answer {
+        let old = SettingsBefore(at: clock.now, settings: logic.ownSettings)
+        do { try await beforeFile.save(old) } catch { return .failure(.notStored) }
+        let answer = await logic.set(settings)
+        if case .failure = answer { try? await beforeFile.save(before) } else { before = old }
+        return answer
+    }
+
+    /// *Undo*, and *Put Back* later: the settings are again as they were before the file.
+    func putBack() async -> Answer {
+        guard let before else { return .success(()) }
+        let answer = await logic.set(before.settings)
+        if case .success = answer {
+            self.before = nil
+            try? await beforeFile.save(nil)
+        }
+        return answer
+    }
+}
+
+nonisolated struct SettingsBefore: Codable, Equatable, Sendable {
+    /// When the file's came.
+    var at: Date
+    var settings: OwnSettings
+
+    /// How long they are offered back.
+    static let stays: TimeInterval = 30 * 86_400
 }
 
 /// The history of whoever's glucose shows, as the files read it.

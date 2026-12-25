@@ -7502,7 +7502,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las alertas, los rangos, el gráfico y los recordatorios del sensor, para otro iPhone o para Sukrara en Android. Sin cuentas ni nombres."
+            "value" : "Las alertas, los rangos, la gráfica y los recordatorios del sensor, para otro iPhone o para Sukrara en Android. Sin cuentas ni nombres."
           }
         }
       }
@@ -7932,7 +7932,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se ven en el gráfico, el informe y la exportación, y nunca hacen sonar ni paran una alerta. Puedes quitarlos otra vez, todos juntos."
+            "value" : "Se ven en la gráfica, el informe y la exportación, y nunca hacen sonar ni paran una alerta. Puedes quitarlos otra vez, todos juntos."
           }
         }
       }
@@ -8347,46 +8347,6 @@
         }
       }
     },
-    "%lld settings in use" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld setting in use"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld settings in use"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld ajuste en uso"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld ajustes en uso"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld days" : {
       "localizations" : {
         "en" : {
@@ -8420,6 +8380,126 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld días"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Settings in Use" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes en uso"
+          }
+        }
+      }
+    },
+    "While this iPhone alerts by their settings, these wait." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras este iPhone avisa según los ajustes de esa persona, estos esperan."
+          }
+        }
+      }
+    },
+    "Too Much in One File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiado en un solo archivo"
+          }
+        }
+      }
+    },
+    "It has more readings or treatments than a person's years with a sensor. Nothing was added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene más lecturas o tratamientos de los que una persona reúne en años con un sensor. No se ha añadido nada."
+          }
+        }
+      }
+    },
+    "Put Back the Settings from Before" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperar los ajustes de antes"
+          }
+        }
+      }
+    },
+    "Put back the settings from before the file?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Recuperar los ajustes de antes del archivo?"
+          }
+        }
+      }
+    },
+    "Put Back" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperar"
+          }
+        }
+      }
+    },
+    "Alerts, ranges, the graph and the sensor's reminders are again as on %@. What you changed since goes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas, los rangos, la gráfica y los recordatorios del sensor vuelven a estar como el %@. Se pierde lo que cambiaste después."
+          }
+        }
+      }
+    },
+    "%lld settings" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld setting"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld settings"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ajuste"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ajustes"
                 }
               }
             }

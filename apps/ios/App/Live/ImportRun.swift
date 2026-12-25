@@ -27,7 +27,6 @@ final class ImportRun {
     @ObservationIgnored private let desk: FileDesk
     @ObservationIgnored private let file: URL
     @ObservationIgnored private var waiting: ImportShelf.Waiting?
-    @ObservationIgnored private var before: OwnSettings?
     @ObservationIgnored private var work: Task<Void, Never>?
 
     init(_ file: URL, _ desk: FileDesk) {
@@ -66,27 +65,28 @@ final class ImportRun {
     func add() async {
         guard let waiting else { return }
         switch await desk.add(waiting) {
-        case .success: stage = .added(waiting.about)
+        case .success:
+            stage = .added(waiting.about)
+            self.waiting = nil
+        // it still asks: with some room on the disk it can be added
         case .failure: isNotStored = true
         }
-        self.waiting = nil
     }
 
     func takeSettings() async {
         guard case .asksSettings(let found) = stage else { return }
-        let old = desk.settings
         switch await desk.take(found.settings) {
-        case .success: (before, stage) = (old, .tookSettings(found.count))
+        case .success: stage = .tookSettings(found.count)
         case .failure: isNotStored = true
         }
     }
 
     func undo() async {
-        var answer = Answer.success(())
-        if case .added(let one) = stage {
-            answer = await desk.remove(one.id)
-        } else if let before {
-            answer = await desk.take(before)
+        let answer: Answer
+        switch stage {
+        case .added(let one): answer = await desk.remove(one.id)
+        case .tookSettings: answer = await desk.putBack()
+        default: return
         }
         if case .failure = answer { isNotStored = true } else { stage = .over }
     }

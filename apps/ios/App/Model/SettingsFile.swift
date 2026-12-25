@@ -7,7 +7,7 @@ import SukraraCore
 import SukraraGraph
 
 /// The person's own settings of this iPhone, whatever a followed person's do while they show.
-nonisolated struct OwnSettings: Equatable, Sendable {
+nonisolated struct OwnSettings: Codable, Equatable, Sendable {
     var look = LookFacts()
     var alerts = AlertSettings()
     var sensorEnd = SensorEndSettings()
@@ -34,13 +34,13 @@ nonisolated enum SettingsFile {
     }
 
     /// The card's settings, by their ids in the schema.
-    private static let numbers: [(id: String, at: WritableKeyPath<LookFacts, Int>)] = [
+    private static let numbers: [(id: String, at: WritableKeyPath<LookFacts, Int> & Sendable)] = [
         ("graph.band.veryLow", \.config.bands.veryLow), ("graph.band.low", \.config.bands.low),
         ("graph.band.tight", \.config.bands.tight), ("graph.band.high", \.config.bands.high),
         ("graph.band.veryHigh", \.config.bands.veryHigh), ("graph.band.extremelyHigh", \.config.bands.extremelyHigh),
         ("graph.hours", \.config.hours), ("graph.gridHours", \.config.gridHours),
     ]
-    private static let switches: [(id: String, at: WritableKeyPath<LookFacts, Bool>)] = [
+    private static let switches: [(id: String, at: WritableKeyPath<LookFacts, Bool> & Sendable)] = [
         ("graph.ringMarks", \.config.ringMarks), ("graph.side", \.config.side), ("graph.last", \.config.lastOn),
         ("graph.sensorTime", \.config.sensorTime),
     ]
@@ -117,8 +117,10 @@ nonisolated enum SettingsFile {
         }
         if let said = value(alerts) as? [String: Any], !said.isEmpty,
             let theirs = try? JSONSerialization.data(withJSONObject: said),
-            let read = try? JSONDecoder().decode(AlertSettings.self, from: theirs)
+            var read = try? JSONDecoder().decode(AlertSettings.self, from: theirs)
         {
+            // of this iPhone, not of the file: by whose settings a follower alerts, and where the alarms ring
+            (read.source, read.rings, read.ringsPump) = (now.alerts.source, now.alerts.rings, now.alerts.ringsPump)
             found.settings.alerts = read
             found.count += 1
             found.hasAlerts = true

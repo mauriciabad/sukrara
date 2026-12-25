@@ -21,33 +21,45 @@ struct FilesTests {
 
     private var now: Date { world.clock.now }
 
-    /// A LibreView file in this Mac's time zone: a reading every 5 minutes from `from` to `to` minutes ago, and what
-    /// `rows` adds.
-    private func libreView(from: Int, to: Int, value: Int = 150, rows: [String] = []) throws -> URL {
+    private static func cell(_ at: Date) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd HH:mm"
-        let header = GlucoseCsv.header(.mgdl).prefix(19).joined(separator: ",")
-        let glucose = stride(from: from, through: to, by: -5).map { ago in
-            "Libre,a,\(format.string(from: now.addingTimeInterval(-Double(ago) * 60))),0,\(value)"
-                + String(repeating: ",", count: 14)
-        }
+        return format.string(from: at)
+    }
+
+    /// A row of LibreView's file at `minutesAgo` in this Mac's time zone: `kind` 0 = glucose, 4 = rapid insulin, 5 =
+    /// carbs.
+    private static func row(_ now: Date, _ minutesAgo: Int, _ kind: Int, _ value: String) -> String {
+        let at = cell(now.addingTimeInterval(-Double(minutesAgo) * 60))
+        var cells = [String](repeating: "", count: 19)
+        (cells[0], cells[1], cells[2], cells[3]) = ("Libre", "a", at, "\(kind)")
+        cells[[0: 4, 1: 5, 4: 7, 5: 9][kind]!] = value
+        return cells.joined(separator: ",")
+    }
+
+    private static let head = [
+        "Glucose Data,x", GlucoseCsv.header(.mgdl).prefix(19).joined(separator: ","),
+    ]
+
+    private func written(_ lines: [String]) throws -> URL {
         let file = folder.appending(path: "\(UUID().uuidString).csv")
-        try Data((["Glucose Data,x", header] + glucose + rows).map { $0 + "\r\n" }.joined().utf8).write(to: file)
+        try Data(lines.map { $0 + "\r\n" }.joined().utf8).write(to: file)
         return file
     }
 
-    private func dose(minutesAgo: Int, _ units: String) -> String {
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.dateFormat = "yyyy-MM-dd HH:mm"
-        let at = format.string(from: now.addingTimeInterval(-Double(minutesAgo) * 60))
-        return "Libre,a,\(at),4,,,,\(units),,,,,,,,,,,"
+    /// A reading every 5 minutes from `from` to `to` minutes ago, and what `rows` adds.
+    private func libreView(from: Int, to: Int, value: Int = 150, rows: [String] = []) throws -> URL {
+        let now = now
+        return try written(
+            Self.head + stride(from: from, through: to, by: -5).map { Self.row(now, $0, 0, "\(value)") } + rows)
     }
 
+    private func dose(minutesAgo: Int, _ units: String) -> String { Self.row(now, minutesAgo, 4, units) }
+
+    /// The hub of somebody with a sensor of their own, and its files.
     private func start() async throws -> FileDesk {
-        world.start()
-        await world.tell([.source(SourceFacts(person: .yours, kind: .sensor)), .history("sensor")])
+        await world.start()
         return try #require(world.logic.fileDesk)
     }
 
@@ -63,7 +75,7 @@ struct FilesTests {
         #expect(found.about.entries == 1)
         // nothing of it is there before the yes
         #expect(world.seen.values == [100, 110])
-        guard case .success = await desk.add(found) else { return #expect(Bool(false)) }
+        try await desk.add(found).get()
         #expect(world.seen.values.count == 35)
         #expect(world.seen.values.last == 110)
         #expect(world.seen.log.entries.map(\.a) == [4.5])
@@ -73,69 +85,274 @@ struct FilesTests {
         #expect(again.about.isEmpty)
         await desk.drop(again)
         // and all of it goes again
-        guard case .success = await desk.remove(found.about.id) else { return #expect(Bool(false)) }
+        try await desk.remove(found.about.id).get()
         #expect(world.seen.values == [100, 110])
         #expect(world.seen.log.entries.isEmpty)
     }
 
-    /// A low of 40 minutes ago, and insulin before a high of now: neither rings, mutes nor ends anything.
-    @Test func neverChangesAnAlert() async throws {
-        let desk = try await start()
-        await world.reading(300, minutesAgo: 0)
-        let before = world.seen.alerts, rung = world.notifier.lines
-        let low = try await desk.read(
-            try libreView(from: 120, to: 20, value: 45, rows: [dose(minutesAgo: 30, "6")])
-        ) { _ in }
-        #expect(low.about.readings > 0 && low.about.entries == 1)
-        _ = await desk.add(low)
-        #expect(world.notifier.lines == rung)
-        #expect(world.seen.alerts == before)
-        #expect(world.seen.values.last == 300)
-        await world.pass(minutes: 1)
-        #expect(world.notifier.lines.count == rung.count)
+    // MARK: alerts
+
+    /// How glucose goes: what is told at each minute, and whether the person has already done something about it.
+    enum Course: String, CaseIterable {
+        case high, low, steady, silence, muted, treated
     }
+
+    /// What somebody may choose: each of them would change an alert if a rule ever heard of it.
+    enum Import: String, CaseIterable {
+        /// A low of a minute ago, and all day before.
+        case low
+        /// Highs, up to a minute ago.
+        case high
+        /// Insulin and carbs of just now: a rule would quiet the high and the low by them.
+        case treated
+        /// Times ahead, of years too.
+        case future
+        case broken
+        case endless
+    }
+
+    private func file(_ what: Import) throws -> URL {
+        let now = now
+        switch what {
+        case .low: return try libreView(from: 600, to: 1, value: 45, rows: [Self.row(now, 1, 0, "45")])
+        case .high: return try libreView(from: 600, to: 0, value: 390)
+        case .treated:
+            return try libreView(
+                from: 60, to: 20,
+                rows: [0, 1, 5, 20].flatMap { [Self.row(now, $0, 4, "6"), Self.row(now, $0, 5, "40")] })
+        case .future:
+            return try written(
+                Self.head
+                    + [-1, -20, -1440, -3_000_000].flatMap { [Self.row(now, $0, 0, "45"), Self.row(now, $0, 4, "9")] }
+                    + [Self.row(now, 30, 0, "50")])
+        case .broken:
+            let file = try libreView(from: 60, to: 20, value: 40)
+            try (Data(contentsOf: file).dropLast(30) + Data([0, 0xFF, 0x22, 0x0A, 0x80, 0x2C])).write(to: file)
+            return file
+        case .endless:
+            let line = Self.row(now, 40, 0, "44")
+            return try written(Self.head + [String](repeating: line, count: 4_000))
+        }
+    }
+
+    /// What rang and rings, what iOS would ring by itself, and what the pages say of the alerts.
+    private struct Told: Equatable {
+        var rang: [String]
+        var ahead: [RingAhead]
+        var alerts: AlertFacts
+    }
+
+    /// An hour and a half of alerts, minute by minute, with `what` read, added and taken out again on the way; and the
+    /// app ended once with it there.
+    private static func play(_ course: Course, _ what: Import?) async throws -> [Told] {
+        let test = try FilesTests()
+        let world = test.world
+        await world.start()
+        var told: [Told] = []
+        func write() {
+            var ahead = world.notifier.ahead
+            for i in ahead.indices {
+                // drawn anew each time
+                if case .alert(var firing, let category) = ahead[i].what {
+                    firing.id = ""
+                    ahead[i].what = .alert(firing, category: category)
+                }
+            }
+            told.append(Told(rang: world.notifier.lines, ahead: ahead, alerts: world.seen.alerts))
+        }
+        var kept: String?
+        for minute in 0..<90 {
+            switch course {
+            case .high: await world.reading(260 + minute / 10)
+            case .low: await world.reading(max(62, 90 - minute))
+            case .steady: await world.reading(120)
+            case .silence: if minute < 10 { await world.reading(110) }
+            case .muted:
+                await world.reading(280)
+                if minute == 2 { _ = await world.logic.mute(.high, minutes: 45) }
+            case .treated:
+                await world.reading(230)
+                if minute == 5 { _ = await world.logic.log([world.entry(.rapid, 4)]) }
+            }
+            if let what {
+                let desk = try #require(world.logic.fileDesk)
+                if minute == 20 || minute == 60 {
+                    // whatever the file says of itself, a refusal too
+                    if let found = try? await desk.read(try test.file(what), progress: { _ in }) {
+                        _ = await desk.add(found)
+                        kept = found.about.id
+                    }
+                }
+                if minute == 75, let kept { try await desk.remove(kept).get() }
+            }
+            if minute == 40 {
+                world.endAndMakeAgain()
+                await world.start()
+            }
+            write()
+            await world.pass(minutes: 1)
+            write()
+        }
+        return told
+    }
+
+    /// An import never rings, mutes, puts off or ends an alert, whatever is in the file: all goes as without
+    /// it, to the last word of what iOS would ring by itself.
+    @Test(arguments: Course.allCases) func neverChangesAnAlert(_ course: Course) async throws {
+        let without = try await Self.play(course, nil)
+        for what in Import.allCases {
+            let with = try await Self.play(course, what)
+            let other = zip(without, with).enumerated().first { $0.element.0 != $0.element.1 }
+            #expect(without.count == with.count)
+            #expect(other == nil, "\(what) at step \(other?.offset ?? 0)")
+        }
+        // the hours have something to change in them
+        #expect(without.last?.rang.isEmpty == (course == .steady))
+    }
+
+    /// While a big file is read a low rings at once: the reading waits for no import, and *Stop* ends it.
+    @Test func aLowRingsWhileAFileIsRead() async throws {
+        let desk = try await start()
+        await world.reading(110, minutesAgo: 1)
+        world.notifier.clearLines()
+        let now = now
+        let file = try written(
+            Self.head + stride(from: 400_000, to: 300_000, by: -5).map { Self.row(now, $0, 0, "\(90 + $0 % 80)") })
+        let run = ImportRun(file, desk)
+        run.start()
+        for _ in 0..<500 where run.stage == .reading(0) { try await Task.sleep(for: .milliseconds(5)) }
+        await world.reading(50)
+        #expect(world.notifier.rang == ["very_low"])
+        guard case .reading = run.stage else {
+            Issue.record("read too fast to show it: \(run.stage)")
+            return
+        }
+        run.stop()
+        for _ in 0..<500 where run.stage != .over { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(run.stage == .over)
+        let left = try? FileManager.default.contentsOfDirectory(atPath: world.imports.path)
+        #expect(left?.isEmpty ?? true)
+    }
+
+    // MARK: what stays
 
     @Test func staysAfterARestartAndWhatIsChangedToo() async throws {
         let desk = try await start()
         await world.reading(100)
         let found = try await desk.read(try libreView(from: 120, to: 20, rows: [dose(minutesAgo: 30, "6")])) { _ in }
-        _ = await desk.add(found)
+        try await desk.add(found).get()
         var entry = try #require(world.seen.log.entries.first)
         entry.del = true
         entry.u = Int64(now.timeIntervalSince1970 * 1000) + 5
-        guard case .success = await world.logic.log([entry]) else { return #expect(Bool(false)) }
+        try await world.logic.log([entry]).get()
         // read, and never said yes to
         _ = try await desk.read(try libreView(from: 600, to: 500)) { _ in }
         world.endAndMakeAgain()
-        world.start()
-        await world.logic.settled()
+        await world.start()
+        await world.logic.importsShown()
         #expect(world.seen.values.count == 22)
-        #expect(world.seen.log.entries.allSatisfy(\.del))
+        #expect(world.seen.log.entries.count == 1)
+        #expect(world.seen.log.entries.first?.del == true)
         let anew = try #require(world.logic.fileDesk)
         await anew.look()
         #expect(anew.imports.count == 1)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: world.imports.path).count == 1)
         // deleted stays deleted
         let again = try await anew.read(try libreView(from: 120, to: 20, rows: [dose(minutesAgo: 30, "6")])) { _ in }
         #expect(again.about.isEmpty)
+        // taken back after the app was ended
+        try await anew.remove(found.about.id).get()
+        #expect(world.seen.values == [100])
+        #expect(anew.imports.isEmpty)
+    }
+
+    /// A copy of what was imported comes from elsewhere later: it is there once.
+    @Test func neverTwice() async throws {
+        let desk = try await start()
+        await world.reading(100)
+        try await desk.add(
+            try await desk.read(try libreView(from: 120, to: 20, rows: [dose(minutesAgo: 30, "6")])) { _ in }
+        )
+        .get()
+        await world.reading(149, minutesAgo: 60)
+        try await world.logic.log([world.entry(.rapid, 6, minutesAgo: 30.5)]).get()
+        await world.logic.importsShown()
+        #expect(world.seen.log.entries.count == 1)
+        #expect(world.seen.values.count == 22)
+        let made = try await desk.export(.d7) { _ in }
+        #expect(made.readings == 22)
+        #expect(made.treatments == 1)
+    }
+
+    /// No room on the disk: nothing is there, it still asks, and with room it is added.
+    @Test func aFullDisk() async throws {
+        let desk = try await start()
+        await world.reading(100)
+        let run = ImportRun(try libreView(from: 120, to: 20), desk)
+        run.start()
+        for _ in 0..<500 { if case .reading = run.stage { try await Task.sleep(for: .milliseconds(10)) } }
+        guard case .asks(let about) = run.stage else {
+            Issue.record("\(run.stage)")
+            return
+        }
+        try world.refuseWrites(in: world.imports, true)
+        await run.add()
+        #expect(run.isNotStored)
+        #expect(run.stage == .asks(about))
+        #expect(world.seen.values == [100])
+        try world.refuseWrites(in: world.imports, false)
+        await run.add()
+        #expect(run.stage == .added(about))
+        #expect(world.seen.values.count == 22)
+    }
+
+    /// The file started the app: it is read once the app knows whose glucose is here.
+    @Test func aFileStartsTheApp() async throws {
+        _ = try await start()
+        await world.reading(100)
+        world.endAndMakeAgain()
+        world.logic.start { [seen = world.seen] in seen.take($0) }
+        let desk = try #require(world.logic.fileDesk)
+        #expect(try await desk.read(try libreView(from: 60, to: 20)) { _ in }.about.readings == 9)
     }
 
     @Test func onlyOnesOwn() async throws {
-        world.start()
-        await world.logic.settled()
+        await world.start(nil, nil)
         let desk = try #require(world.logic.fileDesk)
         #expect(desk.refusal == .noSource)
         await world.tell([.source(SourceFacts(person: .theirs, kind: .libreLinkUp)), .history("ana")])
         #expect(desk.refusal == .theirs)
-        await #expect(throws: ImportRefusal.theirs) {
-            try await desk.read(try self.libreView(from: 60, to: 20)) { _ in }
-        }
+        let file = try libreView(from: 60, to: 20)
+        await #expect(throws: ImportRefusal.theirs) { _ = try await desk.read(file) { _ in } }
+    }
+
+    /// What was imported is the person's own: it doesn't show while somebody else is followed, and is there again
+    /// after.
+    @Test func neverAmongSomeoneElses() async throws {
+        let desk = try await start()
+        await world.reading(100)
+        try await desk.add(
+            try await desk.read(try libreView(from: 120, to: 20, rows: [dose(minutesAgo: 30, "6")])) { _ in }
+        )
+        .get()
+        await world.tell([.source(SourceFacts(person: .theirs, kind: .libreLinkUp)), .history("ana")])
+        await world.reading(180)
+        #expect(world.seen.values == [180])
+        #expect(world.seen.log.entries.isEmpty)
+        #expect(try await desk.export(.all) { _ in }.readings == 1)
+        await world.tell([
+            .source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)), .history("me"),
+        ])
+        await world.logic.importsShown()
+        #expect(world.seen.values.count == 22)
+        #expect(world.seen.log.entries.count == 1)
     }
 
     @Test func whatIsNoGlucoseFile() async throws {
         let desk = try await start()
         let file = folder.appending(path: "other.csv")
         try Data("name,amount\nrent,800\n".utf8).write(to: file)
-        await #expect(throws: ImportRefusal.notGlucoseData) { try await desk.read(file) { _ in } }
+        await #expect(throws: ImportRefusal.notGlucoseData) { _ = try await desk.read(file) { _ in } }
         let run = ImportRun(file, desk)
         run.start()
         for _ in 0..<200 where run.stage == .reading(0) { try await Task.sleep(for: .milliseconds(10)) }
@@ -146,14 +363,15 @@ struct FilesTests {
     @Test func exportsAll() async throws {
         let desk = try await start()
         await world.reading(100, minutesAgo: 6)
-        _ = await desk.add(
+        try await desk.add(
             try await desk.read(try libreView(from: 90 * 1440, to: 89 * 1440, rows: [dose(minutesAgo: 90, "4")])) { _ in
-            })
+            }
+        ).get()
         let made = try await desk.export(.all) { _ in }
         #expect(made.readings == 290)
         #expect(made.treatments == 1)
         let text = try String(contentsOf: made.file, encoding: .utf8)
-        #expect(text.components(separatedBy: "\r\n").count == 290 + 1 + 3)
+        #expect(text.components(separatedBy: "\r\n").count == 291 + 3)
         #expect(made.file.lastPathComponent.hasPrefix("sukrara-glucose-"))
         #expect(try await desk.read(made.file) { _ in }.about.isEmpty)
         let report = try #require(await desk.report(days: 90))
@@ -177,6 +395,14 @@ struct FilesTests {
             else { continue }
             #expect(SettingsFile.ids.contains(id) != kept.contains(id), "\(id)")
         }
+
+        // what an iPhone writes is the contract's, read by Android's test too
+        let iphone = try #require(contract["iphone"] as? [String: Any])
+        let mine = try SettingsFile.read(JSONSerialization.data(withJSONObject: iphone), over: OwnSettings())
+        #expect(mine.count == 16)
+        #expect(mine.unused == 0)
+        let written = try JSONSerialization.jsonObject(with: SettingsFile.write(mine.settings, app: "0.1.0"))
+        #expect(written as? NSDictionary == iphone as NSDictionary)
 
         let android = try JSONSerialization.data(withJSONObject: try #require(contract["android"]))
         let found = try SettingsFile.read(android, over: OwnSettings())
@@ -203,7 +429,7 @@ struct FilesTests {
         }
         #expect(try places(ours).isSubset(of: places(android)))
         #expect(throws: ImportRefusal.notSettings) {
-            try SettingsFile.read(Data("{\"a\":1}".utf8), over: OwnSettings())
+            _ = try SettingsFile.read(Data("{\"a\":1}".utf8), over: OwnSettings())
         }
     }
 
@@ -211,17 +437,44 @@ struct FilesTests {
         let desk = try await start()
         var new = desk.settings
         new.look.unit = .mmol
-        new.alerts.alerts[.low]?.threshold = 80
+        new.alerts[.low].threshold = 80
         let file = folder.appending(path: "settings.json")
         try SettingsFile.write(new, app: "x").write(to: file)
-        let run = ImportRun(file, desk)
         let old = desk.settings
+        let run = ImportRun(file, desk)
         run.start()
         for _ in 0..<200 where run.stage == .reading(0) { try await Task.sleep(for: .milliseconds(10)) }
         await run.takeSettings()
         #expect(desk.settings == new)
         await run.undo()
         #expect(desk.settings == old)
+        #expect(desk.before == nil)
         #expect(run.stage == .over)
+    }
+
+    /// The old ones come back after the app was ended too, and whose settings a follower alerts by is no file's to say.
+    @Test func theOldSettingsBackAfterARestart() async throws {
+        let desk = try await start()
+        let old = desk.settings
+        var new = old
+        new.alerts[.high].on = false
+        new.alerts.source = .own
+        new.alerts.rings = [.pump]
+        let file = folder.appending(path: "settings.json")
+        try SettingsFile.write(new, app: "x").write(to: file)
+        let found = try await desk.readSettings(file)
+        #expect(found.settings.alerts.source == old.alerts.source)
+        #expect(found.settings.alerts.rings == old.alerts.rings)
+        try await desk.take(found.settings).get()
+        world.endAndMakeAgain()
+        await world.start()
+        let anew = try #require(world.logic.fileDesk)
+        await anew.look()
+        #expect(!anew.settings.alerts[.high].on)
+        #expect(anew.before?.settings == old)
+        try await anew.putBack().get()
+        #expect(anew.settings == old)
+        await anew.look()
+        #expect(anew.before == nil)
     }
 }

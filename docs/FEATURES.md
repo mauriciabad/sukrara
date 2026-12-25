@@ -6339,7 +6339,7 @@ from the other phone; else *It is new, and an alert can still fail. Keep your ot
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Sharing, Share
-  with Apps, Backup, Import and Export, Advanced, Guides, Help and Feedback. A Nightscout site's or a followed person's pump shows
+  with Apps, Backup, Advanced, Guides, Help and Feedback. A Nightscout site's or a followed person's pump shows
   on the card without it.
 - **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
   with the way to the fix where there is one.
@@ -6349,6 +6349,38 @@ there is no way back to the standard values in one step. *Alerts off*, *one aler
 *Ring Like an Alarm* is greyed with *Open Settings*. *Their settings apply* → switch, level, repeat and the card's pages are
 grey, *Comes from their phone*, all but the unit; *Settings From* › *This iPhone* and back, one's own levels are kept. *No
 Readings* stays this iPhone's own. *Settings From* shows only for another Sukrara: an account sends no settings.
+
+## Import, export and report (iPhone)
+
+Settings › *Import and Export* and Settings › *Glucose Report* (`App/Files`, `App/Live/FileDesk`; the rules in `SukraraCore/Import`,
+Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file leaves the iPhone but where the person sends it.
+
+- **Import History**, or a CSV opened with Sukrara (Files, Mail, AirDrop): LibreView's *Download glucose data* or what a Sukrara
+  exports. It is read with its progress and *Stop*, then says the days, what is new, what was here already and what it leaves out
+  (finger-sticks, ketones, servings, the last 15 minutes). Nothing is added before *Add*. Only for one's own glucose, read here;
+  with somebody else's, or before a source is chosen, the row is grey and says so.
+- **No import can ring, mute, put off or end an alert, whatever is in the file.** What it brings is kept apart from the source's
+  readings and log (`ImportShelf`), and the alert rules read only those: they don't even hear that something was imported
+  (`FilesTests.neverChangesAnAlert`: an hour and a half of alerts with and without six such files, the app ended in between). The source goes on while
+  a file is read. On the card imported readings show only before the source's newest one, never as the current value.
+- **Never twice**: a reading within 2 minutes of one that is here, or between two at most 5:30 apart, is that one; an entry of the same
+  kind and amount within 2 minutes too, one to one. What comes from the source later wins. The same file again adds nothing.
+- A file that is none, or damaged, says why and adds nothing. More than 3,000,000 readings or 100,000 treatments aren't read: the
+  memory for them could end the app, and its alerts with it. A reading before the year 2000 or an amount of 10,000 and more is left out.
+- **Imported** lists each one with its days and numbers; swipe › *Delete* (asked first) takes out all it brought, today or a year later.
+- **Export Data**: *This Sensor*, 7, 14 or 30 days, or *Everything on This iPhone*, with what was imported, as [everywhere](#data-export).
+  The page says how much is in the file, then *Share* or *Save to Files*. It is written a month at a time, with its progress.
+- **Settings file**, Android's own (`contracts/settings/settings-file.json`): alerts, ranges, unit, graph, metrics and the sensor's
+  reminders, from an iPhone to another or to and from Android. Before *Use* it says how many settings are for this iPhone and lists every alert's
+  level, and in red what would leave a very low unheard. By whose settings a follower alerts, and where a pump's alarms ring, no file changes.
+- **Glucose Report**: 1, 7, 14, 30 or 90 days, Android's and the Mac's numbers (`GlucoseReport`), with the imported readings; *Share* makes one A4 page
+  (PDF) to send, save or print, without a name.
+
+**States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *What is new shown* →
+*Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *Another page is open when a
+file comes* → what was typed there stays; the file's sheet shows once that page is closed. *Settings from a file in use* → *Undo* at once, or *Put Back
+the Settings from Before* (asked first) for 30 days, the app ended or not. *Writing an export* → another period or leaving the page stops it. *Somebody else is followed* →
+what was imported doesn't show, and is there again with one's own glucose.
 
 ## Night alerts, automatic mute and sounds (iPhone)
 

@@ -22,8 +22,16 @@ public struct HistoryFile: Sendable {
         case notGlucoseData
         /// The layout is right, but not its times: the first one that couldn't be read, as written.
         case unknownDates(String)
+        /// More than anybody's history (`mostReadings`, `mostEntries`): it would need more memory than a phone gives,
+        /// and iOS would end the app, its alerts too.
+        case tooMuch
         case unreadable
     }
+
+    /// Ten years of a sensor read every 2 minutes, and a hundred treatments a week for ten years twice over.
+    static let mostReadings = 3_000_000, mostEntries = 100_000
+    /// The first year of glucose from a sensor on a phone: what a file dates before it was written with a wrong clock.
+    private static let oldest = 946_684_800  // 2000-01-01
 
     public private(set) var source: ImportSource
     /// Whether its times are a wall clock without its zone (`FileClock`).
@@ -197,7 +205,7 @@ public struct HistoryFile: Sendable {
                     progress(records.bytes)
                 }
                 let row = Cells(record, layout.separator)
-                if let type = row.type { add(row, type, to: &file) }
+                if let type = row.type { try add(row, type, to: &file) }
             }
         }
 
@@ -212,8 +220,8 @@ public struct HistoryFile: Sendable {
             return at
         }
 
-        private mutating func add(_ row: Cells, _ type: Int, to file: inout HistoryFile) {
-            guard let at = time(row) else {
+        private mutating func add(_ row: Cells, _ type: Int, to file: inout HistoryFile) throws {
+            guard let at = time(row), at >= HistoryFile.oldest else {
                 file.skipped += 1
                 return
             }
@@ -222,23 +230,24 @@ public struct HistoryFile: Sendable {
             case 0, 1:
                 if let mgdl = glucose(row[type == 0 ? 4 : 5]) {
                     file.rows.append(
-                        Row(t: Int64(at), mgdl: Int32(mgdl), rate: number(row[20]).map(Float.init) ?? .nan))
+                        Row(t: Int64(at), mgdl: Int32(mgdl), rate: number(row[20]).flatMap(Reader.rate) ?? .nan))
                 }
             case 4:
-                var rapid = number(row[7])
-                if rapid == nil {
-                    let parts = [16, 17, 18].compactMap { number(row[$0]) }
-                    if !parts.isEmpty { rapid = parts.reduce(0, +) }
-                }
-                if let rapid, rapid > 0 { file.entries.append(entry(.rapid, rapid, at, row)) }
-                if let long = number(row[12]), long > 0 { file.entries.append(entry(.long, long, at, row)) }
+                let rapid = number(row[7]) ?? [16, 17, 18].compactMap { number(row[$0]) }.reduce(0, +)
+                if Reader.isDose(rapid) { file.entries.append(entry(.rapid, rapid, at, row)) }
+                if let long = number(row[12]), Reader.isDose(long) { file.entries.append(entry(.long, long, at, row)) }
             case 5:
-                if let grams = number(row[9]), grams > 0 { file.entries.append(entry(.carbs, grams, at, row)) }
+                if let grams = number(row[9]), Reader.isDose(grams) {
+                    file.entries.append(entry(.carbs, grams, at, row))
+                }
             case 6:
                 if !row.note.isEmpty { file.entries.append(entry(.note, 0, at, row)) }
             default: break
             }
             if (file.entries.count, file.rows.count) == before { file.skipped += 1 }
+            guard file.rows.count <= HistoryFile.mostReadings, file.entries.count <= HistoryFile.mostEntries else {
+                throw Problem.tooMuch
+            }
         }
 
         private mutating func entry(_ kind: Treatment.Kind, _ amount: Double, _ at: Int, _ row: Cells) -> ImportEntry {
@@ -265,8 +274,14 @@ public struct HistoryFile: Sendable {
             return ImportEntry(
                 Treatment(
                     id: ImportRules.entryId(layout.source, nth == 1 ? words : "\(words)|\(nth)"), k: kind, a: rounded,
-                    t: Int64(at), n: note, u: Int64(at) * 1000, o: origin), device: device)
+                    t: Int64(at), n: String(note.prefix(1000)), u: Int64(at) * 1000, o: origin), device: device)
         }
+
+        /// A sensor's own trend; nil when no sensor would say it.
+        private static func rate(_ value: Double) -> Float? { abs(value) < 100 ? Float(value) : nil }
+
+        /// An amount, and none that nobody could take.
+        private static func isDose(_ amount: Double) -> Bool { amount > 0 && amount < 10_000 }
 
         /// A number (mg/dL, or mmol/L with `.` or `,`), or LO / HI; nil when it is empty or no value.
         private func glucose(_ cell: String) -> Int? {
@@ -325,6 +340,8 @@ private struct Records {
     private var cut: [UInt8] = []
     /// Bytes read so far.
     private(set) var bytes = 0
+    /// A longer record is none: a quote that never closes, a picture, a film. It isn't read to its end.
+    private static let longest = 1_000_000
 
     init(_ more: @escaping () throws -> Data) { self.more = more }
 
@@ -343,6 +360,7 @@ private struct Records {
                 at += 1
             }
             record += buffer[start..<at]
+            guard record.count <= Self.longest else { throw HistoryFile.Problem.notGlucoseData }
             if at < buffer.count {
                 at += 1
                 if record.last == 0x0D { record.removeLast() }

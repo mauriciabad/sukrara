@@ -34,11 +34,11 @@ final class LiveLogic: Logic {
     /// What a forgotten sensor left: home goes on showing it until glucose comes from somewhere. Only shown there: the
     /// rules, the widgets and the Live Activity know of nobody's glucose then.
     private var past: (readings: [GraphReading], log: KeptLog)?
-    /// What came from files, never in `readings`: the rules don't know of it. Of it what the card's graph shows, and
-    /// the entries.
+    /// What came from files, never in `readings` nor in `log`: the rules don't know of it. Of it what shows.
     private let shelf: ImportShelf
-    private var imported: (graph: [GraphReading], entries: [Treatment]) = ([], [])
-    private(set) lazy var fileDesk: FileDesk? = FileDesk(self, shelf, clock: clock)
+    private var imported = ImportShelf.Shown()
+    private var importsLook: (count: Int, work: Task<Void, Never>?) = (0, nil)
+    private(set) lazy var fileDesk: FileDesk? = FileDesk(self, shelf, before: files.settingsBefore, clock: clock)
     private var sensor: SensorInfo?
     private var why = WhyFacts()
     private var pump = PumpState.none
@@ -139,8 +139,8 @@ final class LiveLogic: Logic {
         tell(.sensorEnd(sensorEnd))
         tell(.source(state.source))
         if let id = state.history { await open(id) } else { await openPast() }
-        await openImports()
         tellHistory()
+        lookAtImports()
         tell(.pump(pump))
         tell(.link(link))
         tellAlerts()
@@ -250,6 +250,7 @@ final class LiveLogic: Logic {
         }
         state.past = id == nil && state.source.lacksSensor ? state.history ?? state.past : nil
         history = nil
+        forgetImports()
         readings = Readings()
         (sensor, why, pump, wearer, answered, readsSince) = (nil, WhyFacts(), .none, nil, nil, nil)
         early = []
@@ -258,8 +259,8 @@ final class LiveLogic: Logic {
         try? await kept.save(state)
         past = nil
         if let id { await open(id) } else { await openPast() }
-        await openImports()
         tellHistory()
+        lookAtImports()
         tell(.pump(pump))
     }
 
@@ -279,6 +280,7 @@ final class LiveLogic: Logic {
     private func dropPast() async {
         (past, state.past) = (nil, nil)
         try? await kept.save(state)
+        lookAtImports()
         tellHistory()
     }
 
@@ -514,11 +516,10 @@ final class LiveLogic: Logic {
     }
 
     func log(_ entries: [Treatment]) async -> Answer {
-        await line.answer(.failure(.notStored)) { [weak self] in
-            guard let self else { return .failure(.notStored) }
-            guard let history else { return await importsChanged(shelf.log(entries) ?? .failure(.notStored)) }
+        if let answer = await logImported(entries) { return answer }
+        return await line.answer(.failure(.notStored)) { [weak self] in
+            guard let self, let history else { return .failure(.notStored) }
             if entries.contains(where: { history.files.log.locks[$0.id] != nil }) { return .failure(.notAllowed) }
-            if !imported.entries.isEmpty, let answer = await shelf.log(entries) { return await importsChanged(answer) }
             if let answer = await desk.log(entries) { return answer }
             var log = history.files.log
             log.own.merge(entries)
@@ -596,6 +597,7 @@ final class LiveLogic: Logic {
         readings.trend = look.config.usedTrend
         readings.workAll()
         tellReadings()
+        if !imported.isEmpty { lookAtImports() }
     }
 
     // MARK: whose glucose, and from where
@@ -693,12 +695,9 @@ final class LiveLogic: Logic {
         return ImportRules.joined(own, imported.graph.filter { $0.t >= from && $0.t < newest }) { $0.t }
     }
 
-    /// The log as it shows: an imported entry that came another way too is that one.
     private var shownLog: LogFacts {
         var facts = (past?.log).map(Self.facts) ?? log
-        if !imported.entries.isEmpty {
-            facts.entries += ImportRules.entries(facts.entries, adding: imported.entries.map { ImportEntry($0) })
-        }
+        facts.entries += imported.entries
         return facts
     }
 
@@ -744,40 +743,47 @@ final class LiveLogic: Logic {
     var hasHistory: Bool { shown != nil }
 
     func ownHistory() async -> OwnHistory? {
+        await settled()
+        await importsShown()
         guard let shown, let files = await files(of: shown) else { return nil }
         return OwnHistory(
             readings: files.readings, log: shownLog, sensor: files.log.sensor, earlier: files.log.earlier,
             isWhole: isOwn)
     }
 
-    private func openImports() async {
-        guard isOwn, shown != nil else { return imported = ([], []) }
-        let now = clock.now
-        let readings = await shelf.readings(
-            from: now.addingTimeInterval(-Readings.span - Readings.context), to: now)
-        imported = (
-            readings.isEmpty
-                ? []
-                : await Readings.worked(
-                    readings, from: now.addingTimeInterval(-Readings.span), nil, look.config.usedTrend),
-            await shelf.entries()
-        )
-    }
+    private func forgetImports() { (imported, importsLook) = (.init(), (importsLook.count + 1, nil)) }
 
-    /// Changes what was imported, in its turn with what the source brings.
-    func changeImports(_ change: @escaping @Sendable (ImportShelf) async -> Answer) async -> Answer {
-        await line.answer(.failure(.notStored)) { [weak self] in
-            guard let self else { return .failure(.notStored) }
-            return await importsChanged(await change(shelf))
+    /// Looks up what shows of the imports. In no turn: years of them take a while, and neither the source nor the rules
+    /// wait for that. The rules hear nothing of it, not even that they could look again.
+    private func lookAtImports() {
+        guard isOwn, shown != nil else { return forgetImports() }
+        let count = importsLook.count + 1
+        let own = (past?.log).map(Self.facts) ?? log
+        let (from, trend) = (clock.now.addingTimeInterval(-Readings.span), look.config.usedTrend)
+        let work = Task { [weak self, shelf] in
+            let found = await shelf.shown(beside: own.entries, from: from, trend)
+            guard let self, importsLook.count == count, !(found.isEmpty && imported.isEmpty) else { return }
+            imported = found
+            tellReadings()
+            tell(.treatments(shownLog))
+            tellOutside()
         }
+        importsLook = (count, work)
     }
 
-    private func importsChanged(_ answer: Answer) async -> Answer {
-        await openImports()
-        tellReadings()
-        tellLog()
-        tellOutside()
+    func changeImports(_ change: (ImportShelf) async -> Answer) async -> Answer {
+        let answer = await change(shelf)
+        lookAtImports()
+        await importsShown()
         return answer
+    }
+
+    func importsShown() async { await importsLook.work?.value }
+
+    /// Entries that came from files are changed where they are; nil = these didn't.
+    private func logImported(_ entries: [Treatment]) async -> Answer? {
+        guard isOwn, !imported.entries.isEmpty, let answer = await shelf.log(entries) else { return nil }
+        return await changeImports { _ in answer }
     }
 
     /// This iPhone's own settings, also while a followed person's show.
@@ -807,6 +813,8 @@ final class LiveLogic: Logic {
     private func tellLog() {
         applyLog()
         tell(.treatments(shownLog))
+        // one of them may be a copy of what came now
+        if !imported.entries.isEmpty { lookAtImports() }
     }
 
     private func tellAlerts() {
@@ -825,7 +833,7 @@ final class LiveLogic: Logic {
             OutsideFacts(
                 card: .of(
                     readings: past == nil ? shownReadings : readings.graph,
-                    treatments: imported.entries.isEmpty ? live : shownLog.entries.filter { !$0.del }, sensor: sensor,
+                    treatments: past == nil ? shownLog.entries.filter { !$0.del } : live, sensor: sensor,
                     alerts: toldAlerts?.card ?? .none, why: why, pump: pump, now: clock.now),
                 newest: readings.newest, why: why, alerts: toldAlerts ?? AlertFacts(), glucose: glucose, look: look,
                 sensor: state.source.readsSensor && why.state != .sensorTaken ? sensor : nil,

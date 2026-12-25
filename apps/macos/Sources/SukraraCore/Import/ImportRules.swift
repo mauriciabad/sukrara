@@ -138,8 +138,22 @@ public enum ImportRules {
         return out
     }
 
+    /// More of both than this within minutes of each other is nobody's day: each then takes the next one in time.
+    private static let mostPaired = 1_000_000
+
     private static func pair(_ rs: [Treatment], _ es: [Treatment], _ out: inout Set<String>) {
         guard !rs.isEmpty, !es.isEmpty else { return }
+        guard rs.count * es.count <= mostPaired else {
+            var next = 0
+            for e in es {
+                while next < rs.count, rs[next].t < e.t - sameEntry { next += 1 }
+                if next < rs.count, rs[next].t <= e.t + sameEntry, alike(rs[next], e) {
+                    out.insert(e.id)
+                    next += 1
+                }
+            }
+            return
+        }
         // of the first i stored and j new: how many pair, and how far apart those are in all
         struct Best: Equatable {
             var count = 0
@@ -221,6 +235,7 @@ public struct FileClock: Sendable {
     /// after them.
     public mutating func place(_ readings: [Reading], beside stored: [Reading]) -> [Reading] {
         guard stored.count >= Self.agree else { return readings }
+        // in time, as they are stored
         let byValue = Dictionary(grouping: stored, by: \.mgdl).mapValues { $0.map { Int($0.t.timeIntervalSince1970) } }
         for (day, rs) in Dictionary(grouping: readings, by: { Self.day($0.t) }) where shifts[day] == nil {
             shifts[day] = Self.shift(rs, byValue)
@@ -251,7 +266,14 @@ public struct FileClock: Sendable {
         for r in day {
             let t = Int(r.t.timeIntervalSince1970)
             var said = Set<Int>()
-            for s in byValue[r.mgdl] ?? [] where abs(s - t) <= reach {
+            let same = byValue[r.mgdl] ?? []
+            // only those within reach: a sensor that says one number for weeks has all of them here
+            var (low, high) = (0, same.count)
+            while low < high {
+                let middle = (low + high) / 2
+                if same[middle] < t - reach { low = middle + 1 } else { high = middle }
+            }
+            for s in same[low...].prefix(while: { $0 <= t + reach }) {
                 let quarters = Int((Double(s - t + quarter / 2) / Double(quarter)).rounded(.down))
                 if abs(s - t - quarters * quarter) <= Int(ReadingRank.window) { said.insert(quarters) }
             }

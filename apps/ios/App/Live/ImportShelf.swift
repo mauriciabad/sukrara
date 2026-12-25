@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraCore
+import SukraraGraph
 
 /// One import kept on this iPhone: what it added, and what it left out.
 nonisolated struct KeptImport: Codable, Equatable, Identifiable, Sendable {
@@ -32,6 +33,7 @@ nonisolated enum ImportRefusal: Error, Equatable, Sendable {
     case notGlucoseData
     /// The first time that couldn't be read, as written.
     case unknownDates(String)
+    case tooMuch
     case unreadable
     case notStored
     /// Imports are only for one's own glucose, read here: somebody else's comes from them.
@@ -139,22 +141,43 @@ actor ImportShelf {
     /// Every entry, deleted ones too.
     func entries() async -> [Treatment] { await opened().values.flatMap { $0.log.entries.values } }
 
+    /// What shows of it beside the source's own.
+    struct Shown: Sendable {
+        /// The days the card's graph can scroll to, with their trends.
+        var graph: [GraphReading] = []
+        /// Those that didn't come another way too.
+        var entries: [Treatment] = []
+        var isEmpty: Bool { graph.isEmpty && entries.isEmpty }
+    }
+
+    @concurrent nonisolated func shown(beside own: [Treatment], from: Date, _ trend: TrendUse) async -> Shown {
+        let near = await readings(from: from.addingTimeInterval(-Readings.context), to: .distantFuture)
+        let all = await entries()
+        return Shown(
+            graph: near.isEmpty ? [] : await Readings.worked(near, from: from, nil, trend),
+            entries: all.isEmpty ? [] : ImportRules.entries(own, adding: all.map { ImportEntry($0) }))
+    }
+
     // MARK: changes
 
     /// Changes `entries` in the imports they came with; nil = one of them came with none.
     func log(_ entries: [Treatment]) async -> Answer? {
-        var changed = await opened()
-        var touched = Set<String>()
+        let before = await opened()
+        var by: [String: [Treatment]] = [:]
         for entry in entries {
-            guard let id = changed.first(where: { $0.value.log.entries[entry.id] != nil })?.key else { return nil }
-            changed[id]?.log.merge([entry])
-            touched.insert(id)
+            guard let id = before.first(where: { $0.value.log.entries[entry.id] != nil })?.key else { return nil }
+            by[id, default: []].append(entry)
         }
-        for id in touched {
-            guard let one = changed[id] else { continue }
-            do { try await one.file.save(one.log) } catch { return .failure(.notStored) }
+        for (id, entries) in by {
+            guard var one = all?[id] else { continue }
+            one.log.merge(entries)
+            all?[id]?.log = one.log
+            do { try await one.file.save(one.log) } catch {
+                // as the disk has it
+                all?[id]?.log = before[id]?.log ?? TreatmentLog()
+                return .failure(.notStored)
+            }
         }
-        all = changed
         return .success(())
     }
 
@@ -163,6 +186,8 @@ actor ImportShelf {
     nonisolated func read(
         _ file: URL, zone: TimeZone, beside own: Own, progress: @escaping @Sendable (Double) -> Void
     ) async throws -> Waiting {
+        // the first look at the folder clears what an ended app left there: before this file has its place in it
+        _ = await opened()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let place = folder.appending(path: Self.waiting + UUID().uuidString, directoryHint: .isDirectory)
         do { return try await read(file, into: place, zone: zone, beside: own, progress: progress) } catch {
@@ -254,12 +279,14 @@ actor ImportShelf {
 
     /// The yes: from here on it is part of the history.
     func add(_ waiting: Waiting) async -> Answer {
-        var now = await opened()
+        _ = await opened()
         let place = folder.appending(path: waiting.about.id, directoryHint: .isDirectory)
         do { try FileManager.default.moveItem(at: waiting.folder, to: place) } catch { return .failure(.notStored) }
-        guard let kept = await open(place) else { return .failure(.notStored) }
-        now[kept.about.id] = kept
-        all = now
+        guard let kept = await open(place) else {
+            try? FileManager.default.removeItem(at: place)
+            return .failure(.notStored)
+        }
+        all?[kept.about.id] = kept
         return .success(())
     }
 
@@ -268,13 +295,11 @@ actor ImportShelf {
 
     /// Everything one import brought goes, what was changed of it since too.
     func remove(_ id: String) async -> Answer {
-        var now = await opened()
-        guard now[id] != nil else { return .success(()) }
+        guard await opened()[id] != nil else { return .success(()) }
         do { try FileManager.default.removeItem(at: folder.appending(path: id, directoryHint: .isDirectory)) } catch {
             return .failure(.notStored)
         }
-        now[id] = nil
-        all = now
+        all?[id] = nil
         return .success(())
     }
 }

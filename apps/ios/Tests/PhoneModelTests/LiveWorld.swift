@@ -88,6 +88,11 @@ final class LiveWorld {
             path: "live/histories/" + LiveFiles.folderName("me"), directoryHint: .isDirectory)
     }
 
+    /// Where what came from files is.
+    var imports: URL {
+        SukraraPaths(home: home).appSupport.appending(path: "live/imports", directoryHint: .isDirectory)
+    }
+
     /// As a full disk does.
     func refuseWrites(in folder: URL, _ refuses: Bool) throws {
         let fm = FileManager.default

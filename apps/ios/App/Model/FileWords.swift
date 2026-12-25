@@ -54,6 +54,13 @@ nonisolated enum FileWords {
                         "The first one is “\(first)”. Download the file from LibreView again and choose it as it is: a spreadsheet app can change its dates. Nothing was added."
                 )
             )
+        case .tooMuch:
+            (
+                String(localized: "Too Much in One File"),
+                String(
+                    localized:
+                        "It has more readings or treatments than a person's years with a sensor. Nothing was added.")
+            )
         case .unreadable:
             (
                 String(localized: "Can't Open the File"),

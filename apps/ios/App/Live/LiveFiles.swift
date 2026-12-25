@@ -47,6 +47,8 @@ nonisolated struct LiveFiles: Sendable {
     var alertSettings: URL { file("alerts.json") }
     /// What came from files (`ImportShelf`).
     var imports: URL { folder.appending(path: "imports", directoryHint: .isDirectory) }
+    /// The settings before those of a file (`FileDesk`).
+    var settingsBefore: URL { file("settings-before.json") }
 
     private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 

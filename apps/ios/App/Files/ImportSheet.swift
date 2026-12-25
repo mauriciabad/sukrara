@@ -77,9 +77,9 @@ private struct ImportPage: View {
             .padding(32)
             .frame(maxHeight: .infinity)
         case .asks(let one): preview(one)
-        case .added(let one): done(FileWords.amounts(one), undo: "Undo")
+        case .added(let one): done("Added", FileWords.amounts(one))
         case .asksSettings(let found): settings(found)
-        case .tookSettings(let count): done(String(localized: "\(count) settings in use"), undo: "Undo")
+        case .tookSettings(let count): done("Settings in Use", String(localized: "\(count) settings"))
         case .refused(let why):
             let words = FileWords.refusal(why)
             ContentUnavailableView(words.title, systemImage: "doc.badge.ellipsis", description: Text(words.text))
@@ -125,20 +125,34 @@ private struct ImportPage: View {
             }
             if found.hasAlerts {
                 Section {
-                    ForEach(AlertKind.allCases, id: \.self) { kind in
+                    ForEach(AlertKind.asListed, id: \.self) { kind in
                         LabeledContent(Words.alert(kind), value: level(kind, found.settings))
                     }
+                    LabeledContent("Night Alerts", value: Words.night(found.settings.alerts.night, until: nil))
                 } header: {
                     Text("Alerts from the File")
                 } footer: {
-                    Text(
-                        found.settings.alerts.on
-                            ? "Look at them before you use them: from then on this iPhone rings by these."
-                            : "In this file the alerts are off: this iPhone won't ring.")
+                    alertsFooter(found.settings.alerts)
                 }
             }
         }
         .navigationTitle("Settings File")
+    }
+
+    /// Whether they count now, and what gets so much quieter that Settings would ask first.
+    @ViewBuilder private func alertsFooter(_ new: AlertSettings) -> some View {
+        if model.alerts.mirroring {
+            Text("While this iPhone alerts by their settings, these wait.")
+        } else if !new.on {
+            Text("In this file the alerts are off: this iPhone won't ring.").foregroundStyle(.low)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                if let less = model.alerts.rules.quieter(new, alarmsAllowed: model.phone.alarms != .denied) {
+                    Text(verbatim: Words.text(less, new)).foregroundStyle(.low)
+                }
+                Text("Look at them before you use them: from then on this iPhone rings by these.")
+            }
+        }
     }
 
     private func level(_ kind: AlertKind, _ settings: OwnSettings) -> String {
@@ -146,13 +160,13 @@ private struct ImportPage: View {
         return Words.level(kind, settings.alerts[kind].threshold, settings.look.unit)
     }
 
-    private func done(_ text: String, undo: LocalizedStringKey) -> some View {
+    private func done(_ title: LocalizedStringKey, _ text: String) -> some View {
         ContentUnavailableView {
-            Label("Added", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            Label(title, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
         } description: {
             Text(text)
         } actions: {
-            Button(undo, systemImage: "arrow.uturn.backward") { Task { await run.undo() } }.buttonStyle(.bordered)
+            Button("Undo", systemImage: "arrow.uturn.backward") { Task { await run.undo() } }.buttonStyle(.bordered)
         }
     }
 }

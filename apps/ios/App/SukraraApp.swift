@@ -137,7 +137,7 @@ struct RootView: View {
         }
         // an invite, also the one that started the app
         .onOpenURL { if $0.isFileURL { opened = OpenedFile(url: $0) } else { model.open($0) } }
-        .sheet(item: $opened) { ImportSheet(file: $0.url) }
+        .sheet(item: $opened) { ImportSheet(file: $0.url).id($0.id) }
         // Settings may have changed what iOS allows while the app was away
         .onChange(of: phase, initial: true) {
             guard phase == .active else { return }

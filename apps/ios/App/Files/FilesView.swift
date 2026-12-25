@@ -18,6 +18,7 @@ struct FilesView: View {
     @State private var types: [UTType] = []
     @State private var picked: OpenedFile?
     @State private var goes: KeptImport?
+    @State private var asksBack = false
     @State private var problem: Problem?
 
     var body: some View {
@@ -43,6 +44,22 @@ struct FilesView: View {
                 Section {
                     Button("Import Settings", systemImage: "square.and.arrow.down") { pick([.json, .plainText]) }
                     SettingsExportRow(desk: desk)
+                    if let before = desk.before {
+                        Button("Put Back the Settings from Before", systemImage: "arrow.uturn.backward") {
+                            asksBack = true
+                        }
+                        .confirmationDialog(
+                            "Put back the settings from before the file?", isPresented: $asksBack,
+                            titleVisibility: .visible
+                        ) {
+                            Button("Put Back") { done { await desk.putBack() } }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text(
+                                "Alerts, ranges, the graph and the sensor's reminders are again as on \(Clock.dateTime(before.at)). What you changed since goes."
+                            )
+                        }
+                    }
                 } header: {
                     Text("Settings File")
                 } footer: {
@@ -69,19 +86,13 @@ struct FilesView: View {
         }
         .sheet(item: $picked) { ImportSheet(file: $0.url) }
         .confirmationDialog(
-            "Delete what this import added?", isPresented: .constant(goes != nil), titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                guard let goes else { return }
-                self.goes = nil
-                Task {
-                    if case .failure(let why) = await model.fileDesk?.remove(goes.id) {
-                        problem = Problem(doing: .settings, why: why)
-                    }
-                }
-            }
-            Button("Cancel", role: .cancel) { goes = nil }
-        } message: {
+            "Delete what this import added?",
+            isPresented: Binding(get: { goes != nil }, set: { if !$0 { goes = nil } }), titleVisibility: .visible,
+            presenting: goes
+        ) { one in
+            Button("Delete", role: .destructive) { done { await model.fileDesk?.remove(one.id) ?? .success(()) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
             Text("What you changed in its treatments goes too. The file can be imported again.")
         }
         .problemAlert($problem)
@@ -92,8 +103,13 @@ struct FilesView: View {
         isPicking = true
     }
 
+    private func done(_ work: @escaping () async -> Answer) {
+        Task { if case .failure(let why) = await work() { problem = Problem(doing: .settings, why: why) } }
+    }
+
+    // not `.destructive`: the list would take the row away before the question is answered
     private func delete(_ one: KeptImport) -> some View {
-        Button("Delete", systemImage: "trash", role: .destructive) { goes = one }
+        Button("Delete", systemImage: "trash") { goes = one }.tint(.red)
     }
 
     private func why(_ refusal: ImportRefusal?) -> Greyed? {
