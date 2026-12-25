@@ -353,6 +353,79 @@ class RelayPoolTest {
             p.close()
         }
 
+    /** One event of each kind that the wearer's phone sends, by its kind and first word. */
+    private fun sent(kind: Int, what: String, ends: Long) =
+        crypto.sign(
+            if (kind == Wire.KIND_WRAP) crypto.generate() else identity,
+            UnsignedEvent(kind, what, listOf(listOf("d", what), listOf("expiration", "$ends")), 1_000),
+        )
+
+    /** A hike without coverage: the dose, the key for a new follower and the chunk of the hour are there two hours later. */
+    @Test fun whatNoRelayTookGoesOutAfterHoursWithoutInternet() =
+        runTest {
+            var now = 1_000L
+            val p = pool { now }
+            val day = Wire.DAY
+            val dose = sent(Wire.KIND_DATA, "dose", now + 30 * day)
+            val chunk = sent(Wire.KIND_DATA, "chunk", now + 7 * day)
+            val key = sent(Wire.KIND_WRAP, "key", now + 30 * day)
+            val short = sent(Wire.KIND_WRAP, "short", now + 1_800)
+            listOf(dose, chunk, key, short).forEach(p::publish)
+            // a reading comes every minute all the while: what is thrown away is thrown away then
+            repeat(120) {
+                now += 60
+                p.publish(event(now))
+            }
+            p.start()
+            runCurrent()
+            for (ev in listOf(dose, chunk, key)) assertTrue(sockets[0].sent.any { it.contains(ev.id) })
+            assertFalse("expired", sockets[0].sent.any { it.contains(short.id) })
+            p.close()
+        }
+
+    /** An old value must never look like one of now: neither with the next reading nor with a connection that comes without one. */
+    @Test fun anOldReadingOrAlertNeverGoesOutLate() =
+        runTest {
+            var now = 1_000L
+            val p = pool { now }
+            val reading = event(now)
+            val alert = crypto.sign(identity, UnsignedEvent(Wire.KIND_ALERT, "low", emptyList(), now))
+            p.publish(alert)
+            p.publish(reading)
+            runCurrent()
+            now += 3_601
+            p.start()
+            runCurrent()
+            assertTrue(sockets[0].sent.none { it.contains(reading.id) || it.contains(alert.id) })
+            p.close()
+        }
+
+    /** What a relay has goes again for an hour, to the ones that were away, and no longer. */
+    @Test fun whatARelayHasIsLetGoAfterAnHour() =
+        runTest {
+            var now = 1_000L
+            val p = pool { now }
+            val taken = sent(Wire.KIND_DATA, "taken", now + Wire.DAY)
+            val refused = sent(Wire.KIND_DATA, "refused", now + Wire.DAY)
+            p.start()
+            p.publish(taken)
+            p.publish(refused)
+            runCurrent()
+            sockets[0].onEvent(SocketEvent.Message("[\"OK\",\"${taken.id}\",true,\"\"]"))
+            sockets[0].onEvent(SocketEvent.Message("[\"OK\",\"${refused.id}\",false,\"rate-limited: slow down\"]"))
+            runCurrent()
+            now += 600
+            sockets[0].onEvent(SocketEvent.Closed("x"))
+            advanceTimeBy(2_001)
+            assertTrue(sockets[1].sent.any { it.contains(taken.id) })
+            now += 3_601
+            sockets[1].onEvent(SocketEvent.Closed("x"))
+            advanceTimeBy(4_001)
+            assertFalse(sockets[2].sent.any { it.contains(taken.id) })
+            assertTrue(sockets[2].sent.any { it.contains(refused.id) })
+            p.close()
+        }
+
     /** #402: what a phone without internet still had to send of the glucose goes nowhere once it shows another person's. */
     @Test fun whatIsForgottenIsNotSentByALaterConnection() =
         runTest {
@@ -367,6 +440,34 @@ class RelayPoolTest {
             runCurrent()
             assertFalse(sockets[0].sent.any { it.contains(dose.id) })
             assertTrue(sockets[0].sent.any { it.contains(roster.id) })
+            p.close()
+        }
+
+    /** A connection that is still being made was handed everything already: what is forgotten meanwhile isn't sent once it opens. */
+    @Test fun whatIsForgottenWhileARelayStillConnectsIsNotSent() =
+        runTest {
+            val p = pool()
+            p.start()
+            runCurrent()
+            val key = sent(Wire.KIND_WRAP, "key", 100_000)
+            val dose = sent(Wire.KIND_DATA, "dose", 100_000)
+            p.publish(key)
+            p.publish(dose)
+            runCurrent()
+            assertTrue(sockets.single().sent.any { it.contains(key.id) })
+            p.forget { it.id == key.id }
+            runCurrent()
+            assertTrue(sockets.first().cancelled)
+            assertEquals(2, sockets.size)
+            assertTrue(sockets.last().sent.none { it.contains(key.id) })
+            assertTrue(sockets.last().sent.any { it.contains(dose.id) })
+            // nothing of it is there any more: the new connection is left alone, and so is one that is open
+            p.forget { it.id == key.id }
+            sockets.last().onEvent(SocketEvent.Message("[\"NOTICE\",\"hello\"]"))
+            runCurrent()
+            p.forget { it.id == dose.id }
+            runCurrent()
+            assertEquals(2, sockets.size)
             p.close()
         }
 

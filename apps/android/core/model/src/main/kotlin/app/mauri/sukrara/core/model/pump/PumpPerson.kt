@@ -144,7 +144,7 @@ object PumpPerson {
         what: String,
     ): String {
         var h = 0x811c9dc5L
-        for (b in what.toByteArray(Charsets.UTF_8)) {
+        for (b in what.encodeToByteArray()) {
             h = h xor (b.toLong() and 0xff)
             h = (h * 0x01000193L) and 0xffffffffL
         }

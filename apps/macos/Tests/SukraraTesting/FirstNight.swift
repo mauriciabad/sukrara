@@ -13,8 +13,7 @@ public enum FirstNight {
     public static func run(
         inUse: (_ own: AlertSettings, _ theirs: String) throws -> AlertSettings
     ) throws -> (cases: Int, faults: [String]) {
-        let file = try JSONSerialization.jsonObject(with: Data(contentsOf: Contracts.url("alerts/first-night.json")))
-        let cases = (file as? Object)?["cases"] as? [Object] ?? []
+        let cases = try file()["cases"] as? [Object] ?? []
         var faults: [String] = []
         for one in cases {
             let name = one["name"] as? String ?? "?"
@@ -23,18 +22,8 @@ public enum FirstNight {
             for step in (one["steps"] as? [Object] ?? []).compactMap(\.first) {
                 switch (step.key, step.value) {
                 case ("start", _): own.settleNight(inTheirs: (theirs?["night"] as? Object)?["on"] as? Bool == true)
-                case ("turn", let to as String): own.turnNight(on: to == "on")
-                case ("day", let rules as [String: Object]):
-                    for (kind, change) in rules { own[try alert(kind)] = try with(change, own[try alert(kind)]) }
-                case ("night", let rules as [String: Object]):
-                    for (kind, change) in rules {
-                        let rule = try with(change, own.nightOrDay[try alert(kind)])
-                        own.changeNight(try alert(kind)) { $0 = rule }
-                    }
-                case ("hours", let hours as [String: Int]):
-                    if let from = hours["from"], let to = hours["to"] { (own.night.from, own.night.to) = (from, to) }
                 case ("theirs", let settings as Object): theirs = settings
-                default: throw ScenarioError.bad("\(name): unknown step \(step)")
+                default: try take(step, &own)
                 }
                 own = AlertSettings.decode(own.encoded())
             }
@@ -57,6 +46,63 @@ public enum FirstNight {
             }
         }
         return (cases.count, faults)
+    }
+
+    /// The steps of `sent`: what followers are told of a wearer's night. `tell` sets the settings on the wearer's phone and gives
+    /// back the settings payload that reached a follower; `inUse` as in `run`. What differs comes back.
+    @MainActor public static func sent(
+        tell: @MainActor (_ step: String, _ own: AlertSettings) async throws -> String,
+        inUse: @MainActor (_ own: AlertSettings, _ payload: String) throws -> AlertSettings
+    ) async throws -> (steps: Int, faults: [String]) {
+        let steps = (try file()["sent"] as? Object)?["steps"] as? [Object] ?? []
+        var (own, night, faults) = (AlertSettings(), Object(), [String]())
+        var follower = AlertSettings()
+        follower[.low].alarm = true
+        for step in steps {
+            let name = step["name"] as? String ?? "?"
+            if let change = (step["do"] as? Object)?.first { try take(change, &own) }
+            night = over(night, step["night"] as? Object ?? [:])
+            let payload = try await tell(name, own)
+            let told = try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? Object
+            let said = (told?["alerts"] as? Object)?["night"] as? Object ?? [:]
+            if !(said as NSDictionary).isEqual(to: night) { faults.append("\(name): the night is \(said)") }
+            let used = try inUse(follower, payload).night
+            if used.on != night["on"] as? Bool { faults.append("\(name): on at the follower's is \(used.on)") }
+            for (kind, fields) in step["follower"] as? [String: Object] ?? [:] {
+                let rule = used[try alert(kind)]
+                if try with(fields, rule) != rule { faults.append("\(name): at the follower's \(kind) is \(rule)") }
+            }
+        }
+        return (steps.count, faults)
+    }
+
+    private static func file() throws -> Object {
+        try JSONSerialization.jsonObject(with: Data(contentsOf: Contracts.url("alerts/first-night.json"))) as? Object
+            ?? [:]
+    }
+
+    /// What the person changed on this device.
+    private static func take(_ step: Object.Element, _ own: inout AlertSettings) throws {
+        switch (step.key, step.value) {
+        case ("turn", let to as String): own.turnNight(on: to == "on")
+        case ("day", let rules as [String: Object]):
+            for (kind, change) in rules { own[try alert(kind)] = try with(change, own[try alert(kind)]) }
+        case ("night", let rules as [String: Object]):
+            for (kind, change) in rules {
+                let rule = try with(change, own.nightOrDay[try alert(kind)])
+                own.changeNight(try alert(kind)) { $0 = rule }
+            }
+        case ("hours", let hours as [String: Int]):
+            if let from = hours["from"], let to = hours["to"] { (own.night.from, own.night.to) = (from, to) }
+        default: throw ScenarioError.bad("unknown step \(step)")
+        }
+    }
+
+    /// `change` over `base`, field by field.
+    private static func over(_ base: Object, _ change: Object) -> Object {
+        base.merging(change) { old, new in
+            if let old = old as? Object, let new = new as? Object { over(old, new) } else { new }
+        }
     }
 
     private static func json(_ object: Object) throws -> Data { try JSONSerialization.data(withJSONObject: object) }

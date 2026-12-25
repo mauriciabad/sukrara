@@ -61,10 +61,24 @@
         )
             throws(CryptoError) -> SignedEvent
         {
+            try giftWrap(
+                kind: kind, content: content, from: sender, to: recipient, createdAt: nil, expiration: expiration)
+        }
+
+        /// `createdAt`: the rumor's own time (nil = now), which orders what the wearer says to one follower.
+        public func giftWrap(
+            kind: UInt16, content: String, from sender: SecretKeyHex, to recipient: String, createdAt: Int?,
+            expiration: Int
+        )
+            throws(CryptoError) -> SignedEvent
+        {
             let signer = try keys(sender)
             return try wrapErrors {
-                let rumor = EventBuilder(kind: Kind(kind: kind), content: content)
-                    .finalizeUnsigned(publicKey: signer.publicKey())
+                var builder = EventBuilder(kind: Kind(kind: kind), content: content)
+                if let createdAt {
+                    builder = builder.customCreatedAt(createdAt: Timestamp.fromSecs(secs: UInt64(createdAt)))
+                }
+                let rumor = builder.finalizeUnsigned(publicKey: signer.publicKey())
                 let wrap = try nip59MakeGiftWrap(
                     signer: signer, receiverPubkey: PublicKey.parse(publicKey: recipient), rumor: rumor,
                     extraTags: [Tag.parse(data: ["expiration", String(expiration)])])

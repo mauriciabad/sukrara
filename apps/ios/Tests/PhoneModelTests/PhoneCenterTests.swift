@@ -190,6 +190,12 @@ private final class KeptState: AlertStateStoring {
         }
     }
 
+    /// *Forget This Sensor* on the No data that is up: Sukrara opens and asks.
+    func forgets() async {
+        center.heard(.noData, by: alerts)
+        await center.settled()
+    }
+
     func stopAlarm() async {
         ios.ringing = [:]
         center.alarmAnswered()
@@ -204,6 +210,20 @@ private final class KeptState: AlertStateStoring {
         var s = AlertSettings()
         s[.noData].alarm = true
         return s
+    }
+
+    /// iOS rang it by its plan with Sukrara asleep: whoever then chooses *Forget This Sensor* has heard it, and it doesn't ring on
+    /// behind the question. The alert itself stays until the yes.
+    @Test func anAlarmDoesntRingOnBehindTheQuestion() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(120)
+        p.sleep(20 * 60 + 5)
+        #expect(!p.ios.ringing.isEmpty)
+        await p.forgets()
+        #expect(p.ios.ringing.isEmpty && p.shown.contains("No data"))
+        // the next one is planned as ever
+        p.sleep(60 * 60)
+        #expect(!p.ios.ringing.isEmpty)
     }
 
     @Test func aHighRingsByNotificationAVeryLowByTheAlarmAlone() async {
@@ -451,6 +471,24 @@ private final class KeptState: AlertStateStoring {
         p.ios.asked = []
         await p.wake { $0.tick() }
         #expect(p.ios.asked.isEmpty)
+    }
+
+    /// The sensor turns the iPhone away: what waits says it, and no alarm is touched. iOS may not answer in that short wake, and
+    /// the notification that is left in an alarm's place is one that silent mode mutes.
+    @Test func aReasonThatComesLaterTouchesNoAlarm() async {
+        let p = await Pocket(likeAnAlarm)
+        await p.read(110)
+        let alarms = p.ios.alarmsToCome.mapValues(\.at)
+        #expect(!alarms.isEmpty)
+        p.ios.refusesAlarms = true
+        await p.wake {
+            $0.setWhy { .elsewhere(isSure: false) }
+            $0.whyChanged()
+        }
+        #expect(p.ios.alarmsToCome.mapValues(\.at) == alarms)
+        #expect(p.ios.alarmsToCome.values.allSatisfy { $0.title == "No data" })
+        #expect(
+            p.ios.toCome.values.allSatisfy { $0.request.content.title.hasSuffix("another phone may have the sensor") })
     }
 
     @Test func withoutPermissionForAlarmsTheNotificationSounds() async {

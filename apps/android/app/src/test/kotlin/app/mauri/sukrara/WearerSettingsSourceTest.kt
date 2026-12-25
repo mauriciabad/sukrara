@@ -4,7 +4,9 @@
 package app.mauri.sukrara
 
 import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.AlertSettingsCodec
+import app.mauri.sukrara.alerts.KindRule
 import app.mauri.sukrara.alerts.SoundSettings
 import app.mauri.sukrara.core.data.settings.FollowerSettingsRepository
 import app.mauri.sukrara.core.data.settings.MirroredGraph
@@ -12,6 +14,7 @@ import app.mauri.sukrara.core.data.settings.SettingsFrom
 import app.mauri.sukrara.core.testing.Contracts
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.graph.GraphSettings
+import app.mauri.sukrara.monitor.alerts.AlertMirror
 import app.mauri.sukrara.share.owner.usecase.SettingsMirror
 import app.mauri.sukrara.share.owner.usecase.WearerSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,9 +25,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -122,4 +130,76 @@ class WearerSettingsSourceTest {
                     .toString(),
             )
         }
+
+    /** contracts/alerts/first-night.json `sent`: an iPhone tells its followers the same (`WholeWayTests`). */
+    @Test
+    fun `what followers are told of the night, from never on to off and on again`() =
+        runTest {
+            val steps =
+                Json
+                    .parseToJsonElement(Contracts.file("alerts/first-night.json").readText())
+                    .jsonObject
+                    .getValue("sent")
+                    .jsonObject
+                    .getValue("steps")
+                    .jsonArray
+                    .map { it.jsonObject }
+            var own = AlertSettings()
+            var night = JsonObject(emptyMap())
+            val follower = own.withRule(AlertKind.LOW, own.rule(AlertKind.LOW).copy(alarm = true))
+            for (step in steps) {
+                val name = step.getValue("name").jsonPrimitive.content
+                step["do"]?.let { own = own.changed(it.jsonObject) }
+                night = night.with(step.getValue("night").jsonObject)
+                val told = sent(WearerSettingsSource(wearerPhone(), flowOf(own)).settings().first()).getValue("alerts").jsonObject
+                assertEquals(name, night, told["night"])
+                val used = AlertMirror.effective(follower, AlertSettingsCodec.decode(told.toString())).night
+                assertEquals(name, night.getValue("on").jsonPrimitive.boolean, used.on)
+                for ((wire, fields) in step["follower"]?.jsonObject.orEmpty()) {
+                    val rule = used.rule(AlertKind.fromWire(wire)!!)
+                    assertEquals("$name: $wire", rule.with(wire, fields), rule)
+                }
+            }
+            assertTrue(steps.size >= 8)
+        }
+
+    /** What the person changed on this phone. */
+    private fun AlertSettings.changed(change: JsonObject): AlertSettings =
+        change.entries.fold(this) { s, (what, value) ->
+            when (what) {
+                "turn" -> {
+                    s.turnNight(on = value.jsonPrimitive.content == "on")
+                }
+
+                "day" -> {
+                    decoded(AlertSettingsCodec.toJson(s).with(JsonObject(mapOf("alerts" to value))))
+                }
+
+                "hours" -> {
+                    decoded(AlertSettingsCodec.toJson(s).with(JsonObject(mapOf("night" to value))))
+                }
+
+                "night" -> {
+                    value.jsonObject.entries.fold(s) { n, (wire, fields) ->
+                        n.withNightRule(AlertKind.fromWire(wire)!!) { it.with(wire, fields) }
+                    }
+                }
+
+                else -> {
+                    error("unknown step $what")
+                }
+            }
+        }
+
+    private fun KindRule.with(wire: String, fields: JsonElement): KindRule {
+        val kind = AlertKind.fromWire(wire)!!
+        val whole = AlertSettingsCodec.toJson(AlertSettings().withRule(kind, this))
+        return decoded(whole.with(JsonObject(mapOf("alerts" to JsonObject(mapOf(wire to fields)))))).rule(kind)
+    }
+
+    private fun decoded(json: JsonObject): AlertSettings = AlertSettingsCodec.decode(json.toString())!!
+
+    /** [change] over this, field by field. */
+    private fun JsonObject.with(change: JsonObject): JsonObject =
+        JsonObject(this + change.mapValues { (key, new) -> (this[key] as? JsonObject)?.with(new.jsonObject) ?: new })
 }

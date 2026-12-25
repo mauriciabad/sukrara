@@ -43,6 +43,9 @@ class OwnerIdentityStore(private val secure: SecureStore) {
         return true
     }
 
+    /** The person begins anew over a state that can't be read: it is gone for good, and [load] says [Load.Missing]. */
+    suspend fun giveUp() = secure.delete(NAME)
+
     companion object {
         const val NAME = "identity.owner"
     }

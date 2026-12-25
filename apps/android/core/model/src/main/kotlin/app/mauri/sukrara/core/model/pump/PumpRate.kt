@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
+import java.lang.Math
+
 /** The rate the shape's point shows and the flow it comes with; [uh] null = no live rate (the neutral form). */
 data class PumpRateNow(
     val uh: Double?,

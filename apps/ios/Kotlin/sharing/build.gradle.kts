@@ -1,0 +1,29 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What Swift sees of Android's Kotlin: the wearer's sharing, through one small entry. Everything else stays inside the
+// framework, so it adds 3 MB instead of 10 and its names meet none of the app's (docs/63).
+import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
+
+plugins { id("org.jetbrains.kotlin.multiplatform") }
+
+kotlin {
+    val whole = XCFramework("SukraraKotlin")
+    listOf(iosArm64(), iosSimulatorArm64(), macosArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "SukraraKotlin"
+            isStatic = true
+            binaryOption("bundleId", "app.mauri.sukrara.kotlin")
+            binaryOption("smallBinary", "true")
+            whole.add(this)
+        }
+    }
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":core"))
+            implementation(libs.kotlinx.serialization.json)
+        }
+        commonTest.dependencies { implementation(kotlin("test")) }
+    }
+}

@@ -82,6 +82,10 @@ public final class Libre3Reader {
     private var driver: Libre3Driver?
     private var takenAt: TimeInterval = 0
     private var state = ReaderState.none
+    /// Since when it isn't connected; nil while it is.
+    private var lost: TimeInterval?
+    /// When it came back after more than a moment.
+    private var back: TimeInterval?
     private var isStarted = false
 
     /// The real one: everything in `folder` and the Keychain.
@@ -233,11 +237,16 @@ public final class Libre3Reader {
         // someone else's by all signs, but the person opened the app: one more try now and then
         if state == .taken, clock.now() - takenAt > 600 {
             log.add("trying once more")
+            // not again with every glance: it would drop the link in the middle of its handshake
+            takenAt = clock.now()
             disconnect()
             connect()
         }
         keeper?.look()
     }
+
+    /// iOS tells no names from now on, and may let the app sleep.
+    public func leftTheScreen() { keeper?.leftTheScreen() }
 
     private func disconnect() {
         let keeper = keeper
@@ -277,24 +286,63 @@ public final class Libre3Reader {
         self.driver = driver
         log.add("reading sensor \(pairing.shortSerial)" + (pairing.key == nil ? ", for the first time" : ""))
         keeper.keep(
-            name: pairing.address, id: pairing.peripheral, driver: driver,
-            identified: { [weak self] id in self?.save { $0.peripheral = id } },
+            name: pairing.address, id: pairing.peripheral, driver: driver, isAwaited: pairing.wait != nil,
+            others: pairing.others ?? [], doubted: pairing.doubted ?? [:], knowsStart: pairing.start > 0,
+            identified: { [weak self] id in
+                self?.save { ($0.peripheral, $0.others, $0.doubted) = (id, nil, nil) }
+            },
+            isOther: { [weak self] id in
+                self?.save {
+                    $0.others = ($0.others ?? []).union([id])
+                    $0.unproven?[id] = nil
+                    $0.doubted?[id] = nil
+                }
+            },
+            isDoubted: { [weak self] id, until in
+                self?.save { $0.doubted = ($0.doubted ?? [:]).merging([id: until]) { $1 } }
+            },
             changed: { [weak self] in self?.link($0) })
         link(keeper.phase)
     }
 
     private var isFirst: Bool { pairing?.isProven != true }
 
+    /// Since when the sensor turns this iPhone away, though it had let it in before; nil = it doesn't. Another phone or app may
+    /// have scanned it, which is certain only once it has done so again and again (`ReaderState.taken`): one that is linked
+    /// elsewhere says nothing more, and out of reach is as silent.
+    public var refusedSince: Date? { pairing?.refused.map { Date(timeIntervalSince1970: $0) } }
+
+    /// How it stands with the first value since the scan; nil = it was here.
+    public var firstReading: FirstReading? {
+        guard let pairing, let wait = pairing.wait else { return nil }
+        return .of(
+            wait, isKnown: pairing.isProven, lost: lost, back: back,
+            warmupEnd: pairing.start > 0 ? pairing.warmupEnd : nil,
+            now: clock.now())
+    }
+
     private func set(_ state: ReaderState) {
         guard state != self.state else { return }
         self.state = state
+        switch state {
+        case .searching, .none: lost = lost ?? clock.now()
+        case .bluetoothOff, .bluetoothRefused, .taken, .connecting, .warmingUp, .live, .ended:
+            if let lost, clock.now() - lost > 60 { back = clock.now() }
+            lost = nil
+        }
+        // the first value is here, or none will come
+        switch state {
+        case .live, .ended: save { $0.wait = nil }
+        default: break
+        }
         tell(.state(state))
     }
 
     private func link(_ phase: LinkKeeper.Phase) {
-        // the end and a taken sensor stay said when the link closes
+        // the end stays said when the link closes, and a taken sensor until it says yes
         switch state {
-        case .ended, .taken: if phase == .off || phase == .waiting { return }
+        case .ended: if phase == .off || phase == .waiting { return }
+        case .taken: if phase != .blocked { return }
         default: break
         }
         switch phase {
@@ -331,11 +379,19 @@ public final class Libre3Reader {
                 save { $0.start = start }
                 tell(.facts(facts))
             },
-            key: { [weak self] key, proven in
-                self?.save {
-                    $0.key = key
-                    $0.isProven = proven
+            key: { [weak self] key in
+                guard let self else { return }
+                save {
+                    ($0.key, $0.unproven) = (key, nil)
+                    $0.wait?.yes = self.clock.now()
                 }
+            },
+            unproven: { [weak self] sensor, keys in
+                self?.save { $0.unproven = ($0.unproven ?? [:]).merging([sensor: keys]) { $1 } }
+            },
+            refused: { [weak self] in
+                guard let self else { return }
+                save { $0.refused = $0.refused ?? self.clock.now() }
             },
             ended: { [weak self] in
                 guard let self else { return }
@@ -347,8 +403,9 @@ public final class Libre3Reader {
     private func driver(_ said: SensorDriverState) {
         let now = Date(timeIntervalSince1970: clock.now())
         switch said {
-        case .handshake: if !isOver { set(.connecting(isFirst: isFirst)) }
+        case .handshake: if !isOver, state != .taken { set(.connecting(isFirst: isFirst)) }
         case .authorized:
+            save { $0.refused = nil }
             tell(.heard(now))
             if !isOver { set(.connecting(isFirst: false)) }
         case .warmingUp(let left):

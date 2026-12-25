@@ -39,6 +39,19 @@ protocol SensorLink: AnyObject {
     func write(_ data: Data, _ channel: SensorChannel)
     /// Drops this connection; the next one is already asked for when this returns.
     func reconnect()
+    /// iOS's id of the sensor.
+    var sensor: UUID? { get }
+    /// It came without a name, and whose it is isn't known yet.
+    var isTrial: Bool { get }
+    /// It is the one that was scanned.
+    func recognised()
+    /// The sensor doesn't know us. True: whose it is wasn't known and it is let go, so that says nothing of ours. `counts`: it
+    /// says something of whose it is; one that never took a key refuses that too when it is ours.
+    func refusedUs(counts: Bool) -> Bool
+    /// By its minutes it isn't the one that was scanned: dropped, and tried again only after a long rest.
+    func disown()
+    /// Another phone's by all signs: dropped, and asked again only after a long rest.
+    func retreat()
     /// Drops it and connects no more until asked.
     func close()
     func wait(_ seconds: TimeInterval, _ timer: SensorTimer, then: @escaping () -> Void)

@@ -28,11 +28,17 @@ nonisolated struct WhyFacts: Equatable, Sendable {
     enum State: Equatable, Sendable {
         /// Nothing to say: readings come.
         case live
-        /// Just paired: the first connection, before any reading.
-        case connecting
+        /// Scanned, and its first reading isn't here yet.
+        case connecting(FirstLink)
         /// Nothing comes from the sensor.
         case sensorQuiet
-        /// Another phone or app scanned the sensor since and reads it now.
+        /// The same for an hour or more: another phone may have taken it without this iPhone being turned away
+        /// (`WhyFacts.state(at:)`).
+        case sensorSilent
+        /// The last that was heard of the sensor is that it turned this iPhone away: most likely another phone or app scanned it
+        /// and has it. Out of reach just after a glitch looks the same, so nobody says it for certain.
+        case sensorElsewhere
+        /// Another phone or app scanned the sensor since and reads it now: it turned this iPhone away again and again.
         case sensorTaken
         case bluetoothOff
         /// The person didn't let Sukrara use Bluetooth: turning it on in Control Center doesn't help.
@@ -57,8 +63,44 @@ nonisolated struct WhyFacts: Equatable, Sendable {
 
     var state = State.live
     var since: Date?
+    /// Since when this iPhone has listened for the sensor without a break; nil = all the time. Closed, or without Bluetooth, it
+    /// didn't.
+    var listensSince: Date?
     /// The end of the warm-up or of the maintenance.
     var until: Date?
+    /// The sensor was scanned and has given no reading since: whatever `state` says, nothing here can warn of a low yet.
+    var isFirst = false
+    /// It turns this iPhone away. What iOS is given to ring later says it from the first time on: the app may not run again
+    /// before that. Home waits until readings are missing (`sensorElsewhere`).
+    var isRefused = false
+
+    /// iOS finds a sensor it never met surest while Sukrara is on the screen (`BluetoothRadio.search`).
+    var needsOpenApp: Bool { if case .connecting(let link) = state { !link.isConnected } else { false } }
+
+    /// A sensor calls once a minute: listened for so long, one that is near and free has answered.
+    static let answers: TimeInterval = 150
+
+    /// As home says it: a sensor that is only silent might be back by itself, but not for ever. One that nobody listened to isn't
+    /// silent.
+    func state(at now: Date) -> State {
+        guard state == .sensorQuiet, let since, now.timeIntervalSince(since) >= AlertText.silentTakes,
+            listensSince.map({ now.timeIntervalSince($0) >= Self.answers }) ?? true
+        else { return state }
+        return .sensorSilent
+    }
+}
+
+/// Between the scan and the first reading, as far as this iPhone can tell. Out of reach and held by another phone look the
+/// same from here.
+nonisolated struct FirstLink: Equatable, Sendable {
+    /// The sensor let Sukrara in: only the value is missing.
+    var isConnected = false
+    /// It takes longer than it should: time to say what helps.
+    var isLate = false
+    /// Something else read it until the scan, and may still hold it.
+    var tookOver = true
+    /// The end of its warm-up, while that is to come.
+    var ready: Date?
 }
 
 /// `treatments`: the log, and which of its entries this phone can't change.

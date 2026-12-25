@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.support
 
+import kotlin.concurrent.Volatile
+
 /**
  * What keeps the diagnostic log and a report to their promise: *never included: glucose values, insulin amounts, names,
  * serial numbers or passwords* (#312), and no private site's address, email or device id either.

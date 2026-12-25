@@ -48,7 +48,8 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
     case muted(MuteAll)
     /// Turned off in Settings › Alerts, for good: nothing rings.
     case alertsOff
-    case noReadings(WhyFacts.State, canMute: Bool)
+    /// `isFirst`: the sensor was scanned and has given none yet.
+    case noReadings(WhyFacts.State, canMute: Bool, isFirst: Bool = false)
     case warmUp(until: Date?)
     /// No sensor is paired: it was forgotten here.
     case noSensor
@@ -70,7 +71,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
                 }
             return "alert \(kind.side.rawValue) \(relaxed) \(quick)"
         case .treated(let kind, _, _, let undo): return "treated \(kind.side.rawValue) \(undo?.id.uuidString ?? "")"
-        case .noReadings(let state, let canMute): return "readings \(state) \(canMute)"
+        case .noReadings(let state, let canMute, _): return "readings \(state) \(canMute)"
         case .cantRing(let notifications, _, _): return "phone \(notifications)"
         case .sideMuted, .muted, .alertsOff, .warmUp, .noSensor, .noLogic: return id
         }
@@ -126,7 +127,8 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
 
         // refused, nothing else about the readings helps: not that Bluetooth is off, nor *No Readings*
         let refused = source.readsSensor && phone.bluetooth == .denied
-        switch refused ? .bluetoothRefused : why.state {
+        let state = refused ? .bluetoothRefused : why.state(at: now)
+        switch state {
         case .live:
             if alerts.active.contains(where: { $0.kind == .noData }) {
                 blocks.append(.noReadings(.live, canMute: canMuteNoReadings(alerts, muteAll, now)))
@@ -134,10 +136,18 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         case .warmUp: blocks.append(.warmUp(until: why.until))
         case .noLogic: break
         case .bluetoothRefused:
-            blocks.append(.noReadings(.bluetoothRefused, canMute: canMuteNoReadings(alerts, muteAll, now)))
-        case .connecting, .sensorQuiet, .sensorTaken, .bluetoothOff, .sensorEnded, .wearerQuiet, .offline, .maintenance,
+            blocks.append(
+                .noReadings(
+                    .bluetoothRefused, canMute: canMuteNoReadings(alerts, muteAll, now), isFirst: why.isFirst))
+        // nothing rings for want of readings so soon after the scan
+        case .connecting(let link) where !link.isLate:
+            blocks.append(.noReadings(state, canMute: false, isFirst: true))
+        case .connecting, .sensorQuiet, .sensorSilent, .sensorElsewhere, .sensorTaken, .bluetoothOff, .sensorEnded,
+            .wearerQuiet,
+            .offline, .maintenance,
             .account, .theirSource, .otherVersion:
-            blocks.append(.noReadings(why.state, canMute: canMuteNoReadings(alerts, muteAll, now)))
+            blocks.append(
+                .noReadings(state, canMute: canMuteNoReadings(alerts, muteAll, now), isFirst: why.isFirst))
         }
 
         let off = (notifications: phone.notifications == .denied, alarms: phone.alarms == .denied)

@@ -448,7 +448,14 @@ nonisolated enum Words {
     /// Why there are no readings, as a block's title.
     static func noReadings(_ state: WhyFacts.State, _ who: Followed, _ kind: SourceKind? = nil) -> String {
         switch state {
-        case .connecting: String(localized: "Connecting to the sensor")
+        case .connecting(let link):
+            switch (link.isConnected, link.isLate) {
+            case (false, false): String(localized: "Looking for the sensor")
+            case (false, true): String(localized: "The sensor isn't answering yet")
+            case (true, false): String(localized: "Connected to the sensor")
+            case (true, true): String(localized: "The sensor gives no reading yet")
+            }
+        case .sensorElsewhere: String(localized: "Another phone or app may have the sensor")
         case .sensorTaken: String(localized: "Another phone or app reads the sensor")
         case .bluetoothOff: String(localized: "Bluetooth is off")
         case .bluetoothRefused: String(localized: "Bluetooth is off for Sukrara")
@@ -464,7 +471,28 @@ nonisolated enum Words {
                 ? String(localized: "Update Sukrara on your other phone")
                 : String(localized: "\(sentence(who)) needs to update Sukrara")
         case .live where kind != nil && kind != .sensor: String(localized: "No Readings")
-        case .live, .sensorQuiet, .warmUp, .noLogic: String(localized: "No readings from the sensor")
+        case .live, .sensorQuiet, .sensorSilent, .warmUp, .noLogic: String(localized: "No readings from the sensor")
+        }
+    }
+
+    /// What a person can do between the scan and the first reading.
+    static func line(_ link: FirstLink) -> String {
+        switch (link.isConnected, link.isLate) {
+        case (true, false):
+            return String(localized: "The first reading comes within two minutes. You can lock the iPhone.")
+        case (true, true): return String(localized: "It is connected. A sensor can need some more minutes.")
+        case (false, true) where link.tookOver:
+            return String(
+                localized:
+                    "Often another phone or app still holds it. Turn off Bluetooth there and keep Sukrara open: the first reading then comes by itself."
+            )
+        case (false, let isLate):
+            let open = String(localized: "Keep Sukrara open and the iPhone near the sensor until it is found.")
+            if let ready = link.ready {
+                return String(localized: "It warms up until \(Clock.time(ready)).") + " " + open
+            }
+            // it calls once a minute, and the first call may be missed
+            return isLate ? open : String(localized: "It can take two minutes.") + " " + open
         }
     }
 
@@ -537,6 +565,13 @@ nonisolated enum Words {
         case .scan: String(localized: "The Sensor Wasn't Read")
         case .signIn: String(localized: "Not Signed In")
         case .signOut: String(localized: "Still Signed In")
+        case .inviteSomeone: String(localized: "No Invite Yet")
+        case .allow:
+            problem.why == .used
+                ? String(localized: "This Request Is Gone") : String(localized: "Not Allowed Yet")
+        case .dontAllow: String(localized: "Not Answered Yet")
+        case .stopSharing: String(localized: "Still Shared")
+        case .sharing: String(localized: "Not Changed")
         }
     }
 
@@ -544,6 +579,21 @@ nonisolated enum Words {
     static func text(_ problem: Problem) -> String {
         switch (problem.doing, problem.why) {
         case (_, .noLogic): String(localized: "This version of Sukrara can't do it yet.")
+        case (.inviteSomeone, .offline), (.allow, .offline), (.dontAllow, .offline), (.stopSharing, .offline):
+            String(localized: "Sharing is off, and this has to reach the other phone. Turn sharing on first.")
+        case (.inviteSomeone, .notStored):
+            String(
+                localized:
+                    "This iPhone couldn't keep what it needs to share as you, so nobody was invited. Restart the iPhone and try again."
+            )
+        case (.allow, .notStored), (.dontAllow, .notStored), (.stopSharing, .notStored), (.sharing, .notStored):
+            String(localized: "This iPhone couldn't keep the change, so everything is as before. Try again.")
+        case (.allow, .used), (.dontAllow, .used):
+            String(localized: "It was taken back or is too old. Send them a new invite.")
+        case (.allow, .otherCode): String(localized: "That isn't the code on their phone.")
+        case (.inviteSomeone, .notAllowed), (.allow, .notAllowed), (.dontAllow, .notAllowed),
+            (.stopSharing, .notAllowed), (.sharing, .notAllowed):
+            String(localized: "This iPhone doesn't share as you now. Settings › Sharing says why.")
         case (_, .offline): String(localized: "No internet. Connect and try again.")
         case (.picture, _): String(localized: "Choose a picture that shows the whole code.")
         case (.log, .notAllowed), (.undo, .notAllowed):
