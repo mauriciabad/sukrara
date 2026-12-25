@@ -662,6 +662,8 @@ class Logic(
         } finally {
             tells(true)
             histories.value = ++history
+            // the first line of the new history goes before what shows of it
+            withTimeoutOrNull(SENT_MS) { sentOf.first { it == histories.value } }
             changing.update { it - 1 }
         }
         tell()
