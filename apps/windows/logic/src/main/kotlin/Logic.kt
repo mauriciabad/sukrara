@@ -31,8 +31,10 @@ import app.mauri.sukrara.core.model.TrendUse
 import app.mauri.sukrara.core.model.keep
 import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpSourcing
+import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.wake.Wakes
+import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
@@ -106,6 +108,8 @@ class Setup(
     val relays: RelayAccess = RelayAccess.Public,
     /** Tests: a LibreLinkUp of this machine instead of Abbott's (scheme, host). */
     val lluServer: Pair<String, String>? = null,
+    /** The same for EasyView, instead of Medtrum's. */
+    val easyViewServer: Pair<String, String>? = null,
     val restart: (String) -> Unit,
 )
 
@@ -186,8 +190,26 @@ class Logic(
         )
     }
     val pumpHub: PumpHubImpl by lazy {
-        PumpHubImpl(scope, dispatchers, clock, combine(spec, source.data) { s, r -> s?.let { r.pumpGlucose(it, null) } }, log = { log("pump", it) })
+        PumpHubImpl(scope, dispatchers, clock, pumpWhose.glucose, log = { log("pump", it) })
     }
+
+    /** Whose pump EasyView's account reads, and what the pump hub may show of it. */
+    val pumpWhose: PumpWhose by lazy { PumpWhose(source, people, here, ::still, ::nameOf, { easyView.view }, flow { emitAll(easyView.reads) }) { pumpHub } }
+    val easyView: EasyViewAccount by lazy {
+        EasyViewAccount(
+            data,
+            start.easyViewServer,
+            network,
+            clock,
+            dispatchers.io,
+            moment::elapsedMs,
+            pumpHub,
+            given.flow(GraphSettings.Pump.System).map { it.isEmpty() || it == PumpSystem.Medtrum.id }.distinctUntilChanged(),
+        ) { log("easyview", it) }
+    }
+
+    /** `flow.account`: the pump *Is this Ana's pump?* asks about, answered with `pumpIs`. */
+    val accountPump: Flow<JsonObject?> by lazy { pumpWhose.says(flow { emitAll(hub.state) }.map { it.name }.distinctUntilChanged()) }
 
     val follower: FollowerModule by lazy {
         FollowerModule(
@@ -466,6 +488,7 @@ class Logic(
         source.heal()
         // `sources` says who is signed in, before `ready`
         libreLinkUp.account.load()
+        easyView.load()
         follower.engine.load()
         step("readings")
         hub.start()
@@ -487,6 +510,7 @@ class Logic(
     fun follow() {
         following.start()
         scope.keep("leaves") { follower.leaves?.resume() }
+        easyView.start(scope)
         scope.keep("source", vital = true) {
             combine(reading, asks) { _, n -> n }.collectLatest { n ->
                 // as they are now: the two flows may bring what was asked before what it changed
@@ -591,6 +615,12 @@ class Logic(
         // whose readings are here now, in its own words: what it would delete for another is kept apart already
         if (whom?.kind == SourceKind.LibreLinkUp) lluState.update { if (it.held == whom.id) it else it.copy(held = whom.id) }
     }
+
+    /** [w], whose history is here, is still who [r] says is read. */
+    private fun still(
+        w: Whom,
+        r: SourceRecord,
+    ): Boolean = r.spec?.kind == w.kind && (w.kind == SourceKind.Sukrara || whomOf(w.kind, r)?.key == w.key)
 
     private suspend fun nameOf(w: Whom): String? =
         when (w.kind) {

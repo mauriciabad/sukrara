@@ -36,11 +36,11 @@ class Answers(
     private val signingIn = HashMap<String, SigningIn>()
 
     suspend fun answer(m: Question) {
-        if (m is SignIn && m.kind == SourceKind.LibreLinkUp.id) {
+        if (m is SignIn && (m.kind == SourceKind.LibreLinkUp.id || EasyViewAccount.isOf(m))) {
             // a second try takes the place of the first, whose account before is still the one to go back to
             val was = signingIn.remove(m.kind)?.takeIf { it.job.isActive }
             was?.job?.cancelAndJoin()
-            val before = was?.before ?: logic.libreLinkUpAsIs()
+            val before = was?.before ?: if (EasyViewAccount.isOf(m)) logic.easyView.asIs() else logic.libreLinkUpAsIs()
             was?.before?.invoke()
             signingIn[m.kind] = SigningIn(logic.scope.launch { answered(m) }, before)
             return
@@ -53,7 +53,7 @@ class Answers(
             return send(Ok(m.q))
         }
         // what the person does with the account next stands on the sign-in: there is no way back behind it
-        if (m is Choose || m is Patient || m is SignOut || m is Retry) signingIn.values.removeAll { !it.job.isActive }
+        if (m is Choose || m is Patient || m is SignOut || m is Retry || m is PumpIs) signingIn.values.removeAll { !it.job.isActive }
         if (m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite) logic.scope.launch { answered(m) } else answered(m)
     }
 
@@ -82,7 +82,10 @@ class Answers(
             logic.alerts.process(input)
             return null
         }
+        if (EasyViewAccount.isOf(m)) return logic.easyView.answer(m)
         when (m) {
+            is PumpIs -> return logic.pumpWhose.answer(m.asked, m.same)
+
             is Seen -> logic.seen(m.slot, m.id)
 
             is Opened -> logic.alerts.acknowledge()

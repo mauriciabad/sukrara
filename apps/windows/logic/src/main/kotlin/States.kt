@@ -57,7 +57,7 @@ class States(
     /** In the order in which a change of whose glucose is told. */
     private val all =
         listOf(
-            combine(logic.spec, logic.libreLinkUp.view, logic.people.data, ::sourcesOf),
+            combine(logic.spec, logic.libreLinkUp.view, logic.people.data, logic.easyView.setUp, ::sourcesOf),
             combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, ::glucoseOf),
             combine(logic.hub.state, minutes) { s, _ -> whyOf(s, logic.moment.clock.now()) },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
@@ -204,6 +204,7 @@ class States(
             spec: SourceSpec?,
             llu: LluSourceView,
             histories: HistoryIndex,
+            easyView: SourceSetUp,
         ): ToWindow {
             // one that an account still stands for isn't kept beside it: it comes back when that is chosen
             val stand = listOfNotNull(llu.patient.ifEmpty { null }?.let { Whom(SourceKind.LibreLinkUp, it).key })
@@ -225,6 +226,7 @@ class States(
                         ),
                         SourceSetUp(kind = SourceKind.Sukrara.id),
                     ),
+                pumps = listOf(easyView),
                 kept =
                     histories.others.filter { h -> stand.none { it in h.people } }.sortedByDescending { it.at }
                         .map { KeptHistory(it.id, it.kind.orEmpty(), it.name, it.at) },

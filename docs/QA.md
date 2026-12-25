@@ -2411,13 +2411,13 @@ CareLink (`tools/carelink-probe/fake.py`) or a fake Nightscout site serving the 
       instead: hidden beside Ana's, by itself on the card beside your own. `AAPS …` the same. (A removed and installed
       Omnipod 5 app asks again: `WhosePumpTest`, `Omnipod5SourceTest`.) A followed wearer's own pump
       stays the one shown while nothing is said. The Mac: an EasyView account signed in, any source: no pump, the pane says why.
-- [ ] A Medtrum patch pump through EasyView (I5; a throwaway local fake EasyView answering the follower login and
+- [ ] A Medtrum patch pump through EasyView (I5; `python3 tools/easyview-fake/fake.py`, which answers the follower login and
       `/mobile/ajax/monitor?flag=monitor_list` with contracts/sources/medtrum's synthetic `pump_status`, times moved to
-      now, never a real account; Android `MEDTRUM --es server http://127.0.0.1:<port>` + `adb reverse`; the Mac's
+      now, never a real account; Android `MEDTRUM --es server http://127.0.0.1:8768` + `adb reverse`; the Mac's
       pictures `EASYVIEW_PUMP=1 PUMP_CHART_OUT=<dir> swift test --filter EasyViewPumpRenders`). Its page: a wrong
       password says "EasyView refused the email or password" and saves nothing; the right one closes the dialog and asks
       whose pump it is; said to be yours, "Last pump data just now"; the card's shape shows the active insulin without a
-      rate line, the pod badge and insulin left (no *Automatic corrections* row on the pump page). The fake's code 69:
+      rate line, the pod badge and insulin left (no *Automatic corrections* row on the pump page). The fake's `code` 69:
       a pause slot; 96: the red octagon, "stopped" and *Insulin flow blocked*; 64: holding; back to 32: each closes. The
       fake stopped: "EasyView doesn't answer" with *Try again* (and by itself within 2 min once it's back). A second
       person with a pump: *The account follows* to pick, then whose it is. *Sign out* (confirmed): the pump leaves the card,
