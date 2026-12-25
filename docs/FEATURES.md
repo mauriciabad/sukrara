@@ -6398,27 +6398,28 @@ Seen on the simulator with made-up glucose, where iOS took the sounds chosen; **
   and on an alert's page a sound of its own or *Same as the Pack*. Play lets one be heard; a tap on its name chooses and plays
   it. *Try It in 10 Seconds* sends the real thing with this sound, the only way to hear iOS's own. **No Sound** also silences a
   very low: the page says so in red.
-- **Asked first** (`Quieter`, `AsksFirst`), before a very low or no readings can go unheard: whatever is changed, how each of the
-  two would come at every minute of a day (*Alarm*, *Notification*, *No Sound*, *Off*) is compared before and after, and anything
-  quieter waits for a *yes*. So also Night Alerts turned on with quieter rules kept from before, other hours of the night, a pack
-  without a sound, and *Settings From*. All alerts turned off is always asked. The question comes out of what was touched and says
-  which alert comes how, and when; the night's hours are chosen once their wheel is closed,
-  so what it passes on the way is neither kept nor asked. Nothing is asked for what is as quiet already, nor for levels, repeats, automatic mutes or the
-  other alerts. Android asks only before an alert, or all of them, are turned off.
+- **Asked first** (`Quieter`, `AsksFirst`), before a very low or no readings can go unheard: whatever is changed, how
+  each of the two would come at every minute of a day (*Alarm*, *Notification*, *No Sound*, *Off*) is compared before
+  and after, and anything quieter waits for a *yes*. So also Night Alerts turned on with quieter rules kept from before,
+  other hours of the night, a pack without a sound, and *Settings From*. All alerts turned off is always asked. The
+  question comes out of what was touched and says which alert comes how, and when; the night's hours are chosen once
+  their wheel is closed, so what it passes on the way is neither kept nor asked. Nothing is asked for what is as quiet
+  already, nor for levels, repeats, automatic mutes or the other alerts. Android asks only before an alert, or all of
+  them, are turned off.
 - **Levels keep their order** (`LevelRoom`), by day and at night: an alert's level can't pass the ones next to it, on or off; only
   what is between them can be picked, and the page says from where to where.
 - The night's page leads to *Sensor End*: its reminders wait for the end of the same hours, also with Night Alerts off.
 
-**States and exits**: *Night Alerts off* → the switch; the page lists the day's alerts, each leading to its page. *On, by day* →
-the row says 22:00–7:00. *On now* → *On now · until 7:00* there and on the page, the bell's menu on home; out by the switch,
-other hours, or their end. *Starts and Ends the same* → they never apply, said in red and on the row (*Never apply*). *Asked
-first* → its button (*Turn Off*, *Turn On*, *No Sound*, *Change*), or a tap beside the question: nothing changed. *A wheel of the
-hours open* → a tap beside it: its time is chosen then. *An automatic mute on* → its switch; one
-that quiets an alert now is on home, with *Alert Me Anyway* after a treatment. *Following with their settings* → switches,
-hours, levels, repeats and automatic mutes are grey, *Comes from their phone*; *Ring Like an Alarm*, the sounds and *No
-Readings* stay one's own. *No Sound* → the alert only shows, *Ring Like an Alarm* is grey, *Needs a sound*; choose another. *A
-sound playing* → *Stop*, or leave the page. *Trying an alert* → *Cancel* until it comes, then iOS's *Stop*. *Alerts off* → all
-grey, *Needs Alerts on*.
+**States and exits**: *Night Alerts off* → the switch; the page lists the day's alerts, each leading to its page. *On,
+by day* → the row says 22:00–7:00. *On now* → *On now · until 7:00* there and on the page, the bell's menu on home; out
+by the switch, other hours, or their end. *Starts and Ends the same* → they never apply, said in red and on the row
+(*Never apply*). *Asked first* → its button (*Turn Off*, *Turn On*, *No Sound*, *Change*), or a tap beside the question:
+nothing changed. *A wheel of the hours open* → a tap beside it: its time is chosen then. *An automatic mute on* → its
+switch; one that quiets an alert now is on home, with *Alert Me Anyway* after a treatment. *Following with their
+settings* → switches, hours, levels, repeats and automatic mutes are grey, *Comes from their phone*; *Ring Like an
+Alarm*, the sounds and *No Readings* stay one's own. *No Sound* → the alert only shows, *Ring Like an Alarm* is grey,
+*Needs a sound*; choose another. *A sound playing* → *Stop*, or leave the page. *Trying an alert* → *Cancel* until it
+comes, then iOS's *Stop*. *Alerts off* → all grey, *Needs Alerts on*.
 
 ## Alerts outside the app (iPhone)
 
