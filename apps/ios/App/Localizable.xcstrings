@@ -7416,6 +7416,1016 @@
           }
         }
       }
+    },
+    "Import History" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar historial"
+          }
+        }
+      }
+    },
+    "Export Data" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar datos"
+          }
+        }
+      }
+    },
+    "Import Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar ajustes"
+          }
+        }
+      }
+    },
+    "Export Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar ajustes"
+          }
+        }
+      }
+    },
+    "History" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historial"
+          }
+        }
+      }
+    },
+    "Settings File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo de ajustes"
+          }
+        }
+      }
+    },
+    "Imported" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importado"
+          }
+        }
+      }
+    },
+    "Imports LibreView's file (Download glucose data) and what Sukrara exports on any device. You see what is new before anything is added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa el archivo de LibreView (Descargar datos de glucosa) y lo que exporta Sukrara en cualquier dispositivo. Ves qué hay de nuevo antes de añadir nada."
+          }
+        }
+      }
+    },
+    "Alerts, ranges, the graph and the sensor's reminders, for another iPhone or for Sukrara on Android. No account, nobody's name." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas, los rangos, el gráfico y los recordatorios del sensor, para otro iPhone o para Sukrara en Android. Sin cuentas ni nombres."
+          }
+        }
+      }
+    },
+    "Delete what this import added?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar lo que añadió esta importación?"
+          }
+        }
+      }
+    },
+    "What you changed in its treatments goes too. The file can be imported again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se va lo que cambiaste en sus tratamientos. El archivo se puede importar otra vez."
+          }
+        }
+      }
+    },
+    "Their history comes from them" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su historial viene de esa persona"
+          }
+        }
+      }
+    },
+    "Choose where the glucose comes from first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige primero de dónde viene la glucosa"
+          }
+        }
+      }
+    },
+    "Period" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Periodo"
+          }
+        }
+      }
+    },
+    "In the File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el archivo"
+          }
+        }
+      }
+    },
+    "Treatments" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratamientos"
+          }
+        }
+      }
+    },
+    "A spreadsheet file (CSV) in LibreView's format, for your clinic, Tidepool or another Sukrara: a row every 5 minutes, with insulin, carbs and notes. It has no name in it, and whoever gets it can read it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un archivo de hoja de cálculo (CSV) con el formato de LibreView, para tu clínica, Tidepool u otro Sukrara: una fila cada 5 minutos, con insulina, hidratos y notas. No lleva ningún nombre, y quien lo reciba puede leerlo."
+          }
+        }
+      }
+    },
+    "Couldn't write the file. Is there room on this iPhone?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido escribir el archivo. ¿Queda espacio en este iPhone?"
+          }
+        }
+      }
+    },
+    "Writing the file…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribiendo el archivo…"
+          }
+        }
+      }
+    },
+    "Share" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir"
+          }
+        }
+      }
+    },
+    "Save to Files" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar en Archivos"
+          }
+        }
+      }
+    },
+    "Saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado"
+          }
+        }
+      }
+    },
+    "LibreView's file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo de LibreView"
+          }
+        }
+      }
+    },
+    "Sukrara export" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportación de Sukrara"
+          }
+        }
+      }
+    },
+    "This Sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este sensor"
+          }
+        }
+      }
+    },
+    "Last 7 Days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos 7 días"
+          }
+        }
+      }
+    },
+    "Last 14 Days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos 14 días"
+          }
+        }
+      }
+    },
+    "Last 30 Days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos 30 días"
+          }
+        }
+      }
+    },
+    "Everything on This iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo lo que hay en este iPhone"
+          }
+        }
+      }
+    },
+    "Not a Glucose File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es un archivo de glucosa"
+          }
+        }
+      }
+    },
+    "Choose LibreView's file (Download glucose data) or a Sukrara export. Nothing was added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el archivo de LibreView (Descargar datos de glucosa) o una exportación de Sukrara. No se ha añadido nada."
+          }
+        }
+      }
+    },
+    "Can't Read Its Dates" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pueden leer sus fechas"
+          }
+        }
+      }
+    },
+    "The first one is “%@”. Download the file from LibreView again and choose it as it is: a spreadsheet app can change its dates. Nothing was added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La primera es «%@». Descarga el archivo otra vez de LibreView y elígelo tal cual: una app de hojas de cálculo puede cambiar sus fechas. No se ha añadido nada."
+          }
+        }
+      }
+    },
+    "Can't Open the File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede abrir el archivo"
+          }
+        }
+      }
+    },
+    "If it is in iCloud, connect to the internet and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si está en iCloud, conéctate a internet e inténtalo otra vez."
+          }
+        }
+      }
+    },
+    "Not Added" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha añadido"
+          }
+        }
+      }
+    },
+    "This iPhone couldn't save it. Is there room on it? Nothing was changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no ha podido guardarlo. ¿Le queda espacio? No se ha cambiado nada."
+          }
+        }
+      }
+    },
+    "Not for Their Glucose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No para la glucosa de otra persona"
+          }
+        }
+      }
+    },
+    "This iPhone shows someone else's glucose: their history comes from them. Import it where their glucose is read." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone muestra la glucosa de otra persona: su historial viene de ella. Impórtalo donde se lee su glucosa."
+          }
+        }
+      }
+    },
+    "Set Up Sukrara First" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura Sukrara primero"
+          }
+        }
+      }
+    },
+    "Choose where the glucose comes from, then open the file again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige de dónde viene la glucosa y vuelve a abrir el archivo."
+          }
+        }
+      }
+    },
+    "Not a Settings File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es un archivo de ajustes"
+          }
+        }
+      }
+    },
+    "Choose the file that Export Settings wrote, here or on Android. Nothing was changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el archivo que escribió Exportar ajustes, aquí o en Android. No se ha cambiado nada."
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir"
+          }
+        }
+      }
+    },
+    "Use" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar"
+          }
+        }
+      }
+    },
+    "Reading the file…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo el archivo…"
+          }
+        }
+      }
+    },
+    "Added" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadido"
+          }
+        }
+      }
+    },
+    "Days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Días"
+          }
+        }
+      }
+    },
+    "Nothing new: everything in it is here already." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada nuevo: todo lo que tiene ya está aquí."
+          }
+        }
+      }
+    },
+    "New Readings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecturas nuevas"
+          }
+        }
+      }
+    },
+    "New Treatments" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratamientos nuevos"
+          }
+        }
+      }
+    },
+    "They show in the graph, the report and the export, and never set off or stop an alert. You can take them out again, all together." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ven en el gráfico, el informe y la exportación, y nunca hacen sonar ni paran una alerta. Puedes quitarlos otra vez, todos juntos."
+          }
+        }
+      }
+    },
+    "Left Out" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se añade"
+          }
+        }
+      }
+    },
+    "Here Already" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya estaban aquí"
+          }
+        }
+      }
+    },
+    "From the Last 15 Minutes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De los últimos 15 minutos"
+          }
+        }
+      }
+    },
+    "Finger-Sticks and Others" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punciones del dedo y otros"
+          }
+        }
+      }
+    },
+    "For This iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para este iPhone"
+          }
+        }
+      }
+    },
+    "For Things It Doesn't Have" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para cosas que no tiene"
+          }
+        }
+      }
+    },
+    "Nothing in this file is for this iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada de este archivo es para este iPhone."
+          }
+        }
+      }
+    },
+    "Alerts from the File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas del archivo"
+          }
+        }
+      }
+    },
+    "Look at them before you use them: from then on this iPhone rings by these." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Míralas antes de usarlas: a partir de ahí este iPhone suena según estas."
+          }
+        }
+      }
+    },
+    "In this file the alerts are off: this iPhone won't ring." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En este archivo las alertas están desactivadas: este iPhone no sonará."
+          }
+        }
+      }
+    },
+    "Glucose Report" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informe de glucosa"
+          }
+        }
+      }
+    },
+    "1 to 90 days, to share or print" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 1 a 90 días, para compartir o imprimir"
+          }
+        }
+      }
+    },
+    "No Readings in This Period" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay lecturas en este periodo"
+          }
+        }
+      }
+    },
+    "Time in Ranges" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo en rangos"
+          }
+        }
+      }
+    },
+    "Sensor active %@ %%" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sensor activo %@ %%"
+          }
+        }
+      }
+    },
+    "Average glucose" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucosa media"
+          }
+        }
+      }
+    },
+    "GMI" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GMI"
+          }
+        }
+      }
+    },
+    "Variability (CV)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variabilidad (CV)"
+          }
+        }
+      }
+    },
+    "Goals for type 1 and type 2 diabetes (international consensus)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objetivos para diabetes tipo 1 y tipo 2 (consenso internacional)."
+          }
+        }
+      }
+    },
+    "Readings cover %@ %% of this period" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las lecturas cubren el %@ %% de este periodo"
+          }
+        }
+      }
+    },
+    "Only %@ %% of this period has readings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el %@ %% de este periodo tiene lecturas"
+          }
+        }
+      }
+    },
+    "Too little data: %@ %% has readings, goals not marked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltan datos: el %@ %% tiene lecturas, objetivos sin marcar"
+          }
+        }
+      }
+    },
+    "Goal %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objetivo %@"
+          }
+        }
+      }
+    },
+    "Goal %@: met" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objetivo %@: cumplido"
+          }
+        }
+      }
+    },
+    "Goal %@: missed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objetivo %@: no cumplido"
+          }
+        }
+      }
+    },
+    "Very high" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy alta"
+          }
+        }
+      }
+    },
+    "Above range" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por encima del rango"
+          }
+        }
+      }
+    },
+    "Target" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objetivo"
+          }
+        }
+      }
+    },
+    "Very good" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy buena"
+          }
+        }
+      }
+    },
+    "Very low" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy baja"
+          }
+        }
+      }
+    },
+    "Below range" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por debajo del rango"
+          }
+        }
+      }
+    },
+    "Made with Sukrara · sukrara.mauri.app" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hecho con Sukrara · sukrara.mauri.app"
+          }
+        }
+      }
+    },
+    "%lld d" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld d"
+          }
+        }
+      }
+    },
+    "%lld readings" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reading"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld readings"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld lectura"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld lecturas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld treatments" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld treatment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld treatments"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tratamiento"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tratamientos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld settings in use" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld setting in use"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld settings in use"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ajuste en uso"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ajustes en uso"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld día"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld días"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
