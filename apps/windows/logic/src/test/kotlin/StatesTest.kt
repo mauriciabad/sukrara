@@ -9,6 +9,7 @@ import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SensorState
+import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
@@ -285,7 +286,8 @@ class StatesTest {
                 assertNotNull(sensor.id)
                 assertEquals("libre3", sensor.kind)
                 assertEquals("asked", sensor.says)
-                assertEquals(14 * 86_400L, sensor.end!! - sensor.start!!)
+                // LibreLinkUp says no length: Android's own
+                assertEquals(SensorTiming.DEFAULT_WEAR_MIN * 60L, sensor.end!! - sensor.start!!)
                 assertEquals(3_600L, sensor.warmUntil!! - sensor.start)
                 assertTrue(!sensor.manual && sensor.ended == null)
 

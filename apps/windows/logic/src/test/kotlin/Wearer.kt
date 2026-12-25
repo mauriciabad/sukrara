@@ -132,7 +132,7 @@ class Wearer(
         hub.state.value =
             GlucoseState.Initial.copy(
                 spec = SourceSpec.YourSensor, latest = all.last(), recent = all, monitoringStartedAt = all.first().t,
-                source = SourceStatus.Live(all.last().t),
+                source = SourceStatus.Live(all.last().t), sensor = SensorState.Active(null),
             )
     }
 
