@@ -10,11 +10,11 @@ struct AccountRows<Value: Hashable>: View {
     let value: (SourceKind) -> Value
 
     var body: some View {
-        row(.libreLinkUp, "The Libre app shares it, about 30 s late")
+        row(.libreLinkUp, "The Libre app shares it, about 30\u{00A0}s late")
         row(.dexcomShare, "The Dexcom app sends it there")
         ChoiceLabel(title: "MiniMed CareLink", line: "From an insulin pump") { ServiceLogo(kind: .careLink) }
             .greyedRow(.notYet, says: Greyed.notYet.reason)
-        row(.nightscout, "A personal site, about 2 min late")
+        row(.nightscout, "A personal site, about 2\u{00A0}min late")
     }
 
     private func row(_ kind: SourceKind, _ line: LocalizedStringKey) -> some View {

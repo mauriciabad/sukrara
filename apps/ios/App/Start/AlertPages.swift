@@ -150,6 +150,8 @@ struct PermissionsPage: View {
                 PermissionRow(permission: .alarms, state: .notAsked)
                 if readsSensor { PermissionRow(permission: .bluetooth, state: .notAsked) }
             }
+            // whoever reads a sensor finds theirs on the scan page
+            if !readsSensor { EarlyVersionSection(readsSensor: false) }
         } buttons: {
             Button(action: ask) { MainLabel(title: "Continue", isWorking: work.isRunning) }.mainButton()
         }

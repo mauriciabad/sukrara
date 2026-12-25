@@ -31,6 +31,8 @@ nonisolated struct KeptSource: Codable, Equatable, Sendable {
     var source = SourceFacts()
     /// Whose glucose (`SourceNews.history`); nil = nobody's.
     var history: String?
+    /// The one a forgotten sensor left, while no other glucose is read.
+    var past: String?
 }
 
 /// The hub's files, in the app's own container. Every one can be read and written with the iPhone locked, from the first

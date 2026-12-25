@@ -429,9 +429,7 @@ private struct NoSensorBlock: View {
     var body: some View {
         Block(
             title: Text("No sensor on this iPhone"),
-            line: Text(
-                "No readings come and no alerts ring until you scan one. Earlier readings and treatments are kept, and show again then."
-            )
+            line: Text("No readings come and no alerts ring until you scan one.")
         ) {
             EmptyView()
         } buttons: {

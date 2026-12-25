@@ -8,6 +8,14 @@ import SwiftUI
 enum SettingsPage: String, Hashable, CaseIterable {
     case profile, alerts, reliability, source, readings, graph, metrics, liveActivity, widgets, sensor, pens, pump, set
     case sharing, apps, backup, files, advanced, guides, help, about
+
+    /// Its page is written.
+    var isHere: Bool {
+        switch self {
+        case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about: true
+        case .profile, .pens, .pump, .set, .sharing, .apps, .backup, .files, .advanced, .guides, .help: false
+        }
+    }
 }
 
 /// One row of Settings' first page.
@@ -17,8 +25,6 @@ struct SettingsRow: Identifiable, Equatable {
     let line: LocalizedStringResource
     let mark: IconTile.Mark
     let colour: Color
-    /// What it needs, when its page would have nothing to show (*Infusion Set* without a pump).
-    var needs: LocalizedStringResource?
 
     var id: SettingsPage { page }
 
@@ -28,13 +34,24 @@ struct SettingsRow: Identifiable, Equatable {
             || String(localized: line).localizedStandardContains(search)
     }
 
-    /// The groups, as drawn. What this phone can't use stays in its place, greyed with its reason.
-    static func groups(_ facts: SettingsFacts) -> [[SettingsRow]] {
+    /// The groups of what has a page, as drawn; then, together, what a later version brings: so many greyed rows between the
+    /// others would hide what works.
+    static func groups(_ facts: SettingsFacts) -> (here: [[SettingsRow]], later: [SettingsRow]) {
+        let all = all(facts)
+        return (all.map { $0.filter(\.page.isHere) }.filter { !$0.isEmpty }, all.joined().filter { !$0.page.isHere })
+    }
+
+    private static func all(_ facts: SettingsFacts) -> [[SettingsRow]] {
         [
             [
                 SettingsRow(
+                    page: .profile, title: "How You Appear", line: "Your name and picture for the others",
+                    mark: .symbol("person.crop.circle.fill"), colour: .tileTeal)
+            ],
+            [
+                SettingsRow(
                     page: .alerts, title: "Alerts",
-                    line: facts.alertsAreOn ? "On · levels, sounds, mute" : "Off · levels, sounds, mute",
+                    line: facts.alertsAreOn ? "On · levels, repeats" : "Off · levels, repeats",
                     mark: .symbol("bell.fill"), colour: .tileRed),
                 SettingsRow(
                     page: .reliability, title: "Alert Reliability",
@@ -49,13 +66,13 @@ struct SettingsRow: Identifiable, Equatable {
             ],
             [
                 SettingsRow(
-                    page: .readings, title: "Readings", line: "Unit, ranges, trend arrow", mark: .own("dia-range"),
+                    page: .readings, title: "Readings", line: "Unit, ranges", mark: .own("dia-range"),
                     colour: .tileGreen),
                 SettingsRow(
-                    page: .graph, title: "Graph", line: "Time shown, treatments, lines",
+                    page: .graph, title: "Graph", line: "Time shown, lines",
                     mark: .symbol("chart.xyaxis.line"), colour: .tileTeal),
                 SettingsRow(
-                    page: .metrics, title: "Metrics", line: "Active insulin, time in range",
+                    page: .metrics, title: "Metrics", line: "How many, last treatment, rewards",
                     mark: .own("metric-main"), colour: .tileNavy),
             ],
             [
@@ -68,7 +85,7 @@ struct SettingsRow: Identifiable, Equatable {
             ],
             [
                 SettingsRow(
-                    page: .sensor, title: "Sensor", line: "Its life, reminders, LibreView", mark: .own("dia-sensor"),
+                    page: .sensor, title: "Sensor", line: "Its life, reminders", mark: .own("dia-sensor"),
                     colour: .tileNavy),
                 SettingsRow(
                     page: .pens, title: "Insulin Pens", line: "Hold a NovoPen to the iPhone", mark: .own("dia-pen"),
@@ -78,7 +95,7 @@ struct SettingsRow: Identifiable, Equatable {
                     colour: .tilePurple),
                 SettingsRow(
                     page: .set, title: "Infusion Set", line: "Its days and reminders", mark: .own("dia-set"),
-                    colour: .tileGrey, needs: "Needs an insulin pump"),
+                    colour: .tileGrey),
             ],
             [
                 SettingsRow(

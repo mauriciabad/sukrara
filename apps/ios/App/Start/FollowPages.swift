@@ -123,6 +123,7 @@ struct FollowPage: View {
     @State private var name = ""
     @State private var work = PageWork()
     @State private var problem: Problem?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         List {
@@ -150,16 +151,14 @@ struct FollowPage: View {
                 }
             }
             LateNote()
+            // over the button it would hide half of the page
+            if textSize.isAccessibilitySize { Section { trust.listRowBackground(Color.clear) } }
         }
+        .scrollIndicatorsFlash(onAppear: true)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 14) {
-                if whose == .theirs {
-                    Text("The name and picture come from the invite. Follow only if you know who sent you this link.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
+                if !textSize.isAccessibilitySize { trust }
                 Button(action: follow) { MainLabel(title: "Follow", isWorking: work.isRunning) }
                     .mainButton()
             }
@@ -172,6 +171,15 @@ struct FollowPage: View {
             if model.link.opened == invite, model.link.state == .none { Task { await model.forgetInvite() } }
         }
         .ends(work)
+    }
+
+    @ViewBuilder private var trust: some View {
+        if whose == .theirs {
+            Text("The name and picture come from the invite. Follow only if you know who sent you this link.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
     }
 
     private func follow() {

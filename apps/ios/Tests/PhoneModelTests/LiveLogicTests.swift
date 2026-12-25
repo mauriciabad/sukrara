@@ -280,6 +280,34 @@ struct LiveLogicTests {
         await world.tell([.readings([Reading(t: world.clock.now, mgdl: 90)]), .stored { Issue.record("not stored") }])
     }
 
+    /// *Forget This Sensor*: home goes on showing what it left, also when opened again, and nothing rings about it. The next
+    /// glucose takes its place; the same person's sensor brings it back.
+    @Test func aForgottenSensorsReadingsStayInSight() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(120, minutesAgo: 1)
+        await world.reading(50)
+        #expect(await world.logic.log([Treatment(k: .carbs, a: 15, t: 1_800_000_000, u: 1, o: .phone)]).isDone)
+        #expect(!world.seen.alerts.active.isEmpty)
+        let rang = world.notifier.rang.count
+        let forgotten = SourceFacts(person: .yours, kind: .sensor)
+        await world.tell([.source(forgotten), .history(nil)])
+        for _ in 0..<2 {
+            #expect(world.seen.values == [120, 50])
+            #expect(world.seen.log.entries.map(\.a) == [15])
+            #expect(world.seen.alerts.active.isEmpty)
+            await world.pass(minutes: 60)
+            #expect(world.notifier.rang.count == rang)
+            world.endAndMakeAgain()
+            await world.start(forgotten, nil)
+        }
+        await world.tell([.source(SourceFacts(person: .yours, kind: .libreLinkUp)), .history("account")])
+        #expect(world.seen.values.isEmpty)
+        #expect(world.seen.log.entries.isEmpty)
+        await world.tell([.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)), .history("me")])
+        #expect(world.seen.values == [120, 50])
+    }
+
     @Test func aRestartDoesNotPutNoDataOff() async {
         let world = LiveWorld()
         await world.start()
