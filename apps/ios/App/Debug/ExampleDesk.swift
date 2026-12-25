@@ -107,6 +107,7 @@
             return .success(())
         }
         func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { .failure(.noLogic) }
+        func open(invite: String) async -> Answer { .failure(.noLogic) }
         func forgetInvite() async {}
         func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { .failure(.noLogic) }
         func stopFollowing() async -> Answer { .failure(.noLogic) }

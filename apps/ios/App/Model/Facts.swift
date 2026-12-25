@@ -144,8 +144,8 @@ nonisolated struct LinkFacts: Equatable, Sendable {
     var canWrite = false
     var path = Path.internet
     var heard: Date?
-    /// The invite whose link was opened and that nobody answered yet, already looked up. The logic keeps it, so it is
-    /// still there when iOS ended the app meanwhile.
+    /// The invite whose link was opened and that nobody answered yet, already looked up. It goes with the app: the link
+    /// is still where it was.
     var opened: InviteFacts?
 }
 
@@ -232,6 +232,26 @@ nonisolated struct PhoneFacts: Equatable, Sendable {
     /// Everything the alerts need was allowed.
     func hasEverything(readsSensor: Bool) -> Bool {
         notifications == .allowed && alarms == .allowed && (!readsSensor || bluetooth == .allowed)
+    }
+
+    /// What becomes of an alert on this iPhone, in one word for Settings.
+    enum Reach: Equatable, Sendable {
+        /// iOS hasn't said yet.
+        case unknown
+        /// It may not sound: something isn't allowed, or sounds or the way through a Focus were turned off.
+        case mayNotRing
+        /// It sounds, and waits in Notification Center.
+        case mayNotShow
+        /// All is on, and still an account or another phone brings the glucose only while Sukrara may ask.
+        case whileOpen
+        case all
+    }
+
+    func reach(_ source: SourceFacts) -> Reach {
+        guard isKnown else { return .unknown }
+        guard hasEverything(readsSensor: source.readsSensor), sounds, throughFocus else { return .mayNotRing }
+        guard banners else { return .mayNotShow }
+        return source.mustBeAsked ? .whileOpen : .all
     }
 }
 

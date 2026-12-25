@@ -55,9 +55,9 @@ struct SettingsRow: Identifiable, Equatable {
                     mark: .symbol("bell.fill"), colour: .tileRed),
                 SettingsRow(
                     page: .reliability, title: "Alert Reliability",
-                    line: facts.canRing ? "Everything alerts need is on" : "Alerts may not ring",
-                    mark: .symbol(facts.canRing ? "checkmark" : "exclamationmark"),
-                    colour: facts.canRing ? .tileGreen : .tileOrange),
+                    line: facts.reachLine,
+                    mark: .symbol(facts.reach == .all ? "checkmark" : "exclamationmark"),
+                    colour: facts.reachColour),
             ],
             [
                 SettingsRow(
@@ -91,7 +91,7 @@ struct SettingsRow: Identifiable, Equatable {
                     page: .pens, title: "Insulin Pens", line: "Hold a NovoPen to the iPhone", mark: .own("dia-pen"),
                     colour: .tileBlue),
                 SettingsRow(
-                    page: .pump, title: "Insulin Pump", line: "No pump chosen", mark: .own("dia-pump"),
+                    page: .pump, title: "Insulin Pump", line: "Its state and alarms", mark: .own("dia-pump"),
                     colour: .tilePurple),
                 SettingsRow(
                     page: .set, title: "Infusion Set", line: "Its days and reminders", mark: .own("dia-set"),
@@ -132,17 +132,35 @@ struct SettingsRow: Identifiable, Equatable {
 /// What the rows' lines say of now.
 struct SettingsFacts: Equatable {
     var alertsAreOn = true
-    var canRing = true
+    var reach = PhoneFacts.Reach.all
     var source = SourceFacts()
     var name: String?
     var version = ""
 
     init(_ model: AppModel) {
         alertsAreOn = model.alerts.rules.on
-        canRing = !model.knowsPhone || model.phone.hasEverything(readsSensor: model.source.readsSensor)
+        reach = model.knowsPhone ? model.phone.reach(model.source) : .unknown
         source = model.source
         name = model.glucose.name
         version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    var reachLine: LocalizedStringResource {
+        switch reach {
+        case .unknown: "What iPhone lets through"
+        case .mayNotRing: "Alerts may not ring"
+        case .mayNotShow: "Alerts sound, but don't show"
+        case .whileOpen: "Alerts come only while Sukrara is open"
+        case .all: "Everything alerts need is on"
+        }
+    }
+
+    var reachColour: Color {
+        switch reach {
+        case .unknown, .whileOpen: .tileGrey
+        case .mayNotRing, .mayNotShow: .tileOrange
+        case .all: .tileGreen
+        }
     }
 
     var sourceLine: LocalizedStringResource {

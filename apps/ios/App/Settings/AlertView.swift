@@ -15,8 +15,11 @@ struct AlertView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        // the switch and the level are the wearer's while their settings apply; how it sounds is this iPhone's
-        let theirs = Greyed.unless(!model.alerts.mirroring, "Comes from their phone")
+        // the switch and the level are the wearer's while their settings apply; how it sounds is this iPhone's, and so is
+        // all of *No Readings*
+        let theirs = Greyed.unless(
+            !model.alerts.mirroring || !AlertSettings.mirroredKinds.contains(kind),
+            model.followed.whose == .yours ? "Comes from your other phone" : "Comes from their phone")
         let allOff = Greyed.unless(draft.rules.on, "Needs Alerts on")
         let nightOff = allOff ?? Greyed.unless(!isNight || draft.rules.night.on, "Needs Night Alerts on")
         // the one alert that is never off at night

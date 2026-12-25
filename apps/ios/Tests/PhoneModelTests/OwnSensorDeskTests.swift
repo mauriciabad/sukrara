@@ -81,6 +81,25 @@ import Testing
         #expect(told.source.pairing == .none && told.source.kind == .sensor && told.history == nil)
         await desk.end()
     }
+
+    /// Once nobody reads it any more, what it left is listed like any other's, and can be deleted.
+    @Test func whatItLeftCanBeDeleted() async {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        sensor.during = { sensor.isPaired = true }
+        let (desk, told) = (servers.desk(sensor: sensor), Told())
+        let newest = Date.now.addingTimeInterval(-600)
+        desk.begin(told, newest: { $0 == "sensor-own" ? newest : nil })
+        #expect(await told.until { !$0.histories.isEmpty })
+        _ = await desk.choose(.yours, .sensor)
+        _ = await desk.scanSensor()
+        #expect(told.accounts.kept.isEmpty)
+        #expect(await desk.forgetSensor().isDone)
+        let left = KeptPerson(id: "sensor-own", kind: .sensor, name: nil, since: newest)
+        #expect(await told.until { $0.accounts.kept == [left] })
+        await desk.delete(left)
+        #expect(told.accounts.kept.isEmpty && told.forgotten == ["sensor-own"])
+        await desk.end()
+    }
 }
 
 /// A sensor the test holds in its hand.

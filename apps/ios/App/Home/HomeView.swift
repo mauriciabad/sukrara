@@ -17,6 +17,7 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var path: NavigationPath
     @State private var job: TreatmentJob?
+    @State private var isInvited = false
     @Namespace private var plus
 
     /// The form to open once home is there.
@@ -34,8 +35,10 @@ struct HomeView: View {
             // ages, times left and what mutes: all of home goes by one clock
             EveryMinute { now in
                 HomeContent(
-                    page: .of(isReady: model.isReady, link: model.link, source: model.source), now: now, path: $path, job: $job)
-                    .toolbar { HomeToolbar(model: model, now: now, path: $path, job: $job, plus: plus) }
+                    page: .of(isReady: model.isReady, link: model.link, source: model.source), now: now, path: $path,
+                    job: $job
+                )
+                .toolbar { HomeToolbar(model: model, now: now, path: $path, job: $job, plus: plus) }
             }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
@@ -61,6 +64,11 @@ struct HomeView: View {
             model.answersAlert = nil
             job = .add(focus: kind == .carbs ? .carbs : .rapid)
         }
+        // its link was opened; a form that is open is finished first
+        .onChange(of: model.openedInvite, initial: true) {
+            if model.openedInvite != nil, !model.isChangingSource { isInvited = true }
+        }
+        .sheet(isPresented: $isInvited) { ChangeSourceFlow(start: .invite) }
         .sheet(item: $job) { job in
             TreatmentEditor(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
         }
@@ -155,6 +163,7 @@ private struct GlucosePage: View {
         case .alert(let kind, _, _, _): Words.alert(kind)
         case .noReadings(let state, _): Words.noReadings(state, model.followed, model.source.kind)
         case .cantRing: String(localized: "Alerts may not ring")
+        case .alertsOff: String(localized: "Alerts are off")
         case .treated, .sideMuted, .muted, .warmUp, .noSensor, .noLogic: nil
         }
     }
@@ -187,7 +196,7 @@ private struct GlucosePage: View {
                     action(String(localized: "Unmute: \(Words.alert(kind))")) { await model.unmute(kind.side) }
                 ]
             case .muted: [action(String(localized: "Unmute")) { await model.unmuteAll() }]
-            case .noReadings, .warmUp, .noSensor, .cantRing, .noLogic: []
+            case .alertsOff, .noReadings, .warmUp, .noSensor, .cantRing, .noLogic: []
             }
         }
     }

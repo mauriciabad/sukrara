@@ -65,7 +65,9 @@ protocol Logic: AnyObject {
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer
     /// Only reads the invite: nobody hears of it.
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal>
-    /// The opened invite isn't wanted: `LinkFacts.opened` goes.
+    /// The invite of a link that was opened: looked up like any other, it is `LinkFacts.opened` until it is answered.
+    func open(invite: String) async -> Answer
+    /// The opened invite isn't wanted, found or not yet: `LinkFacts.opened` goes.
     func forgetInvite() async
     /// `whose` = theirs, or your own on your other phone. Success = asked, and `link` said so before.
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer

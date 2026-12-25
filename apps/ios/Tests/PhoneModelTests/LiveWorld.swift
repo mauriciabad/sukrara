@@ -152,6 +152,7 @@ final class HandDesk: Desk {
         return .success(())
     }
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { .failure(.offline) }
+    func open(invite: String) async -> Answer { .failure(.offline) }
     func forgetInvite() async {}
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { .failure(.offline) }
     func stopFollowing() async -> Answer { .success(()) }
