@@ -108,6 +108,14 @@ public sealed partial class DesktopApp : Application
         DrawTray();
 
         Watch(model);
+        watches.Add(new MainThreadWatch(SynchronizationContext.Current!, e =>
+        {
+            Console.Error.WriteLine(e.Message);
+            // only where somebody opens it again
+            if (services.Stops is not { } stops) return;
+            stops.Crashed(e);
+            Environment.FailFast(e.Message);
+        }));
         only.WhenAsked(answer => queue.TryEnqueue(() => answer()), Open);
         app.DidFinishLaunching();
         windows.Welcome();

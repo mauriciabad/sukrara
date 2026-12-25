@@ -2843,6 +2843,7 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
 - [ ] The sound stops with each button, the ×, and *Clear all* in the notification center.
 - [ ] A high with the PC muted for 20 minutes → one banner, and one more only at its own repeat. The sound on again with the high still up → it rings
       once within some seconds; back in range by then → nothing. The same without speakers, and with Sukrara's notifications off.
+- [ ] The icon's menu and *Choose picture…* left open for three minutes: Sukrara goes on (nothing on its error output, no restart).
 - [ ] A silent change of the value while an alarm is up. Do not disturb. Headphones pulled out while it rings.
 - [ ] *Sukrara may have stopped*: end Sukrara in Task Manager, wait: shown, with sound? Once more with `Sukrara.exe` renamed, after a
       restart of Windows, and on Windows 10.
