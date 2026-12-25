@@ -90,9 +90,14 @@ every source the Mac reads, and be woken by it.
       opposite, by mistake). *W with the made-up relay, the owner once for real.*
       Walked at GitHub at every push (`FollowingByInvite`, `FollowingNearby`): her phone's alert rings here and ends with hers, a meal logged here is in
       her log, one of hers is here, and so is one she logs while the PC sleeps (run 51766972680, job `walk`). Left: the *Owner's* once for real.
-- [ ] **An hour or two with real glucose**: the installed app opens, gets data and shows it; memory, handles and the log's size at the start and at the
+- [x] **An hour or two with real glucose**: the installed app opens, gets data and shows it; memory, handles and the log's size at the start and at the
       end. *Owner and W.* (Instead of a whole night: the owner to the iOS session, 2026-12-25, "not needed to run for the entire night, just check it
       opens and gets data, it can take some time but not the entire night".)
+      2026-12-25, 22:16 to 23:18, the installed app of 53bed2dab following the owner's own phone: 30 hours of history (2260 readings) at once, then 67 readings
+      in 62 minutes, all from the same minute but for two gaps (22:20, and 22:34 to 22:38; not compared with the phone). Memory of its own at the
+      start and the end: window 156 and 159 MB, logic 116 and 113, helper 6; handles 1773 and 1635, 561 and 534; data 4.5 MB, its log 17 lines.
+      What the owner found: no icon; only the number on a full taskbar; a false *No data* for a second as the follow began; a closed camera that is only black
+      (#415). The first two are cured, the third on the wearer's phone (`follow-begins`). No real alert came in that hour.
 
 ## 3. It installs and updates
 
