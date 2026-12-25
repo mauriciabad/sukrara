@@ -182,8 +182,10 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
         guard peripheral === self.peripheral else { return }
         self.peripheral = nil
         channels = [:]
-        // the sensor's own goodbye, and nothing else, may mean that it doesn't know us
-        delegate?.lost(error.map(\.short), bySensor: (error as? CBError)?.code == .peripheralDisconnected)
+        // the sensor's own goodbye, and nothing else, may mean that it doesn't know us. Without an error the link was ended
+        // on purpose, and not by us: we no longer listen to one that we drop
+        delegate?.lost(
+            error.map(\.short), bySensor: error.map { ($0 as? CBError)?.code == .peripheralDisconnected } ?? true)
     }
 }
 
@@ -244,5 +246,8 @@ extension BluetoothRadio: @preconcurrency CBPeripheralDelegate {
         guard peripheral === self.peripheral, !invalidatedServices.isEmpty else { return }
         log("Bluetooth: its services changed")
         central.cancelPeripheralConnection(peripheral)
+        self.peripheral = nil
+        channels = [:]
+        delegate?.lost("services changed", bySensor: false)
     }
 }

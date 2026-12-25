@@ -560,7 +560,7 @@ final class Libre3Driver: SensorDriver {
                 t: Date(timeIntervalSince1970: min(time(of: kept.minute) ?? latest, latest)), mgdl: kept.mgdl)
         }
         guard let last = all.last?.minute, !readings.isEmpty else { return }
-        log("\(readings.count) values the sensor kept, minutes \(all[0].minute) to \(last)")
+        log("kept by the sensor and told now: \(readings.count), minutes \(all[0].minute) to \(last)")
         events.filled(readings)
         events.progress(fill.progress)
     }

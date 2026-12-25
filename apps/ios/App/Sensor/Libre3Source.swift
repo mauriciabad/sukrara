@@ -18,6 +18,10 @@ final class Libre3Source: SensorSource {
     static let log = SensorLog(folder: folder)
     /// A short loss of the link is no news.
     private static let quietAfter: TimeInterval = 180
+    /// Nor is the moment a link takes, when the app was just opened and the last reading is older than that.
+    private static let linkTakes: TimeInterval = 20
+    /// A sensor's first minutes: it should have worked by then.
+    private static let firstTakes: TimeInterval = 300
 
     let kind = SourceKind.sensor
     private let reader: Libre3Reader
@@ -25,6 +29,8 @@ final class Libre3Source: SensorSource {
     private var tell: ((SourceNews) -> Void)?
     private var newest: Date?
     private var quiet: Task<Void, Never>?
+    /// Since when it isn't heard; nil while it is.
+    private var unheardSince: Date?
     private var awake = UIBackgroundTaskIdentifier.invalid
 
     init() {
@@ -86,6 +92,10 @@ final class Libre3Source: SensorSource {
                     }))
         case .state(let state):
             quiet?.cancel()
+            switch state {
+            case .searching, .connecting: break
+            default: unheardSince = nil
+            }
             say(state)
             // iOS gives a woken app some ten seconds: enough for a value, not always for a new link
             if case .connecting = state { stayAwake() } else { sleep() }
@@ -98,21 +108,28 @@ final class Libre3Source: SensorSource {
         case .none: tell?(.why(WhyFacts(state: .sensorQuiet)))
         case .bluetoothOff: tell?(.why(WhyFacts(state: .bluetoothOff, since: newest)))
         case .bluetoothRefused: tell?(.why(WhyFacts(state: .bluetoothRefused, since: newest)))
-        case .searching(isFirst: true), .connecting(isFirst: true):
-            // the first minutes of a sensor: it should have worked by then
-            tell?(.why(WhyFacts(state: .connecting)))
-            sayQuiet(in: 300)
-        case .searching(isFirst: false), .connecting(isFirst: false):
-            sayQuiet(in: max(0, Self.quietAfter + min(0, newest?.timeIntervalSinceNow ?? 0)))
+        case .searching(let isFirst), .connecting(let isFirst):
+            let since = unheardSince ?? .now
+            unheardSince = since
+            if let end = reader.facts?.warmupEnd, end > .now {
+                // it warms up by its own clock, near this iPhone or not
+                tell?(.why(WhyFacts(state: .warmUp, until: end)))
+                sayQuiet(at: end + Self.firstTakes)
+            } else if isFirst {
+                tell?(.why(WhyFacts(state: .connecting)))
+                sayQuiet(at: since + Self.firstTakes)
+            } else {
+                sayQuiet(at: max(since + Self.linkTakes, (newest ?? since) + Self.quietAfter))
+            }
         case .warmingUp(let until): tell?(.why(WhyFacts(state: .warmUp, until: until)))
         case .ended(let at): tell?(.why(WhyFacts(state: .sensorEnded, since: at)))
         case .taken: tell?(.why(WhyFacts(state: .sensorTaken, since: newest)))
         }
     }
 
-    private func sayQuiet(in seconds: TimeInterval) {
+    private func sayQuiet(at time: Date) {
         quiet = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
+            try? await Task.sleep(for: .seconds(max(0, time.timeIntervalSinceNow)))
             guard !Task.isCancelled, let self else { return }
             tell?(.why(WhyFacts(state: .sensorQuiet, since: newest)))
         }

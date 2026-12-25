@@ -314,7 +314,16 @@ public final class Libre3Reader {
         SensorEvents(
             state: { [weak self] in self?.driver($0) },
             live: { [weak self] reading in self?.tell(.readings([reading])) },
-            filled: { [weak self] in self?.tell(.readings($0)) },
+            filled: { [weak self] readings in
+                guard let self else { return }
+                tell(.readings(readings))
+                // the last minutes were among them: nothing is missing, though the next live value is still to come
+                if case .connecting = state, let last = readings.map(\.t).max(),
+                    clock.now() - last.timeIntervalSince1970 < 180
+                {
+                    set(.live)
+                }
+            },
             progress: { [weak self] in self?.told($0) },
             started: { [weak self] start in
                 guard let self else { return }
@@ -395,7 +404,7 @@ public final class Libre3Reader {
     /// The sensor goes on, for whoever scans it next. This iPhone keeps no key of it, only how far its values are told,
     /// for the case that it is scanned here again.
     public func forget() {
-        log.add("the sensor is forgotten")
+        if pairing != nil { log.add("the sensor is forgotten") }
         disconnect()
         pairing = nil
         do { try secrets.remove(Self.pairingName) } catch { log.add("couldn't be removed, \(error.short)") }
