@@ -15,7 +15,7 @@ final class SensorTagReader: NSObject {
     private let log: (String) -> Void
     private var session: NFCTagReaderSession?
     private var sheet: ScanSheet<End>?
-    private var work: ((@escaping TagCommand) async throws -> ScanResult)?
+    private var work: ((Data, @escaping TagCommand) async throws -> ScanResult)?
     private var broken = 0
 
     init(log: @escaping (String) -> Void) { self.log = log }
@@ -27,11 +27,15 @@ final class SensorTagReader: NSObject {
         return NFCTagReaderSession.readingAvailable
     }
 
-    /// Opens the sheet and does `work` with the sensor held to the phone.
-    func scan(_ work: @escaping (@escaping TagCommand) async throws -> ScanResult) async -> Result<ScanResult, End> {
+    /// Opens the sheet and does `work` with the sensor held to the phone: its NFC id, and what sends it a command.
+    func scan(_ work: @escaping (Data, @escaping TagCommand) async throws -> ScanResult) async -> Result<
+        ScanResult, End
+    > {
         #if DEBUG && targetEnvironment(simulator)
             if SimulatedSensor.isThere {
-                do { return .success(try await work(SimulatedSensor.command)) } catch { return .failure(.other) }
+                do { return .success(try await work(Data(), SimulatedSensor.command)) } catch {
+                    return .failure(.other)
+                }
             }
         #endif
         guard sheet == nil else { return .failure(.other) }
@@ -68,7 +72,7 @@ final class SensorTagReader: NSObject {
                 log("scan: a tag of maker \(String(format: "%02X", sensor.icManufacturerCode))")
                 result = refusal
             } else if let work {
-                result = try await work { try await Self.command($0, $1, sensor) }
+                result = try await work(sensor.identifier) { try await Self.command($0, $1, sensor) }
             } else {
                 return
             }

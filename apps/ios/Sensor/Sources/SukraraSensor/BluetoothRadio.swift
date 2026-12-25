@@ -4,6 +4,10 @@
 @preconcurrency import CoreBluetooth
 import Foundation
 
+#if canImport(UIKit)
+    import UIKit
+#endif
+
 /// Core Bluetooth for one sensor. Made at launch when there is a sensor: iOS starts the app again for its events only if
 /// the manager with the same restore identifier is there at once.
 final class BluetoothRadio: NSObject, SensorRadio {
@@ -22,11 +26,12 @@ final class BluetoothRadio: NSObject, SensorRadio {
     private var name = ""
     /// Channels that were on when we asked: off first, then on, so that the sensor hears it.
     private var turning: Set<SensorChannel> = []
+    /// Said in the log, once a search.
     private var strangers: Set<UUID> = []
-    /// Seen without a name; iOS keeps nobody that we don't hold.
-    private var nameless: [UUID: CBPeripheral] = [:]
-    /// Those of them that are asked: connected, or to be.
-    private var asked: Set<UUID> = []
+    /// Seen in this search; iOS keeps nobody that we don't hold.
+    private var seen: [UUID: CBPeripheral] = [:]
+    /// Those without a name that are asked for it: connected, or to be.
+    private var asked: [UUID: CBPeripheral] = [:]
 
     private static let services = [SensorChannel.service, SensorChannel.securityService].map { CBUUID(string: $0) }
     private static let byUUID = Dictionary(
@@ -54,14 +59,26 @@ final class BluetoothRadio: NSObject, SensorRadio {
         }
     }
 
+    var hearsNames: Bool {
+        #if os(iOS)
+            // *inactive* under iOS's scan sheet
+            UIApplication.shared.applicationState != .background
+        #else
+            true
+        #endif
+    }
+
+    private static func after(_ delay: TimeInterval) -> [String: Any]? {
+        delay > 0 ? [CBConnectPeripheralOptionStartDelayKey: delay] : nil
+    }
+
     func connect(_ id: UUID, delay: TimeInterval) -> Bool {
         let known =
-            nameless[id] ?? restored.first { $0.identifier == id }
+            asked[id] ?? seen[id] ?? restored.first { $0.identifier == id }
             ?? central.retrievePeripherals(withIdentifiers: [id]).first
         for other in restored where other.identifier != id { central.cancelPeripheralConnection(other) }
         restored = []
-        nameless[id] = nil
-        asked.remove(id)
+        asked[id] = nil
         guard let known else {
             log("Bluetooth: iOS doesn't know the sensor any more")
             return false
@@ -76,7 +93,7 @@ final class BluetoothRadio: NSObject, SensorRadio {
                 isConnected(known)
             }
         } else {
-            central.connect(known, options: delay > 0 ? [CBConnectPeripheralOptionStartDelayKey: delay] : nil)
+            central.connect(known, options: Self.after(delay))
         }
         return true
     }
@@ -90,6 +107,7 @@ final class BluetoothRadio: NSObject, SensorRadio {
         guard state == .on else { return }
         if central.isScanning { central.stopScan() }
         strangers = []
+        seen = [:]
         // nobody waits for those that were asked before iOS ended the app
         restored.forEach { central.cancelPeripheralConnection($0) }
         restored = []
@@ -98,33 +116,27 @@ final class BluetoothRadio: NSObject, SensorRadio {
         let held = central.retrieveConnectedPeripherals(withServices: Self.services)
         if !held.isEmpty { log("Bluetooth: this iPhone is connected to \(held.count) Libre 3 already") }
         if let ours = held.first(where: { $0.name == name }) {
-            found(ours)
+            seen[ours.identifier] = ours
+            delegate?.saw(ours.identifier, name: ours.name)
         } else {
             central.scanForPeripherals(withServices: [Self.services[0]])
         }
     }
 
-    private func found(_ sensor: CBPeripheral) {
-        peripheral = sensor
-        delegate?.found(sensor.identifier)
-    }
-
-    func ask(_ id: UUID) {
-        guard state == .on, let sensor = nameless[id] else { return }
-        asked.insert(id)
+    func ask(_ id: UUID, delay: TimeInterval) {
+        guard state == .on, let sensor = seen[id] else { return }
+        asked[id] = sensor
         sensor.delegate = self
         // iOS connects when it hears it again, in seconds or in minutes, and wakes the app then
-        central.connect(sensor)
+        central.connect(sensor, options: Self.after(delay))
     }
 
     func leave(_ id: UUID) {
-        guard asked.remove(id) != nil, let sensor = nameless.removeValue(forKey: id), state == .on else { return }
+        guard let sensor = asked.removeValue(forKey: id), state == .on else { return }
         central.cancelPeripheralConnection(sensor)
     }
 
-    func stopSearch(keeping id: UUID?) {
-        asked.filter { $0 != id }.forEach(leave)
-        nameless = nameless.filter { $0.key == id }
+    func stopSearch() {
         if state == .on { central.stopScan() }
     }
 
@@ -175,8 +187,8 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
         if state != .on {
             peripheral = nil
             channels = [:]
-            nameless = [:]
-            asked = []
+            seen = [:]
+            asked = [:]
             if central.state != .unknown { restored = [] }
         }
         delegate?.radioChanged()
@@ -186,24 +198,21 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
         _ central: CBCentralManager, didDiscover sensor: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber
     ) {
         let said = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? sensor.name
-        guard said?.uppercased() == name else {
+        seen[sensor.identifier] = sensor
+        switch LinkKeeper.whose(said, ours: name) {
+        case .ours: log("Bluetooth: the sensor is near, \(rssi) dBm")
+        case .another, .unsaid:
             if strangers.insert(sensor.identifier).inserted {
                 log(
                     "Bluetooth: a Libre 3 is near, \(said == nil ? "iOS doesn't say which one" : "another one"), \(rssi) dBm"
                 )
             }
-            if said == nil {
-                nameless[sensor.identifier] = sensor
-                delegate?.nameless(sensor.identifier)
-            }
-            return
         }
-        log("Bluetooth: the sensor is near, \(rssi) dBm")
-        found(sensor)
+        delegate?.saw(sensor.identifier, name: said)
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        if asked.contains(peripheral.identifier) {
+        if asked[peripheral.identifier] != nil {
             delegate?.met(peripheral.identifier, name: peripheral.name)
             return
         }
@@ -224,8 +233,7 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
     ) { ended(peripheral, error) }
 
     private func ended(_ peripheral: CBPeripheral, _ error: (any Error)?) {
-        if asked.remove(peripheral.identifier) != nil {
-            nameless[peripheral.identifier] = nil
+        if asked.removeValue(forKey: peripheral.identifier) != nil {
             delegate?.parted(peripheral.identifier)
             return
         }
@@ -242,9 +250,10 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
 
 extension BluetoothRadio: @preconcurrency CBPeripheralDelegate {
     func peripheralDidUpdateName(_ peripheral: CBPeripheral) {
-        guard asked.contains(peripheral.identifier), peripheral.state == .connected, let name = peripheral.name else {
-            return
-        }
+        // also the one that is tried: iOS may learn its name late
+        guard asked[peripheral.identifier] != nil || peripheral === self.peripheral, peripheral.state == .connected,
+            let name = peripheral.name
+        else { return }
         delegate?.met(peripheral.identifier, name: name)
     }
 

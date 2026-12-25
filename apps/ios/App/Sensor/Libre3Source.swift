@@ -60,12 +60,16 @@ final class Libre3Source: SensorSource {
         self.tell = tell
         newest = since
         screen = [
-            (UIApplication.didBecomeActiveNotification, "Sukrara is on the screen"),
-            (UIApplication.didEnterBackgroundNotification, "Sukrara left the screen"),
-        ].map { name, line in
+            (UIApplication.didBecomeActiveNotification, "Sukrara is on the screen", {}),
+            (
+                UIApplication.didEnterBackgroundNotification, "Sukrara left the screen",
+                { [reader] in reader.leftTheScreen() }
+            ),
+        ].map { (name: Notification.Name, line: String, then: @escaping @MainActor () -> Void) in
             Task {
                 for await _ in NotificationCenter.default.notifications(named: name).map({ _ in () }) {
                     Self.log.add(line)
+                    then()
                 }
             }
         }
@@ -196,7 +200,7 @@ final class Libre3Source: SensorSource {
         var isTaken = false
         // the takeover was sent and nothing came back: it may have happened
         var isUnsure = false
-        let result = await tags.scan { [reader] command in
+        let result = await tags.scan { [reader] tag, command in
             let result = try await scan.run { code, parameters in
                 let changes = Libre3Scan.changesTheSensor(code)
                 if changes { isUnsure = true }
@@ -205,8 +209,9 @@ final class Libre3Source: SensorSource {
                 return answer
             }
             // saved while the phone is still at the sensor: this PIN is said once
-            if case .paired(let pairing, _) = result {
+            if case .paired(var pairing, _) = result {
                 isTaken = true
+                pairing.tag = tag.isEmpty ? nil : tag
                 if !reader.take(pairing) { Self.log.add("scan: the pairing lasts only until the app ends") }
             }
             return result

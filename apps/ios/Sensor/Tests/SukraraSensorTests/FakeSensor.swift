@@ -38,6 +38,10 @@ final class FakeSensor: SensorRadio {
     private(set) var kept: Data?
     /// The link breaks just after it said yes.
     var dropsAfterYes = false
+    /// It hangs up once where it should answer: a glitch.
+    var refusesOnce = false
+    /// The ones beside it take any PIN.
+    var neighboursSayYes = false
 
     private(set) var connects = 0
     private(set) var connectsToOurs = 0
@@ -61,7 +65,15 @@ final class FakeSensor: SensorRadio {
     private var nonce = Data()
     private(set) var cipher: DataPlaneCrypto?
     private var sequence: UInt16 = 0
-    private var work: [() -> Void] = []
+    /// `isLink`: it goes with the link.
+    private var work: [(isLink: Bool, run: () -> Void)] = []
+    /// Set: a free sensor isn't heard all the time but calls this often, as a real one does once a minute. Each at its own
+    /// second: those beside it 20 s earlier than ours, 21, …
+    var callsEvery: TimeInterval?
+    var clock: HandClock!
+    /// Set: it counts its minutes from then, and says so once somebody listens. Those beside it from `neighboursStarted`.
+    var started: TimeInterval?
+    var neighboursStarted: TimeInterval?
 
     private(set) lazy var credential: AppIdentity = {
         var raw = Data([3, 3]) + Data(0..<16) + Data(count: 15) + appKey.publicKey.x963Representation
@@ -79,35 +91,58 @@ final class FakeSensor: SensorRadio {
         repeat {
             left -= 1
             if left < 0 { fatalError("it never comes to rest: \(connects) connections") }
-            if !work.isEmpty { work.removeFirst()() }
+            if !work.isEmpty { work.removeFirst().run() }
         } while !once && !work.isEmpty
+    }
+
+    /// Something of the link that is there.
+    private func link(_ run: @escaping () -> Void) { work.append((true, run)) }
+
+    /// Something that waits for the next call of `id`.
+    private func atCall(of id: UUID, after delay: TimeInterval = 0, _ run: @escaping () -> Void) {
+        var wait = delay
+        if let callsEvery {
+            let early = neighbours.firstIndex { $0.id == id }.map { 20 + TimeInterval($0) } ?? 0
+            wait += callsEvery - (clock.running + delay + early).truncatingRemainder(dividingBy: callsEvery)
+        }
+        if wait == 0 {
+            work.append((false, run))
+        } else {
+            _ = clock.later(wait) { [self] in work.append((false, run)) }
+        }
     }
 
     // MARK: SensorRadio
 
     func connect(_ id: UUID, delay: TimeInterval) -> Bool {
         isAtNeighbour = neighbours.contains { $0.id == id }
+        let isAsked = met.remove(id) != nil
+        asks.remove(id)
+        at = id
         guard isAtNeighbour || isKnown && id == self.id else { return false }
         if !isAtNeighbour { connectsToOurs += 1 }
         delays.append(delay)
         isPending = true
-        near()
+        near(isAsked: isAsked)
         return true
     }
 
     /// It is near (again): iOS's pending connect does its work.
-    func near() {
+    func near(isAsked: Bool = false) {
         guard isNear || isAtNeighbour, isPending, state == .on else { return }
-        work.append { [self] in
+        let connect = { [self] in
             guard isPending, isNear || isAtNeighbour else { return }
             isPending = false
             isConnected = true
             connects += 1
             cipher = nil
+            phonePoint = Data()
             listening = []
             delegate?.connected()
             delegate?.ready(missing: [])
         }
+        // one that was asked is connected already
+        if isAsked { work.append((false, connect)) } else { atCall(of: at, connect) }
     }
 
     /// The screen is dark: iOS tells of a sensor and not its name.
@@ -117,20 +152,44 @@ final class FakeSensor: SensorRadio {
     /// Other people's sensors beside it: they refuse our PIN.
     var neighbours: [(id: UUID, name: String?)] = []
     private var isAtNeighbour = false
+    private lazy var at = id
     /// Connected to only to hear their name, and let go of.
     private(set) var askedOnes: [UUID] = []
     private(set) var leftOnes: [UUID] = []
 
-    func ask(_ id: UUID) {
+    /// What iOS is asked to connect to, and what it has connected to, only to hear its name.
+    private var asks: Set<UUID> = []
+    private var met: Set<UUID> = []
+
+    var hearsNames: Bool { !isDark }
+    /// Set: with the screen on, the name comes so long after the sensor was first heard.
+    var secondPacket: TimeInterval?
+
+    func ask(_ id: UUID, delay: TimeInterval) {
         askedOnes.append(id)
-        work.append { [self] in
+        asks.insert(id)
+        hearAsked(id, after: delay)
+    }
+
+    private func hearAsked(_ id: UUID, after delay: TimeInterval = 0) {
+        atCall(of: id, after: delay) { [self] in
+            guard asks.contains(id), id != self.id || isNear, state == .on else { return }
+            asks.remove(id)
+            met.insert(id)
             delegate?.met(id, name: nil)
             let name = id == self.id ? saysItIs : neighbours.first { $0.id == id }?.name
             if let name { delegate?.met(id, name: name) }
         }
     }
 
-    func leave(_ id: UUID) { leftOnes.append(id) }
+    func leave(_ id: UUID) {
+        guard asks.remove(id) != nil || met.remove(id) != nil else { return }
+        met.remove(id)
+        leftOnes.append(id)
+    }
+
+    /// iOS learns the name of the one it is connected to only now.
+    func saysItsName(_ name: String, at id: UUID) { delegate?.met(id, name: name) }
 
     /// The Libre app on this iPhone holds the link: found within the call.
     var isHeld = false
@@ -139,40 +198,60 @@ final class FakeSensor: SensorRadio {
     func letGo() {
         isNear = true
         if isSearching { search(for: address) }
+        if asks.contains(id) { hearAsked(id) }
         near()
     }
 
     func search(for name: String) {
         isSearching = true
         searches += 1
-        if isHeld { return delegate!.found(id) }
-        if isDark {
-            for other in neighbours { work.append { [self] in if isSearching { delegate?.nameless(other.id) } } }
+        if isHeld { return delegate!.saw(id, name: address) }
+        let search = searches
+        for other in neighbours {
+            atCall(of: other.id) { [self] in
+                guard isSearching, searches == search else { return }
+                delegate?.saw(other.id, name: nil)
+                // its second packet
+                if !isDark, let name = other.name { delegate?.saw(other.id, name: name) }
+            }
         }
         guard isNear, name == address else { return }
-        work.append { [self] in
-            guard isSearching else { return }
-            if isDark { delegate?.nameless(id); return }
+        atCall(of: id) { [self] in
+            guard isSearching, searches == search, isNear else { return }
             isKnown = true
-            delegate?.found(id)
+            guard let secondPacket else {
+                delegate?.saw(id, name: isDark ? nil : address)
+                return
+            }
+            delegate?.saw(id, name: nil)
+            _ = clock.later(secondPacket) { [self] in delegate?.saw(id, name: address) }
         }
     }
 
-    func stopSearch(keeping id: UUID?) { isSearching = false }
+    func stopSearch() { isSearching = false }
 
     func drop() {
         isPending = false
         guard isConnected else { return }
         isConnected = false
         drops += 1
+        work.removeAll(where: \.isLink)
+    }
+
+    /// iOS ended the app: nothing that was asked of it is left.
+    func appEnded() {
+        drop()
+        stopSearch()
+        asks = []
+        met = []
         work.removeAll()
     }
 
     /// The link breaks from the sensor's side.
     func leave(itself: Bool = true) {
         isConnected = false
-        work.removeAll()
-        work.append { [self] in delegate?.lost(itself ? "CBErrorDomain 7" : "CBErrorDomain 6", bySensor: itself) }
+        work.removeAll(where: \.isLink)
+        link { [self] in delegate?.lost(itself ? "CBErrorDomain 7" : "CBErrorDomain 6", bySensor: itself) }
     }
 
     func bluetooth(_ state: RadioState) {
@@ -180,6 +259,8 @@ final class FakeSensor: SensorRadio {
         if state != .on {
             isConnected = false
             isPending = false
+            asks = []
+            met = []
             work.removeAll()
         }
         delegate?.radioChanged()
@@ -187,19 +268,22 @@ final class FakeSensor: SensorRadio {
 
     func listen(_ channel: SensorChannel) {
         listening.append(channel)
-        work.append { [self] in delegate?.done(channel, error: nil) }
+        link { [self] in delegate?.done(channel, error: nil) }
+        if channel == .status, let started = isAtNeighbour ? neighboursStarted : started {
+            link { [self] in status(Int((clock.now - started) / 60) - 1) }
+        }
     }
 
     func write(_ data: Data, _ channel: SensorChannel) {
         if channel == .control {
-            work.append { [self] in delegate?.done(channel, error: controlFails ? "CBATTErrorDomain 128" : nil) }
+            link { [self] in delegate?.done(channel, error: controlFails ? "CBATTErrorDomain 128" : nil) }
             if let cipher, let frame = try? DataFrame.parse(data), let plain = try? cipher.decrypt(frame, kind: .kind0)
             {
                 asked.append(plain)
             }
             return
         }
-        work.append { [self] in
+        link { [self] in
             delegate?.done(channel, error: nil)
             switch channel {
             case .certificate: certificateIn += data.dropFirst(2)
@@ -214,10 +298,10 @@ final class FakeSensor: SensorRadio {
 
     private func say(_ code: UInt8, _ message: Data = Data(), on channel: SensorChannel = .certificate) {
         let command = message.isEmpty ? Data([code]) : Data([code, UInt8(message.count)])
-        work.append { [self] in delegate?.received(command, .command) }
+        link { [self] in delegate?.received(command, .command) }
         for (index, at) in stride(from: 0, to: message.count, by: 19).enumerated() {
             let part = Data([UInt8(index)]) + message[at..<min(at + 19, message.count)]
-            work.append { [self] in delegate?.received(part, channel) }
+            link { [self] in delegate?.received(part, channel) }
         }
     }
 
@@ -253,8 +337,12 @@ final class FakeSensor: SensorRadio {
             challengeIn = Data()
             say(0x08, r1 + nonce, on: .challenge)
         case 0x08:
+            if refusesOnce {
+                refusesOnce = false
+                return leave()
+            }
             let aes = AESCCM.commonCryptoBlockEncrypt(key: trying)
-            guard !isTaken, !isAtNeighbour,
+            guard !isTaken, !isAtNeighbour || neighboursSayYes,
                 let plain = try? AESCCM.decrypt(
                     nonce: nonce, ciphertext: Data(challengeIn.prefix(36)),
                     tag: Data(challengeIn.dropFirst(36).prefix(4)),
