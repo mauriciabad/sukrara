@@ -251,15 +251,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/caches.py
 
-  # The iPhone app (apps/ios), on the Mac runner the `mac` job needs too (one at a time for the whole repository). So it runs
+  # The iPhone app (apps/ios), on the Mac runner the `mac` job needs too (one at a time for the whole repository). So it waits
+  # until `mac` has ended, whatever that found: GitHub cancels a job that has waited about 20 minutes for its machine. It runs
   # only when something changed that the app is built from, once the free machine's `rules` passed (the format of its Swift
   # files is among them), and the timelines with restarts only when they go through what changed (changes.py). Its tests need
   # no simulator: what the screens say, the sources, the sensor, the alerts up to the notification and every alert timeline
   # run as Mac programs, built once. The Release build shows that what a person gets compiles, and that no debug code is in
   # it; it isn't signed and nobody can install it. Its minutes: docs/DEVELOPMENT.md, iPhone.
   iphone:
-    needs: [changes, rules]
-    if: needs.changes.outputs.iphone == 'true'
+    needs: [changes, rules, mac]
+    if: ${{ !cancelled() && needs.changes.outputs.iphone == 'true' && needs.rules.result == 'success' }}
     runs-on: xcode-27
     timeout-minutes: 45
     env:
