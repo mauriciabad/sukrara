@@ -341,9 +341,9 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         }
     }
 
-    /// After a restore at `t`: drops mutes that ended or reach implausibly far (clock changes, a damaged file), like
-    /// `AlertEngine.restore` does for the engine's own. One on no data is the engine's alone: kept here too, by an older version,
-    /// it was said twice (#385).
+    /// After a restore at `t`: cuts mutes that reach implausibly far (clock changes, a damaged file), as `AlertEngine.restore` does
+    /// for the engine's own. One that ended quiets nothing here (`look` asks what is muted then). One on no data is the engine's
+    /// alone: kept here too, by an older version, it was said twice (#385).
     public mutating func sanitize(at t: Date) {
         snoozes.sanitize(at: t)
         snoozes.drop(.noData)

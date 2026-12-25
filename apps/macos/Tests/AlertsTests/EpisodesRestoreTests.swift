@@ -173,7 +173,8 @@ import Testing
         // a snapshot from a clock far ahead: the high Mute ends years from now
         snap.snoozes.mute(.high, until: minute(10_000_000))
         let (restored, _) = AlertEngine.restore(snap, context: AlertContext(), at: minute(40))
-        #expect(restored.snoozes[.low] == nil)  // over by then
+        // over by then: its end is kept, for what it held back, and quiets nothing
+        #expect(restored.snoozes[.low]?.until == minute(30) && restored.snoozes.muteEnd(.low, at: minute(40)) == nil)
         #expect(try #require(restored.snoozes[.high]?.until) <= minute(40 + 720))
         #expect(try #require(restored.muteAllUntil) <= minute(40 + 1440))
         let (forever, _) = AlertEngine.restore(

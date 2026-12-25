@@ -132,6 +132,33 @@ settings low.repeat=30
 35                                  => Low glucose
 36
 
+scenario A low's own Mute ends while the app is closed: a low that lasts rings as it starts again, once
+settings low.repeat=30
+ 0  glucose 65                      => Low glucose
+ 5  mute low 10                     => clear low
+12  closed
+18  restart                         => Low glucose
+19  restart                         => resume low
+48                                  => Low glucose
+49
+
+scenario Without repeats too: what a low's own Mute held back rings as the app starts again
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose
+ 5  mute low 10                     => clear low
+14  closed
+17  restart                         => Low glucose
+40
+
+scenario A low's own Mute ended while the app was closed, the glucose back in range: nothing rings
+settings low.repeat=30
+ 0  glucose 65                      => Low glucose
+ 5  mute low 10                     => clear low
+ 8  glucose 90
+12  closed
+20  restart
+21
+
 scenario The wearer's app starts again with a glucose over 15 minutes old: the follower's low goes as the wearer's own does
 mirror
 settings low.repeat=0

@@ -93,6 +93,18 @@ import Testing
                 "minute 15: expected [nothing], got [Low glucose]",
                 "minute 30: expected [nothing], got [resume low, clear low]",
             ],
+        "A low's own Mute ends while the app is closed: a low that lasts rings as it starts again, once":
+            [
+                "minute 15: expected [nothing], got [Low glucose]",
+                "minute 18: expected [Low glucose], got [resume low]",
+                "minute 45: expected [nothing], got [Low glucose]",
+                "minute 48: expected [Low glucose], got [nothing]",
+            ],
+        "Without repeats too: what a low's own Mute held back rings as the app starts again":
+            [
+                "minute 15: expected [nothing], got [Low glucose]",
+                "minute 17: expected [Low glucose], got [resume low]",
+            ],
         // iOS counts the ten minutes that passed, whatever the clock says; Sukrara, back, can't know them (SPEC §1 "The clock")
         "The clock is set back while the app is closed: Mute all ends as late as if no time had passed, and the low rings once":
             ["minute 20: expected [nothing], got [Low glucose]"],
