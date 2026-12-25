@@ -168,6 +168,9 @@ class TreeSet<T>(of: Collection<T> = emptyList()) : AbstractMutableSet<T>() {
     /** A copy, the greatest first. */
     fun descendingSet(): List<T> = map.keys.reversed()
 
+    /** A copy: the shared files only read it. */
+    fun tailSet(from: T): List<T> = generateSequence(map.ceilingKey(from)) { map.higherKey(it) }.toList()
+
     fun lower(e: T): T? = map.lowerKey(e)
 
     fun floor(e: T): T? = map.floorKey(e)

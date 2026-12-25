@@ -139,16 +139,6 @@ data class LluSourceView(
     val configured: Boolean get() = signedIn && patient.isNotEmpty()
 }
 
-/** What LibreLinkUp shows of the app that uploads the person's glucose ([LibreLinkUpSource.uploader]). */
-data class LluUploader(
-    /** Its device type (`dtid`, the graph's patient device); null = not said yet. */
-    val deviceType: Int?,
-    /** The newest reading LibreLinkUp had (null = none yet). */
-    val newest: Instant?,
-    /** The last time LibreLinkUp answered (null = not since the source started): whether [newest] is news. */
-    val answeredAt: Instant?,
-)
-
 /** The answer of the Connect step's *Connect* (or of picking a person). */
 sealed interface LluConnectResult {
     /** Signed in: [people] the account follows; [picked] the one read now (null = several: pick one). */

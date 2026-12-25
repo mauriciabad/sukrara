@@ -73,6 +73,11 @@
   ],
   "strings_warn_only": [],
   "cleartext_ok": [
+    {
+      "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/net/Http.kt",
+      "contains": "http://(127[.]0[.]0[.]1|localhost)",
+      "reason": "SafeAddress, THE check of an upload's address: https, or http only to 127.0.0.1 / localhost and only where the caller says loopback (tests, a debug build's made-up LibreView)"
+    },
     {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "\"--llu\", \"http\")", "reason": "debug builds only: a dev run's made-up servers, 127.0.0.1 or localhost; any other host is replaced (LogicWiringTests)"},
     {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "\"--dexcom\", \"http\")", "reason": "debug builds only: a dev run's made-up servers, 127.0.0.1 or localhost; any other host is replaced (LogicWiringTests)"},
     {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "let server = Here(", "reason": "debug builds only: a phone of a dev run's made-up home network, answered by this PC; without a server here it isn't there (LogicWiringTests)"},
@@ -246,8 +251,8 @@
       "reason": "Nightscout upload and the Nightscout source (entries, treatments, and for the pump, docs/54 I1: devicestatus since the last read, at most 600 then 60, and every 30 min the profile and a part's or long mode's newest treatments): the user-entered site, validated by NsSite.parse (https://, or http:// only to loopback); redirects are never followed and the token / secret never appears in a reason"
     },
     {
-      "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/libreview/LibreViewClient.kt",
-      "reason": "LibreView upload: Abbott's fixed https config URL, then the https API address it names (every URL checked https, no user info); redirects are never followed; http only to loopback in tests (internal constructor flag)"
+      "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/net/OkHttpCalls.kt",
+      "reason": "The uploads' HTTP (LibreView so far): it asks what LibreViewClient gives it, Abbott's fixed https config URL, then the https API address it names (every URL checked by SafeAddress: https, no user info); redirects are never followed; http only to loopback in tests and a debug build's made-up server (allowLoopbackHttp)"
     },
     {
       "path": "apps/android/integrations/src/main/kotlin/app/mauri/sukrara/integrations/localserver/LocalHttpServer.kt",

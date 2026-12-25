@@ -4,6 +4,7 @@
 package app.mauri.sukrara.integrations.libreview
 
 import kotlinx.serialization.Serializable
+import java.security.MessageDigest
 
 /**
  * An Abbott app identity LibreView's upload API knows (docs/45): each keeps its own active device and **one live
@@ -55,5 +56,24 @@ enum class LvIdentity(
             besideOfficialApp: Boolean,
             official: LvIdentity?,
         ): Boolean = !besideOfficialApp || (official != null && identity != official)
+    }
+}
+
+/** The LibreView device that Sukrara is for one account, the same on every phone that makes its id so (docs/04 "One LibreView device"). */
+object LvDevice {
+    /** A UUID made of the account's [email] alone. */
+    fun of(email: String): String {
+        val hash = MessageDigest.getInstance("SHA-256").digest("sukrara:libreview:${email.trim().lowercase()}".encodeToByteArray())
+        val hex =
+            hash.take(16).mapIndexed { i, b ->
+                val bits = b.toInt() and 0xFF
+                // a random UUID's version and variant
+                when (i) {
+                    6 -> bits and 0x0F or 0x40
+                    8 -> bits and 0x3F or 0x80
+                    else -> bits
+                }.toString(16).padStart(2, '0')
+            }.joinToString("")
+        return listOf(0..7, 8..11, 12..15, 16..19, 20..31).joinToString("-") { hex.substring(it) }
     }
 }

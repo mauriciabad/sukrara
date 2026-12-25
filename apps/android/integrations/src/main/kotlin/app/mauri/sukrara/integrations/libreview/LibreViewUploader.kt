@@ -47,6 +47,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.TreeMap
 import java.util.UUID
+import kotlin.concurrent.Volatile
 import kotlin.random.Random
 
 /** The page's switches (schema `apps.libreview`, JSON in store `integrations`); never the token. */
@@ -212,10 +213,15 @@ class LibreViewUploader(
     latest: Flow<Reading?> = flowOf(null),
     /** What LibreLinkUp shows of the official app (its device type, its newest reading), while it is the source. */
     private val officialApp: Flow<LluUploader?> = flowOf(null),
+    /**
+     * This install's LibreView device id, from the account's email; null = a random one, made once. LibreView keeps one row
+     * per device and record number, so an id that is the same on every phone of one account can't make two of one value.
+     */
+    private val deviceId: ((email: String) -> String)? = null,
 ) {
     /** *Upload every*, ms: the loop's wait, and how often new glucose wakes it. */
     @Volatile private var intervalMs = (INTERVAL.default * 60_000).toLong()
-    private val loop = UploadLoop({ intervalMs }, io, { e -> log("libreview cycle: ${e.javaClass.simpleName}") }) { cycle() }
+    private val loop = UploadLoop({ intervalMs }, io, { e -> log("libreview cycle: ${e::class.simpleName}") }) { cycle() }
     private val mutex = Mutex()
 
     /** Readings of the current sensor, kept in memory (its whole life: [LibreViewQueue.HISTORY_MIN]). */
@@ -365,27 +371,36 @@ class LibreViewUploader(
                 // the sensor link's first batch may already be here: it wins for its own life counts
                 if (bufferSerial == null || bufferSerial == kept.serial) {
                     bufferSerial = kept.serial
-                    kept.history.forEach { history.putIfAbsent(it.lifeCount, it) }
+                    kept.history.forEach { if (it.lifeCount !in history) history[it.lifeCount] = it }
                     noteHeld()
                 }
             }
         }
     }
 
+    /** A batch of the sensor's readings: held, and what LibreView lacks of it kept over a restart. True: an upload is due. */
+    suspend fun hear(r: LvReadings): Boolean {
+        if (buffer(r)) keepUnsent()
+        // a live Libre 3 reading: Sukrara holds the sensor, so a hand-over waiting for it goes now
+        if (r.current != null && !r.everyMinute) {
+            val st = store.data.first()
+            if (st.handOver || st.handedBack) handOver()
+        }
+        // new glucose goes up once an interval has passed since the last upload (entries go at once)
+        val since = clock.now().toEpochMilli() - store.data.first().lastOkMs
+        return settingsFlow.first().glucose && since >= (intervalFlow.first() * 60_000).toLong()
+    }
+
+    /**
+     * Uploads what waits, now, and ends once nothing does or it can't: for a phone that is awake only for a moment (the
+     * iPhone), instead of [start]. What isn't due yet after a failure waits for the next call.
+     */
+    suspend fun upload() = loop.run()
+
     fun start(scope: CoroutineScope) {
         if (!loop.start(scope)) return
         scope.keep("libreview") {
-            readings.collect { r ->
-                if (buffer(r)) keepUnsent()
-                // a live Libre 3 reading: Sukrara holds the sensor, so a hand-over waiting for it goes now
-                if (r.current != null && !r.everyMinute) {
-                    val st = store.data.first()
-                    if (st.handOver || st.handedBack) handOver()
-                }
-                // new glucose goes up once an interval has passed since the last upload (entries go at once)
-                val since = clock.now().toEpochMilli() - store.data.first().lastOkMs
-                if (settingsFlow.first().glucose && since >= intervalMs) loop.kick()
-            }
+            readings.collect { r -> if (hear(r)) loop.kick() }
         }
         scope.keep("libreview") {
             intervalFlow.distinctUntilChanged().collect { min ->
@@ -432,7 +447,7 @@ class LibreViewUploader(
      * The account changed on the account screen: signed out, the token goes (whatever LibreView got stays remembered,
      * so signing in again still corrects it); signed in, the upload goes on with it.
      */
-    internal suspend fun followLogin(account: LibreViewAccountState) {
+    suspend fun followLogin(account: LibreViewAccountState) {
         if (account == LibreViewAccountState.SignedOut) {
             mutex.withLock {
                 dropTokens()
@@ -501,10 +516,11 @@ class LibreViewUploader(
 
     /**
      * *Send earlier glucose*: the current sensor's glucose the phone holds from before the moment glucose was switched
-     * on goes up too (the person chose it: another app may have sent it already).
+     * on goes up too (the person chose it: another app may have sent it already). [from]: since when nobody else can have
+     * read this sensor (epoch s), where that is known; what isn't held yet comes from the sensor then.
      */
-    suspend fun sendEarlier() {
-        val oldest = heldFrom.first() ?: return
+    suspend fun sendEarlier(from: Long? = null) {
+        val oldest = from ?: heldFrom.first() ?: return
         mutex.withLock {
             store.update { if (it.glucoseFrom > oldest) it.copy(glucoseFrom = oldest) else it }
         }
@@ -516,8 +532,20 @@ class LibreViewUploader(
     /** Writes what of the history LibreView still lacks to [unsent] (only when that changed). */
     internal suspend fun keepUnsent() {
         val (serial, hist) = synchronized(history) { bufferSerial to history.values.toList() }
-        val keep = LibreViewQueue.unsent(serial, hist, store.data.first())
-        if (unsent.data.first() != keep) unsent.update { keep }
+        val state = store.data.first()
+        val kept = unsent.data.first()
+        val life = sensor.first()?.takeIf { it.serial == serial }
+        val now =
+            LibreViewQueue.unsent(serial, hist, state).let { u ->
+                when {
+                    u.history.isEmpty() -> u
+                    life != null -> u.copy(start = life.start.epochSecond, wearMin = life.wearMin)
+                    kept.serial == serial -> u.copy(start = kept.start, wearMin = kept.wearMin)
+                    else -> u
+                }
+            }
+        val keep = LibreViewQueue.keep(kept, serial, now, state)
+        if (kept != keep) unsent.update { keep }
     }
 
     /** An entry or a setting changed: a refused upload may go now. */
@@ -565,6 +593,26 @@ class LibreViewUploader(
                     LvTakeOver.Failed(answer.why)
                 }
             }
+        }
+
+    /**
+     * Signs in with the account a person typed on the upload's own page (the iPhone, whose sensor needs no password): once
+     * LibreView takes it, it is THE account. Never takes over: that another device uploads shows as such.
+     */
+    suspend fun signIn(
+        email: String,
+        password: String,
+    ): LvAuth =
+        mutex.withLock {
+            val id = LvIdentity.Libre3
+            val device = deviceId?.invoke(email.trim()) ?: ensureDevice(id).deviceOf(id)
+            val answer = signInOn(id, email, password, device, takeOver = false)
+            if (answer is LvAuth.SignedIn || answer == LvAuth.OtherDevice) {
+                login.save(email, password)
+                if (answer is LvAuth.SignedIn) keep(email, answer.session) else store.update { it.withOther(id, true) }
+                store.update { it.copy(deviceId = device) }
+            }
+            answer
         }
 
     /**
@@ -755,7 +803,7 @@ class LibreViewUploader(
             )
         }
         if (!same) secure.delete(nameOf(session.identity.other))
-        secure.write(nameOf(session.identity), json.encodeToString(LvSession.serializer(), session).toByteArray())
+        secure.write(nameOf(session.identity), json.encodeToString(LvSession.serializer(), session).encodeToByteArray())
     }
 
     private suspend fun dropToken(id: LvIdentity) = secure.delete(nameOf(id))
@@ -801,7 +849,7 @@ class LibreViewUploader(
                 throw e
             } catch (e: Exception) {
                 // an answer we can't read: retried later with backoff, never a tight loop
-                log("libreview cycle: ${e.javaClass.simpleName}")
+                log("libreview cycle: ${e::class.simpleName}")
                 save(failed(store.data.first(), clock.now().toEpochMilli(), UserErrors.of(e)))
             }
         }
@@ -1118,6 +1166,14 @@ class LibreViewUploader(
         val (serial, cur, hist) =
             synchronized(history) { Triple(bufferSerial, current, history.values.toList()) }
         if (serial == null) return null
+        // the rest of the sensor before this one goes first; one that LibreView doesn't register holds up nobody
+        val before = unsent.data.first().before
+        val known = state.sensors.firstOrNull { it.serial == before?.serial }
+        if (before != null && before.serial != serial && (known?.registerFailures ?: 0) == 0) {
+            LibreViewQueue
+                .sensor(before.serial, before.start, null, before.history, known, state.glucoseFrom, nowS, before.wearMin)
+                ?.let { return it }
+        }
         val current = sensor.first()?.takeIf { it.serial == serial }
         return LibreViewQueue.sensor(
             serial,
@@ -1132,14 +1188,15 @@ class LibreViewUploader(
         )
     }
 
-    /** The state with this install's device id under [id] (a random UUID, made once). */
+    /** The state with this install's device id under [id] (made once: [deviceId], or a random UUID). */
     private suspend fun ensureDevice(id: LvIdentity): LvState {
         val st = store.data.first()
         if (st.deviceOf(id).isNotEmpty()) return st
+        val own = deviceId?.invoke(login.current().email.orEmpty())
         store.update {
             when {
                 it.deviceOf(id).isNotEmpty() -> it
-                id == LvIdentity.Libre3 -> it.copy(deviceId = UUID.randomUUID().toString())
+                id == LvIdentity.Libre3 -> it.copy(deviceId = own ?: UUID.randomUUID().toString())
                 else -> it.copy(linkDeviceId = UUID.randomUUID().toString())
             }
         }

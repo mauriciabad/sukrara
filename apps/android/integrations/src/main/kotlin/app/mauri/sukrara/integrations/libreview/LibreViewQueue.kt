@@ -140,6 +140,11 @@ data class LvState(
 data class LvUnsent(
     val serial: String = "",
     val history: List<LvGlucose> = emptyList(),
+    /** The sensor's start (epoch s; 0 = not known) and the wear length it reports: its last values may go up after it is gone. */
+    val start: Long = 0,
+    val wearMin: Int = 0,
+    /** What was still to go of the sensor before this one: a change of sensors far from the internet leaves no hole. */
+    val before: LvUnsent? = null,
 )
 
 /** Where an entry stands with LibreView ([LibreViewQueue.mark]). */
@@ -323,6 +328,46 @@ object LibreViewQueue {
             )
         val keep = history.filter { it.epochSec >= state.glucoseFrom && it.lifeCount.toLong() !in sent }.sortedBy { it.lifeCount }
         return if (keep.isEmpty()) LvUnsent() else LvUnsent(serial, keep.takeLast(HISTORY_MIN))
+    }
+
+    /**
+     * The first 5-minute value of a sensor, measured at [from] or later and up to its minute [newest], that LibreView hasn't
+     * got and [held] (what waits to go up) hasn't either: only the sensor still has it. [none]: those it was asked for and
+     * hadn't. Null = nothing is missing.
+     */
+    fun lacking(
+        state: LvSensorState?,
+        held: Collection<LvGlucose>,
+        start: Long,
+        from: Long,
+        newest: Int,
+        none: Set<Int>,
+    ): Int? {
+        val here = SentRanges.expand(state?.sent.orEmpty())
+        held.forEach { here += it.lifeCount.toLong() }
+        val first = maxOf(1, (from - start - 1) / 60 / SLOT_MIN)
+        return (first * SLOT_MIN..newest step SLOT_MIN.toLong())
+            .firstOrNull { it !in here && it.toInt() !in none && start + 60 * (it + 1) >= from }
+            ?.toInt()
+    }
+
+    /**
+     * What to keep now that [now] is what the sensor in use has unsent and [kept] what was kept so far: of the sensor
+     * before it, what LibreView still lacks stays too, once its start is known.
+     */
+    fun keep(
+        kept: LvUnsent,
+        serial: String?,
+        now: LvUnsent,
+        state: LvState,
+    ): LvUnsent {
+        val last = if (kept.serial.isNotEmpty() && kept.serial != serial) kept else kept.before
+        return now.copy(
+            before =
+                last
+                    ?.let { unsent(it.serial, it.history, state).copy(start = it.start, wearMin = it.wearMin) }
+                    ?.takeIf { it.history.isNotEmpty() && it.start > 0 },
+        )
     }
 
     /** The sensors' state after LibreView accepted [s]: the last two sensors, 3 days of life counts each. */
