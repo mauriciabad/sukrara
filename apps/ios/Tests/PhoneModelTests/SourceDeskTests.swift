@@ -599,8 +599,12 @@ import Testing
         #expect(told.history == nil && told.readings.isEmpty)
 
         try await servers.set(.wearer, "answer=allow")
-        #expect(await told.until { $0.link.state == .following && $0.readings.count > 300 })
-        #expect(told.link.canWrite && told.name == "Ana" && told.link.me == "Mum")
+        // the readings, their name and what they allow come one after another
+        #expect(
+            await told.until {
+                $0.link.state == .following && $0.readings.count > 300 && $0.link.canWrite && $0.name == "Ana"
+            })
+        #expect(told.link.me == "Mum")
         #expect(await told.until { $0.log.entries.count == 1 })
         // theirs can't be changed here, one's own can
         #expect(told.log.locks.values.map(\.self) == [.others])
