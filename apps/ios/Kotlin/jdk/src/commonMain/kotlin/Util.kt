@@ -119,6 +119,8 @@ class TreeMap<K, V> : AbstractMutableMap<K, V>() {
     fun subMap(from: K, fromInclusive: Boolean, to: K, toInclusive: Boolean): Map<K, V> =
         LinkedHashMap<K, V>().also { m -> for (i in from(from, fromInclusive) until from(to, !toInclusive)) m[list[i].key] = list[i].value }
 
+    fun lastEntry(): Map.Entry<K, V>? = list.lastOrNull()
+
     fun lowerKey(key: K): K? = list.getOrNull(from(key, true) - 1)?.key
 
     fun floorKey(key: K): K? = list.getOrNull(from(key, false) - 1)?.key
@@ -161,6 +163,7 @@ class TreeSet<T>(of: Collection<T> = emptyList()) : AbstractMutableSet<T>() {
     fun higher(e: T): T? = map.higherKey(e)
 }
 
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
 private class Same(val of: Any) {
     override fun equals(other: Any?): Boolean = other is Same && other.of === of
 
