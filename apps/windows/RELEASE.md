@@ -73,12 +73,12 @@ every source the Mac reads, and be woken by it.
       2026-12-25: `-Prelease` has no made-up server or world in it, `windows-release.py logic` reads the kind from its code, and GitHub starts it
       once: green in runs 51752218307 (4839060c4) and 51752523070 (0a4a25c8a: clean, Java 21.0.13.1, installers of 152 and 148 MB with it). The release
       commit's own run does all of it again, and refuses anything else.
-- [ ] **What is stored, and who can read it**: passwords and keys only encrypted for this Windows account (DPAPI); nothing of them in the log, a crash
+- [x] **What is stored, and who can read it**: passwords and keys only encrypted for this Windows account (DPAPI); nothing of them in the log, a crash
       file or exported settings; uninstalling leaves the history only if the person wants it kept. *W, L for the logic's half.*
       2026-12-25: in the files of twelve walks (LibreLinkUp, following by invite, made up) no password, token or `nsec` stands anywhere, in any
       encoding; the keys are DPAPI's, and the log has only lines such as `alerts low: rang`. The uninstaller asks *Delete your data too?*: yes and
       no tried on this PC, no answer in 45 s keeps them. The same look is part of every walk since (`NothingInTheClear`), of all six sources and both ways
-      of following. Left: its first green run.
+      of following: green for all of them (run 51764329316).
 - [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
       Walked on 2026-12-25, without the logic: installed for one person, no administrator; the first start crashed twice on Windows' own lock of a
       file, cured, then one start that stayed; a `sukrara:` link opens the page in the one that runs; uninstalled, only the person's own data stays
