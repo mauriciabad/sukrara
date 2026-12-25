@@ -9,6 +9,8 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 
 /** Whom source [kind] reads, by its own [id] of them (a patient, an account, a site, the followed phone's key). */
@@ -87,6 +89,9 @@ class Histories(
 
     suspend fun now() = data.first()
 
+    /** Whoever changes the index reads it first: one at a time, or it could go back to the history before. */
+    private val turn = Mutex()
+
     /** Before the databases open. */
     suspend fun open() {
         var i = now()
@@ -103,7 +108,7 @@ class Histories(
         backup.update { i }
     }
 
-    suspend fun update(change: (HistoryIndex) -> HistoryIndex) = save(change(now()))
+    suspend fun update(change: (HistoryIndex) -> HistoryIndex) = turn.withLock { save(change(now())) }
 
     /**
      * What is to be done before source [kind] is read: [whom] it reads, null = nobody yet. The answer that waits ([HistoryIndex.said])
@@ -113,8 +118,13 @@ class Histories(
     suspend fun next(
         kind: SourceKind,
         whom: Whom?,
+    ): Settle = turn.withLock { settle(now(), kind, whom) }
+
+    private suspend fun settle(
+        i: HistoryIndex,
+        kind: SourceKind,
+        whom: Whom?,
     ): Settle {
-        val i = now()
         val here = i.current
         val said = i.said?.takeIf { it.kind == null || it.kind == kind.id }
         said?.back?.let { id ->
@@ -157,18 +167,20 @@ class Histories(
     private fun History.readBy(w: Whom) = copy(people = people + w.key, kind = w.kind.id, name = w.name ?: name.takeIf { kind == w.kind.id }, at = clock.now().epochSecond)
 
     /** The history of [to] is the one here from now on: said on the disk first, then its files are the ones that open. */
-    suspend fun open(to: HistoryIndex) {
-        save(to)
-        storage.history = to.now
-    }
+    suspend fun open(to: HistoryIndex) =
+        turn.withLock {
+            save(to)
+            storage.history = to.now
+        }
 
     /** Takes [id], which isn't the one here, away for good; its databases are closed. */
-    suspend fun delete(id: String): Boolean {
-        val i = now()
-        if (id == i.now || i.all.none { it.id == id }) return false
-        // first its files: one that can't go stays in the list
-        if (!storage.delete(id)) return false
-        save(i.copy(all = i.others.filter { it.id != id } + i.current))
-        return true
-    }
+    suspend fun delete(id: String): Boolean =
+        turn.withLock {
+            val i = now()
+            if (id == i.now || i.all.none { it.id == id }) return@withLock false
+            // first its files: one that can't go stays in the list
+            if (!storage.delete(id)) return@withLock false
+            save(i.copy(all = i.others.filter { it.id != id } + i.current))
+            true
+        }
 }

@@ -85,12 +85,14 @@ import SukraraCore
     /// Notes what a device's person noticed, in the timelines' words.
     func note(_ saw: [ScenarioSaw], _ prefix: String) {
         for e in saw {
-            // SPEC §7: a mirroring follower's own no data isn't run, and no timeline restarts a follower's glucose alerts
+            // SPEC §7: a mirroring follower's own no data isn't run
             if !prefix.isEmpty {
                 switch e {
-                case .rang(.noData, _, _, _, _), .shown(.noData, _, _), .gone(.noData, _), .back(.noData):
+                case .rang(.noData, _, _, _, _), .shown(.noData, _, _), .resumed(.noData, _), .gone(.noData, _),
+                    .back(.noData):
                     if !sc.own { continue }
-                case .resumed: continue
+                // `mirror own`: a `follower restart` leaves its own rules as they are
+                case .resumed: if sc.own { continue }
                 default: break
                 }
             }
@@ -124,7 +126,13 @@ import SukraraCore
     func wearerHears(_ input: ScenarioInput) throws {
         note(try wearer.hear(input, now: clock, monotonic: mono), "")
     }
+    // `follower offline|online`: nothing of the wearer's comes; `follower asleep|awake`: nor does it wake for anything
+    var offline = false
+    var asleep = false
+    // `follower alerts off|on`: its own switch, beside the wearer's
+    var followerOn = true
     func followerHears(_ input: ScenarioInput) throws {
+        if asleep || (offline && input.isHers) { return }
         note(try follower.hear(input, now: followerClock, monotonic: mono), "follower ")
     }
 
@@ -186,6 +194,13 @@ import SukraraCore
             throw ScenarioError.bad("unknown event: \(ev)")
         }
         return TimeInterval(w[from] == "back" ? -m * 60 : m * 60)
+    }
+
+    /// `s` on the follower's device.
+    func mine(_ s: AlertSettings) -> AlertSettings {
+        var mine = s
+        mine.on = s.on && followerOn
+        return mine
     }
 
     /// "+02:00", "-01:30"
@@ -392,6 +407,16 @@ import SukraraCore
                 case ("restart", _):
                     sensorNow?.sourceStart = Int64(t)
                     try followerHears(.restart)
+                case ("offline", _), ("online", _):
+                    offline = w[1] == "offline"
+                    if sc.mirror { try followerHears(.treatments(live())) }  // the log comes whole
+                case ("asleep", _), ("awake", _):
+                    asleep = w[1] == "asleep"
+                    try followerHears(.tick)
+                    if sc.mirror { try followerHears(.treatments(live())) }
+                case ("alerts", let on) where ["on", "off"].contains(on):
+                    followerOn = on == "on"
+                    try followerHears(.settings(mine(s)))
                 case ("clock", _):
                     followerOffset += try clockChange(w, 2, ev)
                     try followerHears(.clockChanged)
@@ -419,7 +444,7 @@ import SukraraCore
             case "set" where w.count > 1 && w[1] == "unknown": try wearerHears(.pumpSet(PumpSetNow(start: nil)))
             case "set":
                 for kv in w.dropFirst() where try !setTrend(kv) { try applySetting(&s, kv) }
-                try followerHears(.settings(s))
+                try followerHears(.settings(mine(s)))
                 try both(.settings(s), .settings(s))
             case "restart":
                 try wearerHears(.restart)
@@ -471,7 +496,7 @@ import SukraraCore
             sensorSaid = sensorNow
         }
         note(try wearer.settle(now: clock, monotonic: mono), "")
-        note(try follower.settle(now: followerClock, monotonic: mono), "follower ")
+        if !asleep { note(try follower.settle(now: followerClock, monotonic: mono), "follower ") }
         tellWrist()
         func onScenarioTime(_ d: Date?, _ offset: TimeInterval) -> Int? {
             d.map { Int(($0.timeIntervalSince1970 - offset).rounded(.up)) }

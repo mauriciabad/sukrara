@@ -325,6 +325,31 @@ class NearbyTest {
         }
     }
 
+    /** She stopped sharing, and this PC asks again beside her phone: the new code comes and her yes is heard, without a restart. */
+    @Test fun stoppedAndPairedAgain() {
+        val phone = PhoneNearby("A1")
+        LocalRelay().use { relay ->
+            Wearer("Ana", relay, phone).use { ana ->
+                ana.reads(HERS)
+                LogicProcess(dir, "--relay", relay.url, radio = MadeUpRadio(phone)).use { p ->
+                    p.ready()
+                    val first = p.asks(ana)
+                    assertNull(p.ask { SameCode(it, first, same = true) })
+                    ana.allow()
+                    p.link("following")
+                    p.shows(HERS)
+                    ana.remove()
+                    p.link("revoked")
+                    val second = p.asks(ana)
+                    assertNull(p.ask { SameCode(it, second, same = true) })
+                    ana.allow()
+                    p.link("following")
+                    p.shows(ana, HERS + 1)
+                }
+            }
+        }
+    }
+
     private companion object {
         const val OWN = 120
         const val HERS = 143

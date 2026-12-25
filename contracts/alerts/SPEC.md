@@ -604,7 +604,7 @@ on that device only:
 - **Unmute** (`unmute all`): Mute all ends; whatever matches and isn't muted otherwise alerts at once, however recent
   its last alert (as when Mute all ends at its time).
 - On a **follower that mirrors the wearer** Unmute / Remind as usual / Unmute (Mute all) show the wearer's newest
-  alert at once if the wearer still has it up (it was dropped or skipped here). A treatment mute can't be lifted there:
+  alert at once if it lasts (it was dropped or skipped here; §4 "How long theirs lasts here"). A treatment mute can't be lifted there:
   the wearer's phone decides (the sheet says so and links to the alert settings, where *Settings from* Default /
   Custom runs the rules on this device).
 - **Accessibility**: every way out is reachable without the notification: Android as buttons on the home control,
@@ -763,6 +763,32 @@ expiration now + 1 h, content NIP-44 `D → G_n`:
   doesn't space it: it isn't a ring); `clear` removes it. The value shown follows the follower's own readings (§1
   "Showing an alert").
   In `"own"` mode `alert` events are ignored.
+- **How long theirs lasts here** (#395; scenarios `missed.txt`). The word that an alert is over can be missed: the follower had no
+  connection, slept, or wasn't running. So on a follower an alert of the wearer's lasts until the wearer's phone says that it is over, or
+  until a glucose here says so. **An alert that is over never rings and doesn't stay, and one that lasts is never lost.** After
+  everything that the device hears or does, for the wearer's newest alert of each group:
+  - **It is over** once a reading that came after the alert, newer than its glucose and at most 15 min old, no longer has its side out
+    of range, by the rules in force here and by the alert's own `th` (settings may still be on their way); a fast change once such
+    a reading's held rate no longer matches. It goes, and counts as cleared. *In range* is the threshold, as for the wearer's
+    own `clear`, not the margin that ends a Mute. A low that is up also goes once the wearer's phone says high, and the other way
+    round, also when that side is muted here.
+  - **It lasts** while such a reading has it out of range, or while its own glucose is at most 15 min old and none came after it.
+  - **Else nobody knows here** (the glucose is too old, or that reading has no held rate for a fast change). It rings nothing. What is
+    up stays, looking old.
+  - **What this device held back** (*Mute all*, alerts turned off here, a side's Mute that *Unmute* ended, a repeat that *Remind as usual*
+    lets through) rings once nothing holds it, if it lasts: with the glucose of now and as the level that is now, because the word that it got
+    worse may have been missed too. While nobody knows, it waits, over a restart as well, for the first glucose that says so.
+    While a treatment logged after the alert quiets it (§2) it waits too, and a minute longer, as the wearer's phone rings when that is
+    over and its ring would come second. What a side's own Mute still holds then is left to the wearer's next ring, as at the end of that Mute.
+  - **With alerts turned off here nothing of the wearer's shows or rings**, not at the end of a *Mute all* nor escalated. It is still
+    heard, so that an alert that lasts rings when they are turned on again, as this device's own do.
+
+  So with *Mute all* until 7:30 and her low over at 23:20, unheard: at 7:30 nothing rings with a glucose in range, *Low* (or *Very low*) rings
+  if she is still low, and without a glucose the low waits for the first one that has it: up to the wearer's sending interval, when it is
+  only sent every so often. Meanwhile the follower's own *No data* rings if it is on here and due.
+- **After a start of the app** (#385, #399) the wearer's alerts that were up on the follower and aren't over are shown again without sound, as
+  its own are, with its newest glucose. One whose newest glucose is over 15 min old (no reading alerts then, §1) goes instead, as nobody
+  knows whether it lasts. It is there again, still without sound, with the first glucose that says so.
 - Followers subscribe with `{"kinds":[21078,21079], "authors": roster.devices, "since": now − 120}`.
 
 **No answer to a very low** (#39, `escalation`; scenarios `escalation.txt`). The followers already get every very low at
@@ -865,7 +891,9 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   duration parser: `10`, `2h`, `1 h 30`; on a muted side: Change), `relax <kind>` (Remind less), `unmute <kind>` (Unmute /
   Alert me anyway), `unrelax <kind>` (Remind as usual), `mute all <length>|never` (Mute all), `unmute all` (Turn alerts
   back on), `follower clock back|forward <length>` (`mirror`: the follower's own clock is changed; what comes from the wearer keeps
-  the times her phone gave it), `follower mute|relax|unmute|unrelax <kind> [<length>]` and `follower mute all …` / `follower unmute all`
+  the times her phone gave it), `follower offline` / `follower online` (`mirror`: nothing of the wearer's comes between the two: no alert, no
+  reading, no treatment), `follower asleep` / `follower awake` (the same, and the device wakes for nothing; ticked once awake),
+  `follower alerts off|on` (alerts turned off on that device only), `follower mute|relax|unmute|unrelax <kind> [<length>]` and `follower mute all …` / `follower unmute all`
   (the same on the mirroring follower, `mirror` only),
   `ack <kind>` (#39: the wearer taps, swipes or opens the alert of that kind: an answer on the wearer's phone),
   `restart` (the app process restarts: a new engine, seeded with the last reading, restores the old one's snapshot).
@@ -921,8 +949,10 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   is on), otherwise the engine's timer if it is due, otherwise (`mirror`) the follower's own timer (its Mute or Mute
   all ending). The next instant is the earliest of the next line, the next reading and both devices' `nextCheckAt`.
   Actions are compared per minute.
-- A follower's Mute all that ends at its time shows the wearer's newest alert still up at once, on its timer or on the
-  first input at or after its end, whichever comes first (scenarios `devices.txt`).
+- A follower's Mute all that ends at its time shows the wearer's newest alert at once if it lasts (§4), on its timer or on the
+  first input at or after its end, whichever comes first (scenarios `devices.txt`, `missed.txt`).
+- `follower restart` with `mirror` starts the follower again over what it saved, the wearer's alerts too: `follower resume <kind>` is
+  one that is up again without sound (§4 "After a start of the app").
 - **The unexplained-high checklist** (§9; scenarios `prompts.txt`): events `set day <n>` (she uses a pump whose set went
   in `n` days ago at this time; day 0 = the day it went in), `set changed` (a new set now), `set unknown` (a pump user
   whose set Sukrara doesn't know; without any `set day|changed|unknown` line she uses no pump), `swipe check` (she
