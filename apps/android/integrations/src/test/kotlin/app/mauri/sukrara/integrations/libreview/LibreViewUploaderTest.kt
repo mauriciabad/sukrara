@@ -814,6 +814,53 @@ class LibreViewUploaderTest {
             assertTrue(uploader.page.first().status is UploadStatus.Ok)
         }
 
+    /** #402: someone else's Libre 2, read through Juggluco, was held here when the phone went back to its own person. */
+    @Test
+    fun `the glucose held of the person before never goes up, not after a restart either`() =
+        runBlocking {
+            signedInAndOn()
+            role.value = SourceSpec(Person.Theirs, SourceKind.PhoneApp)
+            clock.advance(Duration.ofMinutes(30))
+            uploader.buffer(minutes("3MH01GFXNU8", 2879, 2899, clock.now().epochSecond - 20 * 60))
+            uploader.keepUnsent()
+            assertTrue(
+                unsent.data
+                    .first()
+                    .history
+                    .isNotEmpty(),
+            )
+
+            uploader.leavePerson()
+            role.value = SourceSpec.YourSensor
+            repeat(2) { uploader.cycle() }
+            val again = newUploader()
+            again.load()
+            repeat(2) { again.cycle() }
+            assertEquals(0, uploads().size)
+            assertEquals(0, registrations())
+        }
+
+    /** #402: signing in takes its time, and the source is another person's by the end of it. */
+    @Test
+    fun `an upload under way sends nothing once another person's glucose shows`() =
+        runBlocking {
+            login.save("me@example.com", "secret-pw")
+            uploader.change { it.copy(on = true) }
+            clock.advance(Duration.ofMinutes(1))
+            treatments.upsertIfNewer(treatment("a", 0))
+            val answers = server.dispatcher
+            server.dispatcher =
+                object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest): MockResponse {
+                        if (request.path == "/api/nisperson/getauthentication") role.value = SourceSpec.TheirSukrara
+                        return answers.dispatch(request)
+                    }
+                }
+            uploader.cycle()
+            assertEquals(1, logins().size)
+            assertEquals(0, uploads().size)
+        }
+
     /**
      * The owner's case after the spike took the account: the saved token stops working at the first glucose upload, the
      * next sign-in learns another device uploads, and the status asks to take over, whatever has stalled meanwhile.

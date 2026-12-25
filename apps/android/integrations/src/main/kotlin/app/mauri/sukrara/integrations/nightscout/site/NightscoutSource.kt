@@ -176,6 +176,8 @@ class NightscoutSource(
     private val lowLimit: () -> Int? = { null },
     /** What is stored of a pump source id goes on under another; false = not now (a full phone), asked again. */
     private val movePump: suspend (from: String, to: String) -> Boolean = { _, _ -> true },
+    /** false = a change of whose glucose isn't finished: the log is another person's still, so treatments wait both ways (#402). */
+    private val settled: suspend () -> Boolean = { true },
 ) : ReadingSource,
     PumpSourcing {
     private val statusFlow = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
@@ -960,6 +962,8 @@ class NightscoutSource(
         val before = store.data.first()
         if (!reads(root) || before.site != root) return null
         val records = entries(now)
+        // the entries may be another person's still: none goes to this site, and none of the site's is stored to go with them
+        if (!settled()) return null
         val log = records.mapValuesTo(LinkedHashMap()) { it.value.treatment }
         val at = clock.now()
         val sites = records.values.filter { it.fromSite }.mapTo(HashSet()) { it.treatment.id }

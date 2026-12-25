@@ -320,6 +320,8 @@ class NightscoutUploader(
             if (full) fullScanMs = nowMs
             state = state.copy(minutes = SentRanges.without(state.minutes, corrected.of(rs).map { it.t.epochSecond / 60 }))
             val ts = treatments.changedSince(since - Duration.ofDays(1)).filterNot { it.imported || it.fromLink }
+            // asked again after the read: the site was asked in between, and what is stored may be another person's by now (#402)
+            if (role.first()?.owner != true) return
             state = NightscoutQueue.prune(state, ts.map { it.treatment.id }.toSet())
             val plan = NightscoutQueue.plan(rs, ts, sensor.first(), state, s.options, nowS, hold)
             var sent = 0

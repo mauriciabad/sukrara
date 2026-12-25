@@ -1572,6 +1572,19 @@ private fun banner(
             )
         }
 
+        BannerKind.EarlierHistory -> {
+            Banner(
+                kind.name,
+                DsR.drawable.ds_ic_warning,
+                stringResource(R.string.banner_earlier_title),
+                stringResource(R.string.banner_earlier_text),
+                stringResource(R.string.banner_full_action),
+                open(HomeAction.FreeUpSpace),
+                null,
+                severity,
+            )
+        }
+
         BannerKind.NotSaving -> {
             val full = state.unsaved != StorageTrouble.Failing
             Banner(

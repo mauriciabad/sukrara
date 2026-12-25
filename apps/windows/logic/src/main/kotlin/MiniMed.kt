@@ -73,7 +73,6 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
-import java.time.Instant
 import kotlin.math.abs
 
 /**
@@ -208,7 +207,6 @@ class MiniMed(
         val health: Flow<OnlineHealth?> =
             combine(channel.health, until) { h, _ -> if (h == OnlineHealth.Connecting && held) OnlineHealth.RateLimited else h }.distinctUntilChanged()
 
-        private val newest = InMemory(CareLinkSourceState(last))
         val glucose =
             CareLinkSource(
                 CareLinkFeed(
@@ -220,7 +218,7 @@ class MiniMed(
                     channel.ahead,
                     channel.old,
                 ),
-                newest,
+                InMemory(CareLinkSourceState(last)),
                 clock,
                 combine(logic.spec, logic.source.data, wear) { s, r, w -> r.lifeOf(SourceKind.MiniMed, s).copy(wearMin = w) },
                 { log(it) },
@@ -233,16 +231,9 @@ class MiniMed(
             }.stateIn(own, SharingStarted.Eagerly, null)
 
         private val status: StateFlow<SourceStatus> =
-            combine(glucose.status, account.saved, newest.data, trouble) { s, saved, n, wrong ->
-                when {
-                    // nobody is signed in: no reading is missed
-                    saved == CareLinkAccount.Saved.None && wrong == null -> SourceStatus.NotStarted
-
-                    // the beginning of time: it has no reading at all
-                    s is SourceStatus.Interrupted && n.lastReadingS == 0L -> s.copy(since = Instant.EPOCH)
-
-                    else -> s
-                }
+            combine(glucose.status, account.saved, trouble) { s, saved, wrong ->
+                // nobody is signed in: no reading is missed
+                if (saved == CareLinkAccount.Saved.None && wrong == null) SourceStatus.NotStarted else s
             }.stateIn(own, SharingStarted.Eagerly, if (signedIn()) SourceStatus.Connecting else SourceStatus.NotStarted)
 
         val source: ReadingSource =
