@@ -25,6 +25,7 @@
     {"name": "a rate under 1", "k": "rate", "a": 0.57, "n": "0.57", "en": "0.57u/h", "es": "0,57u/h", "short": "0.57/h"},
     {"name": "a rate of 0", "k": "rate", "a": 0, "n": "0", "en": "0u/h", "es": "0u/h", "short": "0/h"},
     {"name": "a rate from 1", "k": "rate", "a": 1.2, "n": "1.2", "en": "1.2u/h", "es": "1,2u/h", "short": "1.2/h"},
+    {"name": "one no pump has: the largest that fits", "k": "iob", "a": 1e300, "n": "9223372036854775.8", "en": "9223372036854775.8u", "es": "9223372036854775,8u"},
     {"name": "a rate from the pump's smallest step", "k": "rate", "a": 0.025, "n": "0.03", "en": "0.03u/h", "es": "0,03u/h", "short": "0.03/h"},
     {"name": "a dose stays exact", "k": "dose", "a": 1.725, "n": "1.725", "en": "1.725u", "es": "1,725u"},
     {"name": "a dose in the pump's smallest step", "k": "dose", "a": 0.025, "n": "0.025", "en": "0.025u", "es": "0,025u"},

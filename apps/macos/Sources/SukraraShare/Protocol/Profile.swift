@@ -17,9 +17,7 @@ public struct Avatar: Hashable, Sendable, Codable {
     /// From the wire: any object with a positive integer `v` whose JSON is at most 512 bytes; nil otherwise.
     public init?(wire: Any?) {
         guard let object = wire as? [String: Any], let v = object["v"] as? Int, v > 0,
-            let data = try? JSONSerialization.data(
-                withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]),
-            data.count <= Self.maxWireBytes
+            let data = JSONText.data(object), data.count <= Self.maxWireBytes
         else { return nil }
         json = String(decoding: data, as: UTF8.self)
     }

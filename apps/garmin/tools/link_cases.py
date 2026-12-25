@@ -101,8 +101,9 @@ def render():
               for x in json.loads(AMOUNTS.read_text())["cases"]]
     # SukraraFace.units: active insulin without its unit ({a, n}; the watch's minus is "-": its fonts have no "−")
     lines += ["        ];", "    }", "", "    function units() as Array {", "        return ["]
+    # a watch counts in Floats of 32 bits: an amount beyond them (1e300, which no pump has) can't be written there
     lines += ["            %s," % mc({"a": float(x["a"]), "n": x["n"].replace("\u2212", "-")})
-              for x in json.loads(PUMP_AMOUNTS.read_text())["cases"] if x["k"] == "iob"]
+              for x in json.loads(PUMP_AMOUNTS.read_text())["cases"] if x["k"] == "iob" and abs(x["a"]) < 3.4e38]
     lines += ["        ];", "    }", "}", ""]
     return "\n".join(lines)
 

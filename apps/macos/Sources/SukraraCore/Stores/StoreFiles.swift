@@ -18,6 +18,20 @@ public enum StoreFiles {
         let copied = (try? FileManager.default.copyItem(at: url, to: target)) != nil
         return StoreIssue(file: url.lastPathComponent, quarantined: copied ? target : nil)
     }
+
+    /// Whether the JSON `data` holds only numbers that can be true (`AnswerNumber`): in a damaged file one can be so far off
+    /// that a sum with it ends the app, and it would again at every start.
+    public static func makesSense(_ data: Data) -> Bool {
+        func check(_ v: Any) -> Bool {
+            switch v {
+            case let o as [String: Any]: o.values.allSatisfy(check)
+            case let a as [Any]: a.allSatisfy(check)
+            case let n as NSNumber: AnswerNumber.sane(n.doubleValue) != nil
+            default: true
+            }
+        }
+        return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)).map(check) ?? false
+    }
 }
 
 /// A small Codable value in one JSON file (`sensor.json`, `wearer-settings.json`): nil when absent. An unreadable

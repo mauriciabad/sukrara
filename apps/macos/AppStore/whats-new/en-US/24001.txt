@@ -1,0 +1,7 @@
+• Sukrara no longer closes when a source, or another Sukrara, sends a number that can't be true. While it's closed, no alert rings, so please update.
+• Alerts are right when Sukrara starts again after a while. If Mute All Alerts ended meanwhile and you're still low, the low rings. A low whose glucose is too old goes from the screen.
+• Following: no more wrong notice that the person you follow needs to update Sukrara.
+• Nightscout: readings and alerts go on while your old history comes back, and it comes back whole.
+• The time since a dose goes on in the widget while Sukrara isn't running.
+• An invite that is too old, or from another version, is told in two seconds.
+• VoiceOver says how a sensor's glucose reaches Sukrara in Choose Source.
