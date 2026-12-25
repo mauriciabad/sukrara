@@ -442,16 +442,19 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   (Android + Mac: Mac UserDefaults `alertEpisodes`, restored at launch with the last stored reading; history/log line
   "resumed High (no sound)"; scenario event `restart`, SPEC §7). Mac: the engine snapshot (open episodes, the sides'
   Mute / Remind less, Mute all; format `v` 1) is stored apart from the settings (SPEC §3 JSON under the schema key
-  `alerts`); an unreadable or other-version snapshot starts fresh (alerts on, nothing muted), a side's Mute already over is
-  dropped and Mutes longer than the longest choice are cut to it; a clock set back never stalls the repeats.
+  `alerts`); an unreadable or other-version snapshot starts fresh (alerts on, nothing muted), Mutes longer than the
+  longest choice are cut to it; a clock set back never stalls the repeats.
 - **Sukrara back after a while** (#406, Android + Mac + iPhone; a crash, an update, a phone restarted; SPEC §1 "After a start of the app",
-  scenarios `absence.txt`). An alert that was up is up again without sound as long as it would have stayed with Sukrara running, also
-  with repeats off: a level or fast change while the last glucose is at most 15 min old, *No data* until something comes. One that is
-  over by then goes, here and at the followers with *Their settings*; before, it stayed on screen with its old number, also with the glucose
-  back in range. A *Mute all* that ended meanwhile has ended: what it held back rings once, with the first glucose of at most 15 min that says
-  it lasts (Android goes by the last one from before if it is that young; a Mac and an iPhone wait for the first that comes); before, it was
-  shown without sound until its repeat, with repeats off for good. Glucose back in range: nothing rings. An app that ends and starts every few
-  seconds rings once. What iOS rang for the iPhone meanwhile has rung. *States and exits*: *up again* → as any alert (swipe, *Treatment*, *Mute*,
+  scenarios `absence.txt`). A level or fast change that was up is up again without sound as long as it would have stayed with Sukrara
+  running, also with repeats off: while the last glucose is at most 15 min old. *No data* is, when Sukrara was gone for less than its
+  repeat (5 min with repeats off); gone for longer it rings once more if there is still nothing, as readings may have come and stopped
+  again meanwhile (a Mac and an iPhone ask their source first and ring two minutes later). One that is over by then goes, here and at
+  the followers with *Their settings*; before, it stayed on screen with its old number, also with the glucose back in range. A
+  follower's *no response* waits anew for a very low that goes on. A *Mute all*, or one side's *Mute*, that ended meanwhile has ended:
+  what it held back rings once, with the first glucose of at most 15 min that says it lasts (Android goes by the last one from before if
+  it is that young; a Mac and an iPhone wait for the first that comes); before, it was shown without sound until its repeat, with repeats
+  off for good. Glucose back in range: nothing rings. An app that ends and starts every few seconds rings once. What iOS rang for the
+  iPhone meanwhile has rung, and leaves the Lock Screen, its alarm too, when the alert is over. *States and exits*: *up again* → as any alert (swipe, *Treatment*, *Mute*,
   *Remind less*; goes back in range) · *held back, waiting for a glucose* → rings if it lasts, gone if not; the *No data* of this device rings
   meanwhile if it is on and due.
 - Default sound pack: Quest, a different variant each time, no per-kind packs; followers mirror the wearer by default.
