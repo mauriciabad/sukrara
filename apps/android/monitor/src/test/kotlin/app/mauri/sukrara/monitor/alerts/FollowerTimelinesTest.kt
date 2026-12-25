@@ -51,7 +51,11 @@ class FollowerTimelinesTest {
 
         fun others(): List<String> {
             fun byTime(l: List<Pair<Long, String>>) =
-                l.filter { (_, what) -> FollowerPhone.QUIET.any(what::startsWith) }.groupBy({ it.first }, { it.second }).mapValues { it.value.sorted() }
+                l
+                    .filter { (_, what) ->
+                        FollowerPhone.QUIET.any(what::startsWith)
+                    }.groupBy({ it.first }, { it.second })
+                    .mapValues { it.value.sorted() }
             val a = byTime(rules)
             val b = byTime(phone.said)
             return (a.keys + b.keys).sorted().filter { a[it] != b[it] }.map { t ->
@@ -194,7 +198,10 @@ class FollowerTimelinesTest {
         val missing = awake.stands.getValue(t) - here.stands.getValue(t).toSet()
         val more = here.stands.getValue(t) - awake.stands.getValue(t).toSet()
         // with No data up the awake phone has no low there
-        if (title.startsWith("The follower's clock set back an hour")) return missing.isNotEmpty() && missing.all { it.startsWith("No glucose data") }
+        if (title.startsWith("The follower's clock set back an hour")) {
+            return missing.isNotEmpty() &&
+                missing.all { it.startsWith("No glucose data") }
+        }
         val rings = here.rings().any { (s, what) -> what == "Sensor ended" && s - t in 0..LATE_S }
         return more.isEmpty() && missing.all { it in FollowerPhone.ENDED } && (rings || here.stands.lastKey() - t < LATE_S)
     }
@@ -264,8 +271,13 @@ class FollowerTimelinesTest {
                     val a = phone(sc, Life.STAYS, first + 1)
                     val b = phone(sc, life, first + 1)
                     val t0 = AlertScenarios.startOf(sc)
-                    val rings = (a.rings() - b.rings().toSet()).map { "not here $it" } + (b.rings() - a.rings().toSet()).map { "only here $it" }
-                    val stands = a.stands.keys.filter { a.stands[it] != b.stands[it] }.map { "awake ${a.stands[it]}, here ${b.stands[it]}" to it }
+                    val rings =
+                        (a.rings() - b.rings().toSet()).map { "not here $it" } + (b.rings() - a.rings().toSet()).map { "only here $it" }
+                    val stands =
+                        a.stands.keys.filter { a.stands[it] != b.stands[it] }.map {
+                            "awake ${a.stands[it]}, here ${b.stands[it]}" to
+                                it
+                        }
                     "${sc.file}: ${sc.title}" to (rings + stands.map { "%.1f %s".format((it.second - t0) / 60.0, it.first) })
                 }.toList()
                 .filterNotNull()
