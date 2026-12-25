@@ -14,6 +14,17 @@
     <description>Updates of Sukrara for Mac (the GitHub and Homebrew version).</description>
     <language>en</language>
     <item>
+      <title>Sukrara 0.24.1</title>
+      <pubDate>Fri, 25 Dec 2026 18:09:56 GMT</pubDate>
+      <sparkle:version>24001</sparkle:version>
+      <sparkle:shortVersionString>0.24.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/mauriciabad/sukrara/releases/tag/mac-v0.24.1</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<ul><li><b>A number that can't be true no longer closes Sukrara.</b> One far too large, from a source or another Sukrara, could close the app, and no alert rings until it is opened again. Now it is left out or written as the largest there is, and the rest goes on.</li><li><b>Alerts are right when Sukrara starts again after a while</b>, for example after an update or a restart. If <i>Mute all</i>, or a mute of low alerts alone, ended meanwhile and you are still low, the low rings: before, it could come back without a sound and ring only at its next repeat, or never with repeats off. And an old low no longer stays on the screen when its glucose is over 15 minutes old. A low or a high that already rang comes back without a sound, also with repeats off (<a href="https://github.com/mauriciabad/sukrara/issues/406">#406</a>).</li><li><b>An invite that is too old, or from another version of Sukrara, is told in two seconds</b>, not after 25 of looking for it.</li><li><b>With Nightscout as the source, readings and alerts go on while your old history comes back.</b> Until now no new reading came in until the site's whole history was read, from minutes to half an hour, so a low that began meanwhile wasn't heard. Now each new reading is asked for on time, however slow the site, and the history comes back in between (<a href="https://github.com/mauriciabad/sukrara/issues/404">#404</a>).</li><li><b>Old Nightscout history comes back whole.</b> It no longer waits up to a day after each few failures on the way, and what a full disk refused is asked for again instead of left out (<a href="https://github.com/mauriciabad/sukrara/issues/404">#404</a>).</li><li><b>Following: the person you follow is no longer said to need an update of Sukrara when they have it.</b> After Sukrara started, treatments from before their update could still arrive and bring the notice back, for a minute or for as long as their phone was silent, also in the title of a <i>No data</i> alert. Now only what their phone sent last counts (<a href="https://github.com/mauriciabad/sukrara/issues/408">#408</a>).</li><li>In <i>Choose source…</i>, VoiceOver says how a sensor's glucose reaches Sukrara, instead of a word from the code.</li><li>In Spanish, <i>Sin monitorizar</i> is said the same way everywhere, as on the phone.</li><li><b>The time since a dose goes on in the widget while Sukrara isn't running</b>: <i>6u 12m</i> stood still until the next reading came, so an old dose could look like one just taken.</li></ul>]]></description>
+      <enclosure url="https://github.com/mauriciabad/sukrara/releases/download/mac-v0.24.1/Sukrara-0.24.1.dmg" length="25702191" type="application/octet-stream"
+        sparkle:edSignature="4how2uKoCDv4VV3KHy1ORH5jSrd70y1JsbzQKRP+O/F3/O/0krrkGpvtvcfWR1fbjGnDKYZr9C3XsqbS/CMKBw=="/>
+    </item>
+    <item>
       <title>Sukrara 0.24.0</title>
       <pubDate>Fri, 25 Dec 2026 04:55:34 GMT</pubDate>
       <sparkle:version>24000</sparkle:version>
