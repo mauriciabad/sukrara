@@ -221,6 +221,10 @@ val runtimeImage = tasks.register<Exec>("runtimeImage") {
         "--add-modules", "java.base,java.desktop,java.logging,java.xml,java.naming,jdk.crypto.ec,jdk.unsupported",
         "--add-options", javaOptions,
     )
+    // which JDK it is taken from: the release script knows the ones that may be shipped
+    val from = layout.buildDirectory.file("jdk-home.txt").get().asFile
+    outputs.file(from)
+    doLast { from.writeText(home.get().path) }
 }
 
 tasks.jar {

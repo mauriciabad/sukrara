@@ -440,7 +440,7 @@ class Logic(
         block: suspend () -> String?,
     ): String? {
         withTimeoutOrNull(SENT_MS) { changing.first { it == 0 } } ?: return "changed"
-        return still.withLock { if (changing.value > 0 || about != null && about != sentHistory()) "changed" else block() }
+        return still.withLock { if (changing.value > 0 || about != null && !isHere(about)) "changed" else block() }
     }
 
     /** MiniMed, through CareLink: its account, whom it reads, and their glucose, boluses, meals and pump. */
@@ -482,8 +482,8 @@ class Logic(
     /** Which of [histories] the window has the first line of. */
     val sentOf = MutableStateFlow<Int?>(null)
 
-    /** The number the window knows the readings by ([Readings.history]); null before the first, -1 = it has none of those here. */
-    var sentHistory: () -> Int? = { null }
+    /** Whether a number of the window's ([Readings.history]) is of whose history is here; null = it has taken none yet. */
+    var isHere: (Int?) -> Boolean = { it == null }
 
     /** Sends the window every state that changed, `sources` first and `link` last; [sources] = only that one, and before it a pump that shows no more. */
     var tells: suspend (sources: Boolean) -> Unit = {}

@@ -11,6 +11,8 @@ import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SystemClock
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -172,6 +174,33 @@ class ProcessTest {
                 assertEquals("changed", p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.PATIENT, history = old) })
                 Thread.sleep(1_000)
                 assertEquals(FakeLibreLinkUp.BEA, p.sources().list.first { it.kind == "libreLinkUp" }.reads)
+            }
+        }
+
+    /** The same person's history goes out anew when their trend is worked out in another way: it is theirs still, and no answer is refused for it. */
+    @Test fun anAnswerAboutTheSamePersonsReadingsSentAnew() =
+        FakeLibreLinkUp().use { server ->
+            theirs(server).use { p ->
+                p.ready()
+                p.signIn()
+                p.await("a reading") { it is Glucose && it.reading != null }
+                for (trend in listOf("smooth", "quick")) {
+                    val old = p.history!!
+                    val how = mapOf("glucose.trendSame" to JsonPrimitive("off"), "glucose.trend" to JsonPrimitive(trend))
+                    assertNull(p.ask { SetSettings(it, JsonObject(how)) })
+                    // it may have come before the answer
+                    val end = System.nanoTime() + 15_000_000_000
+                    while (p.history!! == old && System.nanoTime() < end) Thread.sleep(50)
+                    assertTrue("sent anew", p.history!! > old)
+                    assertNull(p.ask { Choose(it, "theirs", "libreLinkUp", same = true, history = old) })
+                }
+                // none of hers is right once another person's is here
+                val hers = p.history!!
+                server.two = true
+                assertNull(p.ask { Patient(it, "libreLinkUp", FakeLibreLinkUp.BEA, same = false, history = hers) })
+                for (number in listOf(hers, hers - 1)) {
+                    assertEquals("changed", p.ask { Choose(it, "theirs", "libreLinkUp", same = false, history = number) })
+                }
             }
         }
 

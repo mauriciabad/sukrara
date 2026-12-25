@@ -237,7 +237,7 @@ class Answers(
                 is JoinNearby -> m.history
                 else -> return false
             }
-        return about != logic.sentHistory()
+        return !logic.isHere(about)
     }
 
     private suspend fun lookAgain() {

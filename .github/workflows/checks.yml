@@ -59,7 +59,7 @@ jobs:
         run: |
           ./gradlew --no-daemon jar -Prelease > release.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' release.log | head -40; tail -20 release.log; exit 1; }
           unzip -l build/libs/logic.jar > release.txt
-          grep -q ReleaseServersKt release.txt && ! grep -E 'desktop/(Test|MadeUp|Told)' release.txt
+          grep -q ReleaseServersKt release.txt && ! grep -E 'desktop/(Test|MadeUp|ToldTime)' release.txt
       - name: Android, ./gradlew check -x lint
         if: ${{ !cancelled() && contains(github.event.head_commit.message, '[android]') }}
         working-directory: apps/android

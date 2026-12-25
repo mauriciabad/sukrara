@@ -35,8 +35,11 @@ class ReadingsOut(
 ) {
     @Volatile private var history = 0
 
-    /** The number of the history that is going out; null = none has yet. */
-    val sentHistory: Int? get() = history.takeIf { it > 0 }
+    /** The first number of whose history is going out: the same person's goes out anew too, with a number of its own. */
+    @Volatile private var person = 1
+
+    /** Whether [number] is one of whose history is going out; null = the window has taken none yet. */
+    fun isTheirs(number: Int?): Boolean = if (number == null) history == 0 else number in person..history
 
     /** What was sent since [edge], by its time; of what is older only its [olderCount] is known. */
     private val sent = HashMap<Long, JsonArray>()
@@ -104,7 +107,10 @@ class ReadingsOut(
         sentOf: MutableStateFlow<Int?>,
     ) {
         histories.collectLatest { whose ->
-            if (whose != null && whose != sentOf.value) first()
+            if (whose != null && whose != sentOf.value) {
+                person = history + 1
+                first()
+            }
             sentOf.value = whose
             if (whose != null) goOn(recent, trends, back)
         }
