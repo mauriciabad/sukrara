@@ -499,6 +499,13 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
       as the clock.
 - [ ] Mac: no fake-reading hook yet; follow the emulator wearer (or `swift test --filter AlertTimelineTests`: the scenarios) and compare the
       headline and timing with Android.
+- [ ] Android following with *Their settings*, a low up there and here (#399): *Force stop*, then open Sukrara: the alert is on
+      the glucose notification again without a sound, and takes each new reading. The followed phone in airplane mode: it turns old;
+      stopped and opened again over 15 min after the last reading, it is gone. Swiped away, it stays away.
+- [ ] Following with *Their settings*, on Android and on the Mac, a low up there and here (#395): *Mute all* for 30 min, then this device
+      without a connection (the Mac: asleep). Bring the emulator back in range, and after the Mute's end connect again: nothing rings,
+      and no low is on screen. The same with the low still on: it rings within a minute or so of the first reading. The same with alerts
+      turned off here before the Mute ends: nothing rings; turned on again with the low still on, it rings.
 - [ ] Mac following the emulator, a low up there (#385): *Mute* 10 min on the Mac's notification, then the Mac's clock an hour back
       (*Set time automatically* off). *Lows muted* in Notification Center says the new end, the panel counts the same minutes down, no
       low rings until then; at the end the note is gone and the next one rings, with the emulator's value. Clock right again: the
@@ -584,6 +591,11 @@ a tap on it opens its dialog.
 - [ ] A full phone: `dd if=/dev/zero of=/data/local/fill bs=1048576` until it fails, force stop, open: *Your phone's storage
       is full* → *Free up space* opens Android's page. Delete the file: the banner goes within half a minute, without a
       restart, and the readings since then are in the history.
+- [ ] The same full phone, with LibreLinkUp's fake reading someone else, months of history, sharing set up and a follower (#402;
+      leave about 100 KB free, so that settings are saved and the delete fails): Settings › Source → your own sensor, *Delete and
+      continue* → home says *The earlier history is still on this phone* within half a minute, your glucose shows and rings, the
+      follower gets nothing. Log a treatment, restart the app: the same. Delete the file: within 2 minutes the banner goes, the
+      follower gets your glucose and that treatment, and none of the other person's.
 - [ ] The same full phone: open a treatment from home's list, change it, *Save* → *Treatment not saved. Try again.* with the
       change still in the sheet; its bin → *Treatment not deleted. Try again.*; swipe a row → the same words below, the row
       is still there. Delete the file, *Save* → *Changed: …*.
@@ -1714,6 +1726,10 @@ Every app change (CLAUDE.md *Design from the person's life first*, *Make it juic
 
 docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthetic data only.
 
+- [ ] Android, from someone else's glucose to yours with a follower (#402; two emulators and the local relay, Q22): LibreLinkUp's
+      fake on the first, treatments logged there for them; Settings › Source → *yours* → your sensor, *Delete and continue* → the
+      follower's list and graph never show one of those treatments or readings; log one of yours: it comes. The same in the other
+      direction, then a treatment logged for them, and back to yours within the hour: the follower never gets it.
 - [ ] Mac, *No data* of a source that gives nothing (#353; a dev Mac with a fake LibreLinkUp / CareLink on loopback, or
       `NoDataAlarmTests`): with readings on the card, stop the fake, quit and open Sukrara: the panel says *No answer from
       LibreLinkUp* and *No data* rings within 20 min. The same after going to another source and back, and for another

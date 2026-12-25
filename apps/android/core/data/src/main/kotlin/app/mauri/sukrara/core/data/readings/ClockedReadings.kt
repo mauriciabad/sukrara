@@ -179,6 +179,10 @@ class EarlierClock(
         set(next)
     }
 
+    /** No reading is left out. */
+    internal suspend fun leavesOutNone(base: ReadingsRepository): Boolean =
+        mutex.withLock { loaded(base).let { it.ahead.isEmpty() && it.near.isEmpty() } }
+
     /** A person change: their readings went. */
     internal suspend fun clear() = mutex.withLock { set(EarlierReadings()) }
 
@@ -386,5 +390,7 @@ class ClockedReadings(
         to: Instant?,
     ): StoredSpan = base.span(from, to)
 
-    override suspend fun deleteAll(): Int = base.deleteAll().also { earlier.clear() }
+    /** With readings of the clock from before, no time says whose they are: all go. */
+    override suspend fun deleteAll(before: Instant?): Int =
+        base.deleteAll(before?.takeIf { earlier.leavesOutNone(base) }).also { earlier.clear() }
 }

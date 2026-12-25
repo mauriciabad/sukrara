@@ -109,6 +109,13 @@ class BannerSlotTest {
         assertEquals("it goes by itself", BannerKind.DataProblem, pick(env = env.copy(unsaved = null), problems = 1))
     }
 
+    @Test fun `an earlier history that stays is said before the full phone behind it`() {
+        val env = everything.copy(changeUnfinished = true, unsaved = StorageTrouble.Full)
+        assertEquals(BannerKind.EarlierHistory, pick(broken, env, problems = 1))
+        assertEquals(BannerKind.MonitoringStopped, pick(broken, env, stopped = true))
+        assertEquals("it goes by itself", BannerKind.NotSaving, pick(env = env.copy(changeUnfinished = false)))
+    }
+
     @Test fun `damaged data comes before finish setup`() =
         assertEquals(BannerKind.DataProblem, pick(env = everything, problems = 1))
 

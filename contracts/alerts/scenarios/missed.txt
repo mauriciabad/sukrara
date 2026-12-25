@@ -1,0 +1,226 @@
+# How long an alert of the wearer's lasts on a device that mirrors them (SPEC.md §4, #395): the wearer's word that it is over
+# can be missed, without a connection, asleep or with Sukrara closed. Then the glucose says it. An alert that is over never rings and
+# doesn't stay, and one that lasts is never lost. `follower offline|online`: nothing of the wearer's comes; `follower asleep|awake`: nor
+# does it wake for anything. Format: SPEC.md §7.
+
+scenario Their low ended while this device had no connection: the end of Mute all rings nothing
+at 23:00
+mirror
+settings low.repeat=0
+  0  readings every 5, glucose 65   => Low glucose; follower Low glucose
+  2  follower mute all 8h30         => follower clear low
+  4  follower offline
+ 20  glucose 118                    => clear low
+400  follower online
+515                                               # Mute all ended at 512, 7:32 AM
+
+scenario They are still low when Mute all ends: it rings, though their phone rang only once
+at 23:00
+mirror
+settings low.repeat=0
+  0  readings every 5, glucose 65   => Low glucose; follower Low glucose
+  2  follower mute all 8h30         => follower clear low
+  4  follower offline
+400  follower online
+512                                 => follower Low glucose
+515
+
+scenario This device sleeps past the end of Mute all: a low that lasts rings with the first glucose after
+mirror
+settings low.repeat=0
+ 0  readings every 5, glucose 65    => Low glucose; follower Low glucose
+ 2  follower mute all 1h            => follower clear low
+ 3  follower asleep
+92  follower awake                                # nobody knows here yet: the last glucose is from minute 0
+95                                  => follower Low glucose
+96
+
+scenario This device sleeps past the end of their low and of Mute all: nothing rings
+mirror
+settings low.repeat=0
+ 0  readings every 5, glucose 65    => Low glucose; follower Low glucose
+ 2  follower mute all 1h            => follower clear low
+ 3  follower asleep
+20  glucose 118                     => clear low
+92  follower awake
+101
+
+scenario Mute all ends without a connection: their low waits for a glucose that says it lasts
+mirror
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  follower mute all 30            => follower clear low
+ 4  follower offline
+50  follower online                 => follower Low glucose
+51
+
+scenario Without a Mute, their low whose end was missed goes with the first glucose back in range
+mirror
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  follower offline
+ 5                                  => Low glucose
+ 8  glucose 90                      => clear low
+12  follower online                 => follower clear low
+13
+
+scenario A gap shorter than their repeats: their low stays up, and no ring is lost
+mirror
+settings low.repeat=30
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 4  follower offline
+16  follower online
+20  follower mute all 5             => follower clear low      # it was up
+25                                  => follower Low glucose
+30                                  => Low glucose; follower Low glucose
+31
+
+scenario With alerts turned off here the end of Mute all rings nothing; turned on again, a low that lasts rings
+mirror
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  follower mute all 10            => follower clear low
+ 5  follower alerts off
+20  follower alerts on              => follower Low glucose
+21
+
+scenario Their low ends while alerts are turned off here: turned on again, nothing rings
+mirror
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  follower alerts off             => follower clear low
+ 5                                  => Low glucose
+ 8  glucose 118                     => clear low
+15  follower alerts on
+16
+
+scenario A low of theirs that came while alerts were turned off here rings when they are turned on
+mirror
+settings low.repeat=0
+ 0  follower alerts off, glucose 65 => Low glucose
+10  follower alerts on              => follower Low glucose
+11
+
+scenario Sukrara starts again here: their low is up again without sound, and its repeats ring
+mirror
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 3  follower restart                => follower resume low
+ 5                                  => Low glucose; follower Low glucose
+ 7  glucose 90                      => clear low; follower clear low
+ 9  follower restart
+10
+
+scenario Sukrara starts again here with a glucose over 15 minutes old: their low goes
+mirror
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  follower offline
+12  glucose 90                      => clear low
+16:01  follower restart             => follower clear low     # the last glucose here is from minute 1
+30  follower online
+31
+
+scenario Sukrara starts again here with a glucose over 15 minutes old: their low that lasts is there again once it is known
+mirror
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  follower offline
+16:01  follower restart             => follower clear low
+30  follower online                 => follower resume low
+40  glucose 90                      => clear low; follower clear low
+41
+
+scenario Mute all ends just after Sukrara started here, with nothing heard yet: their low that is over never rings
+mirror
+settings low.repeat=0
+ 0  readings every 5, glucose 65    => Low glucose; follower Low glucose
+ 2  follower mute all 30            => follower clear low
+ 3  follower asleep
+20  glucose 118                     => clear low
+31  follower awake, follower restart
+40
+
+scenario Mute all ends just after Sukrara started here, with nothing heard yet: their low that lasts rings once it is known
+mirror
+settings low.repeat=0
+ 0  readings every 5, glucose 65    => Low glucose; follower Low glucose
+ 2  follower mute all 30            => follower clear low
+ 3  follower asleep
+31  follower awake, follower restart
+35                                  => follower Low glucose
+36
+
+scenario Remind as usual rings nothing of a low whose end was missed
+mirror
+settings relax.min=15
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 1  follower relax low
+ 5                                  => Low glucose             # skipped here
+ 6  follower offline
+ 8  glucose 90                      => clear low
+12  follower online                 => follower clear low
+13  follower unrelax low
+20  glucose 65                      => Low glucose; follower Low glucose
+21
+
+scenario Unmute rings nothing of a low whose end was missed
+mirror
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  follower mute low 2h            => follower clear low
+ 3  follower offline
+ 5                                  => Low glucose
+10                                  => Low glucose
+12  glucose 90                      => clear low
+20  follower online
+22  follower unmute low
+25
+
+scenario Unmute without a connection: their low waits for a glucose that says it lasts
+mirror
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  follower mute low 2h            => follower clear low
+ 3  follower offline
+30  follower unmute low
+40  follower online                 => follower Low glucose
+41
+
+scenario Their low got worse while this device had no connection: the end of Mute all rings what it is now
+mirror
+settings escalate=off low.repeat=0 very_low.repeat=0
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  follower mute all 30            => follower clear low
+ 3  follower offline
+10  glucose 50                      => clear low; Very low glucose
+20  follower online
+32                                  => follower Very low glucose
+33
+
+scenario Their fast fall ended while this device had no connection: the end of Mute all rings nothing
+mirror
+settings falling_fast=on falling_fast.repeat=0
+ 0  glucose 170 moving -2.5 rate -0.8
+ 8                                  => Falling fast; follower Falling fast
+ 9  follower mute all 40            => follower clear falling_fast
+10  follower offline
+14  glucose 135
+16                                  => clear falling_fast
+30  follower online
+52
+
+scenario Insulin logged while this device had no connection: the high it quiets doesn't ring when Mute all ends
+mirror
+settings high.repeat=0
+ 0  glucose 240                     => High glucose; follower High glucose
+ 2  follower mute all 30            => follower clear high
+ 3  follower offline
+10  insulin 4                       => clear high
+20  follower online
+40  follower restart
+70                                  => High glucose · still high after insulin; follower High glucose · still high after insulin
+71
+
+scenario Nobody answers their very low while alerts are turned off here: turned on again, it rings as that
+mirror
+settings very_low.repeat=0
+ 0  follower alerts off, glucose 50 => Very low glucose
+10  follower alerts on              => follower Very low glucose · no response
+11

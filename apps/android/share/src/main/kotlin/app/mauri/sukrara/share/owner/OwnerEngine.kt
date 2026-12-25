@@ -115,6 +115,11 @@ class OwnerEngine(
     private val onLeft: (FollowerRecord) -> Unit = {},
     /** The network came back: the relays reconnect at once. Watched only while sharing runs. */
     private val network: NetworkWatch = NetworkWatch.None,
+    /**
+     * All this phone holds is the wearer's own ([followSource]'s same answer): an identity made or restored before that waits for
+     * [followSource] to start it (#402).
+     */
+    private val mine: suspend () -> Boolean = { true },
 ) {
     private val serial = dispatcher.limitedParallelism(1)
     private val lock = Mutex()
@@ -189,6 +194,14 @@ class OwnerEngine(
                 owner?.let { s -> CloseNearbyPairing(ctx)(s, p.token, now())?.let { apply(it, overBluetooth = false) } }
             }
             halt()
+            // what comes next may be another person's glucose: nothing said of this one's goes out with it, not later either
+            readings.forget()
+            pumpEvents.forget()
+            owner
+                ?.device(ctx.crypto)
+                ?.public
+                ?.hex
+                ?.let { device -> transport.forget { it.pubkey == device } }
         }
 
     private fun halt() {
@@ -330,6 +343,13 @@ class OwnerEngine(
         } catch (e: Throwable) {
             Survived.report(what, e)
         }
+    }
+
+    /** [run] with an identity just made or restored; while not all here is the wearer's own it is only shown ([mine]). */
+    private suspend fun begin(scope: CoroutineScope, s: OwnerState) {
+        if (mine()) return run(scope, s)
+        owner = s
+        render()
     }
 
     private suspend fun run(scope: CoroutineScope, s0: OwnerState) {
@@ -557,9 +577,12 @@ class OwnerEngine(
         if (step.publish.isNotEmpty()) apply(Step(step.state.copy(controlV = Wire.V), step.publish))
     }
 
-    /** The treatment log and the settings again under the current epoch (start, new epoch, weekly, relays back on). */
+    /**
+     * The treatment log and the settings again under the current epoch (start, new epoch, weekly, relays back on). Only while sharing
+     * runs, as everything of the glucose, the treatments and the alerts: what is stored may be another person's otherwise (#402).
+     */
     private suspend fun republishShared(overBluetooth: Boolean = true) {
-        val s = owner ?: return
+        val s = owner?.takeIf { running } ?: return
         val log = treatments.republish(s, now())
         val mirrored = settingsMirror.republish(log.state, now())
         val status = sourceStatus.republish(mirrored.state, now()) + pumpEvents.republish(mirrored.state, now())
@@ -592,7 +615,7 @@ class OwnerEngine(
 
     /** A version of the treatment log stored on this phone (add, edit, delete, undo, pens) → followers at once. */
     suspend fun publishTreatment(record: TreatmentRecord) {
-        locked { owner?.let { send(treatments.publish(it, record, now())) } }
+        locked { owner?.takeIf { running }?.let { send(treatments.publish(it, record, now())) } }
     }
 
     /**
@@ -607,7 +630,7 @@ class OwnerEngine(
             if (owner != null || store.load() !is OwnerIdentityStore.Load.Missing) return@locked false
             val step = CreateIdentity(ctx)(profile, now())
             if (!store.save(step.state)) return@locked false
-            run(scope, step.state)
+            begin(scope, step.state)
             true
         }
     }
@@ -639,7 +662,7 @@ class OwnerEngine(
                         val restored = result.step.state.copy(restoredAt = now())
                         store.save(restored, replaceUnreadable = true)
                         // run() publishes the rotation from pendingControl (deliveries before the roster)
-                        run(scope, restored)
+                        begin(scope, restored)
                     }
                 }
                 result
@@ -722,7 +745,7 @@ class OwnerEngine(
             if (!saved) return@locked endTelling(keep = true)
             endTelling(keep = false)
             halt()
-            run(scope, state)
+            begin(scope, state)
             Replace.Done
         }
     }
@@ -826,8 +849,11 @@ class OwnerEngine(
             } ?: return refused
         if (s.activeFollowers().none { it.key == follower }) return ApproveResult.Gone
         locked {
-            publish(readings.republish(s, now()))
-            owner?.let { apply(treatments.republish(it, now())) }
+            // not running: its start sends all of it
+            if (running) {
+                publish(readings.republish(s, now()))
+                owner?.let { apply(treatments.republish(it, now())) }
+            }
         }
         return ApproveResult.Allowed
     }
@@ -914,7 +940,8 @@ class OwnerEngine(
         }
 
     /** A fired or cleared alert, to every follower at once. Continues during a conflict (readings do too). */
-    suspend fun publishAlert(alert: AlertPayload) = locked { owner?.let { send(readings.publishAlert(it, alert, now())) } }
+    suspend fun publishAlert(alert: AlertPayload) =
+        locked { owner?.takeIf { running }?.let { send(readings.publishAlert(it, alert, now())) } }
 
     /** Runs a follower change; refused during a conflict (it would publish a backup / rotation). */
     private suspend fun act(use: (OwnerState) -> Step?): OwnerState? =

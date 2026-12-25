@@ -68,6 +68,8 @@ class ShareOwnerModule(
     /** The pump hub's state and the wearer's pump settings: the pump event and the chunks' pump rows (PROTOCOL-v2 "Pump"). */
     private val pump: Flow<PumpState> = flowOf(PumpState.None),
     private val pumpParams: Flow<PumpParams> = flowOf(PumpParams()),
+    /** All this phone holds is the wearer's own (the app's gate of what leaves it, #402). */
+    private val mine: suspend () -> Boolean = { true },
 ) {
     val crypto by lazy { SdkNostrCrypto() }
 
@@ -119,6 +121,7 @@ class ShareOwnerModule(
             pump = pump,
             pumpParams = pumpParams,
             network = AndroidNetworkWatch(context),
+            mine = mine,
         ).also { engine ->
             // the notification goes as soon as its request is answered anywhere (app, notification) or paused
             scope.keep("follower requests") { engine.state.collect { requests.onState(it) } }
