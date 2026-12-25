@@ -211,6 +211,12 @@ public sealed partial class LogicSourceWalkTests
 
             await w.StartsAgain();
             await w.Until("following still", () => w.Model.Link.IsFollowing && w.Model.NewestReading?.Mgdl == 118);
+            await w.SleepsWhile(ana.Id, async () =>
+            {
+                await ana.Does("logs 33");
+                await Task.Delay(3_000);
+            });
+            await w.Until("what she logged meanwhile", () => w.Model.TreatmentLog.Entries.Any(t => t.K == Treatment.Kind.Carbs && t.A == 33));
             Assert.True(await w.Model.LeaveLink(keepHistory: false));
             await w.Until("nobody followed", () => w.Model.Link is LinkState.NotFollowing);
             await w.Until("told", () => w.Model.UntoldLeave == null);

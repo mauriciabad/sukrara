@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using Sukrara.Core;
 using Sukrara.Testing;
@@ -152,6 +153,8 @@ sealed class MadeUpWearer : BluetoothPhones, IDisposable
         else if (!line.StartsWith("ALLOW", StringComparison.Ordinal)) says.TrySetResult(line);
     }
 
+    public int Id => process.Id;
+
     public Task Ready() => Answer("ready");
 
     /// <summary>Its answer to <paramref name="line"/>.</summary>
@@ -222,6 +225,14 @@ sealed class MadeUpWearer : BluetoothPhones, IDisposable
         if (!process.HasExited) process.Kill(entireProcessTree: true);
         process.Dispose();
     }
+}
+
+static class Frozen
+{
+    [DllImport("ntdll.dll")]
+    internal static extern int NtSuspendProcess(nint process);
+    [DllImport("ntdll.dll")]
+    internal static extern int NtResumeProcess(nint process);
 }
 
 /// <summary>Sukrara over its real logic (the test build <c>SUKRARA_TEST_LOGIC</c> names) and made-up servers of this PC, in real
@@ -323,6 +334,21 @@ sealed class SourceWalk
         await Ends();
         Model = Opened();
         await Begins();
+    }
+
+    /// <summary>The PC sleeps while <paramref name="meanwhile"/> happens elsewhere: of the logic nothing runs, as Windows leaves it then.</summary>
+    /// <param name="others">A made-up phone, which is a program of the same Java.</param>
+    public async Task SleepsWhile(int others, Func<Task> meanwhile)
+    {
+        var java = Path.Combine(Path.GetFullPath(Environment.GetEnvironmentVariable("SUKRARA_TEST_LOGIC")!), "logic", "bin", "java.exe");
+        using var logic = Process.GetProcessesByName("java").Single(p =>
+            p.Id != others && string.Equals(p.MainModule?.FileName, java, StringComparison.OrdinalIgnoreCase));
+        Model.WillSleep();
+        await Task.Delay(500);
+        Assert.Equal(0, Frozen.NtSuspendProcess(logic.Handle));
+        try { await meanwhile(); }
+        finally { Assert.Equal(0, Frozen.NtResumeProcess(logic.Handle)); }
+        Model.DidWake();
     }
 
     public SourceAccount? Of(AccountKind kind) => Model.Account(kind);
