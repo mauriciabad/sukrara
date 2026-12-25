@@ -698,7 +698,8 @@ class MiniMed(
         val kept = state.data.first()
         val histories = logic.historiesAsIs(SourceKind.MiniMed)
         val replaced = Replaced()
-        logic.readMiniMed(another, same) { become(new, new.country, patient, replaced) { it.copy(patients = people) } }
+        val whose = if (new.carePartner && patient.isEmpty()) null else CareLinkState.whose(new.username, patient)
+        logic.readMiniMed(another, same, whose) { become(new, new.country, patient, replaced) { it.copy(patients = people) } }
         val old = replaced.account
         when {
             old != null && !old.signedOut && sameLogin(old, new) -> end(old)
@@ -776,7 +777,8 @@ class MiniMed(
         same: Boolean?,
     ) {
         val another = logic.source.data.first().careLinkPatient != id
-        logic.readMiniMed(another, same) {
+        val whose = (account.saved.value as? CareLinkAccount.Saved.Readable)?.let { CareLinkState.whose(it.username, id) }
+        logic.readMiniMed(another, same, whose) {
             if (another) leave()
             logic.source.update { it.copy(careLinkPatient = id) }
             look()

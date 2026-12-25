@@ -446,18 +446,20 @@ class Logic(
     /** MiniMed, through CareLink: its account, whom it reads, and their glucose, boluses, meals and pump. */
     val miniMed: MiniMed by lazy { MiniMed(this, start.careLinkServer) }
 
-    /** [change] is what MiniMed reads from now on: [another] person's, [same] as in [choose]. */
+    /** [change] is what MiniMed reads from now on: [another] person's, [same] as in [choose], said of [whose] (null = nobody known yet). */
     suspend fun readMiniMed(
         another: Boolean,
         same: Boolean?,
+        whose: String? = null,
         change: suspend () -> Unit,
     ) {
         if (source.data.first().spec?.kind != SourceKind.MiniMed) return change()
         asked {
-            if (another) people.update { it.changed().copy(said = SaidOf(SourceKind.MiniMed.id, same)) }
+            if (another) people.update { it.changed().copy(said = SaidOf(SourceKind.MiniMed.id, same, of = whose?.let { w -> Whom(SourceKind.MiniMed, w).key })) }
             change()
         }
     }
+
     /** Runs [change], what the person said of whose the history here is, while that one is still here ([holds]); false = another is by now. */
     suspend fun whileItHolds(
         holds: () -> Boolean,

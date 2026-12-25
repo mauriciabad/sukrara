@@ -200,6 +200,20 @@ class HistoriesTest {
             assertEquals(emptySet<String>(), people("1") + people("2") + people("3"))
         }
 
+    /** Two accounts said to be one person's, and one of them turns out to be somebody else's: it never goes on in the history of the other. */
+    @Test fun oneOfTwoIsSomeoneElses() =
+        world {
+            val (one, two) = listOf("one/one", "two/two").map { Whom(SourceKind.MiniMed, it) }
+            assertEquals("1", reads(one))
+            histories.update { it.told(two, same = true, reads = true) }
+            assertEquals("1", reads(two))
+            assertEquals("1", reads(one))
+            histories.update { it.changed().copy(said = SaidOf(SourceKind.MiniMed.id, false, of = two.key)) }
+            assertEquals("2", reads(two))
+            assertEquals(setOf(one.key) to setOf(two.key), histories.now().all.let { all -> all.first { it.id == "1" }.people to all.first { it.id == "2" }.people })
+            assertEquals("1", reads(one))
+        }
+
     /** Said of the next one, in a process that ended before they were read: the one before is still read, and it says nothing of them. */
     @Test fun saidOfOneNobodyReads() =
         world {
