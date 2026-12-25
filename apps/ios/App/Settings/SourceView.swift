@@ -106,7 +106,9 @@ struct SourceView: View {
 
     /// Who shares with the account now: a new answer may bring someone else.
     private func again(_ kind: SourceKind) {
-        work.run { await model.signInAgain(kind) } then: {
+        work.run {
+            await model.signInAgain(kind)
+        } then: {
             if case .success(.choose) = $0 { picksPerson = true }
         }
     }
@@ -213,7 +215,9 @@ struct SourceView: View {
                         }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("Glucose and alerts stop here until you choose another source. The readings stay on this iPhone.")
+                        Text(
+                            "Glucose and alerts stop here until you choose another source. The readings stay on this iPhone."
+                        )
                     }
             }
         }
@@ -236,6 +240,7 @@ struct SourceView: View {
             }
             return Words.lastHeard(model.link.heard, now: now)
         }
+        if model.source.lacksSensor { return String(localized: "No sensor paired yet") }
         guard model.why.state == .live, let newest = model.readings.last else {
             return Words.noReadings(model.why.state, model.followed, kind)
         }
@@ -300,7 +305,9 @@ struct WhosePeopleView: View {
                         Button("Show") { read(person) }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("Readings, treatments and alerts are theirs from then on. The ones from before are kept apart.")
+                        Text(
+                            "Readings, treatments and alerts are theirs from then on. The ones from before are kept apart."
+                        )
                     }
                 }
             } footer: {

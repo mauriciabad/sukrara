@@ -106,6 +106,12 @@ struct HomeBlockTests {
         #expect(shown(sensor).isEmpty)
     }
 
+    /// *Forget This Sensor*: nothing rings and nothing comes, so only that is said, with the way to a sensor.
+    @Test func aForgottenSensorIsTheOnlyThingSaid() {
+        #expect(blocks(.ordinary, change: { $0.source.pairing = .none }) == [.noSensor])
+        #expect(blocks(.bluetoothRefused, change: { $0.source.pairing = .none }) == [.noSensor])
+    }
+
     @Test func aVeryLowRingsBesideAQuietLow() {
         let shown = blocks(.afterCarbs, change: { $0.alerts.active = [.init(kind: .veryLow, firedAt: now)] })
         #expect(shown == [.alert(.veryLow, everyMin: 5, relaxed: false, quickCarbs: .offered)])

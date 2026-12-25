@@ -80,6 +80,7 @@ nonisolated enum Words {
     static func lock(_ why: LogLock) -> String {
         switch why {
         case .noLogic: String(localized: "This version can't add treatments yet")
+        case .noSensor: String(localized: "Scan a sensor or choose another source first")
         case .notAllowed(let who):
             switch who.whose {
             case .theirs: String(localized: "\(sentence(who)) doesn't let this phone add treatments")

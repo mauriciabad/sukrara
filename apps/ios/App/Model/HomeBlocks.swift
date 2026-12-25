@@ -48,6 +48,8 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
     case muted(MuteAll)
     case noReadings(WhyFacts.State, canMute: Bool)
     case warmUp(until: Date?)
+    /// No sensor is paired: it was forgotten here.
+    case noSensor
     /// iOS lets something through no more.
     /// `asks`: iOS hasn't asked yet, so the way isn't its Settings.
     case cantRing(notifications: Bool, alarms: Bool, asks: Bool)
@@ -68,7 +70,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         case .treated(let kind, _, _, let undo): return "treated \(kind.side.rawValue) \(undo?.id.uuidString ?? "")"
         case .noReadings(let state, let canMute): return "readings \(state) \(canMute)"
         case .cantRing(let notifications, _, _): return "phone \(notifications)"
-        case .sideMuted, .muted, .warmUp, .noLogic: return id
+        case .sideMuted, .muted, .warmUp, .noSensor, .noLogic: return id
         }
     }
 
@@ -77,7 +79,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         switch self {
         case .treated(_, _, _, let undo): undo
         case .alert(_, _, _, .logged(let change)): change
-        case .alert, .sideMuted, .muted, .noReadings, .warmUp, .cantRing, .noLogic: nil
+        case .alert, .sideMuted, .muted, .noReadings, .warmUp, .noSensor, .cantRing, .noLogic: nil
         }
     }
 
@@ -87,7 +89,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         case .alert, .treated: "alert"
         case .sideMuted(let kind, _): "muted \(kind.side.rawValue)"
         case .muted: "muted"
-        case .noReadings, .warmUp, .noLogic: "readings"
+        case .noReadings, .warmUp, .noSensor, .noLogic: "readings"
         case .cantRing: "phone"
         }
     }
@@ -97,6 +99,7 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         oneTap: LogChange?, logsInOneTap: Bool, now: Date
     ) -> [HomeBlock] {
         if why.state == .noLogic { return [.noLogic] }
+        if source.lacksSensor { return [.noSensor] }
         var blocks: [HomeBlock] = []
         let muteAll = alerts.muteAll.flatMap { $0.isOver(at: now) ? nil : $0 }
         if let muteAll { blocks.append(.muted(muteAll)) }

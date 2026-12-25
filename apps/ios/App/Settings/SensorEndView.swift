@@ -26,7 +26,7 @@ struct SensorEndView: View {
         let quiet = Greyed.unless(
             model.phone.notifications != .denied, "Needs notifications allowed for Sukrara",
             fix: .init(label: "Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
             })
         let isFull = Greyed.unless(
             now.reminders.count < SensorEndSettings.most, "\(SensorEndSettings.most) reminders at most")
