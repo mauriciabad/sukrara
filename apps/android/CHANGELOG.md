@@ -4,6 +4,38 @@ Each release of Sukrara for Android (GitHub tag `v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.28.2 — 2026-12-25
+
+- ***Close* on an alarm's page over the lock screen stops the sound and the vibration.** They went on until then, for 10 seconds with some of
+  Android's own tones. It isn't an answer: the alert stays on the lock screen and rings again at its repeat, and your followers are still
+  told that nobody answered. Closed before anybody could hear it, it rings again within a minute (#377).
+- **An alert is as loud as ever while the phone is still ringing with a call**, and goes down as soon as somebody picks up. It was quiet
+  from the first ring on (#377).
+- **A Garmin watch buzzes again** each time the phone rings an alert again that it couldn't sound, as in the car with Do Not Disturb on
+  and alarms not allowed. It says alerts while your phone is locked, as before (#377).
+- **A milder alert right after a louder one can't get lost.** *Falling fast* or *No data* within 10 seconds of a *Very low* or *Low* shared
+  its sound even if you had just stopped that, or nobody could hear it, and then stayed silent for up to an hour. It rings by itself now (#377).
+- **Medtrum EasyView: another person's pump starts with a clean page.** After you change *The account follows*, the page no
+  longer shows when the pump of the one before last sent data as if it were theirs, nor asks you again to pick someone (#300).
+- **Following somebody with *Their settings*, their alert has the glucose of now after a restart of Sukrara.** When Android ended Sukrara
+  and started it again, their alert kept its old glucose, which looked current, or was missing from the glucose notification, until their
+  phone rang again. Now it is there again without a sound, and turns old when no readings come. If its glucose is over 15 minutes old when
+  Sukrara starts, it is gone (#399).
+- **Pair nearby works without internet for your first follower too**: their phone now shows the code to compare as soon as they ask. Before, while nobody followed you yet, it came over Bluetooth only after you had allowed them, and a *Deny* didn't reach them.
+- **With Nightscout as the source, readings and alerts go on while your old history comes back.** Until now no new reading came in
+  until the site's whole history was read, from minutes to half an hour, so a low that began meanwhile wasn't heard. Now each new
+  reading is asked for on time, however slow the site, and the history comes back in between (#404).
+- **Old Nightscout history comes back whole.** It no longer waits up to a day after each few failures on the way, and what a full
+  disk refused is asked for again instead of left out (#404).
+- **No data no longer rings at night when Sukrara reads nobody.** With night alerts on, it could ring at the start of the night, and again
+  every hour, after you had signed out of the source or the person you followed had stopped sharing.
+- **An alert that is over no longer rings when *Mute all* ends, if you follow someone with *Their settings*.** When this device had no
+  connection or was asleep as their low ended, it could ring hours later with a glucose in range, or stay on screen. It could also ring with
+  alerts turned off here. Now it goes with the first glucose back in range. If they are still low when *Mute all* ends, it rings, and
+  without a recent glucose it waits for the next one (#395).
+- **After *Undo* on a pen's dose, carbs you typed beside it are saved only with *Save***. They were also saved when you just left, and then
+  kept low alerts quiet for a while (#234).
+
 ## 0.28.1 — 2026-12-25
 
 - **Only your insulin and carbs go to your followers**: when a phone went from someone else's glucose to your own, that person's treatments of the last 30 days could reach your followers as yours, and could go up to LibreView, Nightscout or Tidepool. Now nothing is shared, uploaded or exported until the earlier history is deleted; your glucose and alerts go on meanwhile. If it can't be deleted, because the phone is full, Sukrara keeps trying and says so on the home screen. What you log for someone else is never sent as yours either ([#402](https://github.com/mauriciabad/sukrara/issues/402)).
