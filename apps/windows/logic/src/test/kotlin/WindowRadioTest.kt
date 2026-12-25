@@ -199,6 +199,23 @@ class WindowRadioTest {
             assertEquals(NearbyStatus.Connected(1), t.status.value)
         }
 
+    /** A phone is left alone as somebody else's for that search only: the next one may be for just that phone, and so is *Reconnect now*. */
+    @Test fun aNewSearchLeavesNobodyAlone() {
+        val t = following()
+        t.start()
+        opens(beas)
+        t.leave("B1", 600)
+        val pairing = radio.create(NearbyLink.Identity())
+        pairing.start()
+        assertEquals(LeavePhone("B1", 0), asked.last())
+        pairing.leave("B1", 600)
+        radio.again()
+        assertEquals(listOf(LeavePhone("B1", 0), Radio(false), Radio(true)), asked.takeLast(3))
+        // once is enough
+        radio.again()
+        assertEquals(listOf(LeavePhone("B1", 0), Radio(false), Radio(true), Radio(false), Radio(true)), asked.takeLast(5))
+    }
+
     /** Half a message of one phone and half of the next one's are no message. */
     @Test fun twoPhonesNeverMix() {
         val t = following()

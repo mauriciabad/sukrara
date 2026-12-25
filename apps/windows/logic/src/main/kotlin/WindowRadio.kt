@@ -46,6 +46,15 @@ class WindowRadio(
     /** The last phone that was left alone for a while because its connections fail. */
     private var failing: String? = null
 
+    /** The phones left alone as somebody else's ([Search.leave]). A new search may be for just one of them, so it starts without this. */
+    private val others = LinkedHashSet<String>()
+
+    /** They may be connected again at once. */
+    private fun forgetOthers() {
+        others.forEach { tell(LeavePhone(it, 0)) }
+        others.clear()
+    }
+
     override fun create(identity: NearbyLink.Identity): NearbyTransport = Search(identity)
 
     /** What the window says of its radio. Nothing of a phone that isn't the connected one counts: it was left meanwhile. */
@@ -65,6 +74,7 @@ class WindowRadio(
             if (searches.isEmpty()) return@held
             over()
             failing?.let { tell(LeavePhone(it, 0)) }
+            forgetOthers()
             tell(Radio(on = false))
             tell(Radio(on = true))
         }
@@ -190,6 +200,7 @@ class WindowRadio(
                 if (ended || this in searches) return@held
                 // it was connected for another search, whose greeting it has had
                 hangUp()
+                forgetOthers()
                 searches += this
                 if (searches.size == 1) {
                     state = NearbyStatus.Searching
@@ -235,10 +246,18 @@ class WindowRadio(
         ) = held {
             if (searches.lastOrNull() !== this) return@held
             if (phone == this@WindowRadio.phone) over()
+            // a phone changes its address: the oldest are over
+            if (others.size >= MOST_OTHERS) others.remove(others.first())
+            others += phone
             tell(LeavePhone(phone, seconds.toInt()))
         }
 
         /** The window looks all the time, and by itself again as soon as Bluetooth is there. */
         override fun refresh() = Unit
+    }
+
+    private companion object {
+        /** More than are left alone in one search. */
+        const val MOST_OTHERS = 100
     }
 }
