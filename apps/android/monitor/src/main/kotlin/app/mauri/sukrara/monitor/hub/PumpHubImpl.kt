@@ -206,6 +206,21 @@ class PumpHubImpl(
             }
         }
 
+    /** [change] puts another history's rows in the store's place: what came of the ones before goes from here, and the others' replay. */
+    suspend fun another(change: suspend () -> Unit) =
+        withContext(serial) {
+            answered()
+            val s =
+                lock.withLock {
+                    change()
+                    feeds.keys.retainAll(feeding)
+                    pending.clear()
+                    store.also { store = null }
+                }
+            publish()
+            s?.let { open(it) }
+        }
+
     /**
      * Source [id] reads another person's pump now (Medtrum EasyView's *Whose pump*, another account): its stored rows go
      * and it starts again from nothing, so the one before's insulin, modes and parts never show as theirs (the Mac's the
