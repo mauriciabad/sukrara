@@ -6,8 +6,8 @@ import SukraraAlerts
 import SukraraCore
 
 /// Runs `sc` over the rules alone (`RulesDevice`).
-@MainActor public func runScenario(_ sc: Scenario) throws -> [String] {
-    try runScenario(sc) { RulesDevice($0, $1, at: $2) }
+@MainActor public func runScenario(_ sc: Scenario) async throws -> [String] {
+    try await runScenario(sc) { RulesDevice($0, $1, at: $2) }
 }
 
 /// Runs `sc` (driver: SPEC §7) on the devices `device` makes (the wearer's, and one that follows her) and returns one line per
@@ -15,7 +15,7 @@ import SukraraCore
 /// the devices are: the rules a second time, over everything but her notification actions (SPEC §2).
 @MainActor public func runScenario(
     _ sc: Scenario, device: @MainActor (ScenarioRole, AlertSettings, Date) throws -> any ScenarioDevice
-) throws -> [String] {
+) async throws -> [String] {
     let base = 1_760_000_040  // a whole minute
     // `at HH:MM`: that time of the same day (UTC)
     let t0 = sc.at.map { base - base % 86400 + $0 * 60 } ?? base
@@ -123,49 +123,49 @@ import SukraraCore
     let wearer = try device(.wearer, s, clock)
     // also without `mirror`: whoever follows her hears of her pump and her sensor's end (SPEC §8, §10)
     let follower = try device(sc.own ? .ownRules : .mirroring, s, real)
-    func wearerHears(_ input: ScenarioInput) throws {
-        note(try wearer.hear(input, now: clock, monotonic: mono), "")
+    func wearerHears(_ input: ScenarioInput) async throws {
+        note(try await wearer.hear(input, now: clock, monotonic: mono), "")
     }
     // `follower offline|online`: nothing of the wearer's comes; `follower asleep|awake`: nor does it wake for anything
     var offline = false
     var asleep = false
     // `follower alerts off|on`: its own switch, beside the wearer's
     var followerOn = true
-    func followerHears(_ input: ScenarioInput) throws {
+    func followerHears(_ input: ScenarioInput) async throws {
         if asleep || (offline && input.isHers) { return }
-        note(try follower.hear(input, now: followerClock, monotonic: mono), "follower ")
+        note(try await follower.hear(input, now: followerClock, monotonic: mono), "follower ")
     }
 
     // the wearer's phone as its followers hear it: its run without her notification actions, with its escalation of an
     // unanswered very low (#39)
     var shared = AlertEngine(context: AlertContext(settings: s, timeZone: utc))
     var watch = EscalationWatch()
-    func share(_ effects: [AlertEffect], answer: Bool) throws {
+    func share(_ effects: [AlertEffect], answer: Bool) async throws {
         guard sc.mirror, !sc.own else { return }
         for event in watch.step(
             shared: effects, answer: answer, newest: shared.showing(.level), settings: s.escalation, at: clock)
         {
-            try followerHears(.wearer(event))
+            try await followerHears(.wearer(event))
         }
     }
     /// An action on the wearer's phone (never shared): `answer` = it answers a very low there.
-    func wearerDoes(_ input: ScenarioInput, answer: Bool = false) throws {
-        try wearerHears(input)
-        try share([], answer: answer)
+    func wearerDoes(_ input: ScenarioInput, answer: Bool = false) async throws {
+        try await wearerHears(input)
+        try await share([], answer: answer)
     }
     /// What the wearer's device and the rules it shares both hear (`rules`); a follower's own rules get the sensor and the
     /// treatments as the wearer's phone sends them.
-    func both(_ input: ScenarioInput, _ rules: AlertInput) throws {
-        try wearerHears(input)
+    func both(_ input: ScenarioInput, _ rules: AlertInput) async throws {
+        try await wearerHears(input)
         guard sc.mirror else { return }
         switch input {
-        case .sensor, .treatments: try followerHears(input)
+        case .sensor, .treatments: try await followerHears(input)
         default: break
         }
         let effects = shared.handle(rules, at: clock, monotonic: mono)
         var answer = false
         if case .treatments = rules { answer = watch.answeredBy(shared.doses) }
-        try share(effects, answer: answer)
+        try await share(effects, answer: answer)
     }
     // SPEC §1 "Imported readings": what Import history brought back on the wearer's phone that it hasn't sent yet, and the
     // time of the source's own newest reading
@@ -220,14 +220,14 @@ import SukraraCore
     var pumpLate: Int64 = 0
     var nextPumpEvent: Int?
     /// The wearer's pump event reaching the follower now: the alarms the pump had at its `t`.
-    func pumpSend(_ t: Int) throws {
+    func pumpSend(_ t: Int) async throws {
         let at = Int64(t) - pumpLate * 60
         let open = pumpAlarms.filter { $0.t <= at && ($0.cleared ?? Int64.max) > at }.map {
             var a = $0
             a.cleared = nil
             return a
         }
-        try followerHears(
+        try await followerHears(
             .pumpAlarms(
                 pumpGone
                     ? .noPump
@@ -237,7 +237,7 @@ import SukraraCore
     // SPEC §10 (`ended`): what the follower's source says of the sensor's end
     var sensorNow: SensorEndNow?
     var sensorSaid: SensorEndNow?
-    if sc.ended { try followerHears(.sensorEnd(nil)) }
+    if sc.ended { try await followerHears(.sensorEnd(nil)) }
 
     var glucose = 0.0
     /// `moving`: mg/dL a minute from `movingFrom` (scenario s) on.
@@ -297,11 +297,11 @@ import SukraraCore
                 }
                 if let window {
                     sensorOn = false
-                    try both(.sensor(window), .sensor(window))
+                    try await both(.sensor(window), .sensor(window))
                 }
             case "source":
                 guard w.count > 1, w[1] == "started" else { throw ScenarioError.bad("unknown event: \(ev)") }
-                try both(.sourceStarted, .source(since: clock))
+                try await both(.sourceStarted, .source(since: clock))
             case "import":
                 // the Mac imports nothing: the wearer's rules never get it, a follower as the wearer's phone sends it
                 guard w.count == 4, let mgdl = Int(w[1]), w[2] == "age", let old = Int(w[3]) else {
@@ -313,14 +313,14 @@ import SukraraCore
                 offset += by
                 clock = real.addingTimeInterval(offset)
                 watch.shiftBack(-by)
-                try both(.clockChanged, .tick)  // the system's clock-change notice (the app ticks the alerts)
+                try await both(.clockChanged, .tick)  // the system's clock-change notice (the app ticks the alerts)
             case "zone":
                 guard w.count == 2, let zone = zoneOffset(w[1]) else { throw ScenarioError.bad("unknown event: \(ev)") }
                 shared.timeZone = zone
-                try both(.zoneChanged(zone), .tick)
+                try await both(.zoneChanged(zone), .tick)
             case "carbs", "insulin":
                 treatments.append((w[0] == "carbs" ? .carbs : .rapidInsulin, clock, false))
-                try both(.treatments(live()), .treatments(live()))
+                try await both(.treatments(live()), .treatments(live()))
             case "pump" where w.count > 1 && ["on", "stops", "late", "none"].contains(w[1]):
                 pumpSaid = true
                 switch w[1] {
@@ -338,7 +338,7 @@ import SukraraCore
                     pumpFlow = false
                     pumpGone = true
                 }
-                if pumpFlow || pumpGone { try pumpSend(t) }
+                if pumpFlow || pumpGone { try await pumpSend(t) }
             // the wearer's pump raises or clears an alarm (SPEC §8): sent at once while its events flow
             case "alarm":
                 guard w.count > 1, let kind = AlarmKind(rawValue: w[1]) else {
@@ -357,7 +357,7 @@ import SukraraCore
                     pumpSaid = true
                     pumpFlow = true
                 }
-                if pumpFlow { try pumpSend(t) }
+                if pumpFlow { try await pumpSend(t) }
             case "pump":
                 // `pump <u> <source> [<field>=<value>…]`: an insulin record from a pump or a loop through the
                 // automatic-dose guard: a bolus she gave is logged as rapid insulin, an automatic dose never reaches
@@ -370,84 +370,84 @@ import SukraraCore
                 }
                 if !AutomaticDose.of(source: w[2], fields: fields) {
                     treatments.append((.rapidInsulin, clock, false))
-                    try both(.treatments(live()), .treatments(live()))
+                    try await both(.treatments(live()), .treatments(live()))
                 }
             case "delete":
                 let k: TreatmentKind = w[1] == "carbs" ? .carbs : .rapidInsulin
                 if let i = treatments.lastIndex(where: { $0.kind == k && !$0.deleted }) { treatments[i].deleted = true }
-                try both(.treatments(live()), .treatments(live()))
+                try await both(.treatments(live()), .treatments(live()))
             case "mute":
                 if w[1] == "all" {
-                    try wearerDoes(.muteAll(until: try allEnd(w, 2, from: clock)), answer: true)
+                    try await wearerDoes(.muteAll(until: try allEnd(w, 2, from: clock)), answer: true)
                 } else {
                     let m = try minutes(w, 2) ?? s.notificationActions.muteMin
                     let sd = try side(w[1])
-                    try wearerDoes(.mute(sd, minutes: m), answer: sd == .low)
+                    try await wearerDoes(.mute(sd, minutes: m), answer: sd == .low)
                 }
-            case "relax": try wearerDoes(.remindLess(try side(w[1])), answer: try side(w[1]) == .low)
+            case "relax": try await wearerDoes(.remindLess(try side(w[1])), answer: try side(w[1]) == .low)
             case "unmute":
                 if w[1] == "all" {
-                    try wearerDoes(.unmuteAll, answer: true)
+                    try await wearerDoes(.unmuteAll, answer: true)
                 } else {
-                    try wearerDoes(.unmute(try side(w[1])), answer: try side(w[1]) == .low)
+                    try await wearerDoes(.unmute(try side(w[1])), answer: try side(w[1]) == .low)
                 }
-            case "unrelax": try wearerDoes(.remindAsUsual(try side(w[1])), answer: try side(w[1]) == .low)
+            case "unrelax": try await wearerDoes(.remindAsUsual(try side(w[1])), answer: try side(w[1]) == .low)
             // the wearer's phone locks or unlocks; the person swipes its alert away (SPEC §1 "On the wrist")
             case "lock", "unlock": wearerWrist.lock(w[0] == "lock")
-            case "swipe" where w.count > 1 && w[1] == "check": try wearerHears(.swiped(.setCheck))
+            case "swipe" where w.count > 1 && w[1] == "check": try await wearerHears(.swiped(.setCheck))
             case "swipe":
                 guard w.count > 1 else { throw ScenarioError.bad("unknown event: \(ev)") }
                 wearerWrist.swipe(try kind(w[1]))
-                try wearerHears(.swiped(.alert(try kind(w[1]))))
+                try await wearerHears(.swiped(.alert(try kind(w[1]))))
             // the wearer taps, swipes or opens the alert: an answer on the wearer's phone (#39)
-            case "ack": try share([], answer: try side(w[1]) == .low)
+            case "ack": try await share([], answer: try side(w[1]) == .low)
             case "follower":
                 switch (w[1], w.count > 2 ? w[2] : "") {
                 // the follower's pump alerts (SPEC §8) and *Sensor ended* (§10), also without `mirror`
                 case ("restart", _):
                     sensorNow?.sourceStart = Int64(t)
-                    try followerHears(.restart)
+                    try await followerHears(.restart)
                 case ("offline", _), ("online", _):
                     offline = w[1] == "offline"
-                    if sc.mirror { try followerHears(.treatments(live())) }  // the log comes whole
+                    if sc.mirror { try await followerHears(.treatments(live())) }  // the log comes whole
                 case ("asleep", _), ("awake", _):
                     asleep = w[1] == "asleep"
-                    try followerHears(.tick)
-                    if sc.mirror { try followerHears(.treatments(live())) }
+                    try await followerHears(.tick)
+                    if sc.mirror { try await followerHears(.treatments(live())) }
                 case ("alerts", let on) where ["on", "off"].contains(on):
                     followerOn = on == "on"
-                    try followerHears(.settings(mine(s)))
+                    try await followerHears(.settings(mine(s)))
                 case ("clock", _):
                     followerOffset += try clockChange(w, 2, ev)
-                    try followerHears(.clockChanged)
-                case ("swipe", "sensor_ended"): try followerHears(.swiped(.sensorEnded))
+                    try await followerHears(.clockChanged)
+                case ("swipe", "sensor_ended"): try await followerHears(.swiped(.sensorEnded))
                 case ("swipe", let k) where PumpAlertKind(rawValue: k) != nil:
-                    try followerHears(.swiped(.pump(PumpAlertKind(rawValue: k)!)))
+                    try await followerHears(.swiped(.pump(PumpAlertKind(rawValue: k)!)))
                 case ("lock", _), ("unlock", _): followerWrist.lock(w[1] == "lock")
                 case ("swipe", let k):
                     followerWrist.swipe(try kind(k))
-                    try followerHears(.swiped(.alert(try kind(k))))
-                case ("mute", "all"): try followerHears(.muteAll(until: try allEnd(w, 3, from: followerClock)))
+                    try await followerHears(.swiped(.alert(try kind(k))))
+                case ("mute", "all"): try await followerHears(.muteAll(until: try allEnd(w, 3, from: followerClock)))
                 case ("mute", let k):
-                    try followerHears(
+                    try await followerHears(
                         .mute(try side(k), minutes: try minutes(w, 3) ?? s.notificationActions.muteMin))
-                case ("relax", let k): try followerHears(.remindLess(try side(k)))
-                case ("unmute", "all"): try followerHears(.unmuteAll)
-                case ("unmute", let k): try followerHears(.unmute(try side(k)))
-                case ("unrelax", let k): try followerHears(.remindAsUsual(try side(k)))
+                case ("relax", let k): try await followerHears(.remindLess(try side(k)))
+                case ("unmute", "all"): try await followerHears(.unmuteAll)
+                case ("unmute", let k): try await followerHears(.unmute(try side(k)))
+                case ("unrelax", let k): try await followerHears(.remindAsUsual(try side(k)))
                 default: throw ScenarioError.bad("unknown event: \(ev)")
                 }
             case "set" where w.count > 2 && w[1] == "day":
                 guard let n = Double(w[2]) else { throw ScenarioError.bad("unknown event: \(ev)") }
-                try wearerHears(.pumpSet(PumpSetNow(start: clock.addingTimeInterval(-n * 86400))))
-            case "set" where w.count > 1 && w[1] == "changed": try wearerHears(.pumpSet(PumpSetNow(start: clock)))
-            case "set" where w.count > 1 && w[1] == "unknown": try wearerHears(.pumpSet(PumpSetNow(start: nil)))
+                try await wearerHears(.pumpSet(PumpSetNow(start: clock.addingTimeInterval(-n * 86400))))
+            case "set" where w.count > 1 && w[1] == "changed": try await wearerHears(.pumpSet(PumpSetNow(start: clock)))
+            case "set" where w.count > 1 && w[1] == "unknown": try await wearerHears(.pumpSet(PumpSetNow(start: nil)))
             case "set":
                 for kv in w.dropFirst() where try !setTrend(kv) { try applySetting(&s, kv) }
-                try followerHears(.settings(mine(s)))
-                try both(.settings(s), .settings(s))
+                try await followerHears(.settings(mine(s)))
+                try await both(.settings(s), .settings(s))
             case "restart":
-                try wearerHears(.restart)
+                try await wearerHears(.restart)
                 // the followers' alerts stay as they are
                 shared =
                     AlertEngine.restore(
@@ -456,7 +456,7 @@ import SukraraCore
             default: throw ScenarioError.bad("unknown event: \(ev)")
             }
         }
-        if let p = nextPumpEvent, p <= t { try pumpSend(t) }
+        if let p = nextPumpEvent, p <= t { try await pumpSend(t) }
         if sensorOn, let r = nextReading, r <= t {
             // stamped by the wearer's clock; the follower gets it with the wearer's own time
             // ⌊mg/dL + moving × minutes since + 0.5⌋ (SPEC §7)
@@ -470,33 +470,33 @@ import SukraraCore
             let own = trend.flatMap { $0 == .pump ? nil : $0 } ?? .ownStandard
             guard var reading = TrendRate.annotate(delivered, same.use(own, pump: pump)).last(where: { $0.t == stamp })
             else { throw ScenarioError.bad("no reading at \(stamp)") }
-            try both(.reading(reading), .reading(GlucoseSample(reading)))
+            try await both(.reading(reading), .reading(GlucoseSample(reading)))
             if sc.mirror || sc.ended {
                 reading.t.addTimeInterval(-offset)
-                try followerHears(.reading(reading))
+                try await followerHears(.reading(reading))
             }
             ownNewest = max(ownNewest, t - age * 60)
             nextReading = t + every * 60
         } else if let tm = timer, tm <= t {
-            try both(.tick, .tick)
-            try followerHears(.tick)
+            try await both(.tick, .tick)
+            try await followerHears(.tick)
         } else if let ft = followerTimer, ft <= t {
-            try followerHears(.tick)
+            try await followerHears(.tick)
         }
         let due = imports.filter { $0.t <= ownNewest || t - $0.t >= importedHold }.sorted { $0.t < $1.t }
         imports.removeAll { $0.t <= ownNewest || t - $0.t >= importedHold }
         if sc.mirror {
             for i in due {
-                try followerHears(
+                try await followerHears(
                     .reading(Reading(t: Date(timeIntervalSince1970: TimeInterval(i.t)), mgdl: i.mgdl)))
             }
         }
         if sc.ended, sensorNow != sensorSaid {
-            try followerHears(.sensorEnd(sensorNow))
+            try await followerHears(.sensorEnd(sensorNow))
             sensorSaid = sensorNow
         }
-        note(try wearer.settle(now: clock, monotonic: mono), "")
-        if !asleep { note(try follower.settle(now: followerClock, monotonic: mono), "follower ") }
+        note(try await wearer.settle(now: clock, monotonic: mono), "")
+        if !asleep { note(try await follower.settle(now: followerClock, monotonic: mono), "follower ") }
         tellWrist()
         func onScenarioTime(_ d: Date?, _ offset: TimeInterval) -> Int? {
             d.map { Int(($0.timeIntervalSince1970 - offset).rounded(.up)) }

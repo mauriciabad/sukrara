@@ -50,6 +50,8 @@ final class PhoneCenter: NotificationPosting {
     /// Planned alarms are this far apart: one nobody stopped still rings, a second on top of it says nothing new. The
     /// rings between them are notifications with sound.
     static let alarmsApart: TimeInterval = 15 * 60
+    /// A planned ring nobody wants any more goes first when it is this near.
+    static let aboutToRing: TimeInterval = 10
     /// A notification that sounded this recently isn't touched: taking it away would cut its sound.
     static let sounding: TimeInterval = 30
 
@@ -75,6 +77,8 @@ final class PhoneCenter: NotificationPosting {
             var kind: String
             /// What it says and how it sounds: another one is planned again.
             var look: String
+            /// The alarm's own title and sound.
+            var sounds: [String]
             var alarm: Bool
         }
         struct Rung: Codable, Equatable {
@@ -137,7 +141,10 @@ final class PhoneCenter: NotificationPosting {
             }
             save()
             // it is on the screen with its sound still going
-            if clock.now.timeIntervalSince(planned.at) < Self.sounding { return nil }
+            if clock.now.timeIntervalSince(planned.at) < Self.sounding {
+                system.removeDelivered([place])
+                return nil
+            }
             let error = await system.add(Self.silent(request))
             if error == nil { takeAwayShown(place) }
             return error
@@ -239,45 +246,55 @@ final class PhoneCenter: NotificationPosting {
     func plan(_ notes: [PlannedNote]) {
         newestPlan += 1
         let mine = newestPlan
+        let made = clock.now
         then { [self] in
             // several inputs at once: only the last one's plan counts
             guard mine == newestPlan else { return }
-            await arrange(notes)
+            await arrange(notes, made: made)
         }
     }
 
     /// First what is new, soonest first, then what no longer holds goes: Sukrara may be stopped at any point, and must
-    /// leave a ring too many rather than none.
-    private func arrange(_ notes: [PlannedNote]) async {
+    /// leave a ring too many rather than none. Only one that no longer holds and is about to ring goes before.
+    ///
+    /// `made`: the rules knew nothing due up to then that isn't in `notes`. Whatever falls due while iOS is given the plan
+    /// and isn't in it goes too, with its sound: this is the one place that ends a planned ring nobody wants any more.
+    private func arrange(_ notes: [PlannedNote], made: Date) async {
         let waiting = Set(await system.waiting().map(\.identifier))
         let alarms = system.alarmsAllowed ? system.alarms() ?? [:] : [:]
         let wanted = Set(notes.map(\.id))
         var roomMade = false
-        var lastAlarm = book.alarm.flatMap { alarms[$0.id] == true ? $0.at : nil }
-        func leave() {
-            for (id, p) in book.planned where !wanted.contains(id) && p.at > clock.now {
+        var lastAlarm = book.alarm.flatMap { alarms[$0.id] != nil ? $0.at : nil }
+        func leave(until end: Date = .distantFuture) {
+            for (id, p) in book.planned where !wanted.contains(id) && p.at > made && p.at < end {
                 system.removeWaiting([id])
+                system.removeDelivered([id])
                 if p.alarm { system.endAlarm(Self.alarmID(id)) }
                 book.planned[id] = nil
             }
         }
+        leave(until: made.addingTimeInterval(Self.aboutToRing))
         for note in notes where note.at > clock.now {
             let kind = note.content.sound == nil ? nil : note.content.userInfo[Notifier.alarmKey] as? String
             let far = lastAlarm.map { note.at.timeIntervalSince($0) >= Self.alarmsApart } ?? true
             var alarm = kind != nil && system.alarmsAllowed && far
             let look = Self.look(note.content)
             let had = book.planned[note.id]
-            if alarm, had?.alarm != true || had?.look != look || alarms[Self.alarmID(note.id)] == nil {
-                let set = AlarmToSet(
-                    id: Self.alarmID(note.id), at: note.at, title: note.content.title,
-                    sound: note.content.userInfo[Notifier.soundKey] as? String)
-                if had?.alarm == true { system.endAlarm(set.id) }
-                do { try await system.setAlarm(set) } catch {
+            // the alarm shows no value: a new one in the notification doesn't touch it
+            let sounds = [note.content.title, note.content.userInfo[Notifier.soundKey] as? String ?? ""]
+            if alarm, had?.alarm != true || had?.sounds != sounds || alarms[Self.alarmID(note.id)] == nil {
+                func set() -> AlarmToSet {
+                    AlarmToSet(
+                        id: Self.alarmID(note.id), at: max(note.at, clock.now.addingTimeInterval(Self.lead)),
+                        title: note.content.title, sound: note.content.userInfo[Notifier.soundKey] as? String)
+                }
+                if had?.alarm == true { system.endAlarm(Self.alarmID(note.id)) }
+                do { try await system.setAlarm(set()) } catch {
                     // too many of them: those that no longer hold make room, once
                     if !roomMade {
                         roomMade = true
                         leave()
-                        alarm = (try? await system.setAlarm(set)) != nil
+                        alarm = (try? await system.setAlarm(set())) != nil
                     } else {
                         alarm = false
                     }
@@ -297,14 +314,15 @@ final class PhoneCenter: NotificationPosting {
                 if had?.alarm == true, !alarm { system.endAlarm(Self.alarmID(note.id)) }
             }
             book.planned[note.id] = .init(
-                at: note.at, place: Self.place(of: note.content), kind: kind ?? "", look: look, alarm: alarm)
+                at: note.at, place: Self.place(of: note.content), kind: kind ?? "", look: look, sounds: sounds,
+                alarm: alarm)
         }
         leave()
         // whatever waits under our name without being in the book (a stop between the two)
         let strays = waiting.filter { $0.hasPrefix(Notifier.plannedID) && !wanted.contains($0) }
         if !strays.isEmpty { system.removeWaiting(Array(strays)) }
         let known = Set(book.planned.keys.map(Self.alarmID) + [book.alarm?.id].compactMap { $0 })
-        for id in alarms.keys where !known.contains(id) { system.endAlarm(id) }
+        for id in (system.alarms() ?? alarms).keys where !known.contains(id) { system.endAlarm(id) }
         save()
     }
 

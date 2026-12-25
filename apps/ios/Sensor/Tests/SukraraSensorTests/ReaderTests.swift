@@ -32,7 +32,8 @@ import Testing
             let credential = sensor.credential
             let log = SensorLog(folder: folder)
             reader = Libre3Reader(
-                folder: folder, secrets: store, credential: AppCredential(folder: folder, log: log.add, known: credential),
+                folder: folder, secrets: store,
+                credential: AppCredential(folder: folder, log: log.add, known: credential),
                 trusted: [sensor.signer.publicKey.x963Representation], log: log, clock: time.clock, later: time.later,
                 makeRadio: { [sensor] _ in sensor }, attach: { [sensor] in sensor.delegate = $1 })
             reader.start { [unowned self] in
@@ -65,7 +66,7 @@ import Testing
 
         /// The minutes of `readings`, by the sensor's start.
         var minutes: [Int] {
-            readings.map { Int(($0.t.timeIntervalSince1970 - facts!.start.timeIntervalSince1970) / 60) - 1 }
+            readings.map { Int(($0.t.timeIntervalSince(facts!.start) / 60).rounded()) - 1 }
         }
     }
 
@@ -173,6 +174,80 @@ import Testing
         #expect(p.states.last == .live)
     }
 
+    @Test func aWeakSignalIsNoRefusal() {
+        let p = Phone()
+        p.scan()
+        p.live(1000...1000)
+        p.sensor.isWeak = true
+        p.sensor.dropsAt = 0x08
+        p.sensor.leave(itself: false)
+        for _ in 0..<2_000 where p.sensor.connects < 30 { p.sensor.run(once: true) }
+        #expect(p.sensor.connects >= 30)
+        #expect(!p.states.contains(.taken))
+        p.sensor.dropsAt = nil
+        p.sensor.run()
+        p.live(1001...1001)
+        #expect(p.states.last == .live)
+    }
+
+    /// It neither answers nor leaves: that is told too, not tried for ever.
+    @Test func aSensorThatOnlyFallsSilent() {
+        let p = Phone()
+        p.scan()
+        p.live(1000...1000)
+        p.sensor.isMute = true
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.pass(600)
+        #expect(p.states.last == .taken)
+    }
+
+    @Test func theLibreAppHoldsTheLink() {
+        let p = Phone()
+        p.sensor.isHeld = true
+        p.scan()
+        p.live(500...500)
+        #expect(p.states.last == .live)
+    }
+
+    /// The sensor dropped a key of a pairing that broke off: the full pairing is done again.
+    @Test func aHalfPairingThatTheSensorForgot() {
+        let p = Phone()
+        var half = p.sensor.pairing
+        half.key = Data(count: 16)
+        #expect(p.reader.take(half))
+        p.sensor.dropsAt = 0x11
+        for _ in 0..<100 where p.sensor.connects < 2 { p.sensor.run(once: true) }
+        p.sensor.dropsAt = nil
+        p.sensor.run()
+        #expect(p.sensor.fullPairings == 1)
+        #expect(p.reader.pairing?.isProven == true)
+    }
+
+    /// Unanswered, a request is made again at the next connection; a value told before a restart isn't told again.
+    @Test func anUnansweredGapStaysOpen() {
+        let p = Phone()
+        p.scan()
+        p.sensor.status(1000)
+        p.sensor.glucose(1000, 120)
+        p.time.pass(3)
+        p.sensor.history(900, [100, 101, 102])
+        p.time.pass(50)
+        #expect(Set(p.minutes) == [900, 905, 910, 1000])
+        p.sensor.drop()
+        p.launch()
+        p.sensor.status(1001)
+        p.sensor.glucose(1001, 120)
+        p.sensor.run()
+        #expect(p.sensor.asked.last?.prefix(2) == Data([1, 0]))
+        p.sensor.history(900, [100, 101, 102, 103])
+        p.time.pass(3)
+        for m in 990...1000 { p.sensor.minute(m, 119) }
+        p.time.pass(10)
+        #expect(p.minutes.sorted() == [900, 905, 910, 915] + Array(990...1001))
+        #expect(Set(p.readings.map(\.t)).count == p.readings.count)
+    }
+
     @Test func aClearNoStopsSoonerThanALostLink() {
         let p = Phone()
         p.sensor.refusesWith = 0x07
@@ -186,7 +261,13 @@ import Testing
         p.scan()
         p.live(1000...1000)
         // what the sensor had of before is asked for and told: nothing is missing up to here
-        p.time.pass(10)
+        p.time.pass(3)
+        p.sensor.history(900, [100])
+        p.time.pass(3)
+        p.sensor.minute(999, 119)
+        p.time.pass(4)
+        let before = Set(p.minutes)
+        #expect(before == [900, 999, 1000])
         p.sensor.isNear = false
         p.sensor.leave()
         p.sensor.run()
@@ -208,7 +289,7 @@ import Testing
         p.time.pass(4)
         // 1010 to 1020 came as 5-minute values before the minutes did
         #expect(p.minutes.sorted().last == 1040)
-        #expect(Set(p.minutes) == Set([1000, 1005] + Array(1010...1040)))
+        #expect(Set(p.minutes) == before.union([1005]).union(1010...1040))
         #expect(p.minutes.count == Set(p.minutes).count)
         #expect(p.readings.allSatisfy { $0.t.timeIntervalSince1970 <= p.time.now })
     }
@@ -374,7 +455,8 @@ import Testing
         p.sensor.isTaken = true
         p.sensor.leave()
         p.sensor.run()
-        let log = p.reader.log.text
+        // without the times: three digits of one may be anything
+        let log = p.reader.log.text.split(separator: "\n").map { $0.drop { $0 != " " } }.joined(separator: "\n")
         #expect(log.contains("authorized") && log.contains("not recognised"))
         let key = p.sensor.kept!.hex
         for secret in [

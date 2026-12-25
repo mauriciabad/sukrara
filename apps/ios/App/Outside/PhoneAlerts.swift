@@ -30,9 +30,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     ) -> Notifier {
         let center = PhoneCenter(system: rings, clock: clock, store: BookFile(paths: paths))
         center.hold = {
-            let app = UIApplication.shared
-            let id = app.beginBackgroundTask(withName: "alerts")
-            return { app.endBackgroundTask(id) }
+            Self.awake("alerts")
         }
         self.center = center
         sounds = Bundle.main.resourceURL.map { SoundLibrary(source: $0, paths: paths) }
@@ -46,6 +44,18 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         system.setNotificationCategories(Notifier.categories(.preferred()))
         Task { await rings.refresh() }
         return notifier
+    }
+
+    /// Keeps the app awake until what it returns is called, or iOS's time is up.
+    static func awake(_ name: String) -> () -> Void {
+        var id = UIBackgroundTaskIdentifier.invalid
+        let end = {
+            guard id != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(id)
+            id = .invalid
+        }
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { MainActor.assumeIsolated { end() } }
+        return end
     }
 
     /// The rules are there: they plan ahead from now on, and get what the person answered meanwhile.

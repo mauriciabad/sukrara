@@ -133,10 +133,13 @@ final class SourceDesk: Desk, Accounts {
             ] {
                 try? places.secrets.delete(account: account)
             }
+            await sensor?.forget()
             choice = SourceChoice(isLeaving: true)
         case .some(let kept): choice = kept
         }
         isOpen = true
+        // the app ended between the scan and the choice's file
+        if sensor?.isPaired == true { choice.pairing = .paired }
         listen()
         await follower.start()
         followIsKnown = true
@@ -304,6 +307,7 @@ final class SourceDesk: Desk, Accounts {
 
     /// Reads `kind` from now on; with another source in use, as soon as `kind` gives glucose.
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer {
+        await opening?.value
         guard isOpen else { return .failure(.notStored) }
         if kind == .dexcomShare, dexcom.pending != nil {
             // each account has a history of its own: this one never goes on with another's
@@ -455,6 +459,8 @@ final class SourceDesk: Desk, Accounts {
     }
 
     private func hear(_ news: SourceNews, from running: Running) {
+        // the scan's sheet is still there, or was closed: what the sensor says is somebody's from its first word on
+        if running.read.kind == .sensor, sensor?.isPaired == true { paired(.paired) }
         if case .readings(let readings) = news, let newest = readings.map(\.t).max() {
             running.newest = max(running.newest ?? newest, newest)
         }
@@ -519,7 +525,11 @@ final class SourceDesk: Desk, Accounts {
     func scanSensor() async -> Result<ScanOutcome, Refusal> {
         guard let sensor else { return .failure(.noLogic) }
         let result = await sensor.scan()
-        if case .success(let outcome) = result { paired(outcome == .paired ? .paired : .libreAppHasIt) }
+        if sensor.isPaired {
+            paired(.paired)
+        } else if case .success(.libreAppHasIt) = result {
+            paired(.libreAppHasIt)
+        }
         return result
     }
 
@@ -530,9 +540,23 @@ final class SourceDesk: Desk, Accounts {
         return answer
     }
 
+    func forgetSensor() async -> Answer {
+        guard let sensor else { return .failure(.noLogic) }
+        guard change({ $0.pairing = .none }) else { return .failure(.notStored) }
+        await sensor.forget()
+        tellSource()
+        for running in [current, next] {
+            if let running, running.read.kind == .sensor { hear(.history(nil), from: running) }
+        }
+        return .success(())
+    }
+
     /// Once `paired` it stays so: a later scan only answers.
     private func paired(_ pairing: SourceFacts.Pairing) {
-        guard choice.pairing != .paired, choice.pairing != pairing, change({ $0.pairing = pairing }) else { return }
+        guard choice.pairing != .paired, choice.pairing != pairing else { return }
+        // on a full disk it is kept with the next change: the sensor has let go of the other phone already
+        choice.pairing = pairing
+        try? save()
         tellSource()
         guard pairing == .paired else { return }
         for running in [current, next] {

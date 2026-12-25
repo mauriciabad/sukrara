@@ -167,6 +167,7 @@ struct ReliabilityView: View {
                     }
                 }
             }
+            if model.source.mustBeAsked { LateNote() }
             Section {
                 Button("Try an Alarm in 10 Seconds") { Task { await model.tryAlarm() } }
             } footer: {

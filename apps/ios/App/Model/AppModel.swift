@@ -66,7 +66,7 @@ final class AppModel {
     private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
     private(set) var phone = PhoneFacts()
-    /// iOS told what it allows: until then neither the first start nor home can be right.
+    /// iOS told what it allows, or didn't in time: a first start that was ended goes on by it.
     private(set) var knowsPhone = false
     /// What *Undo* under the log's title takes back; it leaves by itself.
     private(set) var change: LogChange?
@@ -87,6 +87,7 @@ final class AppModel {
         self.logic = logic
         device = phone
         self.clock = clock
+        self.phone.setUp = phone.isSetUp
         logic.start { [weak self] in self?.take($0) }
     }
 
@@ -121,8 +122,7 @@ final class AppModel {
     // MARK: What the screens put together
 
     var page: AppPage {
-        .of(
-            knowsPhone: knowsPhone, isReady: isReady, why: why.state, source: source, link: link, phone: phone)
+        .of(isReady: isReady, why: why.state, source: source, link: link, phone: phone)
     }
 
     /// Someone else's glucose. Your own from your other phone isn't.
@@ -269,12 +269,13 @@ final class AppModel {
     func signInToLibreView(email: String, password: String) async -> Problem? {
         problem(.signIn, await logic.signInToLibreView(email: email, password: password))
     }
+    func forgetSensor() async -> Problem? { problem(.choose, await logic.forgetSensor()) }
 
     // MARK: The phone
 
     /// iOS never tells when a permission changes: asked at the start and each time the app comes to the front.
     func readPhone() async {
-        // seen once, just after iOS had started: it never answered. The glucose doesn't wait for that
+        // seen once, just after iOS had started: it never answered
         let late = Task { [weak self] in
             try? await Task.sleep(for: .seconds(4))
             guard !Task.isCancelled, let self, !knowsPhone else { return }

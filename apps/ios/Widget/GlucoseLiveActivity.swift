@@ -15,7 +15,7 @@ struct GlucoseLiveActivity: Widget {
                 if let card = Shown(context) {
                     CardPicture(shown: card, surface: .widgetCombined).frame(height: 128).padding(12)
                 } else {
-                    EndedText().padding()
+                    EndedText(alertsGoOn: context.state.alertsGoOn).padding()
                 }
             }
             .activityBackgroundTint(nil)
@@ -33,7 +33,7 @@ struct GlucoseLiveActivity: Widget {
                     if let card {
                         CardPicture(shown: card, surface: .widgetGraph).frame(height: 84)
                     } else {
-                        EndedText()
+                        EndedText(alertsGoOn: context.state.alertsGoOn)
                     }
                 }
             } compactLeading: {
@@ -112,10 +112,15 @@ private struct CardPicture: View {
 }
 
 private struct EndedText: View {
+    let alertsGoOn: Bool
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Open Sukrara to show your glucose here again").font(.headline)
-            Text("iPhone ends this after 8 hours. Your alerts go on.").font(.subheadline).foregroundStyle(.secondary)
+            (alertsGoOn
+                ? Text("iPhone ends this after 8 hours. Your alerts go on.") : Text("iPhone ends this after 8 hours."))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

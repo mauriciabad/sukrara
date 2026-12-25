@@ -224,6 +224,12 @@ public final class Libre3Reader {
 
     private var radio: (any SensorRadio)?
 
+    /// At launch, before anything is read from the disk: iOS has events for who is there at once. Only with a sensor, for
+    /// it makes iOS ask for Bluetooth.
+    public func wake() {
+        if pairing != nil, radio == nil { radio = makeRadio(log.add) }
+    }
+
     private func connect() {
         guard isStarted, let pairing else { return set(.none) }
         if let ended = pairing.ended, clock.now() - ended > 3600 {

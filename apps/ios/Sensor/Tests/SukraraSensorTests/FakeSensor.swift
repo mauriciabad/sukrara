@@ -29,6 +29,10 @@ final class FakeSensor: SensorRadio {
     var refusesWith: UInt8?
     /// Another phone scanned it: neither its PIN nor its key counts any more.
     var isTaken = false
+    /// The link breaks for want of signal.
+    var isWeak = false
+    /// It doesn't answer a wrong answer.
+    var isMute = false
     var controlFails = false
     /// The key it keeps from the last full pairing.
     private(set) var kept: Data?
@@ -99,8 +103,12 @@ final class FakeSensor: SensorRadio {
         }
     }
 
+    /// The Libre app on this iPhone holds the link: found within the call.
+    var isHeld = false
+
     func search(for name: String) {
         isSearching = true
+        if isHeld { return delegate!.found(id) }
         guard isNear, name == address else { return }
         work.append { [self] in
             guard isSearching else { return }
@@ -120,10 +128,10 @@ final class FakeSensor: SensorRadio {
     }
 
     /// The link breaks from the sensor's side.
-    func leave() {
+    func leave(itself: Bool = true) {
         isConnected = false
         work.removeAll()
-        work.append { [self] in delegate?.lost("CBErrorDomain 6") }
+        work.append { [self] in delegate?.lost(itself ? "CBErrorDomain 7" : "CBErrorDomain 6", bySensor: itself) }
     }
 
     func bluetooth(_ state: RadioState) {
@@ -144,7 +152,8 @@ final class FakeSensor: SensorRadio {
     func write(_ data: Data, _ channel: SensorChannel) {
         if channel == .control {
             work.append { [self] in delegate?.done(channel, error: controlFails ? "CBATTErrorDomain 128" : nil) }
-            if let cipher, let frame = try? DataFrame.parse(data), let plain = try? cipher.decrypt(frame, kind: .kind0) {
+            if let cipher, let frame = try? DataFrame.parse(data), let plain = try? cipher.decrypt(frame, kind: .kind0)
+            {
                 asked.append(plain)
             }
             return
@@ -172,7 +181,8 @@ final class FakeSensor: SensorRadio {
     }
 
     private func command(_ code: UInt8) {
-        if dropsAt == code { return leave() }
+        if dropsAt == code { return leave(itself: !isWeak) }
+        if isMute, code == 0x08 { return }
         switch code {
         case 0x02: certificateIn = Data()
         case 0x03:
@@ -205,7 +215,8 @@ final class FakeSensor: SensorRadio {
             let aes = AESCCM.commonCryptoBlockEncrypt(key: trying)
             guard !isTaken,
                 let plain = try? AESCCM.decrypt(
-                    nonce: nonce, ciphertext: Data(challengeIn.prefix(36)), tag: Data(challengeIn.dropFirst(36).prefix(4)),
+                    nonce: nonce, ciphertext: Data(challengeIn.prefix(36)),
+                    tag: Data(challengeIn.dropFirst(36).prefix(4)),
                     aes: aes), Data(plain.suffix(4)) == pin
             else { return leave() }
             if !phonePoint.isEmpty { kept = trying }
@@ -245,7 +256,9 @@ final class FakeSensor: SensorRadio {
     }
 
     func glucose(_ minute: Int, _ mgdl: Int, rate: Int = 50, old: (Int, Int) = (0, 0)) {
-        send(words(minute, mgdl, rate, 0, 0, old.0, old.1) + Data([0]) + words(mgdl, old.1) + Data(count: 10), .kind3, .glucose)
+        send(
+            words(minute, mgdl, rate, 0, 0, old.0, old.1) + Data([0]) + words(mgdl, old.1) + Data(count: 10), .kind3,
+            .glucose)
     }
 
     func history(_ first: Int, _ values: [Int]) {

@@ -210,6 +210,48 @@ import Testing
         #expect((rings.last?.at.timeIntervalSince(clock.now) ?? 0) > 11 * 3600)
     }
 
+    /// A source that must be asked: asleep the iPhone can't, so iOS never gets a no data ring. A low's repeats it does.
+    @Test func noDataIsNeverPlannedForASourceThatMustBeAsked() {
+        let c = controller()
+        read(c, 110)
+        #expect(plan.first == "no_data 20")
+        c.asksSource = true
+        #expect(plan.isEmpty)
+        clock.advance(by: 60)
+        read(c, 50)
+        #expect(plan.first == "very_low 5")
+        #expect(!plan.contains { $0.hasPrefix("no_data") })
+        c.asksSource = false
+        #expect(plan.contains { $0.hasPrefix("no_data") })
+    }
+
+    /// Three hours asleep, with a low's repeats rung by iOS meanwhile: the source has two minutes to answer.
+    @Test func afterASleepTheSourceIsAskedFirst() {
+        let c = controller()
+        c.asksSource = true
+        read(c, 50)
+        clock.sleep(for: 3 * 3600)
+        notifier.calls = []
+        c.tick()
+        #expect(!rung.contains("no_data"))
+        clock.advance(by: 60)
+        c.tick()
+        #expect(!rung.contains("no_data"))
+        clock.advance(by: 61)
+        c.tick()
+        #expect(rung.contains("no_data"))
+        // up now, and still never given to iOS ahead: its repeat waits for the next opening
+        #expect(!plan.contains { $0.hasPrefix("no_data") })
+        clock.sleep(for: 3 * 3600)
+        notifier.calls = []
+        c.tick()
+        #expect(rung.isEmpty)
+        read(c, 110)
+        clock.advance(by: 180)
+        c.tick()
+        #expect(rung.isEmpty)
+    }
+
     /// The Mac plans nothing.
     @Test func onlyWhereItIsAskedFor() {
         let c = AlertController(

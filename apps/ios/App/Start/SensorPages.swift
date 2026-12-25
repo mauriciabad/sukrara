@@ -61,7 +61,8 @@ struct SensorStepPage: View {
     var body: some View {
         switch step {
         case .scan(let atOnce): ScanSensorPage(atOnce: atOnce, found: found)
-        case .libreAppHasIt: LibreAppHasItPage(answer: answer)
+        case .libreAppHasIt: LibreAccountPage(isNew: false, answer: answer)
+        case .accountForNew: LibreAccountPage(isNew: true, answer: answer)
         case .stopLibreApp: StopLibreAppPage(found: found)
         }
     }
@@ -70,6 +71,7 @@ struct SensorStepPage: View {
         switch outcome {
         case .paired: answer(.paired)
         case .libreAppHasIt: answer(.next(.libreAppHasIt))
+        case .newNeedsAccount: answer(.next(.accountForNew))
         }
     }
 }
@@ -85,6 +87,7 @@ private struct ScanSensorPage: View {
 
     var body: some View {
         StartPage(title: Text("Scan your sensor"), line: Text("A new one, or one that is already running.")) {
+            EarlyVersionSection()
             Section {
                 Image("libre-3")
                     .resizable()
@@ -95,10 +98,6 @@ private struct ScanSensorPage: View {
                     .accessibilityHidden(true)
             } footer: {
                 Text("Hold the top of the iPhone to the sensor until it vibrates.")
-            }
-            Section {
-            } footer: {
-                Text("If another phone reads this sensor, it stops getting readings once Sukrara takes it over here.")
             }
         } buttons: {
             Button(action: scan) { MainLabel(title: "Scan", isWorking: work.isRunning) }.mainButton()
@@ -132,8 +131,9 @@ extension PageWork {
     }
 }
 
-/// Only if the Libre app has the sensor: its account proves whose it is.
-private struct LibreAppHasItPage: View {
+/// If the Libre app has the sensor, its account proves whose it is; a new one will belong to the account.
+private struct LibreAccountPage: View {
+    let isNew: Bool
     let answer: (SensorAnswer) -> Void
     @Environment(AppModel.self) private var model
     @State private var email = ""
@@ -146,10 +146,14 @@ private struct LibreAppHasItPage: View {
 
     var body: some View {
         StartPage(
-            title: Text("The Libre app has this sensor"),
-            line: Text(
-                "Sign in to LibreView, the account of the Libre app, so Sukrara can take over the sensor. The Libre app then gets no readings and rings no alarms."
-            )
+            title: isNew ? Text("Your new sensor needs an account") : Text("The Libre app has this sensor"),
+            line: isNew
+                ? Text(
+                    "A Libre 3 belongs for its whole life to the LibreView account that starts it. Sign in, so you can also read it with another phone or the Libre app later."
+                )
+                : Text(
+                    "Sign in to LibreView, the account of the Libre app, so Sukrara can take over the sensor. The Libre app then gets no readings and rings no alarms."
+                )
         ) {
             Section {
                 TextField("Email", text: $email)
@@ -172,7 +176,7 @@ private struct LibreAppHasItPage: View {
             Button(action: signIn) { MainLabel(title: "Sign In", isWorking: work.isRunning) }
                 .mainButton()
                 .greyed(.unless(!email.isEmpty && !password.isEmpty, "Type the email and the password"))
-            Button("Keep It in the Libre App") { answer(.left) }.quietButton()
+            if !isNew { Button("Keep It in the Libre App") { answer(.left) }.quietButton() }
         }
         .problemAlert($problem)
         .ends(work)
@@ -184,7 +188,7 @@ private struct LibreAppHasItPage: View {
             await model.signInToLibreView(email: email, password: password)
         } then: {
             problem = $0
-            if $0 == nil { answer(.next(.stopLibreApp)) }
+            if $0 == nil { answer(.next(isNew ? .scan(atOnce: true) : .stopLibreApp)) }
         }
     }
 }
@@ -214,7 +218,9 @@ private struct StopLibreAppPage: View {
             }
             Section {
             } footer: {
-                Text("Another phone that reads this sensor, with Sukrara or the Libre app, stops getting readings and rings no more alerts for them.")
+                Text(
+                    "Another phone that reads this sensor, with Sukrara or the Libre app, stops getting readings and rings no more alerts for them."
+                )
             }
         } buttons: {
             Button {

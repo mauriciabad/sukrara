@@ -25,6 +25,7 @@ protocol Desk: AnyObject {
     func stopFollowing() async -> Answer
     func scanSensor() async -> Result<ScanOutcome, Refusal>
     func signInToLibreView(email: String, password: String) async -> Answer
+    func forgetSensor() async -> Answer
 
     /// Entries for a log the source keeps (the followed person's, a site's). nil = the log is this iPhone's: the hub's.
     func log(_ entries: [Treatment]) async -> Answer?

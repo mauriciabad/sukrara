@@ -175,6 +175,12 @@
             tell(.source(facts.source))
             return .success(())
         }
+
+        func forgetSensor() async -> Answer {
+            facts.source.pairing = .none
+            tell(.source(facts.source))
+            return .success(())
+        }
     }
 
     /// What iOS would say, without its questions: a debug scene never leaves a permission behind.

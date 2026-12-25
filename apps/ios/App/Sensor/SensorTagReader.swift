@@ -104,7 +104,9 @@ final class SensorTagReader: NSObject {
 
     /// One command, again when only the radio failed.
     private static func command(_ code: UInt8, _ parameters: Data, _ sensor: any NFCISO15693Tag) async throws -> Data {
-        for _ in 0..<3 {
+        // a sensor is started once: whether it did is read afresh at the next touch
+        let isStart = code == 0xa0
+        for _ in 0..<(isStart ? 0 : 3) {
             do {
                 return try await once(code, parameters, sensor)
             } catch let error as NFCReaderError

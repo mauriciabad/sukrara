@@ -40,6 +40,16 @@
           }
         }
       }
+    },
+    "iPhone ends this after 8 hours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone quita esto a las 8 horas."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

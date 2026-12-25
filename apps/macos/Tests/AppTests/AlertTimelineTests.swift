@@ -9,16 +9,16 @@ import Testing
 /// and one that follows her are each a device of it. Expectations never change without the owner's OK (CLAUDE.md).
 @Suite struct AlertTimelineTests {
     @Test(arguments: Scenario.all())
-    func timeline(_ sc: Scenario) throws {
-        let diffs = try runScenario(sc) { AlertPathDevice($0, $1, at: $2) }
+    func timeline(_ sc: Scenario) async throws {
+        let diffs = try await runScenario(sc) { AlertPathDevice($0, $1, at: $2) }
         #expect(diffs.isEmpty, "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
 
     /// The same with Sukrara ended and opened again after every moment: the same rings, nothing rings again (what was up comes back
     /// without sound, SPEC §1), and nothing on screen is older than it was.
     @Test(arguments: Scenario.all())
-    func timelineWithARestartAfterEveryMoment(_ sc: Scenario) throws {
-        let diffs = try runScenario(sc) { AlertPathDevice($0, $1, at: $2, restarts: true) }
+    func timelineWithARestartAfterEveryMoment(_ sc: Scenario) async throws {
+        let diffs = try await runScenario(sc) { AlertPathDevice($0, $1, at: $2, restarts: true) }
         #expect(diffs == Self.goneSooner[sc.title] ?? [], "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
 

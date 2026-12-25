@@ -32,7 +32,7 @@ protocol SensorRadioDelegate: AnyObject {
     func connected()
     /// Its characteristics are there; `missing`: those that aren't.
     func ready(missing: [SensorChannel])
-    func lost(_ why: String?)
+    func lost(_ why: String?, bySensor: Bool)
     func done(_ channel: SensorChannel, error: String?)
     func received(_ data: Data, _ channel: SensorChannel)
 }
@@ -58,8 +58,17 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         case listen(SensorChannel)
         case write(Data, SensorChannel)
 
-        var channel: SensorChannel { switch self { case .listen(let c), .write(_, let c): c } }
-        var name: String { switch self { case .listen: "listening to"; case .write: "writing to" } }
+        var channel: SensorChannel {
+            switch self {
+            case .listen(let c), .write(_, let c): c
+            }
+        }
+        var name: String {
+            switch self {
+            case .listen: "listening to";
+            case .write: "writing to"
+            }
+        }
     }
 
     static let operationWait: TimeInterval = 15
@@ -147,8 +156,9 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
             log("link: iOS connects when the sensor is near")
         } else {
             log("link: looking for the sensor")
-            radio.search(for: name)
+            // before the search: the sensor may be found at once
             phase = .searching
+            radio.search(for: name)
         }
     }
 
@@ -175,7 +185,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
             end()
             // every connection and wish for one ended with it, without a word for each
             phase = .blocked
-            if was == .open { driver?.disconnected() }
+            if was == .open { driver?.disconnected(bySensor: false) }
         }
     }
 
@@ -217,14 +227,14 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         driver?.connected(self)
     }
 
-    func lost(_ why: String?) {
+    func lost(_ why: String?, bySensor: Bool) {
         guard phase != .off else { return }
         if phase != .waiting || why != nil { log("link: ended" + (why.map { ", \($0)" } ?? "")) }
         let was = phase
         end()
         failures += 1
         phase = .off
-        if was == .open { driver?.disconnected() }
+        if was == .open { driver?.disconnected(bySensor: bySensor) }
         go()
     }
 
@@ -279,7 +289,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         failures += 1
         phase = .off
         radio.drop()
-        if was == .open { driver?.disconnected() }
+        if was == .open { driver?.disconnected(bySensor: false) }
         go()
     }
 
@@ -290,7 +300,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         phase = .off
         radio.stopSearch()
         radio.drop()
-        if was == .open { driver?.disconnected() }
+        if was == .open { driver?.disconnected(bySensor: false) }
     }
 
     func wait(_ seconds: TimeInterval, _ timer: SensorTimer, then: @escaping () -> Void) {

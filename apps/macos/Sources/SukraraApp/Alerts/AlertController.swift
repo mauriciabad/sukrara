@@ -134,6 +134,9 @@ final class AlertController {
     /// Sukrara runs or not. A ring whose time has passed counts as rung with the next input, and is posted then like any
     /// other: the center knows that iOS sounded it.
     @ObservationIgnored var plansAhead = false { didSet { planAhead() } }
+    /// The iPhone's: its source has to be asked, and asleep it can't. No data then counts only the time in which it could
+    /// (`TimeSource.asleep`) and is never given to iOS ahead (SPEC §1 "A source that must be asked").
+    @ObservationIgnored var asksSource = false { didSet { if asksSource != oldValue { planAhead() } } }
     /// The rules at each moment to come, and when (also on the clock that never jumps) they were played forward.
     @ObservationIgnored fileprivate var ahead: [RingsAhead.Step] = []
     /// The plan of the run before, kept until this one makes its own.
@@ -825,7 +828,9 @@ final class AlertController {
                 ).map { Date(timeIntervalSince1970: TimeInterval($0)) }
             })
         aheadFrom = (clock.now, clock.monotonic)
-        ahead = RingsAhead.steps(engine, sensorEnded, ended: judge, now: clock.now, monotonic: clock.monotonic)
+        var rules = engine
+        rules.isCutOff = asksSource
+        ahead = RingsAhead.steps(rules, sensorEnded, ended: judge, now: clock.now, monotonic: clock.monotonic)
         let rings = ahead.flatMap { step -> [RingAhead] in
             let s = ringSettings.at(step.at, in: zone())
             let alerts = step.effects.compactMap { effect -> RingAhead? in
@@ -853,6 +858,7 @@ final class AlertController {
         ahead.removeFirst(due.count)
         guard let last = due.last else { return }
         engine = last.engine
+        engine.isCutOff = false
         sensorEnded = last.ended
         // of each alert only how it ended up: an earlier ring or its end would take the last one's sound away
         let effects = due.flatMap(\.effects)

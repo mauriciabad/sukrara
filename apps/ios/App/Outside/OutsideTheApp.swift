@@ -1,7 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import ActivityKit
+@preconcurrency import ActivityKit
 import SukraraCore
 import SukraraGraph
 import UIKit
@@ -89,17 +89,18 @@ final class OutsideTheApp: Outside {
         }
         // from then on the value is no longer now's: the widget draws it struck through, with its time
         let stale = facts.card?.latest.map { Date(timeIntervalSince1970: $0.t + ($0.stale ?? 300)) }
-        let app = UIApplication.shared
-        let id = app.beginBackgroundTask(withName: "live activity")
+        let release = PhoneAlerts.awake("live activity")
         let before = line
         line = Task {
             await before?.value
-            await bring(state, stale: stale, inFront: inFront)
-            app.endBackgroundTask(id)
+            await bring(state, stale: stale, inFront: inFront, alertsGoOn: facts.ownSensor)
+            release()
         }
     }
 
-    private func bring(_ state: GlucoseActivity.ContentState?, stale: Date?, inFront: Bool) async {
+    private func bring(
+        _ state: GlucoseActivity.ContentState?, stale: Date?, inFront: Bool, alertsGoOn: Bool
+    ) async {
         let all = Activity<GlucoseActivity>.activities
         var running = all.filter { $0.activityState == .active || $0.activityState == .stale }
         if running.isEmpty, all.contains(where: { $0.activityState == .dismissed }) {
@@ -129,7 +130,7 @@ final class OutsideTheApp: Outside {
         // ActivityKit's own, which any thread may ask
         nonisolated(unsafe) let a = first
         if age > Self.ends {
-            let over = GlucoseActivity.ContentState(card: nil, at: state.at)
+            let over = GlucoseActivity.ContentState(card: nil, at: state.at, alertsGoOn: alertsGoOn)
             await a.end(ActivityContent(state: over, staleDate: nil), dismissalPolicy: .default)
         } else {
             await a.update(content)

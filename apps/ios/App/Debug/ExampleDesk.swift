@@ -10,15 +10,21 @@
     /// Made-up glucose through the real hub: whatever is chosen, a sensor is on at once and sends a reading a minute
     /// (`-example live`; `everySeconds` for a hurry). Its files are apart from the real app's, and the yellow top says what
     /// it is.
+    ///
+    /// `-value 50`: always that. `-values 50,50,110,-`: one a reading, the last for ever; `-` = nothing comes. `-kind
+    /// libreLinkUp`: as if from there, so asked and not heard.
     final class ExampleDesk: Desk {
         private var tell: (SourceNews) -> Void = { _ in }
         private var source: SourceFacts
         private let every: Double
         private var sending: Task<Void, Never>?
         private let began = Date.now
+        private var values = (UserDefaults.standard.string(forKey: "values") ?? "").split(separator: ",").map(
+            String.init)
 
-        init(chosen: SourceFacts = SourceFacts(person: .yours, kind: .sensor, pairing: .paired), every: Double = 60) {
-            source = chosen
+        init(every: Double = 60) {
+            let kind = UserDefaults.standard.string(forKey: "kind").flatMap(SourceKind.init(rawValue:)) ?? .sensor
+            source = SourceFacts(person: .yours, kind: kind, pairing: kind == .sensor ? .paired : .none)
             self.every = every
         }
 
@@ -30,7 +36,9 @@
 
         private func begin(since: Date?) {
             sending?.cancel()
-            guard source.kind != nil, source.kind != .sensor || source.pairing == .paired else { return tell(.history(nil)) }
+            guard source.kind != nil, source.kind != .sensor || source.pairing == .paired else {
+                return tell(.history(nil))
+            }
             tell(.history("example"))
             let now = Date.now
             tell(
@@ -51,18 +59,26 @@
         }
 
         private func send() {
+            var now = reading(at: .now)
+            if let next = values.first {
+                if values.count > 1 { values.removeFirst() }
+                guard let value = Int(next) else { return }
+                now = Reading(t: now.t, mgdl: value)
+            }
             tell(.why(WhyFacts()))
             tell(.answered(.now))
-            tell(.readings([reading(at: .now)]))
+            tell(.readings([now]))
         }
 
         /// Up and down between 62 and 218 in three hours.
         private func reading(at t: Date) -> Reading {
             let wave = sin(t.timeIntervalSince1970 / 10_800 * 2 * .pi) + 0.25 * sin(t.timeIntervalSince1970 / 2_900)
-            // `-value 50`: always that
             let fixed = UserDefaults.standard.integer(forKey: "value")
-            if fixed > 0 { return Reading(t: Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded()), mgdl: fixed) }
-            return Reading(t: Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded()), mgdl: Int(135 + 66 * wave))
+            if fixed > 0 {
+                return Reading(t: Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded()), mgdl: fixed)
+            }
+            return Reading(
+                t: Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded()), mgdl: Int(135 + 66 * wave))
         }
 
         func look() {}
@@ -87,6 +103,12 @@
             return .success(.paired)
         }
         func signInToLibreView(email: String, password: String) async -> Answer { .failure(.noLogic) }
+        func forgetSensor() async -> Answer {
+            source.pairing = .none
+            tell(.source(source))
+            tell(.history(nil))
+            return .success(())
+        }
         func log(_ entries: [Treatment]) async -> Answer? { nil }
     }
 #endif

@@ -17,6 +17,8 @@ nonisolated struct KeptLog: Codable, Sendable {
     var locks: [String: LogFacts.Lock] = [:]
     var name: String?
     var sensor: SensorInfo?
+    /// The readings a clock set back leaves out; nil = never set back.
+    var earlier: EarlierClock?
 }
 
 /// What was read when the app ended.

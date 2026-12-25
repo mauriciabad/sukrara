@@ -60,6 +60,8 @@ extension LiveSource {
 
 /// A sensor this iPhone reads itself. Pairing belongs to the source; the screens ask for it through `Logic`.
 protocol SensorSource: LiveSource {
+    /// It holds the keys of a sensor: whatever became of the scan's sheet, that sensor sends to this iPhone alone.
+    var isPaired: Bool { get }
     /// iOS's scan sheet; ends when the sensor is paired, already someone's, or the person closed it.
     func scan() async -> Result<ScanOutcome, Refusal>
     func signInToLibreView(email: String, password: String) async -> Answer
@@ -83,4 +85,6 @@ nonisolated struct OutsideFacts: Sendable {
     var alerts = AlertFacts()
     var glucose = GlucoseFacts()
     var look = LookFacts()
+    /// This iPhone reads the sensor itself: its alerts ring whether Sukrara is open or not.
+    var ownSensor = false
 }

@@ -154,6 +154,16 @@
         }
       }
     },
+    "A Libre 3 belongs for its whole life to the LibreView account that starts it. Sign in, so you can also read it with another phone or the Libre app later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Libre 3 pertenece toda su vida a la cuenta de LibreView con la que se inicia. Inicia sesión para poder leerlo también con otro móvil o con la app Libre más adelante."
+          }
+        }
+      }
+    },
     "A low is below %@. At night, one that stays silent can be missed." : {
       "localizations" : {
         "es" : {
@@ -1204,16 +1214,6 @@
         }
       }
     },
-    "If another phone reads this sensor, it stops getting readings once Sukrara takes it over here." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si otro móvil lee este sensor, dejará de recibir lecturas cuando Sukrara lo lea aquí."
-          }
-        }
-      }
-    },
     "Import and Export" : {
       "localizations" : {
         "es" : {
@@ -1360,16 +1360,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puede que esté apagado, sin conexión o sin batería."
-          }
-        }
-      }
-    },
-    "It moved away too soon. Hold the top of the iPhone to the sensor until it says it's done." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se ha separado demasiado pronto. Mantén la parte de arriba del iPhone en el sensor hasta que diga que ha terminado."
           }
         }
       }
@@ -1600,6 +1590,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mantenimiento de LibreView"
+          }
+        }
+      }
+    },
+    "Licenses" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licencias"
           }
         }
       }
@@ -3684,6 +3684,16 @@
         }
       }
     },
+    "Your new sensor needs an account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu sensor nuevo necesita una cuenta"
+          }
+        }
+      }
+    },
     "Your Other Phone" : {
       "localizations" : {
         "es" : {
@@ -4340,16 +4350,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usarla igualmente"
-          }
-        }
-      }
-    },
-    "While the iPhone is locked or shows another app, iOS lets Sukrara ask only now and then, about every 20 minutes or more. Alerts can come late: keep your other alarm on." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con el iPhone bloqueado o en otra app, iOS solo deja que Sukrara pregunte de vez en cuando, cada 20 minutos o más. Las alertas pueden llegar tarde: deja activada tu otra alarma."
           }
         }
       }
@@ -5293,6 +5293,206 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La sesión sigue iniciada"
+          }
+        }
+      }
+    },
+    "Early version" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión preliminar"
+          }
+        }
+      }
+    },
+    "Once this iPhone reads your sensor, your other phone gets no glucose from it and can't ring for a low. Before the night, scan the sensor with your other phone again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cuanto este iPhone lea tu sensor, tu otro móvil dejará de recibir su glucosa y no podrá avisarte de una baja. Antes de la noche, vuelve a escanear el sensor con tu otro móvil."
+          }
+        }
+      }
+    },
+    "Started" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicio"
+          }
+        }
+      }
+    },
+    "Ends" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin"
+          }
+        }
+      }
+    },
+    "Ended" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminó"
+          }
+        }
+      }
+    },
+    "Its days show once it has answered." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus días aparecerán cuando responda."
+          }
+        }
+      }
+    },
+    "Choose “Sukrara reads your sensor” in Source first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige antes «Sukrara lee tu sensor» en Fuente"
+          }
+        }
+      }
+    },
+    "Forget This Sensor" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olvidar este sensor"
+          }
+        }
+      }
+    },
+    "Forget this sensor?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Olvidar este sensor?"
+          }
+        }
+      }
+    },
+    "Forget" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olvidar"
+          }
+        }
+      }
+    },
+    "This iPhone then gets no readings and rings no alerts, until you scan a sensor or choose another source. The readings stay." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone dejará de recibir lecturas y de avisar hasta que escanees un sensor o elijas otra fuente. Las lecturas se conservan."
+          }
+        }
+      }
+    },
+    "Back to Your Other Phone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a tu otro móvil"
+          }
+        }
+      }
+    },
+    "Scan the sensor with your other phone, with the same LibreView account. It reads the sensor from then on, and this iPhone stops getting readings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanea el sensor con tu otro móvil, con la misma cuenta de LibreView. Desde entonces lo leerá él, y este iPhone dejará de recibir lecturas."
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión"
+          }
+        }
+      }
+    },
+    "Website" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web"
+          }
+        }
+      }
+    },
+    "Source Code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código fuente"
+          }
+        }
+      }
+    },
+    "It moved away too soon. Scan again now: your other phone may have lost the sensor already. Hold the top of the iPhone to it until it says it's done." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha apartado demasiado pronto. Escanea otra vez ahora: puede que tu otro móvil ya haya perdido el sensor. Mantén la parte de arriba del iPhone junto a él hasta que diga que ha terminado."
+          }
+        }
+      }
+    },
+    "Alerts come only while Sukrara is open. Locked, iPhone lets it look now and then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas solo llegan con Sukrara abierta. Con el iPhone bloqueado, solo puede mirar de vez en cuando."
+          }
+        }
+      }
+    },
+    "Only while Sukrara is open. Repeats until readings come back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo con Sukrara abierta. Se repite hasta que vuelven las lecturas."
+          }
+        }
+      }
+    },
+    "When they stop for %@ with Sukrara open" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando se paran durante %@ con Sukrara abierta"
           }
         }
       }

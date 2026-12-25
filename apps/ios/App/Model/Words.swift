@@ -279,7 +279,10 @@ nonisolated enum Words {
             String(localized: "This phone can't add or change treatments here.")
         case (.scan, .noNfc): String(localized: "This iPhone can't scan now. Turn off Airplane Mode, or restart it.")
         case (.scan, .noAnswer):
-            String(localized: "It moved away too soon. Hold the top of the iPhone to the sensor until it says it's done.")
+            String(
+                localized:
+                    "It moved away too soon. Scan again now: your other phone may have lost the sensor already. Hold the top of the iPhone to it until it says it's done."
+            )
         case (.scan, .timedOut): String(localized: "Nothing was held to the iPhone. Scan again.")
         case (.scan, .libre2): String(localized: "It's a Libre 1 or 2. Sukrara reads the Libre 3 and 3 Plus.")
         case (.scan, .notASensor): String(localized: "It isn't a Libre 3 or 3 Plus.")

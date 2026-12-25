@@ -31,7 +31,7 @@ final class LiveWorld {
     ) -> LiveLogic {
         LiveLogic(
             desk: desk, files: LiveFiles(paths: SukraraPaths(home: home)), notifier: notifier, outside: nil,
-            clock: clock, wake: wake)
+            clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! })
     }
 
     /// Starts the hub; `source` and `history` are what the desk says at once.
@@ -41,6 +41,7 @@ final class LiveWorld {
         let seen = seen
         logic.start { seen.take($0) }
         await logic.settled()
+        logic.cameToFront()
         if let source { await tell(.source(source)) }
         await tell(.history(history))
     }
@@ -53,15 +54,17 @@ final class LiveWorld {
         logic = Self.make(desk, clock, notifier, wake, home)
     }
 
-    func tell(_ news: SourceNews) async {
-        desk.tell(news)
+    func tell(_ news: SourceNews) async { await tell([news]) }
+
+    /// All that a source says in one go.
+    func tell(_ news: [SourceNews]) async {
+        news.forEach(desk.tell)
         await logic.settled()
     }
 
     func reading(_ mgdl: Int, minutesAgo: Double = 0) async {
         let t = Date(timeIntervalSince1970: (clock.now.timeIntervalSince1970 - minutesAgo * 60).rounded())
-        await tell(.answered(clock.now))
-        await tell(.readings([Reading(t: t, mgdl: mgdl)]))
+        await tell([.answered(clock.now), .readings([Reading(t: t, mgdl: mgdl)])])
     }
 
     /// Time passes; what the rules asked to be woken for happens on the way.
@@ -135,6 +138,7 @@ final class HandDesk: Desk {
     func stopFollowing() async -> Answer { .success(()) }
     func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.offline) }
     func signInToLibreView(email: String, password: String) async -> Answer { .failure(.offline) }
+    func forgetSensor() async -> Answer { .success(()) }
     func log(_ entries: [Treatment]) async -> Answer? { takes }
 }
 
@@ -152,6 +156,12 @@ final class HandWake: WakeScheduling {
 final class Rings: AlertNotifying {
     /// One line a call: the kind when it rang, `(kind)` when it is only shown, `-group` when it goes.
     private(set) var lines: [String] = []
+    /// What iOS would ring by itself, by the newest plan.
+    private(set) var ahead: [RingAhead] = []
+    var aheadKinds: Set<String> {
+        Set(ahead.map { if case .alert(let firing, _) = $0.what { firing.kind.rawValue } else { "sensor ended" } })
+    }
+    func plan(_ rings: [RingAhead]) { ahead = rings }
     var rang: [String] { lines.filter { !$0.hasPrefix("(") && !$0.hasPrefix("-") } }
     var heard: ((AlertFiring, _ sound: Bool) -> Void)?
     var gone: ((AlertGroup) -> Void)?

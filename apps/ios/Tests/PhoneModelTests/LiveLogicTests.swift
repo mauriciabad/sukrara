@@ -72,6 +72,84 @@ struct LiveLogicTests {
         #expect(world.notifier.rang == ["no_data"])
     }
 
+    /// SPEC §1 "A source that must be asked": only the iPhone's own sensor wakes it, so only its *No data* waits in iOS.
+    @Test(arguments: PhoneModel.SourceKind.allCases)
+    func noDataWaitsInIOSOnlyForTheIPhonesOwnSensor(_ kind: PhoneModel.SourceKind) async {
+        let world = LiveWorld()
+        world.logic.alerts.plansAhead = true
+        await world.start(SourceFacts(person: .yours, kind: kind, pairing: .paired))
+        if kind == .sukrara { await world.tell(.wearer(.empty)) }
+        await world.reading(120)
+        await world.logic.wentAway()
+        #expect(world.notifier.aheadKinds == (kind == .sensor ? ["no_data"] : []))
+        await world.reading(50)
+        #expect(world.notifier.aheadKinds.contains("no_data") == (kind == .sensor))
+        // the repeats of a low stay with iOS; those of someone followed are the wearer's own
+        if kind != .sukrara { #expect(world.notifier.aheadKinds.contains("very_low")) }
+        // the app is ended and started again: the same
+        world.endAndMakeAgain()
+        world.logic.alerts.plansAhead = true
+        await world.start(SourceFacts(person: .yours, kind: kind, pairing: .paired))
+        #expect(world.notifier.aheadKinds.contains("no_data") == (kind == .sensor))
+    }
+
+    @Test func anAccountIsAskedAfterTheIPhoneSleptBeforeNoDataRings() async {
+        let world = LiveWorld()
+        await world.start(SourceFacts(person: .yours, kind: .libreLinkUp))
+        await world.reading(120)
+        await world.logic.wentAway()
+        world.clock.advance(by: 3 * 3600)
+        world.logic.cameToFront()
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 1)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 1.1)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    @Test func anAccountThatAnswersAfterASleepRingsNothing() async {
+        let world = LiveWorld()
+        await world.start(SourceFacts(person: .yours, kind: .libreLinkUp))
+        await world.reading(120)
+        await world.logic.wentAway()
+        world.clock.advance(by: 3 * 3600)
+        world.logic.cameToFront()
+        world.clock.advance(by: 4)
+        await world.reading(118)
+        await world.pass(minutes: AlertSettings()[.noData].threshold - 1)
+        #expect(world.notifier.rang.isEmpty)
+        // open, and silent: it rings when due
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    /// A night of iOS's short wakes with the service down rings nothing: twenty seconds are too few to ask in.
+    @Test func shortWakesInTheBackgroundRingNoNoData() async {
+        let world = LiveWorld()
+        await world.start(SourceFacts(person: .yours, kind: .nightscout))
+        await world.reading(120)
+        await world.logic.wentAway()
+        for _ in 0..<20 {
+            world.clock.advance(by: 25 * 60)
+            await world.logic.wake(atMost: 0)
+        }
+        #expect(world.notifier.rang.isEmpty)
+        // a low found by such a wake rings
+        world.clock.advance(by: 25 * 60)
+        await world.reading(50)
+        #expect(world.notifier.rang == ["very_low"])
+    }
+
+    /// The sensor wakes the app by itself: the time in the pocket counts.
+    @Test func theIPhonesOwnSensorRingsNoDataInThePocket() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(120)
+        await world.logic.wentAway()
+        await world.pass(minutes: AlertSettings()[.noData].threshold + 1)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
     @Test func nobodysGlucoseNeverRingsNoData() async {
         let world = LiveWorld()
         await world.start(SourceFacts(), nil)

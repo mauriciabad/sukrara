@@ -3,19 +3,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// What fills the app's window.
+/// What fills the app's window. There is always a page: just after it was started, iOS may take minutes to say what it
+/// allows, so no page waits for that (`phone.setUp` is the app's own).
 nonisolated enum AppPage: Equatable, Sendable {
-    /// iOS hasn't told yet what it allows.
-    case blank
     case start
     case home
 
     static func of(
-        knowsPhone: Bool, isReady: Bool, why: WhyFacts.State, source: SourceFacts, link: LinkFacts, phone: PhoneFacts
+        isReady: Bool, why: WhyFacts.State, source: SourceFacts, link: LinkFacts, phone: PhoneFacts
     ) -> AppPage {
-        guard knowsPhone else { return .blank }
-        // home says *Starting…*, and what a build without logic is
-        if !isReady || why == .noLogic { return .home }
+        // home says *Starting…*, and what a build without logic is; the first question of a first start needs nothing
+        if why == .noLogic { return .home }
+        guard isReady else { return phone.setUp ? .home : .start }
         guard phone.setUp else { return .start }
         // no source: the first start, whatever was set up before. How a request ended is said first, by home.
         if source.person == nil { return link.state == .none ? .start : .home }
@@ -28,6 +27,8 @@ nonisolated enum SensorStep: Hashable, Sendable {
     /// `atOnce`: iOS's scan sheet opens with the page, for the person just asked for it.
     case scan(atOnce: Bool)
     case libreAppHasIt
+    /// The account a new sensor will belong to.
+    case accountForNew
     case stopLibreApp
 }
 
@@ -63,9 +64,9 @@ nonisolated enum StartStep: Hashable, Sendable {
         return afterPermissions(source)
     }
 
-    /// What comes when the permissions are settled; nil = home, for someone who follows is done.
+    /// What comes when the permissions are settled: the scan's page is read before iOS's sheet covers it. nil = home, for someone who follows is done.
     static func afterPermissions(_ source: SourceFacts) -> StartStep? {
-        source.readsSensor ? .sensor(.scan(atOnce: true)) : nil
+        source.readsSensor ? .sensor(.scan(atOnce: false)) : nil
     }
 
     /// Where a first start that iOS ended goes on: at the step the facts say. Empty = its first page; nil = nothing is

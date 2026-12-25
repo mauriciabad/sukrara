@@ -53,3 +53,19 @@ extension AlertFacts {
             .map { Quiet(kind: $0, reason: .muted(until: until)) }
     }
 }
+
+nonisolated extension WhyFacts {
+    /// What *No data* says of it (`AppModel.alertWhy` on the Mac): only the words, never when it rings.
+    var inAlert: AlertText.Why? {
+        func ends(_ at: Date?) -> AlertText.Why { .maintenance(ends: at.map { SukraraCore.Clock.time($0) }) }
+        switch state {
+        case .maintenance: return ends(until)
+        case .otherVersion(let thisApp): return .update(thisApp: thisApp)
+        case .wearerQuiet: return .wearer(from: "phone")
+        case .theirSource(let status):
+            if status.st == "maintenance" { return ends(status.until.map { Date(timeIntervalSince1970: TimeInterval($0)) }) }
+            return WearerQuiet.source(status, heardAt: 0).alert.map { .wearer(from: $0) }
+        default: return nil
+        }
+    }
+}

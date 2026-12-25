@@ -11,5 +11,5 @@ INFOPLIST_KEY_UILaunchScreen_Generation = YES
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
 ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
-// the made-up servers of a debug build (tools/) speak plain http on this computer
+// a debug build has all of App-Info.plist, and may speak plain http with the made-up servers on this computer (tools/)
 INFOPLIST_FILE[config=Debug] = Config/Debug-Info.plist

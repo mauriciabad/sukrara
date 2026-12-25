@@ -161,7 +161,11 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        guard peripheral === self.peripheral else { return central.cancelPeripheralConnection(peripheral) }
+        guard peripheral === self.peripheral else {
+            // one of before the restart waits for whoever asks for it
+            if !restored.contains(peripheral) { central.cancelPeripheralConnection(peripheral) }
+            return
+        }
         isConnected(peripheral)
     }
 
@@ -178,7 +182,8 @@ extension BluetoothRadio: @preconcurrency CBCentralManagerDelegate {
         guard peripheral === self.peripheral else { return }
         self.peripheral = nil
         channels = [:]
-        delegate?.lost(error.map(\.short))
+        // the sensor's own goodbye, and nothing else, may mean that it doesn't know us
+        delegate?.lost(error.map(\.short), bySensor: (error as? CBError)?.code == .peripheralDisconnected)
     }
 }
 

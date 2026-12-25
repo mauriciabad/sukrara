@@ -4,21 +4,25 @@
 import AlarmKit
 import CoreBluetooth
 import UIKit
-import UserNotifications
+@preconcurrency import UserNotifications
 
 /// What this iPhone allows, and iOS's questions.
 final class ThisPhone: NSObject, Phone {
     private static let setUpKey = "phone.setUp"
+    private var last: UNNotificationSettings?
     private var radio: CBCentralManager?
     private var asked: CheckedContinuation<Void, Never>?
 
     var isSetUp: Bool { UserDefaults.standard.bool(forKey: Self.setUpKey) }
 
     func facts() async -> PhoneFacts {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        let settings = await atMost(3) { await UNUserNotificationCenter.current().notificationSettings() } ?? last
+        last = settings
         var facts = PhoneFacts()
         facts.notifications =
-            switch settings.authorizationStatus {
+            switch settings?.authorizationStatus {
+            // no answer from iOS: whoever finished the first start was asked, and the next look says more
+            case nil: isSetUp ? .allowed : .notAsked
             case .notDetermined: .notAsked
             case .denied: .denied
             default: .allowed
@@ -36,7 +40,7 @@ final class ThisPhone: NSObject, Phone {
             default: .notAsked
             }
         facts.setUp = isSetUp
-        if facts.notifications == .allowed {
+        if let settings, facts.notifications == .allowed {
             facts.sounds = settings.soundSetting != .disabled
             facts.banners = settings.alertSetting != .disabled
             facts.throughFocus = settings.timeSensitiveSetting != .disabled
@@ -44,7 +48,7 @@ final class ThisPhone: NSObject, Phone {
         facts.lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         facts.refreshes = UIApplication.shared.backgroundRefreshStatus == .available
         // what is planned already rings by what is allowed now
-        await PhoneAlerts.shared.permissionsMayHaveChanged()
+        Task { await PhoneAlerts.shared.permissionsMayHaveChanged() }
         return facts
     }
 
