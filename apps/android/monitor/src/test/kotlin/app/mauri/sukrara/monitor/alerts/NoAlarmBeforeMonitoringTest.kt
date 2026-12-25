@@ -4,6 +4,8 @@
 package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertGroup
+import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.NightProfile
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.testing.SentLog
@@ -69,6 +71,29 @@ class NoAlarmBeforeMonitoringTest {
             runtime.onState(GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, latest = null, monitoringStartedAt = null))
             assertNull(rig.presenter.slots[AlertGroup.NO_DATA])
             assertNull(rig.alarm.at)
+        }
+
+    /** Signed out in the evening, with night alerts on: the night's rules have a no data of their own, and nobody is read then either. */
+    @Test fun monitoringStoppedBeforeTheNightStaysQuietThroughIt() =
+        runTest {
+            val runtime = rig.runtime()
+            runtime.onSettings(AlertSettings().copy(night = NightProfile(on = true)))
+            val last = rig.reading(120)
+            runtime.onState(rig.wearerState(latest = last))
+            runtime.onState(rig.wearerState(latest = last, monitoring = false))
+            repeat(24) {
+                assertNull("after $it h", runtime.noDataRingsAt())
+                rig.clock.advance(Duration.ofHours(1))
+                runtime.tick()
+                runtime.onState(rig.wearerState(latest = last, monitoring = false))
+                assertNull("after ${it + 1} h", rig.presenter.slots[AlertGroup.NO_DATA])
+            }
+            assertTrue("${rig.presenter.log}", rig.presenter.log.none { "no_data" in it })
+            // read again, it counts from there: the same night, 20 min after the last reading
+            rig.clock.advance(Duration.ofHours(14))
+            val again = rig.reading(120)
+            runtime.onState(rig.wearerState(latest = again))
+            assertEquals(again.t.epochSecond + 20 * 60, followAlarmsUntilNoData(runtime))
         }
 
     /** Wakes at every alarm the runtime sets (as AlarmManager would) until no data posts; returns when it did. */
