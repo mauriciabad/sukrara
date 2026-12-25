@@ -31,6 +31,7 @@ The steps, in order:
   ask <url>      asks a made-up server of this PC (its `/_fake?…` changes what it answers) and prints the answer's first line
   tell <port> <line>  says it to a made-up phone of this PC and prints its answer
   keys <keys>    types on the keyboard (SendKeys' names: {ENTER}, {TAB}, {ESC}, ^v); only while a window of the app is in front
+  hold <key> <s> holds a key down (Enter, Tab, Space…), as a hand does: it repeats, and comes up once at the end
   open           starts Sukrara a second time
   wait <s>       waits
 #>
@@ -74,6 +75,7 @@ public static class SukraraWindows {
         EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) o.Add(h); return true; }, IntPtr.Zero);
         return o;
     }
+    [DllImport("user32")] public static extern void keybd_event(byte key, byte scan, uint how, IntPtr more);
     public static bool InFront(uint pid) { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p == pid; }
     public static string Picture(IntPtr h, string file) {
         Box r; GetWindowRect(h, out r); int w = r.R - r.L, t = r.B - r.T; if (w < 8 || t < 8) return null;
@@ -158,6 +160,20 @@ try {
                 # never into another program
                 if (![SukraraWindows]::InFront($app.Id)) { throw 'no window of Sukrara is in front: nothing was typed' }
                 [System.Windows.Forms.SendKeys]::SendWait($with); Start-Sleep -Milliseconds 400
+            }
+            'hold' {
+                $key, $long = $with -split ' ', 2
+                $code = [byte][System.Windows.Forms.Keys]$key
+                try {
+                    # Windows' own pace: half a second, then some thirty a second
+                    for ($i = 0; $i -lt [int](([double]$long - 0.5) * 30); $i++) {
+                        if (![SukraraWindows]::InFront($app.Id)) { throw 'no window of Sukrara is in front: no key is held' }
+                        [SukraraWindows]::keybd_event($code, 0, 0, [IntPtr]::Zero)
+                        Start-Sleep -Milliseconds $(if ($i) { 33 } else { 500 })
+                    }
+                }
+                finally { [SukraraWindows]::keybd_event($code, 0, 2, [IntPtr]::Zero) }
+                Start-Sleep -Milliseconds 400
             }
             'open' { Start-Process $Exe -Wait; Start-Sleep 2 }
             'wait' { Start-Sleep ([double]$with) }

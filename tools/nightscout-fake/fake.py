@@ -12,8 +12,8 @@ Listens on this computer's loopback only. The logic asks every site here, whatev
   other…     another person's glucose; every other name has the debug SYNTHETIC source's curve (130 ± 85 mg/dL over 3 hours)
   loop…      a loop uploads its pump there
   empty…     no glucose at all
-Any token of Nightscout's form (`name-0123456789abcdef`) or API secret counts, but for those that begin with `wrong`; one that
-begins with `readable` can only read. A reading every 5 minutes. Every request is logged (time, site, what it asked, the answer), never
+Any token of Nightscout's form (`name-0123456789abcdef`) counts, but for those that begin with `wrong`, and any API secret but `wrong`
+itself (a site gets only its fingerprint); a token that begins with `readable` can only read. A reading every 5 minutes. Every request is logged (time, site, what it asked, the answer), never
 a token.
 
 Change what a site does while it runs, `curl 'http://127.0.0.1:8773/_fake?site=<name>&key=value&…'` (without `site`: all of them;

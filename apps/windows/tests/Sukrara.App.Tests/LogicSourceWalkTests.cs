@@ -57,11 +57,13 @@ public sealed partial class LogicSourceWalkTests
             await w.IsRead(kind);
             await w.ReadsOnThrough(kind, () => server.Set("read=down&login=down"), () => server.Set("read=ok&login=ok"));
 
-            // another account is another person's until it is said whose
+            // another account waits until it is said whose it is
             await server.Set("other=222");
             await w.Does("Sign out", w.Model.SignOut(kind));
             await w.Does("Sign in", w.Model.SignIn(kind, new(Leo, "right", "ous")));
-            await w.Does("Someone else's", w.Model.Choose(kind, false));
+            await w.Until("it waits", () => w.Of(kind)!.Waits is { Other: true });
+            Assert.NotEqual(222, w.Model.NewestReading?.Mgdl);
+            await w.Does("Someone else's", w.Model.Pick(kind, w.Of(kind)!.Waits!.Id, false));
             await w.Until("Leo's", () => w.Model.NewestReading?.Mgdl == 222);
             await OnlyTheirs(w, 222);
             await w.SignsOut(kind);
@@ -77,7 +79,7 @@ public sealed partial class LogicSourceWalkTests
         {
             const SourceKind kind = SourceKind.Nightscout;
             const string token = "sukrara-0123456789abcdef";
-            Assert.Equal(SourceRefusal.Refused, (await w.Model.UseSite(kind, "https://loop.example.com", "wrong-0123456789abcdef", true, null)).Why);
+            Assert.Equal(SourceRefusal.Refused, (await w.Model.UseSite(kind, "https://loop.example.com", "wrong", true, null)).Why);
             await w.Does("Connect", w.Model.UseSite(kind, "https://loop.example.com", token, true, null));
             await w.Does("Choose", w.Model.Choose(kind, null));
             await w.IsRead(kind);
@@ -140,7 +142,6 @@ public sealed partial class LogicSourceWalkTests
             await w.Does("Sign in", w.Model.SignIn(kind, new(Ana, "right", "eu")));
             await w.Until("whose pump to read", () => w.Of(kind)!.People.Count > 1);
             await w.Does("Lucía", w.Model.Pick(kind, w.Of(kind)!.People.First(p => p.Name.StartsWith("Luc", StringComparison.Ordinal)).Id, null));
-            await w.Until("read", () => w.State(kind) == SourceHealth.State.Live);
             // beside a glucose that doesn't name her, it doesn't show until it is said once whose it is
             await w.Until("asked whose it is", () => w.Model.SourceNow.Account is { Asks: true });
             Assert.Null(w.Model.Pump.Status);
