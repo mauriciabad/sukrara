@@ -718,11 +718,7 @@ class MiniMed(
             logic.people.update { it.changed() }
             become(null, logic.source.data.first().careLinkCountry, "") { it.copy(patients = emptyList()) }
         }
-        if (chosen) {
-            // nobody's glucose is watched: a reading still on its way arms nothing
-            logic.alerts.reset()
-            logic.hub.resetMonitoring(fence = true)
-        }
+        if (chosen) logic.endMonitoring()
         return null
     }
 

@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceProblem
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -24,5 +25,14 @@ class WhyTest {
         assertEquals(read.epochSecond, (States.whyOf(s, now) as Why).since)
         assertEquals("offline", (States.whyOf(s, now) as Why).problem)
         assertEquals(null, (States.whyOf(s.copy(latest = null, recent = emptyList()), now) as Why).since)
+    }
+
+    /** A stop of Sukrara may cost an alert as long as no data counts, with readings as before the first one; signed out it can't. */
+    @Test fun awaitsAsLongAsNoDataCounts() {
+        fun awaits(s: GlucoseState) = (States.glucoseOf(s, null, false) as Glucose).awaits
+        val watched = GlucoseState.Initial.copy(spec = SourceSpec.TheirSukrara, monitoringStartedAt = now)
+        val reading = Reading(now, 107, null, SourceId.Relay)
+        assertEquals(listOf(true, true), listOf(watched, watched.copy(latest = reading, recent = listOf(reading))).map(::awaits))
+        assertEquals(listOf(false, false), listOf(watched.copy(monitoringStartedAt = null), GlucoseState.Initial).map(::awaits))
     }
 }

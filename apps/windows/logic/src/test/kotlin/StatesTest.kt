@@ -280,6 +280,7 @@ class StatesTest {
                 p.shows(120)
                 val way = p.sees<Flow>("way that works") { it.links.isEmpty() && it.name != null }
                 assertTrue("${way.name}", way.name!!.startsWith("Ana"))
+                assertEquals(way.name, p.last<Glucose>().name)
                 val sensor = p.sees<Sensor>("sensor") { it.start != null }
                 assertNotNull(sensor.id)
                 assertEquals("libre3", sensor.kind)
@@ -340,7 +341,6 @@ class StatesTest {
         LocalRelay().use { relay ->
             Wearer("Ana", relay).use { ana ->
                 val now = Instant.now().epochSecond
-                ana.sensor.value = SensorLife(now - 86_400, now + 13 * 86_400, now - 82_800)
                 ana.pump.value = pumps(now)
                 ana.reads(143)
                 LogicProcess(dir, "--relay", relay.url).use { p ->
@@ -350,7 +350,8 @@ class StatesTest {
                     ana.allow()
                     p.await("following", 60) { it is Link && it.state == "following" }
                     p.shows(143)
-                    ana.reads(143)
+                    // said at once as it changes, and else with her next reading
+                    ana.sensor.value = SensorLife(now - 86_400, now + 13 * 86_400, now - 82_800)
                     val sensor = p.sees<Sensor>("sensor") { it.start != null }
                     assertEquals(listOf(now - 86_400, now + 13 * 86_400, now - 82_800), listOf(sensor.start, sensor.end, sensor.warmUntil))
                     assertEquals("asked", sensor.says)
