@@ -565,6 +565,8 @@ public final class AppModel {
     @ObservationIgnored private var feeds: [Task<Void, Never>] = []
     /// Every follower snapshot, after the model took its part (the windows and the mirrored alert settings).
     @ObservationIgnored var onSnapshot: ((FollowerSnapshot) -> Void)?
+    /// A snapshot of someone followed, before the alerts take it: the rules get the wearer's settings from it.
+    @ObservationIgnored var onWearerSettings: ((FollowerSnapshot) -> Void)?
 
     /// THE pump hub's state (docs/54 A2; contracts/pump/README.md "The hub"): the chosen source's status and series.
     /// Every pump surface reads it, with `pump.now(…)` for the A1 logic at its own moment.
@@ -1201,10 +1203,12 @@ public final class AppModel {
         syncFollowPump()
         syncPumpAlarms()
         monitoringChanged(from: wasMonitoring)
-        // their log first: what a Mute held back may ring as soon as this Mac mirrors, and a treatment quiets it (#395)
+        // what a Mute held back may ring as soon as this Mac mirrors (#395), so first whose glucose it is (their boluses ask nobody
+        // here about a set, SPEC §9), their settings, and their log: a treatment quiets it
+        syncFollowsSomeoneElse()
+        if followMonitoring { onWearerSettings?(snapshot) }
         if followsSource { tellAlerts(snapshot.treatments.filter { !$0.del }) }
         if let alerts { alerts.setMirroring(followMonitoring && alerts.settings.source == .wearer) }
-        syncFollowsSomeoneElse()
         applyTreatments()
         // only a followed wearer's (or, not following, Juggluco's) readings are shown or alerted on
         applySource()

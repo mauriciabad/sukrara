@@ -39,39 +39,86 @@ import Testing
     }
 
     /// #395: the wearer's high was held back by a *Mute all* that ended while Sukrara was closed. As it opens it rings, but not with
-    /// insulin that they logged since: the log comes before what may ring.
-    @Test(arguments: [true, false])
-    func openingRingsNoHighThatInsulinQuiets(insulin: Bool) throws {
+    /// insulin that they logged since: the log comes before what may ring. Nor longer after the insulin, if they quiet for
+    /// longer: their settings come before it too.
+    @Test(arguments: [(30, false, 60, 1), (30, true, 60, 0), (100, true, 60, 1), (100, true, 120, 0)])
+    func openingRingsNoHighThatInsulinQuiets(muted: Int, insulin: Bool, quiet: Int, rings: Int) throws {
         let store = MemoryAlertStore()
-        func controller() -> AlertController {
-            AlertController(settings: AlertSettings(), clock: clock, store: store, notifier: notifier, wake: wake)
-        }
         let start = Int64(clock.now.timeIntervalSince1970)
-        let before = controller()
+        let before = controller(store)
         before.setMirroring(true)
         before.reading(Reading(t: clock.now, mgdl: 240))
         let high =
             #"{"v":5,"type":"alert","k":"high","state":"fire","id":"h","at":\#(start),"t":\#(start),"sgv":240,"th":180,"n":1}"#
         before.wearerAlert(try AlertPayload.decode(high))
-        before.perform(.muteAll(until: clock.now.addingTimeInterval(30 * 60)))
-        clock.advance(by: 29 * 60)
+        before.perform(.muteAll(until: clock.now.addingTimeInterval(Double(muted * 60))))
+        clock.advance(by: Double(muted - 1) * 60)
         let last = Reading(t: clock.now, mgdl: 240)
         before.reading(last)
         before.stop()
         clock.advance(by: 120)
         notifier.calls = []
 
-        let alerts = controller()
+        let alerts = controller(store)
+        let model = following(alerts)
+        // as `AppServices.alertSettings`
+        let own: AlertSettings = alerts.settings
+        model.onWearerSettings = {
+            alerts.settings(own.inUse(from: .wearer, wearer: WindowCoordinator.wearerSettings($0)))
+        }
+        var snapshot = follows(last)
+        if insulin { snapshot.treatments = [Treatment(id: "i", k: .rapid, a: 4, t: start + 600, u: 1, o: .phone)] }
+        snapshot.wearerSettings = MirroredSettings(
+            u: 1, json: #"{"v":5,"type":"settings","u":1,"alerts":{"muteAfterInsulin":{"on":true,"min":\#(quiet)}}}"#)
+        model.apply(snapshot)
+        let rang = notifier.posts.filter { if case .post(.high, "h", true, _) = $0 { true } else { false } }
+        #expect(alerts.mirroring && rang.count == rings)
+    }
+
+    /// SPEC §9: a Mac that follows someone never asks about "your bolus, your set", with their settings or its own. Nor as it opens,
+    /// when their pump is back from the stores before their log comes (#395).
+    @Test(arguments: [AlertSource.wearer, .own])
+    func openingAsksNoFollowerAboutTheirSet(source: AlertSource) {
+        let store = MemoryAlertStore()
+        let start = Int64(clock.now.timeIntervalSince1970)
+        let before = controller(store, source)
+        before.setFollowsSomeoneElse(true)
+        before.setMirroring(source == .wearer)
+        clock.advance(by: 100 * 60)
+        for _ in 0..<4 {
+            clock.advance(by: 5 * 60)
+            before.reading(Reading(t: clock.now, mgdl: 260, sensorRate: 0))
+        }
+        let last = Reading(t: clock.now, mgdl: 260, sensorRate: 0)
+        before.stop()
+        clock.advance(by: 60)
+
+        let alerts = controller(store, source)
+        alerts.setPumpSet(PumpSetNow(start: clock.now.addingTimeInterval(-3 * 86400)))
+        var snapshot = follows(last)
+        snapshot.treatments = [Treatment(id: "b", k: .rapid, a: 4, t: start, u: 1, o: .phone)]
+        following(alerts).apply(snapshot)
+        #expect(alerts.mirroring == (source == .wearer) && notifier.highCalls.isEmpty)
+    }
+
+    private func controller(_ store: MemoryAlertStore, _ source: AlertSource = .wearer) -> AlertController {
+        var settings = AlertSettings()
+        settings.source = source
+        return AlertController(settings: settings, clock: clock, store: store, notifier: notifier, wake: wake)
+    }
+
+    private func following(_ alerts: AlertController) -> AppModel {
         let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
         let model = AppModel(plan: plan, clock: clock, alerts: alerts)
         model.sourceKind = .sukrara
+        return model
+    }
+
+    private func follows(_ last: Reading) -> FollowerSnapshot {
         var snapshot = FollowerSnapshot.empty
         snapshot.link = .following(wearer: "Ana", canWrite: false)
         snapshot.readings = [last]
-        if insulin { snapshot.treatments = [Treatment(id: "i", k: .rapid, a: 4, t: start + 600, u: 1, o: .phone)] }
-        model.apply(snapshot)
-        let rings = notifier.posts.filter { if case .post(.high, "h", true, _) = $0 { true } else { false } }
-        #expect(alerts.mirroring && rings.count == (insulin ? 0 : 1))
+        return snapshot
     }
 
     /// Every way to have no value names its reason and the way out the panel offers (#72), the same reason the
