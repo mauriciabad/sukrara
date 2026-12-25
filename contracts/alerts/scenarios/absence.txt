@@ -174,3 +174,24 @@ settings very_low.repeat=0
  2  closed
 12  restart                         => resume very_low; follower Very low glucose · no response
 20
+
+scenario The wearer's app was gone in a very low that nobody answered, and it goes on: a new alert for the followers, "no response" after the wait
+mirror
+settings no_data=off
+ 0  glucose 50                      => Very low glucose; follower Very low glucose
+ 2  closed, sensor off
+16:01  restart                      => clear very_low; follower clear very_low
+20  sensor on                       => Very low glucose; follower Very low glucose
+25                                  => Very low glucose; follower Very low glucose · no response
+26
+
+scenario The same with the follower's Mute all on: only "no response" goes through it
+mirror
+settings no_data=off
+ 0  glucose 50                      => Very low glucose; follower Very low glucose
+ 1  follower mute all 2h            => follower clear very_low
+ 2  closed, sensor off
+16:01  restart                      => clear very_low
+20  sensor on                       => Very low glucose
+25                                  => Very low glucose; follower Very low glucose · no response
+26

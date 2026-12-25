@@ -105,6 +105,21 @@ import Testing
                 "minute 15: expected [nothing], got [Low glucose]",
                 "minute 17: expected [Low glucose], got [resume low]",
             ],
+        // and the repeats of an alert that was up
+        "The wearer's app was gone in a very low that nobody answered, and it goes on: a new alert for the followers, \"no response\" after the wait":
+            [
+                "minute 5: expected [nothing], got [Very low glucose]",
+                "minute 10: expected [nothing], got [Very low glucose]",
+                "minute 15: expected [nothing], got [Very low glucose]",
+                "minute 16: expected [clear very_low, follower clear very_low], got [resume very_low, clear very_low, follower clear very_low]",
+            ],
+        "The same with the follower's Mute all on: only \"no response\" goes through it":
+            [
+                "minute 5: expected [nothing], got [Very low glucose]",
+                "minute 10: expected [nothing], got [Very low glucose]",
+                "minute 15: expected [nothing], got [Very low glucose]",
+                "minute 16: expected [clear very_low], got [resume very_low, clear very_low]",
+            ],
         // iOS counts the ten minutes that passed, whatever the clock says; Sukrara, back, can't know them (SPEC §1 "The clock")
         "The clock is set back while the app is closed: Mute all ends as late as if no time had passed, and the low rings once":
             ["minute 20: expected [nothing], got [Low glucose]"],
