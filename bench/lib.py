@@ -9,7 +9,13 @@ SER = 'emulator-5554'
 OUT = os.environ.get('OUT', 'out')
 PIN = '1234'
 os.makedirs(OUT, exist_ok=True)
-T0 = time.time()
+OFF = 0.0   # the emulator's clock against the machine's: every time here is the emulator's
+
+
+def clk(): return time.time() + OFF
+
+
+T0 = clk()
 RESULTS = []
 
 
@@ -54,12 +60,12 @@ class Log(threading.Thread):
             f.flush(); time.sleep(1)
 
     def wait(self, pattern, since, timeout):
-        end, seen = time.time() + timeout, 0
+        end, seen = clk() + timeout, 0
         with self.cv:
             while True:
                 for t, l in self.lines[seen:]:
                     if t >= since and re.search(pattern, l): return t, l
-                seen = len(self.lines); left = end - time.time()
+                seen = len(self.lines); left = end - clk()
                 if left <= 0: return None
                 self.cv.wait(left)
 
@@ -100,7 +106,7 @@ def finish():
     check('no crash of the app', not [l for _, l in crash if APP in l], [l[-120:] for _, l in crash][:3])
     bad = [r for r in RESULTS if not r[1] and not r[3]]
     md = '\n'.join('| %s | %s | %s |' % ('ok' if o else 'look' if s else '**FAIL**', n, w.replace('|', '/')[:400]) for n, o, w, s in RESULTS)
-    md = '**%s**, %d checks, %d min\n\n| | Check | Seen |\n|---|---|---|\n%s\n' % ('RED' if bad else 'GREEN', len(RESULTS), (time.time() - T0) / 60, md)
+    md = '**%s**, %d checks, %d min\n\n| | Check | Seen |\n|---|---|---|\n%s\n' % ('RED' if bad else 'GREEN', len(RESULTS), (clk() - T0) / 60, md)
     with open(OUT + '/result.md', 'w') as f: f.write(md)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f: f.write(md)
@@ -111,14 +117,14 @@ def finish():
 
 # ---- the phone
 def booted(t=300):
-    end = time.time() + t
+    end = clk() + t
     adb('wait-for-device', t=t)
-    while time.time() < end:
+    while clk() < end:
         if sh('getprop sys.boot_completed', t=10).strip() == '1': break
         time.sleep(1)
     else: raise SystemExit('no boot')
     if sh('getprop ro.kernel.qemu').strip() != '1' and sh('getprop ro.boot.qemu').strip() != '1': raise SystemExit('not an emulator')
-    root()
+    root(); sync()
 
 
 def root():
@@ -128,13 +134,21 @@ def root():
     raise SystemExit('no root')
 
 
+def sync():
+    global OFF
+    best = (9, 0)
+    for _ in range(7):
+        a = time.time(); o = sh('date +%s.%N').strip(); b = time.time()
+        if re.match(r'\d+\.\d+$', o): best = min(best, (b - a, float(o) - (a + b) / 2))
+    OFF = best[1]
+
+
 def begin():
     booted()
     sh('cmd alarm set-timezone UTC; setprop persist.sys.timezone UTC; settings put global hide_error_dialogs 1; logcat -G 16M; svc power stayon true; '
        'settings put system sound_effects_enabled 0; settings put secure show_ime_with_hard_keyboard 0; settings put global stay_on_while_plugged_in 7')
-    LOG.start()
-    off = float(sh('date +%s.%N').strip()) - time.time()
-    say('Android %s, crypto %s, clock %+.1f s' % (sh('getprop ro.build.version.release').strip(), sh('getprop ro.crypto.type').strip(), off))
+    sync(); LOG.start()
+    say('Android %s, crypto %s, clock %+.2f s' % (sh('getprop ro.build.version.release').strip(), sh('getprop ro.crypto.type').strip(), OFF))
 
 
 def install(apk):
@@ -179,11 +193,11 @@ def find(w, ns=None, exact=False):
 
 
 def tap(w, exact=False, wait=15):
-    end = time.time() + wait
+    end = clk() + wait
     while True:
         n = find(w, exact=exact)
         if n: sh('input tap %d %d' % n.mid); return n
-        if time.time() > end: break
+        if clk() > end: break
         time.sleep(1)
     say('   not on screen: %s | %s' % (w, ' / '.join(texts())[:300])); return None
 
@@ -205,7 +219,7 @@ def data(area): return '/data/%s/%s' % ('data' if area == 'ce' else 'user_de/0',
 
 def bench(what, until):
     """The bench's own receiver (BenchReceiver.kt): its lines."""
-    since = time.time() - 0.5
+    since = clk() - 0.5
     sh('am broadcast -n %s/.debug.BenchReceiver -a %s.bench.%s' % (APP, APP, what))
     LOG.wait(r'SukraraBench.*(%s|FAILED)' % until, since, 60)
     return [re.sub(r'^.*?SukraraBench\S*\s*\(\s*\d+\): ', '', l) for _, l in LOG.since('SukraraBench', since)]
@@ -260,6 +274,7 @@ def power(af, since, until=1e12, loud=-60.0, gap=0.7):
     """[(start, seconds, loudest dBFS)] at the speaker."""
     seg, need = [], int(gap / 0.05)
     for part in re.split(r'\nOutput thread ', af)[1:]:
+        part = re.split(r'\nInput thread ', part)[0]   # the emulator's microphone beeps once a second
         if 'SPEAKER' not in part.split('Signal power')[0]: continue
         fine = part.split('resolution: 50.0 ms')[-1] if 'resolution: 50.0 ms' in part else ''
         ls = [(ts(m[1]), m[2]) for m in re.finditer(r'(\d\d-\d\d \d\d:\d\d:\d\d\.\d+):([^\n]*)', fine.split('\n\n')[0])]

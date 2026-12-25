@@ -37,11 +37,11 @@ def settings(separate=False):
 def fresh():
     """At 110, nothing remembered of earlier alerts, unlocked, on the launcher."""
     synthetic('--ei level 110 --ei hours 3'); time.sleep(4); unlock()
-    sh('am force-stop %s; rm -f %s/files/state/alert_state.json*' % (APP, data('de'))); open_app(); time.sleep(7); sh('input keyevent HOME'); time.sleep(1)
+    sh('am force-stop %s; rm -f %s/files/state/alert_state.json*' % (APP, data('de'))); open_app(); time.sleep(7); sh('input keyevent HOME'); time.sleep(1); sync()
 
 
 def dark(): sh('input keyevent 223'); time.sleep(3)
-def low(cycle=135): t = time.time(); synthetic('--ei cycle %d --ei hours 3' % cycle); return t
+def low(cycle=135): t = clk(); synthetic('--ei cycle %d --ei hours 3' % cycle); return t
 def page(): return 'AlarmActivity' in ''.join(re.findall(r'(?:topResumedActivity|ResumedActivity).*', sh('dumpsys activity activities')))
 def up(): return [r for r in records() if re.search(r'[Ll]ow', r[1] + r[2])]
 
@@ -62,7 +62,7 @@ def learn():
 
 
 def close():
-    sh('input tap %d %d' % CLOSE); return time.time()
+    sh('input tap %d %d' % CLOSE); return clk()
 
 
 def ring_after(t, wait): return LOG.wait(SOUND, t, wait)
@@ -73,7 +73,7 @@ def close_early(n):
     fresh(); dark(); t = low(); s = LOG.wait(SOUND, t, 40)
     if not s: return check('early Close %d: it rang' % n, False)
     LOG.wait(r'wm_on_resume_called.*AlarmActivity', t, 6)
-    time.sleep(max(0, s[0] + 1.0 - time.time())); c = close(); time.sleep(4); p = power(flinger(), t); a = [x for x in activity(t) if 'page: closed' in x[1]]
+    time.sleep(max(0, s[0] + 1.0 - clk())); c = close(); time.sleep(4); p = power(flinger(), t); a = [x for x in activity(t) if 'page: closed' in x[1]]
     early = a and 'tries again' in a[0][1]
     after = [x for x in p if x[0] + x[1] > c + 0.8]
     check('early Close %d: silent at once' % n, a and not after, 'Close %+.1f s after the sound was asked for; speaker %s | %s' % (c - s[0], said(p, s[0]), [x[1] for x in a]))
@@ -86,7 +86,7 @@ def close_early(n):
 def close_late(what='Close at 3 s'):
     fresh(); dark(); t = low(); s = LOG.wait(SOUND, t, 40)
     if not s: return check(what + ': it rang', False)
-    time.sleep(max(0, s[0] + 3.7 - time.time())); b = page(); c = close(); time.sleep(4); p = power(flinger(), t)
+    time.sleep(max(0, s[0] + 3.7 - clk())); b = page(); c = close(); time.sleep(4); p = power(flinger(), t)
     a = [x[1] for x in activity(t) if 'page: closed' in x[1]]
     check(what + ': silent at once', b and a and p and not [x for x in p if x[0] + x[1] > c + 0.8], 'Close %+.1f s after the sound was asked for; speaker %s | %s' % (c - s[0], said(p, s[0]), a))
     check(what + ': only the sound: the alert stays up, the page is gone', up() and not page() and a and 'tries again' not in a[0], (up(), 'page up' if page() else 'page gone'))
@@ -106,6 +106,8 @@ def tone(name):
     """Low's sound in Android's settings."""
     sh('input keyevent 224'); unlock()
     sh('am start -a android.settings.CHANNEL_NOTIFICATION_SETTINGS --es android.provider.extra.APP_PACKAGE %s --es android.provider.extra.CHANNEL_ID alert_alarm.low' % APP); time.sleep(4)
+    if tap('SKIP', exact=True, wait=6):   # Google Play services' own page about the phone number, once
+        time.sleep(3); sh('am start -a android.settings.CHANNEL_NOTIFICATION_SETTINGS --es android.provider.extra.APP_PACKAGE %s --es android.provider.extra.CHANNEL_ID alert_alarm.low' % APP); time.sleep(4)
     n = scroll_to('Sound', exact=True, tries=3)
     if not n: tap('Advanced', wait=2); n = scroll_to('Sound', exact=True, tries=4)
     if not n: check('Low on a looping tone (%s)' % name, False, texts()[:12]); return False
@@ -120,9 +122,9 @@ def tone(name):
 
 def looping():
     if not tone('Argon'): return
-    fresh(); dark(); t = time.time(); synthetic('--ei level 68 --ei hours 3'); s = LOG.wait(SOUND, t, 40)
+    fresh(); dark(); t = clk(); synthetic('--ei level 68 --ei hours 3'); s = LOG.wait(SOUND, t, 40)
     if not s: return check('looping tone: it rang', False)
-    time.sleep(max(0, s[0] + 3.7 - time.time())); b = page(); c = close(); time.sleep(5); p = power(flinger(), t)
+    time.sleep(max(0, s[0] + 3.7 - clk())); b = page(); c = close(); time.sleep(5); p = power(flinger(), t)
     check('looping tone: Close stops it', b and p and not [x for x in p if x[0] + x[1] > c + 0.8], 'Close %+.1f s; speaker %s | %s' % (c - s[0], said(p, s[0]), [l[-60:] for _, l in LOG.since('RingtonePlayer.*(stop|STOP)', c - 0.5)][:2]))
     r = ring_after(c + 1.5, 70); p = power(flinger(), c + 1.5); check('looping tone: nothing a minute later', not r and not p, (r and r[1][-100:], said(p, c)))
 
@@ -135,12 +137,12 @@ def call():
     sh('settings put system ringtone ""; cmd media_session volume --stream 2 --set 5 >/dev/null 2>&1')
     fresh(); dark(); t = low(); s = LOG.wait(SOUND, t, 40); time.sleep(8); base = loudest(power(flinger(), t))
     fresh(); dark(); adb('emu', 'gsm', 'call', '5551234'); time.sleep(4)
-    ringing = 'mCallState=1' in sh('dumpsys telephony.registry'); c0 = time.time(); before = power(flinger(), c0 - 3)
+    ringing = 'mCallState=1' in sh('dumpsys telephony.registry'); c0 = clk(); before = power(flinger(), c0 - 3)
     t = low(); own = LOG.wait(r'own ring \d+: heard', t, 40); time.sleep(9); p = power(flinger(), t); picture('call-rings')
     check('a call only rings: the alert is as loud as ever', ringing and own and abs(loudest(p) - base) <= 3, 'alone %.0f dB, in the call\'s ringing %s; the ringing itself %s; %s' % (base, said(p, t), said(before, c0), [l[-60:] for _, l in LOG.since('own ring', t)][:6]))
     # the next one: somebody picks up a second into it
     adb('emu', 'gsm', 'cancel', '5551234'); time.sleep(3); fresh(); dark(); adb('emu', 'gsm', 'call', '5551234'); time.sleep(4)
-    t = low(); own = LOG.wait(r'own ring \d+: heard', t, 40); time.sleep(0.6); adb('emu', 'gsm', 'accept', '5551234'); x = time.time()
+    t = low(); own = LOG.wait(r'own ring \d+: heard', t, 40); time.sleep(0.6); adb('emu', 'gsm', 'accept', '5551234'); x = clk()
     up_ = LOG.wait('somebody picked up', t, 6); time.sleep(6); p = power(flinger(), up_[0] + 0.4) if up_ else []
     check('somebody picks up: it goes down at once', own and up_ and loudest(p) <= base - 10, 'picked up %s s after accept; from then on %s, alone %.0f dB' % (up_ and round(up_[0] - x, 1), said(p, up_[0] if up_ else x), base))
     # an alert that begins during the call
@@ -154,12 +156,12 @@ def call():
 
 def close_two():
     """Very low rings, Close, and a milder one within 10 s: it must ring by itself, not share the stopped sound."""
-    fresh(); dark(); t = low(); s = LOG.wait(SOUND, t, 40); time.sleep(max(0, s[0] + 3.7 - time.time()) if s else 0); c = close(); time.sleep(1.2)
-    d = time.time(); dbg('ALERTS', '--es kinds falling_fast'); time.sleep(12); p = [x for x in power(flinger(), c + 0.8)]; how = [l.split('ALERTS: ')[-1] for _, l in LOG.since('ALERTS: ', d)]
+    fresh(); dark(); t = low(); s = LOG.wait(SOUND, t, 40); time.sleep(max(0, s[0] + 3.7 - clk()) if s else 0); c = close(); time.sleep(1.2)
+    d = clk(); dbg('ALERTS', '--es kinds falling_fast'); time.sleep(12); p = [x for x in power(flinger(), c + 0.8)]; how = [l.split('ALERTS: ')[-1] for _, l in LOG.since('ALERTS: ', d)]
     check('a milder alert right after a closed louder one rings by itself', s and p, 'Close, then %.1f s later: speaker %s | %s' % (d - c, said(p, d), how))
     # nobody touches anything: the louder first, the milder 3 s after; then the other way round
     for kinds in ('very_low,falling_fast', 'falling_fast,very_low'):
-        fresh(); dark(); d = time.time(); dbg('ALERTS', '--es kinds %s --el gapMs 3000' % kinds); time.sleep(18); p = power(flinger(), d)
+        fresh(); dark(); d = clk(); dbg('ALERTS', '--es kinds %s --el gapMs 3000' % kinds); time.sleep(18); p = power(flinger(), d)
         how = [l.split('ALERTS: ')[-1] for _, l in LOG.since('ALERTS: ', d)]
         check('two alerts 3 s apart (%s): both are heard or seen' % kinds, p and len(how) == 2 and not [h for h in how if re.search(r'not posted|nobody|no sound', h)], 'speaker %s | %s' % (said(p, d), how))
     fresh(); dark(); t = low(111); s = LOG.wait(SOUND, t, 100); time.sleep(12)
@@ -171,7 +173,7 @@ def pen():
     def amounts():
         d = pull('pen'); return [(k, a) for k, a, x in rows(d, 'sukrara.db', 'select kind, amount, deleted from treatments') if not x]
     def read(first):
-        dbg('PEN_READ', '--es doses "-2:6"' + (' --ez first true --el firstAgo 60' if first else '')); time.sleep(4)
+        open_app(); time.sleep(3); dbg('PEN_READ', '--es doses "-2:6"' + (' --ez first true --el firstAgo 60' if first else '')); time.sleep(4)
         ns = nodes(); u = find('Undo', ns, exact=True); f = next((n for n in ns if n.cls and 'EditText' in n.cls and re.search('arb', (n.text or '') + (n.desc or ''))), None)
         if not f:
             c = find('Carbs', ns); f = c and next((n for n in ns if 'EditText' in (n.cls or '') and n.box[0] <= c.mid[0] <= n.box[2] and n.box[1] - 90 <= c.mid[1] <= n.box[3] + 90), c)
