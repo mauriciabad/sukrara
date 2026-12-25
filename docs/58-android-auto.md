@@ -139,7 +139,7 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
 | Fact | How it is known | Said in |
 |---|---|---|
 | The card is no alert: nothing rings from it, and nothing pops up over the map | code: `:car` doesn't know `:monitor` | W R F C |
-| No button, key or tap in the car answers an alert; the phone does | code `OpenedByPersonActivity`, [SPEC §4](../contracts/alerts/SPEC.md), `OpenedByPersonTest`, `CarModuleTest` · on 25 December, 1:22 AM, a tap did stop a *Very low* ([the cure](#a-tap-on-the-card-and-an-alert)): **→ 9, 11 with it** | W F |
+| No button, key or tap in the car answers an alert; the phone does | code `OpenedByPersonActivity`, [SPEC §4](../contracts/alerts/SPEC.md), `OpenedByPersonTest`, `CarModuleTest` · seen, 25 December, once each: a tap on the card with the phone unlocked, locked and dark, and in a process that had just started: the sound to its end, no answer. A touch on the phone, and a tap on Sukrara's notification there: answered ([how](#a-tap-on-the-card-and-an-alert)) | W F |
 | From 0.27.0 on an alert sounds in the car from the **phone's own speaker**, some seconds later where Android Auto silenced it (#372) | code `RingProof` · read in Android's logs with a real Android Auto on an emulator; nobody heard it · **whether it is heard in a car: not proven → car. No text promises the car's speakers** | W R, the change file of 0.27.0 |
 | Do Not Disturb has to allow alarms. Where only reminders get through, an alert at most vibrates | code `PhoneSound`, `DndRingTest` · read in the same logs, 7:05 to 7:33 PM | W, the change file of 0.27.0 |
 | The music stops for an alarm and comes back, and the glucose with it | seen, 25 December, once: the alarm sounded to its end, 4.5 s; the music went on by itself within 4 s, the same card in front all the time, with 45 in red 1 s after the sound | – |
@@ -186,7 +186,7 @@ After the round of 25 December. *Open* = not tested.
 | Does a value that gets old say so on the car's screen? | 7 | At 5 minutes, yes | At 20 minutes |
 | Does anything else bring our card to the front: another app's player that starts or ends, a car that connects while the music is paused? | 13 | – | All of it. "Stays in front", "once" and *Starts driving* in F and here |
 | Two real music apps and a podcast app, one after the other and back: does the card follow, does every press reach the right one, which of their buttons are missing, which covers are dark? | 10, 4 | – | All of it. W and F "Some of the music app's own buttons…", "whatever plays" |
-| Our own alarm with the glucose on the card: does it ring on, does the music come back with the glucose, does the headphones' *play* find the music app? | 9, 11, 12 | Yes through *play / pause* and *next*; yes; yes. **A tap stopped it** ([the cure](#a-tap-on-the-card-and-an-alert)) | The tap with its cure; the headphones with *Sukrara's card* on |
+| Our own alarm with the glucose on the card: does it ring on, does the music come back with the glucose, does the headphones' *play* find the music app? | 9, 11, 12 | Yes through *play / pause* and *next*; yes; yes. A tap stopped it, and no longer does ([the cure](#a-tap-on-the-card-and-an-alert)) | A tap in the first second of a process, a tapped alert's repeat; the headphones with *Sukrara's card* on |
 | Is *Fits wide screens* whole and readable on every screen, by night, in each colour? | 8 | Wide and small: yes. Night: yes. Very low: yes. **Tall: no** | Very wide screens, a high's colours, the other looks. The shape (`CoverShape`), W step 3 and S "nothing is lost where the cover is cut" |
 | Switch, access, cable, Sukrara ended: is the music's own card back, does it obey, is no glucose left? | 5 | Yes, all four | A crash, *Force stop*, monitoring stopped |
 | *Sukrara's card*: one swipe away, does it stay, what does *play* on it start? | 6 | – | All of it. It is off by default. If it harms the music's keys, its switch goes, with its sentences in W, R, F and C |
@@ -453,6 +453,17 @@ the repeats, the followers' wait, *No data*, *Sensor ended*, a pump's alarms, th
 **Sukrara's own intents** say that a person tapped them on the phone (`NavTargets.EXTRA_BY_PERSON`: notifications, widgets, the tile's dialog,
 the alarm page's *Open Sukrara*), and answer in a car too. A car can't send one: its widgets have no tap, and Android Auto shows none of
 these notifications. A link, a file or another app's intent has no such mark and waits for the touch.
+
+**With the cure on the bench**, 25 December, 1:56 to 2:05 AM, once each; the build before it, with the same script, answered in the first three:
+
+| Done while it rang | Outcome |
+|---|---|
+| The card tapped 0.9 s after a *Very low* began, the phone unlocked · a *Low*, locked and dark · a *Very low*, Sukrara killed and started again 11 s before | Played to its end, no answer |
+| The card tapped, then a touch on the phone | The touch stopped it |
+| Sukrara's notification tapped on the phone, the car connected | Answered at once |
+| The head unit off for 40 s, during a phone call, Sukrara's icon tapped | Answered 0.13 s later. Without a call Android plays the sound itself, and it goes on: no log shows the answer then |
+
+**Not tested:** a tap in the first second of a process (*not known*), and the repeat 5 minutes after a tap.
 
 **Left out:** asking Android Auto anew at each opening (it would start it each time, and the sound would go on for that long without a
 car); who started the activity (above); a page named by our session, which only another version of Android Auto might open: every version
