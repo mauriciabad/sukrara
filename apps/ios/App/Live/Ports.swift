@@ -29,6 +29,8 @@ nonisolated enum SourceNews: Sendable {
     /// Entries that came with the glucose, and which of them can't be changed here.
     case treatments(LogFacts)
     case pump(PumpState)
+    /// Following: the alarms open on their pump now, from its newest event (SPEC §8).
+    case pumpAlarms(PumpAlarmsNow)
     /// Following another Sukrara: how it stands, all that the Mac's follower code knows of the wearer (settings, alerts
     /// in force, quiets), and each alert of theirs as it comes.
     case link(LinkFacts)

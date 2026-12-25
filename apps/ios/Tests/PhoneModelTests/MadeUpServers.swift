@@ -105,7 +105,7 @@ final class Told {
         case .pump(let it): pump = it
         case .wearer(let it): wearer = it
         case .wearerAlert(let it): alerts.append(it)
-        case .answered, .forgotten: break
+        case .answered, .forgotten, .pumpAlarms: break
         }
     }
 

@@ -38,9 +38,21 @@ final class FollowLive: LiveSource {
         let feed = PumpFeedTask(glucose: PumpGlucose(source: .sukrara), clock: clock) { tell(.pump($0)) }
         pump = feed
         feed.run { [follower] feed in
+            var info: PumpSourceInfo?
             for await message in await follower.pump() {
                 guard !Task.isCancelled else { return }
                 feed.take(message)
+                switch message {
+                case .source(let source, let update):
+                    info = source
+                    if let now = PumpAlarmsNow.of(update, info: source) { tell(.pumpAlarms(now)) }
+                case .update(let update):
+                    if let info, let now = PumpAlarmsNow.of(update, info: info) { tell(.pumpAlarms(now)) }
+                case .detach:
+                    info = nil
+                    tell(.pumpAlarms(.noPump))
+                case .forget: info = nil
+                }
             }
         }
         tasks = [

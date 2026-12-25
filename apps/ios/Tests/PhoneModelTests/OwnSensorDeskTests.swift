@@ -64,6 +64,13 @@ import Testing
         await desk.end()
     }
 
+    /// The old one said nothing yet since the app was started again: a sensor that only warms up isn't a reason to leave it.
+    @Test func warmingUpItDoesNotTakeOver() {
+        let now = Date.now
+        #expect(!SourceDesk.takesOver(old: now, new: nil, now: now))
+        #expect(SourceDesk.takesOver(old: now, new: now.addingTimeInterval(-60), now: now))
+    }
+
     @Test func forgottenItIsNobodys() async {
         let (servers, sensor) = (MadeUpServers(), HandSensor())
         sensor.during = { sensor.isPaired = true }

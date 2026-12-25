@@ -2,8 +2,18 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraAlerts
 import SukraraCore
 import SukraraGraph
+
+nonisolated extension Reading {
+    /// Its time as the store keeps it, whole milliseconds: after a restart it must be the same reading still.
+    var asKept: Reading {
+        var kept = self
+        kept.t = Date(timeIntervalSince1970: Double(Int64((t.timeIntervalSince1970 * 1000).rounded())) / 1000)
+        return kept
+    }
+}
 
 /// The readings of one history that the card can show, with their trends and the age each turns old at, kept up to date
 /// one reading at a time (a month of them is 45,000).
