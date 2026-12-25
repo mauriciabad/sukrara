@@ -29,10 +29,6 @@ struct CardView: View {
     let look: LookFacts
     /// Where the chart looks, when fingers may move it and read it (`MovingCard`); nil = it stands still at now.
     var graph: GraphLook?
-    /// The entry logged last on this phone.
-    var logged: Treatment?
-    /// The alerts that ring: a new one brings the chart back to now.
-    var ringing: Set<AlertKind> = []
     let actions: [CardAction]
     /// Whether a touch of this pill does something; nil = this phone can't.
     let answer: (CardPill) -> (() -> Void)?
@@ -43,6 +39,11 @@ struct CardView: View {
     @State private var spots = CardSpots()
 
     static let surface = CardSurface.appPanel
+
+    /// The place's own *Time shown* (s).
+    static func usual(_ config: GraphConfig) -> TimeInterval {
+        GlucoseCard.chartSpan(surface: surface, config: config) ?? 12 * 3600
+    }
 
     /// The card alone keeps its size with large text: VoiceOver reads it.
     private var height: CGFloat {
@@ -56,13 +57,13 @@ struct CardView: View {
                 if let graph, !data.readings.isEmpty {
                     let place = GraphStand(
                         graph: graph, spots: spots, now: data.now,
-                        usual: GlucoseCard.chartSpan(surface: Self.surface, config: look.config) ?? 12 * 3600,
+                        usual: Self.usual(look.config),
                         size: geometry.size)
                     // with its numbers counted already: they are said, too
                     let told = graph.card(data, from: data.now - place.usual, to: data.now, config: look.config)
                     ZStack(alignment: .topLeading) {
                         spoken(told, MovingCard(place: place, data: data, look: look).equatable())
-                        GraphFingers(place: place, data: data, look: look, logged: logged, ringing: ringing)
+                        GraphFingers(place: place, data: data, look: look)
                         if let answer = asks.flatMap(answer) { MovingSpot(spots: spots, action: answer) }
                     }
                 } else {

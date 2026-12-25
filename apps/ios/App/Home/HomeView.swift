@@ -125,8 +125,7 @@ private struct GlucosePage: View {
         List {
             Section {
                 CardView(
-                    data: model.card(at: now), look: model.look, graph: model.graph, logged: logged,
-                    ringing: ringing(blocks), actions: mutes(blocks),
+                    data: model.card(at: now), look: model.look, graph: model.graph, actions: mutes(blocks),
                     answer: answer
                 )
                 .padding(.horizontal, 12)
@@ -151,6 +150,12 @@ private struct GlucosePage: View {
         .onChange(of: phase, initial: true) {
             if phase == .background { model.graph.left(at: model.now) }
             if phase == .active { model.graph.cameBack(at: model.now) }
+        }
+        // both here and not on the card, which isn't there while the list is further down. What this phone logs is seen,
+        // whichever day was looked at
+        .onChange(of: logged) { if let logged { model.graph.show(TimeInterval(logged.t), reach(now)) } }
+        .onChange(of: ringing(blocks)) { old, new in
+            if !new.isSubset(of: old) { model.graph.alertRings(reach(now)) }
         }
         // here and not in the block, which goes in the same moment
         .sensoryFeedback(.success, trigger: model.oneTap?.id) { _, new in new != nil }
@@ -177,6 +182,14 @@ private struct GlucosePage: View {
         }
     }
 
+    /// The graph's hours, for what isn't a touch.
+    private func reach(_ now: Date) -> GraphReach {
+        let now = now.timeIntervalSince1970
+        return GraphReach(
+            first: model.graph.first(now: now), now: now, usual: CardView.usual(model.look.config), left: 0, width: 1)
+    }
+
+    /// The alerts that ring: a new one brings the graph back to now.
     private func ringing(_ blocks: [HomeBlock]) -> Set<AlertKind> {
         Set(blocks.compactMap { if case .alert(let kind, _, _, _) = $0 { kind } else { nil } })
     }

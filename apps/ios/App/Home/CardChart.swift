@@ -25,8 +25,7 @@ struct CardChart: AXChartDescriptorRepresentable {
     }
 
     private var hours: ClosedRange<TimeInterval> {
-        window ?? (data.now - (GlucoseCard.chartSpan(surface: CardView.surface, config: look.config) ?? 12 * 3600))
-        ...data.now
+        window ?? (data.now - CardView.usual(look.config))...data.now
     }
 
     private var points: [GraphReading] {

@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import SukraraAlerts
 import SukraraCore
 import SukraraGraph
 import SwiftUI
@@ -137,8 +136,6 @@ struct GraphFingers: View {
     let place: GraphStand
     let data: CardData
     let look: LookFacts
-    let logged: Treatment?
-    let ringing: Set<AlertKind>
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var choosesDay = false
 
@@ -149,9 +146,6 @@ struct GraphFingers: View {
             EarlierReadings(place: place)
             GraphSpoken(place: place, data: data, look: look) { choosesDay = true }
         }
-        // what this phone logs is seen, whichever day was looked at
-        .onChange(of: logged) { if let logged { graph.show(TimeInterval(logged.t), place.reach) } }
-        .onChange(of: ringing) { old, new in if !new.isSubset(of: old) { graph.alertRings(place.reach) } }
         .onChange(of: reduceMotion, initial: true) { graph.isCalm = reduceMotion }
         .sheet(isPresented: $choosesDay) {
             let times = place.times
