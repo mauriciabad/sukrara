@@ -6,7 +6,7 @@
       "name": "Sharing: relays and Bluetooth",
       "version": 5,
       "spec": "contracts/protocol/PROTOCOL-v2.md",
-      "apps": ["android", "mac"],
+      "apps": ["android", "mac", "windows"],
       "reads": "current",
       "carries": "live readings, hour chunks (and their pump rows, 4), settings (5, #315: the metrics with active insulin among them, their order and how many, the pump's statuses, how long a treatment shows, and the rows of the graph, the shape's scale and the trend arrow that #315 steps 4 and 5 use), the source status (3, #265), the pump (4, docs/54 P1), roster, owner backup, alerts, the 30500 / 30501 rumors (request, profile, rekey, history, leave, version, key, revoked, invite-used, declined, pair), Bluetooth's HELLO / INFO and backlog",
       "frozen": {
@@ -23,7 +23,7 @@
       "name": "Treatments",
       "version": 3,
       "spec": "contracts/treatments/SPEC.md",
-      "apps": ["android", "mac"],
+      "apps": ["android", "mac", "windows"],
       "reads": "current",
       "carries": "the treatment events (kind 30078, PROTOCOL-v2 'Treatments') of the wearer's log and of each writer (2: the site kind, Set changed, with its type and length; 3: that type is the infusion set catalogue's id, or a custom set's)",
       "frozen": {
@@ -35,7 +35,7 @@
       "name": "Invite",
       "version": 3,
       "spec": "contracts/protocol/PROTOCOL-identity.md",
-      "apps": ["android", "mac"],
+      "apps": ["android", "mac", "windows"],
       "reads": "current",
       "carries": "the invite link and the invite rumor (kind 30502) it unlocks: expiry, relays, the wearer's profile",
       "frozen": {
@@ -50,7 +50,7 @@
       "name": "Avatar",
       "version": 1,
       "spec": "contracts/protocol/PROTOCOL-identity.md",
-      "apps": ["android", "mac"],
+      "apps": ["android", "mac", "windows"],
       "reads": "every",
       "carries": "the numbers that draw a person's picture, inside every profile",
       "frozen": {

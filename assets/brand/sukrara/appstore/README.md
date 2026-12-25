@@ -7,7 +7,7 @@
 puts real `sukrara-snap` renders on the brand gradient: the menu bar title and panel, windows and widgets. It adds a
 caption (en or es), a plain window frame and a plain menu bar. The data in every picture is `sukrara-snap`'s synthetic
 data: Marta and the made-up example day (website/README.md › Pictures). Never a person's. The seven shots are `hero`, `alerts`,
-`pump`, `follow`, `widgets`, `report` and `dark`. `pump` goes in with the first App Store version that shows a pump.
+`pump`, `follow`, `widgets`, `report` and `dark`.
 
 Make them on the Mac, from the repo root. First, the raw renders (a debug build, offline, nothing posted):
 
@@ -18,6 +18,10 @@ for s in windows showcase; do "$SNAP" $s $R/en/$s; "$SNAP" $s-es $R/es/$s; done
 "$SNAP" showcase-low $R/en/showcase; "$SNAP" showcase-low-es $R/es/showcase
 cd ../..
 ```
+
+The `windows` renders take the screen's own scale, so run `sukrara-snap` on a Mac with a Retina screen. When this Mac has no room
+to build it, let GitHub's Mac build it and run it here. An Xcode older than 27 leaves the texts uncompiled there, and the Spanish renders
+come out in English: `xcrun xcstringstool compile <bundle>/Localizable.xcstrings --output-directory <bundle>` first.
 
 Then the screenshots, with headless Chrome. Check that they have no alpha channel:
 

@@ -65,6 +65,7 @@ enum FlowTexts {
             "The sensor sends the glucose to its app, the app to an online account, and Sukrara reads that account through the internet."
         case .listOther:
             "Sukrara on the other phone gets the glucose and sends it here, by Bluetooth or through the internet."
+        case .listSensor: "The sensor sends your glucose to Sukrara by Bluetooth."
         case .listTogetherOnline:
             "The sensor sends the glucose to the pump, and the pump sends both to its app. Sukrara gets them through its online account."
         case .nothing: "Nothing is connected yet. Choose where your glucose comes from."

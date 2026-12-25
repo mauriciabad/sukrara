@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The update feed of Sukrara for Windows, GitHub version: https://sukrara.mauri.app/appcast-windows.xml. Written by
+     tools/release/windows-release.py; commit it once the GitHub release is published, so no item names a download that isn't
+     there yet. An item per version and processor. Never edit an item's signature or length by hand. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Sukrara for Windows</title>
+    <link>https://sukrara.mauri.app/windows/</link>
+    <description>Updates of Sukrara for Windows (the GitHub version).</description>
+    <language>en</language>
+  </channel>
+</rss>

@@ -12,6 +12,7 @@ python3 tools/carelink-probe/fake.py [--port 8767]
 ```
 
 - **Mac**: run Sukrara for Mac with `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767`.
+- **Windows** (the logic of a test build): `--carelink http://127.0.0.1:8767`.
 - **Android** (debug build, emulator): `adb -s emulator-5554 reverse tcp:8767 tcp:8767`, then
   `adb -s emulator-5554 shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.CARELINK --es server http://127.0.0.1:8767`.
 

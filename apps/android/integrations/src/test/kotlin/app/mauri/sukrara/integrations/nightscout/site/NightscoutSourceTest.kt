@@ -698,7 +698,8 @@ class NightscoutSourceTest {
             val job = launch(Dispatchers.IO) { s.readings.collect { stored += it } }
             withTimeout(10_000) { state.data.first { it.fill.failures == 1 } }
             assertEquals(OnlineHealth.Live, withTimeout(10_000) { s.view.first { it.health == OnlineHealth.Live } }.health)
-            assertEquals(FillStatus.Retrying, s.view.first().fill)
+            // kept just before the page's end is seen
+            withTimeout(10_000) { s.view.first { it.fill == FillStatus.Retrying } }
             // within the hour: not again
             val asked = requests.size
             clock.instant = now + Duration.ofMinutes(40)

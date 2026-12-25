@@ -1,0 +1,65 @@
+---
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The installers of the Windows version before the newest, with their checksums: for someone whose update doesn't open
+// (/windows/#back, which the app opens). It says so when there is none.
+import { Code } from '@astrojs/starlight/components';
+import { latestRelease } from '../lib/release';
+
+const t = Astro.locals.t;
+const { version, files = [] } = await latestRelease('windows', 1);
+---
+
+{
+	version ? (
+		<div class="sk-before not-content">
+			<p>{t('site.windows.before', { version })}</p>
+			<ul role="list">
+				{files.map((file, i) => (
+					<li>
+						<a href={file.url}>{t(i === 0 ? 'site.windows.beforePc' : 'site.windows.beforeArm')}</a>
+						{file.sha256 && <Code code={`${file.name}\n${file.sha256.toUpperCase()}`} lang="txt" frame="none" wrap />}
+					</li>
+				))}
+			</ul>
+		</div>
+	) : (
+		<p>{t('site.windows.beforeNone')}</p>
+	)
+}
+
+<style>
+	.sk-before {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		margin-block: 1rem;
+		padding: 1rem 1.25rem;
+		border-radius: var(--sk-radius);
+		border: 1px solid var(--sk-surface-line);
+		background: var(--sk-surface);
+	}
+	.sk-before p {
+		margin: 0;
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.sk-before ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+	.sk-before li {
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.sk-before a {
+		color: var(--sl-color-text-accent);
+	}
+</style>

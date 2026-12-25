@@ -20,7 +20,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'Sukrara',
-			description: 'Live glucose from your CGM on your phone, your Mac and your family’s devices. No account, no cloud.',
+			description: 'Live glucose from your CGM on your phone, your computer and your family’s devices. No account, no cloud.',
 			logo: { src: '../assets/brand/sukrara/web/favicon.svg', alt: '' },
 			favicon: '/favicon.svg',
 			head: [
@@ -66,6 +66,7 @@ export default defineConfig({
 								items: [
 									'android',
 									'mac',
+									'windows',
 									{
 										label: 'Sukrara for Garmin',
 										translations: { es: 'Sukrara para Garmin' },

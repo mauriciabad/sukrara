@@ -1,0 +1,131 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- The looks the windows' shared controls take from code (Kit.cs): here, so that they follow the light, dark and
+       contrast themes while a window is open. -->
+
+  <ResourceDictionary.ThemeDictionaries>
+    <!-- a preview's ground and a row's (its translucent card as it looks over the window), opaque: the renderer erases
+         around its marks with them -->
+    <ResourceDictionary x:Key="Default">
+      <SolidColorBrush x:Key="KitGroundBrush" Color="#FF1F1F1F" />
+      <SolidColorBrush x:Key="KitRowGroundBrush" Color="#FF2B2B2B" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="KitGroundBrush" Color="#FFFFFFFF" />
+      <SolidColorBrush x:Key="KitRowGroundBrush" Color="#FFFBFBFB" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="HighContrast">
+      <SolidColorBrush x:Key="KitGroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+      <SolidColorBrush x:Key="KitRowGroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- a row of a group, as Windows' Settings has them -->
+  <Style x:Key="KitRow" TargetType="Border">
+    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="MinHeight" Value="56" />
+  </Style>
+  <!-- the same, when all of it is pressed to open a page -->
+  <Style x:Key="KitRowButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+    <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="MinHeight" Value="56" />
+  </Style>
+  <!-- a row's words, pressed to open its page beside a switch of its own -->
+  <Style x:Key="KitDoor" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="16,12" />
+  </Style>
+  <!-- the colours a picture is drawn for (its ground, the text's), read from an element with this look -->
+  <Style x:Key="KitLight" TargetType="Border">
+    <Setter Property="Background" Value="{ThemeResource KitRowGroundBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+  </Style>
+  <Style x:Key="KitGroundLight" TargetType="Border">
+    <Setter Property="Background" Value="{ThemeResource KitGroundBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+  </Style>
+  <Style x:Key="KitTitle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}" />
+  <Style x:Key="KitStrong" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}" />
+  <Style x:Key="KitDetail" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+  </Style>
+  <Style x:Key="KitValue" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+    <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+  </Style>
+  <Style x:Key="KitWrong" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+    <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+  </Style>
+  <Style x:Key="KitWrongField" TargetType="Border">
+    <Setter Property="BorderBrush" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+  </Style>
+  <Style x:Key="KitGlyph" TargetType="FontIcon">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+  </Style>
+  <!-- words that stand on a button: greyed, they are dimmed once, by themselves -->
+  <Style x:Key="KitOwnInk" TargetType="UserControl">
+    <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+  </Style>
+  <!-- a small word after a title: Recommended -->
+  <Style x:Key="KitMark" TargetType="Border">
+    <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="8,1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- a check on a picture: it is done -->
+  <Style x:Key="KitDone" TargetType="Border">
+    <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Margin" Value="30,30,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <!-- a large answer, and the one chosen so far -->
+  <Style x:Key="KitCard" TargetType="Button" BasedOn="{StaticResource KitRowButton}">
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="MinHeight" Value="170" />
+  </Style>
+  <Style x:Key="KitCardChosen" TargetType="Button" BasedOn="{StaticResource KitCard}">
+    <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Padding" Value="15,11" />
+  </Style>
+  <!-- what a preview stands on -->
+  <Style x:Key="KitGround" TargetType="Border">
+    <Setter Property="Background" Value="{ThemeResource KitGroundBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+    <Setter Property="Padding" Value="16" />
+  </Style>
+  <!-- over a greyed control: it shows nothing, takes the click and the keyboard's focus, and says why -->
+  <Style x:Key="KitCover" TargetType="Button">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="UseSystemFocusVisuals" Value="True" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid Background="Transparent" />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>

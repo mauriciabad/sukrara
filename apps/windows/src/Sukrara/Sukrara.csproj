@@ -1,0 +1,53 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Sukrara.exe: the windows (WinUI 3) over Sukrara.App. Unpackaged and self-contained: it runs from its folder. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Sukrara</AssemblyName>
+    <RootNamespace>Sukrara.Desktop</RootNamespace>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <Platforms>x64;ARM64</Platforms>
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
+    <RuntimeIdentifier Condition="'$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- SukraraPackaged=true: the Microsoft Store's version (docs/66, "The package"), the same program with an identity of
+         Windows' and the widgets' program beside it. Without it, the website's version: nothing of that is in it -->
+    <WindowsPackageType Condition="'$(SukraraPackaged)' != 'true'">None</WindowsPackageType>
+    <WindowsPackageType Condition="'$(SukraraPackaged)' == 'true'">MSIX</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Program.cs decides the launch before any window exists (LaunchPlan) -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WinUI finds the application by the name App.xaml; ours is another (Sukrara.App is a namespace) -->
+    <Page Remove="DesktopApp.xaml" />
+    <ApplicationDefinition Include="DesktopApp.xaml" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+    <PackageReference Include="NSec.Cryptography" />
+    <PackageReference Include="Velopack" />
+    <ProjectReference Include="../Sukrara.App/Sukrara.App.csproj" />
+    <!-- Sukrara.Restart.exe beside Sukrara.exe: it starts the app again after a crash (StopKeeper) -->
+    <ProjectReference Include="../Sukrara.Restart/Sukrara.Restart.csproj" />
+  </ItemGroup>
+  <Import Project="../../package/Package.targets" Condition="'$(SukraraPackaged)' == 'true'" />
+  <!-- WinUI brings its own texts in 80 languages; Sukrara speaks two -->
+  <Target Name="OnlySukrarasLanguages" BeforeTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents"
+          DependsOnTargets="GetWindowsAppSDKNativePlatform">
+    <PropertyGroup><WinUITexts>runtimes-framework\win-$(NativePlatform)\native</WinUITexts></PropertyGroup>
+    <ItemGroup>
+      <MicrosoftWindowsAppSDKFilesExcluded Include="%(WindowsAppSdkComponentPackages.Identity)$(WinUITexts)\**\*.mui"
+        Exclude="%(WindowsAppSdkComponentPackages.Identity)$(WinUITexts)\en-us\*.mui;%(WindowsAppSdkComponentPackages.Identity)$(WinUITexts)\es-*\*.mui" />
+    </ItemGroup>
+  </Target>
+  <!-- a release has no symbols: the ones of its version stay with its build -->
+  <Target Name="NoSymbolsInTheRelease" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup><ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" /></ItemGroup>
+  </Target>
+</Project>

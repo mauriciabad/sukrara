@@ -1,0 +1,53 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The app without its windows (the Mac's SukraraApp): launch gate, model, tray, alerts' delivery. No WinUI, so the
+       tests run it as it is. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Sukrara.Core/Sukrara.Core.csproj" />
+    <ProjectReference Include="../Sukrara.Graph/Sukrara.Graph.csproj" />
+    <ProjectReference Include="../Sukrara.Alerts/Sukrara.Alerts.csproj" />
+    <ProjectReference Include="../Sukrara.Share/Sukrara.Share.csproj" />
+    <!-- reads the invite's QR code, in a picture or before the camera (QRImport). Apache-2.0 -->
+    <PackageReference Include="ZXing.Net" />
+    <!-- the Mac's String Catalog: a text both apps have is written and translated once; Strings.json has the rest -->
+    <EmbeddedResource Include="../../../macos/Sources/SukraraApp/Windows/Localizable.xcstrings"
+                      LogicalName="Localizable.xcstrings" Link="Resources/Localizable.xcstrings" />
+    <EmbeddedResource Include="Resources/Strings.json" LogicalName="Strings.json" />
+    <EmbeddedResource Include="Resources/Strings/*.json" LogicalName="Strings/%(Filename).json" />
+    <!-- Sukrara's own icon beside the other services' (the map of how the glucose arrives) -->
+    <EmbeddedResource Include="../../../../assets/brand/sukrara/macos/AppIcon-1024.png"
+                      LogicalName="Pictures/ServiceIcons/sukrara.png" Link="Resources/sukrara.png" />
+    <!-- the alert sounds, one copy for the Mac and Windows; Sukrara plays them itself -->
+    <EmbeddedResource Include="../../../../contracts/alerts/sounds/mac/*.caf" LogicalName="Sounds/%(Filename).caf"
+                      Link="Resources/Sounds/%(Filename).caf" />
+    <!-- the drawings of sets, sensors, pumps and pens, and the services' icons: the Mac's, one copy. Not Juggluco's
+         launcher icon, its author's under the GPL alone: a permission for Microsoft's libraries (docs/66 "For the
+         owner") can't cover it. Ours stands in its place -->
+    <EmbeddedResource Include="Resources/ServiceIcons/*.svg" LogicalName="Pictures/ServiceIcons/%(Filename).svg" />
+    <EmbeddedResource Include="../../../macos/Sources/SukraraApp/Resources/**/*.svg;../../../macos/Sources/SukraraApp/Resources/**/*.png"
+                      Exclude="../../../macos/Sources/SukraraApp/Resources/ServiceIcons/juggluco.png"
+                      LogicalName="Pictures/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="Sukrara.App.Tests" />
+    <InternalsVisibleTo Include="Sukrara.LogicStandIn" />
+    <InternalsVisibleTo Include="Sukrara" />
+    <InternalsVisibleTo Include="Sukrara.Widget" />
+    <InternalsVisibleTo Include="Sukrara.Snap" />
+  </ItemGroup>
+  <!-- What this build is, for About and the reports (AppBuild): "release" only from the release script
+       (-p:SukraraBuild=release); any other build is a development build of its commit. -->
+  <Target Name="SayWhatThisBuildIs" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="InitializeSourceControlInformation">
+    <PropertyGroup Condition="'$(SukraraBuild)' == ''">
+      <SukraraCommit>?</SukraraCommit>
+      <SukraraCommit Condition="'$(SourceRevisionId)' != ''">$(SourceRevisionId.Substring(0, 8))</SukraraCommit>
+      <SukraraBuild>development ? $(SukraraCommit) ?</SukraraBuild>
+    </PropertyGroup>
+    <ItemGroup><AssemblyMetadata Include="SukraraBuild" Value="$(SukraraBuild)" /></ItemGroup>
+  </Target>
+</Project>

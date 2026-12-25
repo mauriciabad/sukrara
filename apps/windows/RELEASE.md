@@ -1,0 +1,147 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+
+# When Sukrara for Windows is released
+
+The owner, 2026-12-25: the loop goes on "until the windows app is released and working and all release related such as web", "the full app with
+same functionality as mac". This page says what that means. A point is ticked only with its proof written beside it, and nobody but the owner
+takes one away or makes it easier.
+
+**Released** = anyone can download it from [sukrara.mauri.app/windows](https://sukrara.mauri.app/windows/), install it, read their glucose from
+every source the Mac reads, and be woken by it.
+
+*Who*: **W** the Windows session · **L** the logic's (iOS session, Kotlin) · **R** the release session · **Owner** only they can.
+
+## 1. It does what the Mac does
+
+- [x] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* 2026-12-25, 100 %: the check `twins` fails for a new one
+      that isn't listed.
+- [ ] **Each source works in the app**, over the real logic and a made-up server on this PC: connect, a wrong password, several people, a change of
+      person, the service away and back, the network away and back, sign out, after a restart. *L writes it, W walks it*, and only then turns it on in
+      `website/src/lib/windows.ts`:
+  - [x] LibreLinkUp: walked whole on 2026-12-25 over 0272c5ab6; the Source page's map and the name of who is read, over 72870a4e5
+  - [ ] Following someone, by invite over the internet: walked on 2026-12-25 (denied, allowed, also with the app closed, used, restart, stop); left are
+        only `flow`: their alert rang here and ended with
+        their phone's, a mute here stayed here, their phone gone silent rang *No data* after 20 min
+  - *GitHub's Windows machine walks each of them at every push* (job `walk`, `LogicSourceWalkTests`), also both ways of following, with Android's own
+        sharing at the other end: the app's model asks what its pages ask, over the real logic and the servers of `tools/*-fake`. All six sources,
+        the invite and *Pair nearby* passed on 2026-12-25 (run 51762336691; for Bluetooth the radio itself is a stand-in). Left for each: once in its windows on this PC.
+  - [x] Nightscout. [#404](https://github.com/mauriciabad/sukrara/issues/404) is on `next` and in the logic since 2026-12-25: live glucose first, the years
+        of history between. Walked over it at GitHub, with its own tests and Android's (run 51767138861). In its windows, 2026-12-25: a secret refused, the
+        same person's other site with a loop's pump, somebody else's (only theirs on the graph), its token taken away, down and back, started again
+  - [x] Dexcom Share. In its windows, 2026-12-25: a wrong password, away and back by itself, another account (*Is it the same person?*, unanswered and
+        answered: theirs alone on the graph, the alert of the one before ended), started again, signed out
+  - [x] MiniMed CareLink, with its pump. In its windows, 2026-12-25: its page by keyboard alone, a wrong password there, the page closed, signed out from
+        elsewhere (said so), a carer's account with two people, one of them chosen, signed out
+  - [x] Medtrum EasyView's pump. In its windows, 2026-12-25, beside Dexcom's glucose: a wrong password, several people, not shown until it is said whose it
+        is, somebody else's (never shown), the same person's, away, signed out
+  - [ ] Following a phone nearby, over Bluetooth
+  - [x] Juggluco on the home network. In its windows, 2026-12-25: found, its secret asked for and never sent to another phone, another person's phone, gone
+        and back, forgotten. The address stayed the old one's after a change: cured
+- [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. *Owner.*
+- [ ] **Widgets**: written and tried on a made-up board (2026-12-25). Windows' own board takes them only from a signed package, which the Microsoft Store
+      gives for free. *Owner opens the [Store account](../../docs/66-windows-distribution.md#for-the-owner).* Before any package goes out, *W*: it must
+      alert (as it is now it would register its notifications in a way packages don't allow), start with Windows, and survive a Store update while it
+      runs. The release script refuses a real package until then. The website's version has none of this.
+
+## 2. Its alerts can be trusted
+
+- [x] **Every timeline** of `contracts/alerts/scenarios` gives the alerts it says, over the app and the logic of the same commits. *L and W.*
+      2026-12-25: 404 of 404 over 0a4a25c8a, app and logic in one tree (GitHub run 51752523070, job `logic`). Every push of `windows-app` plays them
+      again, and the release commit's own run does (`windows-logic`).
+- [ ] **An independent review** of the night's rules, the loop and the presenter, its findings fixed. *L arranges it.* Read on 2026-12-25 (app 27411d8df,
+      logic 64602a8bd): not yet. Its findings 1 to 4 and 6, 7 and 9 are cured since, for *L* to look at. Left: an alarm from before a sleep may sound for up
+      to 5 s on waking (whether the rules look before the source is asked is the owner's open question), and a hung window is noticed only by
+      Windows' own notice.
+- [ ] **On a real Windows**: sound, repeats, buttons, *Do not disturb*, the volume at zero, the logic killed, the app killed, and what *Start with
+      Windows* runs, run by hand. *W*, the sounds when the house allows it. From the review, to see here: Java killed three times while readings come (it rings);
+      the seconds from a ring to its sound, with laptop speakers, over Bluetooth and after ten frozen minutes; Sukrara muted in the volume mixer or
+      sent to another output; a muted PC with a high for 20 min (count the banners); the speakers unplugged and back during an alarm; ended from
+      the Task Manager, *may have stopped* comes with its sound, also in *Do not disturb*.
+- [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
+      off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
+      own clocks over a real sleep: the log of that PC's first one will.)
+- [ ] **Two devices of one person**: the phone and the PC ring for the same alert; a dose on one reaches the other, also when the PC was asleep; a mute
+      stays on its own device (the owner, 2026-10-21: "if someone wants to mute, it shouldn't mute the other"; until 2026-12-25 this line said the
+      opposite, by mistake). *W with the made-up relay, the owner once for real.*
+      Walked at GitHub at every push (`FollowingByInvite`, `FollowingNearby`): her phone's alert rings here and ends with hers, a meal logged here is in
+      her log, one of hers is here, and so is one she logs while the PC sleeps (run 51766972680, job `walk`). Left: the *Owner's* once for real.
+- [ ] **An hour or two with real glucose**: the installed app opens, gets data and shows it; memory, handles and the log's size at the start and at the
+      end. *Owner and W.* (Instead of a whole night: the owner to the iOS session, 2026-12-25, "not needed to run for the entire night, just check it
+      opens and gets data, it can take some time but not the entire night".)
+
+## 3. It installs and updates
+
+- [x] **The logic's release build** for x64 (and arm64, or x64 emulated there): clean, of the release's commit, with `build.json` and its licences, and
+      proven free of the test's doors. *W.*
+      2026-12-25: `-Prelease` has no made-up server or world in it, `windows-release.py logic` reads the kind from its code, and GitHub starts it
+      once: green in runs 51752218307 (4839060c4) and 51752523070 (0a4a25c8a: clean, Java 21.0.13.1, installers of 152 and 148 MB with it). The release
+      commit's own run does all of it again, and refuses anything else.
+- [x] **What is stored, and who can read it**: passwords and keys only encrypted for this Windows account (DPAPI); nothing of them in the log, a crash
+      file or exported settings; uninstalling leaves the history only if the person wants it kept. *W, L for the logic's half.*
+      2026-12-25: in the files of twelve walks (LibreLinkUp, following by invite, made up) no password, token or `nsec` stands anywhere, in any
+      encoding; the keys are DPAPI's, and the log has only lines such as `alerts low: rang`. The uninstaller asks *Delete your data too?*: yes and
+      no tried on this PC, no answer in 45 s keeps them. The same look is part of every walk since (`NothingInTheClear`), of all six sources and both ways
+      of following: green for all of them (run 51764329316).
+- [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
+      Walked on 2026-12-25, without the logic: installed for one person, no administrator; the first start crashed twice on Windows' own lock of a
+      file, cured, then one start that stayed; a `sukrara:` link opens the page in the one that runs; uninstalled, only the person's own data stays
+      (the website says where). *Start with Windows* writes its entry and takes it away again, also with the uninstall. Left: with the logic in
+      it, an invite link, the warning on a downloaded file.
+- [ ] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. *W, Owner.*
+- [ ] **An update** from one version to the next, and one that is broken and is only told. *W, with a key for tests until there is the real one.*
+      Walked on 2026-12-25 with real installs, a feed on that PC and a key made for it: one with a wrong signature was refused, in words, and left
+      nothing; 0.1.0 became 0.2.0 in 5 s; a 0.3.0 that ends as it opens left the way back, which brought 0.2.0 back, and that one says that 0.3.0
+      isn't installed. The app as it ships takes no feed that isn't https. Left: the notice of an update that doesn't open, which only a Sukrara
+      that was watching leaves.
+- [x] **The licence's permission** for Microsoft's WinUI parts: the owner's yes of 2026-12-25, [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md), in the
+      notices of every build (`test_windows_release.py`). Nobody else's work that it can't cover is in the app: Juggluco's launcher icon is a sign of our
+      own now.
+- [ ] **The Java that ships is known to be clean**: api.adoptium.net, whose Temurin the logic's folder carries, went offline on 2026-12-25 "while we
+      investigate a security incident". No release before they have said what happened, and the kit is taken anew after it if it was touched. *W.*
+      Looked at again at 08:30: still offline, not a word more on their site or status page. Apart from that: Java's hole CVE-2026-114938 ("java4shell") is
+      cured in 21.0.13.1, which the kit has; the release script refuses any older one (`JAVA_LEAST`).
+      And the copy that goes into a release is Adoptium's own of 2026-11-20, a month before the incident: GitHub compares it file by file with their
+      published zip at every push (run 51762452028: the same), and the script takes no other (`JDKS`). At 10:40 their server answered again, without a
+      word on what happened (their status page, news and support, and Eclipse's security page say nothing). Left: that word, or the *Owner's* that a
+      copy from before the incident is enough.
+
+## 4. Everyone can use it
+
+- [ ] Narrator, contrast themes, text at 200 %, only the keyboard, light and dark, English and Spanish, two screens, on every page. *W.*
+      2026-12-25, with made-up data: on 39 pages, the panel and the taskbar every button, field, list and picture has a name in words, in English and
+      Spanish, and the keyboard reaches all of them (the − and + beside a number are the arrow keys there). *Minimize*, *Maximize* and *Close* are
+      English for a screen reader on a Spanish PC too: they are Microsoft's own, which has no other. Left: Narrator itself, a contrast theme and
+      200 % (Windows' own settings, for the whole PC: ask first), a second screen.
+- [ ] `docs/QA.md` Q39 walked from start to end. *W.* 2026-12-25, in Spanish on a real keyboard with made-up data: the doses, all but an accent by its
+      dead key, Windows' emoji panel and two pens at once. Each gave what was typed, once; Enter held for 2 s, on *Cancel* and on the question about the
+      pump's own dose logged nothing more.
+      With a real mouse's moves: the glucose's words, its click, a second one, one elsewhere and Esc; dragged off the taskbar and back; the overview's
+      Ctrl+wheel, drag, double-click and *Back to now*. An invite link that is none, and Enter twice on a good one. A film in full screen: it goes, and comes back. Left: a second screen, a
+      taskbar that hides, Explorer ended, another scale, Narrator, contrast, the source's part over the real logic.
+
+## 5. It is out, and everything says so
+
+- [ ] **The website**, English and Spanish: `/windows/`, Features, the guides, the privacy policy, *Get Sukrara*, and pictures of the app that is
+      released. No page says *Coming to Windows*. *W.*
+- [ ] README, FEATURES, GLOSSARY, DEVELOPMENT, the change files and the CHANGELOG. *W.*
+- [x] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
+      alert files' moves, the rules for a computer that sleeps. `windows-app` can't be there before them. *L and R.*
+      2026-12-25: all of them, up to 013858203: `git diff origin/next windows-app -- apps/android apps/macos contracts/alerts` is empty.
+- [ ] `contracts/apps/apps.json` and `release.py` know the app; `windows-app` is on `next` with every check green, its own workflow gone. *R and W.*
+      The first half is written (2026-12-25): the release commit's own run on GitHub builds the files, the owner's Mac fetches, signs and publishes them
+      (docs/66 › A release). Left: *R* reads it, a trial of the job with the logic in it, and the merge.
+- [ ] **The release session's look** at what was tested. *R.*
+      Its reader's look at the updates and the release scripts (app 6504cb219, 2026-12-25): "not yet", and no way found to install a wrong or an older
+      update. Its ten points are settled with *R* (2026-12-25): 1, 2, 4, 6 to 9 cured with tests, 10 as *R* decided. *Go back* (7) pressed on a
+      real install here, by its link: with no `current`, an empty one, and a new version without its program, Sukrara was open again within 8 s each
+      time, whole. Before `windows-app` goes on `next`, *R* wants the logic's green run and the release's trial with the logic in it (5: size,
+      minutes, arm64). A second copy of the update key is the *Owner's* (3).
+- [ ] **Published**: the GitHub release `windows-v…` and its feed. *R and W.*
+- [ ] **Downloaded again as anyone would**, from the website, on a PC: it installs, starts, reads a source and finds no newer version. *W.*
+
+## Only the owner
+
+None of these holds up the rest. In the order they become useful: the update key · the licence's permission · the Store account · real accounts,
+a phone and the camera · the hour or two with real glucose.

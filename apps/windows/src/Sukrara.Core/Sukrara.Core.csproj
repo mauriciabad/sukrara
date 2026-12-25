@@ -1,0 +1,9 @@
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Models, units, trend, pump, stores, sources: no UI and no Windows API (the Mac's SukraraCore). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sukrara.Core.Tests" />
+  </ItemGroup>
+</Project>

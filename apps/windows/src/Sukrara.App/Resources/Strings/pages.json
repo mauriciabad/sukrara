@@ -1,0 +1,21 @@
+{
+  "This PC": "Este PC",
+  "Left and right arrows: earlier and later. Plus and minus: zoom.": "Flechas izquierda y derecha: antes y después. Más y menos: zoom.",
+  "Glucose report": "Informe de glucosa",
+  "Saved as %@": "Guardado como %@",
+  "The file couldn't be saved: %@": "No se ha podido guardar el archivo: %@",
+  "Changed now": "Cambiado ahora",
+  "Pick a time…": "Elegir hora…",
+  "Infusion set settings…": "Ajustes del equipo…",
+  "Insulin pump settings…": "Ajustes de la bomba…",
+  "The set change wasn't logged. Try again.": "El cambio de equipo no se ha registrado. Vuelve a intentarlo.",
+  "The set wasn't changed. Try again.": "El equipo no se ha cambiado. Vuelve a intentarlo.",
+  "Treatments today": "Tratamientos de hoy",
+  "None yet": "Ninguno todavía",
+  "All treatments": "Todos los tratamientos",
+  "Opens Treatments": "Abre Tratamientos",
+  "Your glucose can't be shown here now": "Ahora no se puede mostrar aquí tu glucosa",
+  "The report can't be shown now.": "Ahora no se puede mostrar el informe.",
+  "Your pump can't be shown here now": "Ahora no se puede mostrar aquí tu bomba",
+  "Mute all alerts": "Silenciar todas las alertas"
+}
