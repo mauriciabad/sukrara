@@ -371,6 +371,52 @@ class EasyViewPumpTest {
             assertEquals(listOf(EasyViewPump.idOf("ana@example.com", "70002")), left.toList())
         }
 
+    /** Until the next person's own answer comes, the page has nothing to say of their pump. */
+    @Test
+    fun whatTheOneBeforesPumpSaidIsNeverOnThePageAsTheNextPersons() =
+        runBlocking {
+            answer = body("two pump users, none picked")
+            val p = pump()
+            p.signIn("ana@example.com", "right", "eu")
+            assertTrue(p.view.value.pick)
+            p.choose("70002")
+            assertFalse("picked: not asked for again", p.view.value.pick)
+            withTimeout(10_000) { p.now().updates.first() }
+            assertNotNull(p.view.value.newest)
+            // Marc's pump hasn't said when it spoke last
+            answer = body("two pump users, none picked").withoutUpdateTime("70003")
+            p.choose("70003")
+            assertEquals("Marc", p.view.value.name)
+            assertNull(p.view.value.newest)
+            assertEquals(OnlineHealth.Connecting, p.view.value.health)
+            val reading = launch(Dispatchers.IO) { p.now().updates.collect {} }
+            withTimeout(10_000) { p.view.first { it.health == OnlineHealth.Live } }
+            withTimeout(10_000) { state.data.first { it.pump == EasyViewPump.idOf("ana@example.com", "70003") } }
+            assertNull(p.view.value.newest)
+            reading.cancelAndJoin()
+            // someone without a pump, and back: nor that there is none
+            answer = body("the CGM user picked")
+            p.choose("70001")
+            p.lookUp()
+            assertTrue(p.view.value.noPump)
+            p.choose("70003")
+            assertFalse(p.view.value.noPump)
+        }
+
+    private fun JsonObject.withoutUpdateTime(uid: String) =
+        JsonObject(
+            this + (
+                "monitorlist" to
+                    JsonArray(
+                        getValue("monitorlist").jsonArray.map { p ->
+                            val person = p.jsonObject
+                            if (person.getValue("uid").jsonPrimitive.content != uid) return@map p
+                            JsonObject(person + ("pump_status" to JsonObject(person.getValue("pump_status").jsonObject - "updateTime")))
+                        },
+                    )
+            ),
+        )
+
     @Test
     fun signOutForgetsTheAccountAndSigningInAgainEndsAnOpenPause() =
         runBlocking {

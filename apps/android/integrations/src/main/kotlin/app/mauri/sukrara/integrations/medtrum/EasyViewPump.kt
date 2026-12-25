@@ -124,6 +124,9 @@ class EasyViewPump(
         show(s)
     }
 
+    /** The account and its people, before anything is heard of the pump. */
+    private fun EasyViewView.unheard() = copy(health = OnlineHealth.Connecting, newest = null, pick = false, noPump = false)
+
     private fun show(s: Stored?) {
         val id = s?.takeIf { it.password != null }?.let { idOf(it) }
         if (id != pumpFlow.value?.info?.id) pumpFlow.value = id?.let(::Reading)
@@ -131,14 +134,17 @@ class EasyViewPump(
             if (s == null) {
                 EasyViewView()
             } else {
-                it.copy(
+                val pump = idOf(s)
+                // another person's pump: what the one before's said, or didn't, is never on the page as theirs
+                val was = if (pump == it.pump) it else it.unheard()
+                was.copy(
                     email = s.email,
                     server = s.server,
                     signedIn = s.password != null,
-                    health = if (s.password == null) OnlineHealth.SignedOut else it.health,
+                    health = if (s.password == null) OnlineHealth.SignedOut else was.health,
                     uid = s.uid,
                     name = s.name,
-                    pump = s.uid?.let { u -> idOf(s.email, u) },
+                    pump = pump,
                 )
             }
         }
@@ -173,7 +179,7 @@ class EasyViewPump(
             when (l.outcome) {
                 EvOutcome.Ok -> {
                     val old = runCatching { read() }.getOrNull()?.takeIf { it.email.equals(e, ignoreCase = true) }
-                    viewFlow.update { it.copy(health = OnlineHealth.Connecting, newest = null, pick = false, noPump = false) }
+                    viewFlow.update { it.unheard() }
                     val s = Stored(e, password, server, l.cookie, old?.uid, old?.name.orEmpty())
                     write(s)
                     l.cookie
