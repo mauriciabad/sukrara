@@ -1,5 +1,5 @@
 ---
-apps: [mac, iphone]
+apps: [iphone]
 kind: fix
 features: []
 ---
