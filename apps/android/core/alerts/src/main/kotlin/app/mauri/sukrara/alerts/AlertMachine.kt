@@ -184,7 +184,7 @@ class AlertMachine(
      * Restores [saved] (ignored when it belongs to another role) and seeds the newest stored reading [seed], sensor
      * [sensor], then evaluates once (whatever came due while the process was down; a stale reading never alerts).
      * Returns the notifications to show again silently (on a mirroring follower the wearer's too, unless their glucose is too old:
-     * those go), what alerts now, and the timer.
+     * those go), the end of those that are over (here and for the followers), what alerts now, and the timer.
      */
     fun start(
         saved: AlertState?,
@@ -196,8 +196,8 @@ class AlertMachine(
         val state = saved?.let { if (it.role == role) it else carried(it) }
         local.sensor = sensor
         shared?.sensor = sensor
-        val shown = state?.let { local.restore(it.local, localSettings(now), now) }.orEmpty()
-        state?.shared?.let { shared?.restore(it, settings, now) }
+        val mine = state?.let { local.restore(it.local, localSettings(now), now) }
+        val sent = state?.shared?.let { shared?.restore(it, settings, now) }
         state?.mirror?.let { if (role == AlertRole.FOLLOWER_MIRROR) mirror = WearerMirror(it) }
         if (role == AlertRole.WEARER) escalation = state?.escalation ?: EscalationMemory()
         // the clock and the ages of what is logged are this device's, whatever it watches now
@@ -215,9 +215,13 @@ class AlertMachine(
         }
         // what came due while the process was down (no data, a repeat, a mute's end) alerts now; stale readings can't
         // (an alert up shows again with its reading as old as it was, so the newer ones replace its value)
-        val again = shown.map { AlertEffect.Fire(it.shiftedBack(movedBack), silent = true) }
+        val again = mine?.up.orEmpty().map { AlertEffect.Fire(it.shiftedBack(movedBack), silent = true) }
+        // what is over goes: these rules have forgotten it, so nothing after this would take it away (#406)
+        val over =
+            mine?.over.orEmpty().map { AlertEffect.Clear(it.kind, it.id) } +
+                sent?.over.orEmpty().map { AlertEffect.Mirror(AlertEvent.clear(it.kind, it.id, now, shared?.last)) }
         val gone = mirror?.dropOld(local.last, now).orEmpty()
-        val did = withAllDue((again + gone.map { AlertEffect.Clear(it.kind, it.id) }).toMutableList(), AlertInput.Tick, now)
+        val did = withAllDue((again + over + gone.map { AlertEffect.Clear(it.kind, it.id) }).toMutableList(), AlertInput.Tick, now)
         // the wearer's alerts that are up here show again as this phone's own do (#399), but for one posted already, as a Mute all ended
         val rings = did.filterIsInstance<AlertEffect.Fire>().map { it.firing }
         val theirs = mirror?.up.orEmpty() - rings.toSet()

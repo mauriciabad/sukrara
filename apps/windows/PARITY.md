@@ -5,12 +5,13 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **100 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that needs a twin in C#, **99 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
+| Home | 295 lines: Moment |  |
 
 ## Without a twin of their own
 

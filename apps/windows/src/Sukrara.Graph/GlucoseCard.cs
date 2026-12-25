@@ -27,6 +27,10 @@ public static partial class GlucoseCard
     /// <summary>A row under the number only while the number's box keeps this height (pt; as before #36).</summary>
     internal const double MinRowNumber = 26;
 
+    /// <summary>The value's place beside the chart is at least this wide (pt; GlucoseCard.kt <c>BESIDE_CHART_DP</c>).
+    /// </summary>
+    internal const double BesideChart = 72;
+
     /// <summary>Draw <paramref name="part"/> of the card <paramref name="st"/> for <paramref name="surface"/> and
     /// return what was laid out. <paramref name="metricsOf"/> gives a slot's numbers; by default computed from
     /// <paramref name="readings"/> (enough for windows they cover). <paramref name="alerts"/> = what the alert rules
@@ -63,18 +67,31 @@ public static partial class GlucoseCard
                 pill: false);
             return rec;
         }
-        // one part in a box of its own: that box is the part's whole area
-        var sideBySide = part == CardPart.All && graph != null && st.Value && h < 100 * d && w > 2.6 * h;
+        var rowH = Math.Min(Math.Max(h * 0.34, 30 * d), 80 * d);
+        // A low, wide card has its value beside the chart (a widget one row tall); a less wide one too where a chart
+        // under the value had no room for its line and what was logged (the iPhone's Lock Screen, 143 x 58).
+        var roomUnder = h - rowH - 6 * d >= GlucoseGraph.LineRoom * d;
+        var low = part == CardPart.All && st.Graph != null && st.Value && h < 100 * d
+            && w > (roomUnder ? 2.6 : 2) * h;
+        // Words instead of a value have no room there on a narrow one: they take all of it. No ring either: its number
+        // would be the only one, the largest of all, and read as the glucose.
+        var wordsAlone = low && w * 0.32 < BesideChart * d && !Face(latest, now, sensor: sl).Shown;
+        if (wordsAlone && graph != null)
+        {
+            rec.Add("chart.gone");
+            graph = null;
+        }
+        var sideBySide = low && graph != null;
         // A chart card with no chart (no reading for 3 h, none yet): the value's face takes the chart's place; a card
         // tall enough for a chart keeps the slots in the header's row and puts the face where the chart was
         // (GlucoseCard.kt).
         var noChart = st.Graph != null && graph == null && part == CardPart.All;
-        var rowH = Math.Min(Math.Max(h * 0.34, 30 * d), 80 * d);
+        // one part in a box of its own: that box is the part's whole area
         var stacked = noChart && st.Value && h - rowH - 6 * d >= 48 * d;
         var headerH = part is CardPart.Value or CardPart.Header ? h
             : part == CardPart.Graph || !st.Value ? 0
             : stacked ? rowH : graph == null || sideBySide ? h : rowH;
-        var valueRight = sideBySide ? Math.Min(w * 0.32, 120 * d) : w;
+        var valueRight = sideBySide ? Math.Min(Math.Max(w * 0.32, BesideChart * d), 120 * d) : w;
 
         var under = headerH + (st.Value ? 6 * d : 0);
         var chart = sideBySide ? new Rect(valueRight + 6 * d, 0, w - valueRight - 6 * d, h)
@@ -113,7 +130,7 @@ public static partial class GlucoseCard
         if (st.Value && part != CardPart.Graph)
         {
             var box = new Rect(0, 0, valueRight, sideBySide ? h : headerH);
-            var ringsW = sideBySide || part == CardPart.Value ? 0 : DrawRings(
+            var ringsW = sideBySide || wordsAlone || part == CardPart.Value ? 0 : DrawRings(
                 ctx, box, st, last, now, pal, d, metrics, countdown, rec, dedicated: false, pill: look != null);
             DrawValue(
                 ctx, stacked ? chart : box with { Width = box.Width - ringsW }, latest, fr, now, bands, pal, d, look,

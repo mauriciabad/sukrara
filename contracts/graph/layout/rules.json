@@ -45,6 +45,22 @@
   "about": "A chart whose window is longer than this (zoomed far out, a long widget) draws no treatment labels (amounts, times): they would only crowd (the user, 2026-10-21: 'when I zoom out a lot, the treatment labels become irrelevant'). Points and mute lines still follow the mark settings; the second label row and the label lane go with the labels (a scrolling surface eases them). Both renderers' constants equal it; the scroll cases check a window over it shows no chart.label and one within it does (CardLayoutTest, -graphselftest)."},
  "distribution": {"pitch": 3.6, "dot": 1.35, "cut": 3,
   "about": "The distribution beside the chart: rows of dots 'pitch' dp apart, dots of radius 'dot', and the outline erased (DST_OUT / .destinationOut) from the lines under them 'cut' dp wider than the dots (the user, 2026-10-21: 'more outline so it masks out more of the content behind'; it was 1.6). CardLayoutTest and -graphselftest check the renderers' constants against these and, on every render with a distribution, the erased outline's box (chart.distribution.cut) against the dots' (chart.distribution.dots): right and top margins = cut (± 0.05 dp)."},
+ "lowCard": {
+  "beside": 72,
+  "minPlot": 20,
+  "about": "A card with a value and a chart in little height (a widget one row tall, the iPhone's Lock Screen), dp. The value stands beside the chart where the card is under 100 tall and more than 2.6 times as wide, or more than 2 times where a chart under the value would have no room for its line and what was logged (minPlot + 3 + 12). Its place is then 'beside' wide at least, and has no metrics. A chart too low for its line and the row of words under it (hours, amounts, the sensor's days, the pump's badges) keeps the line: that row goes, never the line, so a chart is never an empty strip. Words in the value's place (no readings, sensor ended, warming up) don't fit beside a chart where the card's third (0.32) is narrower than 'beside': they take the whole card, without the chart and without metrics, whose number would be the largest on it and read as the glucose. cases: a widget's card w x h in the settings' defaults, 'beside': every scene of scenes.json draws a plot at least 'minPlot' high when it has a chart, on the side it says; with words, by the rule above. Android CardLayoutTest, Mac and Windows LayoutTests (aLowCardKeepsItsLine).",
+  "cases": [
+   {"name": "the Lock Screen of the smallest iPhones, reckoned", "w": 143, "h": 58, "beside": true},
+   {"name": "the Lock Screen of an iPhone 17e, measured", "w": 146, "h": 58, "beside": true},
+   {"name": "the Lock Screen of an iPhone 18 Pro Max, measured", "w": 158, "h": 60, "beside": true},
+   {"name": "Android's smallest combined widget (170 x 80, 10 dp margins off)", "w": 150, "h": 60, "beside": true},
+   {"name": "a little taller: under the value there is still no room", "w": 150, "h": 70, "beside": true},
+   {"name": "tall enough for a line under the value", "w": 150, "h": 80, "beside": false},
+   {"name": "wider, as tall: under the value, with the metrics", "w": 190, "h": 75, "beside": false},
+   {"name": "three columns, one row", "w": 200, "h": 70, "beside": true},
+   {"name": "four columns, one row: words have room beside the chart", "w": 300, "h": 70, "beside": true}
+  ]
+ },
  "smaller": {
   "min": 0.72,
   "share": 0.55,

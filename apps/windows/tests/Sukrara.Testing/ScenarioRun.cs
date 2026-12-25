@@ -84,7 +84,10 @@ public sealed class ScenarioRun
     readonly List<(TreatmentKind Kind, DateTimeOffset At, bool Deleted)> treatments = [];
     readonly Dictionary<int, List<string>> got = [];
 
-    readonly ScenarioDevice wearer;
+    readonly ScenarioDevice wearersApp;
+    /// <summary><c>closed</c>: her app has no process until <c>restart</c>, so it hears nothing and nobody hears of it.</summary>
+    bool closed;
+    ScenarioDevice wearer => closed ? NoProcess.One : wearersApp;
     readonly ScenarioDevice follower;
     readonly Teller wearerTells;
     readonly Teller followerTells;
@@ -141,7 +144,7 @@ public sealed class ScenarioRun
         shared = new AlertEngine(new AlertContext { Settings = s, TimeZone = TimeZoneInfo.Utc });
         wearerTells = new(this, "");
         followerTells = new(this, FollowerSays);
-        wearer = make(new(ScenarioRole.Wearer, s, real, wearerTells));
+        wearersApp = make(new(ScenarioRole.Wearer, s, real, wearerTells));
         follower = make(new(
             sc.Own ? ScenarioRole.Own : sc.Mirror ? ScenarioRole.Mirror : ScenarioRole.Beside, s, real, followerTells));
     }
@@ -313,8 +316,9 @@ public sealed class ScenarioRun
     {
         wearer.Do(input);
         if (input is AlertInput.Settings) FollowersOwn(FollowerRules);
+        if (closed) return;
         // a treatment holds back what a mirroring one would ring too (SPEC §4)
-        else if (Reached && (sc.Mirror && input is AlertInput.Treatments || sc.Own && input is AlertInput.Sensor))
+        if (Reached && (sc.Mirror && input is AlertInput.Treatments || sc.Own && input is AlertInput.Sensor))
             follower.Do(input);
         if (!sc.Mirror || sc.Own) return;
         var answer = input is AlertInput.Treatments { List: var list } && watch.AnsweredBy(list);
@@ -466,11 +470,15 @@ public sealed class ScenarioRun
                     if (!SetTrend(kv)) s = s.Applying(kv);
                 Both(new AlertInput.Settings(s));
                 break;
+            case "closed": closed = true; break;
             case "restart":
+                closed = false;
+                wearer.Now(clock, Mono);
                 wearer.Restart();
-                // the followers' alerts stay as they are
-                shared = AlertEngine.Restore(
-                    AlertEngine.Snapshot.Decode(shared.TakeSnapshot().Encoded()), shared.Context, clock).Engine;
+                // the followers' alerts stay as they are, but for what is over
+                (shared, var over) = AlertEngine.Restore(
+                    AlertEngine.Snapshot.Decode(shared.TakeSnapshot().Encoded()), shared.Context, clock);
+                Share(over, answer: false);
                 break;
             default:
                 if (Action(w, clock) is not { } action) throw Unknown(ev);
@@ -675,7 +683,8 @@ public sealed class ScenarioRun
             if (nextPumpEvent <= t) PumpSend(t);
             if (sensorOn && nextReading <= t)
             {
-                Reads(t);
+                if (closed) nextReading = t + every * 60; // nobody heard it
+                else Reads(t);
             }
             else if (timer <= t)
             {
@@ -694,7 +703,7 @@ public sealed class ScenarioRun
 
             long? OnTimeline(DateTimeOffset? d, double offset = 0) =>
                 d is { } at ? (long)Math.Ceiling(at.TimeIntervalSince1970 - offset) : null;
-            timer = OnTimeline(new[]
+            timer = closed ? null : OnTimeline(new[]
             {
                 wearer.NextCheck, sc.Mirror && !sc.Own ? shared.NextCheck(clock) : null,
                 sc.Mirror && watch.Due(s.Escalation) is { } answer && answer > clock ? answer : null,

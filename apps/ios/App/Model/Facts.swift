@@ -18,6 +18,9 @@ nonisolated struct GlucoseFacts: Equatable, Sendable {
     var whose = Whose.yours
     /// The followed person's name; nil = yours, or not known yet.
     var name: String?
+    /// Whose readings and log are shown, as the logic names what it keeps of them: another one is another person's, or
+    /// another account's. nil = nobody's.
+    var history: String?
 }
 
 /// `why`: why there is no value, as a fact; the words are the screens'.

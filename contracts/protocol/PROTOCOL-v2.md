@@ -493,8 +493,8 @@ one message whose shape **never changes in any version** (THE VERSION RULE,
 |---|---|---|---|---|
 | **version** | rumor kind 30500 in NIP-59 gift wrap (1059) to `I` | seal by `F` (or a one-time key, below) | `["p", I]`, `["expiration", now + 7 d]` | `{"v":5,"type":"version"}`: the sender's version, nothing else |
 
-- **A follower** whose wearer's events are of an older `v` sends it once a run as soon as it sees one, then at most
-  daily while it lasts (Android `FollowerEngine.tellVersion`, Mac `FollowerRuntime.tellVersion`).
+- **A follower** whose wearer's app is the one to update (Acceptance rules, *Another version*) sends it once a run as
+  soon as it knows, then at most daily while it lasts (Android `FollowerEngine.tellVersion`, Mac `FollowerRuntime.tellVersion`).
 - **Someone opening an invite** of an older invite `v` (from the link's own identity) sends it from a one-time key:
   nothing of theirs exists before *Follow* (Android `FollowerEngine.lookUp`, Mac `lookUpInvite`). The same for a
   *Pair nearby* offer whose INFO `v` is older, once a search, to its `i` over its `relays` (Android
@@ -791,9 +791,12 @@ all unmerged as of 2026-10.)
 - Another version (THE VERSION RULE, [docs/48](../../docs/48-release-versioning.md#when-versions-differ)): a payload
   whose `v` is a whole number other than the one this app reads, found once the event passed its signature, epoch,
   author and decryption (so a stranger can't cause it), is rejected as `version`, and the follower keeps which app to
-  update: this one when the `v` is newer, else the wearer's. The next event it accepts clears it; it isn't persisted
-  (the relays bring the wearer's events again). The app shows it as the no-data reason, over the last value too
-  ([sync/other-version.json](sync/other-version.json)). The wearer the same for a follower's messages: a gift wrap to
+  update: this one when the `v` is newer, else the wearer's. **The message the wearer's phone sent last decides**, not
+  the one that arrived last: by its `created_at` (a gift wrap's rumor's; never later than now), and after a restart
+  against the newest live event or status read before it. One of an older `v` counts only when sent in the last 2 h
+  (twice the longest *Upload interval*), so what the relays bring back from before the wearer's update says nothing, and
+  neither does a writer's entry (#408). It isn't persisted. The app shows it as the no-data reason, over the last value
+  too ([sync/other-version.json](sync/other-version.json)). The wearer the same for a follower's messages: a gift wrap to
   the identity (request, profile, rekey, history, leave), a writer's entry, or a Bluetooth HELLO whose proof names an
   active follower, of another `v`, changes nothing and marks that follower's row (newer: this phone updates); the
   follower's next readable message clears it.

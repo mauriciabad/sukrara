@@ -259,8 +259,9 @@ A change that must move one of these is a new format beside the old one, not a v
   and the like cut *Update Sukrara on your phone* after two): one rule for the setup and update pages (app SPEC §4.3).
 - **Followers**: a payload of another `v` (`OtherVersion` / `PayloadError.version`) is rejected as `version` only
   after the event's signature, epoch, author and decryption passed, and the follower keeps which app to update
-  (`FollowerState.update` / `FollowerSession.update`, not persisted: the relays bring the events again); the next
-  accepted event clears it. The no-data reason (`UpdateToFollow` / `.updateToFollow`) shows **over the last value
+  (`FollowerState.update` / `FollowerSession.update`, not persisted); the message that the wearer's phone sent last
+  decides, so an old one that the relays bring back at a start says nothing (#408, `spoke`: PROTOCOL-v2 "Another
+  version"). The no-data reason (`UpdateToFollow` / `.updateToFollow`) shows **over the last value
   too**, like a clock that runs behind, instead of waiting for the 20 minutes: every new reading is being dropped.
   Its words follow the Garmin notice's pattern (the title names the app to update, the text what happens until
   then): *Update Sukrara* · "Until then, Ana's new readings can't be shown here." + *Update*, or *Ana needs to update

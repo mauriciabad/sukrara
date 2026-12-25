@@ -241,8 +241,8 @@ public sealed class AlertMirror(AlertMirror.State? saved = null)
             .OfType<string>(),
     ];
 
-    /// <summary>After a restore at <paramref name="t"/>: drops mutes that ended or reach implausibly far (clock
-    /// changes, a damaged file), like <c>AlertEngine.Restore</c> does for the engine's own.</summary>
+    /// <summary>After a restore at <paramref name="t"/>: cuts mutes that reach implausibly far (clock changes, a damaged file),
+    /// as <c>AlertEngine.Restore</c> does for the engine's own. One that ended quiets nothing here.</summary>
     public void Sanitize(DateTimeOffset t) => Saved = Saved with
     {
         Snoozes = Snoozes.Sanitize(t),

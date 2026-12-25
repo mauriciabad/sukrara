@@ -50,6 +50,10 @@ final class AlertPathDevice: ScenarioDevice {
     private var pumpSet: PumpSetNow?
     private var pumpAlarms: PumpAlarmsNow?
     private var started = false
+    /// Its process ended without a word.
+    private var closed = false
+    /// The last moment it heard anything, by its clock and by the one that never jumps.
+    private var heard: (now: Date, monotonic: TimeInterval)?
 
     // what the person knows, whatever the app says of it
     /// The newest glucose this device was given, in a reading or with an alert of the wearer's, and the time of the newest reading
@@ -168,8 +172,10 @@ final class AlertPathDevice: ScenarioDevice {
             pumpSet = set
             alerts.setPumpSet(set)
         case .swiped(let what): swipe(what)
+        case .closed: closed = true
         case .restart: restart()
         }
+        if !closed { heard = (now, monotonic) }
         return saw(now)
     }
 
@@ -180,6 +186,7 @@ final class AlertPathDevice: ScenarioDevice {
             alerts.tick()
         }
         let out = saw(now) + check(now, monotonic)
+        heard = (now, monotonic)
         guard restarts else { return out }
         restart()
         let after = saw(now) + check(now, monotonic)
@@ -197,7 +204,13 @@ final class AlertPathDevice: ScenarioDevice {
     /// the log, the pump, the sensor, the last reading (a follow's is the stored one, a source's own answers with it), what
     /// is said of the sensor's end, and the wearer's pump event.
     private func restart() {
-        alerts.stop()
+        if !closed { alerts.stop() }
+        closed = false
+        // the clock was set back meanwhile: nobody knows how long it was closed, so for the rules no time has passed (SPEC §1 "The clock")
+        if let heard, let monotonic, heard.now.timeIntervalSince(clock.now) > 60 {
+            muted = muted.mapValues { $0 + monotonic - heard.monotonic }
+            allMuted = allMuted.map { $0 + monotonic - heard.monotonic }
+        }
         post.opening = true
         open()
         post.opening = false

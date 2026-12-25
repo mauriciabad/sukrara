@@ -102,9 +102,43 @@ public sealed class EpisodesRestoreTests
         Assert.True(Clears(muted.Handle(new AlertInput.Mute(AlertSide.Low, 30), Minute(3))));
         var (off, _) = LowReopened(2);
         Assert.True(Clears(off.Handle(new AlertInput.Settings(new() { On = false }), Minute(3))));
-        var (late, resumed) = LowReopened(20);
-        Assert.Empty(SeenOf(resumed));
+        // too old as Sukrara opens: its notification goes then, as nothing after it would take it away (#406)
+        var (late, over) = LowReopened(20);
+        Assert.True(Clears(over));
         Assert.Empty(SeenOf(late.Handle(new AlertInput.Tick(), Minute(20))));
+    }
+
+    /// <summary>The readings of minutes 60 to 120 come only as Sukrara is back at 600: by then nothing has come for eight
+    /// hours again, and a second failure must ring, also without repeats.</summary>
+    [Theory, InlineData(0), InlineData(60)]
+    public void ANoDataRingsAgainWhenReadingsHadComeAndStoppedMeanwhile(int repeatMin)
+    {
+        var s = new AlertSettings();
+        s = s.With(AlertKind.NoData, s[AlertKind.NoData] with { RepeatMin = repeatMin });
+        var before = new AlertEngine(new AlertContext { Settings = s });
+        before.Handle(Reading(0, 110), Minute(0));
+        Assert.Equal([AlertKind.NoData], Fired(before.Handle(new AlertInput.Tick(), Minute(20))).Select(f => f.Kind));
+        var (e, back) = AlertEngine.Restore(before.TakeSnapshot(), new AlertContext { Settings = s }, Minute(600));
+        Assert.Single(back.OfType<AlertEffect.Clear>());
+        Assert.Null(e.Showing(AlertGroup.NoData));
+        var late = Enumerable.Range(0, 13).SelectMany(i => e.Handle(Reading(60 + 5 * i, 111), Minute(600))).ToList();
+        Assert.Equal([AlertKind.NoData], Fired(late).Select(f => f.Kind));
+        Assert.Empty(Fired(e.Handle(Reading(601, 112), Minute(601))));
+        Assert.Null(e.Showing(AlertGroup.NoData));
+    }
+
+    /// <summary>A clock put right by some seconds while Sukrara was closed is no other day: the low goes on, without a second
+    /// ring.</summary>
+    [Fact]
+    public void AClockPutRightByAFewSecondsRingsNothingAgain()
+    {
+        var before = new AlertEngine(new AlertContext());
+        before.Handle(Reading(1, 62), Minute(1));
+        var t = Minute(1).AddSeconds(-20);
+        var (e, effects) = AlertEngine.Restore(before.TakeSnapshot(), new AlertContext(), t);
+        Assert.Equal(AlertKind.Low, e.Showing(AlertGroup.Level)?.Kind);
+        Assert.Empty(effects.OfType<AlertEffect.Clear>());
+        Assert.Empty(SeenOf(e.Handle(new AlertInput.Reading(new GlucoseSample(t, 61, Rate: 0)), t)));
     }
 
     [Fact]
@@ -114,7 +148,7 @@ public sealed class EpisodesRestoreTests
         Highs(ended, 1);
         var (late, effects) = AlertEngine.Restore(ended.TakeSnapshot(), ended.Context, Minute(60));
         Assert.Empty(late.UIState(Minute(60)).Active);
-        Assert.Single(effects);
+        Assert.Equal(AlertKind.High, Assert.IsType<AlertEffect.Clear>(Assert.Single(SeenOf(effects))).Firing.Kind);
     }
 
     [Fact]
@@ -152,7 +186,7 @@ public sealed class EpisodesRestoreTests
             """u8);
         Assert.NotNull(snap);
         var (e, _) = AlertEngine.Restore(snap, new AlertContext(), Minute(0));
-        Assert.Null(e.MuteAllUntil);
+        Assert.Null(e.MuteAllEnd(Minute(0)));
         Assert.Equal(["0 High"], Highs(e, 1));
     }
 
@@ -167,7 +201,9 @@ public sealed class EpisodesRestoreTests
         // a snapshot from a clock far ahead: the high Mute ends years from now
         snap = snap with { Snoozes = snap.Snoozes.Mute(AlertSide.High, Minute(10_000_000)) };
         var (restored, _) = AlertEngine.Restore(snap, new AlertContext(), Minute(40));
-        Assert.Null(restored.Snoozes[AlertSide.Low]); // over by then
+        // over by then: its end is kept, for what it held back, and quiets nothing
+        Assert.Equal(Minute(30), restored.Snoozes[AlertSide.Low]?.Until);
+        Assert.Null(restored.Snoozes.MuteEnd(AlertSide.Low, Minute(40)));
         Assert.Equal(Minute(40 + 720), restored.Snoozes[AlertSide.High]?.Until);
         Assert.Equal(Minute(40 + 1440), restored.MuteAllUntil);
         var (forever, _) = AlertEngine.Restore(
