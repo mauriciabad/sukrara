@@ -256,14 +256,14 @@ data class AlertSettings(
     ): AlertSettings = nightOrDay.let { n -> copy(night = n.withRule(kind, change(n.rule(kind)))) }
 
     /**
-     * What [kind]'s page says of its night; null = nothing, no night rules are on. Asked of the settings in use. [setHere]: this
+     * What [kind]'s page says of its night; null = nothing, no night rules ever come. Asked of the settings in use. [setHere]: this
      * device's own night was set ([NightProfile.isSet]); in the wearer's night the one in use always says it was.
      */
     fun atNight(
         kind: AlertKind,
         setHere: Boolean,
     ): AtNight? {
-        if (!on || !night.on) return null
+        if (!on || !night.on || night.fromMin == night.toMin) return null
         val rule = night.rule(kind)
         return when {
             !rule.on -> AtNight.OFF

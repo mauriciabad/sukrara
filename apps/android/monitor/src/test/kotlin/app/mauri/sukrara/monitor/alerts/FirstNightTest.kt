@@ -85,7 +85,7 @@ class FirstNightTest {
                 assertEquals("$name: says of $kind", line.jsonPrimitive.content, says)
             }
         }
-        assertTrue("${cases.size} cases", cases.size >= 30)
+        assertTrue("${cases.size} cases", cases.size >= 31)
     }
 
     private fun JsonElement.at(key: String): Int = jsonObject.getValue(key).jsonPrimitive.int

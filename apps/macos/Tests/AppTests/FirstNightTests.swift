@@ -17,7 +17,7 @@ import Testing
             own.inUse(
                 from: .wearer, wearer: try #require(WearerSettings(json: #"{"alerts":\#(theirs)}"#, wearer: "Ana")))
         }
-        #expect(cases >= 30)
+        #expect(cases >= 31)
         #expect(faults == [])
     }
 

@@ -256,12 +256,12 @@ public sealed record AlertSettings
         Night = NightOrDay.With(kind, change(NightOrDay[kind])) with { Set = true },
     };
 
-    /// <summary>What <paramref name="kind"/>'s page says of its night; null = nothing, no night rules are on. Asked of the
+    /// <summary>What <paramref name="kind"/>'s page says of its night; null = nothing, no night rules ever come. Asked of the
     /// settings in use. <paramref name="setHere"/>: this device's own night was set (<see cref="NightSettings.IsSet"/>); in
     /// the wearer's night the one in use always says it was.</summary>
     public AtNight? AtNightOf(AlertKind kind, bool setHere)
     {
-        if (!On || !Night.On) return null;
+        if (!On || !Night.On || Night.From == Night.To) return null;
         var rule = Night[kind];
         if (!rule.On) return AtNight.Off;
         if (!setHere && this[kind].On) return AtNight.Too;

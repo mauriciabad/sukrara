@@ -13,6 +13,6 @@ import Testing
     let (cases, faults) = try FirstNight.run { own, theirs in
         own.inUse(from: .wearer, wearer: try #require(WearerSettings(json: #"{"alerts":\#(theirs)}"#, wearer: "Ana")))
     }
-    #expect(cases >= 30)
+    #expect(cases >= 31)
     #expect(faults == [])
 }

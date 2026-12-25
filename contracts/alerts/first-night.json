@@ -225,6 +225,12 @@
       "says": {"high": "notification", "very_low": "alarm", "low": "too"}
     },
     {
+      "name": "A night that ends when it starts never comes: nothing is said of it",
+      "steps": [{"turn": "on"}, {"hours": {"from": 1320, "to": 1320}}],
+      "set": true,
+      "says": {"low": "none", "very_low": "none"}
+    },
+    {
       "name": "With every alert off, nothing is said of the night",
       "stored": {"v": 1, "on": false, "night": {"on": true, "set": true}},
       "steps": [{"start": true}],

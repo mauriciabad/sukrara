@@ -311,10 +311,10 @@ public struct AlertSettings: Equatable, Sendable {
         night.set = true
     }
 
-    /// What `kind`'s page says of its night; nil = nothing, no night rules are on. Asked of the settings in use. `setHere`:
+    /// What `kind`'s page says of its night; nil = nothing, no night rules ever come. Asked of the settings in use. `setHere`:
     /// this device's own night was set (`NightSettings.isSet`); in the wearer's night the one in use always says it was.
     public func atNight(_ kind: AlertKind, setHere: Bool) -> AtNight? {
-        guard on, night.on else { return nil }
+        guard on, night.on, night.from != night.to else { return nil }
         let rule = night[kind]
         guard rule.on else { return .off }
         if !setHere, self[kind].on { return .too }

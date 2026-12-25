@@ -18,7 +18,7 @@ public sealed class FirstNightTests
     public static TheoryData<string> Names => [.. Cases().Select(c => c.Name)];
 
     [Fact]
-    public void TheCasesAreFound() => Assert.True(Cases().Count() >= 18);
+    public void TheCasesAreFound() => Assert.True(Cases().Count() >= 19);
 
     [Theory]
     [MemberData(nameof(Names))]
