@@ -126,7 +126,6 @@
   "How it looks there": "Cómo se ve ahí",
   "The ring's colours clockwise from 12 o'clock. Drag a range to move it, or right-click it for Move up and Move down.": "Los colores del anillo en el sentido de las agujas del reloj desde las 12. Arrastra un rango para moverlo, o haz clic derecho en él para Subir y Bajar.",
   "The panel fits %@. The third shows where there is room, as in the window.": "En el panel caben %@. La tercera se ve donde hay sitio, como en la ventana.",
-  "Sukrara has no widget on Windows yet": "Sukrara aún no tiene widget en Windows",
   "Used by the graph, the rings, the report and the colour on the taskbar, and kept in order. Alert levels are set apart, in Alerts.": "Los usan la gráfica, los anillos, el informe y el color en la barra de tareas, y se mantienen en orden. Los niveles de alerta van aparte, en Alertas.",
   "Taskbar": "Barra de tareas",
   "Settings from, reading aloud, start with Windows and updates": "De quién son los ajustes, lectura en voz alta, inicio con Windows y actualizaciones",
@@ -204,5 +203,9 @@
   "Mini graph to the left": "Minigráfica a la izquierda",
   "Licences": "Licencias",
   "Of the parts of Sukrara that others made": "De las partes de Sukrara hechas por otros",
-  "You can open the file yourself: %@": "Puedes abrir el archivo tú: %@"
+  "You can open the file yourself: %@": "Puedes abrir el archivo tú: %@",
+  "Only Sukrara from the Microsoft Store has widgets": "Solo la Sukrara de Microsoft Store tiene widgets",
+  "Installed apps…": "Aplicaciones instaladas…",
+  "The Microsoft Store updates Sukrara, only while it's closed. Sukrara tells you when there is an update.": "Microsoft Store actualiza Sukrara, solo mientras está cerrada. Sukrara te dice cuándo hay una actualización.",
+  "whoever manages this PC doesn't allow it": "quien administra este PC no lo permite"
 }

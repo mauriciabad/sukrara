@@ -17,6 +17,7 @@ static class Program
     {
         // installed, updated, removed: no launch, and nothing of one may begin
         if (LaunchPlan.FromInstaller(args)) return InstallHooks.Run(args, NotificationActivator.Forget);
+        WinRT.ComWrappersSupport.InitializeComWrappers();
         LaunchPlan plan;
         SingleInstance? only;
         FileSettingsStore settings;
@@ -27,11 +28,17 @@ static class Program
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 path => Directory.Exists(path) || File.Exists(path));
+            var other = OtherVersion.Of(plan);
             only = SingleInstance.Claim(plan.Data, () => Message.Ask(
                 L10n.T("Sukrara isn't responding"),
                 L10n.T("It is open but doesn't answer, so it may not alert you. Close it and open it again?")),
-                LaunchPlan.LinkIn(args));
+                LaunchPlan.LinkIn(args), me: new(
+                    plan.Distribution, args is [LaunchPlan.AtSignIn] || PackageIdentity.StartedAtSignIn,
+                    OtherVersion.LastUsed(plan.Data.Paths), () => other != null && Ask(other.TakesOver)));
             if (only is null) return 0; // the running Sukrara opens its window, or the link, instead
+            if (other != null && (only.TookOver != null || other.IsWaiting && Ask(other.ComesAlong))
+                && !other.BringOver(asksToStart: only.TookOver == null))
+                Message.Show(other.StaysThere.Title, other.StaysThere.Text);
             settings = Settings(plan);
         }
         catch (LaunchException e)
@@ -44,11 +51,11 @@ static class Program
             if (!plan.IsOffline)
             {
                 RotatingFileLog.Installed(plan.Data.Paths);
-                // before the first window: a dev run is never taken for the installed app
-                _ = Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID);
+                // before the first window: a dev run is never taken for the installed app, and a package has Windows' own
+                if (plan.Distribution == Distribution.Github)
+                    _ = Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID);
             }
             else Log.Sink = line => Console.Error.WriteLine($"{line.Category}: {line.Text}");
-            WinRT.ComWrappersSupport.InitializeComWrappers();
             Application.Start(started =>
             {
                 SynchronizationContext.SetSynchronizationContext(
@@ -60,6 +67,8 @@ static class Program
         }
         return 0;
     }
+
+    static bool Ask((string Title, string Text) question) => Message.Ask(question.Title, question.Text);
 
     /// <summary>The person's settings. Read before anything shows: a file that can't be opened ends the launch with a
     /// message.</summary>

@@ -24,7 +24,7 @@ public sealed partial class UpdateWindow : Window
 
     static UpdateWindow? open;
 
-    readonly FeedUpdater updater;
+    readonly UpdateSession updater;
     readonly Version current = Version.Parse(AppBuild.Version);
     UpdateView? view;
 
@@ -34,11 +34,32 @@ public sealed partial class UpdateWindow : Window
     /// <param name="model">The app's model; null = it isn't there yet.</param>
     /// <param name="notifications">Windows' notifications; null = this version shows none.</param>
     /// <param name="quit">Quits Sukrara, the normal way.</param>
+    /// <param name="window">A window of Sukrara's, for the Microsoft Store; 0 = none yet.</param>
     internal static Func<UpdaterEngine>? Updater(
-        LaunchPlan plan, Func<AppModel?> model, Func<NotificationPosting?> notifications, Action quit)
+        LaunchPlan plan, Func<AppModel?> model, Func<NotificationPosting?> notifications, Action quit, Func<nint> window)
     {
-        if (UpdateKey.Public is not { } key) return null;
         var began = DateTimeOffset.Now;
+        var memory = Path.Combine(plan.Data.Paths.Root, "updates.json");
+        bool AlertIsUp() => model() is { } m && UpdateNotice.AlertIsUp(m);
+        bool Watches() => model() is { } m && UpdateNotice.Watches(m, began);
+        UpdateNotice? Notice() => UpdateNotice.For(model(), notifications());
+        if (plan.Distribution == Distribution.Store)
+            return () => new StoreUpdater(new StoreWorld
+            {
+                Shelf = new MicrosoftStore(window),
+                Version = Version.Parse(AppBuild.Version),
+                Memory = memory,
+                AlertIsUp = AlertIsUp,
+                Watches = Watches,
+                Notice = Notice,
+                Quit = () =>
+                {
+                    WidgetsWindow.Close();
+                    quit();
+                },
+                Show = Show,
+            });
+        if (UpdateKey.Public is not { } key) return null;
         return () => new FeedUpdater(new UpdaterWorld
         {
             Key = Convert.FromBase64String(key),
@@ -47,11 +68,10 @@ public sealed partial class UpdateWindow : Window
             Windows = Environment.OSVersion.Version,
             Downloads = new WebDownloads(),
             Place = VelopackPlace.Installed(),
-            Memory = Path.Combine(plan.Data.Paths.Root, "updates.json"),
-            AlertIsUp = () => model() is { } m && UpdateNotice.AlertIsUp(m),
-            Watches = () => model() is { } m && UpdateNotice.Watches(m, began),
-            Notice = () => model() is { } m && UpdateNotice.IsWanted(m) && notifications() is { } center
-                ? new UpdateNotice(center, new SystemClock()) : null,
+            Memory = memory,
+            AlertIsUp = AlertIsUp,
+            Watches = Watches,
+            Notice = Notice,
             Quit = () =>
             {
                 // Velopack begins when this process ends
@@ -63,7 +83,7 @@ public sealed partial class UpdateWindow : Window
     }
 
     /// <summary>Opens the window, or brings it to the front.</summary>
-    internal static void Show(FeedUpdater updater)
+    internal static void Show(UpdateSession updater)
     {
         open ??= new UpdateWindow(updater);
         open.AppWindow.Show(activateWindow: true);
@@ -71,7 +91,7 @@ public sealed partial class UpdateWindow : Window
         Native.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(open));
     }
 
-    UpdateWindow(FeedUpdater updater)
+    UpdateWindow(UpdateSession updater)
     {
         this.updater = updater;
         InitializeComponent();

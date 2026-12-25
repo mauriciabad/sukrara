@@ -12,7 +12,7 @@ using Windows.UI.Notifications;
 namespace Sukrara.App;
 
 /// <summary>Makes Windows know Sukrara as an app that notifies, and hears the clicks, also on a notification of an earlier
-/// run. The Windows App SDK does it for an app without a package; it lives in the program with the windows, so this project
+/// run. The Windows App SDK does it, by the manifest for the Microsoft Store's version and by itself for the other; it lives in the program with the windows, so this project
 /// and its tests run without it.</summary>
 interface NotificationActivation
 {
@@ -58,8 +58,12 @@ sealed class SystemNotificationCenter : NotificationPosting
             if (NotificationResponse.Of(argument, inputs) is { } answer) Tell(answer);
             else log.Error("an answer nobody asked for");
         });
-        notifier = ToastNotificationManager.CreateToastNotifier(SukraraIDs.AppID);
+        // a package's are its own, and it may not name whose
+        notifier = InPackage ? ToastNotificationManager.CreateToastNotifier()
+            : ToastNotificationManager.CreateToastNotifier(PackageIdentity.AppID);
     }
+
+    static bool InPackage => PackageIdentity.Distribution == Distribution.Store;
 
     void Tell(NotificationResponse answer) => ui.Post(_ =>
     {
@@ -146,7 +150,10 @@ sealed class SystemNotificationCenter : NotificationPosting
             // off the screen, then out of the list
             if (shown.Remove(id, out var toast)) Try("a notification stays on screen", () => notifier.Hide(toast));
             Try("a notification stays in the list", () =>
-                ToastNotificationManager.History.Remove(id, Group, SukraraIDs.AppID));
+            {
+                if (InPackage) ToastNotificationManager.History.Remove(id, Group);
+                else ToastNotificationManager.History.Remove(id, Group, PackageIdentity.AppID);
+            });
             pictures.Remove(id);
         }
     }
@@ -188,7 +195,7 @@ sealed class SystemNotificationCenter : NotificationPosting
     static object? PersonsSettings(string name) => Ask<object?>(() =>
     {
         using var row = Registry.CurrentUser.OpenSubKey(
-            $@"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\{SukraraIDs.AppID}");
+            $@"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\{PackageIdentity.AppID}");
         return row?.GetValue(name);
     }, otherwise: null);
 

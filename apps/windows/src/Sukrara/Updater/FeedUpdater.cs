@@ -43,7 +43,7 @@ sealed record UpdaterWorld
     /// <summary>Quits Sukrara, the normal way.</summary>
     public required Action Quit { get; init; }
     /// <summary>Opens the updater's window, or brings it to the front.</summary>
-    public required Action<FeedUpdater> Show { get; init; }
+    public required Action<UpdateSession> Show { get; init; }
     public TimeSource Clock { get; init; } = new SystemClock();
     public Func<double, CancellationToken, Task> Sleep { get; init; } = Core.Sleep.For;
 }
@@ -53,7 +53,7 @@ sealed record UpdaterWorld
 /// for it: they are there if it goes wrong. Used on the UI thread.
 /// <para>What a check by itself finds only shows as the panel's row (<see cref="Updates.Reminder"/>), never as a window over
 /// what the person is doing.</para></summary>
-sealed class FeedUpdater : UpdaterEngine, IDisposable
+sealed class FeedUpdater : UpdaterEngine, UpdateSession, IDisposable
 {
     /// <summary>The first look after a start (s): the glucose and its alerts go first.</summary>
     public const double First = 120;

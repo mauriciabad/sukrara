@@ -532,7 +532,7 @@ public class WidgetFeedTests
             Assert.True(sections.Count >= 4, $"{sections.Count}");
             foreach (var section in sections)
             {
-                var why = distribution == Distribution.Github ? "Sukrara has no widget on Windows yet" : null;
+                var why = distribution == Distribution.Github ? "Only Sukrara from the Microsoft Store has widgets" : null;
                 Assert.Equal(why, section.Greyed?.Reason);
                 Assert.All(section.Rows, r => Assert.Equal(why, r.Greyed?.Reason));
             }

@@ -44,7 +44,7 @@ public sealed partial class DesktopApp : Application
         if (link != null) links.Receive(link);
         // first, so that whatever fails after it is recorded and mended
         services = new AppServices(
-            plan, UpdateWindow.Updater(plan, () => app?.Model, () => services?.Notifications, Quit),
+            plan, UpdateWindow.Updater(plan, () => app?.Model, () => services?.Notifications, Quit, () => tray?.Handle ?? 0),
             () =>
             {
                 var activator = new NotificationActivator(plan.Data.Paths);
@@ -52,6 +52,7 @@ public sealed partial class DesktopApp : Application
                 return activator;
             }, () => new SignInWindow());
         plan.Services.Start(services);
+        if (only.TookOver == true) OtherVersion.StartsInstead(services.LoginItem, settings);
         app = new AppDelegate(services.Model(settings, Environment.GetEnvironmentVariable), services);
 #if DEBUG
         // a dev run has no service, and its page is the made-up person's, or a made-up server's of this PC
@@ -108,7 +109,9 @@ public sealed partial class DesktopApp : Application
         DrawTray();
 
         Watch(model);
-        only.WhenAsked(answer => queue.TryEnqueue(() => answer()), Open);
+        only.WhenAsked(
+            answer => queue.TryEnqueue(() => answer()), Open,
+            () => OtherVersion.StartsNoMore(services.LoginItem, app.Model.Settings), Quit);
         app.DidFinishLaunching();
         windows.Welcome();
         foreach (var link in links.Launched()) windows.Coordinator.Open(link);
@@ -214,6 +217,10 @@ public sealed partial class DesktopApp : Application
     /// ends).</summary>
     void InstallerCloses()
     {
+        // the Store updates it, although the manifest has it wait: Windows opens Sukrara again, or this says that it didn't
+        if (app.Model.Plan.Distribution == Distribution.Store)
+            AppDelegate.Attempt("nothing says that Sukrara was closed", () =>
+                UpdateNotice.For(app.Model, services.Notifications)?.LeaveForTheStore());
         AppDelegate.Attempt("the tray icon not taken away", tray.Dispose);
         Environment.Exit(0);
     }

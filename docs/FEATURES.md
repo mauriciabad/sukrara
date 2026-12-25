@@ -641,6 +641,27 @@ download, a wrong signature, a full disk) → what went wrong, that this version
 restart → *OK*. *An update matters* (the notification) → a click opens the panel with its row, or its ×; it goes by itself once the new version
 runs. *A history of its own* → *OK*. Everything but Windows' own notifications is in the panel or Settings too, and read by Narrator.
 
+## Microsoft Store version (Windows)
+
+- Two versions of one app, as on the Mac: the website's (an installer, GitHub releases) and the **Microsoft Store's**, a package Microsoft signs, for Windows 11 24H2 and later.
+  Why each thing is so: [docs/66](66-windows-distribution.md#the-package-and-the-widgets-board). **Nobody has seen it installed yet**, so none is released. Tests: `WidgetPackageTests`,
+  `StoreUpdaterTests`, `OtherVersionTests`, `SingleInstanceTests`, `LoginItemTests`.
+- What differs, and nothing else: it has the [widgets](#widgets-board-windows), the Store updates it, *Start with Windows* is the package's startup task, and its data is in
+  the package's own folder, which **Windows deletes with the app without asking**. About and Settings › General say *Microsoft Store version*.
+- **The Store never closes it for an update**: an update waits until Sukrara is closed, so Sukrara says that there is one. It asks the Store once a day. The panel:
+  *Sukrara 0.2.0 is available*, **Install…** and **Later**. Its window: *Close and update* opens Sukrara's page in the Store and quits, never while an alert is up. The notice
+  for five minutes later says *Sukrara isn't monitoring your glucose*, with **Open Sukrara** and **Open the Store**; it goes once Sukrara watches again. An update that matters is
+  said by Windows too, once.
+- **Start with Windows** has one switch, Windows'. Turned off in the Task Manager, only there it can be turned on again: Settings and setup say so, with *Open startup apps*.
+- **Both versions on one PC** (`OtherVersion`): one runs at a time. Opening the other asks *Use this Sukrara from now on?*: yes, and the one that ran quits, starts with Windows no more,
+  and its history, settings and sign-ins come along; no, and its window opens. The first time, with the other one not running, it asks *Bring your history along?* If both start
+  with Windows, the one used last watches. A `sukrara:` link is opened by whichever runs. Settings › General says that the other is installed too.
+
+**States and exits**: *An update waits* → *Install…* → *Close and update* / *Later*; put off, it is said again the next day. *With an alert up* → it waits, or *Later*. *The Store doesn't answer*,
+*doesn't open* → *Try again* / *Close*; Sukrara goes on. *Closed for an update* → *Update* and *Open* in the Store, or *Open Sukrara* in the notice. *Off in Windows' startup apps* → *Open
+startup apps*. *Use this Sukrara from now on?* → yes / no, and the other one asks the same another day. *The history didn't come along* → said once; this version goes on with what it had,
+and the other still has its own. *The other is installed too* → *Installed apps…*, or leave both.
+
 ## Updates (Android, GitHub version)
 
 - **Why** (#188): the phone is the wearer's alarm and the followers' source, and with no backwards compatibility on the
@@ -5537,7 +5558,7 @@ removed or resized from the desktop's *Edit Widgets* (system). No widget state b
 
 The Mac's three widgets on Windows 11's Widgets board (Windows key + W). **Nobody has seen them there yet**: Windows shows only the
 widgets of an installed package, which will be the Microsoft Store's version ([docs/66](66-windows-distribution.md#the-package-and-the-widgets-board)).
-The website's version has nothing of them, and the widgets' own settings are greyed there: *Sukrara has no widget on Windows yet*.
+The website's version has nothing of them, and the widgets' own settings are greyed there: *Only Sukrara from the Microsoft Store has widgets*.
 Tests: `WidgetEntryViewTests`, `WidgetsOnBoardTests`, `WidgetFeedTests`, `WidgetPackageTests`, over a made-up board.
 
 - **Glucose only** (medium), **Graph only** and **Glucose and graph** (medium, large), named in English or Spanish by Windows'

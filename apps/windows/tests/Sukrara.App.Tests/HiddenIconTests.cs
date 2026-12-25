@@ -24,6 +24,11 @@ public class HiddenIconTests
         // two written down: one in sight is enough to leave the person alone
         Assert.False(Of(new HiddenIcon.Entry(Mine, 1, null), new HiddenIcon.Entry(Mine, 1, 1)));
         Assert.Null(Of());
+        // in one of Windows' own folders, as the Microsoft Store's version is, it is written by that folder's number
+        const string Packaged = @"\WindowsApps\MauriciAbad.Sukrara_1.1.0.0_x64__0sjvswt6g0p1r\Sukrara.exe";
+        const string Folder = "{6D809377-6AF0-444B-8957-A3773F02200E}";
+        Assert.True(HiddenIcon.Of([new(Folder + Packaged, 1, null)], @"C:\Program Files" + Packaged));
+        Assert.Null(HiddenIcon.Of([new(Folder + Packaged.Replace("1.1.0", "1.2.0"), 1, 1)], @"C:\Program Files" + Packaged));
         Assert.Null(Of(new HiddenIcon.Entry(@"C:\other\Sukrara.exe", 1, null), new HiddenIcon.Entry(Mine, 2, null),
             new HiddenIcon.Entry(null, null, null)));
     }

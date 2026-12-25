@@ -64,11 +64,11 @@ public class SingleInstanceTests
         readonly Thread thread;
         bool orderly;
 
-        public Running(DataScope data)
+        public Running(DataScope data, SingleInstance.Newcomer? me = null)
         {
             thread = new Thread(() =>
             {
-                var claim = SingleInstance.Claim(data, () => false)!;
+                var claim = SingleInstance.Claim(data, () => false, me: me)!;
                 up.SetResult(claim);
                 end.Wait();
                 if (orderly) claim.Dispose();
@@ -276,6 +276,107 @@ public class SingleInstanceTests
         other.Set();
         Assert.True(await second);
         Assert.Equal(1, questions);
+    }
+
+    // MARK: the website's version and the Microsoft Store's
+
+    static readonly DateTimeOffset yesterday = DateTimeOffset.UtcNow.AddDays(-1), today = DateTimeOffset.UtcNow;
+
+    /// <summary>The Microsoft Store's version is launched while the website's runs: whether it is the one now, and whether the other
+    /// started with Windows until then (null = it took nobody's place).</summary>
+    Task<(bool Runs, bool? TookOver)> LaunchTheOther(
+        Func<bool>? person = null, bool atSignIn = false, DateTimeOffset lastUsed = default, string? link = null) =>
+        Elsewhere(() =>
+        {
+            using var claim = SingleInstance.Claim(
+                data, () => throw new InvalidOperationException("nobody was to be asked that"), link, quick,
+                _ => throw new InvalidOperationException("nothing was to be ended"),
+                new(Distribution.Store, atSignIn, lastUsed, () =>
+                {
+                    Interlocked.Increment(ref questions);
+                    return person?.Invoke() ?? throw new InvalidOperationException("nobody was to be asked");
+                }));
+            return (claim != null, claim?.TookOver);
+        }).WaitAsync(limit, Stop);
+
+    /// <summary>The website's version, which quits when it is told to give its place up.</summary>
+    (Running First, List<string?> Opened) Website(bool startsWithWindows, DateTimeOffset lastUsed = default)
+    {
+        var first = new Running(data, new(Distribution.Github, LastUsed: lastUsed));
+        var opened = new List<string?>();
+        first.Claim.WhenAsked(turn => turn(), opened.Add, () => startsWithWindows, () =>
+        {
+            first.Claim.Quits(opensAgain: false);
+            _ = Task.Run(first.Quit, Stop);
+        });
+        return (first, opened);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheOtherVersionTakesThePlaceOnlyWithThePersonsYes(bool startsWithWindows)
+    {
+        var (first, opened) = Website(startsWithWindows);
+        // no: the one that runs comes to the front, as with any second launch
+        Assert.Equal((false, null), await LaunchTheOther(() => false));
+        Assert.Equal([null], opened);
+        Assert.Equal((true, startsWithWindows), await LaunchTheOther(() => true));
+        Assert.Equal((2, 1), (questions, opened.Count));
+        _ = first;
+    }
+
+    /// <summary>Both start with Windows, and the person has just signed in: the one they used last watches, whichever Windows started
+    /// first, and nobody is asked. In doubt the one that already runs stays: never none.</summary>
+    [Fact]
+    public async Task AtSignInTheOneUsedLastStays()
+    {
+        var (first, opened) = Website(startsWithWindows: true, lastUsed: today);
+        Assert.Equal((false, null), await LaunchTheOther(atSignIn: true, lastUsed: yesterday));
+        Assert.Equal((false, null), await LaunchTheOther(atSignIn: true, lastUsed: today));
+        Assert.Empty(opened);
+        first.Quit();
+        Website(startsWithWindows: true, lastUsed: yesterday);
+        Assert.Equal((true, true), await LaunchTheOther(atSignIn: true, lastUsed: today));
+        Assert.Equal(0, questions);
+    }
+
+    /// <summary>The one that runs is busy when it is told to give its place up, and by the time it hears it the other has left: it
+    /// stays, or nobody would watch.</summary>
+    [Fact]
+    public async Task OneThatHearsItTooLateStays()
+    {
+        var first = new Running(data);
+        List<Action> turns = [];
+        using var posted = new ManualResetEventSlim();
+        var quits = 0;
+        first.Claim.WhenAsked(turn =>
+        {
+            turns.Add(turn);
+            posted.Set();
+        }, _ => { }, () => throw new InvalidOperationException("it still starts with Windows"), () => quits++);
+        var other = Elsewhere(() =>
+        {
+            // it doesn't answer, and the person leaves it as it is
+            using var claim = SingleInstance.Claim(
+                data, () => false, patience: quick, me: new(Distribution.Store, TakesOver: () => true));
+            return claim != null;
+        });
+        Assert.True(posted.Wait(10_000, Stop));
+        Assert.False(await other.WaitAsync(limit, Stop));
+        Assert.Single(turns)();
+        Assert.Equal(0, quits);
+        first.Quit();
+    }
+
+    /// <summary>An invite is opened by whichever runs: nobody chose a version by clicking it.</summary>
+    [Fact]
+    public async Task ALinkNeverChangesTheVersion()
+    {
+        var (first, opened) = Website(startsWithWindows: true);
+        Assert.Equal((false, null), await LaunchTheOther(link: "sukrara:join#made-up"));
+        Assert.Equal((0, "sukrara:join#made-up"), (questions, Assert.Single(opened)));
+        first.Quit();
     }
 
     [Fact]

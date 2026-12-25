@@ -280,6 +280,8 @@ sealed record SettingsHost(SettingsModel Model)
     public LoginItem? Login { get; init; }
     /// <summary>The updater; null = this run has none.</summary>
     public Updates? Updates { get; init; }
+    /// <summary>The other version of Sukrara for Windows; null = none here (a dev run, a test, a render).</summary>
+    public OtherVersion? Other { get; init; }
     /// <summary>Her infusion sets; null = none here (a test, a render).</summary>
     public InfusionSetModel? Sets { get; init; }
     /// <summary>Following someone; null = none here (a test, a render).</summary>

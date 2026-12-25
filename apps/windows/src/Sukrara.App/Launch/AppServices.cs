@@ -38,9 +38,11 @@ sealed class AppServices(
                 Stops = StopKeeper.Installed(plan.Data.Paths, AppBuild.Current.Report(AppBuild.Version));
                 break;
             case Service.LoginItem:
-                LoginItem = new LoginItem(new RunKey(Environment.ProcessPath!));
+                LoginItem = new LoginItem(
+                    plan.Distribution == Distribution.Store ? new PackageStartup() : new RunKey(Environment.ProcessPath!));
                 break;
-            case Service.Links:
+            // a package's links are in its manifest
+            case Service.Links when plan.Distribution == Distribution.Github:
                 // without it an invite is pasted by hand
                 AppDelegate.Attempt("links don't open Sukrara", SukraraLinks.Installed.Register);
                 break;

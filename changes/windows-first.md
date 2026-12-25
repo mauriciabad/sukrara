@@ -9,4 +9,4 @@ kind: feature
 - **The glucose comes from** a phone with Sukrara, by invite over the internet or nearby over Bluetooth, from LibreLinkUp, Dexcom Share,
   Nightscout, MiniMed CareLink, or Juggluco on your home network. Medtrum EasyView brings the pump beside them.
 - **Treatments, reminders and statistics**, as on the Mac: what you log on one device shows on the others.
-- **It installs without an administrator and updates itself.**
+- **It installs without an administrator and updates itself.** From the Microsoft Store it also has widgets for Windows' Widgets board (Windows 11 24H2 or later).

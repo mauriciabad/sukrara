@@ -77,11 +77,10 @@ public readonly record struct ServicesPlan(Service Allowed)
 
     public static readonly ServicesPlan All = new(Enum.GetValues<Service>().Aggregate((a, b) => a | b));
 
-    /// <summary>Everything the installed app of <paramref name="distribution"/> starts: all, except the updater in the
-    /// Store version (only the Store updates it) and the widgets' feed in the other (Windows shows no widgets of
-    /// it).</summary>
+    /// <summary>Everything the installed app of <paramref name="distribution"/> starts: all, except the widgets' feed in the
+    /// website's version (Windows shows no widgets of it).</summary>
     public static ServicesPlan AllFor(Distribution distribution) =>
-        new(All.Allowed & ~(distribution.HasOwnUpdater() ? Service.WidgetFeed : Service.Updater));
+        new(All.Allowed & ~(distribution.HasWidgets() ? Service.None : Service.WidgetFeed));
 
     public bool Allows(Service service) => service != Service.None && (Allowed & service) == service;
 
@@ -115,21 +114,31 @@ public interface IServiceStarting
 
 /// <summary>Where a launch keeps its data. Dev and snapshot runs never share the installed app's files or keys.
 /// </summary>
-public sealed record DataScope(SukraraPaths Paths, string SecretsService)
+/// <param name="Shared">The folder that says which Sukrara this is, where it isn't its data's: both versions of the installed app
+/// are one, of which one runs at a time (<see cref="SingleInstance"/>).</param>
+public sealed record DataScope(SukraraPaths Paths, string SecretsService, string? Shared = null)
 {
     const string Dev = SukraraIDs.AppID + ".dev";
 
     public bool IsIsolated => SecretsService != SukraraIDs.SecretsService;
 
-    /// <summary>The installed app's data.</summary>
-    public static DataScope User(string localAppData) =>
-        new(SukraraPaths.User(localAppData), SukraraIDs.SecretsService);
+    /// <summary>What one Sukrara at a time is known by.</summary>
+    public string Claim => Shared ?? Paths.Root;
+
+    /// <summary>The installed app's data: each version has its own (<see cref="OtherVersion"/> brings it over).</summary>
+    public static DataScope User(string localAppData, Distribution distribution = Distribution.Github)
+    {
+        var website = SukraraPaths.User(localAppData);
+        return distribution == Distribution.Github ? new(website, SukraraIDs.SecretsService)
+            : new(SukraraPaths.Package(localAppData), SukraraIDs.SecretsService, website.Root);
+    }
 
     /// <summary>Data of its own in <paramref name="root"/>, and keys under another name.</summary>
     public static DataScope Isolated(string root) => new(new SukraraPaths(root), Dev);
 }
 
-/// <summary>Where this copy of Sukrara comes from: the same app, only the updater and the widgets differ.</summary>
+/// <summary>Where this copy of Sukrara comes from: the same app, only who updates it, the widgets and what Windows wants of a
+/// package differ.</summary>
 public enum Distribution
 {
     /// <summary>GitHub releases and winget: looks for updates itself.</summary>
@@ -141,7 +150,7 @@ public enum Distribution
 
 public static class Distributions
 {
-    /// <summary>Whether this version looks for updates itself.</summary>
+    /// <summary>Whether this version installs its updates itself.</summary>
     public static bool HasOwnUpdater(this Distribution d) => d == Distribution.Github;
 
     /// <summary>Whether this version has widgets.</summary>
@@ -239,24 +248,25 @@ public sealed record LaunchPlan(
     /// <param name="localAppData">Their local app data folder.</param>
     /// <param name="exists">File check used to find a git checkout around the program.</param>
     /// <exception cref="LaunchException">The launch is refused.</exception>
-    /// <remarks>The one thing Windows itself passes: a notification clicked while Sukrara wasn't running
-    /// (<see cref="FromNotification"/>).</remarks>
+    /// <remarks>What Windows itself passes: a notification clicked while Sukrara wasn't running
+    /// (<see cref="FromNotification"/>), and that the person has just signed in (<see cref="AtSignIn"/>).</remarks>
     public static LaunchPlan Parse(
         IReadOnlyList<string> args, BuildInfo build, Func<string, string?> env, string home, string localAppData,
         Func<string, bool> exists)
     {
-        if (args.Count > 0 && !FromNotification(args) && LinkIn(args) is null)
+        if (args.Count > 0 && !FromNotification(args) && args is not [AtSignIn] && LinkIn(args) is null)
             throw new LaunchException(new LaunchError.UnknownArgument(args[0]));
         if (!build.IsDevBuild(home, exists))
             return new LaunchPlan(
-                new LaunchMode.Normal(), ServicesPlan.AllFor(build.Distribution), DataScope.User(localAppData),
+                new LaunchMode.Normal(), ServicesPlan.AllFor(build.Distribution), DataScope.User(localAppData, build.Distribution),
                 build.Distribution);
         if (env("SUKRARA_DEV") != "1") throw new LaunchException(new LaunchError.DevBuildNeedsOptIn(build.Folder));
         var user = BuildInfo.Normal(SukraraPaths.User(localAppData).Root);
+        var package = SukraraPaths.Package(localAppData).Root;
         var devHome = BuildInfo.Normal(
             env("SUKRARA_DEV_HOME") is { Length: > 0 } chosen ? chosen : user + ".dev");
         // a link to the person's own data is the person's own data
-        if (new[] { user, localAppData, home }.Any(own => BuildInfo.Same(BuildInfo.Real(devHome), BuildInfo.Real(own))))
+        if (new[] { user, package, localAppData, home }.Any(own => BuildInfo.Same(BuildInfo.Real(devHome), BuildInfo.Real(own))))
             throw new LaunchException(new LaunchError.DevHomeIsUserHome());
         var fixture = env("SUKRARA_FIXTURE") == "1";
         if (fixture && !build.IsDebugBuild) throw new LaunchException(new LaunchError.DebugOnly());
@@ -264,6 +274,10 @@ public sealed record LaunchPlan(
             fixture ? new LaunchMode.Fixture() : new LaunchMode.Normal(), ServicesPlan.None,
             DataScope.Isolated(devHome), build.Distribution);
     }
+
+    /// <summary>What <i>Start with Windows</i> starts the website's version with (<see cref="RunKey"/>): nobody asked for a window,
+    /// or for this very version.</summary>
+    public const string AtSignIn = "--at-sign-in";
 
     /// <summary>Whether Windows started the app for a clicked notification: the Windows App SDK's argument, to which COM may
     /// add its own.</summary>

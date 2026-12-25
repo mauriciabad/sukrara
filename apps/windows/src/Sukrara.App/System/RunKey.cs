@@ -14,7 +14,7 @@ sealed class RunKey(string program) : LoginService
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 
-    string Command => $"\"{program}\"";
+    string Command => $"\"{program}\" {LaunchPlan.AtSignIn}";
 
     public LoginItem.Status Status
     {

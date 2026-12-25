@@ -3,5 +3,15 @@
   "Windows couldn't open it again. Until it is open, there is no glucose on the taskbar and no alert will ring on this PC.": "Windows no ha podido volver a abrirla. Hasta que esté abierta, no hay glucosa en la barra de tareas ni sonará ninguna alerta en este PC.",
   "Sukrara isn't responding": "Sukrara no responde",
   "It is open but doesn't answer, so it may not alert you. Close it and open it again?": "Está abierta pero no contesta, así que puede que no te avise. ¿Cerrarla y volver a abrirla?",
-  "Sukrara is open but isn't responding, and it couldn't be closed. Restart the PC and open Sukrara again. Until then nothing alerts you here.": "Sukrara está abierta pero no responde, y no se ha podido cerrar. Reinicia el PC y vuelve a abrir Sukrara. Hasta entonces nada te avisa aquí."
+  "Sukrara is open but isn't responding, and it couldn't be closed. Restart the PC and open Sukrara again. Until then nothing alerts you here.": "Sukrara está abierta pero no responde, y no se ha podido cerrar. Reinicia el PC y vuelve a abrir Sukrara. Hasta entonces nada te avisa aquí.",
+  "Sukrara from the website": "La Sukrara de la web",
+  "Sukrara from the Microsoft Store": "La Sukrara de Microsoft Store",
+  "Use this Sukrara from now on?": "¿Usar esta Sukrara a partir de ahora?",
+  "%@ is open, and only one can run on a PC: two would alert you twice.": "%@ está abierta, y en un PC solo puede haber una: dos te avisarían dos veces.",
+  "If you use this one, the other closes and no longer starts with Windows. Your history, your settings and your sign-ins come along.": "Si usas esta, la otra se cierra y deja de iniciarse con Windows. Tu historial, tus ajustes y tus inicios de sesión vienen contigo.",
+  "Bring your history along?": "¿Traer tu historial?",
+  "%@ was used on this PC. Its history, settings and sign-ins can come to this one, so you don't have to set it up again. If you say no, this one starts empty.": "%@ se ha usado en este PC. Su historial, sus ajustes y sus inicios de sesión pueden venir a esta, y así no tienes que configurarla de nuevo. Si dices que no, esta empieza vacía.",
+  "Your history didn't come along": "Tu historial no ha venido",
+  "The disk may be full, or another program may be using the files. %@ still has them. This one goes on without: check its source and its alerts.": "Puede que el disco esté lleno o que otro programa esté usando los archivos. %@ aún los tiene. Esta sigue sin ellos: revisa su fuente y sus alertas.",
+  "%@ is installed too. Only one runs at a time, and it's this one: you can uninstall the other.": "%@ también está instalada. Solo funciona una a la vez, y es esta: puedes desinstalar la otra."
 }

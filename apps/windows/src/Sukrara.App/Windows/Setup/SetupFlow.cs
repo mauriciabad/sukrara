@@ -149,6 +149,16 @@ sealed class SetupFlow
         flow.Save(store);
     }
 
+    /// <summary>What <paramref name="step"/> sets up is so already, by another way. A walk that never began still asks
+    /// everything.</summary>
+    public static void NoNeedToAsk(SettingsStoring store, Step step)
+    {
+        var flow = Load(store);
+        if (flow.IsFirstRun) return;
+        flow.Answered(step);
+        flow.Save(store);
+    }
+
     public void Save(SettingsStoring store) => store.Set(
         Encoding.UTF8.GetBytes(Coding.Encode(new SortedDictionary<string, string>(
             States.ToDictionary(s => s.Key.RawValue, s => s.Value.RawValue), StringComparer.Ordinal))),

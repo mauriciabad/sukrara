@@ -29,16 +29,25 @@ sealed class UpdateNotice(NotificationPosting center, TimeSource clock, AlertTex
     /// (<c>VersionBefore</c>). It starts the updater, so it needs neither a network nor a Sukrara that opens.</summary>
     public const string BackScheme = "sukrara-before";
 
+    /// <summary>The same where the Microsoft Store updates Sukrara: open it, or go on in the Store.</summary>
+    public const string StoreCategory = "app.mauri.sukrara.update-notice.store";
+    public const string StorePage = "ms-windows-store://pdp/?ProductId=" + SukraraIDs.StoreID;
+
     static readonly Log log = new("update");
     readonly AlertText text = text ?? AlertText.Preferred();
 
     /// <summary>Sukrara quits now for an update. <paramref name="canGoBack"/>: the version that runs is kept on this
     /// PC.</summary>
-    public void Leave(bool canGoBack) => center.Add(
+    public void Leave(bool canGoBack) => Leave(text.UpdateNoticeBody, canGoBack ? Category : PageCategory);
+
+    /// <summary>Sukrara closes now for the Microsoft Store to update it: the person's wish, or Windows'.</summary>
+    public void LeaveForTheStore() => Leave(text.UpdateNoticeStoreBody, StoreCategory);
+
+    void Leave(string body, string category) => center.Add(
         new NotificationRequest(
-            Id, new(text.UpdateNoticeTitle, text.UpdateNoticeBody, InterruptionLevel.Alarm)
+            Id, new(text.UpdateNoticeTitle, body, InterruptionLevel.Alarm)
             {
-                Category = canGoBack ? Category : PageCategory,
+                Category = category,
                 // until it is answered: no other alert comes
                 Sound = AlertSound.Alarm,
             },
@@ -47,7 +56,8 @@ sealed class UpdateNotice(NotificationPosting center, TimeSource clock, AlertTex
 
     /// <summary>There is a version that cures something that keeps this one from alerting: an ordinary notification, once. A click
     /// opens the panel, where the update waits.</summary>
-    public void Matters(string version) => center.Add(
+    /// <param name="version">null = not known which.</param>
+    public void Matters(string? version) => center.Add(
         new NotificationRequest(
             MattersId, new(text.UpdateMattersTitle, text.UpdateMattersBody(version), InterruptionLevel.Active)
             {
@@ -70,10 +80,21 @@ sealed class UpdateNotice(NotificationPosting center, TimeSource clock, AlertTex
     {
         var page = new NotificationAction("page", text.UpdateNoticeHelp) { Link = new("https://sukrara.mauri.app/windows/#back") };
         var back = new NotificationAction("back", text.UpdateNoticeBack) { Link = new(BackScheme + ":") };
-        return [new(Category, [back, page], Dismissal: false), new(PageCategory, [page], Dismissal: false)];
+        // a link, so that Windows starts whichever version is installed by then
+        var open = new NotificationAction("open", text.OpenSukrara) { Link = new(SukraraIDs.Link.Panel) };
+        var store = new NotificationAction("store", text.UpdateNoticeStore) { Link = new(StorePage) };
+        return
+        [
+            new(Category, [back, page], Dismissal: false), new(PageCategory, [page], Dismissal: false),
+            new(StoreCategory, [open, store], Dismissal: false),
+        ];
     }
 
     // MARK: the rules
+
+    /// <summary>What to leave it with; null = nothing to leave it for (<see cref="IsWanted"/>), or nothing to show it.</summary>
+    public static UpdateNotice? For(AppModel? model, NotificationPosting? center) =>
+        model != null && center != null && IsWanted(model) ? new UpdateNotice(center, new SystemClock()) : null;
 
     /// <summary>Whether an update has anything to leave a notice for: a source is set up, and this version alerts and may
     /// notify. Without them nobody was being watched here before it either.</summary>
