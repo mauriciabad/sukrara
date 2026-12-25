@@ -43,7 +43,7 @@ final class OutsideTheApp: Outside {
 
     func show(_ facts: OutsideFacts) {
         last = facts
-        notices.look(facts.sensor, newest: facts.newest?.t, night: facts.night)
+        notices.look(facts.sensor, newest: facts.newest?.t, facts.sensorEnd, night: facts.night)
         handToWidgets(facts)
         updateActivity(facts)
     }

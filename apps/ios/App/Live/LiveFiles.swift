@@ -50,6 +50,9 @@ nonisolated struct LiveFiles: Sendable {
     func look(_ clock: any TimeSource) -> JSONFileStore<LookFacts> {
         JSONFileStore(url: file("look.json"), clock: clock)
     }
+    func sensorEnd(_ clock: any TimeSource) -> JSONFileStore<SensorEndSettings> {
+        JSONFileStore(url: file("sensor-end.json"), clock: clock)
+    }
 
     /// A folder's name says whose it is, and can hold any id (an address, a key).
     static func folderName(_ history: String) -> String {

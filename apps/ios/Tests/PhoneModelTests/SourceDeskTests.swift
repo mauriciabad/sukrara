@@ -535,17 +535,14 @@ import Testing
         #expect(Date.now.timeIntervalSince(told.newest!) > 7000)
 
         await desk.rest()
+        // of two versions of an hour made in one second a relay keeps either (NIP-01): the made-up phone sends the next one later
+        try await Task.sleep(for: .milliseconds(1100))
         try await servers.set(.wearer, "stopped=0")
         try await Task.sleep(for: .seconds(1))
         #expect(Date.now.timeIntervalSince(told.newest!) > 7000)
         await desk.refresh(within: 20)
         // all of it is there when iOS stops the app again
         let missed = told.readings.keys.filter { Date.now.timeIntervalSince($0) < 7200 }.sorted()
-        if missed.count < 118 {
-            let t = Date.now
-            _ = await told.until { $0.readings.keys.filter { Date.now.timeIntervalSince($0) < 7200 }.count >= 118 }
-            print("DIAG", missed.count, told.readings.count, Date.now.timeIntervalSince(t), told.readings.keys.filter { Date.now.timeIntervalSince($0) < 7200 }.count)
-        }
         #expect(missed.count >= 118)
         #expect(zip(missed, missed.dropFirst()).allSatisfy { $1.timeIntervalSince($0) <= 120 })
         #expect(told.why.state == .live)

@@ -23,6 +23,7 @@ final class UnconnectedLogic: Logic {
     func unmuteAll() async -> Answer { no }
     func set(alerts: AlertSettings) async -> Answer { no }
     func set(look: LookFacts) async -> Answer { no }
+    func set(sensorEnd: SensorEndSettings) async -> Answer { no }
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer { no }
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { .failure(.noLogic) }
     func forgetInvite() async {}

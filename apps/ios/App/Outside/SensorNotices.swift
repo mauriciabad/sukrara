@@ -7,9 +7,9 @@ import SukraraCore
 import SukraraGraph
 @preconcurrency import UserNotifications
 
-/// What the iPhone that reads the sensor says of its end, by Android's rules (`SensorEndPlan`) with their defaults: a
-/// reminder 3 days and 1 day before and on the day itself at 9:00, one more the evening before an end in the night, and
-/// *Sensor ended* when the readings stop, again every 2 h outside the night until there is a new sensor.
+/// What the iPhone that reads the sensor says of its end, by Android's rules (`SensorEndPlan`): the reminders of
+/// `SensorEndSettings`, one more the evening before an end in the night, and *Sensor ended* when the readings stop, again
+/// every few hours outside the night until there is a new sensor.
 ///
 /// iOS runs nothing of Sukrara's at a time, so each of them waits in iOS and is told by it, whether Sukrara runs or not.
 nonisolated struct SensorEndPlan {
@@ -21,6 +21,7 @@ nonisolated struct SensorEndPlan {
     /// The night, minutes after midnight.
     var night: (from: Int, to: Int)
     var zone: TimeZone
+    var settings = SensorEndSettings()
 
     enum Note: Equatable {
         case endsOn, spare, tonight, ended
@@ -30,11 +31,8 @@ nonisolated struct SensorEndPlan {
         var note: Note
     }
 
-    private static let reminders = [3, 1, 0]
-    private static let nine = 9 * 60
     /// The reminder before a night's end: so long before the night begins.
     private static let evening: TimeInterval = 2 * 3600
-    static let repeats: TimeInterval = 2 * 3600
     private static let repeatsFor: TimeInterval = 3 * 86_400
     /// It isn't told for the first time days later, nor by a phone that hadn't read the sensor for long when it ended.
     private static let late: TimeInterval = 12 * 3600
@@ -71,15 +69,17 @@ nonisolated struct SensorEndPlan {
     /// The reminders to come after `now`, soonest first.
     func reminders(after now: Date) -> [Due] {
         guard ended == nil else { return [] }
-        var all = Self.reminders.compactMap { days in
-            at(end, Self.nine, days: -days).map { at in
-                Due(at: at, note: days == 0 && !isNight(end) ? .spare : .endsOn)
+        var all = settings.reminders.compactMap { one in
+            (one.hours.map { end.addingTimeInterval(-Double($0) * 3600) } ?? at(end, one.minute, days: -one.days)).map {
+                Due(at: $0, note: calendar.isDate($0, inSameDayAs: end) && !isNight(end) ? .spare : .endsOn)
             }
         }
-        if isNight(end) {
+        if settings.evening, isNight(end) {
             let isAfterMidnight = night.from > night.to && minute(end) < night.to
             if let bed = at(end, night.from, days: isAfterMidnight ? -1 : 0) {
-                all.append(Due(at: bed.addingTimeInterval(-Self.evening), note: .tonight))
+                let evening = Due(at: bed.addingTimeInterval(-Self.evening), note: .tonight)
+                all.removeAll { $0.at == evening.at }
+                all.append(evening)
             }
         }
         return all.filter { $0.at > start && $0.at < end && $0.at > now }.sorted { $0.at < $1.at }
@@ -108,9 +108,10 @@ nonisolated struct SensorEndPlan {
             }
             all.append(first)
         }
-        while all.count < Self.most {
+        let repeats = Double(settings.endedRepeatHours) * 3600
+        while repeats > 0, all.count < Self.most {
             let last = max(all.last ?? told ?? stops, stops)
-            let next = max(outOfNight(last.addingTimeInterval(Self.repeats)), all.isEmpty ? outOfNight(now) : last)
+            let next = max(outOfNight(last.addingTimeInterval(repeats)), all.isEmpty ? outOfNight(now) : last)
             guard next < stops.addingTimeInterval(Self.repeatsFor) else { break }
             all.append(next)
         }
@@ -159,19 +160,21 @@ final class SensorNotices {
     func settled() async { await last?.value }
 
     /// `sensor` nil: this iPhone reads none, or another phone has it now.
-    func look(_ sensor: SensorInfo?, newest: Date?, night: (from: Int, to: Int)) {
+    func look(_ sensor: SensorInfo?, newest: Date?, _ settings: SensorEndSettings, night: (from: Int, to: Int)) {
         newestLook += 1
         let mine = newestLook
         let before = last
         let release = hold?()
         last = Task {
             await before?.value
-            if mine == newestLook { await arrange(sensor, newest, night) }
+            if mine == newestLook { await arrange(sensor, newest, settings, night) }
             release?()
         }
     }
 
-    private func arrange(_ sensor: SensorInfo?, _ newest: Date?, _ night: (from: Int, to: Int)) async {
+    private func arrange(
+        _ sensor: SensorInfo?, _ newest: Date?, _ settings: SensorEndSettings, _ night: (from: Int, to: Int)
+    ) async {
         guard let sensor else { return await leaveAll() }
         let start = Date(timeIntervalSince1970: sensor.start)
         // its start is worked out anew with each connection: only a real step is another sensor
@@ -182,7 +185,8 @@ final class SensorNotices {
         let past = next.given.filter { $0.value.at <= now }
         let plan = SensorEndPlan(
             start: start, end: Date(timeIntervalSince1970: sensor.end),
-            ended: sensor.endedAt.map { Date(timeIntervalSince1970: $0) }, newest: newest, night: night, zone: zone())
+            ended: sensor.endedAt.map { Date(timeIntervalSince1970: $0) }, newest: newest, night: night, zone: zone(),
+            settings: settings)
         let told = past.values.filter(\.isEnd).map(\.at).max()
         let waits = next.given.values.filter { $0.isEnd && $0.at > now }.map(\.at).min()
         let due = plan.reminders(after: now) + plan.ends(from: now, told: told, began: began, waits: waits)
