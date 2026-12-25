@@ -212,7 +212,7 @@ class MiniMed(
                 CareLinkFeed(
                     health,
                     // with the PC's clock behind CareLink's, what is an hour old would look new, and a low in it ring
-                    channel.readings.filter { !channel.old.value },
+                    channel.readings,
                     channel.phase,
                     channel.view.map { it.sensor }.distinctUntilChanged(),
                     channel.ahead,
@@ -539,7 +539,7 @@ class MiniMed(
                 waiting.value = Waiting(found.id, found.name)
             }
 
-            found != null -> waiting.value = found
+            found != null -> take(new, "", d.people(), back = true)
 
             r is CareLinkConnectResult.Connected -> take(new, r.picked.orEmpty(), d.people(), back = true)
 
