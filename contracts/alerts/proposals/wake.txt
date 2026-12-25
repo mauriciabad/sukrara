@@ -352,6 +352,16 @@ mirror own
 11 => Low glucose
 end 13
 
+scenario Suspended for minutes in the look of a Mute, and a shorter one came meanwhile: as it goes on, the newer one holds
+mirror own
+0 push 65 => Low glucose
+1 freeze show 3, mute low 30
+2 mute low 1
+3 => Low glucose
+8 => Low glucose
+13 => Low glucose
+end 14
+
 scenario Nobody heard it ring, and more looks come before it is tried again: it rings once
 mirror own
 0 refuses on, push 65, refuses off, after 5 open

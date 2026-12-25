@@ -230,7 +230,8 @@ internal class FollowerPhone(
                     told(it)
                 },
                 clock,
-                log = { faults += it },
+                // while nobody is to hear it ring, it says that nobody did
+                log = { if (!off || it != "prove failed: NotHeard") faults += it },
                 elapsed = { scheduler.currentTime / 1000 },
                 zone = { ZoneOffset.UTC },
                 locked = { locked.value },
