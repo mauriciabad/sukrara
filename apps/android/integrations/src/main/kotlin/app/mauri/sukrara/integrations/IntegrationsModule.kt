@@ -44,6 +44,7 @@ import app.mauri.sukrara.core.model.storage.SettingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.storage.UploadHold
+import app.mauri.sukrara.core.model.storage.outgoing
 import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.designsystem.source.WhosePumpState
 import app.mauri.sukrara.graph.GraphSettings
@@ -239,6 +240,10 @@ class IntegrationsModule(
     libreLive: Flow<LiveReading>,
     /** THE LibreView account (one per app, signed in once; the sensor uses it too): the upload's and the import's. */
     private val libreViewLogin: LibreViewLogin,
+    /**
+     * Whose glucose and where from, for what leaves this phone: null (nobody's) also while a change of whose glucose isn't finished
+     * (#402). Every sender below goes by it.
+     */
     role: Flow<SourceSpec?>,
     jugglucoIsSource: Flow<Boolean>,
     http: OkHttpClient,
@@ -300,6 +305,8 @@ class IntegrationsModule(
     garminWatches: StateStore<GarminWatches>? = null,
     /** The pump hub's state: Sukrara on the watch shows its active insulin and state (docs/54 P3). */
     pump: Flow<app.mauri.sukrara.core.model.pump.PumpState> = emptyFlow(),
+    /** false = a change of whose glucose isn't finished: the stores still hold the person's before (#402). */
+    settled: Flow<Boolean> = flowOf(true),
 ) {
     /** Your glucose read first-hand here: what uploads and outputs may send (docs/44 keying). */
     val wearer: Flow<Boolean> = role.map { it?.owner == true }
@@ -307,11 +314,21 @@ class IntegrationsModule(
     /** A source is chosen (setup answered). */
     private val setUp: Flow<Boolean> = role.map { it != null }
 
+    /** The stores as every sender below reads them: empty while not [settled]. */
+    private val outReadings = readings.outgoing(settled)
+    private val outTreatments = treatments.outgoing(settled)
+
     /** A CSV opened with Sukrara (MainActivity, [OpenedFile]), until Import history takes it. */
     val openedFile = MutableStateFlow<Uri?>(null)
 
     val exporter =
-        Exporter(storedReadings, treatments, sensor, clock, settings.flow(GraphSettings.GlucoseUnitSetting).map(GlucoseUnit::of))
+        Exporter(
+            storedReadings.outgoing(settled),
+            outTreatments,
+            sensor,
+            clock,
+            settings.flow(GraphSettings.GlucoseUnitSetting).map(GlucoseUnit::of),
+        )
 
     private val network = AndroidNetworkState(context)
 
@@ -329,8 +346,8 @@ class IntegrationsModule(
             settings,
             secure,
             nightscoutState,
-            readings,
-            treatments,
+            outReadings,
+            outTreatments,
             sensor,
             role,
             ::battery,
@@ -362,6 +379,7 @@ class IntegrationsModule(
             wakes = wakes,
             lowLimit = lowLimit,
             movePump = movePump,
+            settled = { settled.first() },
         )
 
     /** The LibreLinkUp source's account (apart from THE LibreView account) and *Connect*. */
@@ -522,7 +540,7 @@ class IntegrationsModule(
             secure,
             libreViewState,
             libreViewUnsent,
-            treatments,
+            outTreatments,
             libreReadings,
             sensor,
             libreViewLogin,
@@ -533,19 +551,19 @@ class IntegrationsModule(
             dispatchers.io,
             log,
             uploadHold,
-            readings.latest(),
+            outReadings.latest(),
             libreLinkUpSource.uploader,
         )
 
-    val xdrip = XdripServer(settings, readings, sensor, jugglucoIsSource, clock, dispatchers.io)
+    val xdrip = XdripServer(settings, outReadings, sensor, jugglucoIsSource, clock, dispatchers.io)
 
     val tidepool =
         TidepoolUploader(
             settings,
             secure,
             tidepoolState,
-            readings,
-            treatments,
+            outReadings,
+            outTreatments,
             role,
             http,
             appVersion,
@@ -561,8 +579,8 @@ class IntegrationsModule(
         NightscoutApiServer(
             settings,
             secure,
-            readings,
-            treatments,
+            outReadings,
+            outTreatments,
             role,
             clock,
             dispatchers.io,
@@ -585,8 +603,8 @@ class IntegrationsModule(
         GarminLink(
             settings,
             glucose,
-            treatments,
-            readings,
+            outTreatments,
+            outReadings,
             connectIq,
             clock,
             dispatchers.io,
@@ -598,11 +616,11 @@ class IntegrationsModule(
             watchDisplays = watchSettings?.displays ?: flowOf(emptyMap()),
             memory = watchSettings,
             pump =
-                pump.onStart {
-                    emit(
+                settled.flatMapLatest { open ->
+                    val none =
                         app.mauri.sukrara.core.model.pump
-                            .PumpState(),
-                    )
+                            .PumpState()
+                    if (open) pump.onStart { emit(none) } else flowOf(none)
                 },
             words = {
                 app.mauri.sukrara.graph.CardWords
@@ -614,7 +632,7 @@ class IntegrationsModule(
 
     private val health = PlatformHealth(context)
 
-    val healthConnect = HealthConnectSync(settings, healthState, readings, role, health, clock, dispatchers.io, log)
+    val healthConnect = HealthConnectSync(settings, healthState, outReadings, role, health, clock, dispatchers.io, log)
 
     /**
      * Import history: the last 90 days from Tidepool (its signed-in account), LibreView's file, CareLink's export or a
@@ -719,6 +737,7 @@ class IntegrationsModule(
         if (except != SourceKind.LibreLinkUp) libreLinkUpSource.forgetPick()
         dexcomShareSource.leavePerson(stays = except == SourceKind.DexcomShare)
         if (except != SourceKind.Nightscout) nightscoutSource.leavePerson()
+        libreView.leavePerson()
     }
 
     /**

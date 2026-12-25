@@ -4,6 +4,7 @@
 # TEMPORARY, never lands: each rule of the entry broken on purpose; the tests must catch every one.
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -29,6 +30,8 @@ BREAKS = [
     ("the plan is No data only", W, "                Part.AHEAD -> {\n                    plan += r", "                Part.AHEAD -> {\n                    if (r.slot == \"no_data\") plan += r"),
     ("the plan ends after 12 h without a ring", W, "while (step(start + FURTHEST_S))", "while (step(start + ahead.seconds))"),
     ("the clock's jump isn't measured", W, "            elapsed = now.elapsed\n", ""),
+    ("a look is a start", W, "private val ranOn = sameStart && from.app == now.app && !saved.claim", "private val ranOn = false"),
+    ("no look is a start", W, "private val ranOn = sameStart && from.app == now.app && !saved.claim", "private val ranOn = true"),
     ("another start of the phone is overlooked", W, "from.boot == now.boot && ", ""),
     ("rings of two starts of the phone are one", W, "@$elapsed/$boot", "@$elapsed"),
     ("the newest look can't be read, and the one before counts as it", L, "if (of != rev) return saved.copy(rev = rev, claim = true, planned = 0)", ""),
@@ -54,12 +57,13 @@ for name, path, old, new in mine:
         missed += 1
         continue
     open(path, "w").write(src.replace(old, new))
-    r = subprocess.run("./gradlew --continue test --tests '*AlertWakeT*' --tests '*AlertWakeP*' --tests '*FollowerTimelinesTest.theirSettings*IPhone' --tests '*FollowerTimelinesTest.ownRules*IPhone' --tests '*FollowerTimelinesTest.proposals'",
-                       shell=True, cwd="apps/windows/logic", capture_output=True, text=True)
+    shutil.rmtree("apps/android/monitor/build/test-results", ignore_errors=True)
+    r = subprocess.run("./gradlew --continue -I ../../.github/probe/heap.gradle :monitor:testDebugUnitTest --tests '*AlertWakeT*' --tests '*AlertWakeP*' --tests '*FollowerTimelinesTest.t*IPhone' --tests '*FollowerTimelinesTest.ownRules*IPhone' --tests '*FollowerTimelinesTest.proposals'",
+                       shell=True, cwd="apps/android", capture_output=True, text=True)
     open(path, "w").write(src)
-    out = subprocess.run([sys.executable, "../../../.github/probe/said.py", "WAKE"], cwd="apps/windows/logic", capture_output=True, text=True).stdout
+    out = subprocess.run([sys.executable, ".github/probe/said.py", "WAKE"], capture_output=True, text=True).stdout
     open("breaks/" + re.sub("[^a-z0-9]+", "-", name.lower()) + ".txt", "w").write(out + r.stdout[-3000:] + r.stderr[-3000:])
-    compiled = "compileKotlin FAILED" not in r.stdout and "\ne: " not in r.stderr + r.stdout
+    compiled = "Kotlin FAILED" not in r.stdout and "\ne: " not in r.stderr + r.stdout
     failed = re.findall(r"^FAILED (\S+ \S+)", out, re.M)
     said = re.findall(r"^WAKE PROPOSAL ([^|]{0,90})", out, re.M)
     ok = compiled and failed

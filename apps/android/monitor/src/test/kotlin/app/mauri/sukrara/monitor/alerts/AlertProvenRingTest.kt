@@ -201,6 +201,88 @@ class AlertProvenRingTest {
             assertEquals("heard: no more", 2, rig.presenter.log.count { it == "show low" })
         }
 
+    /** The owner, 24 December: the watch may be all there is while the phone can't sound. */
+    @Test fun `a ring that nobody heard stays on the wrist, and each try says it anew`() =
+        runTest {
+            val runtime = rig.runtime(presenter = phone)
+            phone.by = Rang.By.NOBODY
+            runtime.onState(low)
+            assertEquals(emptyMap<String, Int>(), rig.published.wristAgain)
+            rig.publishes.clear()
+            later(1)
+            runtime.tick()
+            assertEquals(mapOf("low" to 1), rig.published.wristAgain)
+            phone.by = Rang.By.SUKRARA
+            later(1)
+            runtime.tick()
+            assertEquals(mapOf("low" to 2), rig.published.wristAgain)
+            assertEquals("never gone in between", setOf(setOf("low")), rig.publishes.map { it.wristKinds }.toSet())
+            // heard: its repeats are the phone's again
+            for (i in 1..6) {
+                later(1)
+                runtime.onState(low)
+            }
+            assertEquals(3 + 1, rig.presenter.log.count { it == "show low" })
+            assertEquals(mapOf("low" to 2), rig.published.wristAgain)
+            runtime.unlocked()
+            assertEquals(emptySet<String>() to emptyMap<String, Int>(), rig.published.wristKinds to rig.published.wristAgain)
+        }
+
+    @Test fun `what this phone couldn't show isn't on the wrist, and what was shown before stays`() =
+        runTest {
+            /** What Android refuses: the alert itself, and also what stands in for it. */
+            var refuses = setOf("alert", "stand-in")
+
+            fun refused(what: String) = if (what in refuses) throw SecurityException("refused") else Unit
+            val shade =
+                object : AlertPresenter by phone {
+                    override fun show(
+                        firing: Firing,
+                        settings: AlertSettings,
+                        silent: Boolean,
+                        who: String?,
+                        relaxedMin: Int,
+                        now: Long,
+                    ) {
+                        refused("alert")
+                        phone.show(firing, settings, silent, who, relaxedMin, now)
+                    }
+
+                    override fun showPlain(
+                        firing: Firing,
+                        settings: AlertSettings,
+                        silent: Boolean,
+                        who: String?,
+                    ) = refused("stand-in")
+
+                    override fun showProblem(
+                        group: AlertGroup,
+                        kind: AlertKind,
+                        silent: Boolean,
+                    ) = refused("stand-in")
+                }
+            phone.by = Rang.By.NOBODY
+            val runtime = rig.runtime(presenter = shade)
+            runtime.onState(low)
+            assertEquals(emptySet<String>(), rig.published.wristKinds)
+            refuses = setOf("alert")
+            later(1)
+            runtime.tick()
+            assertEquals("a stand-in", setOf("low"), rig.published.wristKinds)
+            refuses = setOf("alert", "stand-in")
+            later(1)
+            runtime.tick()
+            assertEquals("its last notification is still up", setOf("low"), rig.published.wristKinds)
+            assertEquals(mapOf("low" to 2), rig.published.wristAgain)
+            // over, and another one that can't be shown
+            later(1)
+            runtime.onState(rig.wearerState(rig.reading(120)))
+            later(6)
+            runtime.onState(low)
+            assertEquals(setOf("low"), rig.published.firingKinds)
+            assertEquals(emptySet<String>(), rig.published.wristKinds)
+        }
+
     /** Android ended the app before the minute was over; its exact alarm starts it again. */
     @Test fun `a ring that nobody sounded rings again also in a new process`() =
         runTest {
@@ -445,6 +527,47 @@ class AlertProvenRingTest {
             assertEquals("the wearer's repeat", 3, rig.loud("very_low"))
         }
 
+    /** #399: up again without sound after a restart, unless nobody has heard it yet and its own reading is news. */
+    @Test fun `the wearer's alert that nobody heard rings again also in a new process, for 15 min`() =
+        runTest {
+            phone.by = Rang.By.NOBODY
+            val at = t0.epochSecond
+            val fire = AlertEvent(id = "a", k = AlertKind.VERY_LOW, state = AlertEvent.State.FIRE, at = at, t = at, sgv = 45, th = 55.0)
+            rig.runtime(presenter = phone).run {
+                onState(rig.followerState(rig.reading(45)))
+                process(AlertInput.Remote(fire))
+            }
+
+            suspend fun restarted(min: Long) {
+                later(min)
+                rig.runtime(presenter = phone).onState(rig.followerState(rig.reading(46 + min.toInt())))
+            }
+            restarted(1)
+            assertEquals(2, rig.loud("very_low"))
+            restarted(14)
+            assertEquals("15 min old", 3, rig.loud("very_low"))
+            restarted(2)
+            assertEquals("older, whatever the readings", 3, rig.loud("very_low"))
+            assertEquals("still up", "resume very_low", rig.presenter.log.last())
+            val last = rig.presenter.posts.last()
+            assertEquals("with the glucose of now", 48, last.mgdl)
+        }
+
+    @Test fun `the wearer's alert that was heard never rings again in a new process`() =
+        runTest {
+            val at = t0.epochSecond
+            val fire = AlertEvent(id = "a", k = AlertKind.LOW, state = AlertEvent.State.FIRE, at = at, t = at, sgv = 60, th = 70.0)
+            rig.runtime(presenter = phone).run {
+                onState(rig.followerState(rig.reading(60)))
+                process(AlertInput.Remote(fire))
+            }
+            repeat(20) {
+                later(1)
+                rig.runtime(presenter = phone).onState(rig.followerState(rig.reading(60)))
+            }
+            assertEquals(1, rig.loud("low"))
+        }
+
     /** Here this phone's own rules end it, so a new reading says that it goes on. */
     @Test fun `your own alert is tried for as long as new readings have it`() =
         runTest {
@@ -612,6 +735,39 @@ class AlertProvenRingTest {
             val said = rig.said.size
             runtime.heardLate(DueRing(DueRing.SENSOR_ENDED, AlertKind.NO_DATA, alarm = true), "rang late")
             assertEquals("told once", said, rig.said.size)
+        }
+
+    /** On a computer a ring counts as heard while it waits behind another's sound, and then the speakers go. */
+    @Test fun `a ring that lost its turn is due again, unless it was answered`() =
+        runTest {
+            fun lows() = rig.presenter.posts.count { it.kind == AlertKind.LOW && !it.silent }
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(rig.wearerState(rig.reading(60)))
+            val low = phone.due.single()
+            later(1)
+            runtime.tick()
+            assertEquals("heard", 1, lows())
+            runtime.lostTurn(low, "the speakers went")
+            assertTrue("a minute away at most", rig.alarm.at!! <= rig.clock.now().epochSecond + 60)
+            later(1)
+            runtime.tick()
+            assertEquals(2, lows())
+            runtime.process(AlertInput.Mute(AlertKind.LOW, 30))
+            runtime.lostTurn(low, "the speakers went")
+            later(1)
+            runtime.tick()
+            assertEquals("answered", 2, lows())
+        }
+
+    @Test fun `a pump alarm that lost its turn is due again`() =
+        runTest {
+            val runtime = bothUnheard()
+            val blocked = DueRing(PumpAlertKind.BLOCKED.wire, AlertKind.NO_DATA, alarm = false)
+            runtime.heardLate(blocked, "rang late")
+            runtime.lostTurn(blocked, "the speakers went")
+            later(1)
+            runtime.tick()
+            assertEquals(2, pumpRings())
         }
 
     /** Each status comes in its last moments of being fresh, so a try a minute later always finds it old. */

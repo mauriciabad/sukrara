@@ -72,6 +72,9 @@ class AlertWakeProposalsTest {
         private var alert: AlertEvent? = null
         private var count = 0
 
+        /** What didn't stand on the screen as `shows` has it. */
+        val wrong = mutableListOf<String>()
+
         private fun reading(mgdl: String) = Reading(Instant.ofEpochSecond(phone.now().t), mgdl.toInt(), null, SourceId.Relay)
 
         private fun state(latest: Reading?) =
@@ -231,6 +234,16 @@ class AlertWakeProposalsTest {
                     phone.restarts()
                 }
 
+                "update" -> {
+                    phone.app = "2"
+                }
+
+                "shows" -> {
+                    val stands = phone.standing.map { it.firing?.kind?.wire ?: it.slot }.ifEmpty { listOf("nothing") }
+                    val minute = scope.testScheduler.currentTime / 60_000.0
+                    if (stands != w.drop(1)) wrong += "minute $minute: ${w.drop(1)} was to stand, but $stands"
+                }
+
                 "damage" -> {
                     phone.damages()
                 }
@@ -278,6 +291,7 @@ class AlertWakeProposalsTest {
                 if (world.phone.stopped.size > before) stops[line.minute] = 1
             }
             world.until((sc.end + 1) * 60L)
+            wrong += world.wrong
             val got = world.phone.heard.groupBy({ (it.s / 60).toInt() }, { it.what })
             val want = sc.lines.associate { it.minute to it.expect }
             for (m in 0..sc.end) {

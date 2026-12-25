@@ -61,8 +61,9 @@ sealed interface AlertInput {
 /** What the runtime does, in order; [Schedule] is always the last effect of a call. */
 sealed interface AlertEffect {
     /**
-     * Post [firing]'s notification ([silent]: shown again after a restart, no sound). [quiet]: a new alert shown
-     * without sound or vibration and never on the wrist, as her *Alert sources* ask (SPEC §2): the pump rings for it.
+     * Post [firing]'s notification ([silent]: shown again after a restart, the wearer's maybe once a glucose confirms it, no sound).
+     * [quiet]: a new alert shown without sound or vibration and never on the wrist, as her *Alert sources* ask (SPEC §2): the pump rings
+     * for it.
      */
     data class Fire(val firing: Firing, val silent: Boolean = false, val quiet: Boolean = false) : AlertEffect
 
@@ -182,7 +183,8 @@ class AlertMachine(
     /**
      * Restores [saved] (ignored when it belongs to another role) and seeds the newest stored reading [seed], sensor
      * [sensor], then evaluates once (whatever came due while the process was down; a stale reading never alerts).
-     * Returns the notifications to show again silently, what alerts now, and the timer.
+     * Returns the notifications to show again silently (on a mirroring follower the wearer's too, unless their glucose is too old:
+     * those go), what alerts now, and the timer. [ranOn]: nothing was missed since [saved], as if this had run on: nothing goes.
      */
     fun start(
         saved: AlertState?,
@@ -190,6 +192,7 @@ class AlertMachine(
         sensor: SensorWindow?,
         now: Long,
         elapsed: Long? = null,
+        ranOn: Boolean = false,
     ): List<AlertEffect> {
         val state = saved?.let { if (it.role == role) it else carried(it) }
         local.sensor = sensor
@@ -214,7 +217,12 @@ class AlertMachine(
         // what came due while the process was down (no data, a repeat, a mute's end) alerts now; stale readings can't
         // (an alert up shows again with its reading as old as it was, so the newer ones replace its value)
         val again = shown.map { AlertEffect.Fire(it.shiftedBack(movedBack), silent = true) }
-        return withAllDue(again.toMutableList(), AlertInput.Tick, now)
+        val gone = if (ranOn) emptyList() else mirror?.dropOld(local.last, now).orEmpty()
+        val did = withAllDue((again + gone.map { AlertEffect.Clear(it.kind, it.id) }).toMutableList(), AlertInput.Tick, now)
+        // the wearer's alerts that are up here show again as this phone's own do (#399), but for one posted already, as a Mute all ended
+        val rings = did.filterIsInstance<AlertEffect.Fire>().map { it.firing }
+        val theirs = mirror?.up.orEmpty() - rings.toSet()
+        return theirs.map { AlertEffect.Fire(it, silent = true) } + did
     }
 
     /**
@@ -352,7 +360,6 @@ class AlertMachine(
 
             is AlertInput.Settings -> {
                 settings = input.settings
-                if (!settings.on) mirror?.let { m -> m.hideAll().forEach { out += AlertEffect.Clear(it.kind, it.id) } }
             }
 
             is AlertInput.Sensor -> {
@@ -389,15 +396,22 @@ class AlertMachine(
         out += published(shared?.evaluate(settings, doses, now))
         out += own(local.evaluate(localSettings(now), doses, now))
         if (role == AlertRole.WEARER) escalate(out, input, now)
-        // a follower's Mute all over by its time (the timer, or any input that comes first): the wearer's newest alert
-        // still up shows at once — after the input, so a firing arriving at that moment shows once
-        mirror?.let { m -> m.expire(now).forEach { out += AlertEffect.Fire(it) } }
+        // the wearer's alerts here: those that are over by the glucose go, and what a Mute that ended held back rings if it lasts.
+        // After the input, so a firing arriving at that moment shows once
+        mirror?.look(local.last, settingsAt(now), doses, now)?.let { theirs ->
+            theirs.gone.forEach { out += AlertEffect.Clear(it.kind, it.id) }
+            theirs.rings.forEach { out += AlertEffect.Fire(it) }
+            theirs.shows.forEach { out += AlertEffect.Fire(it, silent = true) }
+        }
         return rang(out, now) + schedule(now)
     }
 
     private fun mirrorsKind(kind: AlertKind) = mirror != null && kind != AlertKind.NO_DATA
 
-    /** What [input] does to the wearer's alerts shown here. What it changes for this phone's own rules they see as they look. */
+    /**
+     * What [input] does to the wearer's alerts shown here. What it changes for this phone's own rules, and what of the wearer's a way
+     * out lets ring, comes with the look that follows ([withAllDue]).
+     */
     private fun action(input: AlertInput, now: Long): List<AlertEffect> {
         val s = localSettings(now)
         val m = mirror
@@ -424,7 +438,7 @@ class AlertMachine(
 
             is AlertInput.RemindAsUsual -> {
                 if (m != null && mirrorsKind(input.kind)) {
-                    listOfNotNull(m.unrelax(input.kind, now)?.let { AlertEffect.Fire(it) })
+                    rules { m.unrelax(input.kind) }
                 } else {
                     rules { local.unrelax(input.kind) }
                 }
@@ -432,7 +446,7 @@ class AlertMachine(
 
             is AlertInput.Unmute -> {
                 if (m != null && mirrorsKind(input.kind)) {
-                    listOfNotNull(m.unmute(input.kind, now)?.let { AlertEffect.Fire(it) })
+                    rules { m.unmute(input.kind, now) }
                 } else {
                     rules { local.unmute(input.kind, s, doses, now) }
                 }
@@ -443,7 +457,10 @@ class AlertMachine(
             }
 
             AlertInput.UnmuteAll -> {
-                m?.unmuteAll(now).orEmpty().map { AlertEffect.Fire(it) } + rules { local.unmuteAll(now) }
+                rules {
+                    m?.unmuteAll()
+                    local.unmuteAll(now)
+                }
             }
 
             else -> {
@@ -454,15 +471,16 @@ class AlertMachine(
 
     private fun remote(e: AlertEvent, now: Long): List<AlertEffect> {
         val m = mirror ?: return emptyList()
-        if (!settings.on || now - e.at > AlertEvent.MAX_AGE_S || e.k == AlertKind.NO_DATA) return emptyList()
+        // with alerts off here it is heard all the same, so that what is still so when they are turned on again rings
+        if (now - e.at > AlertEvent.MAX_AGE_S || e.k == AlertKind.NO_DATA) return emptyList()
         return when (e.state) {
             AlertEvent.State.FIRE -> {
                 val f = e.toFiring(escalated = settings.escalation.follow)
-                if (m.fire(f, now)) listOf(AlertEffect.Fire(f)) else emptyList()
+                if (m.fire(f, now, local.last, settings.on)) listOf(AlertEffect.Fire(f)) else emptyList()
             }
 
             AlertEvent.State.SHOW -> {
-                listOfNotNull(m.show(e.toFiring(), now)?.let { AlertEffect.Show(it) })
+                listOfNotNull(m.show(e.toFiring(), now, local.last, settings.on)?.let { AlertEffect.Show(it) })
             }
 
             AlertEvent.State.CLEAR -> {

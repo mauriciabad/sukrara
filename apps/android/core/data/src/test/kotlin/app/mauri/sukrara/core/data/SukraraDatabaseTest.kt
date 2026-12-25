@@ -77,6 +77,43 @@ class SukraraDatabaseTest {
             assertEquals(StoredSpan.EMPTY, readings.span())
         }
 
+    /** #402: tried again after a full phone refused it, with what the new person has read and logged since the change. */
+    @Test
+    fun `a delete tried again keeps what came after the change, and goes through a long history in parts`() =
+        runTest {
+            readings.upsert((1L..45_000L).map { reading(-it, 100, SourceId.LibreLinkUp) })
+            readings.upsert(listOf(reading(10, 120), reading(11, 121)))
+            assertEquals(45_000, readings.deleteAll(before = t0))
+            assertEquals(listOf(120, 121), readings.window(Instant.EPOCH).first().map { it.mgdl })
+
+            fun entry(
+                id: String,
+                minutes: Long,
+            ) = TreatmentRecord(
+                Treatment(
+                    id,
+                    TreatmentKind.RapidInsulin,
+                    4.0,
+                    t0.plus(Duration.ofMinutes(minutes)),
+                    modifiedAt = t0.plus(Duration.ofMinutes(minutes)),
+                    origin = TreatmentOrigin.Phone,
+                ),
+            )
+            listOf(
+                entry("theirs", -5),
+                // a site's or a relay's clock says anything: only what was logged here counts as the new person's
+                entry("theirs-site", 5).copy(via = TreatmentRecord.FROM_NIGHTSCOUT),
+                entry("theirs-writer", 5).copy(creator = "f"),
+                entry("theirs-import", 5).copy(importedFrom = ImportSource.entries.first()),
+                entry("mine", 5),
+                entry("mine-watch", 6).copy(via = TreatmentRecord.FROM_WATCH),
+            ).forEach { treatments.replace(it) }
+            treatments.deleteAll(before = t0)
+            assertEquals(listOf("mine", "mine-watch"), treatments.changedSince(Instant.EPOCH).map { it.treatment.id })
+            treatments.deleteAll()
+            assertEquals(StoredSpan.EMPTY, treatments.span())
+        }
+
     @Test
     fun `the rank rule keeps one reading per measurement in Room`() =
         runTest {
@@ -244,6 +281,20 @@ class SukraraDatabaseTest {
                 assertEquals("one by each time", listOf("given", "changed"), recent(since = 1000, newest = 1))
                 assertEquals(listOf("old", "given", "changed"), recent(since = 1000, newest = 3))
             }
+        }
+
+    @Test
+    fun `what a followed Sukrara sent goes, and nothing that came another way`() =
+        runTest {
+            fun entry(id: String, via: String?) = record(0, 4.0).let { r -> r.copy(treatment = r.treatment.copy(id = id), via = via) }
+            val others = listOf(null) + TreatmentRecord.run { listOf(FROM_NIGHTSCOUT, FROM_CARELINK, FROM_WATCH, FROM_LINK) }
+            others.forEach { treatments.upsertIfNewer(entry("by $it", it)) }
+            assertFalse(db.treatments().anyReceived())
+            assertEquals(0, db.treatments().deleteReceived())
+            treatments.upsertIfNewer(entry("hers", via = "a wearer's key"))
+            assertTrue(db.treatments().anyReceived())
+            assertEquals(1, db.treatments().deleteReceived())
+            assertEquals(others.map { "by $it" }.toSet(), treatments.recent(Instant.EPOCH, 0).map { it.treatment.id }.toSet())
         }
 
     @Test

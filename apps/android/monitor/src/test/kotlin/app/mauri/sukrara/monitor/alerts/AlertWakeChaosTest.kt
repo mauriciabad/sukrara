@@ -119,7 +119,7 @@ class AlertWakeChaosTest {
         val whys: List<Why>,
         /** What nobody can explain, against a phone that hears the same at the same moments ([Awake.hears]). */
         val wrong: List<String>,
-        /** Against one that is never off and hears everything at once: what isn't heard at all, though not from a look that ended to the next. */
+        /** Against one that is never off and hears all at once: what isn't heard at all, though not from a look that ended to the next. */
         val lost: List<Rang>,
         /** The same, but between a look that ended half way and the next one, or while one was suspended before it took what came. */
         val off: List<Rang>,
@@ -263,7 +263,8 @@ class AlertWakeChaosTest {
     private fun around(wrong: List<String>, same: List<Rang>, heard: List<WakePhone.Heard>, log: List<Looked>): String {
         val near = Regex("\\d+").find(wrong.first())!!.value.toLong().let { it - 6000..it + 900 }
         val rang = heard.filter { it.s in near }.joinToString { "${it.s} ${it.what}${if (it.planned) " (plan)" else ""}" }
-        return "told the same ${same.filter { it.s in near }.joinToString { "${it.s} ${it.what}" }} | asleep $rang | looks ${told(log, near)}"
+        val awake = same.filter { it.s in near }.joinToString { "${it.s} ${it.what}" }
+        return "told the same $awake | asleep $rang | looks ${told(log, near)}"
     }
 
     private fun told(log: List<Looked>, near: LongRange): String =

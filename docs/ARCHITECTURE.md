@@ -720,14 +720,15 @@ TTLs, JSON field names and number forms, invite link `https://sukrara.mauri.app/
   builds it for `AppGraph` from only the storage it uses (the secure store, the settings, the treatment log, the
   seen-wraps ledger as a `SeenWraps` port), not the whole `DataModule`; `FollowerModule` likewise.
 - `ble/` — Bluetooth share (ogs-ble). Pure protocol cores without android.bluetooth, JVM-tested with fake frames:
-  `NearbyServerCore` (wearer: per-central framing, HELLO → INFO + backlog, identity proof, pushes, B§8 limits) and
-  `NearbyLink` (follower: HELLO + proof, the which-owner gate, one write in flight). Thin adapters run them on one
-  handler thread: `AndroidNearbyServer` (the engine's `OwnerNearby`; GATT server + advertiser, Bluetooth on/off, the
+  `NearbyServerCore` (wearer: per-central framing, HELLO → INFO + backlog, identity proof, pushes, B§8 limits),
+  `NearbyLink` (follower: HELLO + proof, the which-owner gate, one write in flight) and `NearbyCentralCore` (follower,
+  over any radio: who waits for a send, the silences, the backoff). Thin adapters run them on one handler thread:
+  `AndroidNearbyServer` (the engine's `OwnerNearby`; GATT server + advertiser, Bluetooth on/off, the
   `sharing.bleFollowers` switch) and `AndroidNearbyCentral` (the follower engine's `NearbyTransport`; scan, connect,
   timeouts, backoff). `OwnerEngine.send` keeps the backup and the invite wrap off Bluetooth; `FollowerEngine` runs the
   transport beside the relays while attached and feeds its events to the same `StreamFollower`. Tests:
-  `NearbyServerCoreTest`, `NearbyLinkTest`, `OwnerNearbyTest`, `FollowerNearbyTest` (fakes `FakeNearbyServer` /
-  `FakeNearbyTransport`).
+  `NearbyServerCoreTest`, `NearbyLinkTest`, `NearbyCentralCoreTest`, `OwnerNearbyTest`, `FollowerNearbyTest` (fakes
+  `FakeNearbyServer` / `FakeNearbyTransport`).
 
 ## Android integrations (`apps/android/integrations`)
 
@@ -792,6 +793,8 @@ content the app wraps in the settings page frame (`AppsRoute`, `LibreViewRoute`,
   and hands it over through `MiniMedFeed`; `:core:model` `minimed/` decides (`MiniMedRead`, `MiniMedSlots`,
   `MiniMedHealth`: pure, over `contracts/sources/minimed`);
   `MiniMedSelfCheck` runs before a new MiniMed version is trusted; `DevOptionsWatch` only reads. CareLink:
+  `CareLinkSource` (a `ReadingSource` by itself: readings, what a silence means, the sensor's life; without Android, for
+  other apps too, `CareLinkWithoutAndroidTest`; `MiniMedSource` gives it the notification as its `SecondVoice`),
   `CareLinkChannel` (the poll, slow while the notification is live), `CareLinkAccount` (SecureStore `careLinkSource`,
   one refresh at a time, write before use), `CareLinkTreatments` (manual boluses and meals, `via` `carelink`),
   `CareLinkSignInActivity` (Auth Tab, a WebView where there is none), over `:core:data` `carelink/` (`CareLink`: https

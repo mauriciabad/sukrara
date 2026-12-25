@@ -81,10 +81,10 @@ class FollowerTimelinesTest {
         /** SPEC §10: "After a start of the app or the source the readings get those 15 min to come first." */
         AFTER_A_START,
 
-        /** SPEC §1 "A warm-up without its end": "Only the Android phone that reads MiniMed Mobile has this message." The driver gives it to both. */
+        /** SPEC §1 "A warm-up without its end": only the phone that reads MiniMed Mobile has this message. The driver gives it to both. */
         WARMUP_NOT_TOLD,
 
-        /** The driver's: readings, then the sensor's end, all inside the hour a new sensor warms up in; the follower's app says *warming up*. */
+        /** The driver's: readings, then the sensor's end, all in the hour a new sensor warms up in; the follower's app says *warming up*. */
         ENDED_IN_ITS_WARMUP,
 
         /**
@@ -108,13 +108,17 @@ class FollowerTimelinesTest {
          */
         SERVICE_GONE,
 
+        /** The timeline's device sleeps, a computer; an iPhone's system rings the plan's No data on time also with everything asleep. */
+        NEVER_ASLEEP,
+
         /** The same ring in other words: after more than 5 min off, nobody knows how old the carbs are (SPEC §1 "Insulin and carbs"). */
         CARBS_AGE_UNKNOWN,
     }
 
     /** What isn't seen from one ring alone, by its timeline and the phone's [life]. */
-    private fun why(title: String, life: Life, t: Told): Why? =
+    private fun why(title: String, life: Life, t: Told, how: String): Why? =
         when {
+            life.sleeps && t.phone.slept && how.endsWith("No glucose data") -> Why.NEVER_ASLEEP
             "MiniMed" in title -> Why.WARMUP_NOT_TOLD
             "A sensor that fails before its end, said by" in title -> Why.ENDED_IN_ITS_WARMUP
             "The follower's clock set back an hour" in title -> Why.CLOCK_BEHIND
@@ -135,7 +139,7 @@ class FollowerTimelinesTest {
 
     private fun compare(mirror: Boolean, life: Life) {
         // an iPhone's system only rings: what stands is right again with the next look
-        val iPhone = life == Life.LOOKS || life == Life.PUSHES
+        val iPhone = life.sleeps
 
         class Compared(
             val title: String,
@@ -151,7 +155,7 @@ class FollowerTimelinesTest {
                 .map { sc ->
                     val title = "${sc.file}: ${sc.title}"
                     val t = told(sc, mirror, life)
-                    val rings = t.rings().map { (why, how) -> (why ?: why(title, life, t)) to how }
+                    val rings = t.rings().map { (why, how) -> (why ?: why(title, life, t, how)) to how }
                     Compared(title, t.rules.size, rings, if (iPhone) emptyList() else t.others(), t.phone.faults.distinct())
                 }.toList()
         val name = "FOLLOWER ${if (mirror) "mirror" else "own"} $life"
@@ -185,7 +189,8 @@ class FollowerTimelinesTest {
                     val b = told(sc, mirror, life)
                     val at =
                         a.phone.stands.keys.filter {
-                            it in b.phone.stands && a.phone.stands[it] != b.phone.stands[it] && !explained(sc.title, a.phone, b.phone, it)
+                            it in b.phone.stands && a.phone.stands[it] != b.phone.stands[it] &&
+                                !explained(sc.title, life, a.phone, b.phone, it)
                         }
                     "${sc.file}: ${sc.title}" to
                         at.map { "%.1f: awake %s, here %s".format((it - a.t0) / 60.0, a.phone.stands[it], b.phone.stands[it]) }
@@ -201,9 +206,10 @@ class FollowerTimelinesTest {
      * the clock an hour behind, a source that started by the clock of before starts in an hour: after any start of the app no data waits
      * for it, on Android too ([Why.CLOCK_BEHIND]).
      */
-    private fun explained(title: String, awake: FollowerPhone, here: FollowerPhone, t: Long): Boolean {
+    private fun explained(title: String, life: Life, awake: FollowerPhone, here: FollowerPhone, t: Long): Boolean {
         val missing = awake.stands.getValue(t) - here.stands.getValue(t).toSet()
         val more = here.stands.getValue(t) - awake.stands.getValue(t).toSet()
+        if (life.sleeps && here.slept) return (missing + more).all { it.startsWith("No glucose data") }
         // with No data up the awake phone has no low there
         if (title.startsWith("The follower's clock set back an hour")) {
             return missing.isNotEmpty() &&
@@ -246,12 +252,14 @@ class FollowerTimelinesTest {
 
         override fun lock(locked: Boolean, t: Long) = if (t < from) phone.lock(locked, t) else Unit
 
+        override fun asleep(on: Boolean, t: Long) = if (t < from) phone.asleep(on, t) else Unit
+
         override fun clock(offset: Long, t: Long) = if (t < from) phone.clock(offset, t) else Unit
 
         override fun ends(t: Long) {
             fun min(m: Int) = from + m * 60L
             listOf(16, 18).forEach { phone.looks(min(it)) }
-            if (starts) phone.startsAgain(min(19))
+            if (starts) phone.startsAgain(from + STARTS_S)
             phone.gets(AlertInput.MuteAll(min(45) + phone.offset), min(21))
             phone.looks(min(30))
             phone.looks(min(50))
@@ -278,8 +286,14 @@ class FollowerTimelinesTest {
                     val a = phone(sc, Life.STAYS, first + 1)
                     val b = phone(sc, life, first + 1)
                     val t0 = AlertScenarios.startOf(sc)
+                    // the plan rang it since the last look, and after another start of the phone nobody can say so: once more
+                    val twice =
+                        b.rings().filter { (t, what) ->
+                            starts && t == first + 1 + STARTS_S && b.rings().any { it.second == what && it.first in t - 60 until t }
+                        }
                     val rings =
-                        (a.rings() - b.rings().toSet()).map { "not here $it" } + (b.rings() - a.rings().toSet()).map { "only here $it" }
+                        (a.rings() - b.rings().toSet()).map { "not here $it" } +
+                            (b.rings() - a.rings().toSet() - twice.toSet()).map { "only here $it" }
                     val stands =
                         a.stands.keys.filter { a.stands[it] != b.stands[it] }.map {
                             "awake ${a.stands[it]}, here ${b.stands[it]}" to
@@ -365,5 +379,8 @@ class FollowerTimelinesTest {
 
     private companion object {
         const val LATE_S = 15 * 60L + 1
+
+        /** When [Gone]'s phone starts again, a minute after a look (s). */
+        const val STARTS_S = 19 * 60L
     }
 }

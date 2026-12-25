@@ -56,7 +56,10 @@ internal class WakePhone(
     private var boot = 1
     private var bootAt = 0L
 
-    override fun now() = Moment(t0 + offset + nowMs() / 1000, nowMs() / 1000 - bootAt, "$boot", zone)
+    /** The app's version. */
+    var app = "1"
+
+    override fun now() = Moment(t0 + offset + nowMs() / 1000, nowMs() / 1000 - bootAt, "$boot", zone, app)
 
     /** The phone starts again; the system keeps what is planned. */
     fun restarts() {
@@ -84,7 +87,7 @@ internal class WakePhone(
         if (rungIds.add(ring.id)) heard += Heard(s, words(ring), ring, planned)
     }
 
-    /** Swift rings the wearer's alert [e] before anything of Kotlin runs, if the last look's table lets it; its id, for [AlertWakes.look]. */
+    /** Swift rings the wearer's alert [e] before any Kotlin runs, if the last look's table lets it; its id, for [AlertWakes.look]. */
     fun swift(
         e: AlertEvent,
         anyway: Boolean = false,

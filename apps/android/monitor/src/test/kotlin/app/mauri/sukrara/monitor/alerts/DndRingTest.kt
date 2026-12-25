@@ -214,7 +214,7 @@ class DndRingTest {
         val said = mutableListOf<OwnRing>()
 
         fun usage(sound: Boolean = false): Int {
-            phone.play(facts(alarm = false), sound = sound, vibrate = true, inCall = false) { said += it }
+            phone.play(facts(alarm = false), sound = sound, vibrate = true) { said += it }
             return (vibrator.vibrationAttributesFromLastVibration as VibrationAttributes).usage
         }
         nm.setInterruptionFilter(INTERRUPTION_FILTER_ALL)
@@ -226,7 +226,7 @@ class DndRingTest {
         assertEquals(VibrationAttributes.USAGE_COMMUNICATION_REQUEST, usage(sound = true))
         assertEquals("its sound can't come out, and it says so", listOf(OwnRing.VIBRATES), said)
         said.clear()
-        phone.play(facts(alarm = false), sound = true, vibrate = false, inCall = false) { said += it }
+        phone.play(facts(alarm = false), sound = true, vibrate = false) { said += it }
         assertEquals("nor does it vibrate", listOf(OwnRing.NONE), said)
         // turned on since the alert was posted: that one is to stay silent
         dnd(INTERRUPTION_FILTER_NONE)

@@ -128,6 +128,8 @@ class HomeModule(
     private val clinicBehind: () -> Flow<Instant?> = { emptyFlow() },
     /** The sign-in after which the Libre app stopped uploading, so the LibreView upload stopped (null: it didn't). */
     private val libreAppStopped: () -> Flow<Instant?> = { emptyFlow() },
+    /** The history of the person before a change of whose glucose couldn't be deleted yet. */
+    private val changeUnfinished: () -> Flow<Boolean> = { emptyFlow() },
     /** The daily update check is off (the GitHub version's suggestion banner); null = no updater in this build. */
     private val updateChecksOff: () -> Flow<Boolean?> = { emptyFlow() },
     /** What the clinic upload has of the entries (the list's cloud marks); a function: integrations start later. */
@@ -239,6 +241,7 @@ class HomeModule(
         scope.keep("home") { nextSetupStep.collect { step -> env.update { it.copy(nextSetupStep = step) } } }
         env.update { it.copy(installedAt = installedAt()) }
         scope.keep("home") { data.storage.trouble.collect { t -> env.update { it.copy(unsaved = t) } } }
+        scope.keep("home") { changeUnfinished().collect { on -> env.update { it.copy(changeUnfinished = on) } } }
         scope.keep("home") {
             systemAccess.collect { a ->
                 // as Settings › Status bar: only with root confirmed (asked while the status-bar value is on)

@@ -81,6 +81,9 @@ interface FollowerWitness {
 
     fun lock(locked: Boolean, t: Long)
 
+    /** `follower asleep`, `follower awake`: nothing wakes it in between, its own timer neither. */
+    fun asleep(on: Boolean, t: Long)
+
     /** Its clock is the scenario's time plus [offset] (s) from now on. */
     fun clock(offset: Long, t: Long)
 
@@ -438,8 +441,8 @@ object AlertScenarios {
 
     /**
      * Runs [sc] (driver: SPEC §7) on the wearer [device] made from the scenario's settings and start time; one line per
-     * minute that differs, empty when it all matches. With a witness ([witnessed]: made as [device] is) the follower also checks its own no data when it mirrors the
-     * wearer, as an app does (SPEC §7 leaves it out of the timelines).
+     * minute that differs, empty when it all matches. With a witness ([witnessed]: made as [device] is) the follower also checks its
+     * own no data when it mirrors the wearer, as an app does (SPEC §7 leaves it out of the timelines).
      */
     fun run(
         sc: Scenario,
@@ -606,16 +609,31 @@ object AlertScenarios {
             }
         }
 
+        // `follower alerts off|on`: its own switch, beside the wearer's
+        var followerOn = true
+
+        // `follower offline|online`: nothing of the wearer's comes; `follower asleep|awake`: nor does it wake for anything
+        var offline = false
+        var asleep = false
+
+        // a mirroring follower's own no_data isn't run (SPEC §7)
         // a follower that checks something itself needs what the wearer's phone shares; a mirroring one's own no_data isn't run (SPEC §7)
         val told = sc.own || witness != null
 
-        fun followerSettings() = if (told) s else s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))
-        val follower =
+        fun followerSettings() =
+            (if (told) s else s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))).copy(on = s.on && followerOn)
+
+        // the wearer's log as this device has it, which a new process reads first
+        var followerLog = Doses()
+
+        fun followerMachine() =
             AlertMachine(
                 if (sc.own) AlertRole.FOLLOWER_OWN else AlertRole.FOLLOWER_MIRROR,
                 followerSettings(),
+                followerLog,
                 zone = { ZoneOffset.UTC },
-            ).also { it.start(null, null, null, t0, t0) }
+            )
+        var follower = followerMachine().also { it.start(null, null, null, t0, t0) }
         val doses = mutableListOf<Pair<TreatmentKind, Long>>()
         val deleted = mutableSetOf<Int>()
 
@@ -634,8 +652,13 @@ object AlertScenarios {
             effects.forEach { e ->
                 when (e) {
                     is AlertEffect.Fire -> {
-                        wristOf.getValue("follower ").rang(e.firing)
-                        note("follower ${Headlines.english(e.firing.kind, e.firing.treated, e.firing.escalated)}")
+                        if (e.silent) {
+                            wristOf.getValue("follower ").shown(e.firing)
+                            if (sc.shows || "follower ${e.firing.id}" !in silent) note("follower resume ${e.firing.kind.wire}")
+                        } else {
+                            wristOf.getValue("follower ").rang(e.firing)
+                            note("follower ${Headlines.english(e.firing.kind, e.firing.treated, e.firing.escalated)}")
+                        }
                     }
 
                     is AlertEffect.Show -> {
@@ -672,8 +695,9 @@ object AlertScenarios {
             }
 
         fun follow(input: AlertInput) {
-            if (!sc.mirror) return
+            if (!sc.mirror || asleep || (offline && ScenarioWays.isHers(input))) return
             witness?.gets(input, t)
+            if (input is AlertInput.Treatments) followerLog = input.doses
             followerSaw(follower.handle(input, t + followerOffset, t))
         }
         // an app's no data counts from the follow's start, before any reading
@@ -1084,6 +1108,21 @@ object AlertScenarios {
                                 sensorNow = sensorNow?.copy(sourceStart = t)
                                 witness?.restarts(t)
                                 if (sc.ended) endedSaw(sensorEnded.resume())
+                                // the wearer's alerts here too, from what was saved (SPEC §4)
+                                if (sc.mirror && !sc.own) {
+                                    val memory = AlertStateCodec.decode(AlertStateCodec.encode(follower.snapshot()))
+                                    val last = follower.engine.last
+                                    follower = followerMachine()
+                                    followerSaw(
+                                        follower.start(
+                                            memory,
+                                            last,
+                                            if (told) sensor?.copy(disproved = disproved) else null,
+                                            t + followerOffset,
+                                            t,
+                                        ),
+                                    )
+                                }
                                 return@forEach
                             }
 
@@ -1112,6 +1151,27 @@ object AlertScenarios {
                         if (!sc.mirror && w[1] in setOf("mute", "unmute") && w[2] == "all") return@forEach
                         require(sc.mirror) { "follower event without mirror: $ev" }
                         when (w[1]) {
+                            "offline", "online" -> {
+                                offline = w[1] == "offline"
+                                if (!offline) follow(AlertInput.Treatments(doses())) // the log comes whole
+                                return@forEach
+                            }
+
+                            "asleep", "awake" -> {
+                                asleep = w[1] == "asleep"
+                                witness?.asleep(asleep, t)
+                                follow(AlertInput.Tick)
+                                follow(AlertInput.Treatments(doses()))
+                                return@forEach
+                            }
+
+                            "alerts" -> {
+                                require(w.getOrNull(2) in setOf("on", "off")) { "unknown event: $ev" }
+                                followerOn = w[2] == "on"
+                                follow(AlertInput.Settings(followerSettings()))
+                                return@forEach
+                            }
+
                             "lock", "unlock" -> {
                                 wristOf.getValue("follower ").lock(w[1] == "lock")
                                 witness?.lock(w[1] == "lock", t)

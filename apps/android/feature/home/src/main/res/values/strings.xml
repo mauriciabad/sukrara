@@ -147,6 +147,8 @@
     <string name="home_quiet_hidden">Warning hidden. Settings › Alert reliability shows it again.</string>
     <string name="req_unlocked">Check once that alerts make a sound while the phone is unlocked: send a test alert.</string>
     <string name="req_bluetooth">Bluetooth or the nearby devices permission is off.</string>
+    <string name="banner_earlier_title">The earlier history is still on this phone</string>
+    <string name="banner_earlier_text">Sukrara couldn\'t delete it and keeps trying. Free space on the phone helps. Until it\'s gone, nothing is shared or uploaded. Readings and alerts go on.</string>
     <string name="banner_full_title">Your phone\'s storage is full</string>
     <string name="banner_full_text">Sukrara can\'t save new readings. Alerts still work, but what isn\'t saved is lost if the phone restarts.</string>
     <string name="banner_full_action">Free up space</string>
@@ -435,5 +437,7 @@
     <string name="alarm_also">Also: %1$s</string>
     <string name="alarm_mute">Mute</string>
     <string name="alarm_close">Close</string>
+    <!-- TalkBack, after Close: "Double tap to stop the sound and leave the alert up" -->
+    <string name="alarm_close_does">stop the sound and leave the alert up</string>
     <string name="alarm_open_app">Open Sukrara</string>
 </resources>

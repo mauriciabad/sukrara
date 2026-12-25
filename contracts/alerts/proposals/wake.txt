@@ -13,6 +13,8 @@
 #   theirs <settings>   the wearer's settings come;  from theirs|own   *Settings from* is changed in the app
 #   sensor ends <min>, pump <alarm>, clock back <length>
 #   refuses on|off, takes <n>|all        the system takes no ring now; only the first n of a plan
+#   update               another version of the app is there
+#   shows <kind>|nothing  what then stands on the screen (a check, no event)
 #   reboot               the phone starts again (its plan stays)          damage          the newest look can't be read any more
 #   crash <step>, freeze <step> <length> the next look ends, or its process is suspended, before that step (claim, ring, show, plan, confirm)
 # Expected: every ring that is heard, once each time it is.
@@ -409,3 +411,35 @@ scenario What nobody heard, a tap, and a look right after it: it rings then, and
 mirror own
 0 crash ring, push 65, after 30 mute high 10, after 6 open => Low glucose
 end 4
+
+scenario The wearer's alert, and then nothing more comes: it stays however often this phone looks
+mirror
+0 push 65, alert low => Low glucose
+16 open, shows low
+17 open, shows low
+18 push 66, shows low
+end 19
+
+scenario The same, but the app was updated in between: a true start, what is too old goes, and is there again once a glucose says that it lasts
+mirror
+0 push 65, alert low => Low glucose
+16 open, shows low
+17 update, open, shows nothing
+18 push 66, shows low
+end 19
+
+scenario The same, but a look in between ended half way: a true start too
+mirror
+0 push 65, alert low => Low glucose
+16 crash confirm, open, shows low
+17 open, shows nothing
+18 push 66, shows low
+end 19
+
+scenario The same, but the phone started again: a true start too
+mirror
+0 push 65, alert low => Low glucose
+16 open, shows low
+17 reboot, open, shows nothing
+18 push 95, shows nothing
+end 19

@@ -1,9 +1,10 @@
 # Sukrara — https://github.com/mauriciabad/sukrara
 # Copyright (C) 2026 Maurici Abad
 # SPDX-License-Identifier: GPL-3.0-or-later
-# TEMPORARY, on ios-core only (it replaces checks.yml there), and never lands: gates K1 and K2 on a plain JVM, each part a job of its own.
-# Words in the head commit's message choose: [k1] [k2], [breaks] = every deliberate break must be caught, [all] = all of the logic's
-# tests, [android] = Android's own modules and formatting.
+# TEMPORARY, on ios-core only (it replaces checks.yml there), and never lands: gates K1 and K2 as unit tests of Android's :monitor.
+# Words in the head commit's message choose: [k1] [k2], [breaks] = every deliberate break must be caught, [same] = an
+# Android phone's rules as before, [all] = all tests of :monitor and :core:alerts,
+# [android] = Android's own modules and formatting.
 name: Checks
 on:
   push:
@@ -17,24 +18,15 @@ jobs:
   logic:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {name: k1, word: '[k1]', says: FOLLOWER, tests: "--tests '*FollowerTimelinesTest.t*' --tests '*FollowerTimelinesTest.own*' --tests '*FollowerTimelinesTest.proposals' --tests '*DueStaysDue*' --tests '*EveryInputLooks*'"}
-          - {name: k1-stands, word: '[k1]', says: FOLLOWER, tests: "--tests '*FollowerTimelinesTest.whatStands*'"}
-          - {name: k2-timelines, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeT*' --tests '*AlertWakeP*' --tests '*AlertWakeCost*'"}
-          - {name: k2-woken, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.wokenByWhatComes'"}
-          - {name: k2-for-nothing, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.wokenForNothing'"}
-          - {name: k2-clock, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.withTheClockPutWrong'"}
-          - {name: k2-two, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.twoAtOnce'"}
-          - {name: k2-crashes, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.looksThatEnd'"}
-          - {name: k2-crashes-alone, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.looksThatEndWithNobodyBeside'"}
-          - {name: k2-suspended, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.looksThatAreSuspended'"}
-          - {name: k2-follower, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.whoFollowsWith*'"}
-          - {name: k2-follower-own, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.whoFollowsBy*'"}
-          - {name: all, word: '[all]', says: NOTHING, tests: ''}
+          - {name: k1, word: '[k1]', says: FOLLOWER, tests: "--tests '*FollowerTimelinesTest' :core:alerts:test --tests '*DueStaysDue*' --tests '*EveryInputLooks*'"}
+          - {name: k2-timelines, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeT*' --tests '*AlertWakeP*' --tests '*AlertWakeCost*' --tests '*AlertWakeChaosTest.w*'"}
+          - {name: k2-looks, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.looks*' --tests '*AlertWakeChaosTest.twoAtOnce'"}
+          - {name: all, word: '[all]', says: NOTHING, tests: ':core:alerts:test'}
     env:
       SAYS: ${{ github.event.head_commit.message }}
       WORD: ${{ matrix.word }}
@@ -50,19 +42,20 @@ jobs:
           cache: test
       - name: Tests
         if: steps.wanted.outputs.yes
-        working-directory: apps/windows/logic
+        working-directory: apps/android
         run: |
-          ./gradlew --no-daemon --continue test ${{ matrix.tests }} > test.log 2>&1 || true
+          ./gradlew --no-daemon --continue -I ../../.github/probe/heap.gradle :monitor:testDebugUnitTest ${{ matrix.tests }} > test.log 2>&1 || true
           grep -E '^e:|went wrong|Unresolved' test.log | head -60
-          python3 ../../../.github/probe/said.py ${{ matrix.says }}
+          cd ../.. && python3 .github/probe/said.py ${{ matrix.says }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && steps.wanted.outputs.yes }}
         with:
           name: ${{ matrix.name }}
           if-no-files-found: ignore
           path: |
-            apps/windows/logic/test.log
-            apps/windows/logic/build/test-results/test/*.xml
+            apps/android/test.log
+            apps/android/monitor/build/test-results/testDebugUnitTest/*.xml
+            apps/android/core/alerts/build/test-results/test/*.xml
   breaks:
     name: breaks-${{ matrix.part }}
     if: contains(github.event.head_commit.message, '[breaks]')
@@ -71,13 +64,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5]
+        part: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/gradle
         with:
           cache: test
-      - run: python3 .github/probe/breaks.py ${{ matrix.part }} 6
+      - run: python3 .github/probe/breaks.py ${{ matrix.part }} 4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

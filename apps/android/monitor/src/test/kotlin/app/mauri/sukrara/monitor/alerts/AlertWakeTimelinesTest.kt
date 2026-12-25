@@ -119,7 +119,10 @@ class AlertWakeTimelinesTest {
             return runtime.process(input)
         }
 
-        /** What an [Asleep] phone took by its [look], at that moment and by the clock it had then. Where that one ended half way, this one is off until the next. */
+        /**
+         * What an [Asleep] phone took by its [look], at that moment and by the clock it had then. Where that one ended half way, this one
+         * is off until the next.
+         */
         internal fun hears(look: Looked) =
             runBlocking {
                 val elapsed = t0 + look.moment.elapsed

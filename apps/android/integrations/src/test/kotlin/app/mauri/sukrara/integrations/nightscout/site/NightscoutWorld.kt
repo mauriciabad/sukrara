@@ -283,6 +283,9 @@ internal class NightscoutWorld(
     /** The log, as Room keeps it. */
     val log = InMemoryTreatmentsRepository()
 
+    /** false = a change of whose glucose isn't finished: [log] is the person's before still. */
+    var settled = true
+
     private val written =
         object : TreatmentsRepository by log {
             override suspend fun upsertIfNewer(record: TreatmentRecord): Boolean {
@@ -370,6 +373,7 @@ internal class NightscoutWorld(
                 clock,
                 io,
                 log = { SentLog.line(it) },
+                settled = { settled },
             )
         app =
             scope.backgroundScope.launch(io) {

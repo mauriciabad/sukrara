@@ -108,6 +108,9 @@ class DamagedDatabase<T : RoomDatabase>(
             }
         }
 
+    /** Another history has the database's name from here on: nothing more of this one's copies comes back until it is open again ([goOn]). */
+    fun leave() = synchronized(lock) { owed = emptyMap() }
+
     /** With [lock]: brings back what [kept] still holds until it is done (a full phone can't take the rows now). */
     private fun bringBack(kept: File) {
         if (!running.add(kept)) return

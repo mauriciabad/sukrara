@@ -72,7 +72,7 @@ data class Moment(
 
 /** What is new at a look, in the order it came. */
 sealed interface WakeEvent {
-    /** What the hub knows now (the source, the readings, the sensor). One from before a reading that was heard elsewhere takes nothing back. */
+    /** What the hub knows now (source, readings, sensor). One from before a reading that was heard elsewhere takes nothing back. */
     class Hub internal constructor(
         internal val feed: AlertFeed,
     ) : WakeEvent {
@@ -142,7 +142,7 @@ data class Ring(
     val slot: String,
     /** By the clock on the wall (epoch s), for its words. */
     val at: Long,
-    /** By the clock that never jumps ([Moment.elapsed]): the system is asked for the time from now to it, whatever is done to the other clock. */
+    /** By the clock that never jumps ([Moment.elapsed]): the system is asked for the time from now to it, whatever the other clock says. */
     val elapsed: Long,
     /** Like an alarm: through silence, until it is answered. */
     val alarm: Boolean = false,
@@ -426,6 +426,13 @@ private class Look(
      */
     private val sameStart = from.boot == now.boot && now.elapsed >= from.elapsed
     private val begin = if (sameStart) from else now
+
+    /**
+     * Whether this look goes on where the last one ended, as an app that stayed awake, however long ago that was: what comes wakes it,
+     * so nothing was missed. A true start, with Android's rules for one, is only: another start of the phone, another version of the
+     * app, and a last look that never said it was done, because it ended half way or can't be read ([Saved.claim]).
+     */
+    private val ranOn = sameStart && from.app == now.app && !saved.claim
     private var part = if (sameStart) Part.BACK else Part.NOW
 
     // the runtime's clocks, moved by hand
@@ -474,6 +481,7 @@ private class Look(
             highCheckPresenter = screen.check,
             remembered =
                 AlertRuntime.InMemory(
+                    ranOn,
                     saved.wearers?.let(AlertSettingsCodec::decode),
                     saved.pump?.now,
                     saved.pumpSet?.takeIf { it.pump }?.let { PumpSetNow(it.start) },
@@ -619,6 +627,7 @@ private class Look(
         when {
             e.slot == DueRing.SENSOR_ENDED -> {
                 runtime.sensorEndedSeen()
+                screen.gone(e.slot)
             }
 
             e.slot == Ring.HIGH_CHECK -> {
@@ -627,6 +636,7 @@ private class Look(
 
             group == null -> {
                 runtime.pumpSeen(e.slot)
+                screen.gone(e.slot)
             }
 
             else -> {
@@ -637,7 +647,7 @@ private class Look(
         }
     }
 
-    /** [next], but where it is of the same source and knows less than [was]: a reading the other process heard, the sensor before a start. */
+    /** [next], but where it is of the same source and knows less than [was]: a reading the other process heard, the known sensor. */
     private fun newest(
         was: AlertFeed?,
         next: AlertFeed,
@@ -760,6 +770,11 @@ private class Look(
 
         fun standing() = up.values.toList()
 
+        /** The person swiped it away: Android's own screen does that by itself. */
+        fun gone(slot: String) {
+            up.remove(slot)
+        }
+
         val check =
             object : HighCheckPresenter {
                 override fun ask(silent: Boolean) {
@@ -855,8 +870,6 @@ private class Look(
             up.remove(kind.wire)
         }
 
-        override fun pumpSeen(kind: PumpAlertKind) = clearPump(kind)
-
         override fun showSensorEnded(
             who: String?,
             sure: Boolean,
@@ -866,8 +879,6 @@ private class Look(
             up[DueRing.SENSOR_ENDED] = Standing(DueRing.SENSOR_ENDED, sure = sure)
             this.who[DueRing.SENSOR_ENDED] = who
         }
-
-        override fun sensorEndedSeen() = clearSensorEnded()
 
         override fun clearSensorEnded() {
             up.remove(DueRing.SENSOR_ENDED)

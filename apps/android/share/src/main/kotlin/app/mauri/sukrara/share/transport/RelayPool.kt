@@ -10,6 +10,8 @@ import app.mauri.sukrara.protocol.RelayOk
 import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.UnsignedEvent
 import app.mauri.sukrara.protocol.Wire
+import app.mauri.sukrara.protocol.WireReader
+import app.mauri.sukrara.share.fromOutside
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,9 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -211,6 +211,10 @@ class RelayPool(
         }
     }
 
+    override fun forget(which: (SignedEvent) -> Boolean) {
+        scope.launch { outbox.values.removeAll { (event, _) -> which(event) } }
+    }
+
     override suspend fun fetch(filters: List<RelayFilter>, timeoutMs: Long): FetchResult {
         val id = "q-" + UUID.randomUUID().toString().take(8)
         val events = linkedMapOf<String, SignedEvent>()
@@ -344,7 +348,7 @@ class RelayPool(
 
     /** False when the relay sent more events than its budget: its socket is dropped. */
     private suspend fun handle(text: String, url: String, connection: Connection, socket: RelaySocket): Boolean {
-        val msg = runCatching { Json.parseToJsonElement(text) as? JsonArray }.getOrNull() ?: return true
+        val msg = fromOutside("relay message") { WireReader.read(text) } as? JsonArray ?: return true
 
         fun str(i: Int) = (msg.getOrNull(i) as? JsonPrimitive)?.takeIf { it.isString }?.content
         val relay = host(url)
@@ -352,7 +356,7 @@ class RelayPool(
             "EVENT" -> {
                 if (!spend(connection)) return false
                 val filters = str(1)?.let { subscriptions[it] } ?: return true
-                val ev = (msg.getOrNull(2) as? JsonObject)?.let { SignedEvent.parse(it.toString()) } ?: return true
+                val ev = fromOutside("relay message") { SignedEvent.of(msg.getOrNull(2)) } ?: return true
                 // not what we asked for: never verified, never seen by the engines
                 if (filters.none { it.matches(ev) }) return true
                 _inbound.emit(RelayInbound.Event(ev, str(1)!!, relay))
@@ -461,7 +465,7 @@ class RelayPool(
          * has already buffered the message by then (it has no incoming limit); dropping it keeps the backoff growing (no reset), so a relay that repeats it is
          * retried less and less often.
          */
-        const val MAX_MESSAGE_CHARS = 1 shl 20
+        const val MAX_MESSAGE_CHARS = WireReader.MAX_CHARS
 
         /** Status-line reasons (never relay content). */
         const val TOO_BIG = "message too big"

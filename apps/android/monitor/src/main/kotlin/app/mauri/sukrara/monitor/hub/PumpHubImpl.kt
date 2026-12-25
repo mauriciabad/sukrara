@@ -182,12 +182,15 @@ class PumpHubImpl(
         }
     }
 
-    /** A change of whose glucose: the stores empty, replayed sources go, attached ones start again from nothing. */
+    /**
+     * A change of whose glucose: the stores empty, replayed sources go, attached ones start again from nothing. Stores that can't be
+     * emptied (a full phone) say so once the hub has let go of everything: whoever asked asks again.
+     */
     suspend fun forget() =
         withContext(serial) {
             answered()
             lock.withLock {
-                store?.let { s -> safe("delete") { s.deleteAll() } }
+                val emptied = store?.let { s -> runCatching { s.deleteAll() } }
                 for (id in feeds.keys.toList()) {
                     val info = feeds.getValue(id).info
                     if (id in feeding) {
@@ -198,7 +201,24 @@ class PumpHubImpl(
                 }
                 pending.clear()
                 publish()
+                emptied?.getOrThrow()
+                Unit
             }
+        }
+
+    /** [change] puts another history's rows in the store's place: what came of the ones before goes from here, and the others' replay. */
+    suspend fun another(change: suspend () -> Unit) =
+        withContext(serial) {
+            answered()
+            val s =
+                lock.withLock {
+                    change()
+                    feeds.keys.retainAll(feeding)
+                    pending.clear()
+                    store.also { store = null }
+                }
+            publish()
+            s?.let { open(it) }
         }
 
     /**

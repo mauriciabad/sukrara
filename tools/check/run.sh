@@ -39,4 +39,5 @@ fi
 if [ "$1" = "--selftest" ]; then
   exec sh "$root/tools/check/selftest.sh"
 fi
-exec python3 -I "$(dirname "$0")/check.py" "$@"
+# UTF-8 whatever the system's code page is (Windows: git's output, the files read, what is printed)
+exec python3 -I -X utf8 "$(dirname "$0")/check.py" "$@"

@@ -227,6 +227,10 @@ class AlertRuntime(
 
     /** The firing each group last rang for, read without this runtime's turn ([swiped], [silence]). */
     private val rung = ConcurrentHashMap<AlertGroup, Firing>()
+
+    /** The firing the person swiped away last: the swipe may be what starts this process, which then doesn't show it again. */
+    @Volatile
+    private var swipedNow: String? = null
     private val dismissed = HashSet<AlertGroup>()
 
     /**
@@ -238,6 +242,9 @@ class AlertRuntime(
 
     /** The groups whose alert is on this phone's screen, by itself or a stand-in, heard or not: the wrist says no other (#248). */
     private val onScreen = HashSet<AlertGroup>()
+
+    /** How often each group's alert has rung again because nobody had heard it: each time the watch says it anew (#377). */
+    private val rungAgain = HashMap<AlertGroup, Int>()
 
     /** When each group's alert was last posted (a notification Android hasn't listed yet isn't gone). */
     private val postedAt = HashMap<AlertGroup, Long>()
@@ -386,7 +393,10 @@ class AlertRuntime(
             holding = answer
             try {
                 ensureStarted()
-                withContext(NonCancellable) { block() }
+                withContext(NonCancellable) {
+                    sleepSeen(now())
+                    block()
+                }
             } finally {
                 holding = false
             }
@@ -453,7 +463,7 @@ class AlertRuntime(
         // a second reset for the same change still knows the first one's start
         waiting = (hubStart ?: waiting?.start)?.let { Waiting(it, now()) }
         before = fedReading ?: before
-        (firing.keys + mutedCards.keys).forEach { g -> android(Step.Notify, g) { presenter.clear(g) } }
+        (firing.keys + mutedCards.keys).forEach { clear(it) }
         applyPump(pumpAlerts.clearAll())
         pumpAlerts = PumpAlerts()
         pumpFeed = null
@@ -575,7 +585,8 @@ class AlertRuntime(
         firingId: String?,
     ) {
         val group = AlertKind.fromWire(kind)?.group ?: return
-        if (firingId != null && rung[group]?.id == firingId) presenter.answered(group.wire)
+        swipedNow = firingId ?: return
+        if (rung[group]?.id == firingId) presenter.answered(group.wire)
     }
 
     /**
@@ -679,7 +690,6 @@ class AlertRuntime(
         val r = state.role?.let { if (asked != null && it == AlertSide.Wearer) AlertSide.Other else it } ?: return
         val now = now()
         clockSeen(now)
-        sleepSeen(now)
         val hubStarted = state.monitoringStartedAt
         val started = hubStarted?.epochSecond
         // the change a reset was made for hasn't come yet
@@ -802,7 +812,7 @@ class AlertRuntime(
     }
 
     /** A computer's source answered at [at] (null: another source, not yet): what it says of its sensor is now's. */
-    private suspend fun onAnswered(at: Long?) {
+    internal suspend fun onAnswered(at: Long?) {
         decided {
             answeredAt = at
             val told = sensor?.copy(saidAt = at ?: 0)
@@ -903,7 +913,6 @@ class AlertRuntime(
         decided(answer = true) {
             pumpAlerts.seen(alarm)
             unheard.remove(kind)
-            android(Step.Notify) { presenter.pumpSeen(alarm) }
             saved()
         }
     }
@@ -985,6 +994,7 @@ class AlertRuntime(
             }
 
             SensorEndedEffect.CLEAR -> {
+                presenter.answered(DueRing.SENSOR_ENDED)
                 android(Step.Notify) { presenter.clearSensorEnded() }
             }
 
@@ -1020,7 +1030,6 @@ class AlertRuntime(
         decided(answer = true) {
             sensorEnded.seen()
             unheard.remove(DueRing.SENSOR_ENDED)
-            android(Step.Notify) { presenter.sensorEndedSeen() }
             sensorEndedStep(now())
             saved()
             attempt(Step.Publish) { publishUi(now()) }
@@ -1042,6 +1051,7 @@ class AlertRuntime(
                 }
 
                 is PumpAlertEffect.Clear -> {
+                    presenter.answered(e.kind.wire)
                     android(Step.Notify) { presenter.clearPump(e.kind) }
                 }
             }
@@ -1053,6 +1063,8 @@ class AlertRuntime(
      * every look gives it to the next runtime, whose rules would else start without it.
      */
     class InMemory(
+        /** Nothing was missed since, as if it had run on ([AlertMachine.start]). */
+        val ranOn: Boolean = false,
         val wearer: AlertSettings? = null,
         val pump: PumpAlarmsNow? = null,
         val pumpSet: PumpSetNow? = null,
@@ -1066,6 +1078,7 @@ class AlertRuntime(
 
     internal fun inMemory() =
         InMemory(
+            ranOn = true,
             wearer,
             pumpFeed,
             pumpSet,
@@ -1080,7 +1093,6 @@ class AlertRuntime(
     internal suspend fun process(input: AlertInput): List<AlertEffect> =
         decided(answer = isAnswer(input)) {
             clockSeen(now())
-            sleepSeen(now())
             when (input) {
                 is AlertInput.Mute -> sideAnswered(input.kind)
                 is AlertInput.RemindLess -> sideAnswered(input.kind)
@@ -1200,7 +1212,7 @@ class AlertRuntime(
             return
         }
         // a new role: the old role's notifications go; the machine drops a saved state of another role
-        firing.keys.toList().forEach { g -> android(Step.Notify, g) { presenter.clear(g) } }
+        firing.keys.toList().forEach { clear(it) }
         if (alertRole == AlertRole.WEARER) applyPump(pumpAlerts.clearAll())
         firing.clear()
         lastFired.clear()
@@ -1228,7 +1240,7 @@ class AlertRuntime(
         val m = AlertMachine(alertRole, effectiveSettings(alertRole), doses, newId, zone, asks = asked != null)
         machine = m
         movedBack = 0
-        val effects = m.start(saved ?: ages, saved?.local?.last, sensor, now, elapsed())
+        val effects = m.start(saved ?: ages, saved?.local?.last, sensor, now, elapsed(), ranOn = goesBack && remembered?.ranOn == true)
         ages = null
         moveBack(m)
         fedReading = (first?.reading ?: saved?.local?.last)?.let { it.t to it.mgdl }
@@ -1268,11 +1280,13 @@ class AlertRuntime(
 
     /**
      * A computer slept since the last input: its source is only asked again now, and no data waits for it; nor does a sensor past its
-     * end have ended because no reading came meanwhile. Before the input itself: a timer that was due meanwhile can come first.
+     * end have ended because no reading came meanwhile. Before the input itself, whichever comes first: the source's answer, a setting
+     * or a timer that was due meanwhile.
      */
     private suspend fun sleepSeen(now: Long) {
         val slept = asked?.slept() ?: return
         if (slept <= Asking.CLOSED_S) return
+        clockSeen(now)
         wokeAt = now
         sensorEnd = sensorEnd?.copy(sourceStart = now)
         run(AlertInput.Slept(slept), now)
@@ -1319,7 +1333,7 @@ class AlertRuntime(
         val over = effects.filterIsInstance<AlertEffect.Clear>().map { it.id }.toSet()
         val shown =
             effects.map { e ->
-                val due = e is AlertEffect.Fire && !e.quiet && e.firing.id !in over && isDue(e.firing.kind.group, now)
+                val due = e is AlertEffect.Fire && !e.quiet && e.firing.id !in over && isDue(e.firing.kind.group, now, e.firing)
                 if (due) e.copy(silent = false) else e
             }
         if (shown.any { it is AlertEffect.Fire && !it.silent && !it.quiet }) ringing = now + RING_AGAIN_S
@@ -1331,11 +1345,14 @@ class AlertRuntime(
             when (e) {
                 is AlertEffect.Fire -> {
                     val group = e.firing.kind.group
+                    // its last ring only vibrated, as often as it is tried: nobody heard that one either
+                    val again = unposted[group] != false && firing[group]?.let { it.id in vibrated } == true
                     firing[group] = e.firing
                     mutedCards.remove(group)
+                    if (e.silent && e.firing.id == swipedNow) dismissed += group
                     val relax = relaxedMin(m, group, now)
                     shownRelax[group] = relax
-                    post(m, group, e.firing, e.silent, relax, quiet = e.quiet)
+                    post(m, group, e.firing, e.silent, relax, quiet = e.quiet, again = again)
                 }
 
                 // the episode's alert on screen again without sound (a reading back out of range, a milder kind), unless
@@ -1362,7 +1379,7 @@ class AlertRuntime(
                         shownLook.remove(group)
                         onWrist.remove(group)
                         onScreen.remove(group)
-                        android(Step.Notify, group) { presenter.clear(group) }
+                        clear(group)
                     }
                 }
 
@@ -1427,6 +1444,7 @@ class AlertRuntime(
         silent: Boolean,
         relax: Int,
         quiet: Boolean = false,
+        again: Boolean = false,
     ) {
         // her Alert sources quiet it (SPEC §2): a new alert, shown without sound and never on the wrist
         if (quiet) {
@@ -1442,6 +1460,8 @@ class AlertRuntime(
         val now = now()
         if (!silent) {
             dismissed.remove(group)
+            // nobody has heard its last ring
+            if (again || unposted[group] == false) rungAgain.merge(group, 1, Int::plus)
             rangAt[group] = now
             rung[group] = f
             // a new notification, judged by the lock at this moment (#248): on the wrist only with the phone locked
@@ -1523,6 +1543,15 @@ class AlertRuntime(
             else -> false
         }
 
+    /**
+     * [group]'s alert is over: its sound stops here and now, and Android is asked to take its notification away, no more. That may happen
+     * late, also once it was given up, and by then the group's next alert may sound.
+     */
+    private suspend fun clear(group: AlertGroup) {
+        presenter.answered(group.wire)
+        android(Step.Notify, group) { presenter.clear(group) }
+    }
+
     /** The group whose alert [effect] rings, shows, answers or ends. */
     private fun groupOf(effect: AlertEffect): AlertGroup? =
         when (effect) {
@@ -1533,28 +1562,38 @@ class AlertRuntime(
             else -> null
         }
 
-    /** Whether the last ring of [group]'s alert is to ring again: nobody heard it, it isn't of this very moment, and nobody answers now. */
+    /**
+     * Whether the last ring of [group]'s alert, [f], is to ring again: nobody heard it, it isn't of this very moment, and nobody answers
+     * now.
+     */
     private fun isDue(
         group: AlertGroup,
         now: Long,
-    ) = !holding && unposted[group] == false && isNews(group, now) && now - (rangAt[group] ?: 0) !in 0 until TRY_AGAIN_S
+        f: Firing? = firing[group],
+    ) = !holding && unposted[group] == false && isNews(group, now, f) && now - (rangAt[group] ?: 0) !in 0 until TRY_AGAIN_S
 
     /**
-     * Whether what [group]'s alert says is still known: the newer of its own reading and the last one is at most 15 min old, the age at
-     * which the rules end an alert. The wearer's alerts on a follower's phone end only by the wearer's word, which may never come (#372):
-     * there a new reading says nothing of the alert, so its own counts alone, and the wearer's repeat brings a newer one. No data stays
-     * true without a reading.
+     * Whether what [group]'s alert, [f], says is still known: the newer of its own reading and the last one is at most 15 min old, the
+     * age at which the rules end an alert. On a follower's phone the wearer's phone decides what rings (#372): there an alert's own
+     * reading counts alone, and the wearer's repeat brings a newer one. No data stays true without a reading.
      */
     private fun isNews(
         group: AlertGroup,
         now: Long,
+        f: Firing? = firing[group],
     ): Boolean {
         if (group == AlertGroup.NO_DATA) return true
-        val own = firing[group]?.let { it.reading?.t ?: it.at }
+        val own = f?.let { it.reading?.t ?: it.at }
         val last = latest?.t.takeIf { machine?.role != AlertRole.FOLLOWER_MIRROR }
         val newest = listOfNotNull(own, last).maxOrNull() ?: return true
         return now - newest <= SensorTiming.STOPPED_AFTER_S
     }
+
+    /** Whether [group]'s alert is posted again by itself: Android refused it, or nobody heard its ring and it is still news. */
+    private fun postsAgain(
+        group: AlertGroup,
+        now: Long,
+    ) = unposted[group]?.let { silent -> silent || isNews(group, now) } == true
 
     /** The person has seen [group]'s alert (or her other app rings for it): a ring that nobody heard is no longer due. Was one? */
     private fun answered(group: AlertGroup): Boolean {
@@ -1717,12 +1756,11 @@ class AlertRuntime(
      * its last value: a new reading ends it.
      */
     private suspend fun refreshValues(m: AlertMachine, now: Long) {
-        val r = latest ?: return
         deferredAt = null
         for ((group, f) in firing.toMap()) {
-            if (f.kind == AlertKind.NO_DATA || group in dismissed || group in unposted) continue
+            if (f.kind == AlertKind.NO_DATA || group in dismissed || postsAgain(group, now)) continue
             val shown = shownLook[group] ?: continue
-            if (f.reading.let { it != null && it.t > r.t }) continue
+            val r = newestOf(f) ?: continue
             val next = AlertLiveValue.look(r, now, staleS)
             if (!AlertLiveValue.changed(shown, next)) continue
             if (!AlertLiveValue.due(shown, next, rangAt[group], now)) {
@@ -1751,6 +1789,9 @@ class AlertRuntime(
         }
     }
 
+    /** The reading that [f]'s alert goes by now: the last one, or its own while that is newer (the wearer's alert may come before it). */
+    private fun newestOf(f: Firing): AlertReading? = latest?.takeIf { f.reading.let { own -> own == null || own.t <= it.t } } ?: f.reading
+
     /** [f] with the newest reading (a level or rate alert shows the value now; no data keeps its last one). */
     private fun withLatest(f: Firing): Firing {
         val r = latest ?: return f
@@ -1769,9 +1810,10 @@ class AlertRuntime(
 
     /** When a value on screen turns late or stale next (the card's next freshness step), or null. */
     private fun valueStepAt(now: Long): Long? {
-        val r = latest ?: return null
-        val up = firing.any { (g, f) -> f.kind != AlertKind.NO_DATA && g !in dismissed && g in shownLook }
-        return if (up) earliest(AlertLiveValue.nextStepAt(r, now, staleS), deferredAt?.takeIf { it > now }) else null
+        val up = firing.filter { (g, f) -> f.kind != AlertKind.NO_DATA && g !in dismissed && g in shownLook }.values
+        if (up.isEmpty()) return null
+        val steps = up.mapNotNull { f -> newestOf(f)?.let { AlertLiveValue.nextStepAt(it, now, staleS) } }
+        return earliest(steps.minOrNull(), deferredAt?.takeIf { it > now })
     }
 
     private fun earliest(
@@ -1814,6 +1856,42 @@ class AlertRuntime(
             saved()
             // the watches stop saying it at once (#248: the wrist says only what the phone shows)
             attempt(Step.Publish) { publishUi(now()) }
+        }
+    }
+
+    /**
+     * *Close* on an alarm's page: what sounds for the alerts it can show stops, here and in Android, and they stay on their notifications.
+     * No more than that. It is no answer (SPEC §4), so the followers' wait goes on, each alert repeats as it would have, and one that
+     * nobody has heard yet rings within a minute: a stray touch must not end an alarm. Also one that Android had only just begun to sound.
+     */
+    suspend fun closed() {
+        val groups = AlertGroup.entries.map { it.wire }
+        val began = (groups + DueRing.SENSOR_ENDED).flatMap(presenter::closed).toSet()
+        logEvent("an alarm's page: closed" + if (began.isEmpty()) "" else " as its sound began, tries again")
+        safely {
+            decided(answer = true) {
+                val m = machine ?: return@decided
+                // it waited for this turn: a ring that began meanwhile isn't the closed page's, and must be neither cut off nor due
+                val closed = began.filterNot(presenter::rangAfterClose)
+                val shown = firing.filterKeys { !presenter.rangAfterClose(it.wire) }
+                for (group in shown.keys) if (group.wire in closed) unposted[group] = false
+                // the others that sound was for: *Sensor ended*, or a pump alarm, which has no page of its own
+                for (key in closed - groups.toSet()) unheard[key] = Unheard(unheard[key]?.first ?: now(), now())
+                // before the sound goes: an app that Android ends in between still owes the ring
+                saved()
+                for ((group, f) in shown) {
+                    val due = unposted[group] == false
+                    // Android stops a sound when its notification goes or changes to a silent channel, not for a post without sound
+                    android(Step.Notify, group) { presenter.late(group) }
+                    post(m, group, f, silent = true, relaxedMin(m, group, now()))
+                    // whatever was shown now, it is to ring
+                    if (due) unposted[group] = false
+                }
+                if (sensorEnded.state?.visible == true && !presenter.rangAfterClose(DueRing.SENSOR_ENDED)) {
+                    android(Step.Notify) { presenter.clearSensorEnded() }
+                    applySensorEnded(SensorEndedEffect.SHOW)
+                }
+            }
         }
     }
 
@@ -1892,15 +1970,16 @@ class AlertRuntime(
             val rang = how.getOrNull(i) ?: Rang(Rang.By.NOBODY, "not known whether it sounded")
             logEvent("${r.what}: ${rang.words}")
             r.other?.let { key ->
-                if (rang.by == Rang.By.NOBODY) {
+                if (rang.again) {
                     unheard[key] = Unheard(unheard[key]?.first ?: now(), now())
                 } else {
                     unheard.remove(key)
                 }
             }
             val group = r.group?.takeIf { it in firing } ?: return@forEachIndexed
+            if (!rang.again) firing[group]?.let { vibrated.remove(it.id) }
             // not heard: again, with its sound; heard but not shown: it still has to show, without a second one
-            if (rang.by == Rang.By.NOBODY && !(rang.vibrated && vibratedEnough(group))) {
+            if (rang.again && !(rang.vibrated && vibratedEnough(group))) {
                 unposted[group] = false
             } else if (!r.ring.posted) {
                 unposted[group] = true
@@ -1929,6 +2008,28 @@ class AlertRuntime(
             if (!due) return
             logEvent("${if (group == null) ring.slot else ring.kind.wire}: $how")
             failed.remove(key(Step.Prove, null))
+            saved()
+            attempt(Step.Publish) { publishUi(now()) }
+        }
+    }
+
+    /**
+     * [ring], which [settle] took for heard as it waited its turn behind another, never came to it, [how]: on a computer whose speakers went
+     * meanwhile. It is due again, as one that nobody heard. One that was answered or is over stays as it is.
+     */
+    suspend fun lostTurn(
+        ring: DueRing,
+        how: String,
+    ) {
+        mutex.withLock {
+            val group = AlertGroup.entries.firstOrNull { it.wire == ring.slot }
+            when {
+                group == null -> unheard[ring.slot] = Unheard(unheard[ring.slot]?.first ?: now(), now())
+                firing[group]?.kind != ring.kind || group in dismissed -> return
+                else -> unposted[group] = false
+            }
+            logEvent("${if (group == null) ring.slot else ring.kind.wire}: $how")
+            attempt(Step.Prove) { throw NotHeard() }
             saved()
             attempt(Step.Publish) { publishUi(now()) }
         }
@@ -2008,6 +2109,7 @@ class AlertRuntime(
                 sensorEndSure = saidSure,
                 firingKinds = firing.values.map { it.kind.wire }.toSet(),
                 wristKinds = wrist.values.map { it.kind.wire }.toSet(),
+                wristAgain = wrist.entries.mapNotNull { (g, f) -> rungAgain[g]?.let { f.kind.wire to it } }.toMap(),
                 status = m?.status(now)?.let(::cardStatusOf) ?: CardStatus.None,
                 treatmentQuiet = m?.let { treatmentQuietOf(it.settings, ui) } ?: TreatmentQuiet(),
                 mutedUntil = instantOf(ui.muteAllUntil),
@@ -2074,7 +2176,9 @@ class AlertRuntime(
         val wearers = if (ringsHeld) own else own.copy(rings = emptySet())
         val base = if (alertRole == null || alertRole == AlertRole.WEARER) wearers else AlertMirror.effective(own, wearer)
         if (monitoring) return base
-        return base.withRule(AlertKind.NO_DATA, base.rule(AlertKind.NO_DATA).copy(on = false))
+        // nobody is read: no data is off, at night too, when the night's own rules take the day's place
+        val night = base.night.withRule(AlertKind.NO_DATA, base.night.rule(AlertKind.NO_DATA).copy(on = false))
+        return base.withRule(AlertKind.NO_DATA, base.rule(AlertKind.NO_DATA).copy(on = false)).copy(night = night)
     }
 
     companion object {

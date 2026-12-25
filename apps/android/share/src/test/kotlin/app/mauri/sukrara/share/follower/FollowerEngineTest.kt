@@ -234,6 +234,30 @@ class FollowerEngineTest {
             assertEquals("detached: nothing to reconnect", 1, relay.reconnects)
         }
 
+    /** On Windows who reads changes with the source, and the two overlap: the one that goes must not end the other's connection. */
+    @Test fun theLastToCollectKeepsTheConnectionAsTheOneBeforeGoes() =
+        runTest {
+            val e = engine()
+            val invite = lookedUp(e)
+            backgroundScope.launch { e.join(invite, Profile("Bea", null)) }
+            runCurrent()
+            val before = backgroundScope.launch { e.readings.collect { } }
+            runCurrent()
+            val last = backgroundScope.launch { e.readings.collect { } }
+            runCurrent()
+            assertEquals("one connection at a time", 1, network.open)
+
+            before.cancel()
+            runCurrent()
+            assertEquals(1, network.open)
+            assertTrue(relay.started)
+
+            last.cancel()
+            runCurrent()
+            assertEquals(0, network.open)
+            assertFalse(relay.started)
+        }
+
     @Test fun joinOpensTheInviteAndTheRequestGoesOutOnConnect() =
         runTest {
             val e = engine()
@@ -1044,6 +1068,29 @@ class FollowerEngineTest {
             val e = engine(secureStore = locked)
             e.load()
             assertEquals(payload, e.wearerSettings.first())
+        }
+
+    /** The next start would have the old name again: it is said as not done, and nobody is told of the new one. */
+    @Test fun aNameThatCantBeSavedStaysAsItWas() =
+        runTest {
+            var full = false
+            val disk =
+                object : SecureStore by secure {
+                    override suspend fun write(
+                        name: String,
+                        bytes: ByteArray,
+                    ) {
+                        if (full) throw java.io.IOException("disk full")
+                        secure.write(name, bytes)
+                    }
+                }
+            val e = engine(secureStore = disk)
+            joined(e)
+            full = true
+            assertFalse(e.changeMe(Profile("Bea's PC", null)))
+            full = false
+            assertTrue(e.changeMe(Profile("Bea's PC", null)))
+            assertTrue("already so", e.changeMe(Profile("Bea's PC", null)))
         }
 
     @Test fun aJoinThatCantForgetThePreviousWearersSettingsDoesntHappen() =

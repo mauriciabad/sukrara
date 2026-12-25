@@ -173,11 +173,30 @@ class HubReadings(
         to: Instant?,
     ): StoredSpan = if (open.value) room.span(from, to) else StoredSpan.EMPTY
 
-    override suspend fun deleteAll(): Int =
+    /**
+     * The recent ones all go also with [before]: they are only what the next restart begins with. Any that stays is a failure like
+     * the history's: [takenAgain] and [unlock] would put it back in the history (#402).
+     */
+    override suspend fun deleteAll(before: Instant?): Int =
         mutex.withLock {
-            keep("recent readings") { recent.deleteAll() }
+            recent.deleteAll()
+            late.update { all -> if (before == null) emptyList() else all.filter { !it.t.isBefore(before) } }
+            if (open.value) room.deleteAll(before) else 0
+        }
+
+    /**
+     * [change] puts another history in this one's place. What is kept beside this one goes first, or the next start would add it to
+     * the other; a disk that refuses that stops the change, and so does a history that still refuses what waits for it: those readings
+     * are nobody else's. No reading is stored meanwhile.
+     */
+    internal suspend fun another(change: suspend () -> Unit) =
+        mutex.withLock {
+            if (refused.value && !orRefused(emptyList()) { takenAgain() }) throw IOException("the history takes no readings now")
+            recent.deleteAll()
+            change()
             late.value = emptyList()
-            if (open.value) room.deleteAll() else 0
+            if (refused.value) health.saved(HISTORY)
+            refused.value = false
         }
 
     /**

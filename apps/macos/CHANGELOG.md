@@ -4,6 +4,133 @@ Each release of Sukrara for Mac (GitHub tag `mac-v<version>`), newest first: `to
 from the [change files](../../changes/README.md) that name it. Up to 0.17.1 every Sukrara app shared one version and one
 [changelog](../../CHANGELOG.md).
 
+## 0.24.0 — 2026-12-25
+
+- **See your Dexcom's glucose from the Dexcom app on any phone, iPhone too**: choose *Dexcom Share* in Settings › Source, on Android
+  or on a Mac without Sukrara on the phone. It reads a G6, G7, G7 15 Day or ONE+, yours or someone else's, while the Dexcom app
+  keeps the sensor and its alarms. Nobody has tested it with a real Dexcom yet, so tell us how it goes. It brings only glucose, needs
+  internet, and stops when Dexcom changes something. Dexcom's terms don't allow other apps to sign in, as
+  the form says: it's your account, so you decide (#230).
+- **Followers hear that the sensor ended**: a phone that shows someone else's glucose, and every Mac, now say *Sensor ended* when the
+  readings stop after the sensor's end, with *No data*'s sound, also like an alarm, and however late a phone that was off
+  or a Mac that slept learns it. *No data* is quiet by then, so only the card said it. If the readings come back for 15 minutes or
+  more, the next stop rings too; after an hour of them a new sensor must be on that nobody logged, and *No data* rings again
+  as always. While your night alerts have *No data* off, it shows without sound and rings when the night ends, unless you
+  dismissed it or readings came back. Turn it off in Settings › Alerts, under *No data* (#343, #362).
+- **A sensor that goes on after its end says so**: while readings still come, the card counts on below zero (*−9m*) with
+  *Replace sensor* beside the value, and *Sensor ended* waits until they really stop, also when
+  the app, the phone or the Mac has just started. On Android the end countdown goes on
+  too: *Sensor past its end since 20:16 · Readings can stop at any moment*; Settings › Sensor says it as well. In Spanish it is *en tiempo extra*.
+- **The question about your infusion set goes by your glucose of now.** After the Mac's clock was set back, it could still ask with your
+  glucose already back at 150 (#382).
+- **When the clock changes, the insulin and carbs you logged still count from when you took them.** After it was set back, a
+  high could ring as if you had taken no insulin, and an hour later a low could stay quiet for carbs you had eaten long before.
+  After it jumped ahead, Sukrara could say *Take insulin* right after a dose. When nobody knows how old an entry is, insulin counts
+  as just taken and quiets every high alert, extremely high too, for the time you set (60 minutes unless you changed it), and carbs
+  quiet nothing. A pump's or Nightscout's dose that arrives while the clock is ahead still looks old until the clock is right. Your
+  log keeps its times (#359).
+- **The example in Settings mutes as long as you set**: the example graph's rapid insulin always drew a 2 h mute. Now
+  insulin and carbs draw your own times, and none where you turned it off.
+- **Two sensors in Juggluco no longer mix in one line.** With the next sensor already on, Juggluco reads both, and Sukrara took the values of either: the line and the arrow jumped, and alerts acted on the mix. Now Sukrara stays with the sensor it reads while that one gives readings, and changes to the other 14 minutes after it stops. Settings › Sensor (Android) and Settings › Source (Mac) say which one it uses, with *Use the other now* ([#374](https://github.com/mauriciabad/sukrara/issues/374)).
+- **An alert always names the glucose it rings for, whatever a clock does.** After the clock of this Mac, or of the
+  phone of the person you follow, was changed, a low could show the glucose from before (#385).
+- **While you follow someone, what the Mac says about a Mute is what it does.** It could say that alerts were back on while it still held
+  them back, and the *Lows muted* notification stayed in Notification Center after the Mute was over (#385).
+- **Alerts turned off take the alert on screen away**, also the one of the person you follow (#385).
+- **An alert that is up when Sukrara opens again shows your glucose of now**, also the one of the person you follow (#385).
+- **Another Juggluco on your network is asked about, not mixed in**: when the phone that answers has none of the sensors this Mac has read,
+  Sukrara asks once *Is it the same person?*. *Same Person* goes on with the history (a new phone), *Someone Else* starts a
+  history of their own. Until you answer, nothing of it is read. The same phone with a new sensor is never asked about.
+  A Juggluco that doesn't name its sensors can't be told apart yet, and counts as the same person
+  ([#323](https://github.com/mauriciabad/sukrara/issues/323)).
+- **The cursor stays where you were typing**: going to another Sukrara window and back to *Add Treatment* left it without a cursor, so
+  what you typed went nowhere. Now it is in the same field, unless you had left it.
+- **One decimal separator everywhere**: the menu bar, the panel, the alerts and every window write numbers as your Mac does
+  (*System Settings › General › Language & Region*). In English with Spain's formats, insulin said *4.5u* here and *4,5u* on the
+  phone.
+- **Medtrum EasyView: each person's pump stays their own.** If Sukrara ended at the very moment you changed whose pump it reads, the next
+  start could show the pump of before. And a pause that was open at the change stayed on that person's card for good when you came back to
+  them; now it ends at their pump's next answer. Answering *Someone Else's* takes the pump off the card and no longer deletes what it
+  had saved: it is there again once you say it's theirs (#300).
+- **A Mac that shows someone else's alerts no longer says *Take insulin* while their high is already falling back into range.** It shows
+  the minutes the fall still needs, as their phone does. Those minutes now count down between two readings and end when the readings
+  stop, and the widgets no longer use up their daily updates on them. This needs a sensor that sends a reading every minute: with one
+  every 5 minutes a fall isn't clear soon enough, and the alert and the pill stay as they were.
+- **A save that a crash or a full disk cuts off takes no other reading or pump entry with it.** The next one could be lost too, and
+  pump entries that came while the disk was full (#385).
+- **Each person's history is safe when you read someone else**: with LibreLinkUp, CareLink or Nightscout, picking another
+  person or site copied the earlier history aside, and on a full disk it was lost. Each person now has a history of their own
+  that stays where it is. The next person's glucose and alerts start at once, also on a full disk.
+- **MiniMed's pump history comes back** with the person it belongs to.
+- **Everything this Mac had saved comes along**: the first time this version opens, the glucose and treatments saved from
+  LibreLinkUp, CareLink and Nightscout, MiniMed's pump history and the people and sites read before go to their person. What
+  can't be told whose it is stays in Settings › Source, *Also saved on this Mac*, with *Delete…*.
+- **A number that can't be real in an online source's answer no longer closes Sukrara** (#384).
+- **At night an alert rings like an alarm when your night alerts say so.** The Mac went by the day's setting: a Low set *Like an alarm*
+  only for the night came as an ordinary notification, which a Focus holds back (#385).
+- **Night alerts keep the hours of where you are.** After a journey the Mac went on with those of the time zone in which Sukrara was
+  opened (#385).
+- **Nightscout: a *Set changed* you log on the Mac stays.** It disappeared at the next reading. A dose left out of a very long
+  answer of your site now stays too.
+- **Your Nightscout site has a new address: *Same Person* works.** It did nothing, and the Mac went on reading the old
+  address. Your glucose, treatments and pump history now go on with the new one (#352).
+- **Is it the same person?** is no longer asked about an address that never answered, such as one you mistyped in setup.
+  *Cancel* puts the address of the site you read back in the field.
+- **No data rings when a source never answers**: with LibreLinkUp, Nightscout, CareLink or Juggluco on your network, *No
+  data* used to wait for the first answer. If the service was down or refused the sign-in when Sukrara opened, when you went
+  back to a source or when you picked another person, nothing ever rang. Now it rings 20 minutes later, or the time you
+  chose.
+- **A Mac that wakes asks first**: after a sleep, or when you open Sukrara after a long time, *No data* waits 2 minutes for
+  your source instead of ringing at once. Following someone too.
+- **A new sensor started while the Mac was off no longer hides *No data***: when the last sensor this Mac knows has ended and
+  the source doesn't answer, it rings after 20 minutes, unless the source says that the sensor has ended. If you are between
+  two sensors without internet, you hear it too: mute it.
+- **A Keychain that can't be read** is no longer shown as a refused password. Sukrara says so and tries again by itself. If
+  you don't allow it when macOS asks, it asks again only when you choose *Try Again*, or the next time it opens.
+- **An account that is gone from the Keychain** is named too, with a way to sign in again (LibreLinkUp and CareLink).
+- **A clock that is behind is named**: when this Mac's clock is more than 5 minutes behind and new readings from
+  LibreLinkUp or Nightscout can't be shown, the panel says so, with a button to the date and time settings.
+- **Cancel on *Already logged by the pen?* saves nothing.** With rapid and long-acting insulin typed after both pens had logged them,
+  it saved one of the two, so that dose was in the log twice. Now everything you typed stays in the form.
+- ***Already logged by the pen?* names every dose that yours could be**, one a line: two injections close together, both insulins, and
+  your pump's boluses. It named one, so the other could be logged twice. *Log Anyway* asks again when another dose was logged meanwhile.
+- **Return no longer answers a question that can't be undone.** *Is it the same person?* for a Nightscout site and *Copy Their Settings…* took
+  Return as a yes. Now Return and Escape both cancel, and Escape also closes *Keep following…?* and the question about whose pump it is.
+- **Return no longer logs a dose twice.** *Already logged by the pen?* and *Already given by your pump?* took Return as *Log Anyway*.
+  Now Return and Escape both cancel, and what you typed stays.
+- **Sukrara for Mac comes back by itself after a crash**: before, the glucose left the menu bar and its alerts stopped until
+  you noticed. Now it opens again in about a second, and the panel says when it stopped, since when it works again and
+  whether alerts may have been missed. If it keeps stopping, it says so. *Quit* still quits.
+- **The test alert says why you don't hear it**: *Send Test Alert* only said *Sent*, also when macOS had Sukrara's sounds or
+  notifications off, the Mac was muted or the alert had no sound chosen. Now it says which one, with the button to change it.
+- **Safer updates.** The part of Sukrara that downloads and installs its updates (Sparkle 2.11.1) has its newest security
+  fixes. Only the version from GitHub and Homebrew has it; the App Store updates its own.
+- **Nightscout: a dose given another day's time on your site stays in Sukrara.** It disappeared at the next reading. One put back
+  on its right day there is right in Sukrara too (#356).
+- **Your Nightscout site has a new address: what you corrected or deleted there stays so.** After *Same person* (or *It's mine* on
+  Android), a dose Sukrara had sent in the last 24 hours could come back on your Nightscout site as it was before you corrected
+  or deleted it (#356). When Sukrara can't be sure that a dose was deleted there, it stays. A wrong clock on your phone or Mac
+  loses none of the doses in Sukrara, and brings none back that you deleted there.
+- **An alert that is over no longer rings when *Mute all* ends, if you follow someone with *Their settings*.** When this device had no
+  connection or was asleep as their low ended, it could ring hours later with a glucose in range, or stay on screen. It could also ring with
+  alerts turned off here. Now it goes with the first glucose back in range. If they are still low when *Mute all* ends, it rings, and
+  without a recent glucose it waits for the next one (#395).
+- **The panel's *Eat carbs* and *Take insulin* can be clicked**: they open *Add Treatment*, and a muted alert's pill
+  opens its options.
+- **The map on Source keeps moving**: the dots that show how the glucose reaches Sukrara now set off again every few
+  seconds, with a rest in between, instead of only once when the page opens. Each
+  goes the whole way through every device, slowest over the internet and fastest inside your phone. With animations off they stay still.
+- **A changed or deleted treatment that can't be saved says so.** On a full phone or Mac, Sukrara said it was changed when
+  it wasn't. Now it says *Treatment not saved. Try again.* and keeps what you typed; a delete and an *Undo* do the same (#324).
+- **No *Take insulin* when Sukrara can't tell whether your pump corrects by itself**: with a pump that never says it, like
+  the Medtrum Nano through EasyView, a high now shows no pill asking for insulin, since a dose on top of the pump's own
+  would be a double one. The high alert rings as always, and *Take insulin* still shows while the pump says it is in manual,
+  limited or off, or insulin is paused.
+- **An answer Sukrara can't read no longer looks like *no one shares* or *nothing new*.** With LibreLinkUp, Nightscout and
+  CareLink, Sukrara now says that there is no answer, keeps the person you picked and tries again by itself (#384).
+- **Vertical lines says why they can be further apart**: with *Every hour* chosen, a graph without room for a line every
+  hour draws fewer, and the setting now says so.
+
 ## 0.23.0 — 2026-12-17
 
 - **Update every phone and Mac that shares glucose, today if you can.** They exchange more now, and an older version can't

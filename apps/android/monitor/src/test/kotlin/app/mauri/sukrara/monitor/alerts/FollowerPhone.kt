@@ -100,9 +100,13 @@ internal class FollowerPhone(
 
         /** The same, and the app never comes back after its first minute: what comes is a push, to an extension without a hub. */
         PUSHES,
+        ;
+
+        /** Only the system rings between two looks. */
+        val sleeps get() = this == LOOKS || this == PUSHES
     }
 
-    private val sleeps = life == Life.LOOKS || life == Life.PUSHES
+    private val sleeps = life.sleeps
 
     private val scheduler = TestCoroutineScheduler()
     private val dispatchers = TestDispatchers(StandardTestDispatcher(scheduler))
@@ -188,6 +192,13 @@ internal class FollowerPhone(
             faults += "the table says ${hush.rings(alert, now)} for ${alert.k.wire}, the rules the other: $hush"
         }
     }
+
+    /** `follower asleep`: its alarm waits until it is awake. An iPhone's system rings the plan all the same. */
+    private var asleep = false
+
+    /** Whether it was in this timeline. */
+    var slept = false
+        private set
 
     /** The follower engine, as the hub has it. */
     private inner class Follow : ReadingSource {
@@ -333,7 +344,7 @@ internal class FollowerPhone(
         hearAlerts()
         var again = 0
         while (true) {
-            val due = alarmAt?.minus(offset)?.takeIf { if (at) it <= t else it < t }
+            val due = alarmAt?.minus(offset)?.takeIf { !asleep && if (at) it <= t else it < t }
             val next = maxOf(time, due ?: t)
             if (next > time) {
                 // its second is over, with all that was due in it
@@ -343,7 +354,7 @@ internal class FollowerPhone(
                 scheduler.advanceTimeBy((next - t0) * 1000 - scheduler.currentTime)
                 scheduler.runCurrent()
             }
-            val rings = alarmAt?.minus(offset)?.takeIf { it <= time && (at || it < t) }
+            val rings = alarmAt?.minus(offset)?.takeIf { !asleep && it <= time && (at || it < t) }
             if (rings == null) {
                 if (due == null) return
                 continue
@@ -629,10 +640,12 @@ internal class FollowerPhone(
                     }
 
                     what == DueRing.SENSOR_ENDED -> {
+                        shade.endedGone()
                         alerts.sensorEndedSeen()
                     }
 
                     pumps != null -> {
+                        shade.pumpGone(pumps)
                         alerts.pumpSeen(what)
                     }
 
@@ -648,6 +661,12 @@ internal class FollowerPhone(
         }
 
     override fun lock(locked: Boolean, t: Long) = input(t) { this.locked.value = locked }
+
+    override fun asleep(on: Boolean, t: Long) {
+        until(t)
+        asleep = on
+        slept = true
+    }
 
     override fun clock(offset: Long, t: Long) {
         until(t)
@@ -756,11 +775,12 @@ internal class FollowerPhone(
             endedSeen = false
         }
 
-        override fun pumpSeen(kind: PumpAlertKind) {
+        /** The person swiped it away, which Android does by itself. */
+        fun pumpGone(kind: PumpAlertKind) {
             seen += kind
         }
 
-        override fun sensorEndedSeen() {
+        fun endedGone() {
             endedSeen = true
         }
 

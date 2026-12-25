@@ -521,7 +521,7 @@ def main(argv):
         return 1 if bad else 0
     for path, text in outputs().items():
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
         print("wrote", os.path.relpath(path, ROOT))
     return 0
