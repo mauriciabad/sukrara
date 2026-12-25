@@ -64,8 +64,10 @@ class LocalRelay : AutoCloseable {
 /** A made-up wearer's phone: Android's own sharing over [relay], with a reading a minute of [mgdl]. */
 class Wearer(
     name: String,
-    relay: LocalRelay,
+    relay: String,
 ) : AutoCloseable {
+    constructor(name: String, relay: LocalRelay) : this(name, relay.url)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val hub =
         object : GlucoseHub {
@@ -85,12 +87,12 @@ class Wearer(
 
     init {
         lateinit var self: OwnerEngine
-        val access = RelayAccess.Local(listOf(relay.url))
+        val access = RelayAccess.Local(listOf(relay))
         engine =
             OwnerEngine(
                 OwnerFixtures.context(name.hashCode()),
                 OwnerIdentityStore(InMemorySecureStore()),
-                RelayPool(listOf(relay.url), { self.identityKey() }, OwnerFixtures.crypto, OkHttpWebSockets(OkHttpClient()), Dispatchers.IO, { now() }, access = access),
+                RelayPool(listOf(relay), { self.identityKey() }, OwnerFixtures.crypto, OkHttpWebSockets(OkHttpClient()), Dispatchers.IO, { now() }, access = access),
                 hub,
                 SeenWraps.None,
                 InMemoryTreatmentsRepository(),

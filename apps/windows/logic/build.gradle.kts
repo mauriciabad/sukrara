@@ -217,6 +217,13 @@ tasks.jar {
     doFirst { manifest.attributes("Main-Class" to "app.mauri.sukrara.desktop.MainKt", "Class-Path" to beside.get().joinToString(" ")) }
 }
 
+/** The made-up phone (MadeUpPhone.kt), beside the folder and never in it. */
+tasks.register<Jar>("phone") {
+    archiveFileName = "phone.jar"
+    destinationDirectory = layout.buildDirectory
+    from(sourceSets.test.map { it.output.classesDirs })
+}
+
 /** THE folder that stands beside Sukrara.exe, started in it with `bin/java -jar lib/logic.jar`. No words: facts cross. */
 val kit = tasks.register<Sync>("kit") {
     dependsOn(runtimeImage)
