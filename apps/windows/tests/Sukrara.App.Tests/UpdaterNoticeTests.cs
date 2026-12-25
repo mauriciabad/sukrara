@@ -36,7 +36,7 @@ public sealed class UpdaterNoticeTests
         // it stays, sounds again and again, and goes through Do not disturb as an alarm does
         Assert.Equal("alarm", toast.Attribute("scenario")?.Value);
         Assert.Equal("true", toast.Element("audio")?.Attribute("loop")?.Value);
-        Assert.Equal("Sukrara isn't watching your glucose", toast.Descendants("text").First().Value);
+        Assert.Equal("Sukrara isn't monitoring your glucose", toast.Descendants("text").First().Value);
         // both buttons are Windows' to open: Sukrara may be blocked, or gone
         Assert.Equal(
             [("Go back", "protocol", "sukrara-before:"), ("What to do", "protocol", "https://sukrara.mauri.app/windows/#back")],

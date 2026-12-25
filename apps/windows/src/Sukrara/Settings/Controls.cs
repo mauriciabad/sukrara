@@ -65,8 +65,7 @@ public sealed partial class TextInput : UserControl
 
     void Typed()
     {
-        said.Typed(Text);
-        Edited?.Invoke();
+        if (said.Typed(Text)) Edited?.Invoke();
     }
 
     /// <summary>What it holds now. Setting it is the form behind it saying what it has: what the person typed since is
@@ -180,8 +179,7 @@ public sealed partial class NumberField : UserControl
             box.Text = kept;
             box.SelectionStart = Math.Min(before, kept.Length);
         }
-        said.Typed(kept);
-        Edited?.Invoke();
+        if (said.Typed(kept)) Edited?.Invoke();
     }
 
     /// <summary>What it holds now. Setting it is the form behind it saying what it has: what the person typed since is

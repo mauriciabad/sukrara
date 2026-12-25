@@ -42,8 +42,15 @@ sealed class FieldText
 {
     string both = "";
 
-    /// <summary>The person typed; the field holds <paramref name="held"/>.</summary>
-    public void Typed(string held) => both = held;
+    /// <summary>The field changed and holds <paramref name="held"/>: whether the person typed it. What the form wrote itself
+    /// comes back the same way, and a form that took it as typed would hold on to it when what it has changes (an address,
+    /// after another phone is chosen).</summary>
+    public bool Typed(string held)
+    {
+        if (held == both) return false;
+        both = held;
+        return true;
+    }
 
     /// <summary>What to write into a field that holds <paramref name="held"/> when its form has
     /// <paramref name="form"/>; null = leave it. Only what the form changed itself (a step, an amount that is in the

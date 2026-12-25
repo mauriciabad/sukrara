@@ -263,7 +263,7 @@ class PlanTest(unittest.TestCase):
     def test_overview(self):
         lines = release.overview(APPS, self.CURRENT, two_changes())
         self.assertTrue(lines[0].startswith("android       0.17.1   → 0.17.2   changes/b-fix.md"), lines[0])
-        self.assertIn("nothing to release", lines[4])
+        self.assertIn("nothing to release", next(l for l in lines if l.startswith("garmin-app ")))
 
 
 class NotesTest(unittest.TestCase):

@@ -8,15 +8,15 @@
  */
 export const WINDOWS_READS = {
 	/** A Nightscout site, with its pump. */
-	nightscout: false,
-	libreLinkUp: false,
-	dexcomShare: false,
+	nightscout: true,
+	libreLinkUp: true,
+	dexcomShare: true,
 	/** MiniMed CareLink: a 780G's glucose and pump. */
-	careLink: false,
+	careLink: true,
 	/** Juggluco on the home network. */
-	juggluco: false,
+	juggluco: true,
 	/** Medtrum EasyView: a TouchCare Nano's pump, beside another source's glucose. */
-	easyView: false,
+	easyView: true,
 };
 
 export type WindowsSource = keyof typeof WINDOWS_READS;

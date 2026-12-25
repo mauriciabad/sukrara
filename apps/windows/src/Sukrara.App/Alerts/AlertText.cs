@@ -253,7 +253,7 @@ sealed record AlertText(AppLanguage Language)
 
     // an update that doesn't watch (`UpdateNotice`, Windows only)
     public string UpdateNoticeTitle =>
-        Say("Sukrara isn't watching your glucose", "Sukrara no está vigilando tu glucosa");
+        Say("Sukrara isn't monitoring your glucose", "Sukrara no está monitorizando tu glucosa");
     public string UpdateNoticeBody => Say(
         "It was updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back to the version before.",
         "Se ha actualizado y aún no da alertas en este PC. Ábrela. Si no se abre, vuelve a la versión anterior.");
