@@ -6399,7 +6399,8 @@ Seen on the simulator with made-up glucose, where iOS took the sounds chosen; **
   two would come at every minute of a day (*Alarm*, *Notification*, *No Sound*, *Off*) is compared before and after, and anything
   quieter waits for a *yes*. So also Night Alerts turned on with quieter rules kept from before, other hours of the night, a pack
   without a sound, and *Settings From*. All alerts turned off is always asked. The question comes out of what was touched and says
-  which alert comes how, and when; about the night's hours once their wheel is closed. Nothing is asked for what is as quiet already, nor for levels, repeats, automatic mutes or the
+  which alert comes how, and when; the night's hours are chosen once their wheel is closed,
+  so what it passes on the way is neither kept nor asked. Nothing is asked for what is as quiet already, nor for levels, repeats, automatic mutes or the
   other alerts. Android asks only before an alert, or all of them, are turned off.
 - **Levels keep their order** (`LevelRoom`), by day and at night: an alert's level can't pass the ones next to it, on or off; only
   what is between them can be picked, and the page says from where to where.

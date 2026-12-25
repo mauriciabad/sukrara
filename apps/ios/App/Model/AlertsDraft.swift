@@ -17,6 +17,8 @@ final class AlertsDraft {
     var problem: Problem?
     /// The change that waits for the person's answer.
     private(set) var asked: Asked?
+    /// Where a wheel is that isn't closed yet, and whose it is.
+    private var turned: (rules: AlertSettings, by: AlertControl)?
 
     struct Asked: Equatable {
         /// What was touched, and has the question; nil = the page has it.
@@ -40,7 +42,7 @@ final class AlertsDraft {
     }
 
     var rules: AlertSettings {
-        get { asked?.rules ?? held }
+        get { turned?.rules ?? asked?.rules ?? held }
         set { change(to: newValue, by: nil) }
     }
 
@@ -63,10 +65,15 @@ final class AlertsDraft {
         return rules
     }
 
-    /// A wheel is turned to `new`, and closed later (`closeWheel`).
-    func turn(to new: AlertSettings, by control: AlertControl) { change(to: new, by: control) }
+    /// A wheel is turned to `new`: it shows, and is a change only once the wheel is closed (`closeWheel`). What it passed on
+    /// the way was never chosen, and isn't what *Cancel* goes back to.
+    func turn(to new: AlertSettings, by control: AlertControl) { turned = (new, control) }
 
-    func closeWheel() {}
+    func closeWheel() {
+        guard let last = turned else { return }
+        turned = nil
+        change(to: last.rules, by: last.by)
+    }
 
     /// What the first start's page keeps: whether a low rings like an alarm, and its two switches. Nothing else is as the page
     /// took it when it opened: the followed person's night came or changed since, also by an answer given here before.
