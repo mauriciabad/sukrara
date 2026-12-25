@@ -158,7 +158,7 @@ struct AskedFirstTests {
         var after = before
         change(&after)
         draft.change(to: after, by: control)
-        return draft.asked.map { (Words.title($0, after), Words.text($0), Words.button($0, after)) }
+        return draft.asked.map { (Words.title($0), Words.text($0), Words.button($0)) }
     }
 
     /// What it says is so also when the night goes on as it is set.
@@ -316,7 +316,7 @@ struct AskedFirstTests {
         let (model, draft) = await draft()
         draft.rules.sounds.kinds["no_data"] = "none"
         let question = try #require(draft.asked)
-        #expect(question.by == nil && Words.title(question, draft.rules) == "Make alerts quieter?")
+        #expect(question.by == nil && Words.title(question) == "Make alerts quieter?")
         draft.goOn(question)
         var wanted = Self.loud
         wanted.sounds.kinds["no_data"] = "none"

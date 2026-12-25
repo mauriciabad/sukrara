@@ -22,7 +22,8 @@ final class AlertsDraft {
         /// What was touched, and has the question; nil = the page has it.
         let by: AlertControl?
         let what: Quieter
-        fileprivate let rules: AlertSettings
+        /// As they would be.
+        let rules: AlertSettings
     }
 
     init(_ model: AppModel, isKept: Bool = true) {

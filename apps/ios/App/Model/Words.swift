@@ -209,8 +209,7 @@ nonisolated enum Words {
 
     // MARK: asked before it gets quieter
 
-    /// `rules`: as they would be.
-    static func title(_ asked: AlertsDraft.Asked, _ rules: AlertSettings) -> String {
+    static func title(_ asked: AlertsDraft.Asked) -> String {
         switch asked.by {
         case .alerts: String(localized: "Turn off all alerts?")
         case .alert(.noData, atNight: false): String(localized: "Turn off the no readings alert?")
@@ -227,7 +226,8 @@ nonisolated enum Words {
             default: String(localized: "No sound for a very low and no readings?")
             }
         case .night:
-            rules.night.on ? String(localized: "Turn on Night Alerts?") : String(localized: "Turn off Night Alerts?")
+            asked.rules.night.on
+                ? String(localized: "Turn on Night Alerts?") : String(localized: "Turn off Night Alerts?")
         case .nightStart, .nightEnd: String(localized: "Change the hours of Night Alerts?")
         case .source, nil: String(localized: "Make alerts quieter?")
         }
@@ -332,10 +332,10 @@ nonisolated enum Words {
         }
     }
 
-    static func button(_ asked: AlertsDraft.Asked, _ rules: AlertSettings) -> String {
+    static func button(_ asked: AlertsDraft.Asked) -> String {
         switch asked.by {
         case .sound: String(localized: "No Sound")
-        case .night where rules.night.on: String(localized: "Turn On")
+        case .night where asked.rules.night.on: String(localized: "Turn On")
         case .alerts, .night, .alert, .alarm: String(localized: "Turn Off")
         case .source, .nightStart, .nightEnd, nil: String(localized: "Change")
         }

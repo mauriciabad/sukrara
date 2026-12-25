@@ -50,7 +50,7 @@ private struct AsksFirst: ViewModifier {
     func body(content: Content) -> some View {
         let asked = draft.asked.flatMap { isHere && $0.by == control ? $0 : nil }
         content.confirmationDialog(
-            Text(verbatim: asked.map { Words.title($0, draft.rules) } ?? ""),
+            Text(verbatim: asked.map { Words.title($0) } ?? ""),
             // closed any other way than by its button: nothing changes
             isPresented: Binding(get: { asked != nil }, set: { if !$0 { draft.cancel() } }),
             titleVisibility: .visible, presenting: asked
@@ -58,7 +58,7 @@ private struct AsksFirst: ViewModifier {
             Button(role: .destructive) {
                 draft.goOn(question)
             } label: {
-                Text(verbatim: Words.button(question, draft.rules))
+                Text(verbatim: Words.button(question))
             }
             Button("Cancel", role: .cancel) { draft.cancel() }
         } message: { question in

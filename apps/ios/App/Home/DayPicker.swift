@@ -2,31 +2,25 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
+import UIKit
 
 /// The calendar behind the day's name on home's graph: a day that is tapped is seen at once, also the one that is marked.
-///
-/// The picker of several days, though only one is taken: the picker of one says nothing when its own day is tapped, and
-/// takes another by itself when only the month is turned.
 struct DayPicker: View {
+    let day: Date
     /// The first and the last day with something to see.
-    private let days: Range<Date>
-    private let choose: (Date) -> Void
-    @State private var marked: Set<DateComponents>
+    let from: Date
+    let to: Date
+    let choose: (Date) -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.calendar) private var calendar
-
-    init(day: Date, from: Date, to: Date, choose: @escaping (Date) -> Void) {
-        let calendar = Calendar.current
-        let last = calendar.dateInterval(of: .day, for: to)?.end ?? to
-        days = min(from, to)..<last
-        marked = [calendar.dateComponents([.calendar, .era, .year, .month, .day], from: day)]
-        self.choose = choose
-    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                MultiDatePicker("Day", selection: $marked, in: days).labelsHidden().padding(.horizontal)
+                DayCalendar(day: day, from: min(from, to), to: to) {
+                    choose($0)
+                    dismiss()
+                }
+                .padding(.horizontal)
             }
             .scrollBounceBehavior(.basedOnSize)
             .navigationTitle("Choose a Day")
@@ -36,10 +30,46 @@ struct DayPicker: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .onChange(of: marked) { old, new in
-            guard let day = old.symmetricDifference(new).first.flatMap(calendar.date(from:)) else { return }
-            choose(day)
-            dismiss()
+    }
+}
+
+/// iOS's own calendar, and not `DatePicker`, which has it inside: that one says nothing when its marked day is tapped, and
+/// takes another by itself when only the month is turned. `MultiDatePicker` opens at this month, wherever its day is.
+private struct DayCalendar: UIViewRepresentable {
+    let day: Date
+    let from: Date
+    let to: Date
+    let choose: (Date) -> Void
+
+    func makeCoordinator() -> Hand { Hand(day, choose) }
+
+    func makeUIView(context: Context) -> UICalendarView {
+        let view = UICalendarView()
+        view.calendar = .current
+        view.availableDateRange = DateInterval(start: from, end: to)
+        let marked = Calendar.current.dateComponents([.era, .year, .month, .day], from: min(max(day, from), to))
+        let selection = UICalendarSelectionSingleDate(delegate: context.coordinator)
+        selection.setSelected(marked, animated: false)
+        view.selectionBehavior = selection
+        view.visibleDateComponents = marked
+        return view
+    }
+
+    func updateUIView(_ view: UICalendarView, context: Context) {}
+
+    final class Hand: NSObject, UICalendarSelectionSingleDateDelegate {
+        private let marked: Date
+        private let choose: (Date) -> Void
+
+        init(_ marked: Date, _ choose: @escaping (Date) -> Void) { (self.marked, self.choose) = (marked, choose) }
+
+        /// nil = the marked one, which can be let go of: only so its tap is told.
+        func dateSelection(_ selection: UICalendarSelectionSingleDate, canSelectDate date: DateComponents?) -> Bool {
+            true
+        }
+
+        func dateSelection(_ selection: UICalendarSelectionSingleDate, didSelectDate date: DateComponents?) {
+            choose(date.flatMap(Calendar.current.date(from:)) ?? marked)
         }
     }
 }

@@ -33,16 +33,9 @@ struct NightAlertsView: View {
                 }
                 .asksFirst(draft, at: .night)
                 .greyed(allOff ?? theirs)
-                TimeRow(
-                    title: "Starts", minute: draft.rules(by: .nightStart).night.from,
-                    greyed: allOff ?? theirs ?? .bySwitch(night.on)
-                )
-                .asksFirst(draft, at: .nightStart)
-                TimeRow(
-                    title: "Ends", minute: draft.rules(by: .nightEnd).night.to,
-                    greyed: allOff ?? theirs ?? .bySwitch(night.on)
-                )
-                .asksFirst(draft, at: .nightEnd)
+                let greyed = allOff ?? theirs ?? .bySwitch(night.on)
+                TimeRow(title: "Starts", at: \.from, control: .nightStart, draft: draft, greyed: greyed)
+                TimeRow(title: "Ends", at: \.to, control: .nightEnd, draft: draft, greyed: greyed)
             } footer: {
                 if let why = allOff ?? theirs {
                     Text(why.reason)
@@ -101,17 +94,46 @@ struct NightAlertsView: View {
     private var alarmsAllowed: Bool { model.phone.alarms == .allowed }
 }
 
-/// A time of the day. iOS draws a picker that is off as one that is on: greyed, its time is only read.
+/// When the night begins or ends. iOS draws a picker that is off as one that is on: greyed, its time is only read.
+///
+/// Every turn of the wheel is a change; what the hours make quieter is asked once, when the wheel is closed. So it has a
+/// popover of its own: `DatePicker`'s compact one doesn't tell when it is closed, and what is tapped to close it answers too.
 private struct TimeRow: View {
     let title: LocalizedStringKey
-    @Binding var minute: Int
+    let at: WritableKeyPath<NightSettings, Int>
+    let control: AlertControl
+    let draft: AlertsDraft
     let greyed: Greyed?
+    @State private var isOpen = false
 
     var body: some View {
+        let time = Words.time(ofDay: draft.rules.night[keyPath: at])
         if let greyed {
-            LabeledContent(title) { Text(verbatim: Words.time(ofDay: minute)) }.greyed(greyed)
+            LabeledContent(title) { Text(verbatim: time) }.greyed(greyed)
         } else {
-            DatePicker(title, selection: $minute.timeOfDay, displayedComponents: .hourAndMinute)
+            LabeledContent(title) {
+                Button {
+                    isOpen = true
+                } label: {
+                    Text(verbatim: time).foregroundStyle(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .monospacedDigit()
+                .accessibilityLabel(title)
+                .accessibilityValue(Text(verbatim: time))
+                .popover(isPresented: $isOpen) {
+                    DatePicker(
+                        title, selection: draft.rules(by: control).night[dynamicMember: at].timeOfDay,
+                        displayedComponents: .hourAndMinute
+                    )
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .padding(.horizontal)
+                    .presentationCompactAdaptation(.popover)
+                }
+            }
+            .asksFirst(draft, at: control, isHere: !isOpen)
         }
     }
 }
