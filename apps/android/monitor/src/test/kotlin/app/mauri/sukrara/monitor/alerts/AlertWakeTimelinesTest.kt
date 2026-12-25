@@ -280,14 +280,14 @@ class AlertWakeTimelinesTest {
                     asleep.ends((sc.end + 1) * 60L)
                     val a = awake.rang.sortedBy { "${it.s} ${it.what}" }
                     val b = asleep.rang().sortedBy { "${it.s} ${it.what}" }
-                    Triple("${sc.file}: ${sc.title}", a to b, asleep)
+                    Triple("${sc.file}: ${sc.title}", a to b, asleep.count to asleep.byPlan)
                 }.toList()
         val rings = wrong.sumOf { it.second.first.size }
-        val byPlan = wrong.sumOf { it.third.byPlan }
+        val byPlan = wrong.sumOf { it.third.second }
         val lost = wrong.sumOf { (_, r) -> (r.first - r.second.toSet()).size }
         val more = wrong.sumOf { (_, r) -> (r.second - r.first.toSet()).size }
         println(
-            "WAKE timelines: ${all.size}, ${wrong.sumOf { it.third.count }} looks, $rings rings, " +
+            "WAKE timelines: ${all.size}, ${wrong.sumOf { it.third.first }} looks, $rings rings, " +
                 "$byPlan of them by the plan, $lost lost, $more more",
         )
         val differ = wrong.filter { (_, r) -> r.first != r.second }

@@ -129,7 +129,7 @@ jobs:
           ./gradlew --no-daemon --continue spotlessApply > format.log 2>&1 || tail -60 format.log
           git diff > format.patch; git diff --stat | tail -30
       - working-directory: apps/android
-        run: ./gradlew --no-daemon --continue ${{ matrix.tasks }} -x lint > check.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|spotless|^ +[+-]|Error:|expected' check.log | head -200; exit 1; }
+        run: timeout 60m ./gradlew --no-daemon --continue ${{ matrix.tasks }} -x lint > check.log 2>&1 || { grep -E '^e:|went wrong|FAILED|Execution failed|spotless|^ +[+-]|Error:|expected' check.log | head -200; exit 1; }
       - name: Everything was formatted
         if: ${{ !cancelled() && matrix.name == 'format' }}
         run: test ! -s apps/android/format.patch

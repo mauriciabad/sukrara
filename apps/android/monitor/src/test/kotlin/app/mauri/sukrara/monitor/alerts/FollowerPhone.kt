@@ -418,7 +418,9 @@ internal class FollowerPhone(
                 is WakeEvent.Log -> treatments.value = treatmentsOf(e.doses)
                 is WakeEvent.Own -> process.does { store.setSettings(e.settings) }
                 is WakeEvent.Wearers -> wearers.value = e.settings
-                is WakeEvent.Given -> if (e.input is AlertInput.MuteAll) process.does { process.runtime.process(e.input) } else applies(e.input)
+                // until when, not for how long
+                is WakeEvent.Given if e.input is AlertInput.MuteAll -> process.does { process.runtime.process(e.input) }
+                is WakeEvent.Given -> applies(e.input)
                 // how it began, which this one hears from its own hub
                 else -> Unit
             }

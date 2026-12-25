@@ -147,6 +147,9 @@ internal class WakePhone(
 
     private companion object {
         const val LATE_S = 5L
+
+        /** How many looks stay. */
+        const val KEPT = 3
     }
 
     override suspend fun all(): List<Pair<Long, String>> {
@@ -163,8 +166,9 @@ internal class WakePhone(
         look: String,
     ): WakeShelf.Put {
         between("claim")
-        if (rev in files) return WakeShelf.Put.TAKEN
+        if (files.isNotEmpty() && rev <= files.lastKey()) return WakeShelf.Put.TAKEN
         files[rev] = look
+        while (files.size > KEPT) files.pollFirstEntry()
         return WakeShelf.Put.DONE
     }
 
@@ -173,7 +177,7 @@ internal class WakePhone(
         look: String,
     ) {
         between("confirm")
-        files[rev] = look
+        if (rev in files) files[rev] = look
     }
 }
 

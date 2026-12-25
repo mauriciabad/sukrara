@@ -16,7 +16,10 @@ interface WakeShelf {
     /** Every look there is, the newest first, each with its number (the last two or three: older ones may go). */
     suspend fun all(): List<Pair<Long, String>>
 
-    /** Adds [look] as number [rev], whole or not at all; [Put.TAKEN] when there is one (a hard link to the finished file does both). */
+    /**
+     * Adds [look] as number [rev], whole or not at all (a hard link to the finished file). [Put.TAKEN] when there is one, or a newer one:
+     * who was suspended on the way comes with a number that is long gone, and its news would be read by nobody.
+     */
     suspend fun put(rev: Long, look: String): Put
 
     /** [look] in place of number [rev], whole or not at all. A newer one may be there: [all] has that one first. */

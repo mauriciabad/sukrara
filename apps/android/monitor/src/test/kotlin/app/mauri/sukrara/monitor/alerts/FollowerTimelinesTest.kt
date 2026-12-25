@@ -134,36 +134,43 @@ class FollowerTimelinesTest {
     }
 
     private fun compare(mirror: Boolean, life: Life) {
+        // an iPhone's system only rings: what stands is right again with the next look
+        val iPhone = life == Life.LOOKS || life == Life.PUSHES
+
+        class Compared(
+            val title: String,
+            val said: Int,
+            val rings: List<Pair<Why?, String>>,
+            val rest: List<String>,
+            val faults: List<String>,
+        )
         val all =
             AlertScenarios
                 .load()
                 .parallelStream()
-                .map { "${it.file}: ${it.title}" to told(it, mirror, life) }
-                .toList()
+                .map { sc ->
+                    val title = "${sc.file}: ${sc.title}"
+                    val t = told(sc, mirror, life)
+                    val rings = t.rings().map { (why, how) -> (why ?: why(title, life, t)) to how }
+                    Compared(title, t.rules.size, rings, if (iPhone) emptyList() else t.others(), t.phone.faults.distinct())
+                }.toList()
         val name = "FOLLOWER ${if (mirror) "mirror" else "own"} $life"
-        val rings = all.filter { (_, t) -> t.differs(rings = true).isNotEmpty() }
-        // an iPhone's system only rings: what stands is right again with the next look
-        val iPhone = life == Life.LOOKS || life == Life.PUSHES
-        val rest = all.filter { (_, t) -> !iPhone && t.differs(rings = false).isNotEmpty() }
         println(
-            "$name: ${all.size} timelines, ${all.sumOf { (_, t) -> t.rules.size }} things said, " +
-                "${rings.size} differ in a ring, ${rest.size} in the rest",
+            "$name: ${all.size} timelines, ${all.sumOf { it.said }} things said, " +
+                "${all.count { it.rings.isNotEmpty() }} differ in a ring, ${all.count { it.rest.isNotEmpty() }} in the rest",
         )
-        for ((title, t) in all) {
-            t.differs(rings = true).take(4).forEach { println("$name RING $title | $it") }
-            if (!iPhone) t.differs(rings = false).take(4).forEach { println("$name REST $title | $it") }
-            t.phone.faults
-                .distinct()
-                .take(3)
-                .forEach { println("$name FAULT $title | $it") }
+        for (t in all) {
+            t.rings.take(4).forEach { println("$name RING ${t.title} | ${it.second}") }
+            t.rest.take(4).forEach { println("$name REST ${t.title} | $it") }
+            t.faults.take(3).forEach { println("$name FAULT ${t.title} | $it") }
         }
-        val why = all.flatMap { (title, t) -> t.rings().map { (why, _) -> title to (why ?: why(title, life, t)) } }
+        val why = all.flatMap { t -> t.rings.map { t.title to it.first } }
         println(
             "$name: why: " +
                 why.groupBy { it.second }.map { (w, l) -> "$w ${l.size} rings in ${l.map { it.first }.distinct().size} timelines" },
         )
         assertEquals("$name: rings nobody can explain", emptyList<String>(), why.filter { it.second == null }.map { it.first }.distinct())
-        assertEquals("$name: faults", emptyList<String>(), all.filter { (_, t) -> t.phone.faults.isNotEmpty() }.map { it.first })
+        assertEquals("$name: faults", emptyList<String>(), all.filter { it.faults.isNotEmpty() }.map { it.title })
     }
 
     /** After each thing that comes the same stands on the screen as on a phone whose app never ends, with the same glucose. */

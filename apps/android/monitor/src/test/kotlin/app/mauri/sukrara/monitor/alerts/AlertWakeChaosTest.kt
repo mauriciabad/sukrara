@@ -260,6 +260,12 @@ class AlertWakeChaosTest {
         return "${sc.settings} $came | awake ${of(a)} | told the same ${of(twin)} | asleep $heard | looks ${told(asleep.log, near)}"
     }
 
+    private fun around(wrong: List<String>, same: List<Rang>, heard: List<WakePhone.Heard>, log: List<Looked>): String {
+        val near = Regex("\\d+").find(wrong.first())!!.value.toLong().let { it - 6000..it + 900 }
+        val rang = heard.filter { it.s in near }.joinToString { "${it.s} ${it.what}${if (it.planned) " (plan)" else ""}" }
+        return "told the same ${same.filter { it.s in near }.joinToString { "${it.s} ${it.what}" }} | asleep $rang | looks ${told(log, near)}"
+    }
+
     private fun told(log: List<Looked>, near: LongRange): String =
         log.filter { it.moment.elapsed in near }.joinToString { l ->
             "${l.moment.elapsed}${if (l.done) "" else "!"} " +
@@ -298,7 +304,15 @@ class AlertWakeChaosTest {
 
     /** Who follows, by pushes: the same days, their alerts and readings, and what the person does here. */
     private fun follow(name: String, mirror: Boolean, chaos: (Int) -> Chaos) {
-        class Followed(val seed: Int, val wrong: List<String>, val whys: List<Why>, val phone: FollowerPhone, val twin: FollowerPhone)
+        class Followed(
+            val seed: Int,
+            val wrong: List<String>,
+            val whys: List<Why>,
+            val rings: Int,
+            val done: List<Boolean>,
+            val faults: List<String>,
+            val how: String,
+        )
         val all =
             (1..DAYS)
                 .toList()
@@ -314,32 +328,33 @@ class AlertWakeChaosTest {
                     val t0 = AlertScenarios.startOf(sc)
                     phone.wakes.log.forEach(twin::hears)
                     twin.ends(phone.over)
-                    val (wrong, whys) = explained(phone.wakes.log, phone.iPhone.heard, twin.rings().map { (t, what) -> Rang(t - t0, what) })
-                    Followed(seed, wrong, whys.map { it.second }, phone, twin)
+                    val log = phone.wakes.log
+                    val heard = phone.iPhone.heard
+                    val same = twin.rings().map { (t, what) -> Rang(t - t0, what) }
+                    val (wrong, whys) = explained(log, heard, same)
+                    val how = if (wrong.isEmpty()) "" else around(wrong, same, heard, log)
+                    val faults = phone.faults + twin.faults
+                    Followed(seed, wrong, whys.map { it.second }, twin.rings().size, log.map { it.done }, faults.distinct(), how)
                 }.toList()
-        val looks = all.flatMap { it.phone.wakes.log }
         println(
-            "WAKE $name: $DAYS days, ${looks.size} looks, ${looks.count { !it.done }} of them not to their end, " +
-                "${all.sumOf { it.twin.rings().size }} rings; like an awake phone told the same: ${all.sumOf { it.wrong.size }} unexplained, " +
+            "WAKE $name: $DAYS days, ${all.sumOf { it.done.size }} looks, " +
+                "${all.sumOf { d -> d.done.count { !it } }} of them not to their end, " +
+                "${all.sumOf { it.rings }} rings; like an awake phone told the same: ${all.sumOf { it.wrong.size }} unexplained, " +
                 "${all.flatMap { it.whys }.groupingBy { it }.eachCount()}",
         )
         all.filter { it.wrong.isNotEmpty() }.take(12).forEach { d ->
             println("WAKE $name day ${d.seed} | ${d.wrong.take(3)}")
-            val t0 = AlertScenarios.startOf(day(d.seed, clock = false))
-            val s = d.wrong.firstNotNullOf { Regex("\\d+").find(it) }.value.toLong()
-            val near = s - 6000..s + 900
-            val twin = d.twin.said.filter { it.first - t0 in near }.joinToString { "${it.first - t0} ${it.second}" }
-            val heard = d.phone.iPhone.heard.filter { it.s in near }.joinToString { "${it.s} ${it.what}${if (it.planned) " (plan)" else ""}" }
-            println("DETAIL $name day ${d.seed} | ${d.wrong} | told the same $twin | asleep $heard | looks ${told(d.phone.wakes.log, near)}")
+            println("DETAIL $name day ${d.seed} | ${d.wrong} | ${d.how}")
         }
         assertEquals("$name: unlike an awake phone told the same", emptyList<Int>(), all.filter { it.wrong.isNotEmpty() }.map { it.seed })
-        assertEquals("$name: faults", emptyList<String>(), all.flatMap { it.phone.faults + it.twin.faults }.distinct())
+        assertEquals("$name: faults", emptyList<String>(), all.flatMap { it.faults }.distinct())
     }
 
     @Test fun whoFollowsWithLooksThatEnd() =
         follow("follower, crashes", mirror = true) { Chaos(it, moments = true, two = true, crashes = true) }
 
-    @Test fun whoFollowsWithLooksThatAreSuspended() = follow("follower, suspended", mirror = true) { Chaos(it, moments = true, freezes = true) }
+    @Test fun whoFollowsWithLooksThatAreSuspended() =
+        follow("follower, suspended", mirror = true) { Chaos(it, moments = true, freezes = true) }
 
     @Test fun whoFollowsByOwnRulesWithLooksThatEnd() =
         follow("follower by own rules, crashes", mirror = false) { Chaos(it, moments = true, two = true, crashes = true) }
