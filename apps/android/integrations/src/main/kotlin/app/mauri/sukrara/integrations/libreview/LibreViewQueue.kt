@@ -11,7 +11,9 @@ import app.mauri.sukrara.core.model.storage.UploadHold
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.integrations.upload.SentRanges
 import app.mauri.sukrara.integrations.upload.Span
+import app.mauri.sukrara.integrations.upload.UploadBackoff
 import kotlinx.serialization.Serializable
+import kotlin.random.Random
 
 /** The version of an entry LibreView has ([v] = its `modifiedAt` ms) and when the entry happened ([t], epoch s). */
 @Serializable
@@ -56,6 +58,12 @@ data class LvSensorState(
     val registerAfterMs: Long = 0,
     /** This phone's first scan of it (epoch s; 0 = not known): a later one of the same phone changes nothing ([LvOwn]). */
     val scannedS: Long = 0,
+    /**
+     * Uploads of what it left when the next sensor began that LibreView refused in a row: that alone waits until [restAfterMs],
+     * ever longer ([LibreViewQueue.restRefused]), and never holds up the sensor in use.
+     */
+    val refusals: Int = 0,
+    val restAfterMs: Long = 0,
 )
 
 /**
@@ -479,6 +487,8 @@ object LibreViewQueue {
                 sent = SentRanges.ranges(kept),
                 lastCurrent = maxOf(old.lastCurrent, s.current?.lifeCount ?: -1),
                 startSent = old.startSent || s.sendStart,
+                refusals = 0,
+                restAfterMs = 0,
             )
         return (listOf(updated) + sensors.filter { it.serial != s.serial }).take(2)
     }
@@ -492,6 +502,21 @@ object LibreViewQueue {
         val old = sensors.firstOrNull { it.serial == serial } ?: LvSensorState(serial)
         val n = old.registerFailures + 1
         return (listOf(old.copy(registerFailures = n, registerAfterMs = retryAtMs(n))) + sensors.filter { it.serial != serial }).take(2)
+    }
+
+    /**
+     * LibreView refused what [serial], a sensor before the one in use, had left: tried again after a quarter of an hour, then
+     * ever more seldom, down to once a day (each try registers it, and then the one in use, again).
+     */
+    fun restRefused(
+        sensors: List<LvSensorState>,
+        serial: String,
+        nowMs: Long,
+    ): List<LvSensorState> {
+        val old = sensors.firstOrNull { it.serial == serial } ?: LvSensorState(serial)
+        val n = old.refusals + 1
+        val again = nowMs + UploadBackoff.ms(n, 15 * 60_000L, 24 * 3600_000L, Random)
+        return (listOf(old.copy(refusals = n, restAfterMs = again)) + sensors.filter { it.serial != serial }).take(2)
     }
 
     /**

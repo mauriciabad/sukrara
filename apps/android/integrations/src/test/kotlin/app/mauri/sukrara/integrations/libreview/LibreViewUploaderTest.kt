@@ -84,6 +84,9 @@ class LibreViewUploaderTest {
 
     /** `/api/measurements` answers: null = ok. */
     private var measurements: MockResponse? = null
+
+    /** A text in an upload that LibreView refuses it for (null = none). */
+    private var refused: String? = null
     private var redirectConfig = false
 
     /** The next `/api/measurements` answers 401: the token expired. */
@@ -149,6 +152,8 @@ class LibreViewUploaderTest {
                             if (refuseTokenOnce) {
                                 refuseTokenOnce = false
                                 MockResponse().setResponseCode(401)
+                            } else if (refused?.let { it in body } == true) {
+                                MockResponse().setBody("""{"status":5,"reason":"bad"}""")
                             } else {
                                 measurements ?: MockResponse().setBody("""{"status":0}""")
                             }
@@ -1126,6 +1131,71 @@ class LibreViewUploaderTest {
             assertEquals(listOf(new or 60L, old or 18_730L, old or 18_735L, new or 80L), glucoseRecords())
             // LibreView's sensor in use is the last one registered: the one that is worn
             assertEquals(listOf("ABCD", "EFGH", "ABCD", "EFGH"), registered().map { it.takeLast(4) })
+        }
+
+    @Test
+    fun `what LibreView refuses of the sensor before waits by itself, and the sensor in use goes on`() =
+        runBlocking {
+            signedInAndOn()
+            val old = LibreViewPayload.histor("3MH000ABCD")
+            val new = LibreViewPayload.histor("3MH000EFGH")
+            refused = "\"recordNumber\":${old or 18_730L},"
+            changeOfSensors()
+            repeat(4) { uploader.cycle() }
+            assertTrue((new or 60L) in glucoseRecords())
+            assertEquals(null, store.data.first().lastError)
+            assertTrue(uploader.page.first().status is UploadStatus.Ok)
+
+            // a day of the sensor in use, each of its values once; the refused ones are tried now and then
+            requests.clear()
+            val lives = (1..288).map { 60 + 5 * it }
+            lives.forEach { life ->
+                clock.advance(Duration.ofMinutes(5))
+                uploader.hear(LvReadings("3MH000EFGH", null, listOf(LvGlucose(life, 99, clock.now().epochSecond - 1000))))
+                repeat(3) { uploader.cycle() }
+            }
+            assertEquals(lives.map { new or it.toLong() }, glucoseRecords().filter { it !in listOf(old or 18_730L, old or 18_735L) })
+            val tries = glucoseRecords().count { it == old or 18_730L }
+            assertTrue("$tries", tries in 3..9)
+
+            // LibreView takes them after all
+            refused = null
+            requests.clear()
+            clock.advance(Duration.ofHours(30))
+            repeat(3) { uploader.cycle() }
+            assertEquals(listOf(old or 18_730L, old or 18_735L), glucoseRecords())
+            assertEquals(LvUnsent(), unsent.data.first())
+        }
+
+    @Test
+    fun `an entry that went with the refused rest of the sensor before goes up without it`() =
+        runBlocking {
+            signedInAndOn()
+            refused = "\"recordNumber\":${LibreViewPayload.histor("3MH000ABCD") or 18_730L},"
+            changeOfSensors()
+            treatments.upsertIfNewer(treatment("a", 0, modified = clock.now()))
+            repeat(4) { uploader.cycle() }
+            val st = store.data.first()
+            assertFalse(st.refused)
+            assertEquals(setOf("a"), st.ledger.keys)
+        }
+
+    @Test
+    fun `LibreView down is no refusal - all waits, in order`() =
+        runBlocking {
+            signedInAndOn()
+            measurements = MockResponse().setResponseCode(503)
+            changeOfSensors()
+            repeat(12) {
+                clock.advance(Duration.ofMinutes(5))
+                uploader.cycle()
+            }
+            measurements = null
+            requests.clear()
+            clock.advance(Duration.ofMinutes(20))
+            repeat(3) { uploader.cycle() }
+            val old = LibreViewPayload.histor("3MH000ABCD")
+            assertEquals(listOf(old or 18_730L, old or 18_735L, LibreViewPayload.histor("3MH000EFGH") or 60L), glucoseRecords())
         }
 
     @Test

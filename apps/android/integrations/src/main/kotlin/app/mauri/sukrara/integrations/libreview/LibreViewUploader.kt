@@ -1102,18 +1102,17 @@ class LibreViewUploader(
 
             is LvPost.Rejected -> {
                 log("libreview: upload refused (${r.why})")
-                // refused treatments wait for a change (glucose goes on without them); refused glucose backs off
+                // what a sensor before the one in use left waits by itself: the one in use and the entries go on without it.
+                // Refused treatments wait for a change (glucose goes on without them); refused glucose backs off
+                val rest = sensorPart?.serial?.takeIf { it != synchronized(history) { bufferSerial } }
                 save(
-                    if (entries.isNotEmpty()) {
-                        state.copy(
-                            refused = true,
-                            lastError = Trouble.Refused,
-                        )
-                    } else {
-                        failed(state, nowMs, Trouble.Refused).copy(glucoseError = Trouble.Refused)
+                    when {
+                        rest != null -> state.copy(sensors = LibreViewQueue.restRefused(state.sensors, rest, nowMs))
+                        entries.isNotEmpty() -> state.copy(refused = true, lastError = Trouble.Refused)
+                        else -> failed(state, nowMs, Trouble.Refused).copy(glucoseError = Trouble.Refused)
                     },
                 )
-                if (entries.isNotEmpty() && sensorPart != null) loop.kick()
+                if (rest != null || (entries.isNotEmpty() && sensorPart != null)) loop.kick()
             }
         }
         return false
@@ -1222,10 +1221,10 @@ class LibreViewUploader(
         if (state.glucoseFrom <= 0) return null
         val (serial, cur, hist) =
             synchronized(history) { Triple(bufferSerial, current, history.values.toList()) }
-        // the rest of the sensor before this one goes first; while LibreView doesn't register it, this one goes
+        // the rest of the sensor before this one goes first; while LibreView doesn't register it or refuses it, this one goes
         val before = unsent.data.first().before
         val known = state.sensors.firstOrNull { it.serial == before?.serial }
-        if (before != null && before.serial != serial && nowS * 1000 >= (known?.registerAfterMs ?: 0L)) {
+        if (before != null && before.serial != serial && nowS * 1000 >= maxOf(known?.registerAfterMs ?: 0L, known?.restAfterMs ?: 0L)) {
             LibreViewQueue
                 .sensor(before.serial, before.start, null, before.history, known, LvOwn.of(state, before.serial), nowS, before.wearMin)
                 ?.let { return it }

@@ -349,6 +349,7 @@ a real account). After a scan, and without one too: two apps of one account both
 | The page: *Glucose* is "since" after the newest that waits, *Send earlier glucose* "from" its oldest | `LibreViewQueue.goesUpFrom`, `earlier` |
 | *Send* sends all from the moment it showed, never what is offered by the time of a second tap | `LibreViewUploader.sendEarlier` |
 | What waits stays on the disk (of the sensor before this one for 30 days, and back with it if it is worn again) and is offered, with the warning that was there | `LvUnsent`, *Send earlier glucose*, `LibreViewQueue.earlier` |
+| What LibreView refuses of an earlier sensor's rest waits by itself, down to one try a day: the sensor in use and the entries go on | `LibreViewQueue.restRefused` |
 
 | Who could lose something | What happens |
 |---|---|
