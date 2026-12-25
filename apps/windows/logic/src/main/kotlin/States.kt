@@ -61,12 +61,13 @@ class States(
     /** In the order in which a change of whose glucose is told. */
     private val all =
         listOf(
-            combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, ::sourcesOf),
+            // first: another person's glucose and readings never go out beside a pump that has just left
+            logic.pump,
+            combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, logic.easyView.setUp, ::sourcesOf),
             combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, ::glucoseOf),
             combine(logic.hub.state, minutes) { s, _ -> whyOf(s, logic.moment.clock.now()) },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
             combine(logic.hub.state, logic.sensorDates, ::sensorOf),
-            logic.pumpHub.state.map(::pumpOf),
             logic.logbook.state,
             combine(logic.hub.state, logic.source.data, logic.accountPump, ::wayOf),
             logic.follower.engine.wearerSettings.map(::sharedOf),
@@ -88,8 +89,8 @@ class States(
             sent[i] = now
         }
 
-    /** What changed goes out now; [sources]: only that one. */
-    suspend fun now(sources: Boolean = false) = (if (sources) listOf(0) else all.indices).forEach { send(it) }
+    /** What changed goes out now; [sources]: only that one, and the pump before it. */
+    suspend fun now(sources: Boolean = false) = (if (sources) listOf(0, 1) else all.indices).forEach { send(it) }
 
     /** Not by itself while whose glucose it is changes: who changes it says when. */
     fun follow(scope: CoroutineScope) =
@@ -259,6 +260,7 @@ class States(
             llu: LluSourceView,
             saved: LluAccount.Saved,
             histories: HistoryIndex,
+            easyView: SourceSetUp,
         ): ToWindow {
             // one that an account still stands for isn't kept beside it: it comes back when that is chosen
             val stand = listOfNotNull(llu.patient.ifEmpty { null }?.let { Whom(SourceKind.LibreLinkUp, it).key })
@@ -281,6 +283,7 @@ class States(
                         ),
                         SourceSetUp(kind = SourceKind.Sukrara.id),
                     ),
+                pumps = listOf(easyView),
                 kept =
                     histories.others.filter { h -> stand.none { it in h.people } }.sortedByDescending { it.at }
                         .map { KeptHistory(it.id, it.kind.orEmpty(), it.name, it.at) },

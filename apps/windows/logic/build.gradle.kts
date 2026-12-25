@@ -52,13 +52,13 @@ val picked =
                 "integrations/dexcomshare/DexcomShareAccount.kt", "integrations/dexcomshare/DexcomShareSource.kt",
                 "integrations/minimed/CareLinkAccount.kt", "integrations/minimed/CareLinkChannel.kt", "integrations/minimed/CareLinkTimer.kt",
                 "integrations/minimed/CareLinkTreatments.kt", "integrations/minimed/CareLinkSource.kt", "integrations/minimed/MiniMedPumpSource.kt",
-                "integrations/upload/Uploads.kt", "integrations/CurrentSensor.kt",
+                "integrations/medtrum/EasyViewPump.kt", "integrations/upload/Uploads.kt", "integrations/CurrentSensor.kt",
             ),
         "core/designsystem" to listOf("designsystem/source/WhosePumpState.kt", "designsystem/alerts/MuteText.kt", "designsystem/errors/UserErrors.kt"),
         "feature/settings" to listOf("feature/settings/follower/SettingsFromPort.kt", "feature/settings/source/SourceNow.kt"),
         // who may write what
-        "feature/treatments" to listOf("feature/treatments/TreatmentLog.kt", "feature/treatments/TreatmentSync.kt", "feature/treatments/TreatmentForm.kt"),
-        "app" to listOf("SourceRecord.kt", "FollowerSettingsBridge.kt"),
+        "feature/treatments" to listOf("feature/treatments/TreatmentLog.kt", "feature/treatments/TreatmentSync.kt", "feature/treatments/TreatmentForm.kt", "feature/treatments/SetCare.kt"),
+        "app" to listOf("SourceRecord.kt", "FollowerSettingsBridge.kt", "PumpSigns.kt", "PumpUnheard.kt"),
     )
 val picks = picked.map { (m, files) -> module(m) to files.map { Regex(it.replace(".", "\\.").replace("*", "[^/]*")) } }
 
@@ -89,7 +89,7 @@ val notHere =
         "**/graph/*ShotsTest.kt", "**/graph/GlucoseCoverTest.kt", "**/graph/CoverScenes.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
         "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
         "**/CareLinkCsvTest.kt", "**/CareLinkImportTest.kt", "**/CareLinkOnlineTest.kt", "**/CareLinkRoutesTest.kt",
-        "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt", "**/EasyViewPumpTest.kt",
+        "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt",
         "**/ExporterTest.kt", "**/FileDatesTest.kt", "**/GarminAppsTest.kt", "**/GarminLinkTest.kt",
         "**/GarminStatusTest.kt", "**/GlucoseCsvTest.kt", "**/HealthConnectSyncTest.kt", "**/HistoryCsvTest.kt",
         "**/HistoryImporterTest.kt", "**/HistorySpoolTest.kt", "**/HookCodeTest.kt", "**/IconFitTest.kt",

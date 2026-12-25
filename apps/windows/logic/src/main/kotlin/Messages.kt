@@ -429,6 +429,7 @@ data class Sensor(
 ) : ToWindow
 
 /** The pump as contracts/pump has it (model.json): each field in the form it has there. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable @SerialName("pump")
 data class Pump(
     val source: JsonObject? = null,
@@ -443,6 +444,11 @@ data class Pump(
     val maxBasal: Double? = null,
     val attached: List<String> = emptyList(),
     val boluses: List<JsonObject> = emptyList(),
+    /**
+     * A pump is used by whose glucose shows, or may be, and nothing is heard of it: it may correct highs by itself, so nothing says
+     * *Take insulin* (contracts/alerts/SPEC.md §2). Not in logic.json yet: written only when it is so.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val unheard: Boolean = false,
 ) : ToWindow
 
 /** [entries] as contracts/treatments writes them; [deliveries]: how each one's sending goes, by its id. */
