@@ -2548,7 +2548,7 @@ FEATURES.md *Android Auto*, [docs/58](58-android-auto.md). First the emulator wi
 ships*, in its order. Then here: **parked**, a second person to hold the phone if there is one, in this order. Write down the car and its
 year, cable or wireless, Android Auto's version, and whether the music's card is the older one (the cover grey under the title) or the
 redesign (the cover whole and bright). No picture goes in the repository. Each answer goes into docs/58's table *What it does and doesn't*;
-*Nobody has tried it in a real car yet* leaves the website, the README and FEATURES.md only once this list has been walked in one.
+*Tried in one real car so far* stays on the website and in the README until this list has been walked in a second one. What the first one showed: docs/58 *In a real car*.
 
 - [ ] **An alert first.** Connected, *Glucose in the car* off, music at driving volume: Settings › Alerts › Very low › *Send a test alert*,
       then *Low*. Each is heard from the driver's seat, within a few seconds: from the phone's own speaker, not the car's. Once more with Do
