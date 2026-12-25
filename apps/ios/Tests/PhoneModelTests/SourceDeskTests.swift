@@ -38,7 +38,7 @@ import Testing
         let servers = MadeUpServers()
         let all = LiveShare.accounts + [MacSettings.dexcomShareSecretAccount]
         for account in all { try servers.secrets.write(Data("kept".utf8), account: account) }
-        let (desk, told) = (servers.desk(), Told())
+        let (desk, told) = (servers.desk(sensor: HandSensor()), Told())
         desk.begin(told)
         #expect(await told.until { !$0.histories.isEmpty })
         for account in all { #expect(try servers.secrets.read(account: account) == nil) }
@@ -46,7 +46,7 @@ import Testing
         #expect(await said(desk.choose(.yours, .sensor)) == .yes)
         await desk.end()
         for account in all { try servers.secrets.write(Data("kept".utf8), account: account) }
-        let (again, news) = (servers.desk(), Told())
+        let (again, news) = (servers.desk(sensor: HandSensor()), Told())
         again.begin(news)
         #expect(await news.until { !$0.histories.isEmpty })
         for account in all { #expect(try servers.secrets.read(account: account) != nil) }

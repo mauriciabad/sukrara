@@ -9,12 +9,6 @@ on:
     paths:
       - .github/workflows/kotlin-for-apple.yml
       - apps/ios/Kotlin/**
-      - apps/ios/App/Live/**
-      - apps/ios/App/Sharing/**
-      - apps/ios/Tests/PhoneSharingTests/**
-      - apps/ios/Tests/sharing.sh
-      - apps/ios/Package.swift
-      - tools/relay/**
       - apps/android/core/model/src/main/**
       - apps/android/core/protocol/src/main/**
       - apps/android/share/src/main/**
@@ -33,13 +27,12 @@ jobs:
       # the runner's own Java 21: none is fetched
       - run: JAVA_HOME=$JAVA_HOME_21_X64 apps/ios/Kotlin/build.sh --no-daemon --console=plain --continue :sharing:compileKotlinIosArm64
 
-  # Linked and tried: the engine in the iPhone's hub, over a relay of its own, against the Mac's follower.
-  try:
+  # The JDK's names it uses (apps/ios/Kotlin/jdk) answer as the JDK does. The engine itself is tried in the iPhone's hub, over a relay
+  # of its own, by the job `iphone` of checks.yml: the app needs Xcode 27, which these Macs don't have.
+  jdk:
     needs: compile
     runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: ls -d /Applications/Xcode*.app; xcodebuild -version; sysctl -n machdep.cpu.brand_string
       - run: JAVA_HOME=$JAVA_HOME_21_arm64 apps/ios/Kotlin/build.sh --no-daemon --console=plain :jdk:macosArm64Test
-      - run: JAVA_HOME=$JAVA_HOME_21_arm64 apps/ios/Tests/sharing.sh
