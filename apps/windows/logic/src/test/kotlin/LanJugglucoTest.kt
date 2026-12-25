@@ -63,9 +63,8 @@ class LanJugglucoTest {
         val disk = SlowDisk(InMemoryStateStore(LanRecord()))
         val memory = LanMemory(disk, InMemoryStateStore(LanRecord()))
         val stored = InMemoryReadingsRepository()
-        private val secure = InMemorySecureStore()
-        val secret = JugglucoSecret(secure)
-        val typed = LanTypedSecret(secure)
+        val secret = JugglucoSecret(InMemorySecureStore())
+        val typed = LanTypedSecret(InMemorySecureStore())
         val source =
             LanJuggluco(
                 memory,

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.sensor.juggluco.lan
 
 import app.mauri.sukrara.core.data.history.FillMemory
+import app.mauri.sukrara.core.data.secure.SecretName
 import app.mauri.sukrara.core.model.storage.SecretUnreadableException
 import app.mauri.sukrara.core.model.storage.SecureStore
 import app.mauri.sukrara.core.model.storage.StateStore
@@ -182,7 +183,7 @@ suspend fun LanPerson.whose(
 
 /**
  * The secret typed for a phone, until that phone is the one that is read: whoever is read meanwhile keeps their own. It is kept with
- * the phone's address and counts for no other.
+ * the phone's address and counts for no other. [secure]: a store of its own, for it has the name of the one that is read.
  */
 class LanTypedSecret(private val secure: SecureStore) {
     /** [typed]: empty = it takes none; null = nothing was typed. */
@@ -202,7 +203,7 @@ class LanTypedSecret(private val secure: SecureStore) {
     suspend fun forget() = secure.delete(NAME)
 
     private companion object {
-        const val NAME = "juggluco-lan-typed"
+        const val NAME = SecretName.JUGGLUCO
     }
 }
 

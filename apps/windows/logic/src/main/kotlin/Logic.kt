@@ -16,6 +16,7 @@ import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
 import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.data.secure.KeystoreSecureStore
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DefaultDispatchers
 import app.mauri.sukrara.core.model.LinkUpdate
@@ -339,6 +340,10 @@ class Logic(
         )
     }
 
+    /** Secrets beside the ones in use, with keys of their own. */
+    private fun secretsIn(name: String) =
+        KeystoreSecureStore(File(storage.files, "secure/$name"), DesktopSecretBox(File(start.dir, "keys/$name"), start.lock), data.corruption, clock, dispatchers.io)
+
     /** Juggluco on this network ([OnThisNetwork]). */
     val juggluco: LanJuggluco by lazy {
         fun kept(name: String) = data.typedStore(name, LanRecord.serializer(), LanRecord(), LanRecord())
@@ -350,7 +355,7 @@ class Logic(
             start.home,
             data.readings,
             { phonesOf(people.now().current.people) },
-            LanTypedSecret(data.secureStore),
+            LanTypedSecret(secretsIn("typed")),
             network,
             clock,
             moment::elapsedMs,
