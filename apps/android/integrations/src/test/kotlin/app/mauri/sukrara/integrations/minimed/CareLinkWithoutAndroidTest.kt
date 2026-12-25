@@ -56,7 +56,11 @@ class CareLinkWithoutAndroidTest {
         assertTrue("${reached.size} classes", reached.size > 100)
         val found =
             reached.flatMap { (name, texts) ->
-                texts.flatMap { ANDROID.findAll(it) }.map { it.groupValues[1] }.filter { it != COMPOSE_MARK }.map { "$name: $it" }
+                texts
+                    .flatMap { ANDROID.findAll(it) }
+                    .map { it.groupValues[1] }
+                    .filter { it != COMPOSE_MARK }
+                    .map { "$name: $it" }
             }
         assertEquals(emptyList<String>(), found)
     }

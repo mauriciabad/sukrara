@@ -45,6 +45,7 @@ import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.random.Random
 
 /**
  * Where MiniMed's two channels meet (docs/51): who speaks for the source while both do, while one is silent and with
@@ -488,6 +489,40 @@ class MiniMedChannelsTest {
             p.hear()
             runCurrent()
             assertEquals(listOf(careLink(300, 131)), p.got)
+        }
+
+    /** The source a PC has beside the phone's, over one long made-up timeline. */
+    @Test
+    fun `CareLink without a phone says the same as the phone's source on CareLink alone`() =
+        runTest {
+            val r = Random(1)
+            val phone = Process(this)
+            phone.source.setCareLinkOnly(true)
+            val own = InMemoryStateStore(CareLinkSourceState())
+            val pc = CareLinkSource(CareLinkFeed(health, answers, grid, said, ahead, old), own, clock, life)
+            val got = mutableListOf<Reading>()
+            pc.start(backgroundScope)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { pc.readings.collect { got += it } }
+            runCurrent()
+            val seen = mutableSetOf<String?>()
+            repeat(3_000) { step ->
+                val now = clock.now().epochSecond
+                when (r.nextInt(6)) {
+                    0 -> health.value = (OnlineHealth.entries + null).random(r)
+                    1 -> phone.answer(careLink(now - t0.epochSecond - r.nextLong(-300, 4_000), r.nextInt(40, 400)))
+                    2 -> said.value = CareLinkSensor("s${r.nextInt(3)}", now + r.nextLong(-200_000, 900_000)).takeIf { r.nextInt(5) != 0 }
+                    3 -> life.value = LifeSettings(Person.Yours, r.nextInt(3) * 10_080, now - r.nextLong(0, 900_000))
+                    4 -> old.value = r.nextBoolean()
+                    else -> clock.advance(Duration.ofSeconds(r.nextLong(1, 600)))
+                }
+                pc.refresh()
+                phone.later(0)
+                assertEquals("step $step", phone.status to phone.sensor, pc.status.value to pc.sensor.value)
+                assertEquals("step $step", phone.got, got)
+                assertEquals("step $step", store.data.first().lastReadingS, own.data.first().lastReadingS)
+                seen += phone.status::class.simpleName
+            }
+            assertEquals(setOf("Connecting", "Live", "Interrupted"), seen)
         }
 
     private companion object {
