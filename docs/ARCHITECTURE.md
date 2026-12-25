@@ -834,6 +834,8 @@ content the app wraps in the settings page frame (`AppsRoute`, `LibreViewRoute`,
   and hands it over through `MiniMedFeed`; `:core:model` `minimed/` decides (`MiniMedRead`, `MiniMedSlots`,
   `MiniMedHealth`: pure, over `contracts/sources/minimed`);
   `MiniMedSelfCheck` runs before a new MiniMed version is trusted; `DevOptionsWatch` only reads. CareLink:
+  `CareLinkSource` (a `ReadingSource` by itself: readings, what a silence means, the sensor's life; without Android, for
+  other apps too, `CareLinkWithoutAndroidTest`; `MiniMedSource` gives it the notification as its `SecondVoice`),
   `CareLinkChannel` (the poll, slow while the notification is live), `CareLinkAccount` (SecureStore `careLinkSource`,
   one refresh at a time, write before use), `CareLinkTreatments` (manual boluses and meals, `via` `carelink`),
   `CareLinkSignInActivity` (Auth Tab, a WebView where there is none), over `:core:data` `carelink/` (`CareLink`: https

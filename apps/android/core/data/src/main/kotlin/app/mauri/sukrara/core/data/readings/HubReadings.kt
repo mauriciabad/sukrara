@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data.readings
 
-import android.database.SQLException
+import androidx.sqlite.SQLiteException
 import app.mauri.sukrara.core.data.StorageHealth
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
@@ -122,7 +122,7 @@ class HubReadings(
             true
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SQLException) {
+        } catch (e: SQLiteException) {
             refuse(e, readings)
         } catch (e: IOException) {
             refuse(e, readings)

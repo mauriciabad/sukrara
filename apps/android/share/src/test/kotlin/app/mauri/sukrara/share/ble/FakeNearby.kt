@@ -12,8 +12,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 
-/** The wearer's Bluetooth server without a radio: records what the engine hands it. */
-class FakeNearbyServer : OwnerNearby {
+/**
+ * The wearer's Bluetooth server without a radio: records what the engine hands it. Like `AndroidNearbyServer` (its switch
+ * and Bluetooth on) it is there exactly while it is [wanted], looked at when it starts and at each [refresh].
+ */
+class FakeNearbyServer(private val wanted: (OwnerNearby.Host) -> Boolean = { it.wanted() }) : OwnerNearby {
     override val status = MutableStateFlow<NearbyStatus>(NearbyStatus.Stopped)
     override val links = MutableStateFlow<List<NearbyServerCore.Named>>(emptyList())
     var host: OwnerNearby.Host? = null
@@ -21,18 +24,30 @@ class FakeNearbyServer : OwnerNearby {
     val forwarded = mutableListOf<Pair<SignedEvent, String>>()
     val forgotten = mutableListOf<String>()
 
+    /** It advertises and serves now. */
+    var open = false
+        private set
+
+    /** What was published while it was [open]: all that a phone connected to it was sent. */
+    val sent = mutableListOf<SignedEvent>()
+
     override fun start(host: OwnerNearby.Host) {
         this.host = host
+        refresh()
     }
 
     override fun stop() {
         host = null
+        refresh()
     }
 
-    override fun refresh() = Unit
+    override fun refresh() {
+        open = host?.let(wanted) == true
+    }
 
     override fun publish(event: SignedEvent) {
         published += event
+        if (open) sent += event
     }
 
     override fun forward(event: SignedEvent, except: String) {

@@ -84,9 +84,9 @@
     <string name="st_escalation_min">Tell them after</string>
     <string name="st_escalation_follow">When they don\'t answer a very low</string>
     <string name="st_escalation_follow_summary">Alert me, also when muted here, if nobody answers it on their phone</string>
-    <string name="st_escalation_footer">An answer is a tap or a swipe on the alert, opening the app, a button on it, Mute all or carbs logged.</string>
+    <string name="st_escalation_footer">An answer is a tap or a swipe on the alert, opening the app, a button on it, Mute all or carbs logged. Close over the lock screen isn\'t one: it only stops the sound.</string>
     <!-- on Android 13, where the glucose notification (with its alerts and the warm-up countdown) can't be swiped away -->
-    <string name="st_escalation_footer_13">An answer is a tap on the alert, opening the app, a button on it, Mute all or carbs logged.</string>
+    <string name="st_escalation_footer_13">An answer is a tap on the alert, opening the app, a button on it, Mute all or carbs logged. Close over the lock screen isn\'t one: it only stops the sound.</string>
     <!-- under "Sensor ended", on a device that doesn't read your own sensor (contracts/alerts/SPEC.md §10) -->
     <string name="st_sensor_ended_alert_summary">When its readings stop after its end. Sounds like No data</string>
     <string name="st_sensor_ended_alert_quiet_summary">When its readings stop after its end. No sound while No data is off</string>
