@@ -4447,7 +4447,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: aún no hay sitio de Nightscout"
+            "value" : "Sin monitorizar: aún no hay sitio de Nightscout"
           }
         }
       }
@@ -4463,7 +4463,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: no hay fuente"
+            "value" : "Sin monitorizar: no hay fuente"
           }
         }
       }
@@ -5744,7 +5744,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: la invitación caducó antes de que respondiera"
+            "value" : "Sin monitorizar: la invitación caducó antes de que respondiera"
           }
         }
       }
@@ -6464,7 +6464,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: %@"
+            "value" : "Sin monitorizar: %@"
           }
         }
       }
@@ -6480,7 +6480,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: no se puede leer del Llavero la clave para seguirle. Reintentando…"
+            "value" : "Sin monitorizar: no se puede leer del Llavero la clave para seguirle. Reintentando…"
           }
         }
       }
@@ -6496,7 +6496,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: macOS no deja a Sukrara usar la red local"
+            "value" : "Sin monitorizar: macOS no deja a Sukrara usar la red local"
           }
         }
       }
@@ -6512,7 +6512,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: aún no sigues a nadie"
+            "value" : "Sin monitorizar: aún no sigues a nadie"
           }
         }
       }
@@ -6528,7 +6528,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: versión de desarrollo sin conexión (sin sensor, internet ni alertas)"
+            "value" : "Sin monitorizar: versión de desarrollo sin conexión (sin sensor, internet ni alertas)"
           }
         }
       }
@@ -6544,7 +6544,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: otro dispositivo ha usado la invitación"
+            "value" : "Sin monitorizar: otro dispositivo ha usado la invitación"
           }
         }
       }
@@ -6560,7 +6560,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: lo ha rechazado"
+            "value" : "Sin monitorizar: lo ha rechazado"
           }
         }
       }
@@ -6576,7 +6576,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: ha dejado de compartir"
+            "value" : "Sin monitorizar: ha dejado de compartir"
           }
         }
       }
@@ -6592,7 +6592,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin vigilancia: esperando a que permita este Mac"
+            "value" : "Sin monitorizar: esperando a que permita este Mac"
           }
         }
       }
@@ -7488,7 +7488,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sukrara ha dejado de vigilar"
+            "value" : "Sukrara ha dejado de monitorizar"
           }
         }
       }

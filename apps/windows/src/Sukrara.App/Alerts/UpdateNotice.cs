@@ -8,7 +8,7 @@ using Sukrara.Graph;
 namespace Sukrara.App;
 
 /// <summary>What an update leaves with Windows when Sukrara quits for it (Windows only, docs/66-windows-distribution.md "The
-/// notice"): "Sukrara was updated and isn't watching your glucose", for <see cref="Ahead"/> later. The new version takes it
+/// notice"): "Sukrara was updated and isn't monitoring your glucose", for <see cref="Ahead"/> later. The new version takes it
 /// away only once it watches again (<see cref="Watches"/>). One that doesn't open, hangs or is blocked by Windows can't, and
 /// neither can one that opens and gets no glucose: then Windows shows it, with the way back.
 /// <para>It has an id of its own, so <see cref="LastWord"/>, which a quit takes away, never touches it. Windows shows it

@@ -20,20 +20,25 @@ every source the Mac reads, and be woken by it.
 - [ ] **Each source works in the app**, over the real logic and a made-up server on this PC: connect, a wrong password, several people, a change of
       person, the service away and back, the network away and back, sign out, after a restart. *L writes it, W walks it*, and only then turns it on in
       `website/src/lib/windows.ts`:
-  - [ ] LibreLinkUp: walked whole on 2026-12-25 over 0272c5ab6; left is the Source page's map and name, which come with the state `flow`
+  - [x] LibreLinkUp: walked whole on 2026-12-25 over 0272c5ab6; the Source page's map and the name of who is read, over 72870a4e5
   - [ ] Following someone, by invite over the internet: walked on 2026-12-25 (denied, allowed, also with the app closed, used, restart, stop); left are
         only `flow`: their alert rang here and ended with
         their phone's, a mute here stayed here, their phone gone silent rang *No data* after 20 min
   - *GitHub's Windows machine walks each of them at every push* (job `walk`, `LogicSourceWalkTests`), also both ways of following, with Android's own
         sharing at the other end: the app's model asks what its pages ask, over the real logic and the servers of `tools/*-fake`. All six sources,
         the invite and *Pair nearby* passed on 2026-12-25 (run 51762336691; for Bluetooth the radio itself is a stand-in). Left for each: once in its windows on this PC.
-  - [ ] Nightscout. [#404](https://github.com/mauriciabad/sukrara/issues/404) is on `next` and in the logic since 2026-12-25: live glucose first, the years
-        of history between. Walked over it at GitHub, with its own tests and Android's (run 51767138861)
-  - [ ] Dexcom Share
-  - [ ] MiniMed CareLink, with its pump
-  - [ ] Medtrum EasyView's pump
+  - [x] Nightscout. [#404](https://github.com/mauriciabad/sukrara/issues/404) is on `next` and in the logic since 2026-12-25: live glucose first, the years
+        of history between. Walked over it at GitHub, with its own tests and Android's (run 51767138861). In its windows, 2026-12-25: a secret refused, the
+        same person's other site with a loop's pump, somebody else's (only theirs on the graph), its token taken away, down and back, started again
+  - [x] Dexcom Share. In its windows, 2026-12-25: a wrong password, away and back by itself, another account (*Is it the same person?*, unanswered and
+        answered: theirs alone on the graph, the alert of the one before ended), started again, signed out
+  - [x] MiniMed CareLink, with its pump. In its windows, 2026-12-25: its page by keyboard alone, a wrong password there, the page closed, signed out from
+        elsewhere (said so), a carer's account with two people, one of them chosen, signed out
+  - [x] Medtrum EasyView's pump. In its windows, 2026-12-25, beside Dexcom's glucose: a wrong password, several people, not shown until it is said whose it
+        is, somebody else's (never shown), the same person's, away, signed out
   - [ ] Following a phone nearby, over Bluetooth
-  - [ ] Juggluco on the home network
+  - [x] Juggluco on the home network. In its windows, 2026-12-25: found, its secret asked for and never sent to another phone, another person's phone, gone
+        and back, forgotten. The address stayed the old one's after a change: cured
 - [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. *Owner.*
 - [ ] **Widgets**: written and tried on a made-up board (2026-12-25). Windows' own board takes them only from a signed package, which the Microsoft Store
       gives for free. *Owner opens the [Store account](../../docs/66-windows-distribution.md#for-the-owner).* Before any package goes out, *W*: it must

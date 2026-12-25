@@ -69,7 +69,7 @@ sealed class WidgetWords(AppLanguage? language = null)
             (Say($"No reading from {service}", $"Sin lecturas de {service}"), why);
         return reason switch
         {
-            OfflineBuild => (Say("Not monitoring", "Sin vigilancia"), Say("Development build", "Versión de desarrollo")),
+            OfflineBuild => (Say("Not monitoring", "Sin monitorizar"), Say("Development build", "Versión de desarrollo")),
             NoSource => (Say("No source", "Sin fuente"), Say("Open Sukrara to pick one", "Abre Sukrara para elegir una")),
             Nightscout(NightscoutWait.NoSite) => (
                 Say("Not connected to Nightscout", "Sin conexión con Nightscout"),

@@ -34,4 +34,17 @@ public class FieldTextTests
         text.Typed("4,5x");
         Assert.Equal("4,5", text.Write("4,5", "4,5x"));
     }
+
+    /// <summary>The address of the phone before stayed in the field after another was chosen: the page took what it had
+    /// written there itself for something typed.</summary>
+    [Fact]
+    public void WhatTheFormWroteIsntTyped()
+    {
+        Assert.Equal("192.168.1.23", text.Write("192.168.1.23", ""));
+        Assert.False(text.Typed("192.168.1.23"));
+        Assert.Equal("192.168.1.77", text.Write("192.168.1.77", "192.168.1.23"));
+        Assert.False(text.Typed("192.168.1.77"));
+        Assert.True(text.Typed("192.168.1.7"));
+        Assert.True(text.Typed("192.168.1.77"));
+    }
 }

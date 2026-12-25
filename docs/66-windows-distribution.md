@@ -83,7 +83,7 @@ version locks them another way, and then it asks to sign in or follow again. Not
 
 ## The notice
 
-`UpdateNotice` ([its code](../apps/windows/src/Sukrara.App/Alerts/UpdateNotice.cs)): *Sukrara isn't watching your glucose* · *It was
+`UpdateNotice` ([its code](../apps/windows/src/Sukrara.App/Alerts/UpdateNotice.cs)): *Sukrara isn't monitoring your glucose* · *It was
 updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back to the version before.* · **Go back** ·
 **What to do** (the website). Windows opens both buttons itself. A version that can't alert, or has no source, leaves none.
 
