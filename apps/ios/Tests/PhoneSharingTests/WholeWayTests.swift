@@ -203,10 +203,12 @@ struct WholeWayTests {
         defer { relay.stop() }
         let phone = Iphone(relay)
         let sensors: [WhyFacts.State] = [
-            .live, .connecting, .sensorQuiet, .sensorTaken, .bluetoothOff, .bluetoothRefused, .warmUp, .sensorEnded,
+            .live, .connecting(FirstLink()), .sensorQuiet, .sensorSilent, .sensorElsewhere, .sensorTaken, .bluetoothOff,
+            .bluetoothRefused, .warmUp, .sensorEnded,
         ]
         let accounts: [WhyFacts.State] = [
-            .live, .connecting, .warmUp, .sensorEnded, .offline, .maintenance, .account(.silent(never: false)),
+            .live, .connecting(FirstLink()), .warmUp, .sensorEnded, .offline, .maintenance,
+            .account(.silent(never: false)),
             .account(.signedOut), .account(.busy), .account(.terms), .account(.notShared), .account(.personGone),
             .account(.stopped), .account(.unreachable), .account(.locked), .account(.clockBehind(minutes: 9)),
         ]

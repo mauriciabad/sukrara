@@ -19,11 +19,11 @@
             let facts = Mutex<LibreViewFacts?>(nil)
         }
 
-        /// `place`: never `.none`. `folder`: what is kept of it can be read while the iPhone is locked, and holds no secret. `failed`: for
-        /// the app's log.
+        /// `place`: never `.none`. `folder`: what is kept of it can be read while the iPhone is locked, and holds no secret. `log`: for
+        /// the app's, what was done and what failed.
         init(
             place: LibreViewPlace, version: String, folder: URL, secrets: any SecretStoring,
-            failed: @escaping @Sendable (String) -> Void, telling tell: @escaping (LibreViewFacts) -> Void,
+            log: @escaping @Sendable (String) -> Void, telling tell: @escaping (LibreViewFacts) -> Void,
             lacks: @escaping (Int) -> Void
         ) {
             self.tell = tell
@@ -39,7 +39,7 @@
                 }
             engine = LibreViewSending(
                 web: LibreViewWeb(UploadWeb(place, version: version)), files: LibreViewFiles(folder),
-                secrets: SharingSecrets(secrets), server: server, failed: { @Sendable what in failed(what) },
+                secrets: SharingSecrets(secrets), server: server, failed: { @Sendable what in log(what) },
                 tell: { @Sendable now in
                     let facts = Self.facts(now)
                     news.facts.withLock { $0 = facts }
@@ -110,8 +110,8 @@
         private nonisolated static func answer(_ outcome: UploadAnswer) -> Answer {
             switch outcome {
             // that another device uploads the state says
-            case .done, .otherDevice: .success(())
-            case .wrongPassword: .failure(.refused)
+            case .done, .otherdevice: .success(())
+            case .wrongpassword: .failure(.refused)
             case .offline: .failure(.offline)
             case .maintenance: .failure(.maintenance)
             default: .failure(.noAnswer)
@@ -137,9 +137,9 @@
 
         private nonisolated static func state(_ s: UploadState) -> LibreViewFacts.State {
             switch s {
-            case .signIn: .signIn
-            case .signInAgain: .signInAgain
-            case .otherDevice: .otherDevice
+            case .signin: .signIn
+            case .signinagain: .signInAgain
+            case .otherdevice: .otherDevice
             case .waiting: .waiting
             case .sent: .sent
             case .behind: .behind
@@ -181,10 +181,10 @@
 
         private static func failure(_ why: UploadWeb.Failure) -> WebFailure {
             switch why {
-            case .noInternet: .noInternet
-            case .notFound: .notFound
-            case .cantConnect: .cantConnect
-            case .timedOut: .timedOut
+            case .noInternet: .nointernet
+            case .notFound: .notfound
+            case .cantConnect: .cantconnect
+            case .timedOut: .timedout
             case .secure: .secure
             case .untrusted: .untrusted
             case .other: .other

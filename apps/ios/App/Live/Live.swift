@@ -101,7 +101,7 @@ final class Live {
             return { telling, lacks in
                 KotlinLibreView(
                     place: place, version: version, folder: files.libreView, secrets: secrets,
-                    failed: { line.error("\($0, privacy: .public)") }, telling: telling, lacks: lacks)
+                    log: { line.notice("\($0, privacy: .public)") }, telling: telling, lacks: lacks)
             }
         #else
             return nil

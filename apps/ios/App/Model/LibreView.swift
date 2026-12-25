@@ -43,7 +43,7 @@ nonisolated struct LibreViewFacts: Equatable, Sendable {
     var minutes = 5.0
 }
 
-/// What the page asks. Every question gets one answer, and a state that changes with it is told first.
+/// What the page asks. Every question gets one answer; a state that changes with it may come a moment after.
 protocol LibreViewUpload: AnyObject {
     /// Success = the account is kept, in the Keychain alone; `LibreViewFacts.State.otherDevice` may be what it says then. `.refused` =
     /// a wrong email or password, and nothing was kept.

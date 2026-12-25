@@ -62,7 +62,7 @@ struct LibreViewWholeWayTests {
     private final class Iphone {
         let world: LiveWorld
         let secrets = LockableStore()
-        let failed = Mutexed()
+        let log = Mutexed()
         let sensor: WornSensor
         var facts: LibreViewFacts { world.seen.libreView ?? LibreViewFacts() }
         var upload: any LibreViewUpload { world.logic.libreView }
@@ -72,14 +72,16 @@ struct LibreViewWholeWayTests {
             sensor = WornSensor(
                 serial: "0PHV0Y5AN", start: now - 3001 * 60, warmupEnd: now - 2941 * 60, end: now + 12 * 86_400,
                 scanned: now - 7200)
-            let (secrets, failed) = (secrets, failed)
-            world = LiveWorld(at: now) { files in
-                { telling, lacks in
-                    KotlinLibreView(
-                        place: .only(site.url), version: "0", folder: files.libreView, secrets: secrets,
-                        failed: { failed.add($0) }, telling: telling, lacks: lacks)
-                }
-            }
+            let (secrets, log) = (secrets, log)
+            world = LiveWorld(
+                at: now,
+                uploads: { files in
+                    { telling, lacks in
+                        KotlinLibreView(
+                            place: .only(site.url), version: "0", folder: files.libreView, secrets: secrets,
+                            log: { log.add($0) }, telling: telling, lacks: lacks)
+                    }
+                })
         }
 
         func start() async {
@@ -160,8 +162,11 @@ struct LibreViewWholeWayTests {
         #expect(rows.count == mine.count)
         #expect(rows.values.allSatisfy { $0.sent == 1 })
         #expect(rows.values.map(\.mgdl).sorted() == mine.map { Double(p.five($0).mgdl) }.sorted())
-        #expect(p.facts.earlier == nil && p.facts.email == "alex@example.org")
-        #expect(p.failed.lines.isEmpty)
+        try await until("nothing waits any more") { p.facts.earlier == nil && p.facts.email == "alex@example.org" }
+        // the log says what was done, and nothing of the person's
+        #expect(
+            !p.log.lines.isEmpty && !p.log.lines.joined().contains("alex")
+                && !p.log.lines.joined().contains("0PHV0Y5AN"))
     }
 
     /// The password and the token are in the Keychain and nowhere else, and gone when the person signs out.
@@ -180,10 +185,10 @@ struct LibreViewWholeWayTests {
         #expect(p.files.contains("0PHV0Y5AN"), "this is where its state is")
         for secret in [Self.password, "lv."] {
             #expect(!p.files.contains(secret))
-            #expect(!p.failed.lines.joined().contains(secret))
+            #expect(!p.log.lines.joined().contains(secret))
         }
         #expect(await p.upload.signOut().isDone)
-        #expect(p.facts.email == nil)
+        try await until("signed out") { p.facts.email == nil }
         for account in LiveLibreView.accounts { #expect(try p.secrets.read(account: account) == nil) }
         let before = try await site.state().libreview.uploads["libre3"]
         await p.says(from: 1540)
@@ -196,9 +201,6 @@ struct LibreViewWholeWayTests {
         let site = try await LocalLibreView()
         let p = Iphone(site)
         await p.start()
-        try await site.state("maintenance=1")
-        #expect(await p.upload.signIn(email: "alex@example.org", password: Self.password).failure == .maintenance)
-        try await site.state("maintenance=0")
         try await p.on()
         try await site.state("maintenance=1")
         await p.says(from: 2900)

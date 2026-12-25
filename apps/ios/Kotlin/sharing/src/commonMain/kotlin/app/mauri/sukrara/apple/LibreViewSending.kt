@@ -330,7 +330,7 @@ class LibreViewSending internal constructor(
         if (from <= 0 || until <= from + EARLIER_S) return 0
         val own = LvOwn.of(st, w.life.serial, w.life.scannedS)
         val waits = kept.serial == w.life.serial && kept.history.any { it.epochSec in from..until && it !in own }
-        val sensorHas = lacking(st, kept, none, w, LvOwn(from, 0), ((until - w.life.start.epochSecond) / 60).toInt()) != null
+        val sensorHas = lacking(st, kept, none, w, LvOwn(from, 0), ((until - w.life.start.epochSecond) / 60).toInt() - 1) != null
         return if (waits || sensorHas) from + LvOwn.TOLD_S - 1 else 0
     }
 
