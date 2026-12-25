@@ -78,13 +78,21 @@ public struct ChartView: Equatable, Sendable {
     public var plotInset: CGFloat? = nil
     /// The window's length while the surface is zoomed (`minSpan`…`maxSpan`; nil = the place's "time shown", `GraphStyle.window`).
     public var span: TimeInterval? = nil
+    /// How far past `end` the chart is pulled for a moment (a finger's rubber band at now, s; 0 = none): nothing is there.
+    public var beyond: TimeInterval = 0
+    /// Says in the plot which day it looks at and how long ago that ends, while `end` isn't now.
+    public var saysDay = false
+    /// The moment a finger or VoiceOver reads (`GlucoseCard.drawMoment`); nil = none.
+    public var reading: MomentLook? = nil
     /// The narrowest and widest window a pinch zooms to (GlucoseGraph.kt `ChartView.MIN_SPAN_S` / `MAX_SPAN_S`).
     public static let minSpan: TimeInterval = 2 * 3600, maxSpan: TimeInterval = 31 * 86400
 
     public init(
         end: TimeInterval, y: ClosedRange<Double>? = nil, now: CGFloat = 0, plotInset: CGFloat? = nil,
-        span: TimeInterval? = nil
+        span: TimeInterval? = nil, saysDay: Bool = false, reading: MomentLook? = nil
     ) {
+        self.saysDay = saysDay
+        self.reading = reading
         self.end = end
         self.y = y
         self.now = now

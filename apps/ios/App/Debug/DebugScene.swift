@@ -76,7 +76,7 @@
     /// The states a scene starts from.
     struct DebugFacts {
         var accounts = AccountFacts()
-        var glucose = GlucoseFacts()
+        var glucose = GlucoseFacts(history: "example")
         var why = WhyFacts()
         var readings: [GraphReading] = []
         var sensor: SensorInfo?
@@ -198,7 +198,7 @@
         }
 
         mutating func follow(as state: LinkFacts.State, whose: Whose = .theirs, _ now: Date) {
-            glucose = GlucoseFacts(whose: whose, name: whose == .theirs ? "Ana" : nil)
+            glucose = GlucoseFacts(whose: whose, name: whose == .theirs ? "Ana" : nil, history: "example")
             sensor = nil
             source = SourceFacts(person: whose, kind: .sukrara)
             link = LinkFacts(

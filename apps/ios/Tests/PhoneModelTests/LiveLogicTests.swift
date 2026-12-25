@@ -4,8 +4,8 @@
 import Foundation
 import SukraraAlerts
 import SukraraCore
-import SukraraShare
 import SukraraGraph
+import SukraraShare
 import Testing
 
 @testable import PhoneModel
@@ -257,11 +257,12 @@ struct LiveLogicTests {
         snapshot.wearerSettings = MirroredSettings(
             u: 1, json: #"{"alerts":\#(String(decoding: hers.encoded(), as: UTF8.self))}"#)
         await world.tell([.link(LinkFacts(state: .following)), .wearer(snapshot)])
-        _ = await world.logic.set(alerts: {
-            var s = mine
-            s.source = .wearer
-            return s
-        }())
+        _ = await world.logic.set(
+            alerts: {
+                var s = mine
+                s.source = .wearer
+                return s
+            }())
         #expect(world.logic.alerts.settings[.low].threshold == 65)
         // the page shows hers, and *Sounds* is changed
         var page = world.logic.alerts.settings
@@ -324,6 +325,29 @@ struct LiveLogicTests {
     }
 
     /// Another person's glucose: nothing of the one before is shown, counted or muted, and it is all there on coming back.
+    /// Older than what is told: with their trends, as if they had been told, and of nobody else.
+    @Test func farDaysAreReadFromTheStoreWhenAskedFor() async throws {
+        let world = LiveWorld()
+        await world.start()
+        let now = world.clock.now
+        let days = (0...(100 * 288)).map { i in
+            Reading(t: now.addingTimeInterval(Double(i - 100 * 288) * 300), mgdl: 120 + Int(40 * sin(Double(i) / 9)))
+        }
+        await world.tell([.answered(now), .readings(days)])
+        #expect(world.seen.glucose.history == "me")
+        let first = try #require(await world.logic.oldestReading(of: "me"))
+        #expect(first == days.first?.t)
+        // told: the last 31 days
+        #expect(world.seen.values.count == 31 * 288 + 1)
+        let (from, to) = (now.addingTimeInterval(-98 * 86_400), now.addingTimeInterval(-90 * 86_400))
+        let far = await world.logic.readings(of: "me", from: from, to: to)
+        #expect(far.count == 8 * 288 && far.first?.t == from.timeIntervalSince1970)
+        let whole = TrendRate.annotate(days, LookFacts().config.usedTrend).filter { $0.t >= from && $0.t < to }
+        #expect(far == whole.map(GraphReading.init))
+        #expect(await world.logic.readings(of: "you", from: from, to: to).isEmpty)
+        #expect(await world.logic.oldestReading(of: "you") == nil)
+    }
+
     @Test func twoPeopleNeverMix() async {
         let world = LiveWorld()
         await world.start()
@@ -363,7 +387,8 @@ struct LiveLogicTests {
         #expect(world.seen.log.entries.count == 2)
         // the disk refuses
         let folder = world.home.appending(path: "Library/Application Support/app.mauri.sukrara/live/histories")
-        let mine = try #require(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
+        let mine = try #require(
+            try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: mine.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: mine.path) }
         #expect(await world.logic.log([world.entry(.rapid, 1), world.entry(.carbs, 5)]).refusal == .notStored)
@@ -410,7 +435,8 @@ struct LiveLogicTests {
         await world.start()
         await world.reading(120)
         let now = world.clock.now.timeIntervalSince1970
-        await world.tell(.sensor(SensorInfo(start: now - 14 * 86_400, end: now + 60, warmupEnd: now - 14 * 86_400 + 3600)))
+        await world.tell(
+            .sensor(SensorInfo(start: now - 14 * 86_400, end: now + 60, warmupEnd: now - 14 * 86_400 + 3600)))
         await world.pass(minutes: 120)
         #expect(world.notifier.rang.isEmpty)
     }

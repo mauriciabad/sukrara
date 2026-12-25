@@ -110,6 +110,7 @@ private struct GlucosePage: View {
     @Binding var job: TreatmentJob?
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
     @State private var isLogTitleInSight = true
     @State private var problem: Problem?
 
@@ -123,12 +124,16 @@ private struct GlucosePage: View {
         let undos = [blocks.contains { $0.undo != nil } ? nil : model.oneTap, model.change].compactMap(\.self)
         List {
             Section {
-                CardView(data: model.card(at: now), look: model.look, actions: mutes(blocks), answer: answer)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 12)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                CardView(
+                    data: model.card(at: now), look: model.look, graph: model.graph, logged: logged,
+                    actions: mutes(blocks),
+                    answer: answer
+                )
+                .padding(.horizontal, 12)
+                .padding(.top, 12)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             .listSectionMargins(.horizontal, 0)
             HomeBlocks(blocks: blocks, now: now, scan: scan) { path.append(HomeRoute.source) }
@@ -143,6 +148,10 @@ private struct GlucosePage: View {
         .background(.page)
         .animation(reduceMotion ? nil : .default, value: blocks)
         .modifier(IgnoresSecondTap(key: blocks.map(\.buttons)))
+        .onChange(of: phase, initial: true) {
+            if phase == .background { model.graph.left(at: model.now) }
+            if phase == .active { model.graph.cameBack(at: model.now) }
+        }
         // here and not in the block, which goes in the same moment
         .sensoryFeedback(.success, trigger: model.oneTap?.id) { _, new in new != nil }
         .onChange(of: model.oneTap) { _, tap in
@@ -165,6 +174,13 @@ private struct GlucosePage: View {
         case .cantRing: String(localized: "Alerts may not ring")
         case .alertsOff: String(localized: "Alerts are off")
         case .treated, .sideMuted, .muted, .warmUp, .noSensor, .noLogic: nil
+        }
+    }
+
+    /// Nothing for what was deleted or taken back: no mark to look at.
+    private var logged: Treatment? {
+        [model.change, model.oneTap].compactMap(\.self).max { $0.at < $1.at }.flatMap { change in
+            change.kind == .deleted ? nil : model.treatments.first { $0.id == change.entries.last?.id }
         }
     }
 

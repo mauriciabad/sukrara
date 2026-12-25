@@ -63,6 +63,21 @@ public actor ReadingsFileStore: ReadingsStoring {
         return Array(all[Self.firstIndex(in: all) { $0.t >= since }...])
     }
 
+    /// Reads only the month files it touches: a far day costs that day's month, whatever was stored since.
+    public func load(from: Date, to: Date) throws -> [Reading] {
+        var all = openPart()
+        let reach = Month(from)...Month(max(from, to))
+        let sealed = sealedMonths().filter { reach.contains($0) }.flatMap(monthReadings)
+        if !sealed.isEmpty { all = Self.ordered(sealed + all) }
+        let start = Self.firstIndex(in: all) { $0.t >= from }
+        return Array(all[start..<max(start, Self.firstIndex(in: all) { $0.t >= to })])
+    }
+
+    public func oldest() throws -> Date? {
+        for month in sealedMonths() { if let first = monthReadings(month).first { return first.t } }
+        return openPart().first?.t
+    }
+
     /// The first index of sorted `all` where `after` holds (binary search; `endIndex` when none).
     static func firstIndex(in all: [Reading], where after: (Reading) -> Bool) -> Int {
         var lo = all.startIndex

@@ -32,6 +32,8 @@ public struct CardWords: Sendable {
         let periodDays, periodHours: @Sendable (Int) -> String
         let average, gmi, cv: String
         let noReadingsYet, noReadingSince, sensorEnded, warmingUp, almostReady, waitingReading: String
+        /// A moment of the chart without a reading, and the days a chart that has left now looks at (`GraphMoment`).
+        let noReading, today, yesterday: String
         let readyAt: @Sendable (String) -> String
         /// LibreView's maintenance in the value's place (`CardPause`): "LibreView maintenance", "until 23:00".
         let maintenance: String
@@ -150,6 +152,8 @@ public struct CardWords: Sendable {
     let lastNote: @Sendable (_ age: String) -> String
     let chart: @Sendable (_ hours: Int, _ inRange: Int, _ below: Int, _ above: Int) -> String
     let chartEmpty: @Sendable (_ hours: Int) -> String
+    /// The same shares for a window that isn't the last hours (`GlucoseCard.spokenWindow`).
+    let shares: @Sendable (_ inRange: Int, _ below: Int, _ above: Int) -> String
 
     public static let en = CardWords(
         locale: Locale(identifier: "en"),
@@ -161,6 +165,7 @@ public struct CardWords: Sendable {
             periodDays: { "\($0)d" }, periodHours: { "\($0)h" }, average: "avg", gmi: "GMI", cv: "CV",
             noReadingsYet: "No readings yet", noReadingSince: "No reading since", sensorEnded: "Sensor ended",
             warmingUp: "Warming up", almostReady: "Almost ready", waitingReading: "Waiting for the first reading",
+            noReading: "No reading", today: "Today", yesterday: "Yesterday",
             readyAt: { "Ready at \($0)" }, maintenance: "LibreView maintenance", until: { "until \($0)" },
             replaceInApp: { "Replace in \($0)" },
             sensorEndedInApp: { "Ended · Replace in \($0)" }, appLibre: "Libre app", appDexcom: "Dexcom app",
@@ -218,7 +223,8 @@ public struct CardWords: Sendable {
         lastRapid: { "\($1), rapid insulin \($0)" }, lastLong: { "\($1), long-acting insulin \($0)" },
         lastCarbs: { "\($1), carbs \($0)" }, lastNote: { "\($0), note" },
         chart: { "Last \($0) hours: \($1)% in range, \($2)% below, \($3)% above" },
-        chartEmpty: { "Last \($0) hours: no data" })
+        chartEmpty: { "Last \($0) hours: no data" },
+        shares: { "\($0)% in range, \($1)% below, \($2)% above" })
 
     public static let es = CardWords(
         locale: Locale(identifier: "es"),
@@ -231,7 +237,8 @@ public struct CardWords: Sendable {
             timeLeft: { "\(queda($1)) \($0)" }, periodDays: { "\($0) d" }, periodHours: { "\($0) h" },
             average: "media", gmi: "GMI", cv: "CV", noReadingsYet: "Aún no hay lecturas",
             noReadingSince: "Sin lecturas desde", sensorEnded: "Sensor terminado", warmingUp: "Calentando",
-            almostReady: "Casi listo", waitingReading: "Esperando la primera lectura", readyAt: { "Listo a las \($0)" },
+            almostReady: "Casi listo", waitingReading: "Esperando la primera lectura",
+            noReading: "Sin lectura", today: "Hoy", yesterday: "Ayer", readyAt: { "Listo a las \($0)" },
             maintenance: "Mantenimiento de LibreView", until: { "hasta las \($0)" },
             replaceInApp: { "Cambiar en \($0)" }, sensorEndedInApp: { "Terminado · Cambiar en \($0)" },
             appLibre: "la app Libre", appDexcom: "la app Dexcom", appJuggluco: "Juggluco", appIts: "su app",
@@ -289,7 +296,8 @@ public struct CardWords: Sendable {
         lastRapid: { "\($1), insulina rápida \($0)" }, lastLong: { "\($1), insulina lenta \($0)" },
         lastCarbs: { "\($1), hidratos \($0)" }, lastNote: { "\($0), nota" },
         chart: { "Últimas \($0) horas: \($1)% en rango, \($2)% por debajo, \($3)% por encima" },
-        chartEmpty: { "Últimas \($0) horas: sin datos" })
+        chartEmpty: { "Últimas \($0) horas: sin datos" },
+        shares: { "\($0)% en rango, \($1)% por debajo, \($2)% por encima" })
 
     private static func queda(_ one: Bool) -> String { one ? "queda" : "quedan" }
 
@@ -695,13 +703,17 @@ enum A11y {
     /// One treatment, its age first as the slot draws it (#206), then its kind and amount ("just now, carbs 45 grams",
     /// "10 min ago, note"); `last` makes it a sentence.
     static func treatment(_ k: String, amount: Double, age: TimeInterval, words w: CardWords) -> String {
+        logged(k, amount: amount, at: w.age(age), words: w)
+    }
+
+    /// The same with its time in words of its own (`GraphMoment`: "2:12 PM, carbs 45 grams").
+    static func logged(_ k: String, amount: Double, at time: String, words w: CardWords) -> String {
         let number = k == "carbs" ? AmountText.grams(amount) : AmountText.of(amount, locale: w.locale)
-        let ago = w.age(age)
         switch k {
-        case "rapid": return w.lastRapid(w.units(number, amount == 1), ago)
-        case "long": return w.lastLong(w.units(number, amount == 1), ago)
-        case "carbs": return w.lastCarbs(w.grams(number, amount == 1), ago)
-        default: return w.lastNote(ago)
+        case "rapid": return w.lastRapid(w.units(number, amount == 1), time)
+        case "long": return w.lastLong(w.units(number, amount == 1), time)
+        case "carbs": return w.lastCarbs(w.grams(number, amount == 1), time)
+        default: return w.lastNote(time)
         }
     }
 

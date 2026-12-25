@@ -38,7 +38,7 @@ enum GlucoseGraph {
         let ts = textScale(fontScale), t = d * ts
         // The window drawn: the view's (a scrolled chart) or the last `st.window` up to now. Everything the chart shows
         // (line, distribution, %, y range, treatments, hour labels) is about this window only.
-        let end = min(view?.end ?? now, now)
+        let end = min(view?.end ?? now, now) + (view?.beyond ?? 0)
         let from = end - st.window
         let b = st.bands.sane()
         let pts = GlucoseStats.window(readings, from: from - 60, to: end)
@@ -537,6 +537,42 @@ enum GlucoseGraph {
             rec.add(
                 "chart.pump.alarms", nil,
                 placed.map { "\($0.icon.rawValue)@\(CardLayout.dp($0.x - left, d))" }.joined(separator: " "))
+        }
+        // The moment read: its line over everything in the plot, its reading ringed.
+        if let look = view?.reading, look.shown > 0, look.moment.t >= from, look.moment.t <= end {
+            let m = look.moment, mx = min(max(x(m.t), left), right)
+            ctx.saveGState()
+            ctx.setAlpha(min(look.shown, 1))
+            ctx.setStrokeColor(pal.ink.a(0.55))
+            ctx.setLineWidth(1.5 * d)
+            ctx.strokeLineSegments(between: [CGPoint(x: mx, y: top), CGPoint(x: mx, y: bottom)])
+            if let v = m.reading {
+                let my = y(Double(v.sgv)), ring = 7 * d, dot = 5 * d
+                ctx.setFillColor(pal.knockout ? pal.ink : pal.bg)
+                ctx.fillEllipse(in: CGRect(x: mx - ring, y: my - ring, width: 2 * ring, height: 2 * ring))
+                ctx.setFillColor(pal.at(b, Double(v.sgv)))
+                ctx.fillEllipse(in: CGRect(x: mx - dot, y: my - dot, width: 2 * dot, height: 2 * dot))
+            }
+            ctx.restoreGState()
+            rec.add("chart.moment", CGRect(x: mx, y: top, width: 0, height: bottom - top), "\(Int(m.t - now))")
+        }
+        // Which day a scrolled chart looks at, in the pill's row (`ChartView.saysDay`).
+        if let view, view.saysDay, view.now > 0, end < now {
+            let words = st.words.window(from: from, to: end, now: now)
+            let ph = Self.nowPill * d
+            let font = Ink.font(12 * d, .semibold)
+            let tw = Ink.width(words, font)
+            let box = CGRect(x: left + 2 * d, y: top + Self.nowInset * d, width: tw + 14 * d, height: ph)
+            ctx.saveGState()
+            ctx.setAlpha(min(max(view.now, 0), 1))
+            ctx.beginTransparencyLayer(in: box, auxiliaryInfo: nil)
+            ctx.addPath(CGPath(roundedRect: box, cornerWidth: ph / 2, cornerHeight: ph / 2, transform: nil))
+            ctx.setFillColor(pal.bg.a(0.92))
+            ctx.fillPath()
+            Ink.draw(ctx, words, x: box.minX + 7 * d, y: box.midY + 12 * d * 0.36, font, pal.ink)
+            ctx.endTransparencyLayer()
+            ctx.restoreGState()
+            rec.add("chart.day", box, words)
         }
         // The "Now" pill of a scrolled chart (the action pill, StatusBadge): top right in the plot, fading in and out
         // with `view.now`; the surface makes its box (chart.now) clickable.

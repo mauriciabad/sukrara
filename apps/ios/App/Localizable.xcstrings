@@ -634,6 +634,16 @@
         }
       }
     },
+    "Back to Now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a ahora"
+          }
+        }
+      }
+    },
     "Backup" : {
       "localizations" : {
         "es" : {
@@ -1010,6 +1020,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dynamic Island, pantalla bloqueada"
+          }
+        }
+      }
+    },
+    "Earlier" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes"
           }
         }
       }
@@ -6483,6 +6503,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · %@"
+          }
+        }
+      }
+    },
+    "Zoom In" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acercar"
+          }
+        }
+      }
+    },
+    "Zoom Out" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alejar"
           }
         }
       }

@@ -52,6 +52,12 @@ protocol Logic: AnyObject {
     /// Starts it. `tell` gets every state once, `ready`, and then each one that changes.
     func start(telling tell: @escaping (Fact) -> Void)
 
+    /// Older readings of `history` (`GlucoseFacts.history`) than those told, with their trends, oldest first: from `from`
+    /// on and before `to`. Only asked for once somebody looks that far back; empty = none, or it isn't what shows any more.
+    func readings(of history: String, from: Date, to: Date) async -> [GraphReading]
+    /// The time of the oldest reading kept of `history`; nil = none, or it isn't what shows any more.
+    func oldestReading(of history: String) async -> Date?
+
     /// Stores `entries` together, all or none: new, changed or deleted ones (`Treatment.u`, `del`). Success = on the disk.
     func log(_ entries: [Treatment]) async -> Answer
 
@@ -88,6 +94,11 @@ protocol Logic: AnyObject {
 
     /// The accounts and sites glucose comes from (LibreLinkUp, Dexcom Share, Nightscout).
     var accounts: any Accounts { get }
+}
+
+extension Logic {
+    func readings(of history: String, from: Date, to: Date) async -> [GraphReading] { [] }
+    func oldestReading(of history: String) async -> Date? { nil }
 }
 
 /// What only iOS knows or asks.

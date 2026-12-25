@@ -111,6 +111,14 @@ public enum GlucoseCard {
         }
         if st.value && part != .graph {
             let box = CGRect(x: 0, y: 0, width: valueRight, height: sideBySide ? h : headerH)
+            // while a moment of the chart is read, it stands where the slots are
+            let read =
+                sideBySide || part == .value || graph == nil ? nil : view?.reading.flatMap { $0.shown > 0 ? $0 : nil }
+            if let read {
+                ctx.saveGState()
+                ctx.setAlpha(1 - min(read.shown, 1))
+                ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+            }
             let ringsW =
                 sideBySide || part == .value
                 ? 0
@@ -118,11 +126,25 @@ public enum GlucoseCard {
                     ctx, box, st, last, now, pal, d: d, metrics, countdown: countdown, rec: rec,
                     dedicated: false,
                     pill: look != nil)
+            if read != nil {
+                ctx.endTransparencyLayer()
+                ctx.restoreGState()
+            }
             drawValue(
                 ctx, stacked ? chart : CGRect(x: box.minX, y: box.minY, width: box.width - ringsW, height: box.height),
                 latest, fr, now,
                 bands, pal, d: d, look: look, sensor: sl, pause: st.pause, unit: st.unit, arrows: st.arrows,
                 words: words, rec: rec)
+            if let read {
+                // from the value of now to the card's end, at least the slots' room or a readable width: beside one slot
+                // it may cover the range's word, never the number, its arrow or its pill
+                let taken = ["value.number", "value.trend", "value.status", "value.time"]
+                    .compactMap { rec.first($0)?.box?.maxX }.max()
+                let left = min(taken.map { $0 + 8 * d } ?? box.maxX - ringsW, box.maxX - max(ringsW, 120 * d))
+                drawMoment(
+                    ctx, CGRect(x: left, y: box.minY, width: box.maxX - left, height: box.height), read, now: now,
+                    bands: bands, unit: st.unit, arrows: st.arrows, words: words, pal, d: d, rec: rec)
+            }
         }
         return rec
     }
@@ -1016,6 +1038,25 @@ public struct CardData: Sendable, Equatable, Codable {
         }
         return GlucoseMetrics.of(readings, from: now - spec.window, to: now, bands: bands)
     }
+
+    /// The same card with only the readings a chart from `from` to `end` draws, of `history` (its parts oldest first,
+    /// one after the other), and the newest one: a frame of a chart that scrolls costs what it shows, however long the
+    /// history is. `slots` = its numbers, counted before over all of it.
+    public func showing(from: TimeInterval, to end: TimeInterval, of history: [[GraphReading]], slots: SlotNumbers)
+        -> CardData
+    {
+        var card = self
+        // a trend, a gap and the y range look a little further than the plot
+        card.readings = history.flatMap { $0[$0.firstIndex(from: from - 3600)..<$0.firstIndex(from: end + 3600)] }
+        if let latest = history.last(where: { !$0.isEmpty })?.last, (card.readings.last?.t ?? 0) < latest.t {
+            card.readings.append(latest)
+        }
+        var slots = slots
+        slots.at = now
+        slots.counted = card.readings.count
+        card.slots = slots
+        return card
+    }
 }
 
 /// Every slot's numbers (time in range, average, GMI, CV) over the whole stored history, counted once per new reading
@@ -1182,6 +1223,8 @@ extension GlucoseCard {
         public let image: CGImage?
         public let plot: CGRect?
         public let now: CGRect?
+        /// Where the plot ends without easing (`ChartView.plotInset` is eased towards it): pt above the card's bottom.
+        public var plotInset: CGFloat? = nil
         /// Where the pill under or beside the value is, whichever it is (an alert's, the pump's, the ended sensor's).
         public let pill: CGRect?
         /// The alert status whose pill that is (`StatusBadge.shown`); `.none` = the pump's or the sensor's, or no pill.
@@ -1217,6 +1260,7 @@ extension GlucoseCard {
         let pill = r?.layout.first("value.status")?.box
         return Picture(
             image: r?.image, plot: r?.layout.first("chart.plot")?.box, now: r?.layout.first("chart.now")?.box,
+            plotInset: r?.layout.first("chart.plot.natural")?.box.map { size.height - $0.maxY },
             pill: pill ?? r?.layout.first("value.pill")?.box,
             pillStatus: pill == nil ? .none : StatusBadge.shown(data.alerts.status, pump: data.pump, now: data.now),
             pumpShape: shape,

@@ -39,6 +39,23 @@
             tell(.sensorEnd(facts.sensorEnd))
         }
 
+        /// The days before those the scene tells, made up as they are asked for: `-days 90`.
+        private var past: [GraphReading] = []
+
+        func oldestReading(of history: String) async -> Date? {
+            let days = UserDefaults.standard.integer(forKey: "days")
+            guard days > 0, let first = facts.readings.first?.t else { return nil }
+            past = RealisticSynthetic.readings(until: first - 60, days: days - 7)
+            return past.first.map { Date(timeIntervalSince1970: $0.t) }
+        }
+
+        func readings(of history: String, from: Date, to: Date) async -> [GraphReading] {
+            Array(
+                past[
+                    past.firstIndex(from: from.timeIntervalSince1970)..<past.firstIndex(from: to.timeIntervalSince1970)]
+            )
+        }
+
         private func done() -> Answer {
             tellAll()
             return .success(())
