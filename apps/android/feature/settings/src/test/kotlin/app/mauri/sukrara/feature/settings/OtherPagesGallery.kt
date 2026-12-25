@@ -163,7 +163,46 @@ class OtherPagesGallery {
         )
     private val alerts = AlertsUi(AlertSettings(), AlertUiState(), pumpRows = true, sources = true, highCheck = true)
     private val noPump = alerts.copy(sources = false, highCheck = false)
-    private val night = alerts.copy(settings = AlertSettings().let { it.copy(night = it.night.copy(on = true)) })
+    private val night = alerts.copy(settings = AlertSettings().turnNight(true).withNightRule(AlertKind.LOW) { it.copy(threshold = 80.0) })
+
+    /** A day of one's own and no night yet (#405): the page shows what it would start with. */
+    private val nightNever =
+        AlertSettings().let { s ->
+            alerts.copy(
+                settings =
+                    s
+                        .withRule(AlertKind.LOW, s.rule(AlertKind.LOW).copy(threshold = 80.0, repeatMin = 15, alarm = true))
+                        .withRule(AlertKind.HIGH, s.rule(AlertKind.HIGH).copy(on = false)),
+            )
+        }
+    private val nightFirst = nightNever.copy(settings = nightNever.settings.turnNight(true))
+
+    /** An alert's page by day while night alerts are on: a night of one's own, and a follower's who never set one here. */
+    @Composable
+    private fun ByDay(kind: AlertKind, alarm: Boolean, theirNight: Boolean) {
+        val own =
+            AlertSettings()
+                .let {
+                    if (theirNight) {
+                        it
+                    } else {
+                        it.turnNight(
+                            true,
+                        )
+                    }
+                }.let { it.withRule(kind, it.rule(kind).copy(alarm = alarm)) }
+        AlertKindContent(
+            kind,
+            alerts.copy(
+                settings = own.copy(night = own.nightOrDay.copy(on = true)),
+                mirrored = theirNight,
+                follower = theirNight,
+                nightSetHere = own.night.isSet,
+            ),
+            FakeClock(now),
+            AlertKindActions(),
+        ) {}
+    }
 
     private val pages: Map<String, @Composable () -> Unit> =
         mapOf(
@@ -192,8 +231,11 @@ class OtherPagesGallery {
             "alert-sources" to
                 { AlertSourcesContent(alerts, {}, {}, app = PumpApp("com.medtronic.diabetes.minimedmobile.eu", "MiniMed Mobile")) },
             "night" to { NightAlertsContent(night, {}, {}, openSensorEnd = {}) {} },
-            "night-off" to { NightAlertsContent(alerts, {}, {}, openSensorEnd = {}) {} },
+            "night-never" to { NightAlertsContent(nightNever, {}, {}, openSensorEnd = {}) {} },
+            "night-first" to { NightAlertsContent(nightFirst, {}, {}, openSensorEnd = {}) {} },
             "night-kind" to { NightKindContent(AlertKind.LOW, night, {}) {} },
+            "alert-own-night" to { ByDay(AlertKind.LOW, alarm = true, theirNight = false) },
+            "alert-their-night" to { ByDay(AlertKind.VERY_LOW, alarm = false, theirNight = true) },
             // the lock screen's looks, each drawn by the widget's own code, and the same page without root
             "lock" to { Lock(LockLook(), ModuleState.Active) },
             "lock-light-card" to { Lock(LockLook(LockBackground.CARD, LockAppearance.LIGHT), ModuleState.Active, pump = true) },

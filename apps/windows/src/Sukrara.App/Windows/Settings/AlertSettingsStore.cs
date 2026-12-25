@@ -10,7 +10,8 @@ namespace Sukrara.App;
 /// <summary>The alert settings (ONE key <c>alerts</c>, contracts/alerts/SPEC.md §3) for the settings pages. Safety rule
 /// (contracts/settings/README.md): an unreadable stored value never turns alerts off or drops an alert level — the last
 /// value decoded stays in use (else the SPEC defaults, alerts ON) and <see cref="ReadError"/> shows a visible error with
-/// "Reset alert settings" as its exit.</summary>
+/// "Reset alert settings" as its exit. (The Mac's also settles what an earlier version stored of the night, #405: Windows
+/// never had one.)</summary>
 sealed class AlertSettingsStore
 {
     readonly SettingsStoring store;

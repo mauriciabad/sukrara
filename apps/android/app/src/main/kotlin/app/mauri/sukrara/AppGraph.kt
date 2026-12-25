@@ -2690,6 +2690,8 @@ class AppGraph(
             }
             // the alerts' source follows *Settings from* (the wearer's alerts, or rules run here)
             step("settingsFrom") { scope.keep("settingsFrom") { followerSettings.keepAlertSource() } }
+            // alert settings an earlier version stored: whether the night was ever set is said once
+            step("night") { scope.keep("night") { followerSettings.settleNight() } }
             // sharing runs while this phone reads your glucose first-hand (needs an identity: created / restored in
             // Settings › Sharing)
             step("share") { scope.keep("share", vital = true) { shareOwner.ownerEngine.followSource(outgoing, scope) } }

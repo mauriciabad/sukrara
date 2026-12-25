@@ -264,8 +264,36 @@ class MiniMedProcessTest {
                 }
                 process(cl, "--llu", llu.url).use { p ->
                     p.ready()
-                    assertEquals(listOf(mine), p.logged())
+                    assertEquals("kept: ${p.last<Sources>().kept}; its log: ${p.log()}", listOf(mine), p.logged())
                     assertNull(p.last<Glucose>().reading)
+                }
+            }
+        }
+
+    /**
+     * The same with the note of which history is the one here refused by Windows (another program has it open), and Sukrara killed at once:
+     * the one the disk still names was never deleted, so what was logged is in it.
+     */
+    @Test fun whatWasLoggedStaysThoughTheDiskRefusedToNoteIt() =
+        FakeLibreLinkUp().use { llu ->
+            with { cl ->
+                val mine: String
+                process(cl, "--llu", llu.url).use { p ->
+                    p.ready()
+                    p.choose("libreLinkUp")
+                    mine = p.logs(15)
+                    assertNull(p.ask { SignIn(it, "libreLinkUp", "made-up@example.com", "right") })
+                    p.until("read") { p.last<Glucose>().reading != null }
+                    val held = LogicProcess.hold(dir, "histories")
+                    assertNull(p.ask { CancelSignIn(it, "libreLinkUp") })
+                    p.until("what was logged, and that alone") { p.logged() == listOf(mine) && p.last<Glucose>().reading == null }
+                    Thread.sleep(3_000)
+                    p.close()
+                    held.forEach { it.close() }
+                }
+                process(cl, "--llu", llu.url).use { p ->
+                    p.ready()
+                    assertEquals(listOf(mine), p.logged())
                 }
             }
         }

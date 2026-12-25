@@ -11,6 +11,9 @@ nonisolated enum Fact: Sendable {
     case glucose(GlucoseFacts)
     case why(WhyFacts)
     case readings([GraphReading])
+    /// Files brought older readings than those told, or took them away: `readings(of:from:to:)` and `oldestReading(of:)`
+    /// answer something else now.
+    case olderReadings
     case sensor(SensorInfo?)
     /// The pump as the shared code keeps it; `.none` = no pump.
     case pump(PumpState)
@@ -68,6 +71,8 @@ protocol Logic: AnyObject {
     func muteAll(_ mute: MuteAll) async -> Answer
     func unmuteAll() async -> Answer
     func set(alerts: AlertSettings) async -> Answer
+    /// The rules that would be in force with `alerts` set: while a followed person's settings apply these are theirs in part.
+    func inForce(_ alerts: AlertSettings) -> AlertSettings
     func set(look: LookFacts) async -> Answer
     func set(sensorEnd: SensorEndSettings) async -> Answer
 
@@ -100,6 +105,7 @@ protocol Logic: AnyObject {
 
 extension Logic {
     var fileDesk: FileDesk? { nil }
+    func inForce(_ alerts: AlertSettings) -> AlertSettings { alerts }
     func readings(of history: String, from: Date, to: Date) async -> [GraphReading] { [] }
     func oldestReading(of history: String) async -> Date? { nil }
 }

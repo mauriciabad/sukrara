@@ -5,6 +5,7 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
+import app.mauri.sukrara.alerts.NightProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -26,14 +27,7 @@ object AlertMirror {
                 AlertKind.entries.associateWith { k ->
                     if (k == AlertKind.NO_DATA) own.rule(k) else mirrored.rule(k).copy(alarm = own.rule(k).alarm)
                 },
-            // the night set the same way: no data's night rule and like an alarm stay this phone's (#38)
-            night =
-                mirrored.night.copy(
-                    rules =
-                        AlertKind.entries.associateWith { k ->
-                            if (k == AlertKind.NO_DATA) own.night.rule(k) else mirrored.night.rule(k).copy(alarm = own.night.rule(k).alarm)
-                        },
-                ),
+            night = night(own, mirrored),
             sounds = own.sounds,
             actions = own.actions,
             // whether this phone takes the wearer's escalations is its own choice (#39)
@@ -45,6 +39,25 @@ object AlertMirror {
             rings = own.rings,
             ringsPump = own.ringsPump,
             highCheck = own.highCheck,
+        )
+    }
+
+    /**
+     * The night set the same way: no data's night rule and like an alarm stay this phone's (#38), and are as its day while its
+     * night was never set here (#405). Never set on either: only the hours are the wearer's. What an earlier version stored is
+     * as loud as it was there also in the moments before it is settled for good, which waits for the follow and the unlock.
+     */
+    private fun night(stored: AlertSettings, mirrored: AlertSettings): NightProfile {
+        val own = stored.settleNight(inTheirs = mirrored.night.on)
+        if (!mirrored.night.isSet && !own.night.isSet) return mirrored.night.copy(rules = own.night.rules, set = own.night.set)
+        val mine = own.nightOrDay
+        val theirs = mirrored.nightOrDay
+        return theirs.copy(
+            rules =
+                AlertKind.entries.associateWith { k ->
+                    if (k == AlertKind.NO_DATA) mine.rule(k) else theirs.rule(k).copy(alarm = mine.rule(k).alarm)
+                },
+            set = true,
         )
     }
 

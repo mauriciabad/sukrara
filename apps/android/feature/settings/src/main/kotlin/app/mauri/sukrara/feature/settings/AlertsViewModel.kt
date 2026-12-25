@@ -33,6 +33,8 @@ data class AlertsUi(
     val settings: AlertSettings,
     val alerts: AlertUiState,
     val mirrored: Boolean = false,
+    /** The night was set on this phone (`NightProfile.isSet` of its own settings): [settings]' night is the wearer's else. */
+    val nightSetHere: Boolean = true,
     /** This phone follows someone (its *Settings from* exists): it takes escalations instead of sending them (#39). */
     val follower: Boolean = false,
     /** *Separate alert notifications* (docs/36): every alert also a notification of its own, which a watch gets. */
@@ -200,6 +202,7 @@ class AlertsViewModel(
                     inUse ?: own,
                     st,
                     mirrored = from.readOnly,
+                    nightSetHere = own.night.isSet,
                     follower = from != null,
                     separate = separate,
                     owner =

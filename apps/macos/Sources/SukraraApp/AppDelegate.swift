@@ -185,8 +185,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         windows.settings.sensorLife.sensor = { [weak model] in model?.sourceSensor }
         windows.settings.sensorLife.latest = { [weak model] in model?.readings.last?.t.timeIntervalSince1970 }
         windows.settings.sensorLife.sourceStart = { [weak model] in model?.sourceStart }
-        model.onWearerSettings = { [weak self] snapshot in
-            self?.services.wearerSettings(WindowCoordinator.wearerSettings(snapshot))
+        model.onWearerSettings = { [weak self, weak windows] snapshot in
+            let theirs = WindowCoordinator.wearerSettings(snapshot)
+            windows?.settings.settleNight(snapshot.link, theirs)
+            self?.services.wearerSettings(theirs)
         }
         model.onSnapshot = { [weak self, weak windows] snapshot in
             windows?.apply(snapshot)
@@ -452,6 +454,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A defaults change (Settings window, another process): the alert rules, the unit and the card follow.
     private func settingsChanged() {
         services.settingsChanged()
+        windows?.settings.alerts.reload()
         var graph = GraphConfig.load(from: store, wearer: wearer)
         var widgetGraph = GraphConfig.load(from: store, wearer: wearer, place: .widget)
         graph.pumpArrows = model.pumpArrows

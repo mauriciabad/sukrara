@@ -337,6 +337,7 @@ public static class SettingsSpec
         new("alerts.pump", "set", null, false, null, "alerts:alerts", "defaults:alerts", "defaults:alerts", "pump", []),
         new("alerts.sensorEnded", "bool", null, false, null, "alerts:alerts", "defaults:alerts", "defaults:alerts", "sensorEnded", []),
         new("alerts.night.on", "bool", null, true, "alerts.night.on", "alerts:alerts", "defaults:alerts", "defaults:alerts", "night.on", []),
+        new("alerts.night.set", "state", null, false, null, "alerts:alerts", "defaults:alerts", "defaults:alerts", "night.set", []),
         new("alerts.night.from", "time", null, true, "alerts.night.from", "alerts:alerts", "defaults:alerts", "defaults:alerts", "night.from", []),
         new("alerts.night.to", "time", null, true, "alerts.night.to", "alerts:alerts", "defaults:alerts", "defaults:alerts", "night.to", []),
         new("alerts.night.kind.on", "bool", null, true, "alerts.night.alerts.{kind}.on", "alerts:alerts", "defaults:alerts", "defaults:alerts", "night.alerts.{kind}.on", ["no_data"]),

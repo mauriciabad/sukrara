@@ -306,8 +306,9 @@ object AlertScenarios {
                 s.copy(persistence = s.persistence.copy(marginMgdl = v.toInt()))
             }
 
+            // as the night's page does it: the first time, a copy of the day (SPEC §1 "The first night")
             "night" -> {
-                s.copy(night = s.night.copy(on = v == "on"))
+                s.turnNight(v == "on")
             }
 
             "escalate" -> {
@@ -358,7 +359,7 @@ object AlertScenarios {
                 val night = k.startsWith("night.")
                 val key = k.removePrefix("night.")
                 val kind = requireNotNull(AlertKind.fromWire(key.substringBefore('.'))) { "unknown setting $kv" }
-                val r = if (night) s.night.rule(kind) else s.rule(kind)
+                val r = if (night) s.nightOrDay.rule(kind) else s.rule(kind)
                 val rule =
                     when (key.substringAfter('.', "")) {
                         "" -> {
@@ -381,7 +382,7 @@ object AlertScenarios {
                             error("unknown setting $kv")
                         }
                     }
-                if (night) s.copy(night = s.night.withRule(kind, rule)) else s.withRule(kind, rule)
+                if (night) s.withNightRule(kind) { rule } else s.withRule(kind, rule)
             }
         }
     }

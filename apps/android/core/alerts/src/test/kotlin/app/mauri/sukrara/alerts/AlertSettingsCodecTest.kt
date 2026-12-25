@@ -4,6 +4,7 @@
 package app.mauri.sukrara.alerts
 
 import app.mauri.sukrara.core.testing.Contracts
+import app.mauri.sukrara.settings.SettingsSpec
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
@@ -42,6 +43,28 @@ class AlertSettingsCodecTest {
                 source = AlertSource.OWN,
             )
         assertEquals(s, AlertSettingsCodec.decode(AlertSettingsCodec.encode(s)))
+    }
+
+    /**
+     * The settings file carries this text whole, and its own test leaves the states out: every word the schema has in it is written,
+     * the states too (`night.set`: without it a night comes back as an earlier version's), and comes back.
+     */
+    @Test fun everyWordOfTheSchemaIsInWhatASettingsFileCarries() {
+        val written = Json.parseToJsonElement(AlertSettingsCodec.encode(AlertSettings())).jsonObject
+        val rows = SettingsSpec.SETTINGS.filter { it.android == "alerts:alerts" && it.path != null }
+        assertTrue(rows.any { it.id == "alerts.night.set" })
+        for (row in rows) {
+            val kinds = if ("{kind}" in checkNotNull(row.path)) AlertKind.entries.map { it.wire } - row.mirrorExcept.toSet() else listOf("")
+            for (kind in kinds) {
+                val words = row.path!!.replace("{kind}", kind).split('.')
+                val holder = words.dropLast(1).fold(written) { json, word -> checkNotNull(json[word]) { "${row.id}: $word" }.jsonObject }
+                // one sound of its own per alert is written only where there is one
+                if (row.id != "alerts.kind.sound") assertTrue("${row.id} $kind", words.last() in holder)
+            }
+        }
+        for (s in listOf(AlertSettings(), AlertSettings().turnNight(true), AlertSettings().turnNight(true).turnNight(false))) {
+            assertEquals(s.night.set, AlertSettingsCodec.decode(AlertSettingsCodec.encode(s))!!.night.set)
+        }
     }
 
     /** #38: the night set is read like the day's (each field at its default when missing), very low always on. */

@@ -117,6 +117,12 @@ nonisolated struct AlertFacts: Equatable, Sendable {
     var nightUntil: Date?
     /// The wearer's settings apply (*Settings from*).
     var mirroring = false
+    /// *Settings From* is the followed person: the levels, repeats and night in `rules` are theirs, or stand in for theirs
+    /// until those come. Nothing chosen on this iPhone changes them.
+    var settingsFromThem = false
+    /// In the wearer's night, and none was ever set on this iPhone: what each device chooses for itself by day goes for the
+    /// night too (SPEC §1 "The first night").
+    var nightGoesByDay = false
     var rules = AlertSettings()
     /// What the card says of the alerts: its pill, the last treatment, the mute lines. docs/67 has no state for it yet.
     var card = CardAlerts.none

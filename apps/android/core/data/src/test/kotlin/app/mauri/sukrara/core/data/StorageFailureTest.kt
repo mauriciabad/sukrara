@@ -111,6 +111,31 @@ class StorageFailureTest {
         }
 
     @Test
+    fun `a file another program holds for a moment has the change within a second, or as the process ends`() =
+        runTest {
+            val disk = Disk(1)
+            val health = StorageHealth()
+            val store = KeptDataStore("source", disk, fallback = 0, health, backgroundScope)
+            disk.writes = false
+            store.updateData { it + 1 }
+            assertEquals("still held", false, store.saveNow())
+            disk.writes = true
+            advanceTimeBy(300)
+            assertEquals(2, disk.value)
+            assertNull(health.trouble.first())
+
+            disk.writes = false
+            store.updateData { it + 1 }
+            disk.writes = true
+            assertEquals("asked for at the end", true, store.saveNow())
+            assertEquals(3, disk.value)
+            // the writer that was on its way finds nothing to do
+            store.updateData { it + 1 }
+            advanceTimeBy(20_000)
+            assertEquals(4, disk.value)
+        }
+
+    @Test
     fun `a file that can't be read yet is never written over by a change made meanwhile`() =
         runTest {
             val disk = Disk(5).apply { reads = false }

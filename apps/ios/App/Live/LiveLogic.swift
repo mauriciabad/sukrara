@@ -138,7 +138,13 @@ final class LiveLogic: Logic {
         tell(.look(look))
         tell(.sensorEnd(sensorEnd))
         tell(.source(state.source))
-        if let id = state.history { await open(id) } else { await openPast() }
+        if let id = state.history {
+            await open(id)
+        } else {
+            await openPast()
+            // the rules began with one's own, and somebody's may be waited for
+            applySettings()
+        }
         tellHistory()
         lookAtImports()
         tell(.pump(pump))
@@ -388,16 +394,21 @@ final class LiveLogic: Logic {
 
     private func applySettings() {
         let linked = state.source.isLinked
-        let theirs = wearer?.wearerSettings.flatMap { WearerSettings(json: $0.json, wearer: nil) }
-        let mirrors = linked && own.source == .wearer
-        var mine = own
-        if mirrors { mine.night = own.nightOrDay }
-        alerts.settings(mine.inUse(from: mirrors ? .wearer : .custom, wearer: theirs))
+        alerts.settings(used(own))
         // what a mute held back may ring as soon as this phone mirrors: not before their settings are here
         alerts.setMirroring(linked && history != nil && wearer != nil && own.source == .wearer)
         let before = theirLook
-        theirLook = linked && history != nil && own.source == .wearer ? .theirs(theirs) : nil
+        theirLook = linked && history != nil && own.source == .wearer ? .theirs(theirSettings) : nil
         if theirLook != before { lookChanged() }
+    }
+
+    private var theirSettings: WearerSettings? {
+        wearer?.wearerSettings.flatMap { WearerSettings(json: $0.json, wearer: nil) }
+    }
+
+    /// The rules that run with `own` as the person's own settings.
+    private func used(_ own: AlertSettings) -> AlertSettings {
+        own.inUse(from: state.source.isLinked && own.source == .wearer ? .wearer : .custom, wearer: theirSettings)
     }
 
     /// Whoever reads the sensor says when it ends; of any other source only an answer after the end does.
@@ -553,17 +564,21 @@ final class LiveLogic: Logic {
     }
     func unmuteAll() async -> Answer { perform(.unmuteAll) }
 
+    func inForce(_ new: AlertSettings) -> AlertSettings { used(mine(new)) }
+
+    /// `new` as the person's own settings.
+    private func mine(_ new: AlertSettings) -> AlertSettings {
+        // whose levels the page showed, the rules in force say: the followed person's, also what stands in for them while a
+        // request waits, and until the next source's glucose is here. What is theirs is never kept as one's own
+        let shown = alerts.settings
+        var mine = shown.source == .wearer ? new.keeping(own, shown: shown) : new
+        // *Settings From* wasn't touched, or isn't there
+        if !state.source.isLinked || new.source == shown.source { mine.source = own.source }
+        return mine
+    }
+
     func set(alerts new: AlertSettings) async -> Answer {
-        var mine = new
-        if !state.source.isLinked {
-            mine.source = own.source
-        } else if alerts.mirroring,
-            let before = WearerSettings(own)
-        {
-            // the page showed the wearer's levels: one's own stay as they were, and a night nobody set here isn't set by it
-            mine = new.mirroring(before)
-            if new.night == alerts.settings.night { mine.night = own.night }
-        }
+        let mine = mine(new)
         do { try files.save(mine) } catch { return .failure(.notStored) }
         own = mine
         applySettings()
@@ -819,9 +834,10 @@ final class LiveLogic: Logic {
 
     private func tellAlerts() {
         let now = clock.now
-        let facts = AlertFacts(
+        var facts = AlertFacts(
             alerts, marks: CardAlertsMapping.marks(live), recent: readings.all.suffix(20), shown: look.config.lastShown,
             now: now)
+        facts.nightGoesByDay = alerts.mirroring && !own.night.isSet
         guard facts != toldAlerts else { return }
         toldAlerts = facts
         tell(.alerts(facts))

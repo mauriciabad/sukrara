@@ -93,6 +93,13 @@ public sealed class AlertReviewFixTests : AlertControllerWorld
             Assert.Contains("\"dismissed\":[\"level\"]", text, StringComparison.Ordinal);
             Assert.Contains("\"mirrored\":[\"level\",{", text, StringComparison.Ordinal);
             Assert.EndsWith("\"v\":1}", text, StringComparison.Ordinal);
+            // damaged: a time no clock has, in an otherwise whole file. It is kept aside, and the alerts begin anew
+            Assert.True(StoreFiles.MakesSense(Encoding.UTF8.GetBytes(text)));
+            var odd = text.Replace($"{(long)NowS}", "9e300", StringComparison.Ordinal);
+            Assert.NotEqual(text, odd);
+            File.WriteAllText(file.Url, odd);
+            Assert.Null(file.Load());
+            Assert.Single(Directory.GetFiles(Path.GetDirectoryName(file.Url)!, "alert-state.json.corrupt-*"));
         }
         finally { root.Delete(recursive: true); }
     }

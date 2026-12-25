@@ -82,7 +82,7 @@ sealed partial class ReportPage : Page, IShown
         export.Act = Export;
         // the last numbers stay, faded, while another period is counted
         Numbers.Opacity = model.Stale ? 0.4 : 1;
-        var dark = ActualTheme == ElementTheme.Dark;
+        var dark = this.OnDark();
         if (drawn == (model.Report, model.Failed, dark)) return;
         Numbers.Children.Clear();
         if (model.Failed) Numbers.Children.Add(Kit.Text("KitWrong", L10n.T("The report can't be shown now.")));

@@ -53,23 +53,35 @@ static class MirroredAlertSettings
                     LowMin: Whole("alerts.persistence.lowMin", own.Persistence.LowMin),
                     HighMin: Whole("alerts.persistence.highMin", own.Persistence.HighMin),
                     MarginMgdl: Whole("alerts.persistence.marginMgdl", own.Persistence.MarginMgdl)),
-                // the night set (#38): its switch, hours and each kind's on / alert level / repeat; like an alarm and no
-                // data's night rule stay this PC's
-                Night = own.Night with
-                {
-                    On = wearer.Bool("alerts.night.on") ?? own.Night.On,
-                    From = Whole("alerts.night.from", own.Night.From),
-                    To = Whole("alerts.night.to", own.Night.To),
-                },
             };
+            foreach (var kind in AlertSettings.MirroredKinds) s = s.With(kind, Rule(s[kind], "alerts.", kind));
+
+            // the night set the same way (#38): its switch, hours and each kind's on / alert level / repeat are the
+            // wearer's; like an alarm and no data's night rule stay this PC's, and are as its day while its night was
+            // never set here (#405)
+            var mine = own.NightOrDay with
+            {
+                On = wearer.Bool("alerts.night.on") ?? own.Night.On,
+                From = Whole("alerts.night.from", own.Night.From),
+                To = Whole("alerts.night.to", own.Night.To),
+            };
+            var theirs = new NightSettings { On = mine.On };
             foreach (var kind in AlertSettings.MirroredKinds)
             {
-                s = s.With(kind, Rule(s[kind], "alerts.", kind)) with
-                {
-                    Night = s.Night.With(kind, Rule(s.Night[kind], "alerts.night.", kind)),
-                };
+                mine = mine.With(kind, Rule(mine[kind], "alerts.night.", kind));
+                theirs = theirs.With(kind, Rule(theirs[kind], "alerts.night.", kind));
             }
-            return s;
+            // never set on either: only the hours are the wearer's
+            if (!theirs.IsSet && !own.Night.IsSet) return s with { Night = mine with { Rules = own.Night.Rules } };
+            if (!theirs.IsSet)
+            {
+                // never set there: as their day
+                foreach (var kind in AlertSettings.MirroredKinds)
+                {
+                    mine = mine.With(kind, s[kind] with { Alarm = own.Night[kind].Alarm });
+                }
+            }
+            return s with { Night = mine with { Set = true } };
         }
 
         /// <summary>The rules this PC runs in "Settings from: Default": this PC's own settings with every mirrored value
@@ -88,7 +100,14 @@ static class MirroredAlertSettings
                 MuteRisingLow = d.MuteRisingLow,
                 MuteAfterCarbs = d.MuteAfterCarbs,
                 Persistence = d.Persistence,
-                Night = own.Night with { On = d.Night.On, From = d.Night.From, To = d.Night.To },
+                // a night made here stays one when only its levels made it differ from the standard (#405)
+                Night = own.Night with
+                {
+                    On = d.Night.On,
+                    From = d.Night.From,
+                    To = d.Night.To,
+                    Set = own.Night.IsSet,
+                },
             };
             foreach (var kind in AlertSettings.MirroredKinds)
             {

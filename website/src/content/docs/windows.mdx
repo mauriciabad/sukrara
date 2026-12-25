@@ -1,6 +1,6 @@
 ---
 title: Sukrara for Windows
-description: Your glucose and insulin pump on the Windows taskbar, or floating over your other windows, with the phone's alarms, treatments and glucose report. Follows Sukrara for Android over the internet. Windows 10 and 11, free.
+description: Your glucose and insulin pump on the Windows taskbar, or floating over your other windows, with the phone's alarms, treatments and glucose report. Follows Sukrara for Android over Bluetooth or the internet. Windows 10 and 11, free.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
@@ -28,7 +28,8 @@ Your glucose on the taskbar, beside the clock, with the same alarms as the phone
 1. Download the installer. Most PCs have an Intel or AMD processor; if yours has an ARM one, take that one. Windows says
    which in **Settings › System › About**.
 2. Compare its checksum, then open it. [Windows will warn you](#windows-will-warn-you).
-3. Open Sukrara and paste the invite link of the phone you want to follow.
+3. Open Sukrara and follow someone: paste their invite link, scan their QR code, or pair over Bluetooth nearby. Or have it
+   read [another source](#what-it-does).
 4. Confirm your alert levels and choose where you want to see your glucose.
 
 </Steps>
@@ -55,10 +56,12 @@ that protection off.
 - It looks and sounds like the phone, with the same alerts. A very low stays on screen and rings until you answer.
 - Add insulin, carbs and notes to the wearer's log, if they allow it.
 - A glucose report over 1 to 90 days, with a CSV export.
-- [Your insulin pump](/pumps/): the one your phone shows.
+- [Your insulin pump](/pumps/): the one your phone shows, or straight from CareLink, Nightscout or Medtrum EasyView.
 - Your glucose read aloud with Ctrl+Alt+Shift+G, from any app.
 
 <WindowsSources />
+
+With a MiniMed 780G and Sukrara on your phone, follow the phone: a CareLink login stays signed in on one device only.
 
 <Gallery shots={[['winTreatment', 380], ['winReport', 380]]} />
 
@@ -67,7 +70,6 @@ that protection off.
 - **Alert you while the PC sleeps or is off.** Nothing rings then. Keep your phone's alerts on, and don't let the PC sleep
   if you count on it at night.
 - **Ring on a muted PC.** Its alerts are as loud as the PC is.
-- **Follow a phone without internet.** The Mac can, over Bluetooth.
 - **Widgets.** The Windows widgets board has none of Sukrara's.
 
 ## If Sukrara stops
@@ -86,7 +88,8 @@ Laid out as on the phone and the Mac, with a page for the taskbar.
 ## Requirements
 
 - Windows 10 (version 1809 or newer) or Windows 11, 64-bit, with an Intel, AMD or ARM processor.
-- A phone with [Sukrara for Android](/android/) to follow, and internet.
+- A phone with [Sukrara for Android](/android/) to follow, or another source: Juggluco on the same network, a
+  Nightscout site, LibreLinkUp, Dexcom Share or CareLink.
 
 ## Versions
 
@@ -115,7 +118,20 @@ empty, and you may have to sign in or follow again.
 <details>
 <summary>Do I need an account or a cloud service?</summary>
 
-No. It follows a phone with Sukrara for Android directly, over Nostr relays from anywhere, end-to-end encrypted.
+No. It follows a phone with Sukrara for Android directly: over Bluetooth nearby, or over Nostr relays from anywhere,
+end-to-end encrypted. Another source, such as LibreLinkUp or Dexcom Share, uses your account there.
+
+</details>
+
+<details id="dexcom">
+<summary>I have a Dexcom and no Android phone. Can I see it on the PC?</summary>
+
+Yes, through Dexcom Share, though nobody has tested it yet with a real Dexcom. It works with a G6, G7, G7 15 Day or ONE+, and
+the Dexcom app on any phone, iPhone too. In that app, turn on **Connections › Share** with at least one follower (you can invite
+yourself). In Sukrara's setup choose **No · Read it here**, then **Dexcom Share**, and sign in with the account of that Dexcom app.
+
+Dexcom's terms don't allow other apps to sign in, and Dexcom could suspend the account: it's yours, so you decide. Share brings
+only glucose, needs internet, and stops when Dexcom changes something; Sukrara tells you. Keep the Dexcom app's alarms on.
 
 </details>
 
