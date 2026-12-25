@@ -89,7 +89,7 @@ enum PumpBadges {
                         level: lv, fill: 1, charging: false, spoken: pw.site(pod, d, w)))
             case .insulin:
                 let amount: String? =
-                    p.units.map { "\(Int(max(0, $0).rounded(.down)))u" } ?? p.atLeast.map { ">\(Int($0))u" }
+                    p.units.map { "\(Int(clamping: max(0, $0)))u" } ?? p.atLeast.map { ">\(Int(clamping: $0))u" }
                 // a time only beside an amount the source sent (">50u" has none), and none once empty
                 let time =
                     (p.units ?? 1) > 0 && (p.units != nil || p.atLeast == nil)
@@ -105,7 +105,7 @@ enum PumpBadges {
             case .battery, .controller:
                 guard let pct = p.pct else { continue }
                 if kind == .controller && (p.charging || lv == .ok) { continue }
-                let level = w.floor.percent("\(Int(max(0, pct).rounded(.down)))")
+                let level = w.floor.percent("\(Int(clamping: max(0, pct)))")
                 let time = kind == .battery && !p.charging ? p.leftS.map { Durations.whole(Int($0 / 60), dw) } : nil
                 out.append(
                     Item(
@@ -410,16 +410,16 @@ struct PartWords: Sendable {
     func insulin(_ p: PumpCard.Part, _ w: CardWords) -> String {
         let amount: String? =
             p.units.map { u -> String in
-                let n = Int(max(0, u).rounded(.down))
+                let n = Int(clamping: max(0, u))
                 return w.units("\(n)", n == 1)
-            } ?? p.atLeast.map { over(w.units("\(Int($0))", false)) }
+            } ?? p.atLeast.map { over(w.units("\(Int(clamping: $0))", false)) }
         let time: String? =
             (p.units ?? 1) > 0 && (p.units != nil || p.atLeast == nil) ? p.leftS.map { Self.time($0, w).0 } : nil
         return insulin([amount, time].compactMap { $0 }.joined(separator: ", "))
     }
 
     func battery(_ p: PumpCard.Part, _ w: CardWords) -> String {
-        let pct = w.floor.percent("\(Int(max(0, p.pct ?? 0).rounded(.down)))")
+        let pct = w.floor.percent("\(Int(clamping: max(0, p.pct ?? 0)))")
         if p.kind == .controller { return phoneBattery(pct) }
         if p.charging { return pumpBattery(pct) + ", " + charging }
         guard let s = p.leftS else { return pumpBattery(pct) }

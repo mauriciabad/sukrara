@@ -10,6 +10,7 @@
   "there). Rules: a site document stands for up to three entries, its 'insulin' (> 0; long-acting when",
   "'insulinType' says long, else rapid), its 'carbs' (> 0) and, with neither, a 'Note' / 'Announcement' with notes;",
   "a Note with insulinType long-acting and 'Long-acting insulin <n> U[ · note]' (how Sukrara writes one) is that dose.",
+  "An amount of 1e15 or more is none (no dose is; real pens give up to 160 U at once): such a note stays a plain note.",
   "Its id is UUID v5 (Nightscout's namespace 'NightscoutRocks!') of 'sukrara-ns_<identifier, else _id>_<insulin|",
   "carbs|note>', so reading it again never copies it. Skipped: the loop's own insulin (the automatic-dose guard,",
   "contracts/pump/cases/automatic.json: isSMB, type or eventType SMB, Temp Basal / Temporary Basal, Loop's",
@@ -299,6 +300,105 @@
       "k": "long",
       "a": 10,
       "t": 1791999800,
+      "n": ""
+     }
+    ],
+    "delete": [],
+    "push": [],
+    "remove": []
+   }
+  },
+  {
+   "name": "amounts no dose or meal has (1e15 or more): a long-acting dose's note stays a plain note, an insulin or carbs field says nothing",
+   "site": [
+    {
+     "_id": "x1",
+     "created_at": "2026-10-14T17:31:40.000Z",
+     "eventType": "Note",
+     "insulinType": "long-acting",
+     "notes": "Long-acting insulin 99999999999999999999 U · night"
+    },
+    {
+     "_id": "x2",
+     "created_at": "2026-10-14T17:32:30.000Z",
+     "eventType": "Note",
+     "insulinType": "long-acting",
+     "notes": "Long-acting insulin 1000000000000000 U"
+    },
+    {
+     "_id": "x3",
+     "created_at": "2026-10-14T17:33:20.000Z",
+     "eventType": "Note",
+     "insulinType": "long-acting",
+     "notes": "Long-acting insulin 999999999999999999999999999999999999999999999999999999999999 U"
+    },
+    {
+     "_id": "x4",
+     "created_at": "2026-10-14T17:34:10.000Z",
+     "eventType": "Meal Bolus",
+     "insulin": 1e+20,
+     "carbs": 30
+    },
+    {
+     "_id": "x5",
+     "created_at": "2026-10-14T17:35:00.000Z",
+     "eventType": "Carb Correction",
+     "carbs": 1000000000000000.0
+    },
+    {
+     "_id": "x6",
+     "created_at": "2026-10-14T17:35:50.000Z",
+     "eventType": "Correction Bolus",
+     "insulin": "99999999999999999999"
+    },
+    {
+     "_id": "x7",
+     "created_at": "2026-10-14T17:36:40.000Z",
+     "eventType": "Note",
+     "insulinType": "long-acting",
+     "notes": "Long-acting insulin 160 U"
+    }
+   ],
+   "local": [],
+   "ledger": {
+    "pulled": [],
+    "pushed": {}
+   },
+   "expect": {
+    "upsert": [
+     {
+      "id": "c090c7be-af73-5002-9acb-8433d903b7de",
+      "k": "note",
+      "a": 0,
+      "t": 1791999100,
+      "n": "Long-acting insulin 99999999999999999999 U · night"
+     },
+     {
+      "id": "8bc9a3e7-40a1-594f-8aeb-1380376003c3",
+      "k": "note",
+      "a": 0,
+      "t": 1791999150,
+      "n": "Long-acting insulin 1000000000000000 U"
+     },
+     {
+      "id": "dc3fbd8d-d037-5a88-bcab-a087891bb77d",
+      "k": "note",
+      "a": 0,
+      "t": 1791999200,
+      "n": "Long-acting insulin 999999999999999999999999999999999999999999999999999999999999 U"
+     },
+     {
+      "id": "e8349fb2-b3bc-5060-a4d9-924920e292ac",
+      "k": "carbs",
+      "a": 30,
+      "t": 1791999250,
+      "n": ""
+     },
+     {
+      "id": "2ff4db47-a22d-579c-b929-c1182e7a9f25",
+      "k": "long",
+      "a": 160,
+      "t": 1791999400,
       "n": ""
      }
     ],

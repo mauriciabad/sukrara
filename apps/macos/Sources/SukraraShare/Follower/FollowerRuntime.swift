@@ -125,6 +125,8 @@ public actor FollowerRuntime: FollowerService {
     private var versionToldAt: Int?
     /// The older wearers a *Pair nearby* offer of another version told this run (docs/48).
     private var toldNearby: Set<String> = []
+    /// No more of them a run: anybody's phone can offer, each time as somebody else.
+    static let toldNearbyMost = 20
     private var persisted: FollowerState?
     private var persistedAt = Date.distantPast
     private var started = false
@@ -764,7 +766,9 @@ public actor FollowerRuntime: FollowerService {
                         nearbyOffer = offer
                         await publishSnapshot()
                     }
-                    if offer.update == .wearer, toldNearby.insert(offer.invite.identity).inserted {
+                    if offer.update == .wearer, toldNearby.count < Self.toldNearbyMost,
+                        toldNearby.insert(offer.invite.identity).inserted
+                    {
                         tellNearby(offer.invite)
                     }
                     await nearby?.leave(phone: phone, for: Self.nearbyLeaveNoPairing)

@@ -1,0 +1,7 @@
+• Sukrara ya no se cierra cuando una fuente, u otro Sukrara, envía un número que no puede ser cierto. Mientras está cerrada no suena ninguna alerta, así que actualiza, por favor.
+• Las alertas son correctas cuando Sukrara vuelve a abrirse después de un rato. Si mientras tanto acabó Silenciar todas las alertas y sigues en baja, la baja suena. Una baja con la glucosa demasiado antigua desaparece de la pantalla.
+• Si sigues a alguien, ya no se avisa por error de que tiene que actualizar Sukrara.
+• Nightscout: las lecturas y las alertas siguen mientras vuelve tu historial antiguo, y vuelve entero.
+• El tiempo desde una dosis sigue contando en el widget aunque Sukrara no esté abierta.
+• Una invitación demasiado antigua, o de otra versión, se dice en dos segundos.
+• VoiceOver dice cómo llega a Sukrara la glucosa de un sensor en Elegir fuente.

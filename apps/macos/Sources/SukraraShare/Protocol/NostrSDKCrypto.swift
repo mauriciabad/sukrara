@@ -92,9 +92,10 @@
                 let event = try Event.fromJson(json: wrap.json())
                 let gift = try UnwrappedGift.fromGiftWrap(signer: receiver, giftWrap: event)
                 let rumor = gift.rumor()
+                // from anyone at all: who sent it is seen only after this
                 return Rumor(
                     sender: gift.sender().toHex(), kind: rumor.kind().asU16(), content: rumor.content(),
-                    createdAt: Int(rumor.createdAt().asSecs()))
+                    createdAt: Int(clamping: rumor.createdAt().asSecs()))
             }
         }
 
