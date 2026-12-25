@@ -112,6 +112,8 @@ final class OutsideTheApp: Outside {
         line = Task {
             await before?.value
             defer { release() }
+            // asleep but for a moment, on a busy phone: what must ring goes first
+            if !inFront { _ = await atMost(Self.patience) { await PhoneAlerts.shared.settled() } }
             // several at once: only the last one is worth iOS's time, and what may start one
             guard mine == newest || inFront else { return }
             await bring(state, stale: stale, inFront: inFront, alertsGoOn: facts.ownSensor)
