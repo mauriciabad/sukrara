@@ -122,7 +122,7 @@ class NearbyServerCoreTest {
         mac.connect()
         assertEquals("INFO", mac.received.first().type)
         assertTrue(mac.link.verified)
-        assertEquals(listOf(roster, chunk, treatment, live, wrap), mac.events())
+        assertEquals(listOf(roster, live, chunk, treatment, wrap), mac.events())
     }
 
     /** Somebody was removed before their phone came near: what waited for them stays here, the rest is there. */

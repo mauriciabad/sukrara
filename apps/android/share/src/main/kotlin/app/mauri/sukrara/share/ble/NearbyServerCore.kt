@@ -324,10 +324,15 @@ class NearbyServerCore(
         if (roster?.isExpired(now) == true) roster = null
         if (live?.isExpired(now) == true) live = null
         enqueue(p, BleMessages.info(sid, nonce, host.pairing(), now), urgent = true)
-        val ordered = listOfNotNull(roster) + others.values + treatments.values + listOfNotNull(live) + wraps
-        ordered.forEach { enqueue(p, BleMessages.event(it)) }
+        kept().forEach { enqueue(p, BleMessages.event(it)) }
         return pump(peer, p)
     }
+
+    /**
+     * The backlog in the order it is sent. The live event goes before the hours, of which the current one comes last: the first glucose
+     * a follower gets is the newest, never one of hours ago that would ring *No data* there.
+     */
+    internal fun kept(): List<SignedEvent> = listOfNotNull(roster, live) + others.values + treatments.values + wraps
 
     /** The backlog slot an event takes (B§6): roster, treatments, live and wraps apart, the rest by `d` / kind. */
     private fun remember(ev: SignedEvent) {

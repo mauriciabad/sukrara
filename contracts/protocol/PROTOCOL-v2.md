@@ -82,6 +82,12 @@ whose `sid` differs from the one the follower already has is rejected: a stream'
   ("spam" after ~47 events).
 - **Addressable events need strictly increasing `created_at`** per (author, kind, `d`) — two versions in the same
   second are rejected ("replaced: have newer event"), which can leave a stale owner backup.
+- **Several hours sent at once: the newest first, and each older one a second earlier** (`created_at` = now − how many
+  hours ago it is). A relay hands out what it stores by `created_at`, the latest first; NIP-01 has one second's events
+  by id, and strfry, which most public relays run, gives the last that came first. With one time for the whole day a
+  follower let in got the oldest hour first, and since *No data* counts from the first glucose of a new source
+  ([alerts SPEC](../alerts/SPEC.md) "The source's start") it rang until the newest hour came (25 Dec 2026). The order is
+  the sender's to keep: a follower takes the hours as they come ([sync/first-hours.json](sync/first-hours.json)).
 - Gift wraps' outer `created_at` is randomised up to 2 days into the past (NIP-59): subscribe with `since` ≥ 3 days.
 - The owner's inbox (wraps to `I`) is subscribed **without `since`**, so a phone that was off still gets every request
   the relays keep; the relays send them all again at each connect. The owner handles each wrap once: it remembers the
@@ -216,6 +222,8 @@ plain and long write).
   (same limits as a plain write; out of order or over 512 bytes = refused and the central dropped). Each central has
   at most one such queue (≤ 512 bytes); it is dropped by an Execute Write that cancels, by the central disconnecting,
   and **30 s after its last part** without an Execute Write, like a reassembly buffer.
+- **The backlog** (after each `HELLO`): the roster, the newest live event, then the hours and the rest. The glucose of now
+  goes before the hours, whose current one comes last (it was sent last), as over the relays (*Relay rules*).
 - **Which owner**: a follower writes nothing but `HELLO` until the phone's `INFO` proves it is its wearer's. Once the
   follower knows `sid`, `m` is checked first: only `m` over one of its **last 4** `HELLO` nonces makes the phone its
   wearer's (a recorded `INFO` answers an older nonce; a pairing `i` is public, so a copied `i` never proves anything),
@@ -692,7 +700,8 @@ profile = {"name": "Alex", "avatar": {"v": 1, "c": 0, "s": "cube", "a": 45, "n":
    to see your glucose — Allow / Deny" with the owner's label for the invite and no code; the follower's match code is
    typed only when `others` > 0 (see [Invite link / QR](#invite-link--qr)).
 4. Allow → owner sends a *key delivery* for the current epoch, records `F` in the follower list and the owner backup,
-   and republishes the last 24 h of chunks (paced, newest hour first) so the new follower gets a complete, fresh copy.
+   and republishes the last 24 h of chunks (newest hour first, in time too: *Relay rules*) so the new follower gets a
+   complete, fresh copy.
 5. Follower decrypts the delivery, then: fetch roster → backfill chunks (`#c` + `authors = roster.devices`) → follow live.
 
 **Missing history** (Sukrara, 2026-10-16): after a full backfill the follower checks the last 12 h. Hours without a

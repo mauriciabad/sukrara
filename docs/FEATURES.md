@@ -6789,7 +6789,9 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   says why in a dialog over the app (*Couldn't give access*: the invite expired or was used — send a new one; or
   sharing is paused while another app shares as you).
 - **Readings**: live event per new reading (< 10 min old), hour chunks of the last 25 h (current hour at most every
-  5 min), all of the last 24 h again on start, approval and rotation. **Alerts** go out at once.
+  5 min), all of the last 24 h again on start, approval and rotation: the newest hour first, also from the relays and over
+  Bluetooth, so somebody just let in sees the glucose of now first and no *No data* rings for an old hour. **Alerts** go
+  out at once.
 - **How readings travel** (Settings › Sharing, a group with *Over the internet*, *Upload interval* and *Over Bluetooth
   nearby*; `RelayPolicy`): **Over the internet** (globe icon, on by default, schema `sharing.nostr`; *Encrypted,
   through Nostr relays*). Off: the relays close and nothing more is published to them (readings, alerts, roster,
@@ -6953,7 +6955,8 @@ past the other app's event; blocks again if it's still running) or *Help*.
 - The wearer's phone (`AndroidNearbyServer`, protocol in `NearbyServerCore`) advertises the Sukrara service connectable
   with **no name** (no scan response), opens a new GATT server after Bluetooth comes back, and stops with a visible state
   when the permission is revoked (never a crash). It pushes every event it publishes except the owner backup and the
-  invite wrap, which stay on the relays; live and alert pushes go ahead of a long backlog. Events a follower device writes
+  invite wrap, which stay on the relays; live and alert pushes go ahead of a long backlog, which begins with the newest
+  reading. Events a follower device writes
   are trusted only by their signatures: gift wraps to the identity are verified before they count as seen (requests,
   rekeys, history requests), a writer's treatment goes through the writer rules and is forwarded to the other devices.
 - **Follower** (Android, `AndroidNearbyCentral` + `NearbyLink`; Mac `NearbyCentral`): while following, Bluetooth runs

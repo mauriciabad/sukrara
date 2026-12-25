@@ -3,12 +3,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.share.ble
 
+import app.mauri.sukrara.alerts.AlertEffect
+import app.mauri.sukrara.alerts.AlertInput
+import app.mauri.sukrara.alerts.AlertKind
+import app.mauri.sukrara.alerts.AlertMachine
+import app.mauri.sukrara.alerts.AlertReading
+import app.mauri.sukrara.alerts.AlertRole
+import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.protocol.PublicKeyHex
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.event.Profile
@@ -137,6 +145,40 @@ class FollowerNearbyTest {
             live.filter { it.kind == Wire.KIND_LIVE }.forEach { relay.deliver(FollowerEngine.LIVE, it) }
             runCurrent()
             assertEquals(1, received.flatten().size)
+        }
+
+    /**
+     * Let in while the phones were apart, near each other hours later and without internet: their phone sends what it keeps, and the
+     * first glucose of it is what *No data* counts from (contracts/alerts/SPEC.md "The source's start").
+     */
+    @Test fun theGlucoseOfNowComesBeforeTheHoursThatWereMissed() =
+        runTest {
+            val e = engine()
+            val (nb, _) = following(e)
+            val host =
+                object : NearbyServerCore.Host {
+                    override fun sid() = wearer.sid
+
+                    override fun followers() = emptyList<PublicKeyHex>()
+
+                    override fun pairing(): BleMessages.Pairing? = null
+                }
+            val core = NearbyServerCore(crypto, host) { NOW * 1000 }
+            val publisher = PublishReadings(ctx)
+            val day = (NOW - 30 * Wire.HOUR..NOW step 300).map { Reading(Instant.ofEpochSecond(it), 120, 0.0, SourceId.Libre3) }
+            for (at in NOW - 3 * Wire.HOUR..NOW step 300) {
+                publisher.onReadings(wearer, day.filter { it.t.epochSecond <= at }, at).forEach(core::publish)
+            }
+
+            core.kept().forEach { nb.deliver(it) }
+            runCurrent()
+            val rules = AlertMachine(AlertRole.FOLLOWER_OWN, AlertSettings())
+            val newest = received.runningReduce { all, new -> all + new }.map { all -> all.maxBy { it.t } }
+            val inputs = listOf(AlertInput.Source(NOW)) + newest.map { AlertInput.Reading(AlertReading(it.t.epochSecond, it.mgdl)) }
+            val rang = inputs.flatMap { rules.handle(it, NOW) }.filterIsInstance<AlertEffect.Fire>().map { it.firing.kind }
+            assertEquals(emptyList<AlertKind>(), rang)
+            assertEquals(NOW, received.first().maxOf { it.t.epochSecond })
+            assertTrue("the hours too", received.flatten().map { Wire.hourOf(it.t.epochSecond) }.toSet().size >= 25)
         }
 
     @Test fun anotherWearersPhoneIsLeftAndStatusFollowsTheLink() =
