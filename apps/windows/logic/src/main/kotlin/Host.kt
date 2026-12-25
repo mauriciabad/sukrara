@@ -9,8 +9,6 @@ import app.mauri.sukrara.integrations.nightscout.site.NetworkState
 import app.mauri.sukrara.monitor.alerts.AlertAlarm
 import app.mauri.sukrara.monitor.alerts.AlertRuntime
 import app.mauri.sukrara.share.transport.NetworkWatch
-import java.time.Instant
-import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
@@ -141,25 +139,6 @@ class RealTime(
         /** Longer than any pause of a busy machine that the rules would mind. */
         const val ASLEEP_MS = 60_000L
     }
-}
-
-/** `--test`: the time the messages say. */
-class ToldTime : Moment {
-    @Volatile var t = 0L
-
-    @Volatile var elapsed = 0L
-
-    @Volatile var told = 0L
-    override val clock =
-        object : Clock {
-            override fun now(): Instant = Instant.ofEpochSecond(t)
-
-            override val zone: ZoneId get() = ZoneId.systemDefault()
-        }
-
-    override fun elapsedMs() = elapsed * 1_000
-
-    override fun slept() = told.also { told = 0 }
 }
 
 /**

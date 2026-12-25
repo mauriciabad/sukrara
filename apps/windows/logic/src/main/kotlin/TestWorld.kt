@@ -12,6 +12,7 @@ import app.mauri.sukrara.alerts.Doses
 import app.mauri.sukrara.alerts.PumpSetNow
 import app.mauri.sukrara.alerts.Rules
 import app.mauri.sukrara.alerts.SensorWindow
+import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkState
 import app.mauri.sukrara.core.model.Person
@@ -37,7 +38,45 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.time.Instant
+import java.time.ZoneId
 import java.util.TimeZone
+
+/** The test build's `--test`; the release build has none (`src/release`). */
+fun stageOf(args: Array<String>): Stage? = if ("--test" in args) TestStage("disk" in args) else null
+
+private class TestStage(private val disk: Boolean) : Stage {
+    override val moment = ToldTime()
+
+    override suspend fun open(
+        logic: Logic,
+        dir: File,
+        send: (ToWindow) -> Unit,
+    ): suspend (Question) -> Unit {
+        val world = TestWorld(logic, moment, File(dir, "test-world.json").takeIf { disk }, send)
+        logic.startTest()
+        world.open()
+        return { world.answer(it) }
+    }
+}
+
+/** `--test`: the time the messages say. */
+class ToldTime : Moment {
+    @Volatile var t = 0L
+
+    @Volatile var elapsed = 0L
+
+    @Volatile var told = 0L
+    override val clock =
+        object : Clock {
+            override fun now(): Instant = Instant.ofEpochSecond(t)
+
+            override val zone: ZoneId get() = ZoneId.systemDefault()
+        }
+
+    override fun elapsedMs() = elapsed * 1_000
+
+    override fun slept() = told.also { told = 0 }
+}
 
 /**
  * `--test`: the timelines of contracts/alerts/scenarios over a real process. The messages are the clock and the world, given to THE

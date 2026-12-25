@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # TEMPORARY, on windows-logic only (it replaces checks.yml there), and never lands. The logic on Linux and on Windows; Android's own
 # modules behind the logic on Linux. Words in the head commit's message choose: [android] = `check -x lint`, [lint] = lint,
-# [nologic] = without the logic's own tests, [nojoint] = without the windows' driver over the process.
+# [nologic] = without the logic's own tests, [nojoint] = without the windows' driver over the process, [release] = the release build too.
 name: Checks
 on:
   push:
@@ -59,7 +59,7 @@ jobs:
         run: |
           ./gradlew --no-daemon jar -Prelease > release.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' release.log | head -40; tail -20 release.log; exit 1; }
           unzip -l build/libs/logic.jar > release.txt
-          grep -q ReleaseServersKt release.txt && ! grep TestServers release.txt
+          grep -q ReleaseServersKt release.txt && ! grep -E 'desktop/(Test|MadeUp|Told)' release.txt
       - name: Android, ./gradlew check -x lint
         if: ${{ !cancelled() && contains(github.event.head_commit.message, '[android]') }}
         working-directory: apps/android
@@ -124,6 +124,8 @@ jobs:
           set -x
           mkdir -p out && cd apps/windows/logic/build && ls logic
           du -sm logic logic/bin logic/lib logic/native
+          # what it is, and others' licences
+          PYTHONUTF8=1 python "$GITHUB_WORKSPACE/windows-app/tools/release/windows-release.py" logic logic --root "$GITHUB_WORKSPACE"
           7z a -tzip -mx=5 ../../../../out/logic-windows-x64.zip logic > /dev/null
           (cd .. && ./gradlew --no-daemon -q phone) && cp phone.jar ../../../../out/
           cd ../../../../out && sha256sum logic-windows-x64.zip | tee logic-windows-x64.zip.sha256 && ls -l
@@ -162,6 +164,25 @@ jobs:
         if: ${{ !cancelled() && steps.compiles.outcome == 'success' && !contains(github.event.head_commit.message, '[nologic]') }}
         working-directory: apps/windows/logic
         run: ./gradlew --no-daemon --continue test > test.log 2>&1 || { PYTHONUTF8=1 python ../../../.github/probe/summary.py build/test-results 6000 | grep -A1 -E '^(FAILED|TOTAL)'; grep -E 'went wrong' -A5 test.log | head -40; exit 1; }
+      # last: it takes the place of the test build's folder
+      - name: The release build says what it is, starts, and takes nothing made up
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(github.event.head_commit.message, '[release]') }}
+        id: release
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          (cd apps/windows/logic && ./gradlew --no-daemon kit -Prelease > release.log 2>&1) || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' apps/windows/logic/release.log | head -40; tail -20 apps/windows/logic/release.log; exit 1; }
+          python windows-app/tools/release/windows-release.py logic apps/windows/logic/build/logic --root . | tee said.txt
+          grep -q '"kind": "release"' said.txt && grep -q '"clean": true' said.txt
+          python .github/probe/release-start.py apps/windows/logic/build/logic windows-app/contracts/windows/logic.json
+          mkdir -p out-release && cd apps/windows/logic/build && 7z a -tzip -mx=5 "$GITHUB_WORKSPACE/out-release/logic-windows-x64.zip" logic > /dev/null
+          cd "$GITHUB_WORKSPACE/out-release" && sha256sum logic-windows-x64.zip | tee logic-windows-x64.zip.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        with:
+          name: logic-windows-x64-release
+          path: out-release
+          retention-days: 90
       - name: What passed
         if: ${{ !cancelled() }}
         run: |

@@ -19,8 +19,8 @@ private const val OTHER_VERSION = 77
 
 /**
  * The process behind the windows. It talks over its input and output (Messages.kt) and ends with them: its parent gone, nothing is
- * left behind. `--test`: the messages are its clock and its world ([TestWorld]); `--test disk`: that world outlives the process. Its
- * servers: [serversOf].
+ * left behind. Its servers: [serversOf]. A test build's `--test`: the messages are its clock and its world ([stageOf]); `--test disk`: that
+ * world outlives the process.
  */
 fun main(args: Array<String>) {
     val pipe = Pipe(System.`in`, System.out)
@@ -40,7 +40,7 @@ fun main(args: Array<String>) {
     }
     Locale.setDefault(Locale.forLanguageTag(start.language))
     TimeZone.setDefault(TimeZone.getTimeZone(start.zone))
-    val told = if ("--test" in args) ToldTime() else null
+    val stage = stageOf(args)
     val dir = File(start.data)
     val logic =
         Logic(
@@ -59,37 +59,30 @@ fun main(args: Array<String>) {
                 },
             ),
             pipe::send,
-            told ?: RealTime(),
+            stage?.moment ?: RealTime(),
         )
     logic.given.put(start.settings)
     logic.network.set(start.online)
     // the window's questions, one after the other; the start goes first
     val questions = Channel<Question>(Channel.UNLIMITED)
     logic.scope.launch {
-        val world = told?.let { TestWorld(logic, it, File(dir, "test-world.json").takeIf { "disk" in args }, pipe::send) }
-        var states: States? = null
-        try {
-            if (world != null) {
-                logic.startTest()
-                world.open()
-                States(logic, pipe::send).once()
-            } else {
-                states = begin(logic, pipe)
+        val answer: suspend (Question) -> Unit =
+            try {
+                if (stage != null) {
+                    stage.open(logic, dir, pipe::send).also { States(logic, pipe::send).once() }
+                } else {
+                    val states = begin(logic, pipe)
+                    Answers(logic, pipe::send) { states.now() }::answer
+                }
+            } catch (e: Throwable) {
+                // an Error too: a native library that isn't there or can't be loaded
+                System.err.println("the start failed: ${e.javaClass.simpleName}${e.cause?.let { ", ${it.javaClass.simpleName}" }.orEmpty()}")
+                pipe.flush(500)
+                exitProcess(FAILED)
             }
-        } catch (e: Throwable) {
-            // an Error too: a native library that isn't there or can't be loaded
-            System.err.println("the start failed: ${e.javaClass.simpleName}${e.cause?.let { ", ${it.javaClass.simpleName}" }.orEmpty()}")
-            pipe.flush(500)
-            exitProcess(FAILED)
-        }
         pipe.send(Ready)
-        if (world != null) {
-            for (question in questions) world.answer(question)
-        } else {
-            launch { logic.loop.run() }
-            val answers = Answers(logic, pipe::send) { states?.now() }
-            for (question in questions) answers.answer(question)
-        }
+        if (stage == null) launch { logic.loop.run() }
+        for (question in questions) answer(question)
     }
     while (true) {
         when (val m = pipe.next()) {

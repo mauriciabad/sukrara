@@ -5,6 +5,7 @@ package app.mauri.sukrara.desktop
 
 import app.mauri.sukrara.sensor.juggluco.lan.HomeNetwork
 import app.mauri.sukrara.share.transport.RelayAccess
+import java.io.File
 
 /**
  * Where the sources are. `serversOf` says which: a test build's is in TestServers.kt, made-up ones on this PC or none at all; the
@@ -22,6 +23,21 @@ interface Servers {
 
     /** Where the phones with Juggluco are. */
     val home: HomeNetwork
+}
+
+/**
+ * A world that the messages make, in the place of the sources: its time, and who answers in it. Only a test build has one (TestWorld.kt);
+ * `stageOf` of the release build says none, so nothing given to it makes up a reading.
+ */
+interface Stage {
+    val moment: Moment
+
+    /** Opens it over [logic], whose files are in [dir], and gives who answers the window from now on. */
+    suspend fun open(
+        logic: Logic,
+        dir: File,
+        send: (ToWindow) -> Unit,
+    ): suspend (Question) -> Unit
 }
 
 object RealServers : Servers {
