@@ -119,12 +119,12 @@ class LibreViewTwoPhonesTest {
         }
 
     @Test
-    fun `a phone that was away or off for most of a day sends what the sensor kept for it`() =
+    fun `a phone that was away or off for a day sends what the sensor kept for it`() =
         runBlocking {
             android.on()
             android.scan()
             pass(300, android)
-            pass(20 * 60)
+            pass(DAY)
             android.restart()
             pass(60, android)
             assertWhole(android.firstScan)
@@ -402,7 +402,8 @@ class LibreViewTwoPhonesTest {
             doctor.takenBy("the Libre app")
             repeat(300) {
                 pass(1)
-                doctor.rows += ("the Libre app" to told())
+                // what Abbott's app sends again of its own accord is its own
+                told().takeIf { n -> doctor.rows.none { it.second == n } }?.let { doctor.rows += ("the Libre app" to it) }
             }
             android.scan()
             pass(60, android)

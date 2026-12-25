@@ -1127,6 +1127,18 @@ class LibreViewUploaderTest {
             assertEquals(listOf("ABCD", "EFGH", "ABCD", "EFGH"), registered().map { it.takeLast(4) })
         }
 
+    @Test
+    fun `what a sensor before had left is kept for 30 days, not for ever`() {
+        val t = now.epochSecond
+        val state = LvState(glucoseFrom = t - 10)
+        val old = LvUnsent("3MH000ABCD", listOf(LvGlucose(18_730, 118, t), LvGlucose(18_735, 120, t + 300)), start = 1, wearMin = 20_160)
+        val month = LibreViewQueue.WINDOW_S
+        assertEquals(old, LibreViewQueue.keep(old, "3MH000EFGH", LvUnsent(), state, t + month - 1).before)
+        val later = LibreViewQueue.keep(LvUnsent(before = old), "3MH000EFGH", LvUnsent(), state, t + month + 1)
+        assertEquals(listOf(18_735), later.before?.history?.map { it.lifeCount })
+        assertEquals(LvUnsent(), LibreViewQueue.keep(later, "3MH000EFGH", LvUnsent(), state, t + month + 301))
+    }
+
     /** The serials registered, in order. */
     private fun registered() =
         requests
