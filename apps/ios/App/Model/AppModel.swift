@@ -270,6 +270,8 @@ final class AppModel {
         await readPhone()
     }
 
+    func tryAlarm() async { await device.tryAlarm() }
+
     func finishSetUp() async {
         device.finishSetUp()
         await readPhone()
