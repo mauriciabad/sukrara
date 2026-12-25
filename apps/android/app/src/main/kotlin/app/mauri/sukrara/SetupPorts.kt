@@ -55,14 +55,11 @@ class AppSources(
 ) : SourcePort {
     override val stored: Flow<SourceSpec?> = store.data.map { it.spec }
 
-    /**
-     * Whose the history is: what the phone runs on, else the person a left link kept it for (*Stop following* alone
-     * keeps whose glucose in the record, with no source).
-     */
-    private suspend fun personBefore(): Person? = running.first()?.person ?: Person.of(store.data.first().person)
+    /** *Stop following* alone keeps whose glucose in the record, with no source. */
+    override suspend fun person(): Person? = running.first()?.person ?: Person.of(store.data.first().person)
 
     override suspend fun loss(spec: SourceSpec): HistoryLoss? {
-        val before = personBefore() ?: return null
+        val before = person() ?: return null
         if (before == spec.person) return null
         return held()
     }
@@ -101,8 +98,8 @@ class AppSources(
         spec: SourceSpec,
         same: Boolean,
     ) = changing.withLock {
-        val person = personBefore()
-        change(spec, same, another = person != null && person != spec.person)
+        val before = person()
+        change(spec, same, another = before != null && before != spec.person)
     }
 
     override suspend fun shown(): String {
@@ -110,15 +107,23 @@ class AppSources(
         return store.data.first().shown
     }
 
+    override suspend fun made(asked: AskedBeside): Boolean = madeOf(asked, store.data.first())
+
+    /** Whoever shows here now came with the link: the source was already a link when [asked] was asked, while they showed. */
+    private fun madeOf(
+        asked: AskedBeside,
+        now: SourceRecord,
+    ) = now.spec?.stream == true && now.shown != asked.shown
+
     override suspend fun follow(asked: AskedBeside) =
         changing.withLock {
             val now = store.data.first()
             val spec = SourceSpec(Person.of(asked.person) ?: Person.Theirs, SourceKind.Sukrara)
-            if (now.spec?.stream == true) {
-                // the source is the link already: Android cut the change after that, or the person picked it meanwhile
+            if (madeOf(asked, now)) {
+                // Android cut the change after its write, or the person picked the link meanwhile: the rest of it
                 finishChange()
             } else {
-                val same = asked.keeps(now.shown) && personBefore() == spec.person
+                val same = asked.keeps(now.shown) && person() == spec.person
                 change(spec, same, another = !same)
             }
         }

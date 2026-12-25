@@ -203,7 +203,7 @@ private fun WaitingNote(
     u: SetupUi,
     name: String,
 ) {
-    val stored = u.facts.spec?.takeIf { u.follow.asked != null && !it.stream }
+    val stored = u.facts.spec?.takeIf { u.follow.asked != null && !it.stream && u.reads }
     NoticeCard(
         if (stored == null) {
             stringResource(R.string.sh_join_waiting_note, name)

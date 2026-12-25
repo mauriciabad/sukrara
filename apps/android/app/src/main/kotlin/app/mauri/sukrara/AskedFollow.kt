@@ -16,7 +16,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * A follow asked for while this phone reads a source (contracts/sources/link.json `asked`, #392): that source goes on, with its
- * alerts, until the wearer allows this phone, and only then the link takes its place, once. Any other end changes nothing.
+ * alerts, until the wearer allows this phone, and only then the link takes its place, once. Any other end changes nothing. So too
+ * where nothing reads any more and the history here is another person's: it stays until then.
  *
  * The request lives in the follower record, so a restart finds it: it is sent again and its answer read ([listen]) while the
  * monitoring service reads the source in use. The change ([take]) is made again from its start when something cut it: until
@@ -44,11 +45,15 @@ class AskedFollow(
     suspend fun run() =
         combine(follow, sources.stored) { f, spec ->
             val asked = f.asked ?: return@combine null
+            val beside = (f as FollowState.Following).beside ?: return@combine null
             when {
                 Link.asked(reads = true, asked.answer).linkIsSource -> Now.Takes
 
-                // the person made the link the source meanwhile (the one in use had nothing left to read): nothing to wait beside
-                spec?.stream == true -> Now.IsSource
+                // the change was made and cut before it was said, or the person made the link the source meanwhile
+                sources.made(beside) -> Now.IsSource
+
+                // the link was the source when this was asked, its own follow over: the service has it connected
+                spec?.stream == true -> null
 
                 // after the invite's end too: allowed in time, their answer may be heard only now
                 asked.answer.heard -> Now.Listens

@@ -105,6 +105,8 @@ class MonitorModule(
     madeUpPumps: Set<String> = emptySet(),
     /** What this phone read is lost (both copies of the source damaged): the starter says that nothing is monitored. */
     sourceLost: () -> Boolean = { false },
+    /** What the health check stays awake for after the start ([HealthCheck]). */
+    waiting: suspend () -> Unit = {},
     /** THE wake-ups of what waits for something outside the phone: [SourceReadReceiver] and the screen coming on ring them. */
     val wakes: Wakes = Wakes.none(SystemClock::elapsedRealtime),
     /** The diagnostic log: starts, stores that failed and when readings came ([ReadingsTrace]), never values. */
@@ -163,7 +165,7 @@ class MonitorModule(
             sourceLost = sourceLost,
         )
 
-    val healthCheck = HealthCheck(alarms, starter)
+    val healthCheck = HealthCheck(alarms, starter, waiting)
     val freshnessTicker = FreshnessTicker(alarms)
 
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)

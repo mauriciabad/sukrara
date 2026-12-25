@@ -576,7 +576,7 @@ internal fun ConnectingNotice(u: SetupUi) {
 /** *Follow someone* beside a source that reads here ([ConnectingNotice]'s for a request, #392): it goes on until they answer. */
 @Composable
 internal fun AskingNotice(u: SetupUi) {
-    val stored = u.facts.spec?.takeIf { !it.stream } ?: return
+    val stored = u.facts.spec?.takeIf { !it.stream && u.reads } ?: return
     if (u.connecting?.stream != true && u.follow.asked == null) return
     NoticeCard(stringResource(R.string.sh_join_keeps, stringResource(stored.titleRes())))
 }

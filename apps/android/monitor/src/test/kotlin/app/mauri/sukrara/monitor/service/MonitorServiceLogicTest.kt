@@ -15,15 +15,19 @@ import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.TestDispatchers
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.hub.MonitorRecord
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Duration
@@ -230,6 +234,22 @@ class MonitorServiceLogicTest {
             readiness = Readiness.Nothing
             assertEquals(StartResult.NotNeeded, HealthCheck(alarms, starter).onFire())
             assertEquals(1, alarms.health.size)
+        }
+
+    /** #392: with nothing left to read, a request to follow someone is answered only while the check keeps the phone awake. */
+    @Test
+    fun `the health check stays for what waits after the start, with nothing to monitor too`() =
+        runTest {
+            val (_, starter) = setUp()
+            readiness = Readiness.Nothing
+            val answer = CompletableDeferred<Unit>()
+            val check = backgroundScope.launch { HealthCheck(alarms, starter) { answer.await() }.onFire() }
+            runCurrent()
+            assertEquals("the next one is set before it waits", 1, alarms.health.size)
+            assertFalse(check.isCompleted)
+            answer.complete(Unit)
+            runCurrent()
+            assertTrue(check.isCompleted)
         }
 
     @Test

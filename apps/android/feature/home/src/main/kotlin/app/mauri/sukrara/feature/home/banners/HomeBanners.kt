@@ -316,12 +316,26 @@ data class GarminTip(
     val keys: List<String> get() = apps.map { "${BannerKind.GarminOff.name}:$it" }
 }
 
-/** Whom this phone asked to follow ([name], "" = unknown), the request's [code] and their [answer] so far. */
+/**
+ * Whom this phone asked to follow ([name], "" = unknown), the request's [code] and their [answer] so far; [reads] = the source in
+ * use still has something to read.
+ */
 data class AskedFollowTip(
     val name: String,
     val code: String,
     val answer: Link.Answer,
-)
+    val reads: Boolean = true,
+) {
+    /** What goes on here meanwhile: never a source and its alerts where nothing is read. */
+    @get:StringRes
+    val text: Int
+        get() =
+            when {
+                reads -> if (answer.open) R.string.banner_asked_waiting_text else R.string.banner_asked_ended_text
+                answer.open -> R.string.banner_asked_waiting_nothing
+                else -> R.string.banner_asked_ended_nothing
+            }
+}
 
 /**
  * What home's update banner names ([BannerKind.GarminUpdate]): the app [name] (its registry [app] key: `aura`, `app`,

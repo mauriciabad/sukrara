@@ -139,13 +139,14 @@ class AppLink(
     companion object {
         /**
          * What a follow record found behind [stored] at start asks (link.json `behind`, [Link.behind]): asked about
-         * while it is live, left at once when it ended; null = the link is the source, or no record.
+         * while it is live, left at once when it ended; null = the link is the source, or no record. One asked for beside the source
+         * in use waits, or says why it ended, until the person closes it ([AskedFollow]); one that can't be read now may be that.
          */
         fun behind(
             stored: SourceSpec?,
             follow: FollowState,
         ): Link.Behind? {
-            if (stored == null || stored.stream || !(follow is FollowState.Following || follow is FollowState.Unreadable)) return null
+            if (stored == null || stored.stream || follow !is FollowState.Following || follow.beside != null) return null
             return Link.behind(if (follow.ended) Link.Linked.Ended else Link.Linked.Active)
         }
 

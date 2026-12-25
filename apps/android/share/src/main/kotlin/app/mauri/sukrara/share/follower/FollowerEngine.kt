@@ -323,14 +323,48 @@ class FollowerEngine(
     /** Reads the record once (the app's `ready`). */
     suspend fun load() = locked { loadLocked() }
 
-    /** The follow, once its record can be read. */
+    /**
+     * The follow, once its record can be read: a Keystore that refuses (often for a moment) is asked again, 5 s later doubling to
+     * 5 min, and nothing is decided about a follow before that. While the link is hosted [retryLoad] does it too.
+     */
     suspend fun awaitRecord(): FollowState {
-        load()
-        return state.value
+        var wait = RETRY_FIRST_MS
+        while (true) {
+            load()
+            state.value.takeIf { it !is FollowState.Unreadable }?.let { return it }
+            delay(wait)
+            wait = minOf(wait * 2, RETRY_MAX_MS)
+        }
     }
 
-    /** The health check's: the answer to a request that waits. */
-    suspend fun hearAnswer() = Unit
+    /**
+     * The health check's, while a request waits beside another source: the relays are asked again, and this returns once they
+     * were read, and once the source is changed when the wearer allowed it. The phone is awake for as long as this takes: with a
+     * source that has nothing left to read no service runs, and the answer comes only then. At most [HEAR_MS].
+     */
+    suspend fun hearAnswer() {
+        val waits =
+            locked {
+                loadLocked()
+                record?.let { it.beside != null && (it.stream.waits || it.stream.status == FollowStatus.Active) } == true
+            }
+        if (!waits) return
+        withTimeoutOrNull(HEAR_MS) {
+            // a process that just started connects a moment later, and reads them then
+            transport?.let {
+                inboxRead.value = false
+                it.check(INBOX)
+            }
+            nearby?.refresh()
+            inboxRead.first { it }
+            delay(HEAR_MORE_MS)
+            state.first { s -> (s as? FollowState.Following)?.let { it.status != FollowStatus.Active || it.beside == null } != false }
+        }
+    }
+
+    /** No answer yet, or none in time: one can still come ([FollowStatus.Expired]). */
+    private val FollowerState.waits: Boolean
+        get() = status == FollowStatus.New || status == FollowStatus.Requested || status == FollowStatus.Expired
 
     private suspend fun loadLocked() {
         if (loaded && _state.value !is FollowState.Unreadable) return
@@ -440,8 +474,9 @@ class FollowerEngine(
      * The person tapped *Follow* on the invite [lookUp] found: makes a new follower key F and saves the record. The
      * access request goes out once the monitoring service connects. A follow that ended (declined, used by another
      * phone, removed) is replaced; a running one isn't. An invite that expired while the person decided is refused.
-     * [beside]: another source is read here and goes on until the wearer allows this one ([AskedBeside]). [keepHistory]: the
-     * history here is the wearer's own (Sukrara on your other phone), so it stays.
+     * [beside]: another source is read here, or someone else's history is here, and goes on until the wearer allows this one
+     * ([AskedBeside]). [keepHistory]: there is a history here, and it is the wearer's: it stays (false: nobody's is, so what is
+     * left of one goes). A wearer whose request ended here unanswered is told: they may have allowed it.
      */
     suspend fun join(
         invite: Invite,
@@ -593,8 +628,9 @@ class FollowerEngine(
     suspend fun confirmNearby(same: Boolean): Boolean {
         if (!same) {
             val waiting = locked { record?.stream?.pair?.let { !it.confirmed } == true }
-            // the phone that answered isn't the wearer's: nothing is sent (PROTOCOL-v2 "Leave")
-            return waiting && unfollow(tell = false)
+            // the phone that answered isn't the wearer's: nothing is sent (PROTOCOL-v2 "Leave"), and nothing of theirs ever came:
+            // the history here was here before
+            return waiting && unfollow(keepHistory = true, tell = false)
         }
         return locked {
             val f = follower ?: return@locked false
@@ -637,9 +673,16 @@ class FollowerEngine(
                     inviteExpiry = invite.expiry,
                     beside = beside,
                 )
+            // the request that ended here: they may have allowed it, and their phone would go on listing this one
+            val replaced = leaveOf(record)
+            replaced?.let { leaves?.add(it.first) }
             // never mix a previous person's history in; asked beside a source, the history is that source's until the change
             wipeData(history = beside == null && !keepHistory)
-            if (!store.save(r)) return@locked JoinResult.KeyStoreFailed
+            if (!store.save(r)) {
+                replaced?.let { leaves?.drop(it.first.eventId) }
+                return@locked JoinResult.KeyStoreFailed
+            }
+            replaced?.let { leaves?.kick() }
             loaded = true
             treatmentCreatedAt.clear()
             setSettings(null)
@@ -683,7 +726,7 @@ class FollowerEngine(
 
     /**
      * Stop following: the record (F, the read keys) and the wearer's readings and treatments go, the connection closes.
-     * While approved or waiting for the wearer's answer, the wearer is told ([tell], PROTOCOL-v2 "Leave"): a `leave`
+     * While approved, waiting for the wearer's answer or ended without one, the wearer is told ([tell], PROTOCOL-v2 "Leave"): a `leave`
      * sealed by F is saved in the outbox before F goes, written to the wearer's phone if it's connected over Bluetooth,
      * and sent to the relays by [LeaveSender] until two keep it. [tell] false: *Different code* in a nearby pairing (the
      * phone that answered isn't the wearer's). [keepHistory]: the readings and treatments stay (one person, one link:
@@ -739,11 +782,14 @@ class FollowerEngine(
         return deleted
     }
 
-    /** The `leave` for [r] while the wearer knows this key (approved, or its request waits), with the outbox entry. */
+    /**
+     * The `leave` for [r] while the wearer may know this key (approved, its request waits, or it ended here unanswered: they may
+     * have allowed it in time and this phone never heard), with the outbox entry.
+     */
     private fun leaveOf(r: FollowerRecord?): Pair<PendingLeave, SignedEvent>? {
         val stream = r?.stream ?: return null
         val identity = stream.identity ?: return null
-        if (stream.status != FollowStatus.Requested && stream.status != FollowStatus.Active) return null
+        if (stream.status !in setOf(FollowStatus.Requested, FollowStatus.Expired, FollowStatus.Active)) return null
         val now = now()
         val wrap = events.gift(stream.follower, identity, Rumor.Leave, now, now + Wire.TTL_LEAVE)
         val relays = stream.relays.ifEmpty { Wire.DEFAULT_RELAYS }
@@ -857,10 +903,11 @@ class FollowerEngine(
             pump.start(out, r.pump)
             if (r.stream.status == FollowStatus.Active) watchLink(MAX_GAP_S + OVERDUE_S)
         }
-        if (r.stream.status == FollowStatus.New || r.stream.status == FollowStatus.Requested) {
-            // past the invite's end no request can be allowed, but the answer to the one sent may wait on the relays
-            if (r.inviteExpiry <= 0 || r.inviteExpiry > now()) sendRequest()
-            watchExpiry(out, r.inviteExpiry)
+        if (r.stream.waits) {
+            // past the invite's end too: no request can be allowed by then, but a wearer who allowed this one in time answers it
+            // with the key, whatever the relays still keep of the first answer
+            sendRequest()
+            if (r.stream.status != FollowStatus.Expired) watchExpiry(out, r.inviteExpiry)
         }
         resendPending()
         render()
@@ -894,8 +941,7 @@ class FollowerEngine(
                     // the phone proved it's the wearer's: entries still pending go to it now (no internet needed); a
                     // request still waiting (no key yet: the phone offers *Pair nearby*) goes over Bluetooth too
                     BleMessages.Owner.Ours -> {
-                        val status = follower?.state?.status
-                        if (record?.stream?.sid == null && (status == FollowStatus.New || status == FollowStatus.Requested)) sendRequest()
+                        if (record?.stream?.sid == null && follower?.state?.waits == true) sendRequest()
                         resendPending()
                     }
 
@@ -1020,7 +1066,10 @@ class FollowerEngine(
             }
     }
 
-    /** The access request (gift wrap to I, 7 d): on every connect while waiting, as the Mac does. */
+    /**
+     * The access request (gift wrap to I, 7 d): on every connect while waiting, as the Mac does, and after the invite's end until
+     * the person closes it (PROTOCOL-v2 "Unanswered until it expires").
+     */
     private suspend fun sendRequest() {
         val r = record ?: return
         val identity = r.stream.identity ?: return
@@ -1028,7 +1077,7 @@ class FollowerEngine(
         val wrap = events.gift(r.stream.follower, identity, request, now(), now() + Wire.TTL_REQUEST)
         send(wrap)
         val f = follower ?: return
-        f.requested()
+        if (f.state.status != FollowStatus.Expired) f.requested()
         commit(r.copy(stream = f.state, requestedAt = now()), force = true)
     }
 
@@ -1036,9 +1085,16 @@ class FollowerEngine(
     private suspend fun filters(): Map<String, RelayFilter> {
         val s = follower?.state ?: return emptyMap()
         val now = now()
+        // an answer counts whenever it is heard: from when this was asked, however long ago (a wrap's time is up to 2 days back)
+        val asked = record?.joinedAt?.takeIf { it > 0 && s.status != FollowStatus.Active } ?: now
         val out =
             mutableMapOf(
-                INBOX to RelayFilter(kinds = listOf(Wire.KIND_WRAP), p = listOf(s.follower.public.hex), since = now - 3 * Wire.DAY),
+                INBOX to
+                    RelayFilter(
+                        kinds = listOf(Wire.KIND_WRAP),
+                        p = listOf(s.follower.public.hex),
+                        since = minOf(now, asked) - 3 * Wire.DAY,
+                    ),
             )
         val sid = s.sid
         val identity = s.identity
@@ -1638,6 +1694,10 @@ class FollowerEngine(
         /** How long the end of a wait for the wearer's answer waits for the relays, and for the slower ones after the first. */
         const val INBOX_WAIT_MS = 30_000L
         const val INBOX_MORE_MS = 5_000L
+
+        /** How long the health check stays for a waiting request's answer (a receiver has 9 s), and for the slower relays. */
+        const val HEAR_MS = 8_000L
+        private const val HEAR_MORE_MS = 1_000L
         private val ENDED = setOf(FollowStatus.Declined, FollowStatus.InviteUsed, FollowStatus.Revoked, FollowStatus.Expired)
 
         const val NEARBY_VIA = "ble"

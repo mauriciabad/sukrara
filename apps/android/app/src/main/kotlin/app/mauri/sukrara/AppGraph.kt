@@ -871,6 +871,8 @@ class AppGraph(
             pumpGlucose = pumpGlucose,
             madeUpPumps = BuildVariant.madeUpPumps,
             sourceLost = { data.sourceLost },
+            // the follow is credential-encrypted: nothing to hear before the unlock
+            waiting = { if (unlocked.value) follower.engine.hearAnswer() },
             diag = { data.diagLog.log("monitor", it) },
         )
     }
@@ -1456,7 +1458,7 @@ class AppGraph(
                     follower.engine,
                     resetMonitoring = ::resetMonitoring,
                     startMonitoring = { startMonitoring(StartReason.App) },
-                    yours = { spec.first() == SourceSpec(Person.Yours, SourceKind.Sukrara) },
+                    held = { setup.sources.held() != null || spec.first()?.person == Person.Yours },
                 ),
             // the updates step (the GitHub version only)
             updates = updateSuggestion?.setup(),
@@ -1628,10 +1630,9 @@ class AppGraph(
      * weren't in use).
      */
     private suspend fun followFoundBehind() {
+        // a record the Keystore refuses for a moment may be a request that waits: nothing is asked or left before it is read
+        val state = follower.engine.awaitRecord()
         val stored = source.data.first().spec
-        val state = follower.engine.state.value
-        // asked for beside the source in use: it waits, or says why it ended, until the person closes it ([askedFollow])
-        if (state.asked != null) return
         when (AppLink.behind(stored, state)) {
             Link.Behind.KeepFollowing -> {
                 _followBehind.value = stored
@@ -1667,6 +1668,17 @@ class AppGraph(
     val askedDeletes: Flow<Boolean> by lazy {
         combine(follower.engine.state, source.data) { f, r ->
             (f as? FollowState.Following)?.beside?.let { r.person != it.person || !it.keeps(r.shown) } == true
+        }.distinctUntilChanged()
+    }
+
+    /**
+     * Whether the source in use has something to read while a request to follow waits: without it (the sensor forgotten, signed out,
+     * a link whose follow is over) no glucose comes and no alert rings, and home and Settings › Source say so. The service starts
+     * and stops with it.
+     */
+    val askedReads: Flow<Boolean> by lazy {
+        combine(spec, monitor.hub.state.map { it.service }.distinctUntilChanged(), unlocked) { s, _, _ ->
+            s != null && !s.stream && sourceReadiness(s) != Readiness.Nothing
         }.distinctUntilChanged()
     }
 
@@ -2003,10 +2015,11 @@ class AppGraph(
             clinicBehind = { integrations.libreView.glucoseBehind },
             libreAppStopped = { integrations.libreView.libreAppStopped },
             askedFollow = {
-                onceUnlocked { flow { emitAll(follower.engine.state) } }
+                onceUnlocked { combine(flow { emitAll(follower.engine.state) }, askedReads, ::Pair) }
                     // allowed: the source is being changed, and the notification says so
-                    .map { f -> f.asked?.takeIf { it.answer != Link.Answer.Allowed }?.let { AskedFollowTip(it.name, it.code, it.answer) } }
-                    .distinctUntilChanged()
+                    .map { (f, reads) ->
+                        f.asked?.takeIf { it.answer != Link.Answer.Allowed }?.let { AskedFollowTip(it.name, it.code, it.answer, reads) }
+                    }.distinctUntilChanged()
             },
             updateChecksOff = { updateSuggestion?.checksOff ?: emptyFlow() },
             clinicMarks = { integrations.libreView.entryMarks.map { m -> m?.let(::LibreViewMarks) } },
@@ -2646,7 +2659,7 @@ class AppGraph(
             step("share") { scope.keep("share", vital = true) { shareOwner.ownerEngine.followSource(spec, scope) } }
             must("follower", late = { startMonitoring(StartReason.App) }) { follower.engine.load() }
             step("follows") {
-                followFoundBehind()
+                scope.keep("follow behind") { followFoundBehind() }
                 // a `leave` a previous run couldn't send goes now (and its notification while it waits)
                 followUntoldLeaves()
                 // a follow that ended (declined, invite used, removed) arms no "no data" alarm for a stream that won't come

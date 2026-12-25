@@ -394,11 +394,13 @@
     <string name="banner_asked_compare">Compare the code with %1$s</string>
     <string name="banner_asked_compare_unnamed">Compare the code of both phones</string>
     <string name="banner_asked_waiting_text">Your source and its alerts go on until then.</string>
+    <string name="banner_asked_waiting_nothing">Nothing is read here until then: no glucose and no alerts.</string>
     <string name="banner_asked_declined">%1$s didn’t allow you</string>
     <string name="banner_asked_declined_unnamed">They didn’t allow you</string>
     <string name="banner_asked_used">Another device used the invite first</string>
     <string name="banner_asked_expired">The invite expired unanswered</string>
     <string name="banner_asked_ended_text">Nothing changed: your source and its alerts go on.</string>
+    <string name="banner_asked_ended_nothing">Nothing is read here now: no glucose and no alerts.</string>
     <string name="banner_asked_action">See request</string>
     <string name="reason_minimed_title">No readings from MiniMed Mobile</string>
     <string name="reason_minimed_allow">Allow</string>

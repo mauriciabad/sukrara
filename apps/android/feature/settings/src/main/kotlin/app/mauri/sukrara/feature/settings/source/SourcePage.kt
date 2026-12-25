@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.settings.source
 
 import android.text.format.DateUtils
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -82,13 +83,25 @@ data class SourcePageState(
 
 /**
  * Whom this phone asked to follow ([name], "" = unknown) and how it stands ([answer]); [deletes] = the history here is someone
- * else's, so it goes when they allow it.
+ * else's, so it goes when they allow it; [reads] = the source in use still has something to read.
  */
 data class AskedToFollow(
     val name: String,
     val answer: Link.Answer,
     val deletes: Boolean = false,
-)
+    val reads: Boolean = true,
+) {
+    /** What goes on here meanwhile (the source's name in it): never a source and its alerts where nothing is read. */
+    @get:StringRes
+    val goesOn: Int?
+        get() =
+            when {
+                answer == Link.Answer.Allowed -> null
+                reads -> if (answer.open) R.string.st_source_asked_goes_on else R.string.st_source_asked_stays
+                answer.open -> R.string.st_source_asked_nothing_until
+                else -> R.string.st_source_asked_nothing
+            }
+}
 
 /**
  * What this phone keeps for a source it doesn't read now (docs/44 Appendix G finding 12): the LibreLinkUp account (its
@@ -622,15 +635,16 @@ private fun AskedStrip(
     val name = asked.name.ifEmpty { stringResource(R.string.st_source_asked_someone) }
     val source = spec?.let { stringResource(it.titleRes()) }.orEmpty()
     val open = asked.answer.open
-    val said =
+    val answer =
         when (asked.answer) {
-            Link.Answer.Declined -> stringResource(R.string.st_source_asked_declined, name, source)
-            Link.Answer.InviteUsed -> stringResource(R.string.st_source_asked_used, name, source)
-            Link.Answer.Expired -> stringResource(R.string.st_source_asked_expired, name, source)
-            Link.Answer.Allowed -> stringResource(R.string.st_source_asked_allowed, name)
-            Link.Answer.Compare -> stringResource(R.string.st_source_asked_compare, name, source)
-            Link.Answer.None, Link.Answer.Cancelled -> stringResource(R.string.st_source_asked, name, source)
+            Link.Answer.Declined -> R.string.st_source_asked_declined
+            Link.Answer.InviteUsed -> R.string.st_source_asked_used
+            Link.Answer.Expired -> R.string.st_source_asked_expired
+            Link.Answer.Allowed -> R.string.st_source_asked_allowed
+            Link.Answer.Compare -> R.string.st_source_asked_compare
+            Link.Answer.None, Link.Answer.Cancelled -> R.string.st_source_asked
         }
+    val said = listOfNotNull(stringResource(answer, name), asked.goesOn?.let { stringResource(it, source) }).joinToString(" ")
     StateStrip(
         if (open) DsR.drawable.ds_ic_schedule else DsR.drawable.ds_ic_info,
         if (open && asked.deletes) said + " " + stringResource(R.string.st_source_asked_deletes) else said,

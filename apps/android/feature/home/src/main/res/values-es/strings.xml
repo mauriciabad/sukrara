@@ -361,11 +361,13 @@
     <string name="banner_asked_compare">Compara el código con %1$s</string>
     <string name="banner_asked_compare_unnamed">Compara el código de los dos móviles</string>
     <string name="banner_asked_waiting_text">Tu fuente y sus alertas siguen hasta entonces.</string>
+    <string name="banner_asked_waiting_nothing">Hasta entonces aquí no se lee nada: ni glucosa ni alertas.</string>
     <string name="banner_asked_declined">%1$s no te ha dado acceso</string>
     <string name="banner_asked_declined_unnamed">No te han dado acceso</string>
     <string name="banner_asked_used">Otro dispositivo usó antes la invitación</string>
     <string name="banner_asked_expired">La invitación caducó sin respuesta</string>
     <string name="banner_asked_ended_text">Nada ha cambiado: tu fuente y sus alertas siguen.</string>
+    <string name="banner_asked_ended_nothing">Ahora aquí no se lee nada: ni glucosa ni alertas.</string>
     <string name="banner_asked_action">Ver solicitud</string>
     <string name="reason_minimed_title">Sin lecturas de MiniMed Mobile</string>
     <string name="reason_minimed_allow">Permitir</string>

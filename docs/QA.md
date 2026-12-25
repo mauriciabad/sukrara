@@ -1719,7 +1719,13 @@ docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthe
       change, the notification, the other person's readings, no gap in *No data*. Then again with Decline, with *Cancel
       request*, with an invite left to expire, and with codes that differ nearby: the source, its history and its alerts are
       as they were. Your own other phone: the history stays, no reading twice, and a dose
-      logged on both counts once. Allow it while this phone is off and turn it on after the invite's end: it changes. Kill
+      logged on both counts once. Allow it while this phone is off and turn it on after the invite's end, and again
+      four days later: it changes, and *expired* never shows. Let one expire, close it with *Not now*: their list doesn't
+      have this phone. Forget the sensor (or sign out) while it waits: home and Settings › Source say that nothing is read;
+      close the app, allow it: it changes within 15 minutes. With the link as the source and its follow removed, open
+      another person's invite: *Is it the same person?* first; *Someone else*: the history stays until they allow it. The
+      same person's new invite: nothing asked, the history stays. Mac: ask somebody followed before (*Keep it*) and cancel:
+      their history is still under *Also saved on this Mac*. Kill
       the app right after allowing: one of the two sources reads at every start. After an invite expired, paste another
       person's link: *Is it the same person?* comes before anything is sent. Nearby, before comparing the codes: *Compare the
       code with…*, not *Waiting for…*. Mac: the panel shows the request with *Cancel Request*, the notification has a sound;

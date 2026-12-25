@@ -265,6 +265,10 @@ class HomeGallery {
             // #392: a follow asked for while a source reads, which goes on
             "asked-follow" to
                 ui(Samples.wearer(), banner = BannerKind.AskedFollow).copy(askedFollow = AskedFollowTip("Ana", "0420", Link.Answer.None)),
+            // the source has nothing left to read meanwhile: never "your source goes on"
+            "asked-follow-nothing" to
+                ui(Samples.wearer(), banner = BannerKind.AskedFollow)
+                    .copy(askedFollow = AskedFollowTip("Ana", "0420", Link.Answer.None, reads = false)),
         )
     }
 

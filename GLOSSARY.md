@@ -345,7 +345,8 @@ The link or QR code that lets one person ask to follow you. It works once.
 _Avoid_: share code · código de compartir
 
 **Follow** · Seguir:
-To see another person's glucose in your Sukrara. Asking for it is **ask to follow** · **pedir seguir a alguien**.
+To see another person's glucose in your Sukrara. Asking for it is **ask to follow** · **pedir seguir a alguien**;
+what waits until they allow it is the **request** · **solicitud**.
 _Avoid_: connect, join · conectar, unirse
 
 **Can add treatments** · Puede añadir tratamientos:

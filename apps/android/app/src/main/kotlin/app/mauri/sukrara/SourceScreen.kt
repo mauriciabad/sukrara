@@ -139,6 +139,7 @@ internal fun SourceScreen(
     val follow by graph.follower.engine.state
         .collectAsStateWithLifecycle()
     val askedDeletes by graph.askedDeletes.collectAsStateWithLifecycle(false)
+    val askedReads by graph.askedReads.collectAsStateWithLifecycle(true)
     // a live follow found behind the source in use at start: asked here, never left unasked (link.json `behind`)
     val behind by graph.followBehind.collectAsStateWithLifecycle()
     behind?.let { inUse ->
@@ -189,7 +190,7 @@ internal fun SourceScreen(
                 answered = answered || stored != null,
                 saved = saved,
                 untold = untold,
-                asked = follow.asked?.let { AskedToFollow(it.name, it.answer, askedDeletes) },
+                asked = follow.asked?.let { AskedToFollow(it.name, it.answer, askedDeletes, askedReads) },
                 careLinkOnly = spec?.kind == SourceKind.MiniMed && spec.person == Person.Yours && careLinkOnly,
             ),
             now,

@@ -28,12 +28,17 @@ interface Alarms {
 class HealthCheck(
     private val alarms: Alarms,
     private val starter: MonitorStarter,
+    /**
+     * What else waits for something while no service runs: a request to follow someone, asked beside a source with nothing left to
+     * read (#392). The phone stays awake until it returns.
+     */
+    private val waiting: suspend () -> Unit = {},
 ) {
     fun schedule() = alarms.scheduleHealthCheck(INTERVAL)
 
     suspend fun onFire(): StartResult {
         schedule()
-        return starter.start(StartReason.HealthCheck)
+        return starter.start(StartReason.HealthCheck).also { waiting() }
     }
 
     companion object {

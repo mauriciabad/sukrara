@@ -100,6 +100,12 @@ interface SourcePort {
     suspend fun follow(asked: AskedBeside)
 
     /**
+     * Whether the change for [asked] was made: the source is a link, and another person shows here than when it was asked. A link that
+     * was the source by then, its own follow over, still shows that person.
+     */
+    suspend fun made(asked: AskedBeside): Boolean = false
+
+    /**
      * Finishes a change of whose glucose that was cut before the history went (Android ended the app): it goes now, before
      * anything of the new person's is stored or shown.
      */

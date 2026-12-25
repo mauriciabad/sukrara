@@ -82,7 +82,9 @@ whose `sid` differs from the one the follower already has is rejected: a stream'
   ("spam" after ~47 events).
 - **Addressable events need strictly increasing `created_at`** per (author, kind, `d`) — two versions in the same
   second are rejected ("replaced: have newer event"), which can leave a stale owner backup.
-- Gift wraps' outer `created_at` is randomised up to 2 days into the past (NIP-59): subscribe with `since` ≥ 3 days.
+- Gift wraps' outer `created_at` is randomised up to 2 days into the past (NIP-59): subscribe with `since` ≥ 3 days. A
+  follower whose request has no answer yet counts them from when it first asked, not from now: the key delivery waits
+  30 days on the relays, and a device that was off for a week still hears it (#392).
 - The owner's inbox (wraps to `I`) is subscribed **without `since`**, so a phone that was off still gets every request
   the relays keep; the relays send them all again at each connect. The owner handles each wrap once: it remembers the
   ids it handled for 14 days (longer than any wrap to `I` lives, 7 d), verifies a wrap before it counts, and remembers
@@ -519,9 +521,10 @@ that is off for days and relays that drop events. Pinned by [sync/leave.json](sy
 
 **Follower** (Android and Mac):
 - *Stop following* sends `leave` while the follower is approved or its request waits (status `requested` or `active`);
-  *Cancel* on a waiting request is the same. Nothing is sent for a follow that already ended (declined, invite used,
-  expired, removed), for *Different code* in a nearby pairing (the phone that answered isn't the wearer's), or when
-  the follower key can't be read.
+  *Cancel* on a waiting request is the same, and so is closing a request that **expired** here, or asking with another
+  invite in its place (#392): the wearer may have allowed it in time without this device hearing, and would go on
+  listing it. Nothing is sent for a follow that the wearer ended (declined, invite used, removed), for *Different code*
+  in a nearby pairing (the phone that answered isn't the wearer's), or when the follower key can't be read.
 - The wrap is made **before** `F` and the stream are deleted: sealed by `F`, rumor `created_at` = now, absolute
   expiration now + 365 d. Then `F`, the read keys and the wearer's data are deleted as before.
 - **Leave outbox**: the signed wrap (never `F`), the stream's relays and the wearer's name are saved on the device
@@ -587,7 +590,11 @@ follower sees who is inviting before asking.
   requesters still get `invite-used`.
 - **Unanswered until it expires**: the owner never allows a request on an expired invite (or nearby offer), and
   nothing is sent to say so. The follower keeps the invite's expiry `x` from when it joined and stops waiting at it,
-  with a local status (*expired*) and a way to join with a new invite; it never sends the request again (#181).
+  with a local status (*expired*) and a way to join with a new invite (#181). An answer given in time counts whenever it
+  is heard, for as long as the person hasn't closed the request (#392): past `x` the follower reads the relays before it
+  calls the request expired, and goes on sending the request at each connect. An owner that allowed that `F` answers a
+  request from an active follower with the key; one that didn't ignores it (the invite is over), so it is never asked
+  twice.
 - A leak before the intended follower uses the link lets someone ask in their place with any name and picture.
   Protection: the single claim, the `invite-used` notice to the real follower (who then tells the owner), and the
   owner's Allow. When others tried the invite (`others` > 0) the owner types the follower's **match code** =

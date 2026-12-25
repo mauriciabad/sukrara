@@ -21,7 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * The follower role for setup and the Following page, with what the rest of the app does around it: a join starts
  * monitoring afresh (no alarm armed from a previous role: the alert state and "monitoring since" are reset, then the
- * service connects and sends the request). One asked for beside the source in use changes nothing here ([AskedFollow]).
+ * service connects and sends the request). One asked for beside the source in use, or over someone else's history, changes nothing
+ * here ([AskedFollow]).
  * Leaving is [AppLink]'s (one person, one link).
  */
 class AppFollowerSharing(
@@ -32,8 +33,8 @@ class AppFollowerSharing(
      */
     private val resetMonitoring: suspend (fence: Boolean) -> Unit,
     private val startMonitoring: suspend () -> Unit,
-    /** Sukrara on your other phone is the source: your history here stays with the join, as the question before it says. */
-    private val yours: suspend () -> Boolean = { false },
+    /** There is a history here: asking never deletes it, whoever's it is (setup asks whose it is first; [AskedFollow] changes it). */
+    private val held: suspend () -> Boolean = { true },
 ) : FollowerSharing {
     override val state: StateFlow<FollowState> = engine.state
 
@@ -52,7 +53,7 @@ class AppFollowerSharing(
         invite: Invite,
         me: Profile?,
         beside: AskedBeside?,
-    ): JoinResult = started(engine.join(invite, me, beside, keepHistory = yours()), beside)
+    ): JoinResult = started(engine.join(invite, me, beside, keepHistory = held()), beside)
 
     override suspend fun cancelRequest(): Boolean = engine.cancelRequest()
 
@@ -62,15 +63,18 @@ class AppFollowerSharing(
         offer: NearbyOffer,
         me: Profile?,
         beside: AskedBeside?,
-    ): JoinResult = started(engine.joinNearby(offer, me, beside, keepHistory = yours()), beside)
+    ): JoinResult = started(engine.joinNearby(offer, me, beside, keepHistory = held()), beside)
 
-    /** Beside a source that is read here nothing of its monitoring changes: [AskedFollow] sends the request and hears the answer. */
+    /**
+     * Beside a source that is read here nothing of its monitoring changes: [AskedFollow] sends the request and hears the answer. When
+     * the source is the link already, whose follow is over, the service does (a running one stays as it is).
+     */
     private suspend fun started(
         result: JoinResult,
         beside: AskedBeside?,
     ): JoinResult {
-        if (result == JoinResult.Joined && beside == null) {
-            resetMonitoring(false)
+        if (result == JoinResult.Joined) {
+            if (beside == null) resetMonitoring(false)
             startMonitoring()
         }
         return result

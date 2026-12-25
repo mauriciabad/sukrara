@@ -1708,9 +1708,7 @@ private fun banner(
                         }
                     }
                 },
-                stringResource(
-                    if (tip.answer.open) R.string.banner_asked_waiting_text else R.string.banner_asked_ended_text,
-                ),
+                stringResource(tip.text),
                 stringResource(R.string.banner_asked_action),
                 open(HomeAction.OpenSource),
                 dismiss,
