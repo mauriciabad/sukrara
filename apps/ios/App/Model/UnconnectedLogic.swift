@@ -26,6 +26,7 @@ final class UnconnectedLogic: Logic {
     func set(sensorEnd: SensorEndSettings) async -> Answer { no }
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer { no }
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { .failure(.noLogic) }
+    func open(invite: String) async -> Answer { no }
     func forgetInvite() async {}
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { no }
     func stopFollowing() async -> Answer { no }

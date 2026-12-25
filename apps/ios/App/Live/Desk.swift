@@ -20,6 +20,7 @@ protocol Desk: AnyObject {
     // as in `Logic`
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal>
+    func open(invite: String) async -> Answer
     func forgetInvite() async
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer
     func stopFollowing() async -> Answer

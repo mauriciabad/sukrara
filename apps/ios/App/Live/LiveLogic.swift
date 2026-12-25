@@ -551,6 +551,11 @@ final class LiveLogic: Logic {
 
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer { await told(desk.choose(person, kind)) }
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { await told(desk.lookUp(invite: invite)) }
+    func open(invite: String) async -> Answer {
+        // it may have started the app: the desk begins once what was kept is read
+        await settled()
+        return await told(desk.open(invite: invite))
+    }
     func forgetInvite() async {
         await desk.forgetInvite()
         await settled()

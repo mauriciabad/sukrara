@@ -17,6 +17,8 @@ nonisolated struct AccountCalls<Snapshot: Sendable>: Sendable {
     var write: @Sendable (Treatment) async -> Bool
     /// What a snapshot says of that person; nil = it speaks of someone else, or of nobody yet.
     var heard: @Sendable (Snapshot, Date) -> Heard?
+    /// Older days are being read and stored now, a page at a time: no snapshot has them. nil = this service gives none.
+    var isFilling: (@Sendable (Snapshot) -> Bool)?
 }
 
 /// An account or a site as a `LiveSource`: the shared code signs in, asks, waits and keeps; this tells what changed.
@@ -27,11 +29,14 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
     private var tell: ((SourceNews) -> Void)?
     private var last: Snapshot?
     private var heard: Heard?
+    private var isFilling = false
     private var tasks: [Task<Void, Never>] = []
     private var asked = Date.distantPast
 
     /// iOS wakes the app for more than one reason at once: they ask one time.
     static var pause: TimeInterval { 45 }
+    /// How far back what is stored is told.
+    static var span: TimeInterval { 90 * 86_400 }
 
     init(_ kind: SourceKind, clock: any TimeSource = SystemClock(), calls: AccountCalls<Snapshot>) {
         self.kind = kind
@@ -45,8 +50,10 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
         tasks = [
             Task { [weak self, calls, clock] in
                 await calls.begin()
-                // what earlier runs stored, before anything of today
-                let from = since ?? clock.now.addingTimeInterval(-90 * 86_400)
+                // what earlier runs stored, before anything of today. Older days may have come after newer ones, and iOS may
+                // have ended the app before they were told: the hub's newest says nothing of them
+                let all = clock.now.addingTimeInterval(-Self.span)
+                let from = calls.isFilling == nil ? since ?? all : all
                 let kept = await calls.readings(from)
                 var isFirst = true
                 for await snapshot in await calls.snapshots() {
@@ -75,6 +82,18 @@ final class AccountSource<Snapshot: Sendable>: LiveSource {
             tell?(item)
             // right after whose they are
             if case .history = item, !kept.isEmpty { tell?(.readings(kept)) }
+        }
+        let wasFilling = isFilling
+        isFilling = calls.isFilling?(snapshot) ?? false
+        if wasFilling, !isFilling { tellOlder(of: new.history) }
+    }
+
+    /// The older days have come, all or as many as did.
+    private func tellOlder(of history: String) {
+        Task { [weak self, calls, clock] in
+            let kept = await calls.readings(clock.now.addingTimeInterval(-Self.span))
+            guard let self, heard?.history == history, !kept.isEmpty else { return }
+            tell?(.readings(kept))
         }
     }
 

@@ -138,6 +138,15 @@
                 ? .success(InviteFacts(link: invite, by: "Ana")) : .failure(.notAnInvite)
         }
 
+        func open(invite: String) async -> Answer {
+            switch await lookUp(invite: invite) {
+            case .success(let found):
+                facts.link.opened = found
+                return done()
+            case .failure(let why): return .failure(why)
+            }
+        }
+
         func forgetInvite() async {
             facts.link.opened = nil
             tell(.link(facts.link))

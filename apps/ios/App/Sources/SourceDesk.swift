@@ -87,6 +87,8 @@ final class SourceDesk: Desk, Accounts {
     /// The invites looked up in this run, by their link.
     private var invites: [String: Invite] = [:]
     private var openedInvite: InviteFacts?
+    /// The last link that was opened, while it is wanted: looked up now, or found.
+    private var openedLink: UUID?
     private var told: (source: SourceFacts?, accounts: AccountFacts?, link: LinkFacts?) = (nil, nil, nil)
 
     init(places: SourcePlaces, sensor: (any SensorSource)?, clock: any TimeSource = SystemClock()) {
@@ -612,19 +614,29 @@ final class SourceDesk: Desk, Accounts {
         text.split(whereSeparator: \.isWhitespace).map(String.init).first { InviteLink.parse($0) != nil } ?? text
     }
 
-    /// A link that was opened: looked up, and kept until it is answered.
+    /// A link that was opened, maybe the one that started the app: looked up, and kept until it is answered. A newer link
+    /// takes its place.
     func open(invite text: String) async -> Answer {
-        switch await lookUp(invite: text) {
+        await opening?.value
+        await forgetInvite()
+        let mine = UUID()
+        openedLink = mine
+        let found = await lookUp(invite: text)
+        guard openedLink == mine else { return .failure(.cancelled) }
+        switch found {
         case .success(let invite):
             openedInvite = invite
             tellLink()
             return .success(())
-        case .failure(let why): return .failure(why)
+        case .failure(let why):
+            openedLink = nil
+            return .failure(why)
         }
     }
 
     func forgetInvite() async {
-        openedInvite = nil
+        if openedLink != nil, openedInvite == nil { await follower.cancelJoin() }
+        (openedLink, openedInvite) = (nil, nil)
         tellLink()
     }
 
@@ -637,7 +649,7 @@ final class SourceDesk: Desk, Accounts {
         guard let found = invites[invite.link] else { return .failure(.notAnInvite) }
         await follower.setProfile(name: name.orNil ?? Self.phoneName, avatar: nil)
         do { try await follower.join(invite: found) } catch { return .failure(Self.refusal(error)) }
-        openedInvite = nil
+        (openedLink, openedInvite) = (nil, nil)
         invites = [:]
         _ = change { $0.follows = found.identity }
         let answer = await pick(SourceChoice.Read(person: whose, kind: .sukrara, of: found.identity))

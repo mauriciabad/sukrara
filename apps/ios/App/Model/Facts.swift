@@ -142,8 +142,8 @@ nonisolated struct LinkFacts: Equatable, Sendable {
     var canWrite = false
     var path = Path.internet
     var heard: Date?
-    /// The invite whose link was opened and that nobody answered yet, already looked up. The logic keeps it, so it is
-    /// still there when iOS ended the app meanwhile.
+    /// The invite whose link was opened and that nobody answered yet, already looked up. It goes with the app: the link
+    /// is still where it was.
     var opened: InviteFacts?
 }
 

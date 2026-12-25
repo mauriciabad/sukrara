@@ -33,7 +33,7 @@ final class NightscoutLive: LiveSource {
                     await source.retry()
                 },
                 readings: { await source.readings(since: $0) }, write: { await source.write($0) },
-                heard: { $0.heard(of: root, at: $1) }))
+                heard: { $0.heard(of: root, at: $1) }, isFilling: { $0.bringingBackTo != nil }))
     }
 
     func start(since: Date?, telling tell: @escaping (SourceNews) -> Void) {
