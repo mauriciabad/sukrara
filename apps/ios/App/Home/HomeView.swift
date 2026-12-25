@@ -197,7 +197,8 @@ private struct GlucosePage: View {
     }
 }
 
-/// Following: whose glucose it is, and when it was heard, as the page's title. What this phone reads itself needs none.
+/// Whose glucose it is, as the page's title, and when it was heard, or through what it comes. Your own that this phone reads
+/// itself needs none.
 private struct FollowedTitle: ViewModifier {
     let now: Date
     @Binding var path: NavigationPath
@@ -221,6 +222,11 @@ private struct FollowedTitle: ViewModifier {
                     }
                     .sharedBackgroundVisibility(.hidden)
                 }
+        } else if model.isFollowing, let name = model.glucose.name {
+            content
+                .navigationTitle(Text(verbatim: name))
+                .navigationSubtitle(Text(verbatim: Words.name(model.source.kind)))
+                .toolbarTitleDisplayMode(.inlineLarge)
         } else {
             content.toolbarVisibility(.hidden, for: .navigationBar)
         }
