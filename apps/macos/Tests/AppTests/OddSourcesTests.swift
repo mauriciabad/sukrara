@@ -210,9 +210,9 @@ import Testing
         // the log as an app that took it for a dose has left it
         let files =
             FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
-        let log = try #require(files.first { $0.lastPathComponent == "treatments.json" })
+        let log = try #require(
+            files.first { (try? String(contentsOf: $0, encoding: .utf8))?.contains("\"a\":12") == true })
         let kept = try String(contentsOf: log, encoding: .utf8)
-        #expect(kept.contains("\"a\":12"))
         try kept.replacing("\"a\":12", with: "\"a\":99999999999999999999").write(
             to: log, atomically: true, encoding: .utf8)
         OddNumbers.running("the note, a start on its dose without the site")

@@ -12,24 +12,10 @@ import Testing
     let v = OgsVectors.shared
     let crypto = NostrSDKCrypto()
 
-    /// As `giftWrap` makes it, with `time` for the message inside (NIP-59).
-    func sealed(from sender: SecretKeyHex, time: UInt64) throws -> SignedEvent {
-        let (me, to) = (try crypto.publicKey(of: sender), v.pub("F"))
-        let message =
-            #"{"pubkey":"\#(me)","created_at":\#(time),"kind":\#(Wire.kindToFollower),"tags":[],"content":"{}"}"#
-        let seal = try crypto.sign(
-            kind: 13, content: crypto.nip44Encrypt(message, from: sender, to: to), tags: [], createdAt: v.now,
-            with: sender)
-        let once = crypto.generateSecret()
-        return try crypto.sign(
-            kind: Wire.kindWrap, content: crypto.nip44Encrypt(seal.json(), from: once, to: to), tags: [["p", to]],
-            createdAt: v.now, with: once)
-    }
-
     @Test(arguments: [0, 1_792_000_000, UInt64(Int64.max), UInt64(Int64.max) + 1, .max])
     func aStrangersTimeNeverEndsTheApp(time: UInt64) throws {
-        let stranger = crypto.generateSecret()
-        let wrap = try sealed(from: stranger, time: time)
+        let stranger = Stranger()
+        let wrap = try stranger.wrap(stranger.message(time: "\(time)"), to: v.pub("F"), time: v.now)
         OddNumbers.running("a sealed message of \(time)")
         let rumor = try crypto.unwrap(wrap, with: v.secret("F"))
         #expect(rumor.createdAt == Int(clamping: time))

@@ -91,6 +91,6 @@ public enum PumpTimeLeft {
         } else {
             return nil
         }
-        return max(0, Int64(clamping: left.rounded()) - (now - last.t))
+        return max(0, Int64(clamping: max(0, left).rounded()) - (now - last.t))
     }
 }

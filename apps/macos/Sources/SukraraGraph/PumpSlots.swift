@@ -118,7 +118,7 @@ enum PumpSlots {
         case .more:
             // the owner: the value when it has one ("+35%", a target), else her system's word
             let pct: String? = s.percent.flatMap { p in
-                let k = whole(p) - 100
+                let k = max(whole(p), .min / 2) - 100  // room for the sum
                 return k == 0 ? nil : "\(k > 0 ? "+" : "−")\(abs(k))%"
             }
             let word = pct ?? s.target.map { unit.format(whole($0), locale: w.locale) } ?? d.pumpMode(s.name, s.kind)
