@@ -32,7 +32,7 @@ struct SensorView: View {
                         }
                     }
                     if isTaken { Text("Another phone or app reads the sensor").foregroundStyle(.secondary) }
-                    Button(isTaken ? "Scan Again" : "Scan Your Sensor") { scans = .sensor }
+                    Button(isTaken ? "Scan Again" : isPaired ? "Scan New Sensor" : "Scan Your Sensor") { scans = .sensor }
                         .greyed(.unless(isRead, "Choose “Sukrara reads your sensor” in Source first"))
                 }
                 if isPaired {
