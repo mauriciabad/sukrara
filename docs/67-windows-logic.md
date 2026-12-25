@@ -72,6 +72,7 @@ window → {"m":"quit","q":9}   logic → {"m":"ok","q":9}   and it ends
 | The window dies | The job object ends the logic; `Sukrara.Restart` opens Sukrara again |
 | Both, or the PC's files are broken | The notice left with Windows shows: *Sukrara may have stopped* |
 | A saved file of the logic is damaged | It sets the file aside, sends `{"m":"damaged","what":"treatments"}` and goes on; the window tells the person |
+| A database is of another version of Sukrara | Each version keeps its own file: the other's is put aside under its version (`sukrara.db.seen-v4`), and the one this version had left comes back. `damaged` with `by`: `anew` (there was none: a new history begins) or `back`. The window says it. Nothing is converted |
 
 **A ring counts as rung only once it was heard**, and only then goes to the disk. Saved before, a crash in between would lose the
 alarm. So after a start of either side a `ring` with a sound may come again, **only when the logic never got `rang` for it**: nobody can

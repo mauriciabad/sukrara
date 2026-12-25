@@ -44,7 +44,9 @@
     {"m": "beat", "starting": "readings", "ran": null},
     {"m": "beat", "starting": null, "ran": 1798135200},
     {"m": "ready"},
-    {"m": "damaged", "what": "treatments"},
+    {"m": "damaged", "what": "treatments", "by": null},
+    {"m": "damaged", "what": "readings", "by": "anew"},
+    {"m": "damaged", "what": "readings", "by": "back"},
     {"m": "ok", "q": 9},
     {"m": "failed", "q": 10, "why": "not_stored"},
 

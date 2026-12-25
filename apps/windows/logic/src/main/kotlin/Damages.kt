@@ -6,6 +6,7 @@ package app.mauri.sukrara.desktop
 import app.mauri.sukrara.core.data.CorruptFile
 import app.mauri.sukrara.core.data.CorruptionLog
 import app.mauri.sukrara.core.data.StoreKind
+import app.mauri.sukrara.core.data.db.DamagedDatabase
 import app.mauri.sukrara.core.data.db.PumpDatabase
 import app.mauri.sukrara.core.data.db.SukraraDatabase
 
@@ -23,13 +24,21 @@ class Damages(
                 // its rows came back in an earlier run, which told of it (rows that come back in this one are known by [told])
                 val old = owed && file.broughtBack != null
                 val first = told.add(file.quarantinedTo ?: file)
-                if (first && !old) send(Damaged(whatIs(file)))
+                if (first && !old) send(Damaged(whatIs(file), byVersion(file)))
                 // a copy whose rows are still coming back keeps its name until the next start
                 if (first && (old || !owed)) corruption.acknowledge(file)
             }
         }
 
     companion object {
+        /** [Damaged.by]. */
+        private fun byVersion(file: CorruptFile) =
+            when (file.reason) {
+                DamagedDatabase.BEGINS_ANEW -> "anew"
+                DamagedDatabase.ITS_OWN_BACK -> "back"
+                else -> null
+            }
+
         /** `readings` (with the treatments), `pump`, `passwords`, `alerts` (what they remembered), else the file's own name. */
         fun whatIs(file: CorruptFile) =
             when {

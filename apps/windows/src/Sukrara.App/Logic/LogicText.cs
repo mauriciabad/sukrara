@@ -37,8 +37,20 @@ static class LogicText
             $"{L10n.T("The PC's storage isn't taking new readings. Alerts still work, but what isn't saved is lost if Sukrara closes.")} {L10n.T("Sukrara keeps trying.")}",
             NoticeTone.Error);
 
-    /// <summary>The logic set a damaged file aside and goes on without what was in it.</summary>
-    public static NoticeContent Damaged(string what) => new(
+    /// <summary>The logic set a damaged file aside and goes on without what was in it; or a history of another version, which that
+    /// version shows again.</summary>
+    public static NoticeContent Damaged(string what, string? by = null) => by switch
+    {
+        "anew" => new(
+            L10n.T("This version begins a new history"),
+            L10n.T("It can't read the one until now. It is kept on this PC: the version before shows it again.")),
+        "back" => new(
+            L10n.T("Your history is as it was before the update"),
+            L10n.T("What came since is kept on this PC: the newer version shows it again.")),
+        _ => SetAside(what),
+    };
+
+    static NoticeContent SetAside(string what) => new(
         what switch
         {
             "readings" => L10n.T("Some of your readings were damaged"),
