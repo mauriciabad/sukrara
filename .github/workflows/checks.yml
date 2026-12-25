@@ -245,22 +245,23 @@ jobs:
         run: python3 tools/ci/caches.py
 
   # The iPhone app (apps/ios), on the Mac runner the `mac` job needs too (one at a time for the whole repository). So it runs
-  # only when something changed that the app is built from, and the timelines with restarts only when they go through what
-  # changed (changes.py). Its tests need no simulator: what the screens say, the sources, the sensor, the alerts up to the
-  # notification and every alert timeline run as Mac programs, built once. The Release build shows that what a person gets
-  # compiles, and that no debug code is in it; it isn't signed and nobody can install it. The `rules` job checks the format
-  # of its Swift files, on a free machine.
+  # only when something changed that the app is built from, once the free machine's `rules` passed (the format of its Swift
+  # files is among them), and the timelines with restarts only when they go through what changed (changes.py). Its tests need
+  # no simulator: what the screens say, the sources, the sensor, the alerts up to the notification and every alert timeline
+  # run as Mac programs, built once. The Release build shows that what a person gets compiles, and that no debug code is in
+  # it; it isn't signed and nobody can install it. Its minutes: docs/DEVELOPMENT.md, iPhone.
   iphone:
-    needs: changes
+    needs: [changes, rules]
     if: needs.changes.outputs.iphone == 'true'
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
       NSUnbufferedIO: "YES" # as in `mac`: the log of a run that hangs shows every test that ended
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The packages it links, as downloaded (compiled code can't be kept: a checkout's files are always newer)
+      # The packages it links, as downloaded: 285 MB, some 15 seconds less (a checkout's files are always newer than kept
+      # compiled code, which would be built again)
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/org.swift.swiftpm

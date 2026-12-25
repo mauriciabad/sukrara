@@ -20,6 +20,16 @@ final class MadeUpServers {
     private static let tools = URL(filePath: #filePath).deletingLastPathComponent()
         .appending(path: "../../../../tools").standardizedFileURL
 
+    /// Runs a script without asking the network for this computer's name, as Python's HTTP server does when it starts: GitHub's
+    /// Macs answer that after 36 seconds, for every server of every test.
+    private static let unnamed = """
+        import os, runpy, socket, sys
+        socket.getfqdn = lambda name="": name
+        sys.argv = sys.argv[1:]
+        sys.path[0] = os.path.dirname(sys.argv[0])
+        runpy.run_path(sys.argv[0], run_name="__main__")
+        """
+
     isolated deinit {
         processes.forEach { $0.terminate() }
         try? FileManager.default.removeItem(at: home)
@@ -38,7 +48,8 @@ final class MadeUpServers {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/env")
         process.arguments =
-            ["python3", Self.tools.appending(path: server.rawValue).path, "--port", "\(port)"] + arguments
+            ["python3", "-c", Self.unnamed, Self.tools.appending(path: server.rawValue).path, "--port", "\(port)"]
+            + arguments
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()
@@ -46,7 +57,9 @@ final class MadeUpServers {
         ports[server.rawValue] = port
         // it listens in a moment
         for _ in 0..<200 {
-            if (try? await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/_fake")!)) != nil { return }
+            if (try? await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/_fake")!)) != nil {
+                return
+            }
             if server == .relay, process.isRunning { try await Task.sleep(for: .milliseconds(700)); return }
             try await Task.sleep(for: .milliseconds(50))
         }

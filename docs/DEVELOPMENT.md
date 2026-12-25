@@ -286,9 +286,11 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
 - **On an iPhone**: with the owner's Apple account and the bundle id `app.mauri.sukrara`, from Xcode, Release. It needs the capabilities of
   `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
 - **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
-  `sensor`, `settings` or `sources` changed, because GitHub gives the repository one Mac with Xcode 27 at a time and the `mac` job (about 22
-  minutes) needs it too. The format is checked by the `rules` job, on a free machine. The timelines with restarts (8 minutes on the owner's Mac) run only when
-  something changed that they go through (`iphone-restarts` in `tools/ci/changes.py`). What the job costs there isn't measured yet.
+  `sensor`, `settings` or `sources` changed, and once the `rules` job has passed (a free machine; the Swift format is among its rules),
+  because GitHub gives the repository one Mac with Xcode 27 at a time and the `mac` job (about 25 minutes) needs it too. **Measured,
+  2026-12-25 with Xcode 27.1: 27 minutes**: 2½ building the tests, 8 running them, 11½ the timelines with restarts, 4 the Release build. The
+  timelines with restarts run only when something changed that they go through (`iphone-restarts` in `tools/ci/changes.py`): **without them
+  about 15**. Of the 8, 6½ were the tests' made-up servers asking the network for the computer's name; cured, not measured again.
 
 ## Garmin face on CI
 
