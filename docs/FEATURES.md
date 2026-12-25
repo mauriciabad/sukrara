@@ -5931,6 +5931,8 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
   new one gives glucose, or until it has been silent for 15 min itself; *Next* names the one that waits. Another person of the
   same LibreLinkUp account replaces the first at once; a new sensor takes over with its first reading. From following to an
   account it asks *Stop following Ana?*.
+- **Someone else's**: home's title is their name with the service under it, and Settings › Source says *Ana · LibreLinkUp*; an account
+  that doesn't say whose it is gives only the service.
 - **How it does**: *Works · last reading 2m ago*, *Late*, or the trouble with what helps (*Sign In Again*, *Try Again*, *Whose
   Glucose*). The last 24 h fill by themselves (LibreLinkUp's last 12). A Nightscout site's older days are fetched and kept, but
   reach neither the card nor its metrics (read in the code, not tried).
