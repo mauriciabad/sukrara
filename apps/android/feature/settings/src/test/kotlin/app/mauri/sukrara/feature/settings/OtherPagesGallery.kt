@@ -180,7 +180,17 @@ class OtherPagesGallery {
     /** An alert's page by day while night alerts are on: a night of one's own, and a follower's who never set one here. */
     @Composable
     private fun ByDay(kind: AlertKind, alarm: Boolean, theirNight: Boolean) {
-        val own = AlertSettings().let { if (theirNight) it else it.turnNight(true) }.let { it.withRule(kind, it.rule(kind).copy(alarm = alarm)) }
+        val own =
+            AlertSettings()
+                .let {
+                    if (theirNight) {
+                        it
+                    } else {
+                        it.turnNight(
+                            true,
+                        )
+                    }
+                }.let { it.withRule(kind, it.rule(kind).copy(alarm = alarm)) }
         AlertKindContent(
             kind,
             alerts.copy(

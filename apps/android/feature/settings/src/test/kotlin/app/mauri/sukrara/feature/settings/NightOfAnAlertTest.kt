@@ -68,7 +68,9 @@ class NightOfAnAlertTest {
     @Test
     fun `Use night alerts, pressed for the first time - the day's levels are the night's`() {
         val copied = "Starts as a copy of your alerts by day. Change what should be different at night."
-        show(day.withRule(AlertKind.LOW, day.rule(AlertKind.LOW).copy(threshold = 80.0))) { ui, edit -> NightAlertsContent(ui, edit, {}) {} }
+        show(
+            day.withRule(AlertKind.LOW, day.rule(AlertKind.LOW).copy(threshold = 80.0)),
+        ) { ui, edit -> NightAlertsContent(ui, edit, {}) {} }
         says(copied)
         press("Use night alerts")
         val night = store.state.value.night
@@ -92,7 +94,12 @@ class NightOfAnAlertTest {
         says("At night too")
         press("Like an alarm")
         compose.onNodeWithText("Turn off").performClick()
-        assertEquals(false, store.state.value.rule(AlertKind.VERY_LOW).alarm)
+        assertEquals(
+            false,
+            store.state.value
+                .rule(AlertKind.VERY_LOW)
+                .alarm,
+        )
         press("At night too")
         assertEquals(listOf(AlertKind.VERY_LOW), opened)
     }
@@ -101,7 +108,12 @@ class NightOfAnAlertTest {
     fun `Low like an alarm by day, with a night of one's own - it says the night has a notification`() {
         show(day.turnNight(true)) { ui, edit -> AlertKindContent(AlertKind.LOW, ui, FakeClock(), AlertKindActions(edit)) {} }
         press("Like an alarm")
-        assertEquals(true, store.state.value.rule(AlertKind.LOW).alarm)
+        assertEquals(
+            true,
+            store.state.value
+                .rule(AlertKind.LOW)
+                .alarm,
+        )
         says("At night: a notification")
         compose.onNodeWithText("At night too").assertDoesNotExist()
     }
