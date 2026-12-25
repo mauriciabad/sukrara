@@ -38,7 +38,7 @@ owner's: little code of our own.
 | Without administrator rights | Yes: `PrivilegesRequired=lowest` [never asks](https://jrsoftware.org/ishelp/topic_setup_privilegesrequired.htm) | Yes | Yes, in `%LocalAppData%` | Yes, per person | Yes |
 | First download, no certificate | SmartScreen: [*Windows protected your PC*](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation), *Run anyway* | The same | The same | [Doesn't install](https://learn.microsoft.com/en-us/windows/msix/app-installer/installing-windows10-apps-web): it must be signed by a certificate Windows trusts | No warning: [Microsoft signs it](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), free |
 | Where an update comes from | Ed25519 over the whole file; version and processor inside it, so an old signed update can't pass for a new one | Ed25519 over the file | Its own: [a checksum in the same feed](https://github.com/velopack/velopack/blob/master/src/lib-rust/src/manager.rs), nothing if the feed is taken over. Ours goes [before it](https://github.com/velopack/velopack/blob/master/src/lib-csharp/Sources/IUpdateSource.cs): as in 1 | The package's certificate | Microsoft's |
-| Without alerts during an update | Quit, two renames, start | Quit, every file copied, start | Quit, [unpack](https://github.com/velopack/velopack/blob/master/src/bins/src/commands/apply.rs), two renames, start: 5 to 6 s here, from the old one's end to the new one's start | Windows refuses while the app runs, [unless asked to close it](https://devblogs.microsoft.com/insidemsix/msix-servicing-while-in-use/) | Not confirmed: closes it, or waits |
+| Without alerts during an update | Quit, two renames, start | Quit, every file copied, start | Quit, [unpack](https://github.com/velopack/velopack/blob/master/src/bins/src/commands/apply.rs), two renames, start: 5 to 6 s here, from the old one's end to the new one's start | Windows refuses while the app runs, [unless asked to close it](https://devblogs.microsoft.com/insidemsix/msix-servicing-while-in-use/) | [Waits until it is closed](#an-update-by-the-store), then as long as the person takes in the Store |
 | x64 and arm64 | An installer each | The same | The same | One bundle | One bundle |
 | Start with Windows | The `Run` key; the switch in Windows' settings respected | The same | The same | A startup task: the same switch | The same |
 | Notifications, `sukrara:` links | Our own id, which the app registers; links in the registry | The same | The same | In the manifest; web links open the app too | The same |
@@ -166,8 +166,8 @@ says so, when those are all that is red or still runs. A release with `windows` 
 ## The package, and the Widgets board
 
 The Microsoft Store's version is the same program in an MSIX: `apps/windows/package/` has its manifest, its texts and its build
-(`Package.targets`), which `Sukrara.csproj` takes in only with `SukraraPackaged=true`. The program asks Windows whether it runs from a
-package (`PackageIdentity`), and then has widgets and no updater. **The website's version has nothing of it**: no program, library,
+(`Package.targets`), which `Sukrara.csproj` takes in only with `SukraraPackaged=true`. The program asks Windows whether it runs from that
+package (`PackageIdentity`), and then has widgets, and the Store as its updater. **The website's version has nothing of it**: no program, library,
 registration or COM class (`WidgetPackageTests`; the release script refuses a build with a widget file).
 
 **What Windows asks of a widget** (Microsoft's pages, with the day each was last changed):
@@ -193,27 +193,88 @@ Windows starts the program, with its reading's day and time under it.
 `makeappx` takes the manifest. The three cards were looked at as pictures. **Seen by nobody:** the package installed, the widgets on a board,
 Narrator on one, the click, how fast the glucose replaces *Getting your glucose…*. Nothing was registered, installed or signed.
 
-**With the first package, before anything else** (QA.md Q39 has the rest):
+If a card stays too long after its program ended, there is one that hides its number by itself to try: the card's language has `utcNow()`,
+and no page says whether the board knows it, or when it looks.
 
-1. Does the resting card arrive after `Deactivate`, and is it the one that shows when the board opens? All of the above stands on it.
-2. Does the board say `Activate` right after a widget is added? If not, it stays at *Getting your glucose…* until the next time.
-3. End `Sukrara.Widget.exe` with the board open: what stays, for how long? If too long, try a card that hides its number by itself: the
-   card's language has `utcNow()`, and no page says whether the board knows it, or when it looks.
-4. A small widget on the lock screen of a PC that slept.
+### An update by the Store
 
-**What a package changes for the rest of the app, and isn't written yet** (`STORE_WAITS` in the script, which refuses a release until then).
-A package writes the registry [only for itself](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes) (2026-10-12), so:
+*Read 2026-12-25; tried by nobody with Sukrara. The Store's own pages don't say what it does to a program that never closes.*
 
-- [ ] **Alerts:** a package's notifications go through its manifest (`toastNotificationActivation` and a COM class); Sukrara registers
-      them itself (`NotificationActivator`). As it is now, **it would alert nobody**.
-- [ ] ***Start with Windows*:** the switch writes the `Run` key, which Windows wouldn't see. A package has a startup task.
-- [ ] **An update by the Store** of a Sukrara that watches: does it close it, and does it open it again? [The notice](#the-notice) isn't
-      left before one.
-- [ ] Both versions on one PC: one runs at a time, and the widgets only know the package's.
-- [ ] In Settings, *Sukrara has no widget on Windows yet* becomes where to get them; the website's `/windows/` says the same.
+| | What is said, by whom | What it means here |
+|---|---|---|
+| A running app | "If your application is open when users install an update to it, the application closes" ([Microsoft](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/desktop-to-uwp-extensions#restart-automatically-after-receiving-an-update-from-the-microsoft-store), 2026-09-28). In one PC's log: a few tries that fail because it is in use, then one that ends it by force ([PowerShell 28272](https://github.com/PowerShell/PowerShell/issues/28272), Windows 11 26H2, 2026-10-28) | At any hour, an alarm or not |
+| What it hears first | `WM_QUERYENDSESSION`, `WM_ENDSESSION`, `WM_CLOSE` in each top-level window, then 30 s (the same page). `PackageCatalog.PackageUpdating` [exists](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.packagecatalog.packageupdating) (2025-11-21) and promises no time | Sukrara's tray window hears the first; enough to leave a notice |
+| A program with no window | Hears nothing and is ended after about 33 s ([WindowsAppSDK 6797](https://github.com/microsoft/WindowsAppSDK/issues/6797), measured, 2026-09-24) | The widgets' program has a hidden window now (`WidgetsWindow`) |
+| **A PC in standby** | Windows freezes the programs, updates the package all the same, and ends the frozen ones, which heard nothing (the same issue, a publisher's measurements and dumps, 2026-10-12) | The worst case: nobody watches when the PC wakes, and no notice was left. *Sukrara may have stopped* was taken away before the sleep |
+| Is it opened again? | Yes, with `RegisterApplicationRestart` (Microsoft, the first page). Others saw it work within 2 s, some also before the 60 s its page asks for ([1](https://github.com/abhee235/kuchu/pull/3), [2](https://github.com/Guck111/calm-calendar/pull/311)), and one of long standing says that it no longer does on Windows 11 26H2 ([Monitorian 819](https://github.com/emoacht/Monitorian/issues/819), 2026-12-04) | Not to be counted on. Sukrara registers all the same |
+| **`UpdateWhileInUse` = `defer`** | Windows 11 24H2 and later: the update waits "until the next time the app is restarted by the user or a system reboot", also against whoever forces it ([Microsoft](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-uap17-updatewhileinuse), 2026-06-17). Windows Terminal, Notepad and PowerShell have it. It also holds for a frozen program (6797). One report that Windows 11 25H2 ignores it ([410](https://github.com/MicrosoftDocs/winrt-related/issues/410), 2026-02-10), later ones that 25H2 (6797) and 26H2 (28272) do hold the update | **Chosen** |
+| Can it wait for ever? | Yes. Terminal's makers: the Store "will no longer install updates to Terminal while any part of it is running", the ones a person asks for too ([18866](https://github.com/microsoft/terminal/issues/18866), 2025-05-07). When it goes in after the app has closed: nobody says; asked of Microsoft in 6797, unanswered | The panel says that one waits, and closes Sukrara for it |
+| How the app knows of one | `StoreContext.GetAppAndOptionalStorePackageUpdatesAsync`: every 30 minutes, ten times a day at most, up to some hours after the publication ([Microsoft](https://learn.microsoft.com/en-us/uwp/api/windows.services.store.storecontext.getappandoptionalstorepackageupdatesasync), 2026-10-21) | Asked once a day |
+| Scheduled notifications after an update | **Not confirmed**: no page says whether they stay | To be tried first of all: the notice stands on it |
 
-**Steps, once the account is there:** its *Product identity* (name, publisher) goes into `Package.appxmanifest` · the list above, tried on
-a PC of our own · `package --logic <zip>` · the owner uploads both files; the Store signs them.
+**Decided** (2026-12-25):
+
+1. **The Store never closes a Sukrara that watches**: `defer`.
+2. **The Store's version is for Windows 11 24H2 and later** (`MinVersion` 10.0.26100). On an older one `defer` does nothing, and the row about standby would leave
+   somebody without alerts and without a word. Those have the website's version; widgets need Windows 11 anyway.
+3. **An update is the person's, as in the website's version.** `StoreUpdater` asks the Store once a day; the panel says *Sukrara 0.2.0 is available*. *Close and
+   update* (not while an alert is up) opens Sukrara's page in the Store, leaves the notice for five minutes later, ends the widgets' program and quits. In the Store
+   the person presses *Update* and then *Open*. The notice then has **Open Sukrara** and **Open the Store**, and goes once the new version watches.
+4. **If Windows closes it all the same**, it leaves the same notice before it goes, and Windows may open it again (`RegisterApplicationRestart`).
+5. **One that matters** ([above](#an-update-that-matters)) is a submission marked *Make this update mandatory* in Partner Center: Windows then says so once.
+
+**Left out**: installing from inside Sukrara (`RequestDownloadAndInstallStorePackageUpdatesAsync`). With `defer` it is refused while Sukrara runs, so a helper outside the
+package would have to close it, wait and open it again: other projects wrote one ([FaifoCode](https://github.com/ketvietlab/faifocode/pull/1171),
+[Chudware](https://github.com/Chudware-Foundation/Chudware/pull/774)), and none has seen it work with a real update of the Store.
+
+### What a package changes for the rest of the app
+
+All of it is written and has its tests. **None of it was seen in an installed package yet** (`STORE_WAITS` in the release script refuses a release until then).
+
+| | Why it is another way | What Sukrara does |
+|---|---|---|
+| **Alerts** | A package's name, icon and what a click starts come from its manifest. Told them by the program, the Windows App SDK refuses ([its code](https://github.com/microsoft/WindowsAppSDK/blob/main/dev/AppNotifications/AppNotificationManager.cpp): `E_ILLEGAL_METHOD_CALL`), so as it was **it would have alerted nobody** | `toastNotificationActivation` and a COM class in the manifest; `NotificationActivator` tells neither. *Do not disturb* and the person's switches are read under the package's own name, `MauriciAbad.Sukrara_0sjvswt6g0p1r!Sukrara` |
+| **Start with Windows** | What a package writes to the registry [only it reads](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes) (2026-10-12) | The package's [startup task](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptask) (`PackageStartup`), off until the person turns it on. Turned off in the Task Manager, no program can turn it on: the switch is off, says so and opens that page |
+| **Its data** | Windows shows a package the real `AppData`, lets it change the files that are there and keeps the new ones elsewhere (the page of the row above). A database of the website's version would be changed in one place and have its journal in another | A folder of its own, named outright: `%LOCALAPPDATA%\Packages\<family>\LocalCache\Sukrara`. [The one Windows doesn't back up to the cloud](https://learn.microsoft.com/en-us/uwp/api/windows.storage.applicationdata.localcachefolder) (2026-10-21). **Windows deletes it with the app, and doesn't ask** |
+| **Camera, Bluetooth** | Windows refuses both to a package that doesn't name them | `webcam`, `bluetooth` in the manifest. The Store's page lists them |
+| **Links, the taskbar button's list** | The manifest's; Windows doesn't let others start a package's program by its path | `sukrara:` in the manifest; the list through Windows' `JumpList` |
+| **The icon behind the ^** | Windows keeps that choice for each path, and a package's has the version in it (seen on this PC with WhatsApp: 21 entries, one a version) | After each update the icon is behind the ^ again. The glucose on the taskbar isn't concerned; with *Only the icon* the panel's tip says it |
+
+**Both versions on one PC** (`SingleInstance`, `OtherVersion`). One runs at a time: whichever has the mutex watches, so there are never two, nor none because each counts
+on the other. On the Mac one version replaces the other and begins anew; here both can be there, so:
+
+- **Opened by hand while the other runs**, it asks *Use this Sukrara from now on?* Yes: the other quits in order and no longer starts with Windows, its history,
+  settings and sign-ins come along, and this one starts with Windows if that one did. No: the other one's window opens.
+- **Opened for the first time where the other was used**, it asks *Bring your history along?*
+- What comes is a copy, whole or not at all. It takes the place of what this version had from before: what was used last is what a person expects.
+- **Both start with Windows**: the one used last watches, whichever Windows started first. Nobody is asked, and no window opens.
+- Settings › General says that the other is installed too, with *Installed apps…*.
+
+### With the first installed package, before anything else
+
+A PC with Windows' developer mode on; made-up data; two builds, 1.1.0.0 and a higher one. `Add-AppxPackage -ForceApplicationShutdown` closes a running app as the Store does.
+
+1. **A notice scheduled before an update is still there after it, and shows.** If not, the notice needs another way (a background task of the package that Windows starts
+   after an update, [`ServicingComplete`](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.background.systemtriggertype), or at a time), and the Store's version waits.
+2. An update while it runs: refused, Sukrara goes on (event 638, *Force update deferred by package: true*). With the widgets' program alone: refused too; after its window
+   was closed: not. The same without `defer`: what it hears, how long it takes, whether it is opened again.
+3. A notification with its picture, its sound, *Mute* with a length, the ×, a click with Sukrara closed; scheduled ones with Sukrara ended; in *Do not disturb*, very low.
+4. Start with Windows on and off, turned off in the Task Manager and on again. (No restart of that PC: its list says it.)
+5. The logic starts from the package's folder, writes, and ends with the app, by quit and by force. A crash: open again, still the package's.
+6. Both versions: the questions, the copy, the sign-ins after it; `sukrara:` with both installed.
+7. The camera, Bluetooth, MiniMed's sign-in page, the taskbar button's list.
+8. The widgets: does the resting card arrive after `Deactivate`, and is it the one that shows when the board opens? Does the board say `Activate` right after one is added?
+   End `Sukrara.Widget.exe` with the board open: what stays, for how long? And after its window was closed for an update, does the board start it again? (QA.md Q39 has the rest.)
+
+Only the Store itself shows the rest: that it finds the update, its version, and *Update* after *Close and update*. So the first submission goes to a
+[private audience](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options), and a second one updates it.
+**A product that was once public can't be private afterwards** (2026-08-28).
+
+### What goes to the Store
+
+`windows-release.py package --logic <zip>` makes one `Sukrara-<version>.msixupload` with both processors, unsigned: [the Store signs it](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)
+(2026-08-24). The same page wants a version that doesn't begin with 0 and whose fourth number is 0, so Sukrara 0.1.0 is **1.1.0.0** there, and 1.0.0 will be 2.0.0.0. Sukrara
+itself says its own. The texts, the reason for `runFullTrust` and the notes for the reviewer are in [apps/windows/store](../apps/windows/store/SUBMISSION.md).
 
 ## The words for the download page
 
@@ -260,9 +321,8 @@ a PC of our own · `package --logic <zip>` · the owner uploads both files; the 
    [SPDX](https://spdx.org/licenses/GPL-3.0-linking-exception.html)), named in the README and in what the app
    installs (About › Licences). Only for our own work: so
    Juggluco's launcher icon isn't in the Windows app, which has a sign of its own.
-3. **Open a Microsoft Store account** ([free, with an ID and a selfie](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer)) for the version after? *Yes / later.*
-   Then: reserve the name *Sukrara* there, and send the *Product identity* page's *Package/Identity/Name* and *Publisher*. The widgets and the
-   package wait for it.
+3. **The Microsoft Store account** is open and the name *Sukrara* is kept (2026-12-25), for three months unless something is submitted. Its identity is in
+   `Package.appxmanifest`; the Store ID is `9PN0TSV57CZR`. What is left there is in [SUBMISSION.md](../apps/windows/store/SUBMISSION.md).
 4. **A PC to try the package on** before the Store: it needs Windows' developer mode on, which is yours to switch. *Which PC?*
 
 **If a certificate is wanted one day** (prices of 2026-12-24): [Certum, open source](https://shop.certum.eu/open-source-code-signing-on-simplysign.html)

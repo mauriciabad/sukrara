@@ -42,9 +42,9 @@ every source the Mac reads, and be woken by it.
 - [ ] **With real things**, once each: a real account a source, a real phone over Bluetooth, the camera's QR code. CareLink among them: which authority
       vouches for its real server was never looked at against the Java that ships (we don't connect to it), so a first sign-in there says it. *Owner.*
 - [ ] **Widgets**: written and tried on a made-up board (2026-12-25). Windows' own board takes them only from a signed package, which the Microsoft Store
-      gives for free. *Owner opens the [Store account](../../docs/66-windows-distribution.md#for-the-owner).* Before any package goes out, *W*: it must
-      alert (as it is now it would register its notifications in a way packages don't allow), start with Windows, and survive a Store update while it
-      runs. The release script refuses a real package until then. The website's version has none of this.
+      gives for free. Before any package goes out, *W*: it must alert, start with Windows, and survive a Store update while it runs. Written on 2026-12-25 with
+      its tests, and seen by nobody in an installed package: [what has to be tried](../../docs/66-windows-distribution.md#with-the-first-installed-package-before-anything-else).
+      The release script refuses a real package until then. The website's version has none of this.
       The owner, 2026-12-25: "i want widgets for the release". Their Store account is ready since that evening, and the name *Sukrara* was free. So the
       Store's version is part of this release: published there too, and seen on a real Widgets board. *W, Owner.*
 
