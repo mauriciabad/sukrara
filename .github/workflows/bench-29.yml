@@ -1,0 +1,111 @@
+# Sukrara — https://github.com/mauriciabad/sukrara
+# Copyright (C) 2026 Maurici Abad
+# SPDX-License-Identifier: GPL-3.0-or-later
+# TEMPORARY, branch bench-29 only, never lands: what the version after 0.28.1 has to show on an emulator (bench/a.py, bench/b.py).
+name: Bench 29
+on:
+  push:
+    branches: [bench-29]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bench-29
+  cancel-in-progress: true
+jobs:
+  # The debug apps of v0.28.1 and of next, one debug key; and next with its settings folder moved, which part A has to notice.
+  # bench/apks-run names an earlier run whose apps are used again.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      run: ${{ steps.which.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: which
+        run: |
+          r="$(cat bench/apks-run 2>/dev/null || true)"
+          echo "run=${r:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "build=$([ -z "$r" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/gradle
+        if: steps.which.outputs.build == 'true'
+        with:
+          cache: test
+      - if: steps.which.outputs.build == 'true'
+        run: |
+          set -eu
+          out="$PWD/apks"; mkdir -p "$out"; apk=app/build/outputs/apk/full/debug/app-full-debug.apk
+          git fetch -q --depth 1 origin tag v0.28.1
+          git worktree add -q ../old v0.28.1
+          d=apps/android/app/src/debug
+          cp $d/kotlin/app/mauri/sukrara/debug/BenchReceiver.kt ../old/$d/kotlin/app/mauri/sukrara/debug/
+          cp $d/AndroidManifest.xml ../old/$d/
+          b() { (cd "$1/apps/android" && ./gradlew --no-daemon :app:assembleFullDebug --console=plain -q) && cp "$1/apps/android/$apk" "$out/$2.apk"; }
+          b ../old old
+          b . new
+          sed -i 's|parentFile, "datastore")|parentFile, "datastore-moved")|' apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/DataModule.kt
+          test "$(git diff --numstat -- apps/android/core/data | cut -f1)" = 1
+          b . fault
+          ls -l "$out"; sha256sum "$out"/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.which.outputs.build == 'true'
+        with:
+          name: apks
+          path: apks
+          retention-days: 3
+  look:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: A, run: 'python3 bench/a.py apks/old.apk apks/new.apk' }
+          - { name: A-fault, run: 'python3 bench/a.py apks/old.apk apks/fault.apk update' }
+          - { name: B-close, run: 'python3 bench/b.py apks/new.apk close' }
+          - { name: B-rest, run: 'python3 bench/b.py apks/new.apk two,pen,call,loop' }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apks
+          path: apks
+          run-id: ${{ needs.build.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Emulator
+        run: |
+          set -eu
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          pip install -q --break-system-packages pillow || pip install -q pillow || true
+          s="$ANDROID_HOME/cmdline-tools/latest/bin"; img='system-images;android-36;google_apis;x86_64'
+          (yes || true) | "$s/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$s/sdkmanager" --install "$img" emulator platform-tools > /dev/null
+          echo no | "$s/avdmanager" create avd -n bench -k "$img" -d pixel_6 --force > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          mkdir -p out
+          nohup "$ANDROID_HOME/emulator/emulator" -avd bench -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+            -memory 4096 -cores 4 > out/emulator.log 2>&1 &
+      - name: ${{ matrix.name }}
+        id: run
+        continue-on-error: ${{ matrix.name == 'A-fault' }}
+        env:
+          OUT: out
+        run: ${{ matrix.run }}
+      - name: The moved store was noticed
+        if: matrix.name == 'A-fault' && steps.run.outcome != 'cancelled'
+        run: |
+          cat out/result.md
+          grep -q 'FAIL.*no file is new or renamed.*datastore-moved' out/result.md && grep -q 'FAIL.*after: alert levels' out/result.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: seen-${{ matrix.name }}
+          path: |
+            out/*.txt
+            out/*.md
+            out/*.webp
+            out/*.log
+          retention-days: 5
