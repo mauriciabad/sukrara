@@ -119,7 +119,7 @@ class Logic(unittest.TestCase):
         self.addCleanup(wr_rmtree, self.home)
 
     def folder(self, name="one", without=(), **said):
-        what = {"commit": self.COMMIT, "clean": True, "kind": "release", "processor": "x64", "page": 1, "java": "25.0.1"}
+        what = {"commit": self.COMMIT, "clean": True, "kind": "release", "processor": "x64", "page": 1, "java": "25.0.5.1"}
         files = {"build.json": wr.json.dumps(dict(what, **said)), "bin/java.exe": "", "lib/logic.jar": "",
                  "legal/java.base/LICENSE": "GPL", "THIRD-PARTY-NOTICES.txt": "MIT"}
         for path, text in files.items():
@@ -147,7 +147,8 @@ class Logic(unittest.TestCase):
     def test_anything_else_is_refused_and_named(self):
         for said, word in (({"kind": "test"}, "a test build"), ({"clean": False}, "with changes"),
                            ({"commit": "cd" * 20}, "built from cdcdcdcd"), ({"page": 2}, "version 2 of docs/67"),
-                           ({"processor": "x86"}, "x86"), ({"without": ("legal/java.base/LICENSE",)}, "Java's licences"),
+                           ({"processor": "x86"}, "x86"), ({"java": "21.0.13"}, "21.0.13.1 or later"),
+                           ({"java": "28.0.1"}, "nobody has looked"), ({"java": None}, "which Java"), ({"without": ("legal/java.base/LICENSE",)}, "Java's licences"),
                            ({"without": ("lib/logic.jar",)}, "no lib/logic.jar")):
             shutil.rmtree(os.path.join(self.home, "one"), ignore_errors=True)
             found = self.problems(**said)
@@ -166,12 +167,12 @@ class Logic(unittest.TestCase):
         zipped = shutil.make_archive(os.path.join(self.home, "logic-windows-x64"), "zip", os.path.join(self.home, "in"))
         folder, said, sha = self.take(zipped)["x64"]
         self.assertTrue(os.path.exists(os.path.join(folder, "bin", "java.exe")))
-        self.assertEqual((said["java"], sha), ("25.0.1", wr.sha256(zipped)))
+        self.assertEqual((said["java"], sha), ("25.0.5.1", wr.sha256(zipped)))
 
     def built(self, *ours, **jars):
         """What `./gradlew kit` leaves, with these files of ours in its jar, in a checkout of its own."""
         root, folder = os.path.join(self.home, "repo"), os.path.join(self.home, "repo", "apps", "windows", "logic", "build", "logic")
-        for path, data in {"bin/java.exe": program(0x8664), "release": b'JAVA_VERSION="25.0.1"\n', "legal/java.base/LICENSE": b"GPL"}.items():
+        for path, data in {"bin/java.exe": program(0x8664), "release": b'JAVA_VERSION="25.0.5.1"\n', "legal/java.base/LICENSE": b"GPL"}.items():
             os.makedirs(os.path.dirname(os.path.join(folder, path)), exist_ok=True)
             with open(os.path.join(folder, path), "wb") as f:
                 f.write(data)
@@ -192,7 +193,7 @@ class Logic(unittest.TestCase):
         root, folder = self.built("MainKt", "ReleaseServersKt", okio_1=["okio/A.class"], room_1=["META-INF/androidx/room/LICENSE.txt"])
         said = wr.describe_logic(root, folder)
         commit = wr.git(root, "rev-parse", "HEAD")[1]
-        self.assertEqual(said, {"kind": "release", "commit": commit, "clean": True, "page": 1, "processor": "x64", "java": "25.0.1"})
+        self.assertEqual(said, {"kind": "release", "commit": commit, "clean": True, "page": 1, "processor": "x64", "java": "25.0.5.1"})
         self.assertEqual(wr.logic_problems(wr.folder_files(folder), wr.logic_of(folder, "")[1], commit, 1), [])
         notices = wr.read(folder, wr.NOTICES)
         self.assertIn("Copyright Square, Inc.", notices)

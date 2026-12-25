@@ -87,6 +87,8 @@ every source the Mac reads, and be woken by it.
       own now.
 - [ ] **The Java that ships is known to be clean**: api.adoptium.net, whose Temurin the logic's folder carries, went offline on 2026-12-25 "while we
       investigate a security incident". No release before they have said what happened, and the kit is taken anew after it if it was touched. *W.*
+      Looked at again at 08:45: still offline, not a word more on their site or status page. Apart from that: Java's hole CVE-2026-114938 ("java4shell") is
+      cured in 21.0.13.1, which the kit has; the release script refuses any older one (`JAVA_LEAST`).
 
 ## 4. Everyone can use it
 
