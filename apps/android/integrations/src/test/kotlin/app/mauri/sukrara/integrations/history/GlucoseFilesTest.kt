@@ -96,7 +96,13 @@ class GlucoseFilesTest {
             key: String,
             source: String,
         ) = c[key]!!.jsonArray.map {
-            Reading(Instant.ofEpochSecond(it.jsonPrimitive.long), 100, null, app.mauri.sukrara.core.model.SourceId(source))
+            Reading(
+                Instant.ofEpochSecond(it.jsonPrimitive.long),
+                100,
+                null,
+                app.mauri.sukrara.core.model
+                    .SourceId(source),
+            )
         }
         for (c in cases("filling")) {
             val kept = HistoryImport.readings(at(c, "stored", "libre3"), at(c, "incoming", "import-libreview")).add

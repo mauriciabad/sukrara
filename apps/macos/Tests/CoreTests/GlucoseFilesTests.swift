@@ -172,11 +172,12 @@ struct GlucoseFilesTests {
         let folder = URL.temporaryDirectory.appending(path: "far-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = ReadingsFileStore(directory: folder, clock: FakeClock(Self.now))
+        let months = folder.appending(path: ReadingsFileStore.monthsFolder, directoryHint: .isDirectory)
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         try await store.merge((0..<300).map { Reading(t: start.addingTimeInterval(Double($0) * 86_400), mgdl: 100) })
         let last = try #require(
-            try FileManager.default.contentsOfDirectory(atPath: store.months.path).max())
-        try Data("nonsense\nmore\n".utf8).write(to: store.months.appending(path: last))
+            try FileManager.default.contentsOfDirectory(atPath: months.path).max())
+        try Data("nonsense\nmore\n".utf8).write(to: months.appending(path: last))
         #expect(try await store.load(from: start, to: start.addingTimeInterval(86_400)).count == 1)
         #expect(try await store.oldest() == start)
         #expect(await store.issue == nil)
