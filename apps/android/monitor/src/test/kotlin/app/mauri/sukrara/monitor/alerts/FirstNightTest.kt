@@ -23,7 +23,12 @@ import org.junit.Test
 
 /** Every case of contracts/alerts/first-night.json (#405), over the stored JSON and the settings a follower's alerts run with. */
 class FirstNightTest {
-    private val cases = Json.parseToJsonElement(Contracts.file("alerts/first-night.json").readText()).jsonObject.getValue("cases").jsonArray
+    private val cases =
+        Json
+            .parseToJsonElement(Contracts.file("alerts/first-night.json").readText())
+            .jsonObject
+            .getValue("cases")
+            .jsonArray
 
     private fun stored(json: JsonElement?): AlertSettings =
         json?.let { checkNotNull(AlertSettingsCodec.decode(it.toString())) } ?: AlertSettings()

@@ -17,7 +17,7 @@ import Testing
         "no_data":{"on":true,"min":20,"repeatMin":60}},"muteAfterInsulin":{"on":true,"min":60},
         "muteFallingHigh":{"on":true,"min":20},"muteRisingLow":{"on":true,"min":20},"muteAfterCarbs":{"on":true,"min":15},
         "sounds":{"pack":"quest","kinds":{},"shuffle":true},
-        "notificationActions":{"muteMin":30,"relaxMin":30,"backMgdl":10,"backMin":10},"source":"wearer"}
+        "notificationActions":{"muteMin":30,"relaxMin":30,"backMgdl":10,"backMin":10},"night":{"set":false},"source":"wearer"}
         """
 
     @Test func specExampleIsTheDefaults() {

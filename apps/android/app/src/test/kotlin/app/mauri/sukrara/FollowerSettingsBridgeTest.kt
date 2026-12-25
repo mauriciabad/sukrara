@@ -238,7 +238,14 @@ class FollowerSettingsBridgeTest {
                 backgroundScope.launch { b(alerts).settleNight() }
                 runCurrent()
                 assertEquals(name, false, alerts.state.value.night.set)
-                assertFalse(name, alerts.state.value.turnNight(true).night.rule(AlertKind.NO_DATA).on)
+                assertFalse(
+                    name,
+                    alerts.state.value
+                        .turnNight(true)
+                        .night
+                        .rule(AlertKind.NO_DATA)
+                        .on,
+                )
             }
         }
 
@@ -253,7 +260,11 @@ class FollowerSettingsBridgeTest {
             assertEquals(before, alerts.state.value)
             unlocked.value = true
             runCurrent()
-            assertTrue(alerts.state.value.night.rule(AlertKind.NO_DATA).on)
+            assertTrue(
+                alerts.state.value.night
+                    .rule(AlertKind.NO_DATA)
+                    .on,
+            )
         }
 
     @Test
@@ -265,7 +276,11 @@ class FollowerSettingsBridgeTest {
             assertEquals(false, alerts.state.value.night.set)
             alerts.state.value = before
             runCurrent()
-            assertTrue(alerts.state.value.night.rule(AlertKind.VERY_LOW).alarm)
+            assertTrue(
+                alerts.state.value.night
+                    .rule(AlertKind.VERY_LOW)
+                    .alarm,
+            )
         }
 
     @Test

@@ -89,7 +89,12 @@ class NightAlarmTest {
             assertEquals(alarm, alarm(AlertMirror.effective(mine, theirs), 23, AlertKind.LOW, 65))
             assertEquals(alarm, alarm(AlertMirror.effective(mine, theirs), 12, AlertKind.LOW, 65))
         }
-        val silent = day.withRule(AlertKind.LOW, day.rule(AlertKind.LOW).copy(alarm = true)).withNightRule(AlertKind.LOW) { it.copy(alarm = false) }
+        val silent =
+            day
+                .withRule(
+                    AlertKind.LOW,
+                    day.rule(AlertKind.LOW).copy(alarm = true),
+                ).withNightRule(AlertKind.LOW) { it.copy(alarm = false) }
         assertEquals(false, alarm(AlertMirror.effective(silent, day.turnNight(true)), 23, AlertKind.LOW, 65))
     }
 }
