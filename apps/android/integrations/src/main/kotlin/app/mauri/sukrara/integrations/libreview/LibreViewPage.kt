@@ -111,7 +111,7 @@ class LibreViewActions(
     val takeOver: () -> Unit = {},
     val resetTakeOver: () -> Unit = {},
     val setInterval: (Double) -> Unit = {},
-    /** *Send earlier glucose*: the current sensor's glucose from before the switch-on goes up too. */
+    /** *Send earlier glucose*: what the phone holds and doesn't send by itself ([LvOwn]) goes up too. */
     val sendEarlier: () -> Unit = {},
     /** *Send again* once the Libre app was signed out and in, after the watchdog stopped the upload. */
     val sendAgain: () -> Unit = {},
@@ -279,7 +279,7 @@ fun LibreViewContent(
         SwitchRow(stringResource(R.string.in_lv_glucose), s.glucose, { v ->
             actions.change { it.copy(glucose = v) }
         }, summary = if (beside != null) stringResource(R.string.in_lv_glucose_beside) else glucoseSummary(state))
-        // the phone holds the current sensor's glucose from before the switch-on: offered, never sent by itself
+        // from before the switch-on, or another phone may have sent it: offered, never sent by itself
         val earlier = state.earlierFrom?.takeIf { on && s.glucose && state.otherSource == null && beside == null }
         if (earlier != null) {
             ValueRow(
@@ -345,7 +345,7 @@ private fun dateTime(at: Instant): String =
     )
 
 /**
- * *Send earlier glucose*: what goes up (the current sensor's glucose from [from]) and why it is asked (another app may
+ * *Send earlier glucose*: what goes up (the glucose held from [from] on) and why it is asked (another app may
  * have sent it: LibreView would count it twice); *Send* or *Cancel*.
  */
 @Composable

@@ -69,8 +69,6 @@ data class LvGlucose(
     val mgdl: Int,
     val epochSec: Long,
     val rate: Double? = null,
-    /** The sensor kept it: this phone wasn't there when the sensor told it, so another one may have been ([LvOwn]). */
-    val away: Boolean = false,
 )
 
 /** The sensor part of one upload. */

@@ -914,7 +914,7 @@ class LibreViewUploaderTest {
             // the sensor's whole life from Juggluco: 9 days before the switch-on, then 30 minutes after it
             val life = 9 * 24 * 60
             val t0 = from - life * 60L
-            uploader.buffer(minutes(serial, 60, life + 30, t0 + 60 * 60, emptySet()))
+            uploader.hear(minutes(serial, 60, life + 30, t0 + 60 * 60, emptySet()))
             clock.advance(Duration.ofMinutes(31))
             assertEquals(Instant.ofEpochSecond(t0 + 60 * 60 + 7), uploader.page.first().earlierFrom)
             uploader.cycle()

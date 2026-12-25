@@ -7338,11 +7338,11 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
 - *What to send*: *Glucose* ("Since <date time>"; "Not sent: this sensor's glucose can't go up." for a family that
   can't) and *Insulin, carbs and notes* (treatments added or changed from now on; edits and deletes correct what
   LibreView has); both on, disabled while the upload is off. **Send earlier glucose** (docs/41; shown only while
-  *Glucose* is on and the phone holds glucose of the current sensor that doesn't go up by itself: from before the moment it was
-  switched on, e.g. Sukrara came mid-sensor, or that another phone may have sent, below): "From 3 Nov, 14:40" (the oldest
-  such value) → *Send earlier glucose?* "This sensor's glucose from 3 Nov, 14:40 goes up too. If another app or phone
-  already sent it, LibreView counts it twice." *Send* (all of it until now goes up, 288 values per upload, one after the
-  other, and the row leaves; the word doesn't hold for the next time) or *Cancel*.
+  *Glucose* is on and the phone holds glucose that doesn't go up by itself: from before the moment it was switched on, e.g.
+  Sukrara came mid-sensor, or that another phone may have sent, below): "From 3 Nov, 14:40" (the oldest such value since this
+  phone's first scan; once those went, the oldest from before it) → *Send earlier glucose?* "Your glucose from 3 Nov, 14:40
+  goes up too. If another app or phone already sent it, LibreView counts it twice." *Send* (all from then until now goes up,
+  288 values per upload, one after the other; the word doesn't hold for the next time) or *Cancel*.
   Never by itself: only the person knows whether another app sent that time (`LibreViewUploader.sendEarlier`). *Upload every* (`apps.libreviewInterval`, `NumberDialog`: 5 / 15 / 60 min or a custom 1–240 min,
   default 5; disabled while the upload is off): the upload's cycle, and new glucose wakes it only once that long has
   passed since the last upload; treatment and setting changes still go at once. Each part goes up only from the moment it (or the upload) was switched on: the person's earlier
@@ -7372,8 +7372,8 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   backoff (30 s doubling to 15 min ±20 %), every third failure after a new sign-in; treatments go up meanwhile. A
   family that can't go up: the *Glucose* switch says so at once. The current sensor's whole life (15 days) is held in
   memory and remembered as sent; history LibreView hasn't got yet is also kept in the typed store `libreview-unsent`
-  (only what would go up; rewritten when it changes and after each upload), so a restart or a process
-  death never loses it: the next cycle sends it. What was still to go of a sensor when the next one begins stays there
+  (what goes up and what waits for *Send earlier glucose*; rewritten when it changes and after each upload), so a restart or
+  a process death never loses it: the next cycle sends it. What was still to go of a sensor when the next one begins stays there
   too, with its start and length, and goes up first (`LvUnsent.before`, `LibreViewQueue.keep`): a change of sensors
   without internet leaves no hole. A sensor before that one LibreView doesn't register holds up nobody: the one in
   use goes meanwhile, and is registered again after it, since LibreView has one sensor in use per account. With Juggluco as the source, its first history after the app starts
@@ -7381,13 +7381,15 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   mid-sensor.
 - **One sensor, two phones** (`LvOwn`, `LibreViewTwoPhonesTest`; docs/45 "One sensor, two phones"; the iPhone's upload has the
   same rule). LibreView keeps one row per device and record number, so a value that two devices send is there twice. By
-  itself a phone sends every 5-minute value it was there for, whatever happens later, and what the sensor kept for it while
-  it was away or off, unless another phone may have sent that: what the sensor had told before this phone's **first** scan of
-  it, and what it told while this phone was away before the moment LibreView stopped having another device as the one that
-  uploads (*Take over*, the hand-over). A later scan by the same phone changes nothing: nobody else was there unless
-  LibreView says so. The sensor tells a value 16 minutes after it measured it, so the last quarter of an hour before a scan is
-  the new phone's to send (after the hand-over from the Libre app too). What stays out is offered as *Send earlier glucose*.
-  A Libre 1 / 2 through Juggluco: as before, no scan and no second phone.
+  itself a phone sends what the sensor told after the last moment somebody else can have sent it, the later of two: this
+  phone's **first** scan of the sensor (a later one of the same phone changes nothing), and, once LibreView had another device
+  as the one that uploads, the moment since when only this phone was on the sensor (heard every minute, at most 5 minutes of
+  silence) or, if it wasn't, *Take over* / the hand-over itself. So what the sensor kept for a phone that was away or off goes
+  up as before while LibreView names no other device. The sensor tells a value 16 minutes after it measured it, so the last
+  quarter of an hour before a scan is the new phone's to send, after the hand-over from the Libre app too. What waits stays in
+  `libreview-unsent`, over restarts and the next sensor, and is offered as *Send earlier glucose*. A Libre 1 / 2 through
+  Juggluco has no scan; after a *Take over* it goes up from then on, since Juggluco may have sent what came before. Not
+  covered: the sensor on an app that LibreView keeps apart (no other device shows) between two scans of one phone.
 - When: after each new reading that can go up, treatment change or setting change, and every 5 minutes. At most 100 treatments and
   288 readings per upload; a bigger catch-up continues at once. Network or server trouble retries after 30 s doubling
   to 15 min (±20 %), LibreView's maintenance too (HTTP 911 or `status 911`, docs/45: *LibreView is down for

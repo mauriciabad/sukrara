@@ -155,7 +155,7 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
         tellSensor()
     }
 
-    private fun tellSensor() = sending.sensor(serial, start, start + 14 * 86_400, 20_160, since)
+    private fun tellSensor() = sending.sensor(serial, start, start + 14 * 86_400, 20_160, 60, since)
 
     suspend fun minutes(n: Int) =
         repeat(n) {

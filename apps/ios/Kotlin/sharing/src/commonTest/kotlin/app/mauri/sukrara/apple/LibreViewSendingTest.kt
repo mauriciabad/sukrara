@@ -230,6 +230,10 @@ class LibreViewSendingTest {
             phone.lacks = null
             phone.minutes(30)
             assertNull(phone.lacks)
+            // not after the next start either
+            phone.restart()
+            phone.minutes(30)
+            assertNull(phone.lacks)
         }
 
     @Test

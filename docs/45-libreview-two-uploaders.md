@@ -344,17 +344,16 @@ a real account). After a scan, and without one too: two apps of one account both
 
 | Added | Where |
 |---|---|
-| A value the phone wasn't there for is marked when it comes, and stays marked on the disk | `LvGlucose.away`, `LvOwn.heard` |
-| Such a value goes up only if the sensor told it after this phone's first scan of it, and after the last moment another device was the account's uploading one | `LvOwn`, `LvSensorState.scannedS`, `LvState.aloneFrom`; the scan's time: `Pairing.pairedAt`, `CurrentSensor.scanned` |
+| By itself goes what the sensor told after this phone's first scan of it, and after the last moment another device can have sent it: since then only this phone was on the sensor, or it is LibreView's uploading device | `LvOwn`, `LvSensorState.scannedS`, `LvState.aloneFrom`, `LibreViewUploader.aloneSince`; the scan's time: `Pairing.pairedAt`, `CurrentSensor.scanned` |
 | The last 16 minutes before a scan, which the sensor hadn't told anybody, go up, after the hand-over from the Libre app too | `LvOwn.TOLD_S` |
-| What stays out is offered, with the warning that was there | *Send earlier glucose*, `LibreViewQueue.earlier` |
+| What waits stays on the disk and is offered, with the warning that was there | `LvUnsent`, *Send earlier glucose*, `LibreViewQueue.earlier` |
 
 | Who could lose something | What happens |
 |---|---|
 | A phone away or off for up to a day | the sensor's kept values go up: no new scan, and LibreView names no other device |
 | The same phone scans its sensor again (out of reach, forgotten and set up again) | the same: its first scan counts |
 | The account signed out and in again | nothing is lost: what was read meanwhile waits |
-| Another device signed in to LibreView and never read the sensor | what this phone was there for goes up at *Take over*; what fell in its own silences is offered |
+| Another device signed in to LibreView and never read the sensor | at *Take over* all goes up that this phone read since its last silence of 5 minutes; what is older is offered on the same page |
 | Installed again | a new device, from its switch-on; what the install before had left to send is offered |
 | A new phone | from its switch-on. The old one had at most one upload interval left to send |
 
@@ -362,7 +361,8 @@ a real account). After a scan, and without one too: two apps of one account both
 |---|---|
 | Only since the last scan | a scan to mend a lost connection would leave a hole of hours, though nobody else had the sensor |
 | Only LibreView's word | an uploader LibreView keeps apart (another app identity) doesn't show as another device |
-| One device id for all phones of a person, made of the account | the owner's to decide: it would make this rule unnecessary, but each phone in use would have to take over once |
+| All that a phone read live, always | the phone that uploads fetches the same hours from the sensor's memory when it is back: twice, without a word |
+| One device id for all phones of a person, made of the account | the owner's to decide: it would make this rule unnecessary between Sukrara phones, but each phone in use would have to take over once |
 
 ### In Sukrara: LibreView's maintenance (both apps)
 

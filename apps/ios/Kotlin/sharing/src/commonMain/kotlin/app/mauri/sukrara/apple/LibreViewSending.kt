@@ -26,6 +26,8 @@ import app.mauri.sukrara.integrations.libreview.LvReadings
 import app.mauri.sukrara.integrations.libreview.LvState
 import app.mauri.sukrara.integrations.libreview.LvTakeOver
 import app.mauri.sukrara.integrations.libreview.LvUnsent
+import app.mauri.sukrara.integrations.upload.SentRanges
+import app.mauri.sukrara.integrations.upload.Span
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -38,8 +40,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import java.time.Instant
-import kotlin.concurrent.Volatile
 
 enum class UploadState { Off, SignIn, SignInAgain, OtherDevice, Waiting, Sent, Behind, Failing }
 
@@ -58,7 +62,10 @@ data class LibreViewNow internal constructor(
     val trouble: UploadTrouble?,
     /** Glucose goes up from here on. */
     val from: Long,
-    /** *Send earlier glucose*: this iPhone has the sensor since then, and LibreView lacks something of it that goes only when asked for. */
+    /**
+     * *Send earlier glucose*: since then this iPhone has the sensor, and LibreView lacks something of it that goes up only when asked
+     * for. What the sensor told before its first scan here isn't meant: another phone had it.
+     */
     val earlier: Long,
     val everyMinutes: Double,
 )
@@ -104,11 +111,16 @@ class LibreViewSending internal constructor(
     private val sensor = MutableStateFlow<CurrentSensor?>(null)
     private val role = MutableStateFlow<SourceSpec?>(null)
 
-    @Volatile private var newest = 0
+    private var newest = 0
+
+    /** The sensor with the minute it is warm. */
+    private val worn = MutableStateFlow<Worn?>(null)
+
+    private class Worn(val life: CurrentSensor, val warm: Int)
     private val latest = MutableStateFlow<Measured?>(null)
 
-    /** The minutes the sensor was asked for and hadn't. */
-    @Volatile private var none: Set<Int> = emptySet()
+    /** By sensor, the minutes it was asked for and hadn't: it is asked once, not after every start. */
+    private val none = KeptState(files, "libreview-none", MapSerializer(String.serializer(), ListSerializer(Span.serializer())), emptyMap())
     private var asked: Asked? = null
 
     private class Asked(val from: Int, val upTo: Int, val at: Long)
@@ -145,7 +157,7 @@ class LibreViewSending internal constructor(
         }
         next { uploader.load() }
         scope.launch {
-            combine(uploader.page, state.data, unsent.data, sensor) { p, st, u, life -> now(p, st, life?.let { earlier(st, u, it) } ?: 0) }
+            combine(uploader.page, state.data, unsent.data, none.data, worn) { p, st, u, no, w -> now(p, st, w?.let { earlier(st, u, no.of(it), it) } ?: 0) }
                 .distinctUntilChanged()
                 .collect(tell)
         }
@@ -159,15 +171,15 @@ class LibreViewSending internal constructor(
      * The sensor this iPhone reads for its own person. [since]: when it was scanned here last (epoch s). What it had told before
      * its first scan here is of whoever read it then, and never goes up from here: LibreView would count it twice ([LvOwn]).
      */
-    fun sensor(serial: String, start: Long, end: Long, wearMinutes: Int, since: Long) =
+    fun sensor(serial: String, start: Long, end: Long, wearMinutes: Int, warmupMinutes: Int, since: Long) =
         next {
             if (sensor.value?.serial != serial) {
                 newest = 0
-                none = emptySet()
                 asked = null
             }
             sensor.value =
                 CurrentSensor(serial, Instant.ofEpochSecond(start), Instant.ofEpochSecond(end), wearMin = wearMinutes, scanned = Instant.ofEpochSecond(since))
+            worn.value = Worn(sensor.value!!, warmupMinutes)
             role.value = SourceSpec(Person.Yours, SourceKind.Sensor)
         }
 
@@ -176,6 +188,7 @@ class LibreViewSending internal constructor(
         next {
             role.value = null
             sensor.value = null
+            worn.value = null
             latest.value = null
             if (another) uploader.leavePerson()
         }
@@ -215,20 +228,37 @@ class LibreViewSending internal constructor(
 
     /** Says what only the sensor has. What it was asked for and didn't send within [ANSWERS_S], it hasn't got. */
     private suspend fun look() {
-        val life = sensor.value ?: return
+        val w = worn.value ?: return
         val st = state.data.first()
         if (st.glucoseFrom <= 0 || newest == 0) return
-        val sent = st.sensors.firstOrNull { it.serial == life.serial }
-        val held = unsent.data.first().takeIf { it.serial == life.serial }?.history.orEmpty()
-        val own = LvOwn.of(st, life.serial, life.scanned?.epochSecond ?: 0)
+        val own = LvOwn.of(st, w.life.serial, w.life.scannedS)
+        val held = unsent.data.first()
 
-        fun first() = LibreViewQueue.lacking(sent, held, life.start.epochSecond, own, newest - OLD, none)
+        suspend fun first() = lacking(st, held, none.data.first().of(w), w, own, newest - OLD)
         asked?.takeIf { clock.now().epochSecond - it.at >= ANSWERS_S }?.let { a ->
-            while (true) none += first()?.takeIf { it in a.from..a.upTo } ?: break
+            val had = none.data.first().of(w)
+            val hasNot = had.toMutableSet()
+            while (true) hasNot += lacking(st, held, hasNot, w, own, newest - OLD)?.takeIf { it in a.from..a.upTo }?.toLong() ?: break
+            if (hasNot != had) none.update { mapOf(w.life.serial to SentRanges.ranges(hasNot)) }
             asked = null
         }
         if (asked == null) first()?.let(lacks)
     }
+
+    private fun lacking(st: LvState, held: LvUnsent, none: Set<Long>, w: Worn, own: LvOwn, newest: Int): Int? =
+        LibreViewQueue.lacking(
+            st.sensors.firstOrNull { it.serial == w.life.serial },
+            held.takeIf { it.serial == w.life.serial }?.history.orEmpty(),
+            w.life.start.epochSecond,
+            own,
+            w.warm,
+            newest,
+            none,
+        )
+
+    private fun Map<String, List<Span>>.of(w: Worn): Set<Long> = SentRanges.expand(this[w.life.serial].orEmpty())
+
+    private val CurrentSensor.scannedS: Long get() = scanned?.epochSecond ?: 0
 
     // MARK: what a person does
 
@@ -268,35 +298,40 @@ class LibreViewSending internal constructor(
     fun every(minutes: Double) = next { uploader.setInterval(minutes) }
 
     /**
-     * *Send earlier glucose*: all the sensor told since its first scan here, which nobody else can have sent unless the sensor
-     * went to another phone and back in between.
+     * *Send earlier glucose*: all the sensor told since its first scan here, and what waits of the one before. Another phone can
+     * have sent some of it only if the sensor went there and back.
      */
     fun sendEarlier(answer: (UploadAnswer) -> Unit) =
         asks(answer) {
-            sensor.value?.let { life ->
-                val from = untold(state.data.first(), life)
-                if (from > 0) uploader.sendEarlier(from)
+            worn.value?.let { w ->
+                val st = state.data.first()
+                listOfNotNull(untold(st, w.life).takeIf { it > 0 }, before(st, unsent.data.first())).minOrNull()?.let { uploader.sendEarlier(it) }
             }
             look()
             UploadAnswer.Done
         }
 
-    /** Since when a value of [life] can be this iPhone's: what the sensor hadn't told yet at its first scan here (0 = no scan known). */
+    /** The first value that can be this iPhone's: the sensor hadn't told it yet at its first scan here (0 = no scan known). */
     private fun untold(st: LvState, life: CurrentSensor): Long {
-        val scanned = st.sensors.firstOrNull { it.serial == life.serial }?.scannedS ?: life.scanned?.epochSecond ?: 0
-        return if (scanned > 0) scanned - LvOwn.TOLD_S + 1 else 0
+        val first = st.sensors.firstOrNull { it.serial == life.serial }?.scannedS ?: life.scannedS
+        return if (first > 0) first - LvOwn.TOLD_S + 1 else 0
     }
 
-    /** [LibreViewNow.earlier]: the first scan here, if LibreView lacks what only a person's word sends, 0 if not. */
-    private fun earlier(st: LvState, kept: LvUnsent, life: CurrentSensor): Long {
-        val from = untold(st, life)
+    /** Since when something of the sensor before this one waits for the person's word. */
+    private fun before(st: LvState, kept: LvUnsent): Long? =
+        kept.before?.let { b -> LvOwn.of(st, b.serial).let { own -> b.history.filter { it !in own }.minOfOrNull { it.epochSec } } }
+
+    /** [LibreViewNow.earlier]: since when LibreView lacks what only a person's word sends, 0 = nothing. */
+    private fun earlier(st: LvState, kept: LvUnsent, none: Set<Long>, w: Worn): Long {
+        if (st.glucoseFrom <= 0) return 0
+        before(st, kept)?.let { return it }
+        val from = untold(st, w.life)
         val until = maxOf(st.glucoseFrom, st.aloneFrom - LvOwn.TOLD_S)
-        if (st.glucoseFrom <= 0 || from <= 0 || until <= from + EARLIER_S) return 0
-        val start = life.start.epochSecond
-        val sent = st.sensors.firstOrNull { it.serial == life.serial }
-        val held = kept.takeIf { it.serial == life.serial }?.history.orEmpty()
-        val lacks = LibreViewQueue.lacking(sent, held, start, LvOwn(from, 0, emptyList()), ((until - start) / 60).toInt(), none)
-        return if (lacks == null) 0 else from + LvOwn.TOLD_S - 1
+        if (from <= 0 || until <= from + EARLIER_S) return 0
+        val own = LvOwn.of(st, w.life.serial, w.life.scannedS)
+        val waits = kept.serial == w.life.serial && kept.history.any { it.epochSec in from..until && it !in own }
+        val sensorHas = lacking(st, kept, none, w, LvOwn(from, 0), ((until - w.life.start.epochSecond) / 60).toInt()) != null
+        return if (waits || sensorHas) from + LvOwn.TOLD_S - 1 else 0
     }
 
     /** One answer always; then what the change lets go up, without the person waiting for it. */

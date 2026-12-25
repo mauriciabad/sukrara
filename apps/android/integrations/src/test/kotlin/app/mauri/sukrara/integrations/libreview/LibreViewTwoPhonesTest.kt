@@ -39,7 +39,8 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 /**
- * What a doctor sees when one Libre 3 goes from phone to phone ([LvOwn]): each 5 minutes once, none twice and none missing.
+ * What a doctor sees when one Libre 3 goes from phone to phone ([LvOwn]): each 5 minutes once, none twice, and none missing
+ * that isn't offered.
  * Against a made-up LibreView in memory, which keeps a row per device and record number as docs/04 and docs/45 found.
  */
 class LibreViewTwoPhonesTest {
@@ -93,7 +94,25 @@ class LibreViewTwoPhonesTest {
             )
             assertEquals(LvTakeOver.Done, android.uploader.takeOver())
             pass(60, android)
-            assertWhole(android.firstScan, but = lost)
+            // read before the restart: the other phone could have been on the sensor since. It is offered
+            val before = missing(android.firstScan) - lost
+            assertTrue("$before", before.size in 5..7)
+            assertWhole(android.firstScan, but = lost + before)
+            assertNotNull(android.earlier())
+        }
+
+    /** One phone uploads and gets from the sensor's memory what the other one read meanwhile. */
+    @Test
+    fun `both phones had the same hours - the one that takes over doesn't send them again`() =
+        runBlocking {
+            thereAndAway()
+            pass(4 * 60, android)
+            pass(60, other)
+            pass(60)
+            assertEquals(LvTakeOver.Done, android.uploader.takeOver())
+            pass(60, android)
+            assertEquals(emptyMap<Long, Int>(), twice())
+            assertNotNull(android.earlier())
         }
 
     @Test
@@ -128,9 +147,73 @@ class LibreViewTwoPhonesTest {
             pass(300, android)
             doctor.takenBy("another")
             pass(600, android)
+            assertEquals(LvTakeOver.Done, android.uploader.takeOver())
+            pass(60, android)
+            assertWhole(android.firstScan)
+        }
+
+    @Test
+    fun `what waits for the person's word is still offered after restarts and after the next sensor`() =
+        runBlocking {
+            android.on()
+            android.scan()
+            pass(300, android)
+            doctor.takenBy("another")
+            pass(600, android)
             android.restart()
             assertEquals(LvTakeOver.Done, android.uploader.takeOver())
             pass(60, android)
+            val waits = missing(android.firstScan)
+            assertTrue("${waits.size}", waits.size in 118..124)
+            android.restart()
+            val from = checkNotNull(android.earlier()).epochSecond
+            // the first of them: measured just before the upload was switched on
+            assertTrue(from in android.firstScan - LvOwn.TOLD_S..android.firstScan)
+            // the next sensor begins, and only then the person says yes
+            val last = clock.now().epochSecond
+            android.nextSensor()
+            pass(30)
+            android.restart()
+            assertEquals(from, android.earlier()?.epochSecond)
+            android.uploader.sendEarlier()
+            pass(30)
+            assertEquals(emptyMap<Long, Int>(), twice())
+            assertEquals(emptySet<Long>(), missing(android.firstScan).filterTo(HashSet()) { start + 60 * (it + 1) < last - 26 * 60 })
+            assertNull(android.earlier())
+        }
+
+    /** The pairing stays while LibreLinkUp is the source: its scan is from days before. */
+    @Test
+    fun `back from the Libre app without a new scan, nothing it had goes up`() =
+        runBlocking {
+            android.login.save("me@example.com", "secret")
+            android.scan()
+            pass(300, android)
+            android.role.value = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            android.officialApp.value = LluUploader(40068, null, null)
+            doctor.takenBy("the Libre app")
+            repeat(300) {
+                pass(1)
+                doctor.rows += ("the Libre app" to told())
+            }
+            android.store.update { it.copy(handOver = true) }
+            android.role.value = SourceSpec.YourSensor
+            pass(60, android)
+            assertWhole(clock.now().epochSecond - 360 * 60)
+        }
+
+    @Test
+    fun `a batch that comes before the kept history was read doesn't take its place`() =
+        runBlocking {
+            android.on()
+            android.scan()
+            pass(60, android)
+            doctor.isThere = false
+            pass(30 * 60, android)
+            android.restart(load = false)
+            pass(5, android)
+            doctor.isThere = true
+            pass(30, android)
             assertWhole(android.firstScan)
         }
 
@@ -212,7 +295,8 @@ class LibreViewTwoPhonesTest {
             android.uploader.sendEarlier()
             pass(30, android)
             assertWhole(android.firstScan)
-            assertNull(android.earlier())
+            // what is left is from before this phone's first scan
+            assertTrue(checkNotNull(android.earlier()).epochSecond < android.firstScan - LvOwn.TOLD_S)
 
             other.on()
             other.scan()
@@ -355,10 +439,17 @@ class LibreViewTwoPhonesTest {
             uploader.hear(LvReadings(SERIAL, LvGlucose(minuteNow(), 120, clock.now().epochSecond), listOf(five(newest))))
         }
 
-        suspend fun restart() {
+        suspend fun restart(load: Boolean = true) {
             uploader = make()
-            uploader.load()
+            if (load) uploader.load()
             isConnected = false
+        }
+
+        /** Another sensor, far from any phone's Bluetooth but for its first batch. */
+        suspend fun nextSensor() {
+            sensor.value =
+                CurrentSensor("0PHV0Y5AC", clock.now(), clock.now() + Duration.ofDays(14), wearMin = 20_160, scanned = clock.now())
+            uploader.hear(LvReadings("0PHV0Y5AC", LvGlucose(0, 120, clock.now().epochSecond), emptyList()))
         }
 
         suspend fun earlier() = uploader.page.first().earlierFrom
