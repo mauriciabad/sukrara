@@ -76,14 +76,23 @@ public enum OddNumbers {
         return p
     }()
 
+    private static let frameCount: Int32 = 40
+    nonisolated(unsafe) private static let frames: UnsafeMutablePointer<UnsafeMutableRawPointer?> = {
+        let p = UnsafeMutablePointer<UnsafeMutableRawPointer?>.allocate(capacity: Int(frameCount))
+        p.initialize(repeating: nil, count: Int(frameCount))
+        return p
+    }()
+
     private static let installed: Void = {
-        _ = now
+        _ = (now, frames)
         for fault in [SIGTRAP, SIGILL, SIGABRT] {
             signal(fault) { fault in
                 // a handler may not allocate: only writes of what is there
                 write(2, "\nended by: ", 11)
                 write(2, now, strlen(now))
                 write(2, "\n", 1)
+                // where: `swift demangle` reads the names
+                backtrace_symbols_fd(frames, backtrace(frames, frameCount), 2)
                 signal(fault, SIG_DFL)
                 raise(fault)
             }

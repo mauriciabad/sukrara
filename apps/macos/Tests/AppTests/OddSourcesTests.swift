@@ -43,7 +43,7 @@ import Testing
         let files = FileManager.default
         let clock = FakeClock(Date(timeIntervalSince1970: now))
         func start(_ what: String, _ message: Any, _ folder: URL, hears: Bool = false) async {
-            if OddNumbersTests.skip.contains(what) { return }
+            if OddNumbersTests.skips("", what) { return }
             OddNumbers.running(what)
             let heard = await run(message, folder, clock)
             if hears { #expect(heard?.readings.isEmpty == false || heard?.pump != nil, "\(what)") }

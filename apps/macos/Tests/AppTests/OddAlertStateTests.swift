@@ -68,7 +68,7 @@ import Testing
             else { continue }
             for hours in OddNumbers.hours {
                 let what = "alert state, \(hours) h: \(v.what)"
-                if OddNumbersTests.skip.contains(what) { continue }
+                if OddNumbersTests.skips("alert state", v.what) { continue }
                 OddNumbers.running(what)
                 let clock = FakeClock(Self.start.addingTimeInterval(hours * 3600)), store = MemoryAlertStore()
                 store.state = state

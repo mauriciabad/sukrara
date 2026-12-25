@@ -20,6 +20,11 @@ import Testing
             ?? "")
             .split(separator: "\n").map(String.init))
 
+    /// `ODD_SKIP`: the places of a message left out while the ones that end the app are looked for, one a line.
+    static func skips(_ source: String, _ what: String) -> Bool {
+        !skip.isEmpty && skip.contains(source + what.replacing(/\[[0-9]+\]/, with: "[]").replacing(#/ = .*/#, with: ""))
+    }
+
     /// Every number of every message (hours): without `ODD_ALL`, each place of a message once at each moment.
     static let all = ProcessInfo.processInfo.environment["ODD_ALL"] != nil
 
@@ -137,9 +142,8 @@ import Testing
                 let rig = Rig(now)
                 for v in OddNumbers.variants(m.message) {
                     let what = "\(source), \(m.name), \(hours) h: \(v.what)"
-                    guard Self.all || seen.insert(v.what.replacing(/\[[0-9]+\]/, with: "[]")).inserted,
-                        !Self.skip.contains(what)
-                    else { continue }
+                    let number = v.what.replacing(/\[[0-9]+\]/, with: "[]")
+                    guard Self.all || seen.insert(number).inserted, !Self.skips(source, v.what) else { continue }
                     OddNumbers.running(what)
                     let t = ContinuousClock.now
                     if let h = read(v.message, now) { rig.hear(h) }
