@@ -319,7 +319,7 @@ final class AlertController {
 
     func settings(_ s: AlertSettings) {
         guard s != engine.settings else { return }
-        // off: the wearer's alert goes as this Mac's own do (nothing would take it away: their clear isn't heard then)
+        // off: the wearer's alert goes as this Mac's own do
         if !s.on { hideMirrored() }
         handle(.settings(s))
         evaluatePump()
@@ -343,20 +343,15 @@ final class AlertController {
 
     /// The wearer's alerts that were up when Sukrara ended are shown again without sound, as this Mac's own: their glucose follows
     /// the readings, and turns late and old when none come (#385). One whose glucose is too old to alert goes: what came of it
-    /// nobody knows here, and the wearer's phone rings again while it lasts. One said to be up without its firing isn't: what is
-    /// on screen in its group is this Mac's own.
+    /// nobody knows here, and the wearer's phone rings again while it lasts. So does one that is over by the last glucose (#395). One
+    /// said to be up without its firing isn't: what is on screen in its group is this Mac's own.
     private func resumeMirrored() {
+        for g in AlertGroup.allCases where mirror.isShowing(g) && mirrored[g] == nil { mirror.hide(g) }
+        let gone = mirror.endOver(latest, rulesNow, at: clock.now) + mirror.dropOld(latest, at: clock.now)
+        for g in gone { remove(g) }
         for g in AlertGroup.allCases where mirror.isShowing(g) {
-            guard let f = mirrored[g] else {
-                mirror.hide(g)
-                continue
-            }
-            if let r = asNow(f).reading, clock.now.timeIntervalSince(r.at) <= AlertEngine.freshness {
-                present(f, sound: false, category: category(f.kind), escalated: mirror.isEscalated(g))
-            } else {
-                remove(g)
-                mirror.hide(g)
-            }
+            guard let f = mirrored[g] else { continue }
+            present(f, sound: false, category: category(f.kind), escalated: mirror.isEscalated(g))
         }
     }
 
@@ -506,10 +501,12 @@ final class AlertController {
 
     /// An alert event of the wearer's phone (PROTOCOL-v2 "Alerts"). No data is always this Mac's own.
     func wearerAlert(_ p: AlertPayload) {
-        guard mirroring, settings.on, let kind = AlertKind(rawValue: p.kind), kind != .noData else { return }
+        // with alerts off here it is heard all the same, so that what is still so when they are turned on again rings
+        guard mirroring, let kind = AlertKind(rawValue: p.kind), kind != .noData else { return }
         noteClock()
-        defer { expireMirror() }
+        defer { lookAtMirror() }
         let now = clock.now
+        let on = settings.on
         if p.fires || p.shows {
             let firing = AlertFiring(
                 id: p.id, kind: kind, at: Date(timeIntervalSince1970: TimeInterval(p.at)),
@@ -526,8 +523,10 @@ final class AlertController {
             // this Mac's Mutes are by its own clock, not by the wearer's (#385)
             if p.shows {
                 // #195: the wearer's alert on screen again without sound (back out of range, a milder kind)
-                if mirror.show(kind, id: p.id, at: now) { present(firing, sound: false, category: category(kind)) }
-            } else if mirror.fire(kind, id: p.id, at: now, escalated: escalated) {
+                if mirror.show(firing, at: now, last: latest, on: on) {
+                    present(firing, sound: false, category: category(kind))
+                }
+            } else if mirror.fire(firing, at: now, last: latest, on: on, escalated: escalated) {
                 if escalated { notifier.log(AlertLog.escalated(kind)) }
                 present(
                     firing, sound: true, category: category(kind),
@@ -595,7 +594,7 @@ final class AlertController {
         case .unmute(let side):
             takeNote(side)
             if mirrors(side) {
-                showAgain(mirror.unmute(side, at: now))
+                mirror.unmute(side, at: now)
                 handle(.tick)
             } else {
                 handle(.unmute(side))
@@ -603,7 +602,8 @@ final class AlertController {
         case .remindAsUsual(let side):
             var rang = false
             if mirrors(side) {
-                rang = showAgain(mirror.remindAsUsual(side, at: now))
+                mirror.remindAsUsual(side)
+                rang = lookAtMirror().contains(side)
                 handle(.tick)
             } else {
                 rang = handle(.remindAsUsual(side)).contains {
@@ -616,7 +616,7 @@ final class AlertController {
             handle(.muteAll(until: until))
             evaluatePump()
         case .unmuteAll:
-            for id in mirror.unmuteAll(at: now) { showAgain(id) }
+            mirror.unmuteAll()
             handle(.unmuteAll)
             // a pump alarm Mute all held rings now (SPEC §8)
             evaluatePump()
@@ -774,7 +774,7 @@ final class AlertController {
         let effects = engine.handle(input, at: clock.now, monotonic: clock.monotonic)
         if case .reading(let r) = input { highCheck.reading(r) }
         run(effects)
-        expireMirror()
+        lookAtMirror()
         evaluateHigh()
         evaluateSensorEnded()
         return effects
@@ -815,13 +815,20 @@ final class AlertController {
         engine.slept(slept - asleep, until: clock.now)
     }
 
-    /// This Mac's Mute all on the wearer's alerts ran out (the timer, or any input that comes first): the wearer's
-    /// newest alerts still up show at once. Until the follow is back after a launch they wait for it.
-    private func expireMirror() {
-        guard mirroring else { return }
-        let shown = mirror.expire(at: clock.now)
-        for id in shown { showAgain(id) }
-        if !shown.isEmpty { save() }
+    /// The wearer's alerts here, after everything that this Mac hears or does (`AlertMirror.look`): those that are over by the glucose
+    /// go, and what a Mute that ended held back rings if it lasts. Until the follow is back after a launch they wait for it. The sides
+    /// that rang.
+    @discardableResult
+    private func lookAtMirror() -> [AlertSide] {
+        guard mirroring else { return [] }
+        let was = mirror
+        let did = mirror.look(latest, rulesNow, at: clock.now)
+        for g in did.gone { remove(g) }
+        for ring in did.rings { ringAgain(ring) }
+        // what shows now turns late and old by itself
+        if !did.gone.isEmpty || !did.rings.isEmpty { scheduleWake() }
+        if mirror != was { save() }
+        return did.rings.map(\.kind.side)
     }
 
     private func run(_ effects: [AlertEffect]) {
@@ -961,12 +968,16 @@ final class AlertController {
         save()
     }
 
-    /// Posts the wearer's firing `id` with sound (Unmute / Remind as Usual on a mirrored alert): true = posted.
-    @discardableResult
-    private func showAgain(_ id: String?) -> Bool {
-        guard mirroring, let id, let f = mirrored.values.first(where: { $0.id == id }) else { return false }
+    /// Posts the wearer's firing with sound, as the kind it is now: this Mac held it back.
+    private func ringAgain(_ ring: AlertMirror.Looked.Ring) {
+        let g = ring.kind.group
+        guard var f = mirrored[g], f.id == ring.id else { return }
+        if f.kind != ring.kind {
+            f.kind = ring.kind
+            f.threshold = rulesNow[ring.kind].threshold
+            mirrored[g] = f
+        }
         present(f, sound: true, category: category(f.kind))
-        return true
     }
 
     /// This Mac's Mute of each side on the wearer's mirrored alerts, in force at `t`.

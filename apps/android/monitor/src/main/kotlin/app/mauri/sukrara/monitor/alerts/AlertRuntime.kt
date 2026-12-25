@@ -1426,9 +1426,8 @@ class AlertRuntime(
 
     /**
      * Whether what [group]'s alert, [f], says is still known: the newer of its own reading and the last one is at most 15 min old, the
-     * age at which the rules end an alert. The wearer's alerts on a follower's phone end only by the wearer's word, which may never come
-     * (#372): there a new reading says nothing of the alert, so its own counts alone, and the wearer's repeat brings a newer one. No data
-     * stays true without a reading.
+     * age at which the rules end an alert. On a follower's phone the wearer's phone decides what rings (#372): there an alert's own
+     * reading counts alone, and the wearer's repeat brings a newer one. No data stays true without a reading.
      */
     private fun isNews(
         group: AlertGroup,

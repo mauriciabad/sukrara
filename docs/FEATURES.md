@@ -116,12 +116,18 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   Mute, below; alerts turned off take the followed person's alert away as well. *Sukrara opens again* (on Android also when the phone
   ended it and starts it again, #399) with an alert up, this device's own or
   the followed person's: it is there without sound, with the last glucose known, and turns late and old when none comes (the followed
-  person's kept its old glucose and looked current); one of theirs whose glucose is over 15 minutes old at that moment is gone (on
-  Android it counts as over then: no *Unmute* or end of *Mute all* rings it later). While Sukrara runs it stays, looking old, until their
-  phone says that it is over. One that was over, muted or swiped away stays away; one whose end came while Sukrara wasn't running is
-  still there, without sound (#395). *Mute* on theirs in
+  person's kept its old glucose and looked current); one of theirs whose glucose is over 15 minutes old at that moment is gone. One that
+  was over, muted or swiped away stays away. *Mute* on theirs in
   Notification Center with Sukrara closed: it opens, and the alert goes at once, before the phone followed has answered. The *Lows
   muted* note says the hour of where the Mac is, and one left there without its Mute goes when Sukrara opens.
+- **An alert of theirs that is over never rings here, and one that lasts is never lost** (#395, both apps, following with *Their settings*;
+  SPEC §4 "How long theirs lasts here", scenarios `missed.txt`). The word that it is over can be missed: no connection, a Mac asleep, Sukrara
+  closed. A low that ended at 11:20 PM then rang at 7:30 AM, when *Mute all* ended, with a glucose in range, and also with alerts turned
+  off here. Now the glucose says it too: with the first reading back in range their alert goes, by itself. When *Mute all* ends, and
+  with *Unmute* and *Remind as usual*, it rings only if it lasts, as what it is now (a low that became very low unheard rings as *Very low*);
+  with no glucose of the last 15 minutes it waits for one, and this device's own *No data* rings meanwhile. *States and exits*: *held back
+  here* (the Mute's line and its ways out, below; alerts off: the main switch) → it rings if it lasts, or goes in silence if it is
+  over; *held back, glucose unknown* (the card's old value, *No data*) → the first reading, their phone's next alert or its word that it is over.
 - **Insulin and carbs keep their age whatever the clock does** (#359, both apps, also a device used alone or with its own rules; SPEC
   §1 "Insulin and carbs when the clock changes"): set back or ahead by hand, a wrong network time, one put right. Set back, those
   logged before were dated after the clock: a high rang as if no insulin was taken, and an hour later a low was quiet for carbs

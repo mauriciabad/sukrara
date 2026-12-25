@@ -247,6 +247,23 @@ object Rules {
         }
 
     /**
+     * What the wearer's phone said with [f] still holds at [r], a newer reading: its side is out of range by the rules here ([s], in
+     * force) or by the threshold it rang at (0 = its event didn't say), as the wearer's settings may have changed on their way here
+     * (SPEC §4). Null = [r] can't tell: a fast change without a held trend.
+     */
+    fun lasts(f: Firing, r: AlertReading, s: AlertSettings): Boolean? {
+        val side = f.kind.side
+        val byRules = backBy(side, r, s, margin = 0) == false
+        val th = f.threshold.takeIf { it > 0 }
+        return when (side) {
+            Side.LOW, Side.HIGH -> byRules || (th != null && f.kind.reaches(r.mgdl.toDouble(), th))
+            Side.FALLING_FAST -> r.held?.let { byRules || (th != null && it <= -th) }
+            Side.RISING_FAST -> r.held?.let { byRules || (th != null && it >= th) }
+            Side.NO_DATA -> null
+        }
+    }
+
+    /**
      * [r] keeps a level episode of [side] out of range (SPEC §1 "Back by the margin", #37): fresh, and not yet
      * `persistence.marginMgdl` inside the side's threshold. No margin (0, the default): never, today's behaviour.
      */

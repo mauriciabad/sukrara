@@ -128,7 +128,9 @@ import UserNotifications
         #expect(rings == 2)
         c.stop()
         // as an older version could keep it: said to be up, and nobody knows what it was
-        _ = store.state?.mirror.show(.low, id: "b", at: clock.now)
+        let unknown = AlertFiring(
+            id: "b", kind: .low, at: clock.now, reading: nil, threshold: 70, n: 1, treated: 0)
+        _ = store.state?.mirror.show(unknown, at: clock.now)
         #expect(store.state?.mirror.isShowing(.level) == true)
         clock.advance(by: 30)
         notifier.calls = []
@@ -154,6 +156,30 @@ import UserNotifications
         #expect(rings == 0)
         again.setMirroring(true)
         #expect(rings == 1)
+    }
+
+    /// The night of #395: their low ends while the Mac sleeps, and *Mute all* too. Nothing rings as it wakes, nor with a glucose in
+    /// range; one that is still low rings with that glucose, as what it is now.
+    @Test(arguments: [118, 62, 50])
+    func aMuteAllThatEndedAsleepRingsOnlyALowThatLasts(now mgdl: Int) throws {
+        let c = controller()
+        c.reading(reading(65))
+        c.wearerAlert(try alert("a", 65))
+        c.perform(.muteAll(until: clock.now.addingTimeInterval(8 * 3600)))
+        clock.advance(by: 8 * 3600 + 600)
+        c.tick()
+        #expect(rings == 1, "only the one from before")
+        notifier.values = []
+        c.reading(reading(mgdl))
+        #expect(rings == (mgdl < 70 ? 2 : 1))
+        #expect(notifier.values == (mgdl < 70 ? [Double(mgdl)] : []))
+        let veryLow = notifier.posts.contains { if case .post(.veryLow, "a", true, _) = $0 { true } else { false } }
+        #expect(veryLow == (mgdl == 50))
+        c.stop()
+        notifier.calls = []
+        _ = controller()
+        let up = notifier.posts.contains { if case .post(_, "a", _, _) = $0 { true } else { false } }
+        #expect(up == (mgdl < 70))
     }
 
     /// Alerts turned off here: the wearer's alert goes too. Left up it was given every new value, and no end.

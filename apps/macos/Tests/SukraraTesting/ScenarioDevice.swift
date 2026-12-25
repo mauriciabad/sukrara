@@ -46,6 +46,14 @@ public enum ScenarioInput {
     case swiped(ScenarioSwipe)
     /// The app ends and starts again: it knows what it saved, and hears the rest anew.
     case restart
+
+    /// It comes from the wearer's phone: a follower's device without a connection, or asleep, never hears it.
+    var isHers: Bool {
+        switch self {
+        case .reading, .treatments, .sensor, .wearer: true
+        default: false
+        }
+    }
 }
 
 /// The notification the person swipes away.
@@ -164,6 +172,23 @@ final class WristShade {
     }
 
     public func hear(_ input: ScenarioInput, now: Date, monotonic: TimeInterval) throws -> [ScenarioSaw] {
+        try did(input, now: now, monotonic: monotonic) + look(now)
+    }
+
+    /// The wearer's alerts here, after everything that comes in (`AlertMirror.look`).
+    private func look(_ now: Date) -> [ScenarioSaw] {
+        guard role == .mirroring else { return [] }
+        let did = mirror.look(latest, s.at(now, in: zone), at: now)
+        return gone(did.gone)
+            + did.rings.map { ring -> ScenarioSaw in
+                guard var f = published[ring.id] else { return .wrong("rings an alert nobody sent") }
+                f.kind = ring.kind
+                up[f.kind.group] = f
+                return .rang(f.kind, id: f.id, treated: f.treated, escalated: false, how: .notification)
+            }
+    }
+
+    private func did(_ input: ScenarioInput, now: Date, monotonic: TimeInterval) throws -> [ScenarioSaw] {
         let back = engine.observeClock(now, monotonic: monotonic)
         if back > 0 {
             mirror.shiftBack(back)
@@ -206,15 +231,21 @@ final class WristShade {
             mirror.remindLess(side, relaxMin: s.notificationActions.relaxMin)
             return []
         case .unmute(let side):
-            return role == .mirroring ? again([mirror.unmute(side, at: now)]) : run(.unmute(side))
+            guard role == .mirroring else { return run(.unmute(side)) }
+            mirror.unmute(side, at: now)
+            return []
         case .remindAsUsual(let side):
-            return role == .mirroring ? again([mirror.remindAsUsual(side, at: now)]) : run(.remindAsUsual(side))
+            guard role == .mirroring else { return run(.remindAsUsual(side)) }
+            mirror.remindAsUsual(side)
+            return []
         case .muteAll(let until):
             muteAll = until == muteAllForever ? .max : Int64(until.timeIntervalSince1970)
             return pumps(now) + (role == .mirroring ? gone(mirror.muteAll(until: until)) : run(.muteAll(until: until)))
         case .unmuteAll:
             muteAll = 0
-            return pumps(now) + (role == .mirroring ? again(mirror.unmuteAll(at: now)) : run(.unmuteAll))
+            guard role == .mirroring else { return pumps(now) + run(.unmuteAll) }
+            mirror.unmuteAll()
+            return pumps(now)
         case .wearer(let event): return role == .mirroring ? wearer(event, now: now) : []
         case .pumpAlarms(let alarms):
             pumpAlerts.feed(alarms)
@@ -239,7 +270,13 @@ final class WristShade {
             try JSONDecoder().decode(T.self, from: try JSONEncoder().encode(value))
         }
         var out: [ScenarioSaw] = []
-        // a follower's glucose alerts stay as they are: no timeline restarts them
+        // one with rules of its own stays as it is: no timeline restarts it
+        if role == .mirroring {
+            mirror = try saved(mirror)
+            mirror.sanitize(at: now)
+            out += gone(mirror.endOver(latest, s.at(now, in: zone), at: now) + mirror.dropOld(latest, at: now))
+            out += AlertGroup.allCases.compactMap { up[$0] }.map { .resumed($0.kind, id: $0.id) }
+        }
         if role == .wearer {
             let (restarted, effects) = AlertEngine.restore(
                 AlertEngine.Snapshot.decode(engine.snapshot.encoded()), context: engine.context, at: now)
@@ -256,7 +293,7 @@ final class WristShade {
 
     public func settle(now: Date, monotonic: TimeInterval) throws -> [ScenarioSaw] {
         var out = pumps(now)
-        if role == .mirroring { out += again(mirror.expire(at: now)) }
+        out += look(now)
         if role == .wearer {
             out += checks(
                 highCheck.evaluate(
@@ -319,12 +356,12 @@ final class WristShade {
         case .fire(let f, let esc):
             published[f.id] = f
             let escalated = esc != nil && s.escalation.follow
-            guard mirror.fire(f.kind, id: f.id, at: now, escalated: escalated) else { return [] }
+            guard mirror.fire(f, at: now, last: latest, on: s.on, escalated: escalated) else { return [] }
             up[f.kind.group] = f
             return [.rang(f.kind, id: f.id, treated: f.treated, escalated: escalated, how: .notification)]
         case .show(let f):
             published[f.id] = f
-            guard mirror.show(f.kind, id: f.id, at: now) else { return [] }
+            guard mirror.show(f, at: now, last: latest, on: s.on) else { return [] }
             up[f.kind.group] = f
             return [.shown(f.kind, id: f.id, treated: f.treated)]
         case .clear(let f): return mirror.clear(f.kind, id: f.id) ? gone([f.kind.group]) : []
@@ -334,14 +371,6 @@ final class WristShade {
 
     private func gone(_ groups: [AlertGroup]) -> [ScenarioSaw] {
         groups.compactMap { g in up.removeValue(forKey: g).map { .gone($0.kind, id: $0.id) } }
-    }
-
-    /// The wearer's alerts `ids`, still up there, show here at once.
-    private func again(_ ids: [String?]) -> [ScenarioSaw] {
-        ids.compactMap { $0.flatMap { published[$0] } }.map { f in
-            up[f.kind.group] = f
-            return .rang(f.kind, id: f.id, treated: f.treated, escalated: false, how: .notification)
-        }
     }
 
     private func pumps(_ now: Date) -> [ScenarioSaw] {
