@@ -34,6 +34,8 @@ class LibreViewSendingTest {
         run {
             phone.sensor(ONE, age = 3000)
             phone.minutes(120)
+            // read with the upload off, so it is only in the sensor after a restart
+            phone.restart()
             phone.signIn()
             phone.turn(true)
             val on = phone.time

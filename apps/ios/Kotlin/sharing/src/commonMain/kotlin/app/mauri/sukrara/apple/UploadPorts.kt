@@ -67,8 +67,8 @@ internal class SwiftWeb(private val swift: Web) : Http {
             WebFailure.NotFound -> throw UnknownHostException()
             WebFailure.CantConnect -> throw ConnectException()
             WebFailure.TimedOut -> throw InterruptedIOException()
-            WebFailure.Secure -> throw SSLException()
-            WebFailure.Untrusted -> throw SSLException(cause = CertificateException())
+            WebFailure.Secure -> throw SSLException("no secure connection")
+            WebFailure.Untrusted -> throw SSLException("not trusted", CertificateException())
             WebFailure.Other -> throw IOException()
         }
     }
