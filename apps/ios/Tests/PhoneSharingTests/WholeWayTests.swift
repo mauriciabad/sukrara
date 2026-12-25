@@ -241,9 +241,12 @@ struct WholeWayTests {
         var open: [Double] = []
         for value in 101...110 { open.append(await one(value)) }
         try await relay.hang(for: .seconds(0))
-        let before = phone.facts.taken
+        // it is said in whole seconds: the next one's is another
+        let before = try #require(phone.facts.taken)
+        try await until("the next second") { Date.now >= before.addingTimeInterval(1) }
         let closed = await one(111)
-        #expect(phone.facts.taken ?? .distantPast > before ?? .distantFuture)
+        // iOS's time is given back at the relay's ok itself; the page hears of it right after that
+        try await until("the reading was taken") { phone.facts.taken ?? .distantPast > before }
         print(
             "NUMBER seconds from a reading to the relay's ok: open \(open.sorted()[5]), most \(open.max()!), relay restarted \(closed)"
         )
