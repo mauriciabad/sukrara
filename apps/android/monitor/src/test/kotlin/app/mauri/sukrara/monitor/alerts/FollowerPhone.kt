@@ -50,6 +50,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,6 +82,8 @@ internal class FollowerPhone(
     private val life: Life,
     /** The wearer's alert is heard before this phone's own alarm of that second, as when Android is late with it. */
     private val alarmLate: Boolean = false,
+    /** [Life.PUSHES]: what comes in the way of its looks. */
+    private val chaos: Chaos? = null,
 ) : FollowerWitness {
     enum class Life {
         /** The process never ends. */
@@ -158,10 +161,18 @@ internal class FollowerPhone(
     var trace: MutableList<String>? = null
 
     /** [Life.LOOKS]: the system, and what outlives the looks. */
-    val iPhone = WakePhone(t0, { scheduler.currentTime })
+    val iPhone = WakePhone(t0, { scheduler.currentTime }, { chaos?.before(it) }, { delay(it) })
     private val looks = AlertWakes(iPhone, iPhone)
 
+    /** With [chaos]: the looks as they were claimed, and the processes they run in, which nothing here ends. */
+    val wakes = WakeLooks(iPhone) { scheduler.currentTime / 1000 }
+    private val alone = CoroutineScope(SupervisorJob() + dispatchers.dispatcher + CoroutineExceptionHandler { _, e -> faults += "$e" })
+
+    /** [hears]: nobody hears this phone ring, and nothing runs, its alarm neither. */
+    private var off = false
+
     private suspend fun look(e: WakeEvent) {
+        if (chaos != null) return wakes.look(listOf(e))
         val alert = ((e as? WakeEvent.Given)?.input as? AlertInput.Remote)?.event
         val hush =
             alert?.let {
@@ -257,6 +268,7 @@ internal class FollowerPhone(
     init {
         put(settings)
         process = Process().also { it.serve() }
+        chaos?.began = true
     }
 
     /** [s], the rules a timeline runs with: what is mirrored comes from the wearer, the rest is this phone's own ([AlertMirror]). */
@@ -328,7 +340,7 @@ internal class FollowerPhone(
                 if (came) stands[time] = (if (sleeps) iPhone.standing.map(::words) else shade.stands()).sorted()
                 came = false
                 again = 0
-                scheduler.advanceTimeBy((next - time) * 1000)
+                scheduler.advanceTimeBy((next - t0) * 1000 - scheduler.currentTime)
                 scheduler.runCurrent()
             }
             val rings = alarmAt?.minus(offset)?.takeIf { it <= time && (at || it < t) }
@@ -362,13 +374,64 @@ internal class FollowerPhone(
     }
 
     private fun input(t: Long, block: () -> Unit) {
+        looksForNothing(t)
         until(t)
         if (life == Life.ALARM_ONLY || life == Life.LOOKS) again().serve()
         if (life == Life.PUSHES) again()
         block()
         scheduler.runCurrent()
+        // a look for nothing in the middle of the other, and a second can have more than one thing in it
+        if (chaos?.two == true) {
+            launch { delay(chaos.random.nextLong(18, 50)).also { wakes.look(emptyList()) } }
+            scheduler.advanceTimeBy(300)
+        }
         die()
         came = true
+    }
+
+    private fun launch(look: suspend () -> Unit) {
+        (if (chaos == null) process.scope else alone).launch { look() }
+        scheduler.runCurrent()
+    }
+
+    /** [Chaos.moments]: at any moment before [t]. */
+    private fun looksForNothing(t: Long) {
+        while (chaos?.moments == true && chaos.random.nextInt(3) == 0 && time + 1 < t - 1) {
+            until(chaos.random.nextLong(time + 1, t - 1))
+            launch { wakes.look(emptyList()) }
+        }
+    }
+
+    /**
+     * What the [look] of an iPhone took, at that moment. Where that one ended half way, nobody hears this one ring, and it is off until
+     * the next.
+     */
+    fun hears(look: Looked) {
+        val t = t0 + look.moment.elapsed
+        if (off) alarmAt = null
+        until(t)
+        off = !look.done
+        if (look.events.isEmpty()) process.does { process.runtime.tick() }
+        for (e in look.events) {
+            when (e) {
+                is WakeEvent.Push -> reads(e.readings)
+                is WakeEvent.Log -> treatments.value = treatmentsOf(e.doses)
+                is WakeEvent.Own -> process.does { store.setSettings(e.settings) }
+                is WakeEvent.Wearers -> wearers.value = e.settings
+                is WakeEvent.Given -> if (e.input is AlertInput.MuteAll) process.does { process.runtime.process(e.input) } else applies(e.input)
+                // how it began, which this one hears from its own hub
+                else -> Unit
+            }
+            scheduler.runCurrent()
+        }
+    }
+
+    private fun reads(new: List<Reading>) {
+        newest = maxOf(newest ?: 0, new.maxOf { it.t.epochSecond })
+        process.follow.status.value = SourceStatus.Live(Instant.ofEpochSecond(newest!!))
+        process.follow.readings.tryEmit(new)
+        scheduler.runCurrent()
+        heard()
     }
 
     private fun words(s: Standing) =
@@ -411,60 +474,60 @@ internal class FollowerPhone(
 
     private fun takes(input: AlertInput, t: Long) {
         input(t) {
-            val alerts = process.runtime
-            if (life == Life.PUSHES) return@input process.does { push(input) }
+            if (life == Life.PUSHES) return@input launch { push(input) }
             if (life == Life.LOOKS && input.isTheirs()) return@input process.does { look(WakeEvent.Given(input)) }
-            when (input) {
-                is AlertInput.Reading -> {
-                    newest = maxOf(newest ?: 0, input.reading.t)
-                    process.follow.status.value = SourceStatus.Live(Instant.ofEpochSecond(newest!!))
-                    process.follow.readings.tryEmit(listOf(readingOf(input.reading)))
-                    scheduler.runCurrent()
-                    heard()
-                }
+            applies(input)
+        }
+    }
 
-                is AlertInput.Remote -> {
-                    process.remote.trySend(checkNotNull(AlertEvent.decode(AlertEvent.encode(input.event))))
-                }
+    private fun applies(input: AlertInput) {
+        val alerts = process.runtime
+        when (input) {
+            is AlertInput.Reading -> {
+                reads(listOf(readingOf(input.reading)))
+            }
 
-                is AlertInput.Treatments -> {
-                    treatments.value = treatmentsOf(input.doses)
-                }
+            is AlertInput.Remote -> {
+                process.remote.trySend(checkNotNull(AlertEvent.decode(AlertEvent.encode(input.event))))
+            }
 
-                is AlertInput.Settings -> {
-                    put(input.settings)
-                }
+            is AlertInput.Treatments -> {
+                treatments.value = treatmentsOf(input.doses)
+            }
 
-                is AlertInput.Mute -> {
-                    process.does { alerts.mute(input.kind.wire, input.minutes) }
-                }
+            is AlertInput.Settings -> {
+                put(input.settings)
+            }
 
-                is AlertInput.RemindLess -> {
-                    process.does { alerts.remindLess(input.kind.wire) }
-                }
+            is AlertInput.Mute -> {
+                process.does { alerts.mute(input.kind.wire, input.minutes) }
+            }
 
-                is AlertInput.RemindAsUsual -> {
-                    process.does { alerts.remindAsUsual(input.kind.wire) }
-                }
+            is AlertInput.RemindLess -> {
+                process.does { alerts.remindLess(input.kind.wire) }
+            }
 
-                is AlertInput.Unmute -> {
-                    process.does { alerts.unmute(input.kind.wire) }
-                }
+            is AlertInput.RemindAsUsual -> {
+                process.does { alerts.remindAsUsual(input.kind.wire) }
+            }
 
-                is AlertInput.MuteAll -> {
-                    process.does {
-                        val minutes = ((input.until - now) / 60).toInt()
-                        alerts.muteAll(minutes.takeIf { input.until != Rules.NEVER })
-                    }
-                }
+            is AlertInput.Unmute -> {
+                process.does { alerts.unmute(input.kind.wire) }
+            }
 
-                AlertInput.UnmuteAll -> {
-                    process.does { alerts.unmuteAll() }
+            is AlertInput.MuteAll -> {
+                process.does {
+                    val minutes = ((input.until - now) / 60).toInt()
+                    alerts.muteAll(minutes.takeIf { input.until != Rules.NEVER })
                 }
+            }
 
-                else -> {
-                    error("no input of a follower: $input")
-                }
+            AlertInput.UnmuteAll -> {
+                process.does { alerts.unmuteAll() }
+            }
+
+            else -> {
+                error("no input of a follower: $input")
             }
         }
     }
@@ -594,7 +657,13 @@ internal class FollowerPhone(
 
     override fun says(what: String, t: Long) = Unit
 
+    /** The timeline's last second (epoch s). */
+    var over = 0L
+        private set
+
     override fun ends(t: Long) {
+        over = t
+        if (off) alarmAt = null
         until(t, at = true)
         if (!sleeps) return
         iPhone.settle()
@@ -635,12 +704,15 @@ internal class FollowerPhone(
             if (group != AlertGroup.NO_DATA && theirsAt == null) theirsAt = time
             val headline = Headlines.english(firing.kind, firing.treated, firing.escalated)
             when {
-                !silent -> note(headline)
+                !silent -> if (!off) note(headline)
                 was?.id != firing.id -> note("show $headline")
                 was.escalated && !firing.escalated -> note("answered ${firing.kind.wire}")
             }
             gone -= group
         }
+
+        override suspend fun prove(due: List<DueRing>): List<Rang> =
+            if (off) due.map { Rang(Rang.By.NOBODY, "") } else super<AlertPresenter>.prove(due)
 
         override fun isShowing(group: AlertGroup) = group in up && group !in gone
 

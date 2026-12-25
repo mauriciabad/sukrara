@@ -8,7 +8,6 @@ import app.mauri.sukrara.alerts.AlertScenarios
 import app.mauri.sukrara.alerts.Headlines
 import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Asleep
 import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Awake
-import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Chaos
 import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Rang
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,6 +23,8 @@ class AlertWakeChaosTest {
     private fun day(
         seed: Int,
         clock: Boolean,
+        /** Who mutes and answers. */
+        who: String = "",
     ): AlertScenarios.Scenario {
         val r = Random(seed)
         val settings = mutableListOf<String>()
@@ -55,23 +56,23 @@ class AlertWakeChaosTest {
                     }
 
                     12 -> {
-                        "mute $kind ${10 + r.nextInt(80)}"
+                        "${who}mute $kind ${10 + r.nextInt(80)}"
                     }
 
                     13 -> {
-                        "relax $kind"
+                        "${who}relax $kind"
                     }
 
                     14 -> {
-                        "unmute $kind"
+                        "${who}unmute $kind"
                     }
 
                     15 -> {
-                        "unrelax $kind"
+                        "${who}unrelax $kind"
                     }
 
                     16 -> {
-                        if (r.nextBoolean()) "mute all ${10 + r.nextInt(200)}" else "unmute all"
+                        if (r.nextBoolean()) "${who}mute all ${10 + r.nextInt(200)}" else "${who}unmute all"
                     }
 
                     17, 18 -> {
@@ -127,6 +128,35 @@ class AlertWakeChaosTest {
         val around: String,
     )
 
+    /** From each look that ended half way to the next one (s). */
+    private fun offs(log: List<Looked>): List<LongRange> =
+        log.indices.filter { !log[it].done }.map {
+            log[it].moment.elapsed..(log.getOrNull(it + 1)?.moment?.elapsed ?: Long.MAX_VALUE)
+        }
+
+    /** What was [heard] against what a phone rang that was told the same ([same]): what nobody can explain, and why the rest is more. */
+    private fun explained(
+        log: List<Looked>,
+        heard: List<WakePhone.Heard>,
+        same: List<Rang>,
+    ): Pair<List<String>, List<Pair<WakePhone.Heard, Why>>> {
+        val off = offs(log)
+        val missing = same.toMutableList()
+        val extra = heard.filterNot { missing.remove(Rang(it.ring.elapsed, it.what)) }
+
+        fun why(h: WakePhone.Heard): Why? {
+            val s = h.ring.elapsed
+            return when {
+                log.any { !it.done && h.ring.id in it.rang } -> Why.BEFORE_IT_ENDED
+                h.planned && off.any { s in it } -> Why.OLD_PLAN
+                h.planned && log.any { it.moment.elapsed == s } -> Why.SAME_SECOND
+                else -> null
+            }
+        }
+        val more = extra.filter { why(it) == null }.map { "more ${it.ring.elapsed} ${it.what}, planned ${it.planned}" }
+        return missing.map { "lost $it" } + more to extra.mapNotNull { h -> why(h)?.let { h to it } }
+    }
+
     /** A made-up day on both phones. */
     private fun compare(seed: Int, clock: Boolean, chaos: Chaos): Day {
         val sc = day(seed, clock)
@@ -142,24 +172,9 @@ class AlertWakeChaosTest {
         val log = asleep.log
         log.forEach(twin::hears)
         twin.ends((sc.end + 1) * 60L - 1)
-        val off =
-            log.indices.filter { !log[it].done }.map {
-                log[it].moment.elapsed..(log.getOrNull(it + 1)?.moment?.elapsed ?: Long.MAX_VALUE)
-            }
-        val missing = twin.rang.toMutableList()
-        val extra = asleep.heard.filterNot { missing.remove(Rang(it.ring.elapsed, it.what)) }
-        val whys =
-            extra.map { h ->
-                val s = h.ring.elapsed
-                when {
-                    log.any { !it.done && h.ring.id in it.rang } -> Why.BEFORE_IT_ENDED
-                    h.planned && off.any { s in it } -> Why.OLD_PLAN
-                    h.planned && log.any { it.moment.elapsed == s } -> Why.SAME_SECOND
-                    else -> null
-                }
-            }
-        val more = extra.filterIndexed { i, _ -> whys[i] == null }
-        val wrong = missing.map { "lost $it" } + more.map { "more ${it.ring.elapsed} ${it.what}, planned ${it.planned}" }
+        val off = offs(log)
+        val (wrong, whys) = explained(log, asleep.heard, twin.rang)
+        val tied = asleep.heard.filter { h -> whys.any { it.first == h && it.second == Why.SAME_SECOND } }
 
         // everything heard at once, and never off
         val a = awake.rang.toMutableList()
@@ -173,7 +188,7 @@ class AlertWakeChaosTest {
                 a -= x
                 b -= y
             }
-            extra.zip(whys).filter { it.second == Why.SAME_SECOND }.forEach { b -= Rang(it.first.s, it.first.what) }
+            tied.forEach { b -= Rang(it.s, it.what) }
         } else {
             // a ring that comes with the next look moves the repeats after it, so: from each ring of the phone that is never off to its
             // next one, one more is heard here too, by its place on the screen
@@ -196,7 +211,7 @@ class AlertWakeChaosTest {
             awake.rang.size,
             log.size,
             off.size,
-            whys.filterNotNull(),
+            whys.map { it.second },
             wrong,
             lost,
             between,
@@ -242,13 +257,14 @@ class AlertWakeChaosTest {
         val came = sc.lines.filter { it.at in near || it.minute == 0 }.joinToString { "${it.at} ${it.events}" }
         val rang = asleep.heard.filter { it.s in near }
         val heard = rang.joinToString { "${it.s} ${it.what.substringBefore(" glucose")}${if (it.planned) " (plan)" else ""}" }
-        val looks =
-            asleep.log.filter { it.moment.elapsed in near }.joinToString { l ->
-                "${l.moment.elapsed}${if (l.done) "" else "!"} " +
-                    l.events.joinToString("+") { e -> ((e as? WakeEvent.Given)?.input ?: e).toString().take(60) }
-            }
-        return "${sc.settings} $came | awake ${of(a)} | told the same ${of(twin)} | asleep $heard | looks $looks"
+        return "${sc.settings} $came | awake ${of(a)} | told the same ${of(twin)} | asleep $heard | looks ${told(asleep.log, near)}"
     }
+
+    private fun told(log: List<Looked>, near: LongRange): String =
+        log.filter { it.moment.elapsed in near }.joinToString { l ->
+            "${l.moment.elapsed}${if (l.done) "" else "!"} " +
+                l.events.joinToString("+") { e -> ((e as? WakeEvent.Given)?.input ?: e).toString().take(60) }
+        }
 
     private fun kind(r: Rang) = AlertKind.entries.first { r.what.startsWith(Headlines.english(it, 0)) }
 
@@ -279,6 +295,57 @@ class AlertWakeChaosTest {
 
     /** Looks suspended anywhere, for up to an hour, with others meanwhile or none. */
     @Test fun looksThatAreSuspended() = nothingWrong(run("suspended") { Chaos(it, moments = true, freezes = true) })
+
+    /** Who follows, by pushes: the same days, their alerts and readings, and what the person does here. */
+    private fun follow(name: String, mirror: Boolean, chaos: (Int) -> Chaos) {
+        class Followed(val seed: Int, val wrong: List<String>, val whys: List<Why>, val phone: FollowerPhone, val twin: FollowerPhone)
+        val all =
+            (1..DAYS)
+                .toList()
+                .parallelStream()
+                .map { seed ->
+                    val sc = day(seed, clock = false, who = "follower ").copy(mirror = true, own = !mirror)
+                    lateinit var phone: FollowerPhone
+                    lateinit var twin: FollowerPhone
+                    AlertScenarios.run(sc, { s, t0 ->
+                        twin = FollowerPhone(mirror, s, t0, FollowerPhone.Life.STAYS)
+                        FollowerPhone(mirror, s, t0, FollowerPhone.Life.PUSHES, chaos = chaos(seed)).also { phone = it }
+                    })
+                    val t0 = AlertScenarios.startOf(sc)
+                    phone.wakes.log.forEach(twin::hears)
+                    twin.ends(phone.over)
+                    val (wrong, whys) = explained(phone.wakes.log, phone.iPhone.heard, twin.rings().map { (t, what) -> Rang(t - t0, what) })
+                    Followed(seed, wrong, whys.map { it.second }, phone, twin)
+                }.toList()
+        val looks = all.flatMap { it.phone.wakes.log }
+        println(
+            "WAKE $name: $DAYS days, ${looks.size} looks, ${looks.count { !it.done }} of them not to their end, " +
+                "${all.sumOf { it.twin.rings().size }} rings; like an awake phone told the same: ${all.sumOf { it.wrong.size }} unexplained, " +
+                "${all.flatMap { it.whys }.groupingBy { it }.eachCount()}",
+        )
+        all.filter { it.wrong.isNotEmpty() }.take(12).forEach { d ->
+            println("WAKE $name day ${d.seed} | ${d.wrong.take(3)}")
+            val t0 = AlertScenarios.startOf(day(d.seed, clock = false))
+            val s = d.wrong.firstNotNullOf { Regex("\\d+").find(it) }.value.toLong()
+            val near = s - 6000..s + 900
+            val twin = d.twin.said.filter { it.first - t0 in near }.joinToString { "${it.first - t0} ${it.second}" }
+            val heard = d.phone.iPhone.heard.filter { it.s in near }.joinToString { "${it.s} ${it.what}${if (it.planned) " (plan)" else ""}" }
+            println("DETAIL $name day ${d.seed} | ${d.wrong} | told the same $twin | asleep $heard | looks ${told(d.phone.wakes.log, near)}")
+        }
+        assertEquals("$name: unlike an awake phone told the same", emptyList<Int>(), all.filter { it.wrong.isNotEmpty() }.map { it.seed })
+        assertEquals("$name: faults", emptyList<String>(), all.flatMap { it.phone.faults + it.twin.faults }.distinct())
+    }
+
+    @Test fun whoFollowsWithLooksThatEnd() =
+        follow("follower, crashes", mirror = true) { Chaos(it, moments = true, two = true, crashes = true) }
+
+    @Test fun whoFollowsWithLooksThatAreSuspended() = follow("follower, suspended", mirror = true) { Chaos(it, moments = true, freezes = true) }
+
+    @Test fun whoFollowsByOwnRulesWithLooksThatEnd() =
+        follow("follower by own rules, crashes", mirror = false) { Chaos(it, moments = true, two = true, crashes = true) }
+
+    @Test fun whoFollowsByOwnRulesWithLooksThatAreSuspended() =
+        follow("follower by own rules, suspended", mirror = false) { Chaos(it, moments = true, freezes = true) }
 
     private companion object {
         /** How many days of each; more on demand, they are new ones. */

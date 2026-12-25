@@ -29,7 +29,6 @@ import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
-import kotlin.random.Random
 import app.mauri.sukrara.monitor.alerts.Rang as Proof
 
 /**
@@ -121,7 +120,7 @@ class AlertWakeTimelinesTest {
         }
 
         /** What an [Asleep] phone took by its [look], at that moment and by the clock it had then. Where that one ended half way, this one is off until the next. */
-        fun hears(look: Looked) =
+        internal fun hears(look: Looked) =
             runBlocking {
                 val elapsed = t0 + look.moment.elapsed
                 if (unheard) {
@@ -158,35 +157,7 @@ class AlertWakeTimelinesTest {
             }
     }
 
-    /** What can come in the way of the looks of one day. */
-    class Chaos(
-        seed: Int,
-        /** Looks also for nothing, at any moment. */
-        val moments: Boolean = false,
-        /** Whatever comes, comes to both processes, or beside a look of the other for nothing. */
-        val two: Boolean = false,
-        /** One look in thirty ends between its claim and its end. */
-        val crashes: Boolean = false,
-        /** One look in thirty is suspended somewhere, for up to an hour. */
-        val freezes: Boolean = false,
-    ) {
-        val random = Random(seed)
-    }
-
-    private class Ended : Exception()
-
-    /** One look of an [Asleep] phone: what it took and when, what it rang itself, and whether it came to its end. */
-    class Looked(
-        val moment: Moment,
-        val events: List<WakeEvent>,
-        /** Since when it waited for its turn, or was suspended before it (s). */
-        val asked: Long,
-    ) {
-        val rang = HashSet<String>()
-        var done = false
-    }
-
-    class Asleep(
+    internal class Asleep(
         settings: AlertSettings,
         private val t0: Long,
         private val chaos: Chaos? = null,
@@ -195,75 +166,20 @@ class AlertWakeTimelinesTest {
         private val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(scheduler))
         var count = 0
             private set
-        var crashes = 0
-            private set
 
-        /** The seconds from [t0] in which something came, and in which it looked for nothing. */
-        val came = HashSet<Long>()
+        /** The seconds from [t0] in which it looked for nothing. */
         val forNothing = mutableListOf<Long>()
         val two get() = chaos?.two == true
 
-        /** The app has started once, before anything can come in its way. */
-        private var began = false
-        private val phone =
-            WakePhone(
-                t0,
-                { scheduler.currentTime },
-                step@{ step ->
-                    if (!began) return@step
-                    if (chaos?.crashes == true && step in AFTER_CLAIM && chaos.random.nextInt(4 * 30) == 0) {
-                        crashes++
-                        throw Ended()
-                    }
-                    if (chaos?.freezes == true && chaos.random.nextInt(6 * 30) == 0) {
-                        crashes++
-                        delay(chaos.random.nextLong(1000, 3_600_000))
-                    }
-                    if (chaos?.two == true) delay(chaos.random.nextLong(8))
-                },
-                { delay(it) },
-            )
-
-        /** Every look that was claimed, in order. */
-        val log = mutableListOf<Looked>()
-
-        /** Since when others wait for theirs, and never got it. */
-        val waiting = mutableListOf<Long>()
-
-        /** One look of one process, for the [log]. */
-        private inner class OneLook(
-            private var news: List<WakeEvent>,
-            private val asked: Long = scheduler.currentTime / 1000,
-        ) : WakeShelf by phone,
-            WakeDevice by phone {
-            private lateinit var mine: Looked
-
-            init {
-                waiting += asked
-            }
-
-            override suspend fun put(rev: Long, look: String): WakeShelf.Put =
-                phone.put(rev, look).also {
-                    if (it != WakeShelf.Put.DONE) return@also
-                    val moment = checkNotNull(AlertWakes.decode(look)?.moment)
-                    mine = Looked(moment, news.map { e -> e.given(moment.elapsed - asked) }, asked)
-                    waiting -= asked
-                    log += mine
-                    news = emptyList()
-                }
-
-            override suspend fun replace(rev: Long, look: String) {
-                phone.replace(rev, look)
-                mine.done = mine == log.last()
-            }
-
-            override suspend fun ring(ring: Ring): Boolean = phone.ring(ring).also { if (it) mine.rang += ring.id }
-        }
+        private val phone = WakePhone(t0, { scheduler.currentTime }, { chaos?.before(it) }, { delay(it) })
+        private val looks = WakeLooks(phone) { scheduler.currentTime / 1000 }
+        val log get() = looks.log
+        val waiting get() = looks.waiting
 
         init {
             val state = GlucoseState.Initial.copy(spec = SourceSpec.YourSensor, monitoringStartedAt = Instant.ofEpochSecond(t0))
             look(WakeEvent.Own(settings), WakeEvent.Hub(state))
-            began = true
+            chaos?.began = true
         }
 
         fun rang() = phone.heard.map { Rang(it.s, it.what) }
@@ -271,7 +187,7 @@ class AlertWakeTimelinesTest {
         val byPlan get() = phone.heard.count { it.planned }
 
         /** Each ring by the second it was for, with how it came to be heard. */
-        internal val heard: List<WakePhone.Heard> get() = phone.heard
+        val heard: List<WakePhone.Heard> get() = phone.heard
 
         private fun look(vararg events: WakeEvent) {
             launch(events.toList())
@@ -293,11 +209,7 @@ class AlertWakeTimelinesTest {
             scope.launch {
                 delay(late)
                 count++
-                try {
-                    OneLook(events).let { AlertWakes(it, it) }.look(events)
-                } catch (_: Ended) {
-                    // the process is gone
-                }
+                looks.look(events)
             }
         }
 
@@ -326,7 +238,6 @@ class AlertWakeTimelinesTest {
             at(t, elapsed)
             // its own timer is what this phone hasn't; the notice of another clock comes with the next thing that wakes it
             if (input !is AlertInput.Tick) {
-                came += elapsed - t0
                 look(WakeEvent.Given(input))
             }
             return emptyList()
@@ -353,10 +264,6 @@ class AlertWakeTimelinesTest {
                         ?.id,
                 ),
             )
-
-        private companion object {
-            val AFTER_CLAIM = setOf("ring", "show", "plan", "confirm")
-        }
     }
 
     @Test fun everyTimeline() {

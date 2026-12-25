@@ -32,6 +32,8 @@ jobs:
           - {name: k2-crashes, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.looksThatEnd'"}
           - {name: k2-crashes-alone, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.looksThatEndWithNobodyBeside'"}
           - {name: k2-suspended, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.looksThatAreSuspended'"}
+          - {name: k2-follower, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.whoFollowsWith*'"}
+          - {name: k2-follower-own, word: '[k2]', says: WAKE, tests: "--tests '*AlertWakeChaosTest.whoFollowsBy*'"}
           - {name: all, word: '[all]', says: NOTHING, tests: ''}
     env:
       SAYS: ${{ github.event.head_commit.message }}

@@ -6,7 +6,9 @@ package app.mauri.sukrara.monitor.alerts
 import app.mauri.sukrara.alerts.AlertEvent
 import app.mauri.sukrara.alerts.Headlines
 import app.mauri.sukrara.alerts.PumpAlertKind
+import kotlinx.coroutines.delay
 import java.util.TreeMap
+import kotlin.random.Random
 
 /**
  * An iPhone as the looks see it: files that outlive both processes, and a system that rings by itself what was planned, also with
@@ -172,5 +174,99 @@ internal class WakePhone(
     ) {
         between("confirm")
         files[rev] = look
+    }
+}
+
+/** What can come in the way of the looks of one day. */
+internal class Chaos(
+    seed: Int,
+    /** Looks also for nothing, at any moment. */
+    val moments: Boolean = false,
+    /** Whatever comes, comes to both processes, or beside a look of the other for nothing. */
+    val two: Boolean = false,
+    /** One look in thirty ends between its claim and its end. */
+    val crashes: Boolean = false,
+    /** One look in thirty is suspended somewhere, for up to an hour. */
+    val freezes: Boolean = false,
+) {
+    class Ended : Exception()
+
+    val random = Random(seed)
+
+    /** The app has started once, before anything can come in its way. */
+    var began = false
+
+    /** Before each [step] of a look. */
+    suspend fun before(step: String) {
+        if (!began) return
+        if (crashes && step in AFTER_CLAIM && random.nextInt(4 * 30) == 0) throw Ended()
+        if (freezes && random.nextInt(6 * 30) == 0) delay(random.nextLong(1000, 3_600_000))
+        if (two) delay(random.nextLong(8))
+    }
+
+    private companion object {
+        val AFTER_CLAIM = setOf("ring", "show", "plan", "confirm")
+    }
+}
+
+/** One look: what it took and when, what it rang itself, and whether it came to its end. */
+internal class Looked(
+    val moment: Moment,
+    val events: List<WakeEvent>,
+    /** Since when it waited for its turn, or was suspended before it (s). */
+    val asked: Long,
+) {
+    val rang = HashSet<String>()
+    var done = false
+}
+
+/** The looks of both processes over one [phone]. [nowS]: the seconds of its clock that never jumps. */
+internal class WakeLooks(
+    private val phone: WakePhone,
+    private val nowS: () -> Long,
+) {
+    /** Every look that was claimed, in order. */
+    val log = mutableListOf<Looked>()
+
+    /** Since when others wait for theirs, and never got it. */
+    val waiting = mutableListOf<Long>()
+
+    private inner class One(
+        private var news: List<WakeEvent>,
+    ) : WakeShelf by phone,
+        WakeDevice by phone {
+        private val asked = nowS().also { waiting += it }
+        private lateinit var mine: Looked
+
+        override suspend fun put(
+            rev: Long,
+            look: String,
+        ): WakeShelf.Put =
+            phone.put(rev, look).also {
+                if (it != WakeShelf.Put.DONE) return@also
+                val moment = checkNotNull(AlertWakes.decode(look)?.moment)
+                mine = Looked(moment, news.map { e -> e.given(moment.elapsed - asked) }, asked)
+                waiting -= asked
+                log += mine
+                news = emptyList()
+            }
+
+        override suspend fun replace(
+            rev: Long,
+            look: String,
+        ) {
+            phone.replace(rev, look)
+            mine.done = mine == log.last()
+        }
+
+        override suspend fun ring(ring: Ring): Boolean = phone.ring(ring).also { if (it) mine.rang += ring.id }
+    }
+
+    suspend fun look(events: List<WakeEvent>) {
+        try {
+            One(events).let { AlertWakes(it, it) }.look(events)
+        } catch (_: Chaos.Ended) {
+            // the process is gone
+        }
     }
 }
