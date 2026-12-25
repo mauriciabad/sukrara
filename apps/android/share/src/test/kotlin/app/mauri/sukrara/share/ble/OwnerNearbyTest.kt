@@ -281,23 +281,28 @@ class OwnerNearbyTest {
             assertFalse(nearby.open)
         }
 
-    @Test fun aRefusedOrWithdrawnRequestEndsTheServer() =
+    /** Refused without internet: they are told now, not that the invite expired when its 10 minutes are over. */
+    @Test fun aRefusalReachesThePhoneNearbyAlsoWhenNobodyFollows() =
         runTest {
-            val e = engine()
-            e.deny(asked(e).public.hex)
+            val clock = FakeClock(Instant.ofEpochSecond(NOW))
+            val e = engine(clock)
+            val mom = asked(e)
+            e.deny(mom.public.hex)
             runCurrent()
+            assertTrue(nearby.sent.any { OwnerFixtures.open(mom, it) is Rumor.Declined })
+            pass(clock, 601)
             assertFalse(nearby.open)
+        }
 
-            assertTrue(e.openNearbyPairing())
-            runCurrent()
-            val host = nearby.host!!
-            val dad = crypto.generate()
-            host.onEvent(OwnerFixtures.request(dad, state(), host.pairing()!!.token, "Dad", nonce = "cd".repeat(32)), "cc:dd")
-            runCurrent()
-            assertTrue(nearby.open)
-            host.onEvent(OwnerFixtures.toOwner(dad, state(), Rumor.Leave), "cc:dd")
+    @Test fun aWithdrawnRequestEndsTheServerWithItsInvite() =
+        runTest {
+            val clock = FakeClock(Instant.ofEpochSecond(NOW))
+            val e = engine(clock)
+            val dad = asked(e)
+            nearby.host!!.onEvent(OwnerFixtures.toOwner(dad, state(), Rumor.Leave), "aa:bb")
             runCurrent()
             assertNull(e.pendingRequest(dad.public.hex))
+            pass(clock, 601)
             assertFalse(nearby.open)
         }
 
@@ -338,6 +343,22 @@ class OwnerNearbyTest {
             assertFalse(nearby.open)
             val again = engine(clock)
             again.start(backgroundScope)
+            runCurrent()
+            assertTrue(nearby.open)
+            pass(clock, 601)
+            assertFalse(nearby.open)
+        }
+
+    /** Answered while sharing was stopped: the next start still ends the server with the invite. */
+    @Test fun anAnswerWhileStoppedStillEndsTheServerInTime() =
+        runTest {
+            val clock = FakeClock(Instant.ofEpochSecond(NOW))
+            val e = engine(clock)
+            val mom = asked(e)
+            e.stop()
+            e.deny(mom.public.hex)
+            runCurrent()
+            e.start(backgroundScope)
             runCurrent()
             assertTrue(nearby.open)
             pass(clock, 601)

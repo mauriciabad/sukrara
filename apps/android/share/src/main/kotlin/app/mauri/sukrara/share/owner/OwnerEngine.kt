@@ -292,29 +292,29 @@ class OwnerEngine(
         }
 
     /**
-     * Until when a *Pair nearby* request may still be answered: its invite's end, the 10 minutes from its offer (epoch s,
-     * the last one's); null = none waits. The request itself stays in the list after that.
+     * Until when a phone that asked with *Pair nearby* is still talked to: its invite's end, the 10 minutes from its offer
+     * (epoch s, the last one's), answered or not, so that the answer reaches it too; null = none asked.
      */
     private fun answerBy(s: OwnerState): Long? =
-        s.pending
-            .filter { it.nearby }
-            .mapNotNull { p -> s.invites.firstOrNull { it.token == p.token }?.expiry }
-            .filter { it > now() }
-            .maxOrNull()
+        s.invites
+            .filter { it.nearby && it.claimedBy != null && it.expiry > now() }
+            .maxOfOrNull { it.expiry }
 
     /** What [answerTimer] waits for. */
     private var answerEnds: Long? = null
     private var answerTimer: Job? = null
 
-    /** The Bluetooth server stays while a *Pair nearby* request waits: it looks again when the last of them ends. */
+    /** The Bluetooth server stays for a phone that asked with *Pair nearby*: it looks again when the last one's time ends. */
     private fun watchAnswer(s: OwnerState) {
+        // stopped: the next start looks, or the timer would never be set
+        val scope = runScope ?: return
         val ends = answerBy(s)
         if (ends == answerEnds) return
         answerTimer?.cancel()
         answerEnds = ends
         answerTimer =
             ends?.let {
-                runScope?.launch(serial) {
+                scope.launch(serial) {
                     delay((it - now()).coerceAtLeast(0) * 1000)
                     answerEnds = null
                     // the clock was set back meanwhile: it goes on
