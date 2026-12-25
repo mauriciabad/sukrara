@@ -108,6 +108,16 @@ fun GlucoseState.nextCardChangeAt(nowS: Long): Long? {
 }
 
 /**
+ * The second from which on every surface strikes the newest reading's value through (5 min, or its source's own step); null = there is
+ * none, or it is struck already. For a surface whose picture may stay where nobody can replace it (the car's, docs/58).
+ */
+fun GlucoseState.valueOldAt(nowS: Long): Long? {
+    val l = latest?.toPoint() ?: return null
+    if (Freshness.of(l, nowS) >= Freshness.STALE) return null
+    return generateSequence(nowS) { Freshness.nextChangeAt(l, it) }.first { Freshness.of(l, it) >= Freshness.STALE }
+}
+
+/**
  * The sensor as a card draws it at [now]: [cardInfo], and an ended sensor whose dates the source didn't send
  * ([SensorState.Ended]) as ending at [now], so every card says *Sensor ended* with *Replace sensor* in the value's
  * place (as the app panel and the text surfaces do) instead of the last reading's age; a warm-up without a known end as

@@ -164,7 +164,8 @@ received*. Back / closing the browser: nothing saved. Tokens in the Keystore / K
 | *Sensor* | *Started … · ends Sat 20:10 · from CareLink* | Settings › Sensor |
 
 Leaving MiniMed: *Also saved on this phone* lists *Sign out of CareLink* and **Notification access · On · Turn off**
-(Sukrara reads nothing while another source is in use; the row lets the person take the access back).
+(Sukrara reads nothing while another source is in use; the row lets the person take the access back). Not while Omnipod 5 or *Glucose in the car*
+uses the access (#366).
 
 **Home, notification, widgets, Garmin**: the card as for any source (value, the pump's arrow, age). No new element this
 round. The no-data reason, the glucose notification's line and the widgets' short reason name the MiniMed state (table

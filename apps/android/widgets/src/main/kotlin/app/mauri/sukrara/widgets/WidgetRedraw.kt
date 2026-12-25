@@ -21,12 +21,14 @@ import java.time.Instant
 /**
  * The widgets' own redraw alarm (#98): at the drawn picture's next freshness step, [WidgetRedrawReceiver] redraws them,
  * starting the app's process if it died meanwhile. Non-waking (`RTC`): nobody looks at a widget while the phone
- * sleeps, and it fires as soon as the phone wakes. Exact when allowed, else within a minute. Only while a widget is
- * placed or System UI hosts the lock-screen widget ([lockHosted]); null cancels it.
+ * sleeps, and it fires as soon as the phone wakes; but waking while [inCar], where the car's screen stays on (#366). Exact when
+ * allowed, else within a minute. Only while a widget is placed or System UI hosts the lock-screen widget ([lockHosted]); null
+ * cancels it.
  */
 internal class WidgetRedrawAlarm(
     private val context: Context,
     private val lockHosted: () -> Boolean = { false },
+    private val inCar: () -> Boolean = { false },
 ) {
     fun set(at: Instant?) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
@@ -37,11 +39,12 @@ internal class WidgetRedrawAlarm(
                 Intent(context, WidgetRedrawReceiver::class.java).setAction(WidgetRedrawReceiver.ACTION),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+        val type = if (inCar()) AlarmManager.RTC_WAKEUP else AlarmManager.RTC
         runCatching {
             when {
                 at == null || !placed() -> am.cancel(pi)
-                am.canScheduleExactAlarms() -> am.setExact(AlarmManager.RTC, at.toEpochMilli(), pi)
-                else -> am.setWindow(AlarmManager.RTC, at.toEpochMilli(), WINDOW_MS, pi)
+                am.canScheduleExactAlarms() -> am.setExact(type, at.toEpochMilli(), pi)
+                else -> am.setWindow(type, at.toEpochMilli(), WINDOW_MS, pi)
             }
         }.onFailure { Log.w(TAG, "redraw alarm: ${it.javaClass.simpleName}") }
     }
