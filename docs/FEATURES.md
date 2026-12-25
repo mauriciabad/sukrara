@@ -5896,7 +5896,10 @@ each reads only the current version, but every mismatch is detected and **the de
   "Until then, Ana's new readings can't be shown here." + **Update** (Android: the GitHub version's About and updater,
   Google Play's listing; Mac: Sparkle's check, the App Store version's page), or *Ana needs to update Sukrara* ·
   "Their Sukrara is older than this one. New readings come once they update it." (nothing to tap); the following line
-  on Android's home says it too, the Mac's widgets in their words. The first readable event clears it. The **No data
+  on Android's home says it too, the Mac's widgets in their words. The first readable event clears it. What the wearer's
+  phone sent last decides (#408): a treatment from before its update that the relays bring back at a start says nothing,
+  nor does an entry of another follower with an old Sukrara; a wearer's phone that really is older is named at its next
+  reading (or at once, when it sent anything in the last 2 h). The **No data
   alarm** rings as always (its timing never changes) and its title says why: *No data · update Sukrara* with
   **Update** first in its buttons (what home's *Update* does), or *No data · their Sukrara needs an update*
   (contracts/alerts/copy.json `why: update`).
