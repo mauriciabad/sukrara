@@ -550,15 +550,17 @@ class LibreLinkUpSource(
         }
         // a new sign-in picks again (another account follows other people); *Try again* keeps a pick still shared
         val p =
-            LibreLinkUp.pick(people, s.accountId, yours, saved).let {
-                if (it.state ==
-                    LluPick.State.Gone
-                ) {
-                    LibreLinkUp.pick(people, s.accountId, yours, null)
-                } else {
-                    it
-                }
-            }.let { if (!picks && people.size > 1 && it.pick != saved) LluPick(people, LluPick.State.Choose, null) else it }
+            LibreLinkUp
+                .pick(people, s.accountId, yours, saved)
+                .let {
+                    if (it.state ==
+                        LluPick.State.Gone
+                    ) {
+                        LibreLinkUp.pick(people, s.accountId, yours, null)
+                    } else {
+                        it
+                    }
+                }.let { if (!picks && people.size > 1 && it.pick != saved) LluPick(people, LluPick.State.Choose, null) else it }
         // another person than the one read: never read without the person's OK (Appendix G finding 6)
         val another = p.pick?.takeIf { current.isNotEmpty() && it != current }?.let { id -> people.first { it.id == id } }
         store.update { st ->
