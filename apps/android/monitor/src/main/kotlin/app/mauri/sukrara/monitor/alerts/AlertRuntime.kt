@@ -2122,7 +2122,9 @@ class AlertRuntime(
         val wearers = if (ringsHeld) own else own.copy(rings = emptySet())
         val base = if (alertRole == null || alertRole == AlertRole.WEARER) wearers else AlertMirror.effective(own, wearer)
         if (monitoring) return base
-        return base.withRule(AlertKind.NO_DATA, base.rule(AlertKind.NO_DATA).copy(on = false))
+        // nobody is read: no data is off, at night too, when the night's own rules take the day's place
+        val night = base.night.withRule(AlertKind.NO_DATA, base.night.rule(AlertKind.NO_DATA).copy(on = false))
+        return base.withRule(AlertKind.NO_DATA, base.rule(AlertKind.NO_DATA).copy(on = false)).copy(night = night)
     }
 
     companion object {
