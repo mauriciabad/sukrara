@@ -92,6 +92,7 @@ import Testing
             // #265: which side of a follow is quiet (`wearer_phone`, `wearer_<src>`)
             case "elsewhere": .elsewhere(isSure: true)
             case "elsewhere_unsure": .elsewhere(isSure: false)
+            case "silent": .silent
             case let w? where w.hasPrefix("wearer_"): .wearer(from: String(w.dropFirst("wearer_".count)))
             default: nil
             }

@@ -125,6 +125,8 @@ final class Notifier: AlertNotifying {
     nonisolated static let sensorEndedSide = "sensor_ended"
     /// Set (the alert's kind) on what rings like an alarm by the settings: the iPhone's center rings the system's alarm.
     nonisolated static let alarmKey = "alarm"
+    /// What an alarm of the system says for it.
+    nonisolated static let alarmTitleKey = "alarmTitle"
     /// The file the notification's sound is, when it is one of the packs' (a notification doesn't tell it).
     nonisolated static let soundKey = "sound"
     /// The one "Sukrara stopped monitoring" note (a new one replaces it).
@@ -207,11 +209,15 @@ final class Notifier: AlertNotifying {
         words.unit = unit()
         words.stale = stale
         content.body = words.body(f, now: now, why: why)
-        content.categoryIdentifier = category + (f.kind == .noData ? Self.suffix(why) : "")
+        content.categoryIdentifier = category + Self.suffix(f, why, now: now)
         content.threadIdentifier = AlertNotificationIDs.alertCategory
         content.userInfo = [Self.sideKey: f.kind.side.rawValue, Self.firingKey: f.id]
         let alarm = sound && (s[f.kind].alarm || escalated)
-        if alarm { content.userInfo[Self.alarmKey] = f.kind.rawValue }
+        if alarm {
+            content.userInfo[Self.alarmKey] = f.kind.rawValue
+            // its reason comes and goes, and an iPhone would have to set the alarm anew for each: only the notification says it
+            content.userInfo[Self.alarmTitleKey] = text.title(f, escalated: escalated)
+        }
         // a post without sound (its value updated, shown again silently, after an action or a relaunch, #195) never
         // presents a banner again: passive, it only replaces what the list shows; the ring already broke through
         content.interruptionLevel = !sound ? .passive : alarm && timeSensitive() ? .timeSensitive : .active
@@ -221,12 +227,9 @@ final class Notifier: AlertNotifying {
 
     /// What helps: *Update* when this Mac is the one to update (copy.json `why: update`), *Forget This Sensor* when another
     /// phone has, or may have, the iPhone's (`elsewhere`).
-    private static func suffix(_ why: AlertText.Why?) -> String {
-        switch why {
-        case .update(thisApp: true): AlertNotificationIDs.updateSuffix
-        case .elsewhere: AlertNotificationIDs.forgetSuffix
-        case .update, .maintenance, .wearer, nil: ""
-        }
+    private static func suffix(_ f: AlertFiring, _ why: AlertText.Why?, now: Date) -> String {
+        if AlertText.mayBeElsewhere(f, why, now: now) { return AlertNotificationIDs.forgetSuffix }
+        return f.kind == .noData && why == .update(thisApp: true) ? AlertNotificationIDs.updateSuffix : ""
     }
 
     func plan(_ rings: [RingAhead]) {

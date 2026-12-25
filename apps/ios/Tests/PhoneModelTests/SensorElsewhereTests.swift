@@ -96,6 +96,7 @@ import UserNotifications
         await w.logic.settled()
         #expect(w.notes.noData?.title == "No data")
         let rang = w.notes.rang
+        w.clock.advance(by: 60)
         await w.tell(.why(WhyFacts(state: .sensorQuiet, isRefused: true)))
         #expect(w.notes.noData?.title == Self.maybe && w.notes.noData?.sound == nil && w.notes.rang == rang)
         // six refusals, one a minute: certain
@@ -107,6 +108,49 @@ import UserNotifications
         w.notes.up = [:]
         await w.tell(.why(WhyFacts(state: .sensorQuiet, isRefused: true)))
         #expect(w.notes.noData == nil && w.notes.ahead.allSatisfy { $0.content.title == Self.maybe })
+    }
+
+    /// The sensor calls in the second in which No Readings is due, and refuses: the new words wait until it has rung out, for iOS
+    /// ends the sound of a notification that another one replaces.
+    @Test func theNewWordsDontCutTheRing() async {
+        let w = await World()
+        w.clock.advance(by: 20 * 60)
+        w.wake.ring()
+        await w.logic.settled()
+        #expect(w.notes.noData?.title == "No data" && w.notes.noData?.sound != nil)
+        w.clock.advance(by: 1)
+        await w.tell(.why(WhyFacts(isRefused: true)))
+        #expect(w.notes.noData?.title == "No data" && w.notes.noData?.sound != nil)
+        // what rings later says it at once: nothing may wake Sukrara again
+        #expect(!w.notes.ahead.isEmpty && w.notes.ahead.allSatisfy { $0.content.title == Self.maybe })
+        #expect(w.wake.at.map { $0.timeIntervalSince(w.clock.now) <= AlertLiveValue.afterRing } == true)
+        w.clock.advance(by: AlertLiveValue.afterRing)
+        w.wake.ring()
+        await w.logic.settled()
+        #expect(w.notes.noData?.title == Self.maybe && w.notes.noData?.sound == nil && w.notes.rang == 1)
+    }
+
+    /// Taken without a word to this iPhone, or before Sukrara could remember a refusal: from an hour on what rings asks for it, and
+    /// offers the way out. Rings and title are as ever.
+    @Test func silentForAnHour() async {
+        let w = await World()
+        let forget = AlertNotificationIDs.forgetSuffix
+        let last = w.clock.now
+        for note in w.notes.ahead {
+            let isLong = note.at.timeIntervalSince(last) >= 3600
+            #expect(note.content.title == "No data" && note.content.categoryIdentifier.hasSuffix(forget) == isLong)
+            #expect(note.content.body.contains("If another phone reads it now, forget it here.") == isLong)
+        }
+        #expect(w.notes.ahead.contains { $0.at.timeIntervalSince(last) >= 3600 })
+        // Bluetooth is off: that is why
+        await w.tell(.why(WhyFacts(state: .bluetoothOff)))
+        #expect(w.notes.ahead.allSatisfy { !$0.content.categoryIdentifier.hasSuffix(forget) })
+        // somebody else's phone reads theirs
+        await w.tell(.source(SourceFacts(person: .theirs, kind: .sukrara)))
+        await w.tell(.history("them"))
+        await w.read(120)
+        await w.tell(.why(WhyFacts()))
+        #expect(w.notes.ahead.allSatisfy { !$0.content.categoryIdentifier.hasSuffix(forget) })
     }
 
     /// Bluetooth is off: what the sensor did before that isn't the reason any more.

@@ -406,7 +406,7 @@ private struct NoReadingsBlock: View {
     private var canScan: Bool { (state == .sensorEnded || mayBeElsewhere) && model.source.readsSensor }
 
     /// Another phone has it, or may have it: it is read here again, or left there.
-    private var mayBeElsewhere: Bool { state == .sensorElsewhere || state == .sensorTaken }
+    private var mayBeElsewhere: Bool { [.sensorElsewhere, .sensorTaken, .sensorSilent].contains(state) }
 
     private var needsHelp: Bool { if case .connecting(let link) = state { link.isLate } else { false } }
 
@@ -429,7 +429,9 @@ private struct NoReadingsBlock: View {
     private var phrase: LocalizedStringKey {
         switch state {
         case .sensorElsewhere:
-            "It refused this iPhone and is silent since. Scan it to read it here again, or forget it here."
+            "It turned this iPhone away and has been silent since. Another phone reads it now? Forget it here. If not, keep this iPhone near it, or scan it again."
+        case .sensorSilent:
+            "Silent for an hour or more. Another phone reads it now? Forget it here. If not, keep this iPhone near it, or scan it again."
         case .sensorTaken: "Scan it to read it here again. The other one then stops."
         case .bluetoothOff: "Turn it on in Control Center or Settings, and the sensor reconnects at once."
         case .bluetoothRefused: "Without it there are no readings from the sensor."

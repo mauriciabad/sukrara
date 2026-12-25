@@ -32,6 +32,9 @@ nonisolated struct WhyFacts: Equatable, Sendable {
         case connecting(FirstLink)
         /// Nothing comes from the sensor.
         case sensorQuiet
+        /// The same for an hour or more: another phone may have taken it without this iPhone being turned away
+        /// (`WhyFacts.state(at:)`).
+        case sensorSilent
         /// The last that was heard of the sensor is that it turned this iPhone away: most likely another phone or app scanned it
         /// and has it. Out of reach just after a glitch looks the same, so nobody says it for certain.
         case sensorElsewhere
@@ -70,6 +73,14 @@ nonisolated struct WhyFacts: Equatable, Sendable {
 
     /// iOS finds a sensor it never met surest while Sukrara is on the screen (`BluetoothRadio.search`).
     var needsOpenApp: Bool { if case .connecting(let link) = state { !link.isConnected } else { false } }
+
+    /// As home says it: a sensor that is only silent might be back by itself, but not for ever.
+    func state(at now: Date) -> State {
+        guard state == .sensorQuiet, let since, now.timeIntervalSince(since) >= AlertText.silentTakes else {
+            return state
+        }
+        return .sensorSilent
+    }
 }
 
 /// Between the scan and the first reading, as far as this iPhone can tell. Out of reach and held by another phone look the

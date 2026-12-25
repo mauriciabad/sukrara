@@ -104,6 +104,9 @@ final class AlertController {
     @ObservationIgnored private var engineWake: Date?
     /// An update held back by the guard after a ring: when it may be posted (the Mac wakes then).
     @ObservationIgnored private var deferredAt: Date?
+    /// The no-data alert that is up doesn't say yet why (`whyChanged`): never right after it rang either, for iOS ends the sound of
+    /// a notification that another one replaces.
+    @ObservationIgnored private var whyIsNew = false
     /// SPEC §8: the wearer's pump alarms on this follower (`pumpAlarms`), and whether this Mac follows someone now (only
     /// then do they run).
     @ObservationIgnored private var pumpAlerts = PumpAlerts()
@@ -729,9 +732,8 @@ final class AlertController {
     /// ring later. When they ring stays as it was.
     func whyChanged() {
         noteClock()
-        if !dismissed.contains(.noData), let f = onScreen(.noData) {
-            notifier.post(f, sound: false, category: category(f.kind))
-        }
+        whyIsNew = true
+        refreshValues()
         planAhead()
     }
 
@@ -1092,6 +1094,17 @@ final class AlertController {
             notifier.post(
                 f, sound: false, category: category(f.kind), escalated: mirror.isEscalated(g))
             shownLook[g] = next
+        }
+        if whyIsNew {
+            if let rang = rangAt[.noData], (0..<AlertLiveValue.afterRing).contains(now.timeIntervalSince(rang)) {
+                let end = rang.addingTimeInterval(AlertLiveValue.afterRing)
+                deferredAt = deferredAt.map { min($0, end) } ?? end
+            } else {
+                whyIsNew = false
+                if !dismissed.contains(.noData), let f = onScreen(.noData) {
+                    notifier.post(f, sound: false, category: category(f.kind))
+                }
+            }
         }
         if deferredAt != held { scheduleWake() }
     }

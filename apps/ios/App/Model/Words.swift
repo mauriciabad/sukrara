@@ -420,7 +420,7 @@ nonisolated enum Words {
                 ? String(localized: "Update Sukrara on your other phone")
                 : String(localized: "\(sentence(who)) needs to update Sukrara")
         case .live where kind != nil && kind != .sensor: String(localized: "No Readings")
-        case .live, .sensorQuiet, .warmUp, .noLogic: String(localized: "No readings from the sensor")
+        case .live, .sensorQuiet, .sensorSilent, .warmUp, .noLogic: String(localized: "No readings from the sensor")
         }
     }
 

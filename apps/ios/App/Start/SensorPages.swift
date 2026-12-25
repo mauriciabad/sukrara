@@ -269,7 +269,7 @@ private struct NoAnswerPage: View {
             LetsGoSections()
             Section {
                 Text(
-                    "Keep Sukrara open and the iPhone close to the sensor for a minute. Then scan it again: nothing gets lost."
+                    "Keep Sukrara open and the iPhone close to the sensor for two minutes. Then scan it again: nothing gets lost."
                 )
             } header: {
                 Text("If Nothing Else Reads It")

@@ -176,6 +176,17 @@ struct HomeBlockTests {
         #expect(muted == [.sideMuted(.noData, until: until), .noReadings(.sensorQuiet, canMute: false)])
     }
 
+    /// *It reconnects by itself* isn't said for ever: another phone may have taken the sensor without a word.
+    @Test func silentForAnHourTheSensorMayBeElsewhere() {
+        func home(_ seconds: TimeInterval, _ state: WhyFacts.State = .sensorQuiet) -> [HomeBlock] {
+            blocks(
+                .noReadings, change: { $0.why = WhyFacts(state: state, since: self.now.addingTimeInterval(-seconds)) })
+        }
+        #expect(home(3599) == [.noReadings(.sensorQuiet, canMute: true)])
+        #expect(home(3600) == [.noReadings(.sensorSilent, canMute: true)])
+        #expect(home(9000, .bluetoothOff) == [.noReadings(.bluetoothOff, canMute: true)])
+    }
+
     @Test func offInIOSIsSaidUntilItIsOn() {
         #expect(blocks(.notificationsOff) == [.cantRing(notifications: true, alarms: false, asks: false)])
         #expect(blocks(.notificationsOff, change: { $0.alerts.rules.on = false }) == [.alertsOff])

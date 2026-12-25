@@ -41,14 +41,28 @@ struct AlertText: Equatable {
         case wearer(from: String)
         /// The iPhone's own sensor turns it away: another phone or app scanned it, `isSure` once it has done so again and again.
         case elsewhere(isSure: Bool)
+        /// The iPhone's own sensor says nothing, and nothing says why.
+        case silent
     }
+
+    /// Another phone has the iPhone's sensor, or may have it. One that took it without a word can't be told from one out of
+    /// reach: after an hour without readings both are said. The body then says what helps, and *Forget This Sensor* is there.
+    static func mayBeElsewhere(_ f: AlertFiring, _ why: Why?, now: Date) -> Bool {
+        guard f.kind == .noData else { return false }
+        return switch why {
+        case .elsewhere: true
+        case .silent: f.reading.map { now.timeIntervalSince($0.at) >= silentTakes } ?? false
+        case .maintenance, .update, .wearer, nil: false
+        }
+    }
+    nonisolated static let silentTakes: TimeInterval = 3600
 
     /// The notification title: the headline only (the same words on every platform, contracts/alerts/SPEC.md §1).
     func title(_ f: AlertFiring) -> String { headline(f) }
 
     /// The title with why no data comes: "No data · LibreView maintenance", "No data · update Sukrara".
     func title(_ f: AlertFiring, escalated: Bool, why: Why?) -> String {
-        guard f.kind == .noData, let why else { return title(f, escalated: escalated) }
+        guard f.kind == .noData, let why, why != .silent else { return title(f, escalated: escalated) }
         let en = language == .en
         let context =
             switch why {
@@ -61,6 +75,7 @@ struct AlertText: Equatable {
             case .elsewhere(isSure: true): en ? "another phone has the sensor" : "otro móvil tiene el sensor"
             case .elsewhere(isSure: false):
                 en ? "another phone may have the sensor" : "puede que otro móvil tenga el sensor"
+            case .silent: ""
             }
         return headline(f) + " · " + context
     }
@@ -68,10 +83,10 @@ struct AlertText: Equatable {
     /// The body with why no data comes: the maintenance's end first when known ("Until 23:00 · last reading 22:04 ·
     /// 72 mg/dL"), else the usual body; with a sensor elsewhere, what ends that.
     func body(_ f: AlertFiring, now: Date, why: Why?) -> String {
-        if f.kind == .noData, case .elsewhere(let isSure) = why {
+        if Self.mayBeElsewhere(f, why, now: now) {
             let en = language == .en
             let ends =
-                if isSure {
+                if why == .elsewhere(isSure: true) {
                     en
                         ? "Forget it here, or scan it to read it here again: the other one then stops."
                         : "Olvídalo aquí, o escanéalo para volver a leerlo aquí: el otro dejará de leerlo."

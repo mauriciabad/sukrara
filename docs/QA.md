@@ -2616,7 +2616,10 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
   did: *asking the sensor without a name for it*, then *found it* or *it is ours*, and a value within three or four minutes. *its
   certificate names the scanned sensor: yes* there tells whose a sensor is before any key.
 - [ ] The sensor scanned back with the other phone: within minutes *Another phone or app may have the sensor*; No Readings says it
-  too, also with Sukrara asleep; *Forget This Sensor* on it ends it from the Lock Screen, and the note goes with the next scan.
+  too, also with Sukrara asleep: its title fits, *Mute* is the first button, and *Forget This Sensor* opens Sukrara, which asks. After
+  the yes a silent note says that nothing here warns of a low; it goes with the next scan.
+- [ ] The same with Bluetooth off on this iPhone while the other phone scans: after an hour home and the next No Readings ask whether
+  another phone reads it now.
 - [ ] A new sensor: the Live Activity goes on through its warm-up, says when it is ready, and has the first value by itself.
 - [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card and its actions, and goes through the graph's
       readings (up and down), its hours (three fingers) and its audio graph.

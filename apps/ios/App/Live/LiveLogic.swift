@@ -36,6 +36,10 @@ final class LiveLogic: Logic {
     private var past: (readings: [GraphReading], log: KeptLog)?
     private var sensor: SensorInfo?
     private var why = WhyFacts()
+    /// What *No data* says of it.
+    private var alertWhy: AlertText.Why? {
+        why.inAlert(readsSensor: state.source.readsSensor && !state.source.lacksSensor)
+    }
     private var pump = PumpState.none
     private var link = LinkFacts()
     /// As it shows: the person's own unit, and the card as the followed person set it (*Settings from*).
@@ -106,7 +110,7 @@ final class LiveLogic: Logic {
         line.start()
         line.add { [weak self] in await self?.resume() }
         alerts.onUIChange = { [weak self] in self?.tellAlerts() }
-        alerts.setWhy { [weak self] in self?.why.inAlert }
+        alerts.setWhy { [weak self] in self?.alertWhy }
         // what waits in iOS goes by the night of the time zone it was planned in. An app that sleeps isn't woken for either: iOS
         // tells it the next time it runs, in front or not, before anything else (Apple, "Processing queued notifications")
         for change in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
@@ -160,10 +164,10 @@ final class LiveLogic: Logic {
             if let sensor, sensor.isOver(at: clock.now) { await keepLog { $0.answered = at } }
             sensorAfterwards()
         case .why(let now):
-            let said = why.inAlert
+            let said = alertWhy
             why = now
             tell(.why(why))
-            if why.inAlert != said { alerts.whyChanged() }
+            if alertWhy != said { alerts.whyChanged() }
         case .sensor(let now):
             sensor = now
             await keepLog { $0.sensor = now }

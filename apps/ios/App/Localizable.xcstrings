@@ -1594,12 +1594,12 @@
         }
       }
     },
-    "It refused this iPhone and is silent since. Scan it to read it here again, or forget it here." : {
+    "It turned this iPhone away and has been silent since. Another phone reads it now? Forget it here. If not, keep this iPhone near it, or scan it again." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rechazó este iPhone y desde entonces no responde. Escanéalo para volver a leerlo aquí, u olvídalo aquí."
+            "value" : "Rechazó este iPhone y desde entonces no responde. ¿Lo lee ahora otro móvil? Olvídalo aquí. Si no, ten este iPhone cerca o escanéalo otra vez."
           }
         }
       }
@@ -1670,6 +1670,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su estado y sus alarmas"
+          }
+        }
+      }
+    },
+    "Keep Sukrara open and the iPhone close to the sensor for two minutes. Then scan it again: nothing gets lost." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja Sukrara abierta y el iPhone junto al sensor dos minutos. Luego escanéalo otra vez: no se pierde nada."
           }
         }
       }
@@ -3050,6 +3060,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Iniciar sesión"
+          }
+        }
+      }
+    },
+    "Silent for an hour or more. Another phone reads it now? Forget it here. If not, keep this iPhone near it, or scan it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lleva una hora o más sin responder. ¿Lo lee ahora otro móvil? Olvídalo aquí. Si no, ten este iPhone cerca o escanéalo otra vez."
           }
         }
       }
@@ -7563,16 +7583,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un sensor solo envía a un móvil o una app a la vez. Cuando el anterior lo suelte, la primera lectura llegará aquí sola."
-          }
-        }
-      }
-    },
-    "Keep Sukrara open and the iPhone close to the sensor for a minute. Then scan it again: nothing gets lost." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deja Sukrara abierta y el iPhone junto al sensor un minuto. Luego escanéalo otra vez: no se pierde nada."
           }
         }
       }
