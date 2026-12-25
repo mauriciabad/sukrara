@@ -76,6 +76,8 @@ final class HubDevice: ScenarioDevice {
         self.logic = logic
         logic.start { _ in }
         await logic.settled()
+        // on the screen: a source that must be asked is heard, as a Mac awake hears it
+        logic.cameToFront()
         await tell([.source(source)] + (history == nil ? [.history(nil)] : whose))
         return logic
     }

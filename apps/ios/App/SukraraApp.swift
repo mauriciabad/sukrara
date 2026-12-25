@@ -33,7 +33,6 @@ struct SukraraApp: App {
 /// The real app.
 private struct LiveRoot: View {
     let live: Live
-    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         RootView()
@@ -41,10 +40,21 @@ private struct LiveRoot: View {
                 .modifier(ExampleMark(isShown: live.isMadeUp))
             #endif
             .environment(live.model)
+            .modifier(Life(logic: live.logic))
+    }
+}
+
+/// The hub knows whether the app is on the screen.
+private struct Life: ViewModifier {
+    let logic: LiveLogic
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        content
             .onChange(of: phase, initial: true) {
                 switch phase {
                 case .active:
-                    live.logic.cameToFront()
+                    logic.cameToFront()
                     OutsideTheApp.shared.cameToFront()
                 case .background: leave()
                 default: break
@@ -55,16 +65,23 @@ private struct LiveRoot: View {
     /// iOS gives some seconds more to put everything away.
     private func leave() {
         BackgroundLook.ask()
-        let time = UIApplication.shared.beginBackgroundTask()
+        let release = PhoneAlerts.awake("leave")
         Task {
-            await live.logic.wentAway()
+            await logic.wentAway()
             await PhoneAlerts.shared.settled()
-            UIApplication.shared.endBackgroundTask(time)
+            release()
         }
     }
 }
 
 #if DEBUG
+    /// `-example live`: its hub is told as the real one is.
+    private struct ExampleLife: ViewModifier {
+        func body(content: Content) -> some View {
+            if let logic = Live.exampleLogic { content.modifier(Life(logic: logic)) } else { content }
+        }
+    }
+
     /// Made-up glucose, under the yellow top. It never leaves the app: no widget, no Live Activity.
     private struct ExampleRoot: View {
         let stage: DebugStage
@@ -82,6 +99,7 @@ private struct LiveRoot: View {
             .environment(stage.model)
             .environment(stage)
             .id(stage.run)
+            .modifier(ExampleLife())
             .onChange(of: phase) { old, _ in if old == .background { stage.comeBack() } }
         }
     }

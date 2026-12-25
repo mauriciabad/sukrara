@@ -4354,16 +4354,6 @@
         }
       }
     },
-    "While the iPhone is locked or shows another app, iOS lets Sukrara ask only now and then, about every 20 minutes or more. Alerts can come late: keep your other alarm on." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con el iPhone bloqueado o en otra app, iOS solo deja que Sukrara pregunte de vez en cuando, cada 20 minutos o más. Las alertas pueden llegar tarde: deja activada tu otra alarma."
-          }
-        }
-      }
-    },
     "Without Sukrara on Their Phone" : {
       "localizations" : {
         "es" : {
@@ -5473,6 +5463,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se ha apartado demasiado pronto. Escanea otra vez ahora: puede que tu otro móvil ya haya perdido el sensor. Mantén la parte de arriba del iPhone junto a él hasta que diga que ha terminado."
+          }
+        }
+      }
+    },
+    "Alerts come only while Sukrara is open. Locked, iPhone lets it look now and then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas solo llegan con Sukrara abierta. Con el iPhone bloqueado, solo puede mirar de vez en cuando."
+          }
+        }
+      }
+    },
+    "Only while Sukrara is open. Repeats until readings come back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo con Sukrara abierta. Se repite hasta que vuelven las lecturas."
+          }
+        }
+      }
+    },
+    "When they stop for %@ with Sukrara open" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando se paran durante %@ con Sukrara abierta"
           }
         }
       }

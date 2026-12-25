@@ -122,7 +122,7 @@ struct SettingsFacts: Equatable {
 
     init(_ model: AppModel) {
         alertsAreOn = model.alerts.rules.on
-        canRing = model.phone.hasEverything(readsSensor: model.source.readsSensor)
+        canRing = !model.knowsPhone || model.phone.hasEverything(readsSensor: model.source.readsSensor)
         source = model.source
         name = model.glucose.name
         version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""

@@ -3,18 +3,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 
-/// What fills the app's window.
+/// What fills the app's window. There is always a page: just after it was started, iOS may take minutes to say what it
+/// allows, so no page waits for that (`phone.setUp` is the app's own).
 nonisolated enum AppPage: Equatable, Sendable {
     case start
     case home
 
     static func of(
-        knowsPhone: Bool, isReady: Bool, why: WhyFacts.State, source: SourceFacts, link: LinkFacts, phone: PhoneFacts
+        isReady: Bool, why: WhyFacts.State, source: SourceFacts, link: LinkFacts, phone: PhoneFacts
     ) -> AppPage {
-        // home says *Starting…*, and what a build without logic is
-        if !isReady || why == .noLogic { return .home }
-        // where the first start goes on depends on what iOS allows; home doesn't, and waits for nothing
-        guard phone.setUp else { return knowsPhone ? .start : .home }
+        // home says *Starting…*, and what a build without logic is; the first question of a first start needs nothing
+        if why == .noLogic { return .home }
+        guard isReady else { return phone.setUp ? .home : .start }
+        guard phone.setUp else { return .start }
         // no source: the first start, whatever was set up before. How a request ended is said first, by home.
         if source.person == nil { return link.state == .none ? .start : .home }
         return source.readsSensor && source.pairing != .paired ? .start : .home

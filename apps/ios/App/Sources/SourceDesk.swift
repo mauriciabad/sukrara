@@ -307,6 +307,7 @@ final class SourceDesk: Desk, Accounts {
 
     /// Reads `kind` from now on; with another source in use, as soon as `kind` gives glucose.
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer {
+        await opening?.value
         guard isOpen else { return .failure(.notStored) }
         if kind == .dexcomShare, dexcom.pending != nil {
             // each account has a history of its own: this one never goes on with another's

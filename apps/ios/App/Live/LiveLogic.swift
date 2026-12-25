@@ -18,7 +18,7 @@ final class LiveLogic: Logic {
 
     private let desk: any Desk
     private let files: LiveFiles
-    private let clock: any TimeSource
+    private let clock: ListeningClock
     private let outside: (any Outside)?
     private let kept: JSONFileStore<KeptSource>
     private let lookFile: JSONFileStore<LookFacts>
@@ -59,6 +59,7 @@ final class LiveLogic: Logic {
         zone: @escaping () -> TimeZone = { .current }
     ) {
         files.prepare()
+        let clock = ListeningClock(clock)
         self.desk = desk
         self.files = files
         self.clock = clock
@@ -72,6 +73,8 @@ final class LiveLogic: Logic {
             zone: zone,
             wearersOwn: state.source.person != .theirs)
         alerts.setFollowsSomeoneElse(state.source.person == .theirs)
+        alerts.asksSource = state.source.mustBeAsked
+        clock.hears(!state.source.mustBeAsked)
         // no pump of one's own on the iPhone yet: the high's checklist has nothing to ask about
         alerts.setPumpSet(nil)
     }
@@ -287,8 +290,11 @@ final class LiveLogic: Logic {
 
     // MARK: what the rules know
 
-    /// On the phone of the person with the sensor carbs quiet very low too (SPEC §2); on a follower's never.
+    /// On the phone of the person with the sensor carbs quiet very low too (SPEC §2); on a follower's never. And whether
+    /// this iPhone hears the glucose asleep.
     private func applyPerson() {
+        listen()
+        alerts.asksSource = state.source.mustBeAsked
         alerts.setFollowsSomeoneElse(state.source.person == .theirs)
         alerts.setWearersOwn(state.source.person != .theirs)
     }
@@ -491,8 +497,16 @@ final class LiveLogic: Logic {
 
     // MARK: iOS wakes the app
 
+    private var isInFront = false
+    private var wakes = 0
+
+    /// A sensor wakes the app; anything else is only heard while iOS lets it run, and no data counts only that time.
+    private func listen() { clock.hears(isInFront || wakes > 0 || !state.source.mustBeAsked) }
+
     /// The app came to the front.
     func cameToFront() {
+        isInFront = true
+        listen()
         desk.look()
         timeMoved()
     }
@@ -500,6 +514,12 @@ final class LiveLogic: Logic {
     /// iOS woke the app in the background: looks, waits for something new at most this long, and comes back with everything
     /// on the disk and told outside.
     func wake(atMost seconds: Double = 20) async {
+        wakes += 1
+        listen()
+        defer {
+            wakes -= 1
+            listen()
+        }
         await settled()
         await desk.refresh(within: seconds)
         await settled()
@@ -508,6 +528,8 @@ final class LiveLogic: Logic {
 
     /// The app went to the background: iOS may stop it at any moment now.
     func wentAway() async {
+        isInFront = false
+        listen()
         await desk.rest()
         await settled()
     }
@@ -556,7 +578,8 @@ final class LiveLogic: Logic {
                 card: .of(
                     readings: readings.graph, treatments: live, sensor: sensor,
                     alerts: toldAlerts?.card ?? .none, why: why, pump: pump, now: clock.now),
-                newest: readings.newest, why: why, alerts: toldAlerts ?? AlertFacts(), glucose: glucose, look: look))
+                newest: readings.newest, why: why, alerts: toldAlerts ?? AlertFacts(), glucose: glucose, look: look,
+                ownSensor: state.source.readsSensor))
     }
 }
 

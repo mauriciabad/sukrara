@@ -48,10 +48,11 @@ struct StartView: View {
                     .navigationBarBackButtonHidden(model.source.isLinked && path.count == 1 && !isFixed)
                 }
         }
-        .onAppear {
-            guard !hasBegun, !isFixed else { return }
+        .onChange(of: model.isReady && model.knowsPhone, initial: true) { _, isKnown in
+            guard isKnown, !hasBegun, !isFixed else { return }
             hasBegun = true
-            begin()
+            // whoever was quicker than iOS goes on from there
+            if path.isEmpty { begin() }
         }
         .onChange(of: model.link.opened) { if let invite { path = [.follow(invite, .theirs)] } }
         // asked, also when the answer came after *Back*: the request is out, and the way on is after it

@@ -66,7 +66,9 @@ struct AlertView: View {
 
     private var end: LocalizedStringKey {
         switch kind {
-        case .noData: "Repeats until readings come back."
+        case .noData:
+            model.source.mustBeAsked
+                ? "Only while Sukrara is open. Repeats until readings come back." : "Repeats until readings come back."
         case .fallingFast, .risingFast: "Repeats until glucose is steadier."
         case .veryLow, .low, .high, .veryHigh, .extremelyHigh: "Repeats until glucose is back in range."
         }
