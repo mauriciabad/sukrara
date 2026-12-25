@@ -48,7 +48,8 @@ import Testing
     private func run(_ sc: Scenario, restarts: Bool) async throws {
         let trends = Self.trends(sc)
         let diffs = try await runScenario(sc) { HubDevice($0, $1, at: $2, trends: trends, restarts: restarts) }
-        #expect(diffs == (restarts ? Self.goneSooner[sc.title] : nil) ?? [], "\(sc.description)\n\(diffs.joined(separator: "\n"))")
+        let known = Self.goneSooner[sc.title] ?? Self.waitsAnew[sc.title] ?? []
+        #expect(diffs == (restarts ? known : []), "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
 
     /// The *Trend arrow* of a timeline, from each of its moments on.
@@ -73,34 +74,6 @@ import Testing
         return out
     }
 
-    /// After a start the readings get 15 min to come before *Sensor ended* (SPEC §10). The app started again the minute after
-    /// the last reading says it a minute later than the timeline: that one minute is taken out of `diffs`.
-    static func withoutLateEnds(_ diffs: [String]) -> [String] {
-        var all = diffs.compactMap { diff -> (minute: Int, wanted: [String], got: [String])? in
-            guard let m = diff.wholeMatch(of: /minute (\d+): expected \[(.*)\], got \[(.*)\]/), let minute = Int(m.1) else { return nil }
-            func words(_ s: Substring) -> [String] { s == "nothing" ? [] : s.components(separatedBy: ", ") }
-            return (minute, words(m.2), words(m.3))
-        }
-        guard all.count == diffs.count else { return diffs }
-        for word in ["follower Sensor ended", "follower resume sensor_ended"] {
-            for i in all.indices where all[i].wanted.contains(word) && !all[i].got.contains(word) {
-                guard let j = all.firstIndex(where: { $0.minute == all[i].minute + 1 && $0.got.contains(word) && !$0.wanted.contains(word) })
-                else { continue }
-                all[i].wanted.removeAll { $0 == word }
-                all[j].got.removeAll { $0 == word }
-            }
-        }
-        func text(_ words: [String]) -> String { words.isEmpty ? "nothing" : words.joined(separator: ", ") }
-        return all.filter { $0.wanted != $0.got }.map { "minute \($0.minute): expected [\(text($0.wanted))], got [\(text($0.got))]" }
-    }
-
-    /// Timelines of the start itself, or of one moment's order: with the app started again at each of their moments they are
-    /// another story. They are played without that.
-    nonisolated static let waitsAnew = [
-        "The follower's app starts after the readings stopped",
-        "A ring that a reading of the same answer takes back at once told nothing",
-    ]
-
     /// All a restart changes, as on the Mac (`AlertTimelineTests.goneSooner`): these alerts leave the screen one reading
     /// sooner. None of them rings more, or less.
     static let goneSooner: [String: [String]] = [
@@ -122,4 +95,87 @@ import Testing
                 "minute 5: expected [clear very_low], got [nothing]",
             ],
     ]
+
+    /// *Sensor ended* told later than the timeline says: `Late(19)` = that of minute 19 comes a minute later.
+    private struct Late {
+        var at: Int
+        var by = 1
+        /// Without its sound, as at night or when readings were back only for a moment.
+        var silent = false
+        /// What else that minute has.
+        var beside: [String] = []
+
+        init(_ at: Int, by: Int = 1, silent: Bool = false, beside: [String] = []) {
+            (self.at, self.by, self.silent, self.beside) = (at, by, silent, beside)
+        }
+
+        var diffs: [String] {
+            let word = silent ? "follower resume sensor_ended" : "follower Sensor ended"
+            let left = beside.isEmpty ? "nothing" : beside.joined(separator: ", ")
+            return [
+                "minute \(at): expected [\((beside + [word]).joined(separator: ", "))], got [\(left)]",
+                "minute \(at + by): expected [nothing], got [\(word)]",
+            ]
+        }
+    }
+
+    /// The other thing a restart changes, exactly: when *Sensor ended* comes. SPEC §10: "After a start of the app or the source
+    /// the readings get those 15 min to come first". The app is started again the minute after the last reading, so the 15 min
+    /// are counted from there. Android waits the same (`AlertRuntime.waitFrom`), and so does the Mac (`AppModel.sourceStart` is
+    /// its launch); their restart runs show none of it because their test devices are handed the source's start, while here the
+    /// app works it out. It is told as often as without restarts.
+    private static let waitsAnew: [String: [String]] = {
+        let late: [String: [Late]] = [
+            "A sensor goes on 11 min past its end and stops: a follower hears it once, 15 min after the last reading":
+                [Late(27)],
+            "The wearer's phone says that it ended while the sensor still sends (0.26.0 says it at the planned end): nothing until the readings stop":
+                [Late(26)],
+            "A sensor that fails before its end, said by the wearer's phone: 15 min after the last reading, never at the planned end":
+                [Late(44)],
+            "Readings that come back for a moment take it away, and when they stop again it is there without sound":
+                [Late(19), Late(45, silent: true)],
+            "Readings back for 15 min since the last ring, gaps or not: the next stop rings too, also after a restart":
+                [Late(19), Late(45, silent: true), Late(85, silent: true)],
+            "Mute all holds the next ring as it does the first": [Late(19)],
+            "A reading that comes back takes it away, although the wearer's phone still says that the sensor ended":
+                [Late(19)],
+            "A new sensor takes it away": [Late(19)],
+            "The next sensor rings too": [Late(19), Late(114)],
+            "A restart shows it again without sound; swiped away it stays away": [Late(19)],
+            "A follower whose own low is up past the sensor's end hears both":
+                [Late(19, beside: ["clear low", "follower clear low"])],
+            "Readings that have come back for an hour are another sensor's, which nobody logged: when they stop, No data rings as ever":
+                [Late(19)],
+            "The night after a change nobody logged: readings for 50 min, and the stop rings": [Late(19), Late(95)],
+            "The hour goes on when they stop in between": [Late(19), Late(84)],
+            "A new sensor that somebody does log starts anew: past its own end No data is quiet and Sensor ended rings":
+                [Late(19), Late(184)],
+            "A reading less than a day past the end may still be the same sensor's": [Late(1436)],
+            "No data off only at night: shown without sound, and it rings when the night ends": [Late(19, silent: true)],
+            "Swiped away in the night it has told the person: no ring in the morning": [Late(19, silent: true)],
+            "Readings that come back in the night take it away, and nothing rings in the morning":
+                [Late(19, silent: true)],
+            // held for the night it rings at its end, or when the 15 min of a start in the last ones before are over (SPEC §10)
+            "A second stop in the night is held too, also over a restart, and the morning rings once":
+                [Late(19), Late(94, silent: true), Late(600, by: 13)],
+            "Readings that always come 16 min late: they still come, so it rings again only once they have stopped":
+                [Late(19)],
+            "Missed readings that come right after a start: the next stop rings 15 min after them, not after the start's own 15":
+                [Late(19)],
+        ]
+        return late.mapValues { $0.flatMap(\.diffs) }.merging([
+            // its one restart, at 10, is one of many here: the wait began at 5
+            "The follower's app starts after the readings stopped: they get 15 min to come first": [
+                "minute 20: expected [nothing], got [follower Sensor ended]",
+                "minute 25: expected [follower Sensor ended], got [nothing]",
+            ],
+            // a minute later the reading that took the ring back is there already: the first ring is the one at 60
+            "A ring that a reading of the same answer takes back at once told nothing: the next stop rings, and that one counts": [
+                "minute 19: expected [follower Sensor ended, follower clear sensor_ended], got [nothing]",
+                "minute 39: expected [follower Sensor ended, follower clear sensor_ended], got [nothing]",
+                "minute 59: expected [follower resume sensor_ended], got [nothing]",
+                "minute 60: expected [nothing], got [follower Sensor ended]",
+            ],
+        ]) { $1 }
+    }()
 }

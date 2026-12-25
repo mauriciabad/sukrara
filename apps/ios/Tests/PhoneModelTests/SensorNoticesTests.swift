@@ -21,6 +21,7 @@ import Testing
         /// 14 days, and what is known of it.
         var sensor: SensorInfo?
         var newest: Date?
+        var settings = SensorEndSettings()
 
         /// The sensor ends on Friday 15 January 2027 at `hour`, in UTC.
         init(daysBefore: Double, endsAt hour: Double) {
@@ -39,7 +40,7 @@ import Testing
         func again() { notices = Self.make(ios, clock, home) }
 
         func look() async {
-            notices.look(sensor, newest: newest, night: (22 * 60, 7 * 60))
+            notices.look(sensor, newest: newest, settings, night: (22 * 60, 7 * 60))
             await notices.settled()
         }
         /// Readings every `step` minutes for so long, each told.
@@ -160,6 +161,38 @@ import Testing
         #expect(p.ios.delivered.isEmpty)
         #expect(p.ios.toCome.count == 3 || p.ios.toCome.count == 4)
         #expect(p.ios.toCome.values.allSatisfy { $0.request.content.title.hasPrefix("Sensor ends") })
+    }
+
+    /// Settings › Sensor › Sensor End: what is turned off is taken back from iOS, what is added is given to it.
+    @Test func thePersonChoosesTheReminders() async {
+        let p = Phone(daysBefore: 0.6, endsAt: 3)
+        await p.read(hours: 3)
+        #expect(p.ios.toCome.values.contains { $0.request.content.title.hasPrefix("Sensor ended") })
+        p.settings.set([])
+        p.settings.evening = false
+        p.settings.endedRepeatHours = 0
+        await p.look()
+        // that it has ended is told once, as on Android
+        #expect(p.ios.toCome.values.map(\.request.content.title) == ["Sensor ended"])
+
+        // 8 h before 3:00, and a day before at 8 PM: the evening's own words win over one of the same time
+        p.settings.set([.init(hours: 8), .init(days: 1, minute: 20 * 60), .init(days: 1, minute: 20 * 60)])
+        p.settings.evening = true
+        await p.look()
+        p.silent(hours: 24)
+        #expect(p.told.map { String($0.prefix(8)) } == ["14 19:00", "14 20:00", "15 03:00"])
+        #expect(p.titles[0].hasPrefix("Sensor ends tomorrow at"))
+        #expect(p.titles[1].hasPrefix("Sensor ends tonight at"))
+    }
+
+    @Test func theLengthOfTheRepeatIsTheirs() async {
+        let p = Phone(daysBefore: 1, endsAt: 9)
+        p.settings.set([])
+        p.settings.endedRepeatHours = 4
+        await p.read(hours: 20)
+        p.silent(hours: 27)
+        // 1:00 is in the night: it waits for 7:00
+        #expect(p.told.map { String($0.prefix(8)) } == ["15 09:00", "15 13:00", "15 17:00", "15 21:00", "16 07:00"])
     }
 
     /// With the rings of the alerts (`RingsAhead.most`) iOS never has more than its 64.

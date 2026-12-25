@@ -65,6 +65,7 @@ final class AppModel {
     private(set) var source = SourceFacts()
     private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
+    private(set) var sensorEnd = SensorEndSettings()
     private(set) var phone = PhoneFacts(isKnown: false) { didSet { turnPage() } }
     /// iOS told what it allows, or didn't in time: a first start that was ended goes on by it.
     private(set) var knowsPhone = false
@@ -112,6 +113,7 @@ final class AppModel {
         case .source(let it): source = it
         case .accounts(let it): accounts = it
         case .look(let it): look = it
+        case .sensorEnd(let it): sensorEnd = it
         case .ready: isReady = true
         }
         turnPage()
@@ -245,6 +247,9 @@ final class AppModel {
     func unmuteAll() async -> Problem? { problem(.unmute, await logic.unmuteAll()) }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
     func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
+    func set(sensorEnd: SensorEndSettings) async -> Problem? {
+        problem(.settings, await logic.set(sensorEnd: sensorEnd))
+    }
 
     // MARK: Whose glucose, and from where
 

@@ -20,6 +20,7 @@ nonisolated enum Fact: Sendable {
     case source(SourceFacts)
     case accounts(AccountFacts)
     case look(LookFacts)
+    case sensorEnd(SensorEndSettings)
     /// Every state was told once. Before it the app says *Starting…*, never *No readings*.
     case ready
 }
@@ -58,6 +59,7 @@ protocol Logic: AnyObject {
     func unmuteAll() async -> Answer
     func set(alerts: AlertSettings) async -> Answer
     func set(look: LookFacts) async -> Answer
+    func set(sensorEnd: SensorEndSettings) async -> Answer
 
     /// Also asked while a source is in use: that one goes on, with its alerts, until the new one is there.
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer

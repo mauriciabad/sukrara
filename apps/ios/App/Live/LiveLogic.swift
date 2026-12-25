@@ -22,6 +22,7 @@ final class LiveLogic: Logic {
     private let outside: (any Outside)?
     private let kept: JSONFileStore<KeptSource>
     private let lookFile: JSONFileStore<LookFacts>
+    private let sensorEndFile: JSONFileStore<SensorEndSettings>
 
     private var tell: (Fact) -> Void = { _ in }
     private var isReady = false
@@ -37,6 +38,7 @@ final class LiveLogic: Logic {
     /// As it shows: the person's own unit, and the card as the followed person set it (*Settings from*).
     var look: LookFacts { LookFacts(unit: ownLook.unit, config: theirLook ?? ownLook.config) }
     private var ownLook = LookFacts()
+    private var sensorEnd = SensorEndSettings()
     private var theirLook: GraphConfig?
     /// The person's own settings; the rules run `inUse`.
     private var own: AlertSettings
@@ -72,6 +74,7 @@ final class LiveLogic: Logic {
         kept = files.source(clock)
         state = files.loadSource()
         lookFile = files.look(clock)
+        sensorEndFile = files.sensorEnd(clock)
         own = files.loadAlertSettings()
         alerts = AlertController(
             settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier, wake: wake,
@@ -117,7 +120,9 @@ final class LiveLogic: Logic {
     /// Goes on where the app was ended: what was kept is shown and judged by before the source has said a word.
     private func resume() async {
         ownLook = await lookFile.load() ?? LookFacts()
+        sensorEnd = await sensorEndFile.load() ?? SensorEndSettings()
         tell(.look(look))
+        tell(.sensorEnd(sensorEnd))
         tell(.source(state.source))
         if let id = state.history { await open(id) }
         tellHistory()
@@ -524,6 +529,14 @@ final class LiveLogic: Logic {
         return .success(())
     }
 
+    func set(sensorEnd new: SensorEndSettings) async -> Answer {
+        do { try await sensorEndFile.save(new) } catch { return .failure(.notStored) }
+        sensorEnd = new
+        tell(.sensorEnd(new))
+        tellOutside()
+        return .success(())
+    }
+
     private func lookChanged() {
         tell(.look(look))
         guard readings.trend != look.config.usedTrend else { return }
@@ -645,7 +658,7 @@ final class LiveLogic: Logic {
                     alerts: toldAlerts?.card ?? .none, why: why, pump: pump, now: clock.now),
                 newest: readings.newest, why: why, alerts: toldAlerts ?? AlertFacts(), glucose: glucose, look: look,
                 sensor: state.source.readsSensor && why.state != .sensorTaken ? sensor : nil,
-                night: (own.night.from, own.night.to),
+                sensorEnd: sensorEnd, night: (own.night.from, own.night.to),
                 ownSensor: state.source.readsSensor))
     }
 }

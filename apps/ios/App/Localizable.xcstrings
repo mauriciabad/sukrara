@@ -144,12 +144,102 @@
         }
       }
     },
+    "%lld days before" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day before"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days before"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld día antes"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld días antes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld hours before the end" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hour before the end"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hours before the end"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hora antes del final"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld horas antes del final"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld min ago" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hace %lld min"
+          }
+        }
+      }
+    },
+    "%lld reminders at most" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld recordatorios como máximo"
           }
         }
       }
@@ -214,6 +304,16 @@
         }
       }
     },
+    "Add Reminder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir recordatorio"
+          }
+        }
+      }
+    },
     "Add Treatment" : {
       "localizations" : {
         "es" : {
@@ -240,6 +340,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tras %@"
+          }
+        }
+      }
+    },
+    "After the End" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después del final"
           }
         }
       }
@@ -784,12 +894,32 @@
         }
       }
     },
+    "Days Before" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Días antes"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminar"
+          }
+        }
+      }
+    },
+    "Delete Reminder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar recordatorio"
           }
         }
       }
@@ -1014,6 +1144,16 @@
         }
       }
     },
+    "For an end during the night, at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si termina de noche, a las %@"
+          }
+        }
+      }
+    },
     "For what rings in silent mode too" : {
       "localizations" : {
         "es" : {
@@ -1190,6 +1330,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pantalla de inicio, pantalla bloqueada"
+          }
+        }
+      }
+    },
+    "Hours Before" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horas antes"
           }
         }
       }
@@ -1814,6 +1964,16 @@
         }
       }
     },
+    "Needs notifications allowed for Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay que permitir las notificaciones de Sukrara"
+          }
+        }
+      }
+    },
     "Needs the switch above on" : {
       "localizations" : {
         "es" : {
@@ -1840,6 +2000,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lo más nuevo primero. No contiene valores de glucosa, ni la cuenta, ni claves, y del número de serie solo el final."
+          }
+        }
+      }
+    },
+    "Night" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noche"
           }
         }
       }
@@ -1950,6 +2120,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hay lecturas hasta que pongas un sensor nuevo."
+          }
+        }
+      }
+    },
+    "No reminders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin recordatorios"
           }
         }
       }
@@ -2264,6 +2444,16 @@
         }
       }
     },
+    "On the end day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El día que termina"
+          }
+        }
+      }
+    },
     "On the phone that has your glucose, open Settings › Sharing in Sukrara and create an invite." : {
       "localizations" : {
         "es" : {
@@ -2440,6 +2630,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Relés, actividad reciente, estadísticas"
+          }
+        }
+      }
+    },
+    "Remind Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordar de nuevo"
+          }
+        }
+      }
+    },
+    "Remind the Evening Before" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordar la tarde anterior"
+          }
+        }
+      }
+    },
+    "Reminder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorio"
+          }
+        }
+      }
+    },
+    "Reminders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorios"
+          }
+        }
+      }
+    },
+    "Reminders before the end, and “Sensor ended” when its readings stop." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorios antes del final y «Sensor finalizado» cuando dejan de llegar sus lecturas."
+          }
+        }
+      }
+    },
+    "Reminders that would come after the end are skipped." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los recordatorios que llegarían después del final se omiten."
           }
         }
       }
@@ -2640,6 +2890,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sensor"
+          }
+        }
+      }
+    },
+    "Sensor End" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin del sensor"
           }
         }
       }
@@ -5637,12 +5897,12 @@
         }
       }
     },
-    "Sukrara reminds you 3 days and 1 day before the end and on the day itself, and tells you when it has ended." : {
+    "“Sensor ended” comes back until you start a new one, never in your night." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sukrara te avisa 3 días y 1 día antes del final y el mismo día, y te dice cuándo ha terminado."
+            "value" : "«Sensor finalizado» vuelve hasta que inicies uno nuevo, nunca en tu noche."
           }
         }
       }

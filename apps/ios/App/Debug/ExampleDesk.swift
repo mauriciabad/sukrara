@@ -12,7 +12,7 @@
     /// it is.
     ///
     /// `-value 50`: always that. `-values 50,50,110,-`: one a reading, the last for ever; `-` = nothing comes. `-kind
-    /// libreLinkUp`: as if from there, so asked and not heard. On a simulator a push brings a reading too
+    /// libreLinkUp`: as if from there, so asked and not heard. `-endsIn 62`: the sensor ends in so many minutes, with `-ends anew` counted from now again. On a simulator a push brings a reading too
     /// (`ExampleWake`), also with the app asleep, as a sensor would.
     final class ExampleDesk: Desk {
         private var tell: (SourceNews) -> Void = { _ in }
@@ -44,10 +44,17 @@
             }
             tell(.history("example"))
             let now = Date.now
+            // a restart of the example doesn't move it
+            let kept = UserDefaults.standard
+            if kept.double(forKey: "example.end") < now.timeIntervalSince1970 - 3600 || kept.string(forKey: "ends") == "anew" {
+                let minutes = kept.double(forKey: "endsIn")
+                kept.set(now.timeIntervalSince1970 + (minutes > 0 ? minutes * 60 : 9 * 86_400), forKey: "example.end")
+            }
+            let end = kept.double(forKey: "example.end")
             tell(
                 .sensor(
                     SensorInfo(
-                        start: now.timeIntervalSince1970 - 5 * 86_400, end: now.timeIntervalSince1970 + 9 * 86_400,
+                        start: now.timeIntervalSince1970 - 5 * 86_400, end: end,
                         warmupEnd: now.timeIntervalSince1970 - 5 * 86_400 + 3600, renew: .here)))
             let from = max(since ?? .distantPast, now.addingTimeInterval(-86_400))
             let missed = stride(from: 0.0, to: now.timeIntervalSince(from), by: 60).map { now.addingTimeInterval(-$0) }

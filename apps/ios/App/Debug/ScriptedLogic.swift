@@ -36,6 +36,7 @@
             tell(.source(facts.source))
             tell(.accounts(facts.accounts))
             tell(.look(facts.look))
+            tell(.sensorEnd(facts.sensorEnd))
         }
 
         private func done() -> Answer {
@@ -116,6 +117,11 @@
 
         func set(look: LookFacts) async -> Answer {
             facts.look = look
+            return done()
+        }
+
+        func set(sensorEnd: SensorEndSettings) async -> Answer {
+            facts.sensorEnd = sensorEnd
             return done()
         }
 

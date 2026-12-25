@@ -34,12 +34,11 @@ struct SensorView: View {
                     if isTaken { Text("Another phone or app reads the sensor").foregroundStyle(.secondary) }
                     Button(isTaken ? "Scan Again" : isPaired ? "Scan New Sensor" : "Scan Your Sensor") { scans = .sensor }
                         .greyed(.unless(isRead, "Choose “Sukrara reads your sensor” in Source first"))
+                }
+                Section {
+                    NavigationLink("Sensor End") { SensorEndView() }
                 } footer: {
-                    if isPaired, model.sensor?.endedAt == nil {
-                        Text(
-                            "Sukrara reminds you 3 days and 1 day before the end and on the day itself, and tells you when it has ended."
-                        )
-                    }
+                    Text("Reminders before the end, and “Sensor ended” when its readings stop.")
                 }
                 if isPaired {
                     Section {

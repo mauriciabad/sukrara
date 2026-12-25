@@ -123,7 +123,7 @@ final class Seen {
         case .why(let it): why = it
         case .readings(let it): values = it.map(\.sgv)
         case .sensor(let it): sensorEnd = it?.end
-        case .pump, .look, .accounts: break
+        case .pump, .look, .sensorEnd, .accounts: break
         case .treatments(let it): log = it
         case .alerts(let it): alerts = it
         case .link(let it): link = it

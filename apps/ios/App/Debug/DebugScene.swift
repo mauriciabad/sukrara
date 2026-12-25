@@ -86,6 +86,7 @@
         var link = LinkFacts(me: "Alex")
         var source = SourceFacts(person: .yours, kind: .sensor, pairing: .paired)
         var look = LookFacts()
+        var sensorEnd = SensorEndSettings()
 
         init(_ scene: DebugScene, now: Date) {
             let t = now.timeIntervalSince1970

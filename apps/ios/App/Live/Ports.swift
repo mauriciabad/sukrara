@@ -93,6 +93,8 @@ nonisolated struct OutsideFacts: Sendable {
     var look = LookFacts()
     /// The sensor this iPhone reads, for its reminders; nil = none, or another phone has it now.
     var sensor: SensorInfo?
+    /// What it reminds of.
+    var sensorEnd = SensorEndSettings()
     /// The person's night, minutes after midnight.
     var night = (from: NightSettings().from, to: NightSettings().to)
     /// This iPhone reads the sensor itself: its alerts ring whether Sukrara is open or not.
