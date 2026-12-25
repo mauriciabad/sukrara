@@ -38,6 +38,42 @@ import Testing
         #expect(model.statusTitle == "—" && alerts.nextWake == nil && !alerts.mirroring)
     }
 
+    /// #395: the wearer's high was held back by a *Mute all* that ended while Sukrara was closed. As it opens it rings, but not with
+    /// insulin that they logged since: the log comes before what may ring.
+    @Test(arguments: [true, false])
+    func openingRingsNoHighThatInsulinQuiets(insulin: Bool) throws {
+        let store = MemoryAlertStore()
+        func controller() -> AlertController {
+            AlertController(settings: AlertSettings(), clock: clock, store: store, notifier: notifier, wake: wake)
+        }
+        let start = Int(clock.now.timeIntervalSince1970)
+        let before = controller()
+        before.setMirroring(true)
+        before.reading(Reading(t: clock.now, mgdl: 240))
+        let high =
+            #"{"v":5,"type":"alert","k":"high","state":"fire","id":"h","at":\#(start),"t":\#(start),"sgv":240,"th":180,"n":1}"#
+        before.wearerAlert(try AlertPayload.decode(high))
+        before.perform(.muteAll(until: clock.now.addingTimeInterval(30 * 60)))
+        clock.advance(by: 29 * 60)
+        let last = Reading(t: clock.now, mgdl: 240)
+        before.reading(last)
+        before.stop()
+        clock.advance(by: 120)
+        notifier.calls = []
+
+        let alerts = controller()
+        let plan = LaunchPlan(mode: .normal, services: .all, data: .user(home: URL(fileURLWithPath: "/Users/u")))
+        let model = AppModel(plan: plan, clock: clock, alerts: alerts)
+        model.sourceKind = .sukrara
+        var snapshot = FollowerSnapshot.empty
+        snapshot.link = .following(wearer: "Ana", canWrite: false)
+        snapshot.readings = [last]
+        if insulin { snapshot.treatments = [Treatment(id: "i", k: .rapid, a: 4, t: start + 600, u: 1, o: .phone)] }
+        model.apply(snapshot)
+        let rings = notifier.posts.filter { if case .post(.high, "h", true, _) = $0 { true } else { false } }
+        #expect(alerts.mirroring && rings.count == (insulin ? 0 : 1))
+    }
+
     /// Every way to have no value names its reason and the way out the panel offers (#72), the same reason the
     /// widgets get.
     @Test func everyNoDataStateHasAReasonAndAWayOut() {

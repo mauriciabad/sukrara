@@ -553,10 +553,14 @@ object AlertScenarios {
         fun followerSettings() =
             (if (sc.own) s else s.withRule(AlertKind.NO_DATA, s.rule(AlertKind.NO_DATA).copy(on = false))).copy(on = s.on && followerOn)
 
+        // the wearer's log as this device has it, which a new process reads first
+        var followerLog = Doses()
+
         fun followerMachine() =
             AlertMachine(
                 if (sc.own) AlertRole.FOLLOWER_OWN else AlertRole.FOLLOWER_MIRROR,
                 followerSettings(),
+                followerLog,
                 zone = { ZoneOffset.UTC },
             )
         var follower = followerMachine().also { it.start(null, null, null, t0, t0) }
@@ -622,6 +626,7 @@ object AlertScenarios {
 
         fun follow(input: AlertInput) {
             if (!sc.mirror || asleep || (offline && ScenarioWays.isHers(input))) return
+            if (input is AlertInput.Treatments) followerLog = input.doses
             followerSaw(follower.handle(input, t + followerOffset, t))
         }
 

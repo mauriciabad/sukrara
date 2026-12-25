@@ -55,8 +55,9 @@ sealed interface AlertInput {
 /** What the runtime does, in order; [Schedule] is always the last effect of a call. */
 sealed interface AlertEffect {
     /**
-     * Post [firing]'s notification ([silent]: shown again after a restart, the wearer's maybe once a glucose confirms it, no sound). [quiet]: a new alert shown
-     * without sound or vibration and never on the wrist, as her *Alert sources* ask (SPEC §2): the pump rings for it.
+     * Post [firing]'s notification ([silent]: shown again after a restart, the wearer's maybe once a glucose confirms it, no sound).
+     * [quiet]: a new alert shown without sound or vibration and never on the wrist, as her *Alert sources* ask (SPEC §2): the pump rings
+     * for it.
      */
     data class Fire(val firing: Firing, val silent: Boolean = false, val quiet: Boolean = false) : AlertEffect
 

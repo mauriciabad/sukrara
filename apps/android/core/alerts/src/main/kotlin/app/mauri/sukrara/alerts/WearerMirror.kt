@@ -181,7 +181,6 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
     /** *Mute* [kind]'s side until [until]: the firing of that side that was showing (it goes), or null. */
     fun mute(kind: AlertKind, until: Long): Firing? {
         snoozes[kind.side] = (snoozes[kind.side] ?: Snooze()).copy(until = until, backSince = 0)
-        if (hidden[kind.group]?.kind?.side == kind.side) hidden -= kind.group
         return shown[kind.group]?.takeIf { it.kind.side == kind.side }?.let { shown.remove(kind.group) }
     }
 
@@ -281,7 +280,7 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
         val shows = mutableListOf<Firing>()
         for ((g, f) in hidden.toMap()) {
             val n = newest[g]
-            if (n == null || g in newestCleared || g in shown || n.kind.side != f.kind.side) {
+            if (n == null || g in newestCleared || g in shown || n.kind.side != f.kind.side || muted(f.kind.side, now)) {
                 hidden -= g
             } else if (comesBack(n, last, s, d, now)) {
                 hidden -= g
@@ -388,7 +387,7 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
         if (sn.isEmpty) snoozes.remove(side) else snoozes[side] = sn
     }
 
-    private companion object {
+    companion object {
         /**
          * Remind less counts from one alert's arrival here to the next one's, and the first may have been longer on its way: the
          * repeat that is due isn't left for the one after it. The wearer's repeats are whole minutes apart (#385).

@@ -1207,6 +1207,8 @@ public final class AppModel {
         syncFollowPump()
         syncPumpAlarms()
         monitoringChanged(from: wasMonitoring)
+        // their log first: what a Mute held back may ring as soon as this Mac mirrors, and a treatment quiets it (#395)
+        if followsSource { tellAlerts(snapshot.treatments.filter { !$0.del }) }
         if let alerts { alerts.setMirroring(followMonitoring && alerts.settings.source == .wearer) }
         syncFollowsSomeoneElse()
         applyTreatments()
@@ -1584,15 +1586,20 @@ public final class AppModel {
         let heard = followsSource ? followed : live
         // a continued kept history's entries are marks and export lines only: old, read-only, never quiets
         let shown = continuedTreatments + live
+        tellAlerts(heard)
+        marks = CardAlertsMapping.marks(shown)
+        treatments = shown
+        feedHighCheck()
+    }
+
+    /// The alert rules hear `log`: its carbs and rapid insulin.
+    private func tellAlerts(_ log: [Treatment]) {
         alerts?.treatments(
-            heard.compactMap { t in
+            log.compactMap { t in
                 let kind: TreatmentKind? = t.k == .carbs ? .carbs : t.k == .rapid ? .rapidInsulin : nil
                 guard let kind else { return nil }
                 return AlertTreatment(kind: kind, at: Date(timeIntervalSince1970: TimeInterval(t.t)))
             })
-        marks = CardAlertsMapping.marks(shown)
-        treatments = shown
-        feedHighCheck()
     }
 
     /// The unexplained-high checklist's pump (SPEC §9): she uses one (said so, or one is attached) and when the set went

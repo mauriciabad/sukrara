@@ -174,7 +174,6 @@ public struct AlertMirror: Codable, Equatable, Sendable {
     public mutating func mute(_ side: AlertSide, until: Date) -> Bool {
         snoozes.mute(side, until: until)
         let g = side.mainKind.group
-        if hidden?[g]?.kind.side == side { hidden?[g] = nil }
         guard shown[g]?.kind.side == side else { return false }
         shown[g] = nil
         return true
@@ -256,7 +255,9 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         if owed?.isEmpty == true { owed = nil }
         for g in AlertGroup.allCases {
             guard let was = hidden?[g] else { continue }
-            guard let n = newest[g], !newestCleared.contains(g), shown[g] == nil, n.kind.side == was.kind.side else {
+            guard let n = newest[g], !newestCleared.contains(g), shown[g] == nil, n.kind.side == was.kind.side,
+                snoozes[n.kind.side]?.isMuted(at: t) != true
+            else {
                 hidden?[g] = nil
                 continue
             }
@@ -280,8 +281,8 @@ public struct AlertMirror: Codable, Equatable, Sendable {
         return now
     }
 
-    /// A treatment logged after `since` quiets `kind` at `t`, or did until a minute ago: the wearer's phone, which rings when that is
-    /// over, is heard first (SPEC §2 "Treatment mutes": a treatment quiets the followers alike).
+    /// A treatment logged after `since` quiets `kind` at `t` (SPEC §2: a treatment quiets the followers alike), or did until a minute
+    /// ago: the wearer's phone rings when that is over, and its ring is on its way, so it doesn't come second.
     private func treated(
         _ kind: AlertKind, since: Date?, _ s: AlertSettings, _ doses: [AlertTreatment], at t: Date
     ) -> Bool {

@@ -778,8 +778,8 @@ expiration now + 1 h, content NIP-44 `D → G_n`:
   - **What this device held back** (*Mute all*, alerts turned off here, a side's Mute that *Unmute* ended, a repeat that *Remind as usual*
     lets through) rings once nothing holds it, if it lasts: with the glucose of now and as the level that is now, because the word that it got
     worse may have been missed too. While nobody knows, it waits, over a restart as well, for the first glucose that says so.
-    While a treatment logged after the alert quiets it (§2), and a minute longer, it waits too: the wearer's phone rings when that is
-    over. What a side's own Mute still holds then is left to the wearer's next ring, as at the end of that Mute.
+    While a treatment logged after the alert quiets it (§2) it waits too, and a minute longer, as the wearer's phone rings when that is
+    over and its ring would come second. What a side's own Mute still holds then is left to the wearer's next ring, as at the end of that Mute.
   - **With alerts turned off here nothing of the wearer's shows or rings**, not at the end of a *Mute all* nor escalated. It is still
     heard, so that an alert that lasts rings when they are turned on again, as this device's own do.
 

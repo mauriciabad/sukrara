@@ -76,9 +76,10 @@ class FollowerOldGlucoseTest {
             restarts()
             assertEquals(null, says)
             assertEquals(1, rang.size)
-            // she is still low: her phone rings again, and so does this one
+            // she is still low: it is there again, without sound (#395), and rings with her phone's next one
             reading(58)
-            assertEquals(null, says)
+            assertEquals("low 58", says)
+            assertEquals(1, rang.size)
             hears(AlertKind.LOW, mgdl = 58)
             assertEquals("low 58", says)
             assertEquals(2, rang.size)
