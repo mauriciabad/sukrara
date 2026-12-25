@@ -236,8 +236,8 @@ class AlertRig(val clock: FakeClock = FakeClock(Instant.ofEpochSecond(1_760_000_
         alarmCalls: AndroidCalls = AndroidCalls.Direct,
         alarm: AlertAlarm = this.alarm,
         events: AlertEventSink = AlertEventSink { },
-        ringsHold: (String, Long) -> Boolean = { _, _ -> true },
         asked: SourceAsked? = null,
+        ringsHold: (String, Long) -> Boolean = { _, _ -> true },
     ) = AlertRuntime(
         store,
         stored,

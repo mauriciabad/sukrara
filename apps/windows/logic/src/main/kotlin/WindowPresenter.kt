@@ -30,8 +30,8 @@ class WindowPresenter(
     private val send: (ToWindow) -> Unit,
     private val because: (now: Long) -> Because?,
     private val now: () -> Long,
-    /** A ring that was taken for unheard was heard after all ([AlertRuntime.heardLate]). */
-    private val late: (DueRing, how: String) -> Unit,
+    /** What was said of a ring has changed: it was heard after all ([AlertRuntime.heardLate]), or it wasn't ([AlertRuntime.lostTurn]). */
+    private val afterAll: (DueRing, heard: Boolean, how: String) -> Unit,
 ) : AlertPresenter, HighCheckPresenter {
     private val questions = AtomicInteger()
 
@@ -39,7 +39,7 @@ class WindowPresenter(
     private val waiting = ConcurrentHashMap<Int, CompletableDeferred<RangSo?>>()
     private val asked = ConcurrentHashMap<String, Int>()
 
-    /** What each slot rang last, with its `q`: an answer that comes too late is still about it. */
+    /** What each slot rang last, with its `q`: a second answer is still about it. */
     private val rung = ConcurrentHashMap<String, Pair<Int, DueRing>>()
 
     /** The alert each slot rings for, and since when (epoch s): its tries count from there. */
@@ -149,8 +149,8 @@ class WindowPresenter(
     }
 
     /**
-     * As this PC is set nothing comes out, and each try is one more banner: they end [TRIES_S] after the first, however long the alert
-     * lasts. The runtime ends them as those of a phone that only vibrates, after [AlertRuntime.VIBRATES_MOST] more.
+     * As this PC is set nothing comes out, and each try is one more banner: they end [TRIES_S] after the first, by the ring's own age and
+     * however long the alert lasts. The runtime ends them as those of a phone that only vibrates, after [AlertRuntime.VIBRATES_MOST] more.
      */
     private fun triedLong(slot: String): Boolean {
         val first = since[slot]?.second ?: return false
@@ -159,12 +159,17 @@ class WindowPresenter(
 
     /**
      * The windows' process says how a ring came out: from the thread that reads, as the rules wait for it. A second answer to the same ring
-     * says that it was heard later than anybody waits: speakers over Bluetooth, a PC that just woke.
+     * says that it was heard later than anybody waits (speakers over Bluetooth, a PC that just woke), or that its turn behind another's
+     * sound never came.
      */
     fun rang(so: RangSo) {
-        if (waiting[so.q]?.complete(so) == true || so.heard == Heard.NOBODY) return
+        if (waiting[so.q]?.complete(so) == true) return
         val ring = rung.values.firstOrNull { it.first == so.q }?.second ?: return
-        late(ring, "heard later: " + if (so.heard == Heard.SUKRARA) RANG else BY_WINDOWS)
+        when (so.heard) {
+            Heard.SUKRARA -> afterAll(ring, true, "heard later: $RANG")
+            Heard.WINDOWS -> afterAll(ring, true, "heard later: $BY_WINDOWS")
+            Heard.NOBODY -> afterAll(ring, false, "not heard after all: ${so.why}")
+        }
     }
 
     private fun clear(slot: String) {
