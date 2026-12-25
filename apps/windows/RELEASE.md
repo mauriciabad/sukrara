@@ -98,6 +98,10 @@ every source the Mac reads, and be woken by it.
       start and the end: window 156 and 159 MB, logic 116 and 113, helper 6; handles 1773 and 1635, 561 and 534; data 4.5 MB, its log 17 lines.
       What the owner found: no icon; only the number on a full taskbar; a false *No data* for a second as the follow began; a closed camera that is only black
       (#415). The first two are cured, the third on the wearer's phone (`follow-begins`). No real alert came in that hour.
+- [ ] **That hour beside the phone**: a few values, and the minutes 22:20 and 22:34 to 22:38 of 2026-12-25, for which the PC has no reading. The PC's readings stay
+      in the owner's own Sukrara there, nowhere else. *R, when the phone can be read; or the owner.*
+- [ ] **One real alert on the PC beside the phone's**: its time, its kind, its sound and its end. Whenever one comes by itself; nobody makes a low for it. *Owner and
+      W* (the log says times and kinds only).
 
 ## 3. It installs and updates
 
