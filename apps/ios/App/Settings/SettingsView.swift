@@ -36,10 +36,13 @@ struct SettingsView: View {
 
 private struct SettingsRows: View {
     let rows: [SettingsRow]
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         ForEach(rows) { row in
-            if row.page.isHere {
+            if row.page == .report, let why = Greyed.noReadings(model) {
+                SettingsRowLabel(row: row).opacity(0.45).greyed(why)
+            } else if row.page.isHere {
                 NavigationLink(value: row.page) { SettingsRowLabel(row: row) }
             } else {
                 SettingsRowLabel(row: row).opacity(0.45).greyed(.notYet)

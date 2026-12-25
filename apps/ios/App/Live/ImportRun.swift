@@ -88,11 +88,16 @@ final class ImportRun: Identifiable {
         }
     }
 
+    /// What a settings file would change, over the settings of now.
+    func lookAgain() {
+        if case .asksSettings(let found) = stage { stage = .asksSettings(desk.again(found)) }
+    }
+
     func takeSettings() async {
         guard case .asksSettings(let found) = stage, !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
-        switch await desk.take(found.settings) {
+        switch await desk.take(found) {
         case .success: stage = .tookSettings(found.count)
         case .failure: isNotStored = true
         }

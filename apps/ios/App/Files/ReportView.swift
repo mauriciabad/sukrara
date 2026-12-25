@@ -12,6 +12,8 @@ struct ReportView: View {
     @Environment(AppModel.self) private var model
     @State private var days = GlucoseReport.defaultDays
     @State private var report: GlucoseReport?
+    /// Nobody's readings are here: nothing to wait for.
+    @State private var hasNone = false
 
     var body: some View {
         List {
@@ -32,6 +34,8 @@ struct ReportView: View {
                 } else {
                     Section { ReportNumbers(report: report) }.opacity(report.days == days ? 1 : 0.4)
                 }
+            } else if hasNone {
+                ContentUnavailableView("No Readings in This Period", systemImage: "drop")
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
@@ -48,6 +52,7 @@ struct ReportView: View {
         // counted again for another period, and as readings come
         .task(id: "\(days) \(Int(GlucoseReport.end(model.readings.last?.t ?? 0)))") {
             report = await desk.report(days: days)
+            hasNone = report == nil
         }
     }
 }

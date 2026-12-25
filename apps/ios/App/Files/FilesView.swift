@@ -28,6 +28,7 @@ struct FilesView: View {
                     } label: {
                         Label("Export Data", systemImage: "square.and.arrow.up")
                     }
+                    .greyed(.noReadings(model))
                 } header: {
                     Text("History")
                 } footer: {
@@ -49,9 +50,8 @@ struct FilesView: View {
                             Button("Put Back") { done { await desk.putBack() } }
                             Button("Cancel", role: .cancel) {}
                         } message: {
-                            Text(
-                                "Alerts, ranges, the graph and the sensor's reminders are again as on \(Clock.dateTime(before.at)). What you changed since goes."
-                            )
+                            // a question has no list: which alerts, by their names
+                            Text(verbatim: putBack(before, desk))
                         }
                     }
                 } header: {
@@ -86,6 +86,21 @@ struct FilesView: View {
         }
         .deletesImport($goes)
         .problemAlert($problem)
+    }
+
+    private func putBack(_ before: SettingsBefore, _ desk: FileDesk) -> String {
+        let quieter = desk.old.map(model.quieter) ?? QuieterFile()
+        let names = (quieter.ways + quieter.later).map(Words.name)
+        return [
+            String(
+                localized:
+                    "Alerts, ranges, the graph and the sensor's reminders are again as on \(Clock.dateTime(before.at)). What you changed since goes."
+            ),
+            quieter.asked.map { Words.file($0) }.map { "\($0.title) \($0.text)" },
+            names.isEmpty
+                ? nil : String(localized: "Quieter then: \(Set(names).sorted().formatted(.list(type: .and)))."),
+        ]
+        .compactMap(\.self).joined(separator: "\n\n")
     }
 
     private func pick(_ new: [UTType]) {
@@ -159,6 +174,11 @@ private struct DeletesImport: ViewModifier {
     }
 }
 
+extension Greyed {
+    /// Nobody's glucose is here yet: a request to follow waits for its answer.
+    static func noReadings(_ model: AppModel) -> Greyed? { .unless(model.glucose.history != nil, "No readings yet") }
+}
+
 extension View {
     fileprivate func deletesImport(_ goes: Binding<KeptImport?>, gone: @escaping () -> Void = {}) -> some View {
         modifier(DeletesImport(goes: goes, gone: gone))
@@ -210,6 +230,8 @@ struct ExportView: View {
     @State private var made: FileDesk.Export?
     @State private var done = 0.0
     @State private var hasFailed = false
+    /// Nobody's readings are here any more: there is nothing to write.
+    @State private var hasNone = false
     @State private var isSaving = false
     @State private var isSaved = false
     @Environment(\.dynamicTypeSize) private var size
@@ -238,6 +260,8 @@ struct ExportView: View {
                 if let made {
                     LabeledContent("Readings", value: made.readings.formatted())
                     LabeledContent("Treatments", value: made.treatments.formatted())
+                } else if hasNone {
+                    Text("No readings yet")
                 } else if hasFailed {
                     Text("Couldn't write the file. Is there room on this iPhone?")
                 } else {
@@ -261,10 +285,11 @@ struct ExportView: View {
         .sensoryFeedback(.success, trigger: isSaved) { $1 }
         // another period, or leaving the page, stops the one being written
         .task(id: period) {
-            (made, done, hasFailed, isSaved) = (nil, 0, false, false)
+            (made, done, hasFailed, hasNone, isSaved) = (nil, 0, false, false, false)
             do {
                 made = try await desk.export(period) { now in Task { @MainActor in done = max(done, now) } }
-            } catch is CancellationError {} catch { hasFailed = true }
+            } catch is CancellationError {
+            } catch ImportRefusal.noSource { hasNone = true } catch { hasFailed = true }
         }
         .fileExporter(
             isPresented: $isSaving, item: made.map { WrittenFile(url: $0.file) }, contentTypes: [.commaSeparatedText],

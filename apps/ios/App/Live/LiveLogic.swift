@@ -565,6 +565,8 @@ final class LiveLogic: Logic {
     func unmuteAll() async -> Answer { perform(.unmuteAll) }
 
     func inForce(_ new: AlertSettings) -> AlertSettings { used(mine(new)) }
+    /// The same with `own` whole as the person's own settings, as a file brings them.
+    func inForce(own: AlertSettings) -> AlertSettings { used(own) }
 
     /// `new` as the person's own settings.
     private func mine(_ new: AlertSettings) -> AlertSettings {
@@ -786,9 +788,11 @@ final class LiveLogic: Logic {
         importsLook = (count, work)
     }
 
+    /// Whole imports come or go, their readings of years ago too.
     func changeImports(_ change: (ImportShelf) async -> Answer) async -> Answer {
         let answer = await change(shelf)
         lookAtImports()
+        if case .success = answer { tell(.olderReadings) }
         await importsShown()
         return answer
     }
@@ -798,7 +802,9 @@ final class LiveLogic: Logic {
     /// Entries that came from files are changed where they are; nil = these didn't.
     private func logImported(_ entries: [Treatment]) async -> Answer? {
         guard isOwn, !imported.entries.isEmpty, let answer = await shelf.log(entries) else { return nil }
-        return await changeImports { _ in answer }
+        lookAtImports()
+        await importsShown()
+        return answer
     }
 
     /// This iPhone's own settings, also while a followed person's show.

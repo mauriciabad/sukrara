@@ -115,8 +115,8 @@ struct ImportLeftOut: View {
         if one.alreadyHere + one.skipped + one.tooNew > 0 {
             Section("Left Out") {
                 if one.alreadyHere > 0 { LabeledContent("Here Already", value: one.alreadyHere.formatted()) }
-                if one.tooNew > 0 { LabeledContent("From the Last 15 Minutes", value: one.tooNew.formatted()) }
-                if one.skipped > 0 { LabeledContent("Finger-Sticks and Others", value: one.skipped.formatted()) }
+                if one.tooNew > 0 { LabeledContent("From the Last 15 Minutes or Later", value: one.tooNew.formatted()) }
+                if one.skipped > 0 { LabeledContent("Fingersticks and Others", value: one.skipped.formatted()) }
             }
         }
     }
@@ -208,17 +208,7 @@ private struct ImportPage: View {
     private func settings(_ found: SettingsFile.Found) -> some View {
         List {
             // first of all, and not under a list of alerts that a half sheet cuts
-            if let quieter = quieter(found) {
-                Section {
-                    Label {
-                        // which alert it is about: the line alone doesn't say it
-                        if let title = quieter.title { Text(verbatim: title).fontWeight(.semibold) }
-                        Text(verbatim: quieter.text)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.low)
-                    }
-                }
-            }
+            QuieterRows(what: model.quieter(with: found.settings), unit: found.settings.look.unit)
             Section {
                 LabeledContent("Settings for This iPhone", value: found.count.formatted())
                 if found.unused > 0 { LabeledContent("Settings It Doesn't Have", value: found.unused.formatted()) }
@@ -237,8 +227,10 @@ private struct ImportPage: View {
                 } header: {
                     Text("Alerts from the File")
                 } footer: {
-                    if model.alerts.mirroring {
-                        Text("While this iPhone alerts by their settings, these wait.")
+                    if model.alerts.settingsFromThem {
+                        Text(
+                            "This iPhone goes on with their levels, repeats and night, and these wait. How an alert rings here, and all of No Readings, is the file's from then on."
+                        )
                     } else if found.settings.alerts.on {
                         Text("Look at them before you use them: from then on this iPhone rings by these.")
                     }
@@ -246,18 +238,6 @@ private struct ImportPage: View {
             }
         }
         .navigationTitle("Settings File")
-    }
-
-    /// What gets so much quieter that Settings would ask first. Not while the alerts are by somebody else's settings.
-    private func quieter(_ found: SettingsFile.Found) -> (title: String?, text: String)? {
-        let new = found.settings.alerts
-        guard found.hasAlerts, !model.alerts.mirroring else { return nil }
-        guard new.on else {
-            return (nil, String(localized: "In this file the alerts are off: this iPhone won't ring."))
-        }
-        return model.alerts.rules.quieter(new, alarmsAllowed: model.phone.alarms != .denied).map {
-            (Words.title($0), Words.text($0, new))
-        }
     }
 
     /// An alert as in the file, and how it is now where that is something else.
@@ -287,6 +267,54 @@ private struct ImportPage: View {
             Text(text)
         } actions: {
             Button("Undo", systemImage: "arrow.uturn.backward") { Task { await run.undo() } }.buttonStyle(.bordered)
+        }
+    }
+}
+
+/// All that gets quieter then, the worst of it in words first.
+private struct QuieterRows: View {
+    let what: QuieterFile
+    let unit: GlucoseUnit
+
+    var body: some View {
+        if what.asked != nil || !what.ways.isEmpty {
+            Section {
+                if let asked = what.asked {
+                    let words = Words.file(asked)
+                    Label {
+                        // which alert it is about: the line alone doesn't say it
+                        Text(verbatim: words.title).fontWeight(.semibold)
+                        Text(verbatim: words.text)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.low)
+                    }
+                }
+                rows(what.ways)
+            } header: {
+                Text("Quieter with These Settings")
+            }
+        }
+        if !what.later.isEmpty {
+            Section {
+                rows(what.later)
+            } header: {
+                Text("Quieter Later")
+            } footer: {
+                Text("Once Settings From is This iPhone, or nobody is followed.")
+            }
+        }
+    }
+
+    private func rows(_ ways: [QuieterWay]) -> some View {
+        ForEach(ways, id: \.what) { way in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: Words.name(way))
+                let change = Words.change(way, unit)
+                Text(verbatim: change.then)
+                if let now = change.now { Text("Now: \(now)").foregroundStyle(.secondary) }
+            }
+            .font(.subheadline)
+            .accessibilityElement(children: .combine)
         }
     }
 }

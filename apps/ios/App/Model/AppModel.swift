@@ -131,6 +131,7 @@ final class AppModel {
         case .readings(let it):
             readings = it
             graph.take(it, of: glucose.history)
+        case .olderReadings: graph.olderChanged()
         case .sensor(let it): sensor = it
         case .pump(let it): pump = it
         case .treatments(let it):
@@ -299,6 +300,23 @@ final class AppModel {
     func unmuteAll() async -> Problem? { problem(.unmute, await logic.unmuteAll()) }
     /// The rules this iPhone would alert by with `alerts` set.
     func inForce(_ alerts: AlertSettings) -> AlertSettings { logic.inForce(alerts) }
+    /// All that `new`, a file's settings or those from before one, makes quieter on this iPhone, now and later.
+    func quieter(with new: OwnSettings) -> QuieterFile {
+        guard let desk = fileDesk else { return QuieterFile() }
+        let (rules, then, own) = (alerts.rules, desk.inForce(new), desk.settings)
+        let asked = Quieter.from(rules, to: then, alarmsAllowed: phone.alarms != .denied)
+            .map { AlertsDraft.Asked(of: $0, before: rules, rules: then) }
+        // all of them off: there is no more to say
+        guard asked?.what.allOff != true else { return QuieterFile(asked: asked) }
+        let ways = QuieterWay.all(rules, to: then).compactMap { $0.without(asked?.what) }
+        return QuieterFile(
+            asked: asked,
+            ways: ways + QuieterWay.all(own.sensorEnd, to: new.sensorEnd)
+                + QuieterWay.all(own.alerts.night, to: new.alerts.night),
+            later: alerts.settingsFromThem
+                ? QuieterWay.all(own.alerts, to: new.alerts)
+                    .compactMap { $0.without(asked?.what) }.filter { !ways.contains($0) } : [])
+    }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
     func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
     func set(sensorEnd: SensorEndSettings) async -> Problem? {

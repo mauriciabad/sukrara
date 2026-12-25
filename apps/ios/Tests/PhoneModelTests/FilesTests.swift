@@ -504,6 +504,95 @@ struct FilesTests {
         #expect(run.stage == .refused(.notGlucoseData))
     }
 
+    /// A file nobody has is refused before it is read, and a word of it never fills the page.
+    @Test func whatNobodyHas() async throws {
+        let desk = try await start()
+        let big = folder.appending(path: "big.csv")
+        try Data(Self.head.joined(separator: "\r\n").utf8).write(to: big)
+        let handle = try FileHandle(forWritingTo: big)
+        // a hole: it takes no room on the disk
+        try handle.truncate(atOffset: 400_000_001)
+        try handle.close()
+        await #expect(throws: ImportRefusal.tooMuch) { _ = try await desk.read(big) { _ in } }
+        let long = String(repeating: "year ", count: 100_000)
+        let file = try written(Self.head + ["Libre,a,\(long),0,110" + String(repeating: ",", count: 14)])
+        await #expect(throws: ImportRefusal.unknownDates(String(long.prefix(40)))) {
+            _ = try await desk.read(file) { _ in }
+        }
+    }
+
+    /// What iOS copied into the app for this one file goes; a file of anywhere else stays.
+    @Test func noCopyStays() throws {
+        let fm = FileManager.default
+        func file(_ path: String) throws -> URL {
+            let url = folder.appending(path: path)
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: url)
+            return url
+        }
+        for (path, goes) in [
+            ("Documents/Inbox/a.csv", true), ("tmp/app.mauri.sukrara-Inbox/a.csv", true), ("Documents/a.csv", false),
+            ("tmp/a.csv", false), ("tmp/example/a.csv", false), ("Elsewhere/Inbox/a.csv", false),
+        ] {
+            let url = try file(path)
+            PickedFile.forget(
+                url, documents: folder.appending(path: "Documents"), temporary: folder.appending(path: "tmp"))
+            #expect(fm.fileExists(atPath: url.path) != goes, "\(path)")
+        }
+    }
+
+    // MARK: where it is seen
+
+    /// Years that an import brings are in the graph at once, and what is taken out again is gone from it: the app isn't
+    /// started again for days on an iPhone that reads a sensor.
+    @Test func yearsBackWithoutARestart() async throws {
+        let model = await pages()
+        await world.reading(110)
+        let (desk, graph) = (try #require(model.fileDesk), model.graph)
+        let now = now.timeIntervalSince1970
+        func daysBack() async -> Int {
+            await GraphLookTests.settle()
+            return Int(((now - graph.first(now: now)) / 86_400).rounded())
+        }
+        #expect(await daysBack() == 0)
+        let file = try libreView(from: 60 * 1440, to: 50 * 1440, rows: [dose(minutesAgo: 90, "4")])
+        let found = try await desk.read(file) { _ in }
+        try await desk.add(found).get()
+        #expect(await daysBack() == 60)
+        // somebody looks there
+        let reach = GraphLookTests.reach(graph, now: now)
+        graph.scrolled(to: reach.offset(ChartScroll(end: now - 55 * 86_400)), reach)
+        for _ in 0..<200 where graph.older.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(graph.older.count > 1_000)
+        // a dose of the file is changed: the window stays where it is
+        let entry = try #require(model.treatments.first)
+        #expect(await model.edit(entry, to: entry) == nil)
+        #expect(graph.isAway && !graph.older.isEmpty)
+        try await desk.remove(found.about.id).get()
+        #expect(await daysBack() == 0)
+        #expect(graph.older.isEmpty && !graph.isAway)
+    }
+
+    /// The widgets get 30 MB to read their file in: ten years of treatments stay out of it, and today's are in it.
+    @Test func theWidgetsFileStaysSmall() async throws {
+        let shown = ShownOutside()
+        let world = LiveWorld(outside: shown)
+        await world.start()
+        let desk = try #require(world.logic.fileDesk)
+        let old = stride(from: 3_600 * 1440, to: 40 * 1440, by: -170).map { dose(minutesAgo: $0, "4.5") }
+        #expect(old.count > 30_000)
+        let file = try libreView(from: 60, to: 30, rows: old + [dose(minutesAgo: 90, "3")])
+        try await desk.add(try await desk.read(file) { _ in }).get()
+        await world.reading(110)
+        let card = try #require(shown.last?.card)
+        #expect(card.marks.count > 30_000)
+        let light = WidgetSnapshot(
+            writtenAt: card.now, data: card, config: GraphConfig(), unit: .mgdl
+        ).light()
+        #expect(try light.encoded().count < 200_000)
+        #expect(light.data.marks.map(\.a) == [3])
+    }
+
     /// Everything goes out, the imported too, in the bytes the other apps write; and comes back as nothing new.
     @Test func exportsAll() async throws {
         let desk = try await start()
@@ -610,7 +699,7 @@ struct FilesTests {
         let found = try await desk.readSettings(file)
         #expect(found.settings.alerts.source == old.alerts.source)
         #expect(found.settings.alerts.rings == old.alerts.rings)
-        try await desk.take(found.settings).get()
+        try await desk.take(found).get()
         world.endAndMakeAgain()
         await world.start()
         let anew = try #require(world.logic.fileDesk)

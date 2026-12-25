@@ -6385,7 +6385,7 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
 
 - **Import History**, or a CSV opened with Sukrara (Files, Mail, AirDrop): LibreView's *Download glucose data* or what a Sukrara
   exports. It is read with its progress and *Stop*, then says the days, what is new, what was here already and what it leaves out
-  (finger-sticks, ketones, servings, the last 15 minutes). Nothing is added before *Add*. Only for one's own glucose, read here;
+  (fingersticks, ketones, servings, what is from the last 15 minutes or later). Nothing is added before *Add*. Only for one's own glucose, read here;
   with somebody else's, or before a source is chosen, the row is grey and says so.
 - **No import can ring, mute, put off or end an alert, whatever is in the file.** What it brings is kept apart from the source's
   readings and log (`ImportShelf`), and the alert rules read only those: they don't even hear that something was imported
@@ -6394,19 +6394,29 @@ Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file 
 - **Never twice**: a reading within 2 minutes of one that is here, or between two at most 5:30 apart, is that one; an entry of the same
   kind and amount within 2 minutes too, one to one. What comes from the source later wins. The same file again adds nothing.
 - A file that is none says why and adds nothing. Of one that was cut short, what can be read is offered, with its days. More than 3,000,000 readings or 100,000 treatments aren't read: the
-  memory for them could end the app, and its alerts with it. A reading before the year 2000 or an amount of 10,000 and more is left out.
+  memory for them could end the app, and its alerts with it; nor is a file over 400 MB. A reading before the year 2000 or an amount of 10,000 and more is left out.
 - **Imported** lists each one with its days and numbers; its page (*Delete Import*) or a swipe takes out all it brought, asked first, today
-  or a year later.
+  or a year later. The graph goes back to an import's first day at once, and no longer once it is taken out.
 - **A file that comes while something else is up** (`FileDesk.incoming`, `TakesFiles`) shows over it: a half-typed treatment is there again
   afterwards. iOS's own sheets are closed first. **An alert is never covered**: while one rings the file waits as *A file is waiting* under the
   alert, and an open one makes room the moment an alert starts or its *Treatment* is chosen.
 - **Export Data**: *This Sensor*, 7, 14 or 30 days, or *Everything on This iPhone*, with what was imported, as [everywhere](#data-export).
   The page says how much is in the file, then *Share* or *Save to Files*. It is written a month at a time, with its progress.
 - **Settings file**, Android's own (`contracts/settings/settings-file.json`): alerts, ranges, unit, graph, metrics and the sensor's
-  reminders, from an iPhone to another or to and from Android. Before *Use* it says how many settings are for this iPhone and lists every alert's
-  level, with how it is now where that differs, and first of all what would leave a very low unheard. By whose settings a follower alerts, and where a pump's alarms ring, no file changes.
+  reminders, from an iPhone to another or to and from Android. Before *Use* it says how many settings are for this iPhone and
+  lists every alert's level, with how it is now where that differs.
+- **No settings file makes an alert quieter unsaid** (`QuieterFile`). First of all, before *Use*, the sheet names what would leave a very
+  low or no readings unheard, or that all alerts would be off, in the words Settings asks with. Under it is every other alert that gets quieter,
+  by day, at night or between two hours, with how it is now: off, no longer an alarm, no sound, a level reached later, fewer repeats; and longer automatic
+  mutes and fewer reminders of the sensor's end. It compares what would be in force, so it holds on a **follower's** iPhone too: with *Settings From*
+  the followed person their levels, repeats and night go on and the file's wait (*Quieter Later*), but how an alert rings, whether any does and
+  all of *No Readings* are this iPhone's, and the file's from *Use* on. *Put Back* names what gets quieter by it too.
+- **What no file changes**: by whose settings a follower alerts, where a pump's alarms ring, and the settings of the alerts that an iPhone has no page
+  for (the waits before a first alert, a pump's alarms, *Sensor ended* by a source, the lengths on a notification): nobody could see them there, nor turn them back.
+- **What was changed here while a file waited stays**, unless the file has it: it is read over the settings of the moment of *Show* and of *Use*.
 - **Glucose Report**: 1, 7, 14, 30 or 90 days, Android's and the Mac's numbers (`GlucoseReport`), with the imported readings; *Share* makes one A4 page
-  (PDF) to send, save or print, without a name.
+  (PDF) to send, save or print, without a name. While nobody's readings are here (a request to follow waits) the report and *Export Data* are
+  grey, *No readings yet*.
 
 **States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *What is new shown* →
 *Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *A file is waiting* (an alert

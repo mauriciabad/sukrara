@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import Observation
+import SukraraAlerts
 import SukraraCore
 import SukraraGraph
 
@@ -62,7 +63,11 @@ final class FileDesk {
         if incoming.isDone { close() } else { isAside = true }
     }
 
-    func show() { isAside = false }
+    /// Asked for. The settings may have been changed since the file was read.
+    func show() {
+        incoming?.lookAgain()
+        isAside = false
+    }
 
     /// *Done*, *Stop* or the no.
     func close() {
@@ -235,9 +240,19 @@ final class FileDesk {
 
     var settings: OwnSettings { logic.ownSettings }
 
+    /// `found` over the settings of now: what was changed here since it was read stays, unless the file has it.
+    func again(_ found: SettingsFile.Found) -> SettingsFile.Found {
+        (try? SettingsFile.read(found.file, over: logic.ownSettings)) ?? found
+    }
+
+    /// The rules that would alert here with `settings` as this iPhone's own: a follower's are the followed person's in
+    /// part.
+    func inForce(_ settings: OwnSettings) -> AlertSettings { logic.inForce(own: settings.alerts) }
+
     /// A file's settings from here on. Those before them are on the disk first: they can come back after the app was
     /// ended too.
-    func take(_ settings: OwnSettings) async -> Answer {
+    func take(_ found: SettingsFile.Found) async -> Answer {
+        let settings = again(found).settings
         let old = SettingsBefore(at: clock.now, settings: logic.ownSettings)
         do { try await beforeFile.save(old) } catch { return .failure(.notStored) }
         let answer = await logic.set(settings)
@@ -245,10 +260,19 @@ final class FileDesk {
         return answer
     }
 
+    /// What *Put Back* gives: the settings from before the file, but for what no file had changed.
+    var old: OwnSettings? {
+        before.map {
+            var old = $0.settings
+            old.alerts = SettingsFile.keeping(logic.ownSettings.alerts, in: old.alerts)
+            return old
+        }
+    }
+
     /// *Undo*, and *Put Back* later: the settings are again as they were before the file.
     func putBack() async -> Answer {
-        guard let before else { return .success(()) }
-        let answer = await logic.set(before.settings)
+        guard let old else { return .success(()) }
+        let answer = await logic.set(old)
         if case .success = answer {
             self.before = nil
             try? await beforeFile.save(nil)
@@ -316,10 +340,18 @@ nonisolated enum PickedFile {
         return first == UInt8(ascii: "{") ? .settings : .history
     }
 
-    /// iOS puts what AirDrop or a mail brings in the app's own Inbox and leaves it there.
-    static func forget(_ file: URL) {
-        let inbox = URL.documentsDirectory.appending(path: "Inbox", directoryHint: .isDirectory).standardizedFileURL
-            .path
-        if file.standardizedFileURL.path.hasPrefix(inbox + "/") { try? FileManager.default.removeItem(at: file) }
+    /// iOS puts what AirDrop or a mail brings in an inbox of the app's own and leaves it there: `Documents/Inbox`, or
+    /// `tmp/<app>-Inbox` as other developers saw. Nothing outside those two is touched.
+    static func forget(
+        _ file: URL, documents: URL = .documentsDirectory, temporary: URL = .temporaryDirectory
+    ) {
+        func parts(_ url: URL) -> [String] { url.resolvingSymlinksInPath().pathComponents }
+        let file = file.resolvingSymlinksInPath()
+        let isInInbox = [(documents, "Inbox"), (temporary, "-Inbox")].contains { folder, ending in
+            let above = parts(folder)
+            let path = file.pathComponents
+            return path.count > above.count + 1 && path.starts(with: above) && path[above.count].hasSuffix(ending)
+        }
+        if isInInbox { try? FileManager.default.removeItem(at: file) }
     }
 }

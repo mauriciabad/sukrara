@@ -341,6 +341,50 @@ nonisolated enum Words {
         }
     }
 
+    /// What a settings file, or the settings from before it, makes quieter: which alert, and how it comes then.
+    static func file(_ asked: AlertsDraft.Asked) -> (title: String, text: String) {
+        (
+            title(asked),
+            asked.what.allOff
+                ? String(localized: "With these settings alerts are off: this iPhone won't ring.") : text(asked)
+        )
+    }
+
+    /// "Low at Night", "Mute Lows After Carbs", "Sensor End".
+    static func name(_ way: QuieterWay) -> String {
+        switch way.what {
+        case .alert(let kind, .always): alert(kind)
+        case .alert(let kind, .day): String(localized: "\(alert(kind)) by Day")
+        case .alert(let kind, .night): alertAtNight(kind)
+        case .alert(let kind, .hours(let from, let to)): "\(alert(kind)), \(time(ofDay: from))–\(time(ofDay: to))"
+        case .mute(let mute): title(mute)
+        case .fewerReminders, .remindersWait: String(localized: "Sensor End")
+        }
+    }
+
+    /// How it comes then, and how it does now where that is something else than "more".
+    static func change(_ way: QuieterWay, _ unit: GlucoseUnit) -> (then: String, now: String?) {
+        switch way.what {
+        case .fewerReminders: (String(localized: "Fewer reminders"), nil)
+        case .remindersWait: (String(localized: "Its reminders wait for the end of a longer night"), nil)
+        case .alert, .mute: (parts(way.then, of: way, unit), parts(way.now, of: way, unit))
+        }
+    }
+
+    /// How it is, or will be: "Below 60 mg/dL · every 30 min".
+    private static func parts(_ parts: [QuieterWay.Part], of way: QuieterWay, _ unit: GlucoseUnit) -> String {
+        parts.map { part in
+            switch (part, way.what) {
+            case (.reach(let it), _): reach(it)
+            case (.level(let it), .alert(let kind, _)): level(kind, it, unit)
+            case (.repeats(let minutes), _): repeats(short: minutes)
+            case (.mute(let minutes), .mute(let mute)): line(mute, QuietRule(on: minutes != nil, min: minutes ?? 0))
+            case (.level, _), (.mute, _): ""
+            }
+        }
+        .joined(separator: " · ")
+    }
+
     // MARK: Automatic mute
 
     static func title(_ mute: AutomaticMute) -> String {

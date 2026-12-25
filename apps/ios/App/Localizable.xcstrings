@@ -8077,26 +8077,6 @@
         }
       }
     },
-    "From the Last 15 Minutes" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De los últimos 15 minutos"
-          }
-        }
-      }
-    },
-    "Finger-Sticks and Others" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Punciones del dedo y otros"
-          }
-        }
-      }
-    },
     "Nothing in this file is for this iPhone." : {
       "localizations" : {
         "es" : {
@@ -8123,16 +8103,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Míralas antes de usarlas: a partir de ahí este iPhone suena según estas."
-          }
-        }
-      }
-    },
-    "In this file the alerts are off: this iPhone won't ring." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En este archivo las alertas están desactivadas: este iPhone no sonará."
           }
         }
       }
@@ -8497,16 +8467,6 @@
         }
       }
     },
-    "While this iPhone alerts by their settings, these wait." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mientras este iPhone avisa según los ajustes de esa persona, estos esperan."
-          }
-        }
-      }
-    },
     "Too Much in One File" : {
       "localizations" : {
         "es" : {
@@ -8683,6 +8643,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se ven en la gráfica, el informe y la exportación, y nunca hacen sonar ni paran una alerta. En Ajustes › Importar y exportar puedes quitarlas otra vez."
+          }
+        }
+      }
+    },
+    "Fingersticks and Others" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glucemias capilares y otros"
+          }
+        }
+      }
+    },
+    "From the Last 15 Minutes or Later" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De los últimos 15 minutos o posteriores"
+          }
+        }
+      }
+    },
+    "With these settings alerts are off: this iPhone won't ring." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con estos ajustes las alertas están desactivadas: este iPhone no sonará."
+          }
+        }
+      }
+    },
+    "Quieter with These Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más discretas con estos ajustes"
+          }
+        }
+      }
+    },
+    "Quieter Later" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más discretas después"
+          }
+        }
+      }
+    },
+    "Once Settings From is This iPhone, or nobody is followed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando Ajustes de sea Este iPhone, o cuando no sigas a nadie."
+          }
+        }
+      }
+    },
+    "This iPhone goes on with their levels, repeats and night, and these wait. How an alert rings here, and all of No Readings, is the file's from then on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone sigue con los niveles, las repeticiones y la noche de esa persona, y estos esperan. Cómo suena aquí una alerta, y todo lo de Sin lecturas, es lo del archivo a partir de ahí."
+          }
+        }
+      }
+    },
+    "Fewer reminders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos recordatorios"
+          }
+        }
+      }
+    },
+    "%@ by Day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de día"
+          }
+        }
+      }
+    },
+    "Quieter then: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más discretas entonces: %@."
+          }
+        }
+      }
+    },
+    "No readings yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay lecturas"
+          }
+        }
+      }
+    },
+    "Its reminders wait for the end of a longer night" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus recordatorios esperan al final de una noche más larga"
           }
         }
       }

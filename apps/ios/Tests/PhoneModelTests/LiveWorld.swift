@@ -19,18 +19,23 @@ final class LiveWorld {
     private(set) var logic: LiveLogic
     private(set) var seen = Seen()
 
-    init(at now: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
+    /// What the widgets and the Live Activity get, for the tests that look there.
+    private let outside: (any Outside)?
+
+    init(at now: Date = Date(timeIntervalSince1970: 1_800_000_000), outside: (any Outside)? = nil) {
         clock = FakeClock(now, steady: true)
-        logic = Self.make(desk, clock, notifier, wake, home)
+        self.outside = outside
+        logic = Self.make(desk, clock, notifier, wake, home, outside)
     }
 
     isolated deinit { try? FileManager.default.removeItem(at: home) }
 
     private static func make(
-        _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL
+        _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL,
+        _ outside: (any Outside)?
     ) -> LiveLogic {
         LiveLogic(
-            desk: desk, files: LiveFiles(paths: SukraraPaths(home: home)), notifier: notifier, outside: nil,
+            desk: desk, files: LiveFiles(paths: SukraraPaths(home: home)), notifier: notifier, outside: outside,
             clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! })
     }
 
@@ -53,7 +58,7 @@ final class LiveWorld {
         desk = HandDesk()
         wake = HandWake()
         seen = Seen()
-        logic = Self.make(desk, clock, notifier, wake, home)
+        logic = Self.make(desk, clock, notifier, wake, home, outside)
     }
 
     func tell(_ news: SourceNews) async { await tell([news]) }
@@ -131,7 +136,7 @@ final class Seen {
         case .why(let it): why = it
         case .readings(let it): values = it.map(\.sgv)
         case .sensor(let it): sensorEnd = it?.end
-        case .pump, .look, .sensorEnd, .accounts: break
+        case .pump, .look, .sensorEnd, .accounts, .olderReadings: break
         case .treatments(let it): log = it
         case .alerts(let it): alerts = it
         case .link(let it): link = it
@@ -139,6 +144,11 @@ final class Seen {
         case .ready: isReady = true
         }
     }
+}
+
+final class ShownOutside: Outside {
+    private(set) var last: OutsideFacts?
+    func show(_ facts: OutsideFacts) { last = facts }
 }
 
 final class HandDesk: Desk {

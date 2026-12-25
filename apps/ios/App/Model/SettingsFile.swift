@@ -22,9 +22,13 @@ nonisolated enum SettingsFile {
     static let version = 1
     /// A bigger file isn't read.
     static let mostBytes = 1_000_000
+    /// Its own go seven deep. Hundreds, which nobody's app wrote, would take more stack than a thread has to be read.
+    static let mostLevels = 20
 
     /// What a file would change.
     struct Found: Equatable, Sendable {
+        /// The file as it was: read over the settings of another moment it gives others (`FileDesk.again`).
+        var file: Data
         var settings: OwnSettings
         /// How many settings it has for this iPhone.
         var count = 0
@@ -85,11 +89,11 @@ nonisolated enum SettingsFile {
 
     /// What `data` would make of `now`. Throws `ImportRefusal.notSettings`.
     static func read(_ data: Data, over now: OwnSettings) throws -> Found {
-        guard data.count <= mostBytes,
+        guard data.count <= mostBytes, isFlat(data),
             let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any], root["kind"] as? String == kind
         else { throw ImportRefusal.notSettings }
         let stores = root["settings"] as? [String: Any] ?? [:]
-        var found = Found(settings: now)
+        var found = Found(file: data, settings: now)
         func value(_ id: String) -> Any? { place(id).flatMap { (stores[$0.store] as? [String: Any])?[$0.key] } }
 
         for one in numbers {
@@ -117,11 +121,9 @@ nonisolated enum SettingsFile {
         }
         if let said = value(alerts) as? [String: Any], !said.isEmpty,
             let theirs = try? JSONSerialization.data(withJSONObject: said),
-            var read = try? JSONDecoder().decode(AlertSettings.self, from: theirs)
+            let read = try? JSONDecoder().decode(AlertSettings.self, from: theirs)
         {
-            // of this iPhone, not of the file: by whose settings a follower alerts, and where the alarms ring
-            (read.source, read.rings, read.ringsPump) = (now.alerts.source, now.alerts.rings, now.alerts.ringsPump)
-            found.settings.alerts = read
+            found.settings.alerts = keeping(now.alerts, in: read)
             found.count += 1
             found.hasAlerts = true
         }
@@ -132,6 +134,38 @@ nonisolated enum SettingsFile {
         let all = stores.values.reduce(0) { $0 + (($1 as? [String: Any])?.count ?? 0) }
         found.unused = max(0, all - found.count)
         return found
+    }
+
+    /// `new` with what no file changes as it is `now`: by whose settings a follower alerts, where the alarms ring, and
+    /// what an iPhone has no page for (the schema's rows without an iPhone's place). Nobody could see there that an
+    /// alert waits or stays away, nor turn it back.
+    static func keeping(_ now: AlertSettings, in new: AlertSettings) -> AlertSettings {
+        var new = new
+        (new.source, new.rings, new.ringsPump) = (now.source, now.rings, now.ringsPump)
+        (new.persistence, new.notificationActions) = (now.persistence, now.notificationActions)
+        (new.escalation, new.pump) = (now.escalation, now.pump)
+        (new.sensorEnded, new.highCheck) = (now.sensorEnded, now.highCheck)
+        return new
+    }
+
+    /// Not deeper than `mostLevels`; what isn't JSON is found out when it is read.
+    private static func isFlat(_ data: Data) -> Bool {
+        var (level, isText, isEscaped) = (0, false, false)
+        for byte in data {
+            if isEscaped {
+                isEscaped = false
+            } else if isText {
+                if byte == UInt8(ascii: "\\") { isEscaped = true } else if byte == UInt8(ascii: "\"") { isText = false }
+            } else if byte == UInt8(ascii: "\"") {
+                isText = true
+            } else if byte == UInt8(ascii: "{") || byte == UInt8(ascii: "[") {
+                level += 1
+                if level > mostLevels { return false }
+            } else if byte == UInt8(ascii: "}") || byte == UInt8(ascii: "]") {
+                level -= 1
+            }
+        }
+        return true
     }
 
     /// Android's shape has the same names, and some more.
