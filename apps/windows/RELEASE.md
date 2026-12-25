@@ -15,8 +15,8 @@ every source the Mac reads, and be woken by it.
 
 ## 1. It does what the Mac does
 
-- [ ] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* What waits are the sources and the follower, which the
-      logic's Kotlin has or gets (they are listed so once each works in the app), the stores behind them, and three notes of twins that aren't whole.
+- [ ] **Every Mac file has its twin** or its reason: [PARITY.md](PARITY.md) has no row left. *W.* 99 % on 2026-12-25; what waits is a phone nearby, over
+      Bluetooth, until it was walked.
 - [ ] **Each source works in the app**, over the real logic and a made-up server on this PC: connect, a wrong password, several people, a change of
       person, the service away and back, the network away and back, sign out, after a restart. *L writes it, W walks it*, and only then turns it on in
       `website/src/lib/windows.ts`:
@@ -24,8 +24,9 @@ every source the Mac reads, and be woken by it.
   - [ ] Following someone, by invite over the internet: walked on 2026-12-25 (denied, allowed, also with the app closed, used, restart, stop); left are
         only `flow`: their alert rang here and ended with
         their phone's, a mute here stayed here, their phone gone silent rang *No data* after 20 min
-  - *GitHub's Windows machine walks each of them at every push* (job `walk`, `LogicSourceWalkTests`): the app's model asks what its pages ask, over
-        the real logic and the servers of `tools/*-fake`. Left for each: once in its windows on this PC.
+  - *GitHub's Windows machine walks each of them at every push* (job `walk`, `LogicSourceWalkTests`), also both ways of following, with Android's own
+        sharing at the other end: the app's model asks what its pages ask, over the real logic and the servers of `tools/*-fake`. All six sources and
+        the invite passed on 2026-12-25 (runs 51757939059 and 51760050537). Left for each: once in its windows on this PC.
   - [ ] Nightscout. Not before [#404](https://github.com/mauriciabad/sukrara/issues/404) is on `next` and in the logic: until then years of history that
         come back hold up the live glucose
   - [ ] Dexcom Share
