@@ -198,14 +198,37 @@ public sealed class LogicRingsTests
         Assert.Single(rig.Rang);
     });
 
+    /// <summary>Speakers over Bluetooth, a PC that just woke: nobody was heard in time, and it is told once more when somebody
+    /// is, or the logic would ring again.</summary>
     [Fact]
-    public Task ASoundThatStartsTooLateWasHeardByNobody() => On(async rig =>
+    public Task ASoundThatStartsTooLateIsToldOnceItDoes() => On(async rig =>
     {
         rig.Player.Later = true;
         rig.Rings.Ring(rig.Low(7));
         await WaitForTheAnswer(rig);
-        rig.Player.Rings[0].Heard();
         Assert.Equal((7, HeardBy.Nobody), (rig.Answer.Q, rig.Answer.Heard));
+        rig.Player.Rings[0].Heard();
+        Assert.Equal(new ToLogic.Rang(7, "a", HeardBy.Sukrara, null), rig.Rang[^1]);
+        rig.Player.Rings[0].Heard();
+        Assert.Equal(2, rig.Rang.Count);
+    });
+
+    /// <summary>The same for one that is over, was answered, gave way to another or sounds for nobody: there is nothing to
+    /// say.</summary>
+    [Theory, InlineData("over"), InlineData("closed"), InlineData("another"), InlineData("muted")]
+    public Task ASoundThatIsTooLateForAnybody(string how) => On(async rig =>
+    {
+        rig.Player.Later = true;
+        rig.Rings.Ring(rig.Low(7));
+        await WaitForTheAnswer(rig);
+        if (how == "over") rig.Rings.Clear("level");
+        else if (how == "closed") rig.Rings.Seen("level", "a");
+        else if (how == "another") rig.Rings.Ring(rig.Low(null, "b"));
+        else rig.Sound = PcSoundState.Off;
+        rig.Rang.Clear();
+        rig.Player.Rings[0].Heard();
+        // one without a sound changes only what it says: what sounds is still the ring before it
+        Assert.Equal(how == "another" ? 1 : 0, rig.Rang.Count);
     });
 
     /// <summary>The person closes it, or mutes it, before it sounds: they have seen it, and it needn't ring again for

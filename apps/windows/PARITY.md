@@ -5,25 +5,24 @@
 
 # What the Mac app has and Windows doesn't yet
 
-The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **69 %** has its
+The Windows app is to do everything the Mac app does. Of the Mac's code that isn't only for the Mac, **71 %** has its
 Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATURES.md); how twins work:
 [PORTING.md](PORTING.md).
 
 | Feature | Mac code still without a twin | Partly there |
 |---|---|---|
 | Foundation | 374 lines: ReadingsFileStore | AppModel: the logic behind it (sources, link, stores, alerts), which will be Android's Kotlin in its own process (docs/67); AppServices: the sources and the stores, which are the logic's (docs/67) |
-| Development and release builds | 2079 lines: KeptSecret, ShowcaseSnapshots, WindowSnapshots, CardSnapshots, ShowcaseCards, main | AppMain: the build's commit and date in the launch log |
+| Development and release builds | 84 lines: KeptSecret | AppMain: the build's commit and date in the launch log |
 | Updates |  | Updates: its engine is parked until there is a key and a release; SparkleUpdater: a key and a first release |
-| Mac menu and windows | 673 lines: ShellSnapshots | AppDelegate: opening the setup by itself, once there is a source to set up |
-| Source: whose glucose and where it comes from | 167 lines: SourceSnapshots |  |
-| The map of how the glucose arrives | 47 lines: FlowSnapshots | SourceNow: its case for EasyView's pump, whose source isn't written |
+| Mac menu and windows |  | AppDelegate: opening the setup by itself, once there is a source to set up |
+| The map of how the glucose arrives |  | SourceNow: its case for EasyView's pump, whose source isn't written |
 | Nightscout as a source | 2360 lines: NightscoutPump, NightscoutState, NightscoutSource | NightscoutApi: its tests; no source uses it yet |
 | LibreLinkUp as a source | 1135 lines: LibreLinkUpApi, LibreLinkUpSource | LibreLinkUp: its contract cases haven't run; no source uses it yet; LibreLinkUpState: its contract cases haven't run; no source uses it yet; LibreViewStatus: its contract cases haven't run; no source uses it yet |
 | Dexcom Share as a source | 1188 lines: DexcomShareApi, DexcomShareSource | DexcomShare: its contract cases haven't run; no source uses it yet; DexcomSharePoll: its contract cases haven't run; no source uses it yet; DexcomShareState: its contract cases haven't run; no source uses it yet |
 | MiniMed as a source | 2894 lines: CareLink, CareLinkPumpMap, CareLinkStamps, CareLinkState, CareLinkApi, CareLinkSource |  |
 | Their phone and its source | 3086 lines: FollowerPump, FollowerRuntime, FollowerService, FollowerSession, LeaveSender, FollowerMessages, PumpPayload, RelayPool, RelayTransport, ResumeOnce, WebSocket | LinkRules: keeping a history apart from the next source's, which is the logic's; FollowerState: the state itself: only what the windows read of it is there; Invite: opening an invite, which is the logic's; Payloads: every payload but an alert's, and reading them; Wire: tests of all but its tags, against contracts/apps/formats.json |
 | Readings and backfill | 582 lines: HistoryFill, Histories, KeptHistory |  |
-| Insulin pump | 1425 lines: PumpPaneSnapshots, EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource, PumpSnapshots |  |
+| Insulin pump | 1275 lines: EasyView, EasyViewPumpMap, PumpFileStore, EasyViewApi, EasyViewPumpSource |  |
 | Sharing over Bluetooth | 419 lines: BleProtocol, NearbyLink | NearbyCentral: greeting a phone again, what a frame means and whose phone it is: the logic's (docs/67) |
 | Juggluco on this network | 1858 lines: JugglucoApi, JugglucoLanSource, JugglucoSensors, LanPeople, TwoSensors |  |
 
@@ -32,10 +31,20 @@ Windows twin (by lines). Each row is a section of [FEATURES.md](../../docs/FEATU
 - `SukraraAlerts/KnownDoses.swift`: the logic, written after its porting stopped: Android's Kotlin has it (docs/67)
 - `SukraraApp/Launch/AlertBeep.swift`: keeps the Mac's test runs silent; on Windows SystemSoundOutput itself plays nothing in a test or fixture run
 - `SukraraApp/Launch/BrandIcon.swift`: the Dock icon of an unbundled run: a Windows .exe carries its icon
+- `SukraraApp/Launch/ShowcaseSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Menus/MainMenu.swift`: macOS' menu bar menus: Windows' text boxes have their editing keys by themselves
+- `SukraraApp/Panel/ShellSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/StatusItem/MenubarItemView.swift`: SwiftUI's preview of the menu bar item: Windows' settings will show MenubarPicture itself
+- `SukraraApp/Windows/Flow/FlowSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraApp/Windows/FollowerAdapter.swift`: between the windows and the Mac's follower runtime: here AppModel is what the windows know, and its logic is Android's Kotlin (docs/67)
+- `SukraraApp/Windows/PumpPaneSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
+- `SukraraApp/Windows/SourceSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
+- `SukraraApp/Windows/WindowSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraAppStore/main.swift`: the App Store executable: on Windows the Store version is the same program (Distribution)
 - `SukraraCore/Entitlements.swift`: macOS entitlements from a provisioning profile: Windows has none
 - `SukraraCore/Model/AnswerNumber.swift`: a number in an online source's answer: the logic asks the sources, Android's Kotlin has it (docs/67); what the logic says is held within reason in LogicJson (LogicTime)
 - `SukraraShare/OldHistories.swift`: a one-time move out of the Mac's folders of 0.23.0 and before: no Windows PC ever had them
+- `sukrara-snap/CardSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
+- `sukrara-snap/PumpSnapshots.swift`: lists the made-up pump's states: on Windows the tests hold SyntheticPump.cs against contracts/pump/synthetic.json
+- `sukrara-snap/ShowcaseCards.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
+- `sukrara-snap/main.swift`: the program of those test pictures: on Windows it is tools/windows/ui.ps1

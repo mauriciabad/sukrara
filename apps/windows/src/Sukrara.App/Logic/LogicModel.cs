@@ -63,6 +63,7 @@ sealed partial class LogicModel : AppModel
                 Touch();
             });
         Notifier = rings.Notifier;
+        rings.StoppedHeard += StoppedHeard;
         lastWord = new LastWord(delivery.Center, this.clock, delivery.Text, later);
         last = LogicLast.Load(plan.Data.Paths);
     }
@@ -229,16 +230,20 @@ sealed partial class LogicModel : AppModel
     /// <summary><i>Sukrara stopped monitoring</i>, by <see cref="LastWord"/>'s own rule, for it is the same news: nothing
     /// while <i>No data</i> is off at this hour or nothing was read, else as <i>No data</i> rings; without a sound while
     /// every alert is muted. One failure rings once, for Sukrara must not annoy: rung, it is the last word too, until the logic
-    /// monitors again. Only shown, the last word stays, for its moment is after the mute.</summary>
+    /// monitors again. Only shown, or heard by nobody, the last word stays: its moment is after the mute.</summary>
     void RingStopped()
     {
         if (last?.Awaits == false || !Rules.On || !Rules.At(clock.Now, zone())[AlertKind.NoData].On) return;
-        rangStopped = !((hushed ?? Moment(last?.MuteAllUntil)) > clock.Now);
-        rings.Notifier.RingStopped(LogicText.Of(Standing).Body!, sound: rangStopped);
-        if (rangStopped) lastWord.Remove();
+        rings.Notifier.RingStopped(LogicText.Of(Standing).Body!, sound: !((hushed ?? Moment(last?.MuteAllUntil)) > clock.Now));
     }
 
-    /// <summary><i>Sukrara stopped monitoring</i> rang, and the logic hasn't been ready since.</summary>
+    void StoppedHeard()
+    {
+        rangStopped = true;
+        lastWord.Remove();
+    }
+
+    /// <summary><i>Sukrara stopped monitoring</i> was heard, and the logic hasn't been ready since.</summary>
     bool rangStopped;
 
     // MARK: the phone nearby

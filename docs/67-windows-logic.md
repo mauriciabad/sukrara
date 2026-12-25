@@ -82,7 +82,7 @@ Each once before `ready`, then whenever it changes.
 
 | `m` | What it has | For |
 |---|---|---|
-| `glucose` | `reading` {`t`, `mgdl`, `flag`: lo/hi, `rate`, `band` (-3 … 3, as in `contracts/trend`), `from`}; `whose` (yours / theirs) and `name`; `stale` (s); `start` (when monitoring began); `answered` (the source's last answer **in this run**, null = none yet); `awaits`; `ownLog`; `someoneElse`; `pumpArrows` (the readings bring a pump's own arrow, #289) | Tray, glance, panel; whether an update's notice may go (docs/66) |
+| `glucose` | `reading` {`t`, `mgdl`, `flag`: lo/hi, `rate`, `band` (-3 … 3, as in `contracts/trend`), `from`}; `whose` (yours / theirs) and `name`; `stale` (s); `start` (when monitoring began); `answered` (the source's last answer **in this run**, null = none yet); `awaits`: a source is set up that should bring readings, with some already or none yet = *No data* counts, and a stop of Sukrara may cost an alert (signed out, or once she stopped sharing: false); `ownLog`; `someoneElse`; `pumpArrows` (the readings bring a pump's own arrow, #289) | Tray, glance, panel; whether an update's notice may go (docs/66) |
 | `why` | Why there is no value, as facts, by the names of `contracts/sources`: `state` (`live` = nothing to say), `problem`, `since`, `until`, `clockBehind` (min), `update` (this / wearer), `wearer` (which side of theirs is quiet). The window's table (`NoDataReason`, `NoDataText`) makes the sentence and what can be done. Alerting over the last readings is `link.keysUnreadable` with readings there | The panel's first line, tooltip, Home |
 | `readings` | `history` (a number that changes when what was sent before no longer holds, **never one used before in this run**: a late line of a replaced one may be another person's, and is left out), `list` [[`t`, `mgdl`, `rate`, `band`]…] oldest first. Before `ready` always the last 14 days, in lines of 2,000; the older ones, up to 90 days, behind it. Older than 31 days `rate` and `band` are null | Chart, report |
 | `sensor` | `kind`, `id`, `start`, `end`, `warmUntil`, `says` (asked / holds), `ended`, `manual` | Card, notices |
@@ -118,7 +118,10 @@ window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
   `heard` = `sukrara` (its own sound), `windows` (Windows' instead), or `nobody`,
   which alone has a `why` (`notifications_off`, `no_device`, `muted`, `error`). No answer counts as `nobody`. What the rules do then is theirs:
   they try again every minute for up to 15, until it is heard or a person has `opened` Sukrara. `high_check` is answered like the
-  others, but the logic doesn't wait for it or try it again.
+  others, but the logic doesn't wait for it or try it again. Heard by nobody because of how the PC is set (`notifications_off`, `no_device`,
+  `muted`), its tries end 15 min after the first, however long the alert lasts: each is one more banner.
+- **Heard after all**: a sound that starts later than the answer may wait (speakers over Bluetooth, a PC that just woke) is told by a second
+  `rang` with the same `q` and `id`, `heard: sukrara` or `windows`, and the alert isn't due again.
 - **Several at once** sound one after the other, the more serious first: very low before anything, then one like an alarm before one that
   sounds once, then low, *No data* (and what takes its place), the rest. One that waits behind a sound that is heard is answered
   `sukrara` at once, for its turn is certain. **Should it not come after all** (the speakers go, it can't be played, and Windows

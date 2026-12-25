@@ -18,7 +18,8 @@ abstract partial record FromLogic
     /// <param name="Stale">The age (s) the reading turns old at; null = 5 min.</param>
     /// <param name="Start">When monitoring began.</param>
     /// <param name="Answered">The source's last answer in this run.</param>
-    /// <param name="Awaits">A source is set up that should bring readings.</param>
+    /// <param name="Awaits">A source is set up that should bring readings, whether or not it has brought any: <i>No data</i>
+    /// counts.</param>
     /// <param name="OwnLog">This PC keeps the treatment log itself.</param>
     /// <param name="PumpArrows">The readings bring a pump's own arrow (#289).</param>
     public sealed record Glucose(

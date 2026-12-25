@@ -39,10 +39,17 @@ every source the Mac reads, and be woken by it.
 ## 2. Its alerts can be trusted
 
 - [ ] **Every timeline** of `contracts/alerts/scenarios` gives the alerts it says, over the app and the logic of the same commits. *L and W.* Last
-      whole run: 360 of 365.
-- [ ] **An independent review** of the night's rules, the loop and the presenter, its findings fixed. *L arranges it.*
+      whole run (logic 64602a8bd, app 27411d8df, with #395's 22): 403 of 404; the one is the checklist shown without a sound, which a PC never asks. Its
+      cure has not run yet.
+- [ ] **An independent review** of the night's rules, the loop and the presenter, its findings fixed. *L arranges it.* Read on 2026-12-25 (app 27411d8df,
+      logic 64602a8bd): not yet. Its findings 1 to 4 and 6, 7 and 9 are cured since, for *L* to look at. Left: an alarm from before a sleep may sound for up
+      to 5 s on waking (whether the rules look before the source is asked is the owner's open question), and a hung window is noticed only by
+      Windows' own notice.
 - [ ] **On a real Windows**: sound, repeats, buttons, *Do not disturb*, the volume at zero, the logic killed, the app killed, and what *Start with
-      Windows* runs, run by hand. *W*, the sounds when the house allows it.
+      Windows* runs, run by hand. *W*, the sounds when the house allows it. From the review, to see here: Java killed three times while readings come (it rings);
+      the seconds from a ring to its sound, with laptop speakers, over Bluetooth and after ten frozen minutes; Sukrara muted in the volume mixer or
+      sent to another output; a muted PC with a high for 20 min (count the banners); the speakers unplugged and back during an alarm; ended from
+      the Task Manager, *may have stopped* comes with its sound, also in *Do not disturb*.
 - [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
       off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
       own clocks over a real sleep: the log of that PC's first one will.)
@@ -61,9 +68,14 @@ every source the Mac reads, and be woken by it.
 - [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
       Walked on 2026-12-25, without the logic: installed for one person, no administrator; the first start crashed twice on Windows' own lock of a
       file, cured, then one start that stayed; a `sukrara:` link opens the page in the one that runs; uninstalled, only the person's own data stays
-      (the website says where). Left: with the logic in it, *Start with Windows*, an invite link, the warning on a downloaded file.
+      (the website says where). *Start with Windows* writes its entry and takes it away again, also with the uninstall. Left: with the logic in
+      it, an invite link, the warning on a downloaded file.
 - [ ] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. *W, Owner.*
 - [ ] **An update** from one version to the next, and one that is broken and is only told. *W, with a key for tests until there is the real one.*
+      Walked on 2026-12-25 with real installs, a feed on that PC and a key made for it: one with a wrong signature was refused, in words, and left
+      nothing; 0.1.0 became 0.2.0 in 5 s; a 0.3.0 that ends as it opens left the way back, which brought 0.2.0 back, and that one says that 0.3.0
+      isn't installed. The app as it ships takes no feed that isn't https. Left: the notice of an update that doesn't open, which only a Sukrara
+      that was watching leaves.
 - [x] **The licence's permission** for Microsoft's WinUI parts: the owner's yes of 2026-12-25, [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md), in the
       notices of every build (`test_windows_release.py`). Nobody else's work that it can't cover is in the app: Juggluco's launcher icon is a sign of our
       own now.

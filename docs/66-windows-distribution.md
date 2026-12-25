@@ -247,8 +247,10 @@ the feed's against a server on the PC itself, and 17 of the script.
 0.2.0 waited while Sukrara ran, went in place when it ended, and opened; *Go back*'s command put 0.1.0 back with 0.2.0 still running.
 The release script's dry run made both processors' files: x64 88 MB to update and 96 MB to install, arm64 86 and 92.
 
-**Never tried:** the installer and the uninstaller; *Go back* pressed in a real notice; the notice from Sukrara itself (it can't alert
-yet), its sound, *Do not disturb*, Windows 10; arm64 on an arm64 PC; the signing step; Windows' Spanish words on the download page.
+**Tried with real installs** (2026-12-25, a feed on the PC and a key made for the trial): what [RELEASE.md](../apps/windows/RELEASE.md) says of the
+installer and of an update; the way back by its address, from a version that ends as it opens.
+
+**Never tried:** *Go back* pressed in a real notice; the notice from Sukrara itself (a build with the logic), its sound, *Do not disturb*, Windows 10; arm64 on an arm64 PC; the signing step; Windows' Spanish words on the download page.
 
 **Smaller:** the folder went from 396 MB to 211 (x64): the Windows App SDK's parts nobody uses, the debug symbols of SkiaSharp and
 HarfBuzz (131 MB), WinUI's texts in some 80 languages. No trimming: WinUI and the JSON code find types by name.

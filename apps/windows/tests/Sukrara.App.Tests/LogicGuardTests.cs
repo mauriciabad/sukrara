@@ -404,6 +404,16 @@ public sealed class LogicGuardTests
             Assert.True(LastWordWaits(rig));
         });
 
+    /// <summary>It rang, and the PC is muted: that was no last word, so Windows' own stays for its moment.</summary>
+    [Fact]
+    public Task HeardByNobodyTheLastWordStays() => With(Stops("20", "0"), async rig =>
+    {
+        rig.Sound = PcSoundState.Off;
+        await StopsThreeTimes(rig);
+        Assert.Single(rig.Player.Rings);
+        Assert.True(LastWordWaits(rig));
+    });
+
     /// <summary>Muted until the person turns it off: nothing waits, and nothing ever rings.</summary>
     [Fact]
     public Task MutedUntilTurnedOffNothingEverRings() => With(Stops("never", "null"), async rig =>

@@ -167,8 +167,19 @@ sealed class LogicGuard(LogicCommand command, TimeSource clock, Func<double, Can
         {
             // whatever guards the PC may look at the program for long first
             var starting = Task.Run(() => new LogicProcess(command, Tell, sleep), CancellationToken.None);
-            if (await Task.WhenAny(starting, sleep(SlowAfter, CancellationToken.None)) != starting
-                && Standing == LogicStanding.Starting) Standing = LogicStanding.Slow;
+            if (await Task.WhenAny(starting, sleep(SlowAfter, CancellationToken.None)) != starting)
+            {
+                if (Standing == LogicStanding.Starting) Standing = LogicStanding.Slow;
+                if (await Task.WhenAny(starting, sleep(ReadyWithin - SlowAfter, CancellationToken.None)) != starting)
+                {
+                    log.Error("it can't be started: Windows doesn't answer");
+                    // one that comes after all is nobody's
+                    _ = starting.ContinueWith(
+                        late => late.Result.Kill(), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion,
+                        TaskScheduler.Default);
+                    return LogicStanding.Stopped;
+                }
+            }
             run = await starting;
         }
         catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException)

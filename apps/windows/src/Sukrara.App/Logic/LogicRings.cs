@@ -19,7 +19,7 @@ sealed record AlertDelivery(
 /// to. Used on the UI thread.</summary>
 sealed class LogicRings
 {
-    /// <summary>A ring nobody was heard for by then (s) wasn't heard: the logic waits 3 s for the answer.</summary>
+    /// <summary>A ring nobody was heard for by then (s) wasn't heard yet: the logic waits 3 s for the answer.</summary>
     internal const double AnswerWithin = 2.5;
 
     static readonly Log log = new("alerts");
@@ -45,6 +45,9 @@ sealed class LogicRings
     readonly Dictionary<string, (FromLogic.Ring Ring, bool Again)> asked = [];
     /// <summary>The rings told as heard by Sukrara's own sound.</summary>
     readonly Dictionary<string, FromLogic.Ring> told = [];
+    /// <summary>The rings told as heard by nobody. They may sound yet: speakers over Bluetooth, or a PC that just woke, take
+    /// longer than the logic waits.</summary>
+    readonly Dictionary<string, FromLogic.Ring> missed = [];
     /// <summary>The rules as the ring being shown wants them: how it rings is decided already.</summary>
     AlertSettings? ringing;
 
@@ -73,6 +76,9 @@ sealed class LogicRings
     }
 
     public Notifier Notifier { get; }
+
+    /// <summary><i>Sukrara stopped monitoring</i> was heard.</summary>
+    public event Action? StoppedHeard;
 
     /// <summary>Why no data comes, as the last <i>No data</i> says it.</summary>
     public AlertText.Why? Because { get; private set; }
@@ -109,6 +115,7 @@ sealed class LogicRings
         up.Remove(slot);
         seen.Remove(slot);
         told.Remove(slot);
+        missed.Remove(slot);
         // over before Windows was heard in its place: nobody has to hear of it any more
         if (asked.GetValueOrDefault(slot).Again) asked.Remove(slot);
         if (AlertGroup.FromRawValue(slot) is { } group) Notifier.Clear(group);
@@ -135,6 +142,7 @@ sealed class LogicRings
     {
         asked.Clear();
         told.Clear();
+        missed.Clear();
     }
 
     /// <summary>The logic runs, and <paramref name="active"/> are the alerts whose condition holds: one that ended while it was
@@ -207,6 +215,7 @@ sealed class LogicRings
         // each gets its answer: the one before in its place wasn't heard before this one came
         if (asked.ContainsKey(r.Slot)) Answer(r.Slot, HeardBy.Nobody, Unheard.Error);
         told.Remove(r.Slot);
+        missed.Remove(r.Slot);
         Expect(r, again: false);
     }
 
@@ -234,13 +243,13 @@ sealed class LogicRings
     void Noticed(string slot)
     {
         told.Remove(slot);
+        missed.Remove(slot);
         if (asked.ContainsKey(slot)) Answer(slot, HeardBy.Windows, null);
     }
 
     /// <summary>The notification <paramref name="id"/> sounds.</summary>
     void Heard(string id, HeardBy by)
     {
-        if (asked.Keys.FirstOrDefault(slot => NotificationID(slot) == id) is not { } slot) return;
         // it plays, and Windows turns it down to nothing
         var silent = delivery.Sound() switch
         {
@@ -248,8 +257,22 @@ sealed class LogicRings
             PcSoundState.SukraraOff => by == HeardBy.Sukrara,
             _ => false,
         };
-        if (silent) Answer(slot, HeardBy.Nobody, WhyNobody);
-        else Answer(slot, by, null);
+        if (id == Notifier.MonitoringStoppedID)
+        {
+            if (!silent) StoppedHeard?.Invoke();
+        }
+        else if (asked.Keys.FirstOrDefault(slot => NotificationID(slot) == id) is { } waits)
+        {
+            if (silent) Answer(waits, HeardBy.Nobody, WhyNobody);
+            else Answer(waits, by, null);
+        }
+        // it sounds after all: told again, or it would ring once more
+        else if (!silent && missed.Keys.FirstOrDefault(slot => NotificationID(slot) == id) is { } late
+            && missed.Remove(late, out var r))
+        {
+            if (by == HeardBy.Sukrara) told[late] = r;
+            send(new ToLogic.Rang(r.Q!.Value, r.Id, by, null));
+        }
     }
 
     void Answer(string slot, HeardBy by, Unheard? why)
@@ -259,6 +282,7 @@ sealed class LogicRings
         // it was told as heard, and is
         if (again && by != HeardBy.Nobody) return;
         if (by == HeardBy.Sukrara) told[slot] = r;
+        else if (by == HeardBy.Nobody) missed[slot] = r;
         if (why is { } reason) log.Error($"nobody heard {r.Kind}: {reason.RawValue}");
         send(new ToLogic.Rang(r.Q!.Value, r.Id, by, why));
     }
