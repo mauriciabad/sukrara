@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import AlarmKit
 import CoreBluetooth
+import SukraraAlerts
 import UIKit
 @preconcurrency import UserNotifications
 
@@ -58,8 +59,10 @@ final class ThisPhone: NSObject, Phone {
         if bluetooth { await askForBluetooth() }
     }
 
-    func tryAlarm() async { await PhoneAlerts.shared.tryAlarm(in: 10) }
-    func stopTryingAlarm() { PhoneAlerts.shared.stopTryingAlarm() }
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async {
+        await PhoneAlerts.shared.tryAlert(kind, isAlarm: isAlarm, by: rules, in: 10)
+    }
+    func stopTryingAlert() { PhoneAlerts.shared.stopTryingAlert() }
 
     func finishSetUp() { UserDefaults.standard.set(true, forKey: Self.setUpKey) }
 

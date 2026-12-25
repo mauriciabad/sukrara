@@ -128,6 +128,9 @@
 
         func set(alerts: AlertSettings) async -> Answer {
             facts.alerts.rules = alerts
+            let night = alerts.night
+            facts.alerts.nightUntil =
+                night.isActive(at: .now, in: .current) ? night.nextSwitch(after: .now, in: .current) : nil
             facts.alerts.mirroring = facts.link.state == .following && alerts.source == .wearer
             return done()
         }
