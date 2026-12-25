@@ -7269,7 +7269,7 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   sent since …", the *Glucose* switch says why), "Another device uploads to this LibreView account. Tap to take
   over." — tapping it opens *Take over*; "Sign in to LibreView first" / the sign-in-again sentence — tapping it opens the
   account screen).
-- *What to send*: *Glucose* ("Since <date time>"; "Not sent: this sensor's glucose can't go up." for a family that
+- *What to send*: *Glucose* ("Since <date time>": since when all of it goes up by itself, so after what waits, below; "Not sent: this sensor's glucose can't go up." for a family that
   can't) and *Insulin, carbs and notes* (treatments added or changed from now on; edits and deletes correct what
   LibreView has); both on, disabled while the upload is off. **Send earlier glucose** (docs/41; shown only while
   *Glucose* is on and the phone holds glucose that doesn't go up by itself: from before the moment it was switched on, e.g.

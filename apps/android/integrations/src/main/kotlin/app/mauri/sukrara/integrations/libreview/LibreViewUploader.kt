@@ -77,7 +77,7 @@ data class LvPageState(
     /** The account's email ("" without one). */
     val email: String,
     val status: UploadStatus,
-    /** Sensor glucose goes up from here (null: it isn't uploading). */
+    /** All sensor glucose goes up by itself from here (null: it isn't uploading). */
     val glucoseFrom: Instant?,
     /** *Upload every* (`apps.libreviewInterval`), minutes. */
     val intervalMin: Double = LibreViewUploader.INTERVAL.default,
@@ -269,10 +269,11 @@ class LibreViewUploader(
             }
         }.distinctUntilChanged()
 
-    /** Since when the phone holds glucose that goes up only when asked for ([LibreViewQueue.earlier]). */
-    private val earlier: Flow<Long?> =
+    /** Since when all glucose goes up by itself, and since when the phone holds some that goes up only when asked for (epoch s). */
+    private val starts: Flow<Pair<Long, Long?>> =
         combine(unsent.data, sensor, store.data) { kept, s, st ->
-            LibreViewQueue.earlier(kept, st, s?.takeIf { it.serial == kept.serial }.scannedS)
+            val scanned = s?.takeIf { it.serial == kept.serial }.scannedS
+            LibreViewQueue.goesUpFrom(kept, st, scanned) to LibreViewQueue.earlier(kept, st, scanned)
         }.distinctUntilChanged()
 
     private val CurrentSensor?.scannedS: Long get() = this?.scanned?.epochSecond ?: 0
@@ -290,10 +291,10 @@ class LibreViewUploader(
             combine(settingsFlow, login.account, store.data, role, intervalFlow) { s, a, st, r, every -> Page(s, a, st, r, every) },
             behindS,
             otherSource,
-            earlier,
+            starts,
             modeFlow,
-        ) { (s, a, st, r, every), behind, other, oldest, mode ->
-            val from = st.glucoseFrom.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
+        ) { (s, a, st, r, every), behind, other, (itself, oldest), mode ->
+            val from = itself.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
             LvPageState(
                 s,
                 a is LibreViewAccountState.SignedIn,

@@ -396,15 +396,31 @@ object LibreViewQueue {
         state: LvState,
         scanned: Long,
     ): Long? {
-        fun waits(
-            u: LvUnsent,
-            scan: Long,
-        ) = LvOwn.of(state, u.serial, scan).let { own -> u.history.filter { it !in own } }
-        val current = waits(kept, scanned)
+        val current = waits(kept, state, scanned)
         val first = state.sensors.firstOrNull { it.serial == kept.serial }?.scannedS ?: scanned
-        val here = current.filter { it.epochSec + LvOwn.TOLD_S > first } + kept.before?.let { waits(it, 0) }.orEmpty()
+        val here = current.filter { it.epochSec + LvOwn.TOLD_S > first } + kept.before?.let { waits(it, state, 0) }.orEmpty()
         return here.ifEmpty { current }.minOfOrNull { it.epochSec }
     }
+
+    /**
+     * Since when (epoch s) all glucose goes up by itself: the switch-on, or after the newest that waits for the person's word if
+     * that is later (another phone had the sensor meanwhile).
+     */
+    fun goesUpFrom(
+        kept: LvUnsent,
+        state: LvState,
+        scanned: Long,
+    ): Long {
+        val waiting = waits(kept, state, scanned) + kept.before?.let { waits(it, state, 0) }.orEmpty()
+        val newest = waiting.maxOfOrNull { it.epochSec }?.takeIf { it >= state.glucoseFrom } ?: return state.glucoseFrom
+        return newest + SLOT_MIN * 60
+    }
+
+    private fun waits(
+        kept: LvUnsent,
+        state: LvState,
+        scanned: Long,
+    ) = LvOwn.of(state, kept.serial, scanned).let { own -> kept.history.filter { it !in own } }
 
     /**
      * [state] with this phone's scan of the sensor in use ([scanned]) noted at [nowS]: its first scan stays the one that counts

@@ -74,7 +74,7 @@ class LibreViewEarlierTest {
                                 true,
                                 "person@example.com",
                                 UploadStatus.Ok(now - Duration.ofMinutes(4), 1),
-                                now - Duration.ofDays(9),
+                                now - Duration.ofHours(1),
                                 earlierFrom = shown,
                             ),
                             true,

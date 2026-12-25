@@ -295,9 +295,12 @@ class LibreViewTwoPhonesTest {
             pass(30, android)
             assertTrue("${missing(android.firstScan).size}", missing(android.firstScan).size in 57..61)
             assertNotNull(android.earlier())
+            // the page: *Glucose* is since after all that waits
+            assertEquals(start + 60 * (missing(android.firstScan).max() + 1) + 300, android.goesUpFrom())
             android.sendEarlier()
             pass(30, android)
             assertWhole(android.firstScan)
+            assertTrue(android.goesUpFrom() <= android.firstScan)
             // what is left is from before this phone's first scan
             assertTrue(checkNotNull(android.earlier()).epochSecond < android.firstScan - LvOwn.TOLD_S)
 
@@ -587,6 +590,8 @@ class LibreViewTwoPhonesTest {
         }
 
         suspend fun earlier() = uploader.page.first().earlierFrom
+
+        suspend fun goesUpFrom() = checkNotNull(uploader.page.first().glucoseFrom).epochSecond
 
         /** The person says *Send* to what the page shows. */
         suspend fun sendEarlier() = uploader.sendEarlier(checkNotNull(earlier()).epochSecond)
