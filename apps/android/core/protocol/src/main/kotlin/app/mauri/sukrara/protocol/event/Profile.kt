@@ -59,7 +59,8 @@ class Avatar private constructor(val json: JsonObject) {
 
         /** The name's first character (code point), uppercased; "?" for a blank name. */
         fun initial(name: String): String =
-            name.trim().takeIf { it.isNotEmpty() }?.let { Character.toChars(Character.codePointAt(it, 0)).concatToString().uppercase() } ?: "?"
+            name.trim().takeIf { it.isNotEmpty() }?.let { Character.toChars(Character.codePointAt(it, 0)).concatToString().uppercase() }
+                ?: "?"
 
         /** From the wire: any object with a positive integer `v` and ≤ 512 bytes of JSON; else null. */
         fun of(e: JsonElement?): Avatar? {

@@ -9,7 +9,7 @@ How the Sukrara apps are built. The rules are in
 | Path | What |
 |---|---|
 | `apps/android/` | the Android app (Gradle root: own `settings.gradle.kts`, wrapper, `build-logic/`) |
-| `apps/ios/` | the iPhone app, in development (`Sukrara.xcodeproj`, `App/`, `Widget/`, `Shared/`, `Sensor/`, `Tests/`), on the Mac app's packages |
+| `apps/ios/` | the iPhone app, in development (`Sukrara.xcodeproj`, `App/`, `Widget/`, `Shared/`, `Sensor/`, `Tests/`), on the Mac app's packages; `Kotlin/`: Android's own sharing compiled for it, not in the app yet |
 | `apps/macos/` | the Mac app (SwiftPM root: `Package.swift`, `Sources/`, `Tests/`, `Bundle/`) |
 | `contracts/` | what every app agrees on and is tested against: alert spec + scenarios, graph fixtures + surface registry, settings schema, protocols + vectors, treatment / export / pen fixtures ([README](../contracts/README.md)) |
 | `assets/brand/` | icons and brand art for the apps and the docs |

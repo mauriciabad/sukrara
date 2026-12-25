@@ -45,11 +45,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.security.SecureRandom
 import java.time.Instant
-import kotlin.concurrent.Volatile
+import kotlin.experimental.ExperimentalNativeApi
 
 /**
  * Sharing your own glucose from an iPhone: Android's [OwnerEngine] with iOS under it. Swift owns the readings and the log and
@@ -57,8 +59,9 @@ import kotlin.concurrent.Volatile
  * the order it was said, so nothing of one history is ever taken for another's (#402). Any thread may call it.
  *
  * [tell] gets the whole state at every change, from the engine's thread. [testRelays]: a test's own relay instead of the real
- * ones; the app gives null.
+ * ones; the app gives null. [failed]: what the engine survived, for the app's log: the error's kind and place, never a word of it.
  */
+@OptIn(ExperimentalNativeApi::class)
 class WearerSharing(
     crypto: Crypto,
     sockets: Sockets,
@@ -67,6 +70,7 @@ class WearerSharing(
     log: EntryLog,
     network: Network,
     testRelays: List<String>?,
+    failed: (String) -> Unit,
     private val tell: (SharingNow) -> Unit,
 ) {
     private val scope =
@@ -85,6 +89,7 @@ class WearerSharing(
     private val sensor = MutableStateFlow<SensorLife?>(null)
     private val settings = MutableStateFlow<WearerSettings?>(null)
     private val names = MutableStateFlow<String?>(null)
+    private val telling = Mutex()
 
     private val pool =
         RelayPool(
@@ -122,12 +127,18 @@ class WearerSharing(
         )
 
     init {
+        Survived.note = { what, e ->
+            val place = e.getStackTrace().filter { "app.mauri.sukrara" in it }.take(3).joinToString(" < ") { it.substringAfter("app.mauri.sukrara").trim() }
+            failed("$what: ${e::class.simpleName} $place")
+        }
         scope.launch { for (what in todo) what() }
         scope.launch {
-            combine(engine.state, combine(history, told, ::Pair), isOn, names) { s, (h, t), on, name -> now(s, h, t, on, name) }
-                .collect { tell(it) }
+            combine(engine.state, history, told, isOn, names) { _, _, _, _, _ -> }.collect { tellNow() }
         }
     }
+
+    /** The state as it is now: at every change, and before an answer, so that nobody hears *done* before what is done. */
+    private suspend fun tellNow() = telling.withLock { tell(now(engine.state.value, history.value, told.value, isOn.value, names.value)) }
 
     /**
      * Whose glucose comes from here on: the id of this iPhone's own history, read from [kind] (contracts/sources); null: nobody's,
@@ -214,6 +225,7 @@ class WearerSharing(
             }
             val link = if (why == null) engine.createInvite(label, canAdd) else null
             val made = (engine.state.value as? OwnerShareState.Sharing)?.invites?.lastOrNull()?.let(::invite)
+            tellNow()
             if (link != null && made != null) answer(Outcome.Done, link, made) else answer(why ?: Outcome.NotNow, null, null)
         }
 
@@ -272,7 +284,7 @@ class WearerSharing(
             Outcome.Gone
         }
 
-    private fun ask(answer: (Outcome) -> Unit, what: suspend () -> Outcome) = next({ answer(Outcome.NotKept) }) { answer(what()) }
+    private fun ask(answer: (Outcome) -> Unit, what: suspend () -> Outcome) = next({ answer(Outcome.NotKept) }) { answer(what().also { tellNow() }) }
 
     private fun next(failed: () -> Unit = {}, what: suspend () -> Unit) {
         todo.trySend {
@@ -316,10 +328,11 @@ class WearerSharing(
                 FollowerNow(it.key, it.name, it.since, it.key in of!!.writers, of.otherVersions[it.key].let { v -> if (v == null) 0 else if (v) 1 else -1 })
             },
             of?.pending.orEmpty().sortedBy { it.at }.map {
-                RequestNow(it.follower, it.name, it.label, it.at, it.inviteSentAt, it.writer, it.code, it.needsTypedCode)
+                RequestNow(it.follower, it.name, it.label, it.at, it.inviteSentAt, it.writer, it.code, it.needsTypedCode, it.token)
             },
             of?.invites.orEmpty().filter { it.claimedBy == null && !it.done && it.expiry > Instant.now().epochSecond }.map(::invite),
             of?.updateNeeded == true,
+            of?.followers.orEmpty().filter { it.left }.map { LeftNow(it.key, it.name, it.revoked ?: 0) }.sortedBy { it.at },
         )
     }
 

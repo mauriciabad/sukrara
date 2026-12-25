@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #if canImport(SukraraKotlin)
     import Foundation
-    import Network
+    import class Network.NWPathMonitor
     import SukraraCore
     import SukraraKotlin
     import SukraraShare
@@ -71,6 +71,10 @@
             }
         }
 
+        func nsec(secret: String) -> String? { with(secret) { try sdk.nsecEncode($0) } }
+
+        func secret(nsec: String) -> String? { (try? sdk.nsecDecode(nsec))?.hex }
+
         private func with<T>(_ secret: String, _ work: (SecretKeyHex) throws -> T) -> T? {
             guard let key = SecretKeyHex(secret) else { return nil }
             return try? work(key)
@@ -102,6 +106,7 @@
         init(_ socket: any WebSocket, _ events: SocketEvents) {
             self.socket = socket
             self.events = events
+            nonisolated(unsafe) let events = events
             let (texts, outbox) = AsyncStream.makeStream(of: String.self)
             self.outbox = outbox
             super.init()

@@ -50,7 +50,12 @@ object TreatmentNote {
         var end = 0
         while (end < text.length) {
             val cp = Character.codePointAt(text, end)
-            bytes += Character.toChars(cp).concatToString().encodeToByteArray().size
+            bytes +=
+                Character
+                    .toChars(cp)
+                    .concatToString()
+                    .encodeToByteArray()
+                    .size
             if (bytes > maxBytes) break
             end += Character.charCount(cp)
         }

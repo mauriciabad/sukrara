@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
-import Network
 import SukraraCore
 import SukraraShare
 import SukraraTesting
@@ -52,12 +51,14 @@ final class Phone {
 
     func open() {
         facts = SharingFacts()
-        sharing = KotlinSharing(log: log, secrets: secrets, handled: handled, testRelays: [relay.url]) { [weak self] in
+        sharing = KotlinSharing(
+            log: log, secrets: secrets, handled: handled, testRelays: [relay.url], failed: { print("SURVIVED", $0) }
+        ) { [weak self] in
             self?.facts = $0
         }
     }
 
-    isolated deinit { try? FileManager.default.removeItem(at: handled) }
+    deinit { try? FileManager.default.removeItem(at: handled) }
 }
 
 /// The keychain as it is before the first unlock.
@@ -98,6 +99,12 @@ actor MadeUpLog: SharedLog {
     }
 }
 
+/// Every relay is the one on this Mac.
+nonisolated struct OneRelay: WebSocketFactory {
+    let url: URL
+    func connect(to _: URL) -> any WebSocket { RelayWebSocketFactory().connect(to: url) }
+}
+
 /// Another person's Sukrara that follows: the Mac's follower as it is.
 final class FollowerPhone {
     let runtime: FollowerRuntime
@@ -108,12 +115,16 @@ final class FollowerPhone {
     private var tasks: [Task<Void, Never>] = []
 
     init(_ name: String, _ relay: LocalRelay) {
-        let url = relay.url
+        let url = URL(string: relay.url)!
         let clock = SystemClock()
         runtime = FollowerRuntime(
             secrets: InMemorySecretStore(), stores: .files(SukraraPaths(home: directory), clock: clock),
             crypto: NostrSDKCrypto(), clock: clock, me: Profile(name: name, avatar: nil),
-            makeRelays: { _, key in RelayPool(relays: [url], authKey: key, crypto: NostrSDKCrypto()) })
+            makeRelays: { relays, key in
+                RelayPool(
+                    relays: Array(relays.prefix(1)), authKey: key, crypto: NostrSDKCrypto(), factory: OneRelay(url: url)
+                )
+            })
         let runtime = runtime
         tasks = [
             Task { [weak self] in for await s in await runtime.snapshots() { self?.now = s } },
@@ -128,7 +139,7 @@ final class FollowerPhone {
 
     func values(since: Date) async -> [Int] { await runtime.readings(since: since).sorted { $0.t < $1.t }.map(\.mgdl) }
 
-    isolated deinit {
+    deinit {
         tasks.forEach { $0.cancel() }
         try? FileManager.default.removeItem(at: directory)
     }
@@ -165,17 +176,30 @@ func treatment(_ id: String, _ amount: Double, _ kind: Treatment.Kind = .rapid, 
 struct NotInTime: Error { let what: String }
 
 /// Waits up to 20 s for it.
-func until(_ what: String, _ holds: () async -> Bool) async throws {
+func until(_ what: String, got: () async -> String = { "" }, _ holds: () async -> Bool) async throws {
     let end = ContinuousClock.now + .seconds(20)
     while ContinuousClock.now < end {
         if await holds() { return }
         try await Task.sleep(for: .milliseconds(50))
     }
-    Issue.record("not in time: \(what)")
+    let had = await got()
+    Issue.record("not in time: \(what) \(had)")
     throw NotInTime(what: what)
 }
 
 extension Result {
     var isDone: Bool { if case .success = self { true } else { false } }
     var failure: Failure? { if case .failure(let e) = self { e } else { nil } }
+}
+
+/// What this process holds, as iOS counts it, in MB.
+func footprint() -> Double {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+    _ = withUnsafeMutablePointer(to: &info) {
+        $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+            task_info(task_self_trap(), task_flavor_t(TASK_VM_INFO), $0, &count)
+        }
+    }
+    return Double(info.phys_footprint) / 1_048_576
 }

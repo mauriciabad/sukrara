@@ -15,7 +15,11 @@ class SharingNow internal constructor(
     val requests: List<RequestNow>,
     val invites: List<InviteNow>,
     val updateHere: Boolean,
+    val left: List<LeftNow>,
 )
+
+/** A follower who stopped following by themselves. */
+class LeftNow internal constructor(val key: String, val name: String, val at: Long)
 
 /** [version]: their Sukrara is newer (1), older (-1) or of this version (0). */
 class FollowerNow internal constructor(val key: String, val name: String, val since: Long, val canAdd: Boolean, val version: Int)
@@ -29,6 +33,7 @@ class RequestNow internal constructor(
     val canAdd: Boolean,
     val code: String,
     val needsCode: Boolean,
+    val invite: String,
 )
 
 class InviteNow internal constructor(val token: String, val label: String, val sent: Long, val ends: Long, val canAdd: Boolean)

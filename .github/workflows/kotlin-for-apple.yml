@@ -36,5 +36,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ls -d /Applications/Xcode*.app; xcodebuild -version; sysctl -n machdep.cpu.brand_string
       - run: JAVA_HOME=$JAVA_HOME_21_arm64 apps/ios/Kotlin/build.sh --no-daemon --console=plain :jdk:macosArm64Test :sharing:assembleSukraraKotlinReleaseXCFramework
-      - run: du -sh apps/ios/Kotlin/sharing/build/XCFrameworks/release/SukraraKotlin.xcframework/*
       - run: swift test --package-path apps/ios/Sharing

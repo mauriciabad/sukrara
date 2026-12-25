@@ -6,26 +6,50 @@
     import SukraraCore
     import SukraraKotlin
     import SukraraShare
+    import Synchronization
 
     /// `Sharing`, by Android's own engine. The hub hands it what goes out (`history` first, always); the screens ask it the rest.
     final class KotlinSharing: Sharing {
         private let engine: WearerSharing
         private let tell: (SharingFacts) -> Void
+        /// The newest state that wasn't told yet.
+        private let news = News()
 
-        /// `testRelays`: a test's own relay instead of the real ones; the app has none to give.
+        private nonisolated final class News: Sendable {
+            let facts = Mutex<SharingFacts?>(nil)
+        }
+
+        /// `testRelays`: a test's own relay instead of the real ones; the app has none to give. `failed`: for the app's log.
         init(
             log: any SharedLog, secrets: any SecretStoring, handled: URL, testRelays: [String]? = nil,
+            failed: @escaping @Sendable (String) -> Void,
             telling tell: @escaping (SharingFacts) -> Void
         ) {
             self.tell = tell
-            let (told, telling) = AsyncStream.makeStream(of: SharingFacts.self)
+            let news = news
+            let (told, telling) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
             engine = WearerSharing(
                 crypto: SharingCrypto(), sockets: SharingSockets(), secrets: SharingSecrets(secrets),
                 handled: SharingHandled(file: handled), log: SharingLog(log), network: SharingNetwork(),
-                testRelays: testRelays, tell: { telling.yield(Self.facts($0)) })
+                testRelays: testRelays, failed: { @Sendable what in failed(what) },
+                tell: { @Sendable now in
+                    let facts = Self.facts(now)
+                    news.facts.withLock { $0 = facts }
+                    telling.yield()
+                })
             Task { [weak self] in
-                for await facts in told { self?.tell(facts) }
+                for await _ in told { self?.tellNews() }
             }
+        }
+
+        /// Also before an answer goes back, so that the state is there when it does.
+        private func tellNews() {
+            guard
+                let facts = news.facts.withLock({ was in
+                    defer { was = nil }; return was
+                })
+            else { return }
+            tell(facts)
         }
 
         // MARK: What the hub hands over
@@ -68,13 +92,14 @@
         func look() { engine.look() }
 
         /// Only a test ends it.
-        func close() async { await withCheckedContinuation { done in engine.close { done.resume() } } }
+        func close() async { await withCheckedContinuation { done in engine.close { @Sendable in done.resume() } } }
 
         // MARK: What the screens ask
 
         func invite(label: String, canAdd: Bool) async -> Result<SentInvite.Link, Refusal> {
-            await withCheckedContinuation { done in
-                engine.invite(label: label, canAdd: canAdd) { outcome, link, invite in
+            defer { tellNews() }
+            return await withCheckedContinuation { done in
+                engine.invite(label: label, canAdd: canAdd) { @Sendable outcome, link, invite in
                     if let invite, let url = link.flatMap(URL.init(string:)) {
                         done.resume(returning: .success(.init(invite: Self.invite(invite), url: url)))
                     } else {
@@ -112,8 +137,15 @@
         func goOn() async -> Answer { await answer { engine.goOn(answer: $0) } }
 
         private func answer(_ ask: (@escaping (Outcome) -> Void) -> Void) async -> Answer {
-            await withCheckedContinuation { done in
-                ask { outcome in done.resume(returning: Self.refusal(outcome).map(Result.failure) ?? .success(())) }
+            defer { tellNews() }
+            return await withCheckedContinuation { done in
+                ask { @Sendable outcome in
+                    if let no = Self.refusal(outcome) {
+                        done.resume(returning: .failure(no))
+                    } else {
+                        done.resume(returning: .success(()))
+                    }
+                }
             }
         }
 
@@ -121,12 +153,12 @@
 
         private nonisolated static func refusal(_ o: Outcome) -> Refusal? {
             switch o {
-            case .done: nil
-            case .offline: .offline
-            case .notNow: .notAllowed
-            case .gone: .used
-            case .otherCode: .otherCode
-            default: .notStored
+            case .done: return nil
+            case .offline: return .offline
+            case .notnow: return .notAllowed
+            case .gone: return .used
+            case .othercode: return .otherCode
+            default: return .notStored
             }
         }
 
@@ -140,13 +172,13 @@
             var f = SharingFacts()
             f.state =
                 switch n.standing {
-                case .notYours: .notYours
+                case .notyours: .notYours
                 case .never: .never
                 case .unreadable: .unreadable(passes: false)
-                case .unreadableForNow: .unreadable(passes: true)
+                case .unreadablefornow: .unreadable(passes: true)
                 case .sharing: .sharing
                 case .elsewhere: .elsewhere(reaches: true)
-                case .elsewhereUnheard: .elsewhere(reaches: false)
+                case .elsewhereunheard: .elsewhere(reaches: false)
                 default: .starting
                 }
             f.name = n.name
@@ -165,10 +197,11 @@
                 FollowRequest(
                     id: $0.key, name: $0.name, label: $0.label, asked: date($0.asked),
                     invited: $0.invited > 0 ? date($0.invited) : nil, canAdd: $0.canAdd, code: $0.code,
-                    needsCode: $0.needsCode)
+                    needsCode: $0.needsCode, invite: $0.invite)
             }
             f.invites = n.invites.map(invite)
             f.updateHere = n.updateHere
+            f.left = n.left.map { LeftFollower(id: $0.key, name: $0.name, at: date($0.at)) }
             return f
         }
     }

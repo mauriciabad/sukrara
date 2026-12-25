@@ -67,11 +67,11 @@ internal class SwiftCrypto(private val swift: Crypto) : NostrCrypto {
 
     private fun event(json: String?): SignedEvent = checkNotNull(json?.let(SignedEvent::parse)) { "not signed" }
 
+    override fun nsec(secret: SecretKey): String = checkNotNull(swift.nsec(secret.revealHex())) { "no nsec" }
+
+    override fun parseNsec(nsec: String): SecretKey? = swift.secret(nsec)?.let(SecretKey::ofHex)
+
     // the recovery code and the password manager: not on the iPhone yet
-    override fun nsec(secret: SecretKey): String = error("not here")
-
-    override fun parseNsec(nsec: String): SecretKey? = null
-
     override fun npub(key: PublicKeyHex): String = error("not here")
 
     override fun ncryptsec(secret: SecretKey, password: String, logN: Int, keySecurity: Int): String = error("not here")

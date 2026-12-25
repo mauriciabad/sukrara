@@ -27,6 +27,11 @@ interface Crypto {
     fun giftWrap(secret: String, to: String, kind: Int, content: String, createdAt: Long, expiration: Long): String?
 
     fun unwrap(secret: String, wrap: String): Opened?
+
+    /** The key as `nsec1…`, and back: the backup that the identity keeps for itself holds it so. */
+    fun nsec(secret: String): String?
+
+    fun secret(nsec: String): String?
 }
 
 /** What was in a gift wrap: [sender] is who sealed it, checked; the rest is the rumor's. */

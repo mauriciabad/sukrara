@@ -39,6 +39,8 @@ nonisolated struct SharingFacts: Equatable, Sendable {
     var invites: [SentInvite] = []
     /// Somebody with a newer Sukrara tried to join, or follows: this iPhone is the one to update.
     var updateHere = false
+    /// Stopped following by themselves, the last one last: they get nothing any more.
+    var left: [LeftFollower] = []
 
     /// Entries, readings and alerts go out now, or as soon as there is internet.
     var shares: Bool {
@@ -59,6 +61,12 @@ nonisolated struct Follower: Equatable, Identifiable, Sendable {
     var updatesThere: Bool?
 }
 
+nonisolated struct LeftFollower: Equatable, Identifiable, Sendable {
+    var id: String
+    var name: String
+    var at: Date
+}
+
 /// Someone opened an invite and asks to follow you.
 nonisolated struct FollowRequest: Equatable, Identifiable, Sendable {
     var id: String
@@ -74,6 +82,8 @@ nonisolated struct FollowRequest: Equatable, Identifiable, Sendable {
     var code: String
     /// Other phones tried this invite too: the link got around. `allow` then needs the code, typed from their phone.
     var needsCode: Bool
+    /// The invite they used, so that its page can go on by itself; nil = not known.
+    var invite: SentInvite.ID?
 }
 
 nonisolated struct SentInvite: Equatable, Identifiable, Sendable {

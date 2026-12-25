@@ -283,6 +283,14 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   `test_changes.py` say so when one is forgotten).
 - **Launch arguments of a debug build**: `-example live`, `-scene <name>`, `-page <name>` (all under *Example data*), `-fakeServers
   127.0.0.1` (below, [Debug and test code](#debug-and-test-code)).
+- **Android's Kotlin on the iPhone** (sharing your own glucose; not in the app yet): `apps/ios/Kotlin` compiles the very files of
+  `apps/android` (`:core:model`, `:core:protocol`, `share/owner`) for Apple's systems and gives Swift one small entry
+  (`WearerSharing`). `apps/ios/Kotlin/build.sh <Gradle task>` runs it with Android's wrapper and versions; the first run fetches
+  Kotlin/Native into `~/.konan` (1.7 GB). `apps/ios/Sharing/test.sh` builds the framework and tries it with the app's Swift
+  (`App/Sharing`) over `tools/relay`, against the Mac's follower. **When it doesn't compile after a change in Android**
+  (workflow *Kotlin for Apple*): a name of the JDK that is new there gets its place in `Kotlin/jdk`, with the JDK's answer in
+  `JdkTest`; a call that only Kotlin on the JVM has gives way to one that Kotlin has everywhere; what only Android has stays out
+  in `Kotlin/core/build.gradle.kts`.
 - **On an iPhone**: with the owner's Apple account and the bundle id `app.mauri.sukrara`, from Xcode, Release. It needs the capabilities of
   `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
 - **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
