@@ -20,6 +20,9 @@ public enum GlucoseCard {
     /// A row under the number only while the number's box keeps this height (pt; as before #36).
     static let minRowNumber: CGFloat = 26
 
+    /// The value's place beside the chart is at least this wide (pt; GlucoseCard.kt `BESIDE_CHART_DP`).
+    static let besideChart: CGFloat = 72
+
     /// Draw `part` of the card `st` for `surface` and return what was laid out. `metricsOf` gives a slot's numbers; by
     /// default computed from `readings` (enough for windows they cover). `alerts` = what the alert rules decided (the
     /// badge, the last-treatment slot, the mute lines), computed by the caller with the alert engine's rules.
@@ -58,12 +61,20 @@ public enum GlucoseCard {
                 rec: rec, dedicated: true, pill: false)
             return rec
         }
-        // one part in a box of its own: that box is the part's whole area
-        let sideBySide = part == .all && graph != nil && st.value && h < 100 * d && w > 2.6 * h
+        // A low, wide card has its value beside the chart (a widget one row tall; the iPhone's Lock Screen, 143 x 58).
+        let low = part == .all && st.graph != nil && st.value && h < 100 * d && w > 2.4 * h
+        // Words instead of a value have no room there on a narrow one: they take all of it. No ring either: its number would
+        // be the only one, the largest of all, and read as the glucose.
+        let wordsAlone =
+            low && w * 0.32 < Self.besideChart * d
+            && !face(latest, now: now, sensor: sl, format: { "\($0)" }).shown
+        if wordsAlone { graph = nil }
+        let sideBySide = low && graph != nil
         // A chart card with no chart (no reading for 3 h, none yet): the value's face takes the chart's place; a card tall
         // enough for a chart keeps the slots in the header's row and puts the face where the chart was (GlucoseCard.kt).
         let noChart = st.graph != nil && graph == nil && part == .all
         let rowH = min(max(h * 0.34, 30 * d), 80 * d)
+        // one part in a box of its own: that box is the part's whole area
         let stacked = noChart && st.value && h - rowH - 6 * d >= 48 * d
         let headerH: CGFloat =
             (part == .value || part == .header)
@@ -71,7 +82,7 @@ public enum GlucoseCard {
             : (part == .graph || !st.value)
                 ? 0
                 : stacked ? rowH : (graph == nil || sideBySide) ? h : rowH
-        let valueRight = sideBySide ? min(w * 0.32, 120 * d) : w
+        let valueRight = sideBySide ? min(max(w * 0.32, Self.besideChart * d), 120 * d) : w
 
         let chart =
             sideBySide
@@ -116,7 +127,7 @@ public enum GlucoseCard {
             let read =
                 sideBySide || part == .value || graph == nil ? nil : view?.reading.flatMap { $0.shown > 0 ? $0 : nil }
             var ringsW: CGFloat = 0
-            if !sideBySide && part != .value {
+            if !sideBySide && !wordsAlone && part != .value {
                 func rings() {
                     ringsW = drawRings(
                         ctx, box, st, last, now, pal, d: d, metrics, countdown: countdown, rec: rec,

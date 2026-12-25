@@ -19,7 +19,11 @@ struct GlucoseLiveActivity: Widget {
                     EndedText(alertsGoOn: context.state.alertsGoOn).padding()
                 }
             }
-            .activityBackgroundTint(.card)
+            // Always dark. iOS settles the ground and what stands on it apart from each other: the Lock Screen had a light
+            // ground under the picture for a dark one, its numbers and rings white on white.
+            .environment(\.colorScheme, .dark)
+            .activityBackgroundTint(Color(cgColor: GlucoseCard.widgetBackground(dark: true)))
+            .activitySystemActionForegroundColor(.white)
             .privacySensitive()
         } dynamicIsland: { context in
             let shown = Shown(context)
@@ -249,12 +253,4 @@ private struct EndedText: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-}
-
-extension Color {
-    /// The card's own ground, as light or dark as the place around it.
-    fileprivate static let card = Color(
-        uiColor: UIColor {
-            UIColor(cgColor: GlucoseCard.widgetBackground(dark: $0.userInterfaceStyle == .dark))
-        })
 }

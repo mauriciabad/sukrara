@@ -93,6 +93,9 @@ object GlucoseGraph {
     /** The hour labels' row under the plot, and a treatment label's box (dp, at the chart's text scale). */
     const val TEXT_ROW_DP = 14f
 
+    /** The smallest plot that is drawn, each way (dp). */
+    const val MIN_PLOT_DP = 20f
+
     /**
      * The chart's text (hour and value labels, the % column, treatment labels, the sensor badge) grows with the system
      * font size up to this (never smaller than its own size): at 2× it would crowd the plot out (#70).
@@ -212,13 +215,18 @@ object GlucoseGraph {
         // card with badges keeps its marker lane, so the stack's room comes from the chart's size alone
         // the pump's alarms with an icon in the window: the treatment row is there for them too
         val alarms = pumpChart?.alarms.orEmpty().filter { it.t in from..end }
-        val partItems = if (labels) input.pump?.let { PumpBadges.items(it.parts, input.words, st) }.orEmpty() else emptyList()
-        val lane =
+        val badges = if (labels) input.pump?.let { PumpBadges.items(it.parts, input.words, st) }.orEmpty() else emptyList()
+        val marked =
             shown.any { show.has(it.k, MarkShow.POINT) || (show.has(it.k, MarkShow.LINE) && muteUntil?.invoke(it) != null) } ||
-                partItems.isNotEmpty() ||
                 alarms.isNotEmpty()
+        // a chart too low for its line and the row of words under it (a widget made very low, the iPhone's Lock Screen) keeps
+        // the line: no hours, no amounts, no badges, no empty place either
+        val hasRow =
+            area.height() - (if (marked || badges.isNotEmpty()) 15 else 3) * d - TEXT_ROW_DP * t - strip >= MIN_PLOT_DP * d
+        val partItems = if (hasRow) badges else emptyList()
+        val lane = marked || partItems.isNotEmpty()
         val dent =
-            if (input.pump != null && labels) {
+            if (input.pump != null && labels && hasRow) {
                 PumpDent.of(partItems, area.left, area.bottom, 0f, under.takeIf { band }, sensor?.label, d, textScale(fontScale))
             } else {
                 null
@@ -267,7 +275,7 @@ object GlucoseGraph {
                     shown.filter { dent.clearOfLane(left + (it.t - from).toFloat() / st.windowS * (right - left), d) }
                 }
             val layout =
-                if (kept.isNotEmpty()) {
+                if (kept.isNotEmpty() && hasRow) {
                     TreatmentMarks.layout(
                         kept,
                         { t -> left + (t - from).toFloat() / st.windowS * (right - left) },
@@ -286,7 +294,7 @@ object GlucoseGraph {
                     null
                 }
             val lane1 = if (layout?.twoLanes == true) TreatmentMarks.LANE_DP * t else 0f
-            val textRow = labels || layout?.labels?.isNotEmpty() == true
+            val textRow = hasRow && (labels || layout?.labels?.isNotEmpty() == true)
             val top = area.top + 3 * d
             val bottom = area.bottom - (if (textRow) TEXT_ROW_DP * t else 0f) - lane1
             val plotBottom = (if (lane) bottom - 12 * d else bottom) - strip
@@ -308,7 +316,7 @@ object GlucoseGraph {
         val layout = g.layout
         val top = g.top
         // a scrolling surface eases the plot's bottom instead of letting it jump; lanes and label rows follow it
-        val plotBottom = view?.plotInset?.let { (area.bottom - it).coerceIn(top + 20 * d, area.bottom) } ?: g.plotBottom
+        val plotBottom = view?.plotInset?.let { (area.bottom - it).coerceIn(top + MIN_PLOT_DP * d, area.bottom) } ?: g.plotBottom
         val eased = view?.plotInset != null
         val lane1 =
             if (!eased) {
@@ -330,7 +338,7 @@ object GlucoseGraph {
         val values = if (plotBottom == g.plotBottom) g.values else axisValues(top, plotBottom)
         rec.add("chart", area, "${st.windowS / 3600}h", exact = true)
         if (end < nowS) rec.add("chart.window", info = "${(from - nowS) / 60}m..${(end - nowS) / 60}m", exact = true)
-        if (right - left < 20 * d || plotBottom - top < 20 * d) {
+        if (right - left < MIN_PLOT_DP * d || plotBottom - top < MIN_PLOT_DP * d) {
             rec.add("chart.tooSmall", area, exact = true)
             sensor?.let { rec.add("chart.sensor", info = "${it.label} (no room)", exact = true) }
             return
@@ -363,7 +371,7 @@ object GlucoseGraph {
         // (a pump card's: the dent's hour row, the badge stack's room)
         val badgeEnd =
             when {
-                !labels -> null
+                !labels || !hasRow -> null
                 dent != null -> dent.hourX
                 sensor != null -> area.left + SensorBadge.width(sensor, SENSOR_DP * t) + BADGE_CUT_DP * d
                 else -> null
@@ -385,6 +393,7 @@ object GlucoseGraph {
             grid,
             layout,
             badgeEnd,
+            labels && hasRow,
             rec,
             modeBands,
             ::x,
@@ -571,7 +580,9 @@ object GlucoseGraph {
         if (view != null && view.now > 0f) drawNowPill(cv, view.now, right, top, pal, d, input.words, rec)
         // the sensor badge at the start of the hour labels' row, drawn last over what passes under it (its outline is
         // erased), so it never moves a label (labels are laid out as if it weren't there)
-        if (sensor != null && labels) {
+        if (sensor != null && labels && !hasRow) {
+            rec.add("chart.sensor", info = "${sensor.label} (no room)", exact = true)
+        } else if (sensor != null && labels) {
             val sy = sensorTop(area.bottom, lane1, d, textScale(fontScale))
             val box = RectF(area.left, sy, area.left + sensorWidth(sensor.label, t), sy + SENSOR_DP * t)
             val c = BADGE_CUT_DP * d
@@ -703,6 +714,7 @@ object GlucoseGraph {
         grid: Paint,
         layout: TreatmentMarks.Layout?,
         badgeEnd: Float?,
+        labels: Boolean,
         rec: CardLayout,
         bands: List<PumpBands.Drawn>,
         x: (Long) -> Float,
@@ -734,7 +746,7 @@ object GlucoseGraph {
                         cv.drawLine(gx, top, gx, plotBottom, grid)
                     }
                 }
-                if (st.axisLabels) {
+                if (labels) {
                     val s =
                         if (step >=
                             24

@@ -78,6 +78,9 @@ struct GraphTouch: UIViewRepresentable {
         private var jumps = 0
         /// This touch only stops a chart that still moves.
         private var stops = false
+        /// When and where the chart was last seen to move, 40 points in a second. The end of a push is slower for a second, and
+        /// a tap then is meant for what is there.
+        private var seen: (at: TimeInterval, x: CGFloat) = (0, 0)
         private var tap: (at: TimeInterval, x: CGFloat)?
         private var pinch: (scale: CGFloat, x: CGFloat)?
         private weak var hold: UIGestureRecognizer?
@@ -145,6 +148,7 @@ struct GraphTouch: UIViewRepresentable {
 
         func scrollViewDidScroll(_ view: UIScrollView) {
             guard !isFollowing, view.isDragging || view.isDecelerating else { return }
+            if abs(view.contentOffset.x - seen.x) >= 4 { seen = (CACurrentMediaTime(), view.contentOffset.x) }
             graph.scrolled(to: view.contentOffset.x, reach)
         }
 
@@ -211,9 +215,13 @@ struct GraphTouch: UIViewRepresentable {
             }
         }
 
-        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive finger: UITouch) -> Bool {
             if let view = gesture.view as? UIScrollView, gesture === hold || gesture === press {
-                stops = view.isDecelerating
+                let point = finger.location(in: view.superview)
+                // *Now* and the day answer at once, whatever moves under them
+                stops =
+                    view.isDecelerating && CACurrentMediaTime() - seen.at < 0.1
+                    && !touch.buttons.contains { $0.takes(point) }
             }
             return true
         }
@@ -222,7 +230,10 @@ struct GraphTouch: UIViewRepresentable {
 
         func gestureRecognizer(
             _ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-        ) -> Bool { gesture is UIPinchGestureRecognizer && other is UIPanGestureRecognizer }
+        ) -> Bool {
+            // while a push goes on the scroll view takes every touch at once as its own, a tap too
+            (gesture is UIPinchGestureRecognizer || gesture === press) && other is UIPanGestureRecognizer
+        }
     }
 }
 

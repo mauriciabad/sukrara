@@ -130,6 +130,9 @@ struct CardImage: View {
     var body: some View {
         if let image = picture.image {
             Image(decorative: image, scale: scale).offset(x: -picture.overflow, y: -picture.overflow)
+                // the page's animation (a block that comes with an alert) would lay the new value over the old one: 52 over
+                // 106 is read as 526
+                .transaction { $0.animation = nil }
         } else {
             Color.clear
         }
