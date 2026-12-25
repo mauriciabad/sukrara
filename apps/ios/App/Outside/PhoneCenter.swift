@@ -12,6 +12,8 @@ protocol SystemRings: AnyObject {
     var timeSensitiveAllowed: Bool { get }
     /// nil = it took it.
     func add(_ request: UNNotificationRequest) async -> (any Error)?
+    /// The app ends as soon as this comes back: once iOS has it, or didn't answer in time.
+    func addAtTheEnd(_ request: UNNotificationRequest)
     /// The notifications still to come.
     func waiting() async -> [UNNotificationRequest]
     func removeWaiting(_ ids: [String])

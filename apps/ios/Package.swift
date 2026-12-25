@@ -31,7 +31,8 @@ let package = Package(
             // the app puts the parts together with what only iOS has
             exclude: ["Live/Live.swift"],
             sources: [
-                "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/SensorNotices.swift",
+                "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/ClosedNotice.swift",
+                "Outside/SensorNotices.swift",
                 "Outside/SharingNotices.swift", "Sharing/KotlinSharing.swift", "Sharing/SharingPorts.swift",
                 "Outside/ActivityLife.swift", "Outside/ActivityPicture.swift", "Outside/AtMost.swift",
                 "Outside/BackgroundTime.swift",

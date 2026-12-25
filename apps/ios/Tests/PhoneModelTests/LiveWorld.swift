@@ -175,7 +175,9 @@ final class HandDesk: Desk {
         self.newest = newest
     }
     func look() { looked += 1 }
-    func refresh(within seconds: Double) async {}
+    /// What happens while iOS lets the app look.
+    var during: () -> Void = {}
+    func refresh(within seconds: Double) async { during() }
     func rest() async {}
     let accounts: any Accounts = NoAccounts()
     func choose(_ person: Whose, _ kind: PhoneModel.SourceKind) async -> Answer {

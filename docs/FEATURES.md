@@ -6298,6 +6298,8 @@ Settings › Source (`SourceView`, `SourceDesk`). The services' own rules are ab
   new one gives glucose, or until it has been silent for 15 min itself; *Next* names the one that waits. Another person of the
   same LibreLinkUp account replaces the first at once; a new sensor takes over with its first reading. From following to an
   account it asks *Stop following Ana?*.
+- **No Readings after a change** counts from the choice until the new one answers, then from its last reading: if that is old it rings
+  at once, also when this iPhone had kept it from the last time (SPEC §1 "The source's start", #354). Nothing else rings about it.
 - **Someone else's**: home's title is their name with the service under it, and Settings › Source says *Ana · LibreLinkUp*; an
   account that doesn't say whose it is gives only the service.
 - **How it does**: *Works · last reading 2m ago*, *Late*, or the trouble with what helps (*Sign In Again*, *Try Again*, *Whose
@@ -6494,8 +6496,8 @@ Settings › Sensor (`SensorView`, `SensorEndView`, `SensorNotices`): when the s
 way back to another phone. Written and tested; Sensor End and its notifications were **never seen on a screen**.
 
 - **Forget This Sensor** (asked first, wherever it is chosen): scan the sensor with the other phone, signed in to the same LibreView
-  account, then forget it here, or this iPhone rings No Readings. Nothing rings then until a sensor is scanned or another source
-  chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
+  account, then forget it here, or this iPhone rings No Readings. If somebody follows this iPhone, the question says that they get no
+  readings either. Nothing rings then until a sensor is scanned or another source chosen; the silent note *Sukrara stopped monitoring* says until then that nothing here warns of a low. Home goes on
   showing its readings and treatments until then, also when opened again; the widgets and the Live Activity don't.
 - **Sensor End** (`sensor.reminders`, Android's defaults): up to 6 reminders, days before at a time or hours before (3 days, 1 day
   and the end day at 9:00); *Remind the Evening Before* an end in the night; *Sensor ended* when its readings stop, then every 1,
@@ -6599,7 +6601,15 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
   at a time, never a lesser alert in the place of a worse one; it ends with its alert.
 - **With this iPhone's own sensor** iOS gets ahead, at every reading, what would ring in the next 12 h if nothing new came: No
   Readings after 20 min, repeats, what a mute held back. It rings with Sukrara ended or swiped away. **A new low can't**: it needs
-  a reading.
+  a reading. So No Readings says what to do: *Nothing here warns you of a low now. Open Sukrara near the sensor.*
+- **Swiped away in the app switcher** Sukrara reads nothing any more, whatever the source, and iOS doesn't start it again for a sensor.
+  - **A banner without a sound says so at once** (`ClosedNotice`): *Sukrara is closed · No readings come, and nothing here warns you of
+    a low, until you open it*. It goes when Sukrara is opened, or with the next reading. Not without a source or a sensor, after the
+    sensor's end, or with the alerts turned off. **Only if Sukrara wasn't asleep yet**: iOS says goodbye to no other app, so swiped away
+    hours after it was used nothing comes until No Readings does.
+  - **While the iPhone lies idle iOS may give it some minutes** (`BackgroundLook`, a processing task: the only one that also comes after a
+    swipe). Then it reads and alerts as ever. When, and whether at all, iOS alone decides, so no page counts on it; the Sensor Log says when
+    one came and whether a reading did. **Not seen yet**: the simulator has none.
 - **With an account, a site or another Sukrara** nothing wakes the app: iOS lets it look some 20 min apart at best, never in Low
   Power Mode or without Background App Refresh. No Readings isn't planned ahead then and rings only with Sukrara open.
 - **Alarms not allowed, or not taken by iOS** → the notification sounds, which silent mode mutes. **Notifications not allowed**
@@ -6618,8 +6628,9 @@ What rings with Sukrara in the background, locked or closed (`PhoneAlerts`, `Pho
 **States and exits**: *An alarm ringing* → *Stop* (the alert goes on and rings again at its repeat), *Open*, an answer on the
 notification, or the end of the alert. *A notification up* → its answers, or swipe it away: it stays away until its next ring.
 *Muted from it* → *Unmute* on the note, home, or its end. *Test alarm* → *Cancel*, or *Stop* once it rings. *Something iOS holds
-back* → Alert Reliability › *Open Settings*. *Sukrara closed, with an account* → open it; **no notification says that it stopped
-looking**, only an old value on the Live Activity or a widget.
+back* → Alert Reliability › *Open Settings*. *Sukrara swiped away* → open it, from the banner, No Readings, the Live Activity or its icon.
+*Sukrara asleep or ended by iOS, with an account* → open it; **no notification says that it stopped looking**, only an old value on the
+Live Activity or a widget.
 
 ## Live Activity and widgets (iPhone)
 

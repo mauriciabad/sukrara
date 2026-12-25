@@ -308,9 +308,15 @@ private struct AsksToForgetSensor: ViewModifier {
             Button("Forget", role: .destructive) { Task { problem = await model.forgetSensor() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(
-                "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
-            )
+            if model.sharing?.reachesSomebody == true {
+                Text(
+                    "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source, and whoever follows you gets no readings either. The readings stay."
+                )
+            } else {
+                Text(
+                    "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
+                )
+            }
         }
     }
 }

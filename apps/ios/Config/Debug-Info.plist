@@ -5,6 +5,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>app.mauri.sukrara.look</string>
+		<string>app.mauri.sukrara.idle</string>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
@@ -30,6 +31,7 @@
 	<array>
 		<string>bluetooth-central</string>
 		<string>fetch</string>
+		<string>processing</string>
 		<string>remote-notification</string>
 	</array>
 </dict>

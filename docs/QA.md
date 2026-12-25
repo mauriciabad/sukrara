@@ -2626,6 +2626,12 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
   certificate names the scanned sensor: yes* there tells whose a sensor is before any key. *CBErrorDomain 1* there: iOS refused a pause.
 - [ ] A sensor forgotten here and scanned again an hour later, its other phone still holding it: nothing rings in the second of the
   scan, and No Readings 20 min after it, also with Sukrara asleep.
+- [ ] The same without *Forget*: No Readings has rung, then *Scan Again*. It goes from the Lock Screen at the scan, and the next one comes
+  20 min after the scan, not at its hour. Muted for 2 hours before the scan it stays muted.
+- [ ] Sukrara used and then swiped away in the app switcher: within some seconds a banner without a sound, *Sukrara is closed*; opened again
+  it is gone. Swiped away after an hour in a pocket: nothing at once, No Readings 20 min after the last reading, which says to open it.
+- [ ] Swiped away in the evening and the iPhone left on its charger: does the Sensor Log say in the morning *the iPhone lies idle: iOS gives
+  Sukrara a moment*, and *a reading came in it*? Did readings go on afterwards?
 - [ ] The sensor scanned back with the other phone: within minutes *Another phone or app may have the sensor*; No Readings says it
   too, also with Sukrara asleep: its title fits, *Mute* is the first button, and *Forget This Sensor* opens Sukrara, which asks. After
   the yes a silent note says that nothing here warns of a low; it goes with the next scan. Bluetooth off and on instead: the sensor is
