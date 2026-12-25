@@ -37,6 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import java.io.File
 import java.time.Instant
@@ -87,6 +88,7 @@ class AnswerOutlivesScreenTest {
 
     private val app: App = ApplicationProvider.getApplicationContext()
     private val running = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var front: ActivityController<MainActivity>? = null
 
     /** The wait for an answer, as saved. */
     private fun waiting(): JSONObject? =
@@ -134,6 +136,8 @@ class AnswerOutlivesScreenTest {
     }
 
     @After fun tearDown() {
+        // left in front it stays so for the next test class of this process: `StartGuard` counts the screens in front
+        front?.pause()?.stop()?.destroy()
         running.cancel()
         app.graph.end()
     }
@@ -182,12 +186,12 @@ class AnswerOutlivesScreenTest {
                 .create()
                 .start()
                 .resume()
-                .get()
+        front = screen
         assertFalse("not yet", until(seconds = 1, ::answered))
         meanwhile()
         carSays(0)
         assertTrue("no car", until { mayTap() == false })
-        return screen
+        return screen.get()
     }
 
     @Test fun `known late to be a person's, the opening is an answer`() {
