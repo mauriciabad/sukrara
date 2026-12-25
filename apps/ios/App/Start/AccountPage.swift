@@ -322,6 +322,18 @@ struct AccountPage: View {
     }
 }
 
+/// Said where the sensor is scanned and in Alert Reliability. iOS doesn't start Sukrara again for the sensor once it was
+/// swiped away, nor, if it had ended it, after Bluetooth was turned off, in Settings or Control Center (Apple's TN3115).
+struct KeepOpenNote: View {
+    var body: some View {
+        Section {
+        } footer: {
+            Text("Don't swipe Sukrara away, and open it once after Bluetooth was off. Until you do, its readings and alerts can stop.")
+                .foregroundStyle(Color.primary)
+        }
+    }
+}
+
 /// Said where a source is chosen that must be asked (an account, a site, another phone) and in Alert Reliability: iOS decides
 /// when a sleeping app may ask, and *No data* can't ring for it ahead (SPEC §1).
 struct LateNote: View {

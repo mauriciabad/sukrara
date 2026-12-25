@@ -99,6 +99,7 @@ private struct ScanSensorPage: View {
             } footer: {
                 Text("Hold the top of the iPhone to the sensor until it vibrates.")
             }
+            KeepOpenNote()
         } buttons: {
             Button(action: scan) { MainLabel(title: "Scan", isWorking: work.isRunning) }.mainButton()
             SensorLogButton()

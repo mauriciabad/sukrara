@@ -5496,6 +5496,16 @@
           }
         }
       }
+    },
+    "Don't swipe Sukrara away, and open it once after Bluetooth was off. Until you do, its readings and alerts can stop." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cierres Sukrara deslizándola, y ábrela una vez después de apagar el Bluetooth. Hasta entonces pueden pararse sus lecturas y alertas."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
