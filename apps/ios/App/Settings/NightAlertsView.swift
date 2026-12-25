@@ -120,9 +120,8 @@ private struct TimeRow: View {
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .monospacedDigit()
-                .accessibilityLabel(title)
-                .accessibilityValue(Text(verbatim: time))
-                .popover(isPresented: $isOpen) {
+                // under the time, which goes along with the wheel
+                .popover(isPresented: $isOpen, arrowEdge: .top) {
                     DatePicker(
                         title, selection: draft.rules(by: control).night[dynamicMember: at].timeOfDay,
                         displayedComponents: .hourAndMinute

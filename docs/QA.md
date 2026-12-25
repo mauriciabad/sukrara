@@ -2597,7 +2597,8 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] With an account, a site or another Sukrara as the source and Sukrara closed: the app says that nothing rings then.
 - [ ] Low Power Mode and Background App Refresh off: Alert Reliability says what no longer works.
 - [ ] Night Alerts, looked at in the evening: what rings that night is what the page lists; a low set to ring like an alarm by day does so
-      at night too; the bell says *Night alerts until 7:00*. The same following somebody whose night alerts are on.
+      at night too; the bell says *Night alerts until 7:00*. The same following somebody whose night alerts are on; an alert's page by day
+      then says that it *goes for the night too*, until something is changed on its page for the night.
 - [ ] Settings › Alerts › Sounds: each pack played; *Try It in 10 Seconds*, locked: the chosen sound comes, an alarm until it is stopped, a
       notification once, and with silent mode on not at all; *No Sound* only shows.
 - [ ] An invite's link tapped in Messages and read by iPhone's Camera, with Sukrara closed, in the background, in front with a page open
