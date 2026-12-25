@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.integrations.healthconnect
 
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.Reading
 import app.mauri.sukrara.core.model.SourceId
+import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.testing.FakeClock
@@ -105,6 +107,21 @@ class HealthConnectSyncTest {
             val st = store.data.first()
             assertEquals(1, st.written.size)
             assertTrue(sync.status.first() is HcStatus.Written)
+        }
+
+    /** #402: a pass waits a moment for a backfill to settle, and the person may change in it. */
+    @Test fun `a pass that waited writes nothing once another person's glucose shows`() =
+        runBlocking {
+            readings.upsert(listOf(r(5, source = SourceId.Juggluco)))
+            sync.setOn(true)
+            for (other in listOf(SourceSpec(Person.Theirs, SourceKind.PhoneApp), null)) {
+                role.value = other
+                sync.pass()
+                assertEquals(0, health.written.size)
+            }
+            role.value = SourceSpec.YourSensor
+            sync.pass()
+            assertEquals(1, health.written.size)
         }
 
     @Test fun `a reading corrected under its time goes in again as a newer version of its record`() =
