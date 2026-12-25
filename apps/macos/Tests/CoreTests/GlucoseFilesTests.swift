@@ -94,6 +94,94 @@ struct GlucoseFilesTests {
         }
     }
 
+    // MARK: files nobody could have made
+
+    private static let now = Date(timeIntervalSince1970: 1_793_000_000)
+
+    /// LibreView's column row and `rows`: the time, the record type and the cells after it by their column.
+    private func made(_ rows: [(time: String, type: Int, cells: [Int: String])]) throws -> HistoryFile {
+        let lines = rows.map { row in
+            var cells = [String](repeating: "", count: 19)
+            (cells[0], cells[1], cells[2], cells[3]) = ("Libre", "a", row.time, "\(row.type)")
+            for (i, cell) in row.cells { cells[i] = cell }
+            return cells.joined(separator: ",")
+        }
+        let text = ([GlucoseCsv.header(.mgdl).prefix(19).joined(separator: ",")] + lines).map { $0 + "\r\n" }.joined()
+        return try HistoryFile.read(Data(text.utf8), zone: .gmt, now: Self.now)
+    }
+
+    /// Numbers and times without sense are left out, and the rest of the file is read.
+    @Test func numbersWithoutSense() async throws {
+        let at = "2026-10-01 10:00"
+        let file = try made([
+            (at, 0, [4: "110"]), (at, 0, [4: "-5"]), (at, 0, [4: "1e300"]), (at, 0, [4: "nan"]), (at, 0, [4: "inf"]),
+            (at, 4, [7: "1e300"]), (at, 4, [7: "-3"]), (at, 4, [12: "99999999999999999999"]), (at, 5, [9: "1e19"]),
+            ("0001-01-01 00:00", 0, [4: "110"]), ("1999-12-31 23:59", 4, [7: "4"]), ("9999-12-31 23:59", 0, [4: "110"]),
+        ])
+        #expect(await readings(file).map(\.mgdl) == [110, 110])
+        #expect(file.entries.isEmpty)
+        #expect(file.skipped == 10)
+    }
+
+    /// A quote that never closes would make one record of all that follows; a film has no line's end either.
+    @Test func noEnd() {
+        let head = GlucoseCsv.header(.mgdl).prefix(19).joined(separator: ",") + "\r\n"
+        for start in [head + "\"", "\"", ""] {
+            var data = Data(start.utf8)
+            data.append(Data(repeating: 0x41, count: 3_000_000))
+            #expect(throws: HistoryFile.Problem.notGlucoseData) {
+                _ = try HistoryFile.read(data, zone: .gmt, now: Self.now)
+            }
+        }
+        // every byte there is
+        #expect(throws: HistoryFile.Problem.notGlucoseData) {
+            let bytes = (0..<200_000).map { UInt8(truncatingIfNeeded: $0 &* 7919 >> 3) }
+            _ = try HistoryFile.read(Data(bytes), zone: .gmt, now: Self.now)
+        }
+    }
+
+    /// A note as long as a book is cut, and stays the same entry at the next import.
+    @Test func aBookAsANote() throws {
+        let row = ("2026-10-01 10:00", 6, [13: String(repeating: "a", count: 50_000)])
+        let note = try #require(try made([row]).entries.first)
+        #expect(note.treatment.n.count == 1000)
+        #expect(ImportRules.entries([note.treatment], adding: try made([row]).entries).isEmpty)
+    }
+
+    @Test func tooMuch() throws {
+        let row = ("2026-10-01 10:00", 4, [7: "1", 12: "1"])
+        #expect(throws: HistoryFile.Problem.tooMuch) {
+            _ = try made([(time: String, type: Int, cells: [Int: String])](repeating: row, count: 50_001))
+        }
+    }
+
+    /// Thousands of doses within minutes of each other, on two devices: told apart at once, not by a table of billions.
+    @Test func aThousandDosesAMinute() {
+        let doses = { (device: String) in
+            (0..<20_000).map {
+                ImportEntry(
+                    Treatment(id: "\(device)\($0)", k: .rapid, a: 1, t: Int64($0 / 100), u: 1, o: .phone),
+                    device: device)
+            }
+        }
+        #expect(ImportRules.entries([], adding: doses("a") + doses("b")).count == 20_000)
+    }
+
+    /// Days of long ago are read without the years after them: a damaged later month isn't even opened.
+    @Test func farDaysOnly() async throws {
+        let folder = URL.temporaryDirectory.appending(path: "far-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = ReadingsFileStore(directory: folder, clock: FakeClock(Self.now))
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        try await store.merge((0..<300).map { Reading(t: start.addingTimeInterval(Double($0) * 86_400), mgdl: 100) })
+        let last = try #require(
+            try FileManager.default.contentsOfDirectory(atPath: store.months.path).max())
+        try Data("nonsense\nmore\n".utf8).write(to: store.months.appending(path: last))
+        #expect(try await store.load(from: start, to: start.addingTimeInterval(86_400)).count == 1)
+        #expect(try await store.oldest() == start)
+        #expect(await store.issue == nil)
+    }
+
     /// What every app exports comes back as it was written, whatever zone it is read in.
     @Test func exports() async throws {
         let now = Date(timeIntervalSince1970: 1_793_000_000)

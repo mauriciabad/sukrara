@@ -208,17 +208,19 @@ actor ImportShelf {
 
         // each day at the time zone it was written in
         var zones = FileClock()
-        var placed: [Reading] = []
+        var placed: [HistoryFile.Row] = []
         placed.reserveCapacity(found.count)
         try await found.eachMonth { month in
             try Task.checkCancellation()
-            guard found.isLocal, let first = month.first?.t, let last = month.last?.t else { return placed += month }
+            guard found.isLocal, let first = month.first?.t, let last = month.last?.t else {
+                return placed += month.map(HistoryFile.Row.init)
+            }
             let near = await stored(own, from: first - reach, to: last + reach)
-            placed += zones.place(month, beside: near)
+            placed += zones.place(month, beside: near).map(HistoryFile.Row.init)
         }
-        placed.sort { $0.t < $1.t }
+        placed.sort { $0.at < $1.at }
         about.tooNew = placed.count
-        placed.removeAll { $0.t > newest }
+        placed.removeAll { $0.at > newest }
         about.tooNew -= placed.count
 
         // then what is new of it, a month at a time
@@ -229,10 +231,10 @@ actor ImportShelf {
         while from < placed.count {
             try Task.checkCancellation()
             progress(0.8 + 0.2 * Double(from) / Double(placed.count))
-            let end = placed[from].t.addingTimeInterval(31 * 86_400)
+            let end = placed[from].at.addingTimeInterval(31 * 86_400)
             var to = from
-            while to < placed.count, placed[to].t < end { to += 1 }
-            let part = Array(placed[from..<to])
+            while to < placed.count, placed[to].at < end { to += 1 }
+            let part = placed[from..<to].map(\.reading)
             let near = await stored(
                 own, from: part[0].t - ReadingRank.gap, to: part[part.count - 1].t + ReadingRank.gap)
             let new = ImportRules.filling(near, with: part, after: last)

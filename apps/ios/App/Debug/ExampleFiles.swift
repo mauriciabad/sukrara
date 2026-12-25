@@ -1,0 +1,73 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+#if DEBUG
+    import SukraraCore
+    import SwiftUI
+
+    /// *Import and Export* with a made-up file on its way in, for its pictures: `-example live -page importing`.
+    struct ExampleFiles: View {
+        let page: DebugPage
+        @Environment(AppModel.self) private var model
+        @State private var file: OpenedFile?
+
+        var body: some View {
+            NavigationStack { FilesView() }
+                .sheet(item: $file) { ImportSheet(file: $0.url) }
+                .task { try? await show() }
+        }
+
+        private func show() async throws {
+            while !model.isReady { try await Task.sleep(for: .milliseconds(50)) }
+            guard let desk = model.fileDesk else { return }
+            switch page {
+            case .importing: file = OpenedFile(url: try Self.libreView())
+            case .imported:
+                await desk.look()
+                if desk.imports.isEmpty { _ = await desk.add(try await desk.read(try Self.libreView()) { _ in }) }
+                await desk.look()
+            case .importingSettings:
+                var new = desk.settings
+                (new.look.unit, new.alerts[.low].threshold) = (.mmol, 80)
+                (new.alerts[.high].on, new.alerts[.veryLow].alarm, new.alerts.night.on) = (false, false, true)
+                let url = Self.place("sukrara-settings.json")
+                try SettingsFile.write(new, app: "0").write(to: url)
+                file = OpenedFile(url: url)
+            case .importingOther:
+                let url = Self.place("other.csv")
+                try Data("name,amount\nrent,800\n".utf8).write(to: url)
+                file = OpenedFile(url: url)
+            default: break
+            }
+        }
+
+        private static func place(_ name: String) -> URL { .temporaryDirectory.appending(path: name) }
+
+        /// Two years in LibreView's layout, up to an hour ago: a reading every 15 minutes, meals and their insulin.
+        private static func libreView() throws -> URL {
+            let now = Date.now.timeIntervalSince1970
+            var lines = ["Glucose Data,x", GlucoseCsv.header(.mgdl).prefix(19).joined(separator: ",")]
+            let format = DateFormatter()
+            format.locale = Locale(identifier: "en_US_POSIX")
+            format.dateFormat = "yyyy-MM-dd HH:mm"
+            func row(_ t: TimeInterval, _ kind: Int, _ at: Int, _ value: Int) {
+                var cells = [String](repeating: "", count: 19)
+                (cells[0], cells[1], cells[3]) = ("FreeStyle LibreLink", "a", "\(kind)")
+                (cells[2], cells[at]) = (format.string(from: Date(timeIntervalSince1970: t)), "\(value)")
+                lines.append(cells.joined(separator: ","))
+            }
+            for i in stride(from: 730 * 96, to: 3, by: -1) {
+                let t = now - Double(i) * 900
+                row(t, 0, 4, Int(125 + 45 * sin(t / 9000) + 20 * sin(t / 2300)))
+                if i % 32 == 0 {
+                    row(t, 4, 7, 4 + i % 5)
+                    row(t, 5, 9, 30 + i % 40)
+                }
+                if i % 400 == 0 { row(t, 2, 14, 110) }
+            }
+            let url = place("libreview.csv")
+            try Data(lines.joined(separator: "\r\n").utf8).write(to: url)
+            return url
+        }
+    }
+#endif

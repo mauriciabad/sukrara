@@ -63,8 +63,9 @@ public actor ReadingsFileStore: ReadingsStoring {
         return Array(all[Self.firstIndex(in: all) { $0.t >= since }...])
     }
 
-    /// Reads only the month files it touches: a far day costs that day's month, whatever was stored since.
-    public func load(from: Date, to: Date) throws -> [Reading] {
+    /// Reads only the month files it touches: a far day costs that day's month, whatever was stored since. (`async`, as `oldest`:
+    /// who has a `ReadingsFileStore` and awaits would else get the protocol's own, which reads all the years.)
+    public func load(from: Date, to: Date) async throws -> [Reading] {
         var all = openPart()
         let reach = Month(from)...Month(max(from, to))
         let sealed = sealedMonths().filter { reach.contains($0) }.flatMap(monthReadings)
@@ -73,7 +74,7 @@ public actor ReadingsFileStore: ReadingsStoring {
         return Array(all[start..<max(start, Self.firstIndex(in: all) { $0.t >= to })])
     }
 
-    public func oldest() throws -> Date? {
+    public func oldest() async throws -> Date? {
         for month in sealedMonths() { if let first = monthReadings(month).first { return first.t } }
         return openPart().first?.t
     }

@@ -33,7 +33,7 @@ enum FileDates {
         var text: [Unicode.Scalar] = []
         for c in cell.unicodeScalars {
             // a no-break, narrow or thin space is a space; one of them in a row
-            if c.properties.isWhitespace || c == "\u{200B}" {
+            if c.isASCII ? c == " " || (0x09...0x0D).contains(c.value) : c.properties.isWhitespace || c == "\u{200B}" {
                 if !text.isEmpty, text.last != " " { text.append(" ") }
             } else {
                 text.append(c)

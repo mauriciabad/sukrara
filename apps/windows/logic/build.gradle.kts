@@ -93,7 +93,7 @@ val notHere =
         "**/CareLinkCsvTest.kt", "**/CareLinkImportTest.kt", "**/CareLinkOnlineTest.kt", "**/CareLinkRoutesTest.kt",
         "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt",
         "**/ExporterTest.kt", "**/FileDatesTest.kt", "**/GarminAppsTest.kt", "**/GarminLinkTest.kt",
-        "**/GarminStatusTest.kt", "**/GlucoseCsvTest.kt", "**/HealthConnectSyncTest.kt", "**/HistoryCsvTest.kt",
+        "**/GarminStatusTest.kt", "**/GlucoseCsvTest.kt", "**/GlucoseFilesTest.kt", "**/HealthConnectSyncTest.kt", "**/HistoryCsvTest.kt",
         "**/HistoryImporterTest.kt", "**/HistorySpoolTest.kt", "**/HookCodeTest.kt", "**/IconFitTest.kt",
         "**/LanPolicyTest.kt", "**/LibreViewNotesTest.kt", "**/LibreViewPayloadTest.kt", "**/LibreViewUploaderTest.kt",
         "**/LibreViewWebTest.kt", "**/LiveNotificationContentTest.kt", "**/LocalHttpServerTest.kt", "**/LockedBootTest.kt",

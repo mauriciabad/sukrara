@@ -41,15 +41,22 @@ public struct HistoryFile: Sendable {
     private var rows: [Row] = []
 
     /// One reading, small: a file of ten years has a million.
-    private struct Row {
+    public struct Row: Sendable {
         var t: Int64
         var mgdl: Int32
         var rate: Float
 
-        var reading: Reading {
-            Reading(
-                t: Date(timeIntervalSince1970: TimeInterval(t)), mgdl: Int(mgdl),
-                sensorRate: rate.isNaN ? nil : (Double(rate) * 1000).rounded() / 1000)
+        init(t: Int64, mgdl: Int32, rate: Float) { (self.t, self.mgdl, self.rate) = (t, mgdl, rate) }
+        /// A file has whole seconds.
+        public init(_ reading: Reading) {
+            self.init(
+                t: Int64(reading.t.timeIntervalSince1970), mgdl: Int32(reading.mgdl),
+                rate: reading.sensorRate.map(Float.init) ?? .nan)
+        }
+
+        public var at: Date { Date(timeIntervalSince1970: TimeInterval(t)) }
+        public var reading: Reading {
+            Reading(t: at, mgdl: Int(mgdl), sensorRate: rate.isNaN ? nil : (Double(rate) * 1000).rounded() / 1000)
         }
     }
 
@@ -59,9 +66,9 @@ public struct HistoryFile: Sendable {
     public func eachMonth(_ body: ([Reading]) async throws -> Void) async rethrows {
         var from = 0
         while from < rows.count {
-            let month = ReadingsFileStore.Month(rows[from].reading.t)
+            let month = ReadingsFileStore.Month(rows[from].at)
             var to = from + 1
-            while to < rows.count, ReadingsFileStore.Month(rows[to].reading.t) == month { to += 1 }
+            while to < rows.count, ReadingsFileStore.Month(rows[to].at) == month { to += 1 }
             try await body(rows[from..<to].map(\.reading))
             from = to
         }
@@ -78,7 +85,10 @@ public struct HistoryFile: Sendable {
         return try read(size: max(size, 1), zone: zone, now: now, progress: progress) {
             guard let file = try? FileHandle(forReadingFrom: url) else { throw Problem.unreadable }
             return {
-                do { return try file.read(upToCount: 256 * 1024) ?? Data() } catch { throw Problem.unreadable }
+                // else each piece stays in memory until the whole file is read
+                try autoreleasepool {
+                    do { return try file.read(upToCount: 256 * 1024) ?? Data() } catch { throw Problem.unreadable }
+                }
             }
         }
     }
@@ -285,17 +295,22 @@ public struct HistoryFile: Sendable {
 
         /// A number (mg/dL, or mmol/L with `.` or `,`), or LO / HI; nil when it is empty or no value.
         private func glucose(_ cell: String) -> Int? {
-            if cell.uppercased() == "LO" { return GlucoseRange.lo }  // card-ok: reads a file's LO cell, never shown
-            if cell.uppercased() == "HI" { return GlucoseRange.hi }  // card-ok: reads a file's HI cell, never shown
-            guard let value = number(cell) else { return nil }
+            guard let value = number(cell) else {
+                return switch cell.uppercased() {
+                case "LO": GlucoseRange.lo  // card-ok: reads a file's LO cell, never shown
+                case "HI": GlucoseRange.hi  // card-ok: reads a file's HI cell, never shown
+                default: nil
+                }
+            }
             let mgdl = ((layout.isMmol ? value * GlucoseUnit.mgdlPerMmol : value) + 0.5).rounded(.down)
             guard mgdl > 0, mgdl < 2000 else { return nil }
             return GlucoseRange.normalised(Reading(t: .now, mgdl: Int(mgdl))).mgdl
         }
 
         private func number(_ cell: String) -> Double? {
-            guard !cell.isEmpty, let value = Double(cell.replacing(",", with: ".")), value.isFinite else { return nil }
-            return value
+            guard !cell.isEmpty else { return nil }
+            let value = Double(cell) ?? (cell.utf8.contains(0x2C) ? Double(cell.replacing(",", with: ".")) : nil)
+            return value.flatMap { $0.isFinite ? $0 : nil }
         }
     }
 
@@ -454,8 +469,14 @@ private struct Cells {
     var count: Int { cells.count }
 
     subscript(_ i: Int) -> String {
-        guard i < cells.count, !cells[i].isEmpty else { return "" }
-        return String(decoding: cells[i], as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard i < cells.count else { return "" }
+        var cell = cells[i]
+        while let c = cell.first, c == 0x20 || (0x09...0x0D).contains(c) { cell.removeFirst() }
+        while let c = cell.last, c == 0x20 || (0x09...0x0D).contains(c) { cell.removeLast() }
+        guard let first = cell.first, let last = cell.last else { return "" }
+        let text = String(decoding: cell, as: UTF8.self)
+        // another kind of space may stand at its ends
+        return first < 0x80 && last < 0x80 ? text : text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// A data row: enough cells, and its record type.
@@ -478,6 +499,7 @@ private struct Cells {
 
     /// Sukrara's own time column, `2026-10-05T10:20:30+02:00`, as epoch seconds.
     var iso: Int? {
+        guard cells.count > 19, !cells[19].isEmpty else { return nil }
         let s = Array(self[19].utf8)
         func digits(_ from: Int, _ count: Int) -> Int? {
             guard from + count <= s.count else { return nil }

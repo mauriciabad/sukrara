@@ -12,6 +12,7 @@
         case night, lowAtNight, veryLowAtNight, afterInsulin, afterCarbs, sound, soundPack
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, levels
+        case files, imported, importing, importingSettings, importingOther, export, report
 
         static var atLaunch: DebugPage? {
             UserDefaults.standard.string(forKey: "page").flatMap(DebugPage.init)
@@ -34,7 +35,8 @@
             case .levels: [.levels]
             case .add, .edit, .log, .settings, .alerts, .lowAlert, .reliability, .following, .muteUntil, .source,
                 .sensor, .sensorEnd, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,
-                .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack:
+                .night, .lowAtNight, .veryLowAtNight, .afterInsulin, .afterCarbs, .sound, .soundPack,
+                .files, .imported, .importing, .importingSettings, .importingOther, .export, .report:
                 nil
             }
         }
@@ -75,6 +77,9 @@
                 case .afterCarbs: alerts(.mute(.afterCarbs))
                 case .sound: alerts(.byDay(.low), .sound(.low))
                 case .soundPack: alerts(.sound(nil))
+                case .files, .imported, .importing, .importingSettings, .importingOther: ExampleFiles(page: page)
+                case .export: NavigationStack { if let desk = model.fileDesk { ExportView(desk: desk) } }
+                case .report: NavigationStack { ReportPage() }
                 case .lowAlert: NavigationStack { AlertView(kind: .low, draft: AlertsDraft(model)) }
                 case .reliability: NavigationStack { ReliabilityView() }
                 case .muteUntil: HomeView().sheet(isPresented: .constant(true)) { MuteUntilView(model.alerts.muteAll) }
