@@ -361,7 +361,11 @@ class SourceManagerTest {
             r.store.save(scan)
             r.manager.start()
             runCurrent()
-            assertEquals(scanned.epochSecond, r.manager.sensorInfo.value?.scannedEpoch)
+            assertEquals(
+                scanned.epochSecond,
+                r.manager.sensorInfo.value
+                    ?.scannedEpoch,
+            )
             assertEquals(scanned.epochSecond, scan.infoFrom(start.epochSecond + 60).scannedEpoch)
             assertEquals("not known by the version before", 0L, pairing.info?.scannedEpoch)
             r.manager.stop()
