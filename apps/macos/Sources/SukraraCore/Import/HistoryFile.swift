@@ -26,10 +26,16 @@ public struct HistoryFile: Sendable {
         /// and iOS would end the app, its alerts too.
         case tooMuch
         case unreadable
+
+        /// `cell` is shown to the person: not a whole file of it.
+        static func noDate(_ cell: String) -> Problem { .unknownDates(Treatment.truncated(cell, bytes: 40)) }
     }
 
     /// Ten years of a sensor read every 2 minutes, and a hundred treatments a week for ten years twice over.
     static let mostReadings = 3_000_000, mostEntries = 100_000
+    /// `mostReadings` as LibreView writes them are about 330 MB. What a file has beside readings and treatments (rows
+    /// left out, devices, notes) is kept while it is read, and only this holds it.
+    static let mostBytes = 400_000_000
     /// The first year of glucose from a sensor on a phone: what a file dates before it was written with a wrong clock.
     private static let oldest = 946_684_800  // 2000-01-01
 
@@ -82,6 +88,7 @@ public struct HistoryFile: Sendable {
         guard let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int else {
             throw Problem.unreadable
         }
+        guard size <= mostBytes else { throw Problem.tooMuch }
         return try read(size: max(size, 1), zone: zone, now: now, progress: progress) {
             guard let file = try? FileHandle(forReadingFrom: url) else { throw Problem.unreadable }
             return {
@@ -176,11 +183,11 @@ public struct HistoryFile: Sendable {
                 guard row.type != nil, row.iso == nil else { continue }
                 let cell = row[2]
                 guard !cell.isEmpty else { continue }
-                guard let parts = FileDates.split(cell) else { throw Problem.unknownDates(cell) }
+                guard let parts = FileDates.split(cell) else { throw Problem.noDate(cell) }
                 vote.add(parts, cell)
                 isDated = true
             }
-            if isDated, vote.order == nil { throw Problem.unknownDates(vote.misfit ?? "") }
+            if isDated, vote.order == nil { throw Problem.noDate(vote.misfit ?? "") }
             let order = isDated ? vote.order : nil
             return Layout(
                 separator: separator, isMmol: header[4].lowercased().contains("mmol"),
