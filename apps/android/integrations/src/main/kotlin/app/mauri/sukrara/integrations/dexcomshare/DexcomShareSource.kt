@@ -42,7 +42,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.time.Duration
@@ -389,7 +393,7 @@ class DexcomShareSource(
             val hold = hold()
             if (hold != null) {
                 val (health, waitS) = hold
-                live.value = live.value.copy(outcome = health)
+                live.update { it.copy(outcome = health) }
                 publish()
                 holdUntilS = clock.now().epochSecond + waitS
                 timer.await(waitS, waitS, held = ::held) { publish() }
@@ -407,7 +411,7 @@ class DexcomShareSource(
             times = if (c.outcome == last) times + 1 else 1
             last = c.outcome
             val waitS = settle(c, times)
-            live.value = live.value.copy(outcome = c.health, online = network.online(), newest = c.newest ?: live.value.newest)
+            live.update { it.copy(outcome = c.health, online = network.online(), newest = c.newest ?: it.newest) }
             publish()
             val nowS = clock.now().epochSecond
             val quietS = nowS - maxOf(live.value.newest?.epochSecond ?: 0, startedS)
@@ -490,7 +494,7 @@ class DexcomShareSource(
         if (reads.identity != identity) {
             // another account: what the last one had says nothing of this one
             reads = Reads(identity)
-            live.value = live.value.copy(newest = null)
+            live.update { it.copy(newest = null) }
         }
         val mine = reads
         val askedS = clock.now().epochSecond
@@ -546,9 +550,16 @@ class DexcomShareSource(
         return Cycle(DexcomOutcome.Ok, mine.newestS?.let(Instant::ofEpochSecond), round = r)
     }
 
-    private suspend fun publish() {
-        val l = live.value.copy(online = network.online())
-        live.value = l
+    /**
+     * One look after the other, each at what is so as its turn comes: one that began before an answer (the sensor's life has one beside
+     * the calls) would take it back.
+     */
+    private val looking = Mutex()
+
+    private suspend fun publish() = looking.withLock { look() }
+
+    private suspend fun look() {
+        val l = live.updateAndGet { it.copy(online = network.online()) }
         val now = clock.now()
         val sensor = effective(life.first(), now)
         sensorFlow.value = sensor?.said(l.newest, now) ?: SensorState.Active(endsAt = null)

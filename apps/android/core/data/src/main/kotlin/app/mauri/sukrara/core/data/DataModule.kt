@@ -49,6 +49,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,12 +60,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.io.File
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * How long the sharing ledger is kept: protocol bookkeeping only. Readings and treatments are never deleted for their
@@ -107,7 +110,7 @@ class DataModule(
 ) {
     /** Lives as long as the process: DataStore instances must never be closed and reopened on the same file. */
     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
-    private val typedStores = mutableMapOf<String, TypedStore<*>>()
+    private val typedStores: MutableMap<String, TypedStore<*>> = ConcurrentHashMap()
 
     /** Every damaged file found; non-empty = the home screen shows the problem. */
     val corruption = CorruptionLog()
@@ -360,6 +363,15 @@ class DataModule(
         return store
     }
 
+    /**
+     * Before the process ends: every typed state the disk refused just now is written as soon as it takes it. A full disk never does,
+     * so the caller says how long.
+     */
+    suspend fun saveWhatWaits() =
+        coroutineScope {
+            for (store in typedStores.values) launch { while (!store.saveNow()) delay(SAVE_AGAIN_MS) }
+        }
+
     /** A plain file under `files/` with atomic writes and quarantine on damage (for formats DataStore doesn't fit). */
     fun <T> fileStore(
         relativePath: String,
@@ -468,6 +480,7 @@ class DataModule(
 
     private companion object {
         const val LET_GO_MS = 3_000L
+        const val SAVE_AGAIN_MS = 50L
 
         /** What comes back from a damaged database: what the person has, then what sharing already handled. */
         val HISTORY_TABLES = listOf("readings", "treatments", "pen_ledger", "seen_wraps", "outbox", "rejects")

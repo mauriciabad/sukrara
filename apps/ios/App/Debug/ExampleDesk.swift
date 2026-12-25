@@ -12,7 +12,8 @@
     /// it is.
     ///
     /// `-value 50`: always that. `-values 50,50,110,-`: one a reading, the last for ever; `-` = nothing comes. `-kind
-    /// libreLinkUp`: as if from there, so asked and not heard. `-endsIn 62`: the sensor ends in so many minutes, with `-ends anew` counted from now again. On a simulator a push brings a reading too
+    /// libreLinkUp`: as if from there, so asked and not heard; `-kind sukrara`: as if from Ana's phone, with `-theirNight 1` her
+    /// night alerts on. `-endsIn 62`: the sensor ends in so many minutes, with `-ends anew` counted from now again. On a simulator a push brings a reading too
     /// (`ExampleWake`), also with the app asleep, as a sensor would.
     final class ExampleDesk: Desk {
         private var tell: (SourceNews) -> Void = { _ in }
@@ -24,7 +25,8 @@
 
         init(every: Double = 60) {
             let kind = UserDefaults.standard.string(forKey: "kind").flatMap(SourceKind.init(rawValue:)) ?? .sensor
-            source = SourceFacts(person: .yours, kind: kind, pairing: kind == .sensor ? .paired : .none)
+            source = SourceFacts(
+                person: kind == .sukrara ? .theirs : .yours, kind: kind, pairing: kind == .sensor ? .paired : .none)
             self.every = every
             Self.current = self
         }
@@ -43,6 +45,13 @@
                 return tell(.history(nil))
             }
             tell(.history("example"))
+            if source.kind == .sukrara {
+                var hers = FollowerSnapshot.empty
+                let night = UserDefaults.standard.bool(forKey: "theirNight")
+                hers.wearerSettings = MirroredSettings(u: 1, json: #"{"alerts":{"night":{"on":\#(night)}}}"#)
+                tell(.link(LinkFacts(state: .following, name: "Ana")))
+                tell(.wearer(hers))
+            }
             let now = Date.now
             // a restart of the example doesn't move it
             let kept = UserDefaults.standard

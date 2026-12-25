@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -192,6 +193,12 @@ class LogicProcess(
             edit(dir, "histories") { JsonObject(it + ("now" to JsonPrimitive(id))) }
             edit(dir, "source") { JsonObject(emptyMap()) }
         }
+
+        /** Both copies of the file [name] over [dir] open in another program, as a virus scanner has them: Windows won't let them be replaced. */
+        fun hold(
+            dir: File,
+            name: String,
+        ) = listOf(name, "$name-backup").map { RandomAccessFile(File(dir, "files/state/$it.json"), "r") }
 
         /** Both copies of the file [name] over [dir], as [change] makes them: what a process that ended somewhere leaves. */
         fun edit(

@@ -114,6 +114,12 @@ abstract partial class AppModel
         Touch();
     }
 
+    /// <summary>Nothing the logic keeps reaches the disk, in words; null = all is saved. It goes by itself.</summary>
+    public virtual NoticeContent? NotSaving => null;
+
+    /// <summary>Whether that is for want of room.</summary>
+    public virtual bool DiskFull => false;
+
     /// <summary>A pump is linked to her own glucose and <i>Alert sources</i> isn't answered (contracts/alerts/SPEC.md
     /// §2): the panel asks where the alerts should ring.</summary>
     public bool ShowsRingsTip =>
@@ -150,7 +156,7 @@ abstract partial class AppModel
             SetupDone = setupDone,
             Alerting = Alerts?.Ui.Active.Count > 0,
             OtherNotice = ShowsNotificationsWarning || ShowsRingsTip || ShowsIconTip || Blocked.Count > 0 || StopNews != null
-                || Alerts?.FailedSteps.Count > 0 || Updates?.Reminder != null || AskFailed || Damaged != null
+                || Alerts?.FailedSteps.Count > 0 || Updates?.Reminder != null || AskFailed || Damaged != null || NotSaving != null
                 || SettingsFile is { } file && (file.Unsaved != null || file.Lost != null),
             CardShown = NoDataReason == null,
         }, Now);

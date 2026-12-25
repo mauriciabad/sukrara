@@ -29,6 +29,7 @@ import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.ServiceState
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.SourceSpec
+import app.mauri.sukrara.core.model.StorageTrouble
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TrendUse
@@ -78,6 +79,8 @@ import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -155,11 +158,13 @@ class Logic(
     /** Whose history is here, and the others that are kept. */
     val people =
         HistoryIndex().let { none ->
+            val index = data.typedStore("histories", HistoryIndex.serializer(), none, none)
             Histories(
-                data.typedStore("histories", HistoryIndex.serializer(), none, none),
+                index,
                 data.typedStore("histories-backup", HistoryIndex.serializer(), none, none),
                 storage,
                 moment.clock,
+                index::saveNow,
             )
         }
 
@@ -498,6 +503,15 @@ class Logic(
 
     /** The loop that runs the rules by the time. */
     val loop = RulesLoop(clock, { alerts }, send) { log("alerts", it) }
+
+    /** What isn't saved, once it has lasted: a file that another program holds for a moment is nobody's worry. */
+    val unsaved: StateFlow<StorageTrouble?> by lazy {
+        data.storage.trouble
+            .transformLatest { t ->
+                if (t != null) delay(LASTS_MS)
+                emit(t)
+            }.stateIn(scope, SharingStarted.Eagerly, null)
+    }
 
     /** When the source last answered in this run (epoch s); null = not yet, or it can't tell. */
     val answeredAt: StateFlow<Long?> by lazy {
@@ -838,7 +852,7 @@ class Logic(
                 scope.keep("an empty history") {
                     closing?.join()
                     sites.forget(before)
-                    people.delete(before)
+                    people.deleteOnceItCan(before)
                 }
             }
         } catch (e: Exception) {
@@ -972,12 +986,15 @@ class Logic(
         }
     }
 
-    /** Deletes a history that isn't the one here, for good. */
-    suspend fun deleteKept(id: String): Boolean {
+    /** Deletes a history that isn't the one here, for good; [waits]: as soon as it can go. */
+    suspend fun deleteKept(
+        id: String,
+        waits: Boolean = false,
+    ): Boolean {
         val gone = people.now().others.firstOrNull { it.id == id } ?: return false
         closing?.join()
         sites.forget(id)
-        if (!people.delete(id)) return false
+        if (!(if (waits) people.deleteOnceItCan(id) else people.delete(id))) return false
         people.update { it.changed() }
         // the next account's person is no longer compared with them
         lluState.update { s -> if (Whom(SourceKind.LibreLinkUp, s.held).key in gone.people) s.copy(held = "") else s }
@@ -1052,7 +1069,7 @@ class Logic(
                     before()
                 }
                 val left = if (nobodys) logsHere(logged) else logged.isEmpty()
-                if (left && (was == null || nobodys && !holds)) scope.keep("a history nobody read") { deleteKept(here.id) }
+                if (left && (was == null || nobodys && !holds)) scope.keep("a history nobody read") { deleteKept(here.id, waits = true) }
             }
             read
         }
@@ -1075,6 +1092,7 @@ class Logic(
 
         private const val ASKED_MS = 20_000L
         private const val SENT_MS = 5_000L
+        private const val LASTS_MS = 5_000L
 
         /** Readings in one answer: a month of the ones that come each minute. */
         private const val STORED = 50_000

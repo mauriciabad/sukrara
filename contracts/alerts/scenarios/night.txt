@@ -116,3 +116,69 @@ settings night=on night.high=250
 15  zone +00:00   => clear high           # 06:45 again
 30                => High glucose         # 07:00: also its repeat, 15 min after the last one was up
 31
+
+# "The first night" (SPEC.md §1, #405): `night=on` turns night alerts on as Settings does. Every case of what is stored:
+# contracts/alerts/first-night.json.
+scenario The first night is a copy of the day: its levels, and what is off by day  # #405
+at 21:50
+settings low=80 low.repeat=60 high=off
+  0  set night=on
+  5  glucose 75   => Low glucose          # 21:55, day: low below 80
+ 10                                       # 22:00, night: the same low goes on
+ 20  glucose 90   => clear low
+ 30  glucose 200                          # highs are off at night too
+ 60
+
+scenario The first night rings as the day does  # #405
+sound
+at 21:50
+settings low.alarm=on low.repeat=60 very_low.alarm=off very_low.repeat=60
+  0  set night=on
+ 20  glucose 65   => Low glucose (alarm)        # 22:10
+ 30  glucose 50   => clear low; Very low glucose
+ 31
+
+scenario A very low that is off by day still alerts from the first night on  # #405
+at 21:50
+settings very_low=off low=off
+  0  set night=on
+  5  glucose 50                           # 21:55, day: off
+ 10               => Very low glucose     # 22:00, night
+ 11
+
+scenario The day changed after the first night leaves the night as it is  # #405
+at 22:10
+settings low=80 night=on
+  0  set low=65
+  5  glucose 75   => Low glucose          # at night still below 80
+  6
+
+scenario Night alerts off and on again are as they were left, not a new copy of the day  # #405
+at 22:10
+settings night=on night.low=90
+  0  set night=off
+  1  set low=65
+  5  glucose 80                           # as by day: in range
+ 10  set night=on => Low glucose
+ 11
+
+scenario A night left as it began comes back too, though the day changed meanwhile  # #405
+at 22:10
+settings night=on
+  0  set night=off
+  1  set low=80 high=off
+  5  glucose 75   => Low glucose          # as by day: below 80
+  8  set night=on => clear low            # the night's own 70
+ 20  glucose 200  => High glucose         # and its highs
+ 21
+
+scenario The wearer's first night is their followers' too  # #405
+mirror
+at 21:50
+settings low=80 low.repeat=60 high=off
+  0  set night=on
+  5  glucose 75   => Low glucose; follower Low glucose
+ 10                                       # 22:00
+ 20  glucose 90   => clear low; follower clear low
+ 30  glucose 200
+ 60

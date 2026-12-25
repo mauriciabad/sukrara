@@ -203,6 +203,7 @@ object SettingsSpec {
         SettingInfo("alerts.pump", "set", null, false, null, "alerts:alerts", "defaults:alerts", "pump", null, null, listOf()),
         SettingInfo("alerts.sensorEnded", "bool", null, false, null, "alerts:alerts", "defaults:alerts", "sensorEnded", null, null, listOf()),
         SettingInfo("alerts.night.on", "bool", null, true, "alerts.night.on", "alerts:alerts", "defaults:alerts", "night.on", null, null, listOf()),
+        SettingInfo("alerts.night.set", "state", null, false, null, "alerts:alerts", "defaults:alerts", "night.set", null, null, listOf()),
         SettingInfo("alerts.night.from", "time", null, true, "alerts.night.from", "alerts:alerts", "defaults:alerts", "night.from", null, null, listOf()),
         SettingInfo("alerts.night.to", "time", null, true, "alerts.night.to", "alerts:alerts", "defaults:alerts", "night.to", null, null, listOf()),
         SettingInfo("alerts.night.kind.on", "bool", null, true, "alerts.night.alerts.{kind}.on", "alerts:alerts", "defaults:alerts", "night.alerts.{kind}.on", null, null, listOf("no_data")),

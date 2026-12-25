@@ -67,11 +67,12 @@ final class AppServices: ServiceStarting {
     let secrets: any SecretStoring
 
     /// `widget`: creates the widget feed when the plan allows it (tests write to a scratch file). `updater`: makes the
-    /// updater when the plan allows it.
+    /// updater when the plan allows it. `defaults`: a test's own, kept in memory; nil = the plan's.
     init(
         plan: LaunchPlan, entitlements: Entitlements = .current(),
         widget: @escaping () -> WidgetFeed = { WidgetFeed() },
-        updater: (() -> any UpdaterEngine)? = nil
+        updater: (() -> any UpdaterEngine)? = nil,
+        defaults: UserDefaults? = nil
     ) {
         self.plan = plan
         makeUpdater = updater
@@ -83,7 +84,7 @@ final class AppServices: ServiceStarting {
         #endif
         self.secrets = secrets
         makeWidget = widget
-        defaults = plan.data.defaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+        self.defaults = defaults ?? plan.data.defaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
     }
 
     /// The wearer's mirrored settings while following (from the follower snapshots), nil otherwise.

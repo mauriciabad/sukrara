@@ -6,6 +6,7 @@ import Observation
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
+import SukraraShare
 
 /// The settings window's state over the store: the panes, "Settings from", the card settings, the unit, the wearer's
 /// mirrored values. Every change applies at once; the app picks it up through the defaults change.
@@ -598,6 +599,18 @@ public final class SettingsModel {
     }
 
     // MARK: alert settings
+
+    /// The follow as its runtime says it: what an earlier version stored of the night is settled (`AlertSettingsStore`),
+    /// before the rules run with it. `theirs`: the wearer's settings while they are the source. Following nobody may only
+    /// mean that the follow isn't read yet.
+    func settleNight(_ link: LinkState, _ theirs: WearerSettings?) {
+        switch link {
+        case .following where theirs != nil:
+            alerts.settleNight(inTheirs: settingsFrom == .wearer && theirs?.bool("alerts.night.on") == true)
+        case .joining, .requested: alerts.settleNight(inTheirs: false)
+        default: break
+        }
+    }
 
     /// The alert rules in use as the Alerts pane shows them: the wearer's mirrored values, the defaults (Default) or
     /// this Mac's own; what isn't mirrored is always this Mac's. Her *Alert sources* only on her own glucose (SPEC §2).

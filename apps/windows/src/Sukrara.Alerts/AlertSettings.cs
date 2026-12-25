@@ -71,6 +71,14 @@ public sealed record NightSettings
     public int To { get; init; } = DefaultTo;
     /// <summary>In the kinds' order.</summary>
     public ValueList<AlertRule> Rules { get; init; } = AlertRule.AllDefaults;
+    /// <summary>SPEC §3 <c>night.set</c>: this night was made here, by turning it on or by a change to one of its alerts.
+    /// Read <see cref="IsSet"/>, never this. (The Mac's can be missing: an earlier version's, which Windows never had.)
+    /// </summary>
+    public bool Set { get; init; }
+
+    /// <summary>This night has rules of its own, which come back as they were left. Else it is as the day
+    /// (<see cref="AlertSettings.NightOrDay"/>).</summary>
+    public bool IsSet => Set || On || Rules != AlertRule.AllDefaults;
 
     /// <summary><paramref name="kind"/>'s night rule; very low can't be off at night (the safety net).</summary>
     public AlertRule this[AlertKind kind] =>
@@ -169,6 +177,13 @@ public static class RingPresets
 /// <summary>How an alert rings on this device (SPEC §2 "Alert sources").</summary>
 public enum AlertRing { Alarm, Notification, Silent }
 
+/// <summary>What an alert's page says of its night under <i>Like an alarm</i> (SPEC §1 "The first night"): <c>Too</c> =
+/// <i>At night too</i>, the night was never set here, so what is chosen by day goes for it as well;
+/// <c>TooNotification</c> = <i>At night too: a notification</i>, the same with the alarm off, for <i>too</i> alone could be
+/// read as if it rang then; the others = <i>At night:
+/// like an alarm</i>, <i>a notification</i> or <i>off</i>, the night has its own, whatever is chosen by day.</summary>
+public enum AtNight { Too, TooNotification, Alarm, Notification, Off }
+
 /// <summary>The alert settings: SPEC §3 JSON, the same keys on every app, and the shape the wearer mirrors to
 /// followers. </summary>
 public sealed record AlertSettings
@@ -212,6 +227,48 @@ public sealed record AlertSettings
 
     /// <summary>These settings with <paramref name="kind"/>'s rule replaced (Swift's <c>s[kind] = rule</c>).</summary>
     public AlertSettings With(AlertKind kind, AlertRule rule) => this with { Rules = Rules.With(kind, rule) };
+
+    /// <summary>The day's rules as a night has them: a very low can't be off (the safety net).</summary>
+    ValueList<AlertRule> DayAtNight => Rules.With(AlertKind.VeryLow, this[AlertKind.VeryLow] with { On = true });
+
+    /// <summary>The night as it is, or as it would begin: the day's rules while it was never set here (SPEC §1 "The first
+    /// night"). On a follower's too, where the wearer's night can be on though this device never had one.</summary>
+    public NightSettings NightOrDay => Night.IsSet ? Night : Night with { Rules = DayAtNight };
+
+    /// <summary>Every alert is at night as by day: it was never set, or nothing in it was changed yet.</summary>
+    public bool NightIsAsDay
+    {
+        get
+        {
+            var (night, day) = (NightOrDay, DayAtNight);
+            return AlertKind.AllCases.All(kind => night[kind] == day[(int)kind]);
+        }
+    }
+
+    /// <summary>Night alerts turned on or off: the first time they begin as a copy of the day; from then on they are as
+    /// they were left.</summary>
+    public AlertSettings TurnNight(bool on) => this with
+    {
+        Night = on ? NightOrDay with { On = true, Set = true } : Night with { On = false, Set = Night.IsSet },
+    };
+
+    /// <summary>One alert's night rule changed. Of a night never set here the rest is the day's.</summary>
+    public AlertSettings ChangeNight(AlertKind kind, Func<AlertRule, AlertRule> change) => this with
+    {
+        Night = NightOrDay.With(kind, change(NightOrDay[kind])) with { Set = true },
+    };
+
+    /// <summary>What <paramref name="kind"/>'s page says of its night; null = nothing, no night rules ever come. Asked of the
+    /// settings in use. <paramref name="setHere"/>: this device's own night was set (<see cref="NightSettings.IsSet"/>); in
+    /// the wearer's night the one in use always says it was.</summary>
+    public AtNight? AtNightOf(AlertKind kind, bool setHere)
+    {
+        if (!On || !Night.On || Night.From == Night.To) return null;
+        var rule = Night[kind];
+        if (!rule.On) return AtNight.Off;
+        if (!setHere && this[kind].On) return rule.Alarm ? AtNight.Too : AtNight.TooNotification;
+        return rule.Alarm ? AtNight.Alarm : AtNight.Notification;
+    }
 
     /// <summary>These settings with the rules in force at <paramref name="t"/>: the night set inside its window, else
     /// as they are (SPEC §1).</summary>
@@ -364,6 +421,7 @@ public sealed record AlertSettings
                 To = Minute(night["to"], d.Night.To),
                 // never off at night
                 Rules = nightRules.With(AlertKind.VeryLow, nightRules[(int)AlertKind.VeryLow] with { On = true }),
+                Set = night["set"].Bool ?? d.Night.Set,
             },
             MuteAfterInsulin = Quiet(root["muteAfterInsulin"], d.MuteAfterInsulin, SettingsSpec.MuteInsulin),
             MuteFallingHigh = Quiet(root["muteFallingHigh"], d.MuteFallingHigh, SettingsSpec.MuteFalling),
@@ -439,6 +497,7 @@ public sealed record AlertSettings
                 ["on"] = Night.On,
                 ["from"] = Night.From,
                 ["to"] = Night.To,
+                ["set"] = Night.Set,
                 ["alerts"] = Alerts(k => Night[k]),
             },
             ["persistence"] = new JsonObject

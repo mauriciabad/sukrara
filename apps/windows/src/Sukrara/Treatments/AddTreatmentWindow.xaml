@@ -10,7 +10,7 @@
   </Window.SystemBackdrop>
   <Grid>
     <!-- as tall as what it holds: the window follows it -->
-    <Grid x:Name="Root" Width="500" VerticalAlignment="Top" RowDefinitions="32,Auto">
+    <Grid x:Name="Root" VerticalAlignment="Top" RowDefinitions="32,Auto">
       <!-- the window is moved by it; its close button is Windows' own -->
       <Grid x:Name="Bar" />
       <StackPanel Grid.Row="1" Padding="20,0,20,20" Spacing="14">

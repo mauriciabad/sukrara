@@ -26,6 +26,17 @@ static class LogicText
         };
     }
 
+    /// <summary>Nothing the logic keeps reaches the disk: it goes on in memory and tries again by itself.</summary>
+    public static NoticeContent NotSaving(string trouble) => trouble == "full"
+        ? new(
+            L10n.T("Your PC's storage is full"),
+            L10n.T("Sukrara can't save new readings. Alerts still work, but what isn't saved is lost if Sukrara closes."),
+            NoticeTone.Error)
+        : new(
+            L10n.T("Sukrara can't save on this PC"),
+            $"{L10n.T("The PC's storage isn't taking new readings. Alerts still work, but what isn't saved is lost if Sukrara closes.")} {L10n.T("Sukrara keeps trying.")}",
+            NoticeTone.Error);
+
     /// <summary>The logic set a damaged file aside and goes on without what was in it.</summary>
     public static NoticeContent Damaged(string what) => new(
         what switch

@@ -35,6 +35,9 @@ private struct SilentLow: View {
     var body: some View {
         let rules = model.alerts.rules
         let unit = model.look.unit
+        let (veryLow, noReadings) = (
+            AlertControl.alarm(.veryLow, atNight: false), AlertControl.alarm(.noData, atNight: false)
+        )
         StartPage(
             title: Text("Should a low ring in silent mode too?"),
             line: Text(
@@ -53,12 +56,12 @@ private struct SilentLow: View {
             }
             .sensoryFeedback(.selection, trigger: rings)
             Section {
-                Toggle(isOn: $draft.rules[.veryLow].alarm) {
+                Toggle(isOn: draft.rules(by: veryLow)[.veryLow].alarm) {
                     Text(verbatim: Words.alert(.veryLow))
                     Text(verbatim: Words.level(.veryLow, rules[.veryLow].threshold, unit))
                 }
-                .asksFirst(draft) { $0 == .noAlarm(.veryLow, atNight: false) }
-                Toggle(isOn: $draft.rules[.noData].alarm) {
+                .asksFirst(draft, at: veryLow)
+                Toggle(isOn: draft.rules(by: noReadings)[.noData].alarm) {
                     Text(verbatim: Words.alert(.noData))
                     let time = Durations.text(Int(rules[.noData].threshold))
                     if model.source.mustBeAsked {
@@ -67,7 +70,7 @@ private struct SilentLow: View {
                         Text("When they stop for \(time)")
                     }
                 }
-                .asksFirst(draft) { $0 == .noAlarm(.noData, atNight: false) }
+                .asksFirst(draft, at: noReadings)
             } header: {
                 Text("Also Ring in Silent Mode")
             } footer: {

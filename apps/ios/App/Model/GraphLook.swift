@@ -59,6 +59,12 @@ final class GraphLook {
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var history: String?
     @ObservationIgnored private var notchAt: TimeInterval?
+    /// What `moment` was made of, for `readAgain`: the time touched, which may be beside the reading's, and how much time a
+    /// finger covers.
+    @ObservationIgnored private var read: (t: TimeInterval, near: TimeInterval)?
+    @ObservationIgnored private var marks: [GraphMark] = []
+    /// When the last thing logged here was done that the graph went to (`LogChange.at`).
+    @ObservationIgnored private var followed: Date?
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var counted:
         (now: TimeInterval, newest: GraphReading?, config: GraphConfig, of: SlotNumbers)?
@@ -114,6 +120,14 @@ final class GraphLook {
             }
         }
         held = readings
+        readAgain()
+    }
+
+    /// The log's marks, whenever it changes.
+    func take(_ marks: [GraphMark]) {
+        guard marks != self.marks else { return }
+        self.marks = marks
+        readAgain()
     }
 
     private func forget() {
@@ -147,6 +161,7 @@ final class GraphLook {
             let next = older.first?.t ?? held.first?.t ?? known
             older.insert(contentsOf: more[..<more.firstIndex(from: next)], at: 0)
             (askedFrom, asking) = (from, nil)
+            readAgain()
             readOn(reach)
         }
     }
@@ -248,7 +263,14 @@ final class GraphLook {
             : (scroll.end ?? reach.now) - scroll.span(reach.usual) - reach.first >= ChartScroll.sameSpan
     }
 
-    /// What was just logged here is seen: a window without its time goes to where it is.
+    /// What was logged here at `date` is seen, once: when the *Undo* of something newer goes, this is no news.
+    func show(_ t: TimeInterval, loggedAt date: Date, _ reach: GraphReach) {
+        guard date > followed ?? .distantPast else { return }
+        followed = date
+        show(t, reach)
+    }
+
+    /// A window without the time `t` goes to where it is.
     func show(_ t: TimeInterval, _ reach: GraphReach) {
         let end = scroll.end ?? reach.now
         guard t > end || t < end - scroll.span(reach.usual) else { return }
@@ -341,8 +363,11 @@ final class GraphLook {
     func step(later: Bool, _ marks: [GraphMark], _ reach: GraphReach) {
         let step = GraphReach.step(scroll.span(reach.usual))
         guard let moment else {
-            // the first one says where the finger would be: the newest reading in the window
-            return put(self.moment(at: scroll.end ?? reach.now, marks, reach))
+            // the first one says the newest reading in the window, however late its source is; that there is none only when
+            // the whole window has none
+            let end = scroll.end ?? reach.now
+            let newest = last(before: end + 1).flatMap { $0.t >= end - scroll.span(reach.usual) ? $0.t : nil }
+            return put(self.moment(at: newest ?? end, marks, reach))
         }
         guard let next = neighbour(of: moment.t, step, later: later) else { return }
         put(self.moment(at: next.t, marks, reach))
@@ -376,12 +401,27 @@ final class GraphLook {
     }
 
     private func moment(at t: TimeInterval, _ marks: [GraphMark], _ reach: GraphReach) -> GraphMoment {
-        let near = reach.seconds(GraphReach.finger, scroll.span(reach.usual))
+        self.marks = marks
+        let (t, near) = (min(t, reach.now), reach.seconds(GraphReach.finger, scroll.span(reach.usual)))
+        read = (t, near)
+        return moment(at: t, near: near)
+    }
+
+    private func moment(at t: TimeInterval, near: TimeInterval) -> GraphMoment {
         let around = near + GraphLook.farthest
         let readings = [older, held].flatMap {
             $0[$0.firstIndex(from: t - around)..<$0.firstIndex(from: t + around)]
         }
-        return GraphMoment.at(min(t, reach.now), readings: readings, marks: marks, near: near)
+        return GraphMoment.at(t, readings: readings, marks: marks, near: near)
+    }
+
+    /// The source corrected a reading or filled a gap, or the log was changed: the moment that is read says so, and stays
+    /// where it is, at its reading's own time and with what was logged around the place touched.
+    private func readAgain() {
+        guard let moment, let read else { return }
+        let new = self.moment(at: moment.t, near: read.near)
+        let logged = self.moment(at: read.t, near: read.near).entries
+        put(GraphMoment(t: new.t, reading: new.reading, entries: logged))
     }
 
     /// No reading further than this from a moment has to do with it.

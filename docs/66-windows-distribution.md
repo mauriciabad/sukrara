@@ -117,8 +117,9 @@ updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back
    build --logic …`. It refuses a changed tree and an app without a key, builds x64 and arm64, puts the logic in, packs them, and checks
    every file: no symbols, no made-up data, the version, the processor. Of the logic it takes only a **release build, clean, of this very
    commit and of the page's version** (docs/67). The kind is read from the code in it, so a test build, which takes made-up readings, never
-   gets in. Nor does one whose Java has a known hole (`JAVA_LEAST`) or was taken from a JDK that nobody has looked at (`JDKS`: the checksum
-   of the whole folder; GitHub's machine brings one, and a newer machine another). Until there is one for arm64, Windows on ARM runs the x64
+   gets in. Nor does one whose Java has a known hole (`JAVA_LEAST`), trusts an authority whose keys came out (`DISTRUSTED`), or was taken
+   from another JDK than the one we looked at (`JDKS`: the checksum of the whole folder). It is Microsoft's build of OpenJDK, fetched from
+   them by its checksum (`JDK`, `windows-release.py fetch-jdk`); the logic's tests run on the same one. Until there is one for arm64, Windows on ARM runs the x64
    one, emulated, in its own process. A commit that isn't a release's builds nothing (`windows-release.py ready`), and a pull request never
    does: a fork's files would look like ours.
 3. **On the owner's Mac**, with the key (`release.py`'s step `github`): the files are fetched, compared with what was built, and signed with
@@ -221,9 +222,9 @@ a PC of our own · `package --logic <zip>` · the owner uploads both files; the 
 
 ## For the owner
 
-1. **The update key** is made (2026-12-25, on the owner's Mac, keychain account `sukrara-windows`); its public half is in `UpdateKey.cs`. Before
-   the first release: compare it once with what `generate_keys --account sukrara-windows -p` prints there. Whoever has the other half can change every
-   installed Sukrara. *It is the same / it isn't.*
+1. **The update key** is made (2026-12-25, on the owner's Mac, keychain account `sukrara-windows`); its public half is in `UpdateKey.cs`. The owner
+   keeps a copy of it outside that Mac, and it is the one the app has (`windows-release.py key`, 2026-12-25). Whoever has the other half can
+   change every installed Sukrara.
 2. **The licence's permission** for Microsoft's WinUI parts (GPL-3.0, section 7): the owner said yes, 2026-12-25. It is
    [LICENSE-EXCEPTION.md](../apps/windows/LICENSE-EXCEPTION.md); whoever knows such things may still look at it. The words are
    the GNU project's own model ([its FAQ](https://www.gnu.org/licenses/gpl-faq.html#GPLIncompatibleLibs), kept by

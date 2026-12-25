@@ -24,10 +24,24 @@ inputs:
   cache:
     description: The build cache's name (one per job; jobs build different tasks)
     required: true
+  jdk:
+    description: temurin, or microsoft = the JDK whose Java ships in the Windows app (tools/release/windows-release.py JDK)
+    default: temurin
 runs:
   using: composite
   steps:
+    - name: The JDK whose Java ships in the Windows app
+      if: inputs.jdk == 'microsoft'
+      shell: bash
+      run: python tools/release/windows-release.py fetch-jdk "$RUNNER_TEMP/jdk.zip"
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      if: inputs.jdk == 'microsoft'
+      with:
+        distribution: jdkfile
+        jdkFile: ${{ runner.temp }}/jdk.zip
+        java-version: '21'
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      if: inputs.jdk == 'temurin'
       with:
         distribution: temurin
         java-version: '21'

@@ -31,6 +31,7 @@ sealed partial class SettingsView : Page, IShown
         AutomationProperties.SetName(Path, L10n.T("Where this page is"));
         AutomationProperties.SetName(Search, L10n.T("Search settings"));
         Search.PlaceholderText = L10n.T("Search settings");
+        Search.Width = Kit.Wide(260, fix: 60);
         Key(VirtualKey.Left, VirtualKeyModifiers.Menu);
         Key(VirtualKey.GoBack, VirtualKeyModifiers.None);
         Loaded += (_, _) =>

@@ -201,20 +201,26 @@ class OnThisNetworkTest {
         home("192.168.1.23") { phones ->
             val ana = ana()
             phones["192.168.1.23"] = ana
-            var rows = 0
+            // the readings themselves, not how many lines: one whose trend changed goes out a second time
+            var before = emptySet<Pair<Long, Int>>()
             process(phones).use { p ->
                 p.reads("192.168.1.23", ana)
                 p.until("its history", 90) { lan().fill == Fill("fills") }
                 p.reads(60, ana)
                 p.await("the ring", 30) { it is Ring && it.kind == "low" && it.sound }
-                rows = p.rows().size
+                before = p.rows().toSet()
             }
             ana.asked.clear()
             process(phones).use { p ->
                 p.ready()
                 p.until("live") { lan().state == "live" }
                 assertEquals("ANA1", p.lan().reads)
-                p.until("everything of before") { rows().size >= rows }
+                try {
+                    p.until("everything of before") { rows().toSet().containsAll(before) }
+                } catch (e: IllegalStateException) {
+                    val gone = (before - p.rows().toSet()).map { (now() - it.first) / 60 }.sorted()
+                    throw AssertionError("${gone.size} readings of ${before.size} aren't back, ${gone.take(9)} … ${gone.takeLast(3)} min old; it has ${p.rows().size}; its log: ${p.log()}", e)
+                }
                 assertNull(p.lan().waits)
                 // the PC slept: the phone is asked again before the rules look
                 val asked = ana.asked.size

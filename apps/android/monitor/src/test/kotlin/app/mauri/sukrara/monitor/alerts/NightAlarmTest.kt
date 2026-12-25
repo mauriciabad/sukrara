@@ -79,4 +79,45 @@ class NightAlarmTest {
             assertEquals(!night, alarm(veryLow, 12, AlertKind.VERY_LOW, 50))
         }
     }
+
+    /** SPEC §1 "The first night": in the wearer's night, what a follower chose by day and no night here says otherwise. */
+    @Test fun aFollowersLowRingsAtNightAsByDay() {
+        val day = AlertSettings()
+        for (alarm in listOf(true, false)) {
+            val mine = day.withRule(AlertKind.LOW, day.rule(AlertKind.LOW).copy(alarm = alarm))
+            val theirs = day.turnNight(true)
+            assertEquals(alarm, alarm(AlertMirror.effective(mine, theirs), 23, AlertKind.LOW, 65))
+            assertEquals(alarm, alarm(AlertMirror.effective(mine, theirs), 12, AlertKind.LOW, 65))
+        }
+        val silent =
+            day
+                .withRule(
+                    AlertKind.LOW,
+                    day.rule(AlertKind.LOW).copy(alarm = true),
+                ).withNightRule(AlertKind.LOW) { it.copy(alarm = false) }
+        assertEquals(false, alarm(AlertMirror.effective(silent, day.turnNight(true)), 23, AlertKind.LOW, 65))
+    }
+
+    /**
+     * The rules run before an update is settled (it waits for the follow, and after a restart for the unlock): what an earlier
+     * version stored rings in the wearer's night as it did there, and a night made quieter here stays as quiet.
+     */
+    @Test fun beforeAnUpdateIsSettledTheNightIsAsLoudAsItWas() {
+        val day = AlertSettings()
+        val theirs = day.turnNight(true)
+        val quietDay =
+            day
+                .withRule(AlertKind.VERY_LOW, day.rule(AlertKind.VERY_LOW).copy(alarm = false))
+                .withRule(AlertKind.NO_DATA, day.rule(AlertKind.NO_DATA).copy(on = false))
+                .let { it.copy(night = it.night.copy(set = null)) }
+        val used = AlertMirror.effective(quietDay, theirs)
+        assertEquals(true, alarm(used, 23, AlertKind.VERY_LOW, 50))
+        assertEquals(false, alarm(used, 12, AlertKind.VERY_LOW, 50))
+        assertEquals(true to false, used.night.rule(AlertKind.NO_DATA).on to used.rule(AlertKind.NO_DATA).on)
+        val quietNight =
+            day
+                .withNightRule(AlertKind.VERY_LOW) { it.copy(alarm = false) }
+                .let { it.copy(night = it.night.copy(set = null)) }
+        assertEquals(false, alarm(AlertMirror.effective(quietNight, theirs), 23, AlertKind.VERY_LOW, 50))
+    }
 }

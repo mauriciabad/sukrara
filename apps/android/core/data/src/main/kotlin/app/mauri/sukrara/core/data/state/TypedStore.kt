@@ -63,25 +63,30 @@ class TypedStore<T> internal constructor(
     /** Set when this store's file was found damaged in this process (the report the UI shows). */
     val corruption: StateFlow<CorruptFile?> = corrupted.asStateFlow()
 
-    private val store: DataStore<T> by lazy {
-        KeptDataStore(
-            name = file.name,
-            disk =
-                DataStoreFactory.create(
-                    serializer = JsonSerializer(serializer, initial, json),
-                    corruptionHandler =
-                        ReplaceFileCorruptionHandler { error ->
-                            quarantine(error)
-                            whenCorrupt
-                        },
-                    scope = scope,
-                    produceFile = { file },
-                ),
-            fallback = whenCorrupt,
-            health = health,
-            scope = scope,
-        )
-    }
+    private val opened =
+        lazy {
+            KeptDataStore(
+                name = file.name,
+                disk =
+                    DataStoreFactory.create(
+                        serializer = JsonSerializer(serializer, initial, json),
+                        corruptionHandler =
+                            ReplaceFileCorruptionHandler { error ->
+                                quarantine(error)
+                                whenCorrupt
+                            },
+                        scope = scope,
+                        produceFile = { file },
+                    ),
+                fallback = whenCorrupt,
+                health = health,
+                scope = scope,
+            )
+        }
+    private val store: DataStore<T> get() = opened.value
+
+    /** Whether every change is on the disk; what it refused so far is tried once more. */
+    suspend fun saveNow(): Boolean = !opened.isInitialized() || opened.value.saveNow()
 
     override val data: Flow<T> =
         flow {

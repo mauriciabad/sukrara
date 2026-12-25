@@ -28,6 +28,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -55,6 +56,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The LibreLinkUp source against a fake LibreLinkUp (MockWebServer on loopback) answering with the contract's synthetic
@@ -158,7 +160,7 @@ class LibreLinkUpSourceTest {
     /** The person's side of the sensor's life (the app's source file): LibreLinkUp says the start, not the length. */
     private val life = MutableStateFlow(LifeSettings(Person.Yours))
 
-    private fun source(): LibreLinkUpSource {
+    private fun source(life: Flow<LifeSettings> = this.life): LibreLinkUpSource {
         val api = LibreLinkUp(OkHttpClient(), "http", host) { host }
         return LibreLinkUpSource(
             config,
@@ -559,6 +561,46 @@ class LibreLinkUpSourceTest {
                     .people
                     .map { it.id },
             )
+            job.cancel()
+        }
+
+    /**
+     * The sensor's life looks at the status too, beside the calls. A look that began before LibreLinkUp answered and is over after it
+     * never takes the answer back: it said *Connecting* until the next call, an hour later where they no longer share.
+     */
+    @Test
+    fun `a late look at the sensor's life never takes LibreLinkUp's answer back`() =
+        runBlocking {
+            source().connect("owner@example.com", "pw")
+            people = """[{"patientId":"$ana","firstName":"Ana","lastName":"Example"}]"""
+            graph = MockResponse().setResponseCode(403)
+            val began = CompletableDeferred<Unit>()
+            val late = CompletableDeferred<Unit>()
+            val looks = AtomicInteger()
+            val s =
+                source(
+                    flow {
+                        if (looks.getAndIncrement() == 1) {
+                            began.complete(Unit)
+                            late.await()
+                        }
+                        emit(LifeSettings(Person.Yours))
+                    },
+                )
+            val answers = server.dispatcher
+            server.dispatcher =
+                object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest): MockResponse {
+                        runBlocking { withTimeout(10_000) { began.await() } }
+                        return answers.dispatch(request)
+                    }
+                }
+            val job = launch(Dispatchers.IO) { s.readings.collect { } }
+            withTimeout(10_000) { state.data.first { d -> d.people.map { it.id } == listOf(ana) } }
+            delay(300)
+            late.complete(Unit)
+            delay(300)
+            assertEquals(SourceProblem.NotShared, (s.status.first() as? SourceStatus.Interrupted)?.problem)
             job.cancel()
         }
 
