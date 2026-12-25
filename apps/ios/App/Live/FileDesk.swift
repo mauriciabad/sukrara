@@ -347,11 +347,11 @@ nonisolated enum PickedFile {
     ) {
         func parts(_ url: URL) -> [String] { url.resolvingSymlinksInPath().pathComponents }
         let file = file.resolvingSymlinksInPath()
-        let isInInbox = [(documents, "Inbox"), (temporary, "-Inbox")].contains { folder, ending in
-            let above = parts(folder)
-            let path = file.pathComponents
-            return path.count > above.count + 1 && path.starts(with: above) && path[above.count].hasSuffix(ending)
+        func isIn(_ folder: URL, _ isInbox: (String) -> Bool) -> Bool {
+            let (above, path) = (parts(folder), file.pathComponents)
+            return path.count > above.count + 1 && path.starts(with: above) && isInbox(path[above.count])
         }
+        let isInInbox = isIn(documents) { $0 == "Inbox" } || isIn(temporary) { $0.hasSuffix("-Inbox") }
         if isInInbox { try? FileManager.default.removeItem(at: file) }
     }
 }
