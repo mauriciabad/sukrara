@@ -658,7 +658,8 @@ class AlertNotifier(
             ctx,
             1,
             AppActivities.launch(ctx).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE,
+            // Android may still have an earlier version's, without the mark of a person's tap
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
     /**

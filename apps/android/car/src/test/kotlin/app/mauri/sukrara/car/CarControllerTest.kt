@@ -135,7 +135,7 @@ class CarControllerTest {
             painter = painter,
             shelf = shelf,
             access = { access },
-            own = OwnCard({ Song("Sukrara", "Glucose", null, 0, null) }, { null }),
+            own = { Song("Sukrara", "Glucose", null, 0, null) },
             nowS = nowS,
             log = { log += it },
         )

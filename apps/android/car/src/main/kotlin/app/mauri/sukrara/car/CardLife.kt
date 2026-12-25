@@ -51,14 +51,13 @@ internal class CardLife(
 
     /** The card there is, also out of its goodbye, else a new one; the rest as [CardSession.open] has it. */
     fun open(
-        tap: PendingIntent?,
         keys: PendingIntent?,
         remote: MusicRemote,
     ) {
         goodbye?.cancel()
         emptying?.cancel()
         there = true
-        session.open(tap, keys, remote)
+        session.open(keys, remote)
     }
 
     fun post(play: Play) {

@@ -254,7 +254,7 @@ internal class SessionWatch(
 
         fun music(): Music? {
             val app = controller.packageName
-            return song?.let { Music(session, app, it, play, controller.sessionActivity, keysOf(app)) }
+            return song?.let { Music(session, app, it, play, keysOf(app)) }
         }
 
         fun custom(action: String) = custom.firstOrNull { it.action == action }

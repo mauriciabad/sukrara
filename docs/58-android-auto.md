@@ -67,7 +67,7 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
 | **Behind the wheel**, and wherever the car draws by itself: the song's own cover (a dark picture without one), never the glucose | code `CarFacts.way`, `CarDecisionsTest` · seen twice, by the size of what the head unit is sent · a real car: **not proven → car** | W R F P C |
 | Android Auto's older design cuts the cover's sides, greys it and writes over its lower part; *Fits any car* stays whole there | seen | W F S |
 | Its new design shows covers whole and bright | reported. Which of the two pictures it takes: **not proven** | W F S |
-| No full player: a tap on the card opens a page on the phone | seen | F |
+| No full player: a tap on the card opens Sukrara on the phone | seen | F |
 | **Any real car** | **not proven → car.** "Nobody has tried it in a real car yet" stays until somebody has | W T R F C |
 
 ### What it needs
@@ -105,7 +105,7 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
 | Forward, back and the position too | code · **not proven**: nobody pressed them | F |
 | Browsing, searching, the queue and voice stay in the music app, in the car's app list | code `Play.FORWARDED` · voice **not proven → 10** | W R F S |
 | Only some of the music app's own buttons pass: from apps on Android's media3. Spotify's like doesn't | code `MusicButtons` · Spotify itself **not proven → 10** | W F |
-| A tap opens the music app on the phone, or Sukrara where the music app names no page | code `CarController.stand` · seen for the second | F |
+| A tap opens Sukrara on the phone, not the music app | seen, 25 December, with an alert and without: Android Auto starts the app whose session it is, by its launcher intent. The page a session names (`setSessionActivity`) it never used, so ours names none | F W |
 
 ### Other cards, calls, other music
 
@@ -135,7 +135,7 @@ FEATURES.md · **C** changes/android-auto.md · **S** Settings › Android Auto 
 | Fact | How it is known | Said in |
 |---|---|---|
 | The card is no alert: nothing rings from it, and nothing pops up over the map | code: `:car` doesn't know `:monitor` | W R F C |
-| No button, key or tap in the car answers an alert; the phone does | code, [SPEC §4](../contracts/alerts/SPEC.md), `CarCardTapTest` · **→ 9, 11** | W F |
+| No button, key or tap in the car answers an alert; the phone does | code `OpenedByPersonActivity`, [SPEC §4](../contracts/alerts/SPEC.md), `OpenedByPersonTest`, `CarModuleTest` · on 25 December, 1:22 AM, a tap did stop a *Very low* ([the cure](#a-tap-on-the-card-and-an-alert)): **→ 9, 11 with it** | W F |
 | From 0.27.0 on an alert sounds in the car from the **phone's own speaker**, some seconds later where Android Auto silenced it (#372) | code `RingProof` · read in Android's logs with a real Android Auto on an emulator; nobody heard it · **whether it is heard in a car: not proven → car. No text promises the car's speakers** | W R, the change file of 0.27.0 |
 | Do Not Disturb has to allow alarms. Where only reminders get through, an alert at most vibrates | code `PhoneSound`, `DndRingTest` · read in the same logs, 7:05 to 7:33 PM | W, the change file of 0.27.0 |
 | The music stops for an alarm and comes back, and the glucose with it | with the music's own card in those logs; with ours on it **→ 9, 11** | – |
@@ -203,7 +203,7 @@ its link *How to set it up* goes then.
 | Question | Answer |
 |---|---|
 | Does a session with no car words in the manifest get the card? | **Yes, the full card**, with *Unknown sources* off [B, with Android Auto's developer mode on: the test head unit needs it]. Press reports the same since 17.3 ([9to5Google](https://9to5google.com/2026/10/02/google-android-auto-media-app-updates/)) [R] |
-| What is missing without the declaration? | An icon in the taskbar and the launcher, and the full player: a tap on the card opens the app on the phone [B] |
+| What is missing without the declaration? | An icon in the taskbar and the launcher, and the full player: a tap on the card opens Sukrara on the phone [B] |
 | What does the card do to the cover? | The current design cuts a square to its middle 59 %, greys it to about 27 % of its strength and writes over its lower part [B]. The redesign, in beta since December, shows it whole and bright ([pictures](https://www.androidauthority.com/android-auto-redesign-ui-first-look-apk-teardown-3743306/)) [R] |
 | Can Sukrara tell which one a car has? | No. What Android Auto tells a media app says nothing about the screen [R] |
 | Does the mirror work? | Yes: it takes the front, and next, pause and like reach the music [B] |
@@ -414,8 +414,8 @@ moment. After it the card goes, and the picture with it.**
 
 **What the mirror loses:** browse, search, queue and voice, which stay in the music app; buttons of the music app that we
 have no picture for; the full player, for as long as there is no declaration; after an alarm with the music paused and a restart of the
-phone, the headphones' *play*, until a music app is opened once ([above](#what-our-session-says)). A tap on the card opens the *music app* on the
-phone (its own `sessionActivity`).
+phone, the headphones' *play*, until a music app is opened once ([above](#what-our-session-says)); and the way to the music app: a tap on the card opens Sukrara on the
+phone [B].
 
 ### A low while driving
 
@@ -426,6 +426,36 @@ phone (its own `sessionActivity`).
 - **Nothing in the car answers it.** The wheel's keys and the card's buttons are the music's. So a very low that nobody
   answers on the phone still reaches the followers after 5 minutes, which is right: nobody has shown that the driver is well.
   A *Mute* on the card is left out: a slip would silence a very low.
+
+### A tap on the card and an alert
+
+On the bench, 25 December, 1:22 AM, a tap on the card stopped a *Very low* that rang: *app opened*, *very_low: answered before it sounded* [B].
+Android Auto 18.2 ignores the page that a session names. It starts the app as `getLaunchIntentForPackage` does, `MAIN` / `LAUNCHER` with
+the package and no extras: to the letter what the phone's icon sends, and what an alert's notification had. The caller can't be asked
+either: `onNewIntent` brings the referrer of an earlier start, or none.
+
+So the rule goes by whether a car is there, not by who asks. **While a tap in a car is possible, opening Sukrara answers nothing; the first
+touch, key or click on the phone does.** One place decides (`OpenedByPersonActivity`), and all that an opening answers hangs on it: the sound,
+the repeats, the followers' wait, *No data*, *Sensor ended*, a pump's alarms, the test alert, a followed person's alert, the watch's.
+
+| Is a car there? (`CarPort.carMayTap`) | Opening Sukrara |
+|---|---|
+| Yes, and for 30 s after Android Auto's last word of it: our card goes 10 s later at the most, and Android Auto keeps it for 3 to 7 s more | Waits for the touch, for good: the car that goes meanwhile changes nothing |
+| Not known: the process has just started, perhaps by that very tap, or Android Auto failed | Waits. If the first answer is that there is none, it counts then, once: only if Sukrara has been in front all the time, nobody has touched it, and no alert has begun or rung since it was opened (`AlertRuntime.begunSince`) |
+| No | Answers at once, as ever |
+
+**Sukrara's own intents** say that a person tapped them on the phone (`NavTargets.EXTRA_BY_PERSON`: notifications, widgets, the tile's dialog,
+the alarm page's *Open Sukrara*), and answer in a car too. A car can't send one: its widgets have no tap, and Android Auto shows none of
+these notifications. A link, a file or another app's intent has no such mark and waits for the touch.
+
+**Left out:** asking Android Auto anew at each opening (it would start it each time, and the sound would go on for that long without a
+car); who started the activity (above); a page named by our session, which only another version of Android Auto might open: every version
+that ignores it opens the same Sukrara.
+
+**What the card shows of an alert that is on: nothing of its own.** The number, its arrow and the play button have the range's colour, so a low
+is seen; that an alert rings or waits for an answer isn't said, nor a pump's alarm or *No data* before the 20 minutes. Proposed for later: the alerts' bell
+beside the reading's time, in every look, while an alert is up on the phone and nobody has answered it. No words, no blinking, nothing to
+press. It needs one more fact from `:monitor` and a mark in the one renderer.
 
 **The pop-up over the map: in neither version today.** It works on the bench: 8 seconds, over any app, with Android Auto's
 own chime, and only with a car app in the manifest [B]. But:
@@ -597,7 +627,7 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
 | `CarController` | When: one coroutine on the car thread, from the first car to its end |
 | `CardLife` | How a card ends, and when the next one may begin; one for all drives |
 | `CarModule` : `CarPort` | Built by `AppGraph`, started once storage is ready; off means nothing runs but a receiver that hears a car connect |
-| `AndroidCarLink` | `androidx.car.app.connection.action.CAR_CONNECTION_UPDATED`, then the query with an *unstable* client. The one follower of the connection: the widgets on the car's screen take it from `CarState.connected`. `:monitor`'s `AndroidRingPhone.inCar()` (#372) asks for itself as an alert rings: an alert depends on nothing here |
+| `AndroidCarLink` | `androidx.car.app.connection.action.CAR_CONNECTION_UPDATED`, then the query with an *unstable* client. The one follower of the connection: the widgets on the car's screen take it from `CarState.connected`, what opening Sukrara means from `CarPort.carMayTap`. `:monitor`'s `AndroidRingPhone.inCar()` (#372) asks for itself as an alert rings: an alert depends on nothing here |
 | `SessionWatch` : `MusicWatch` | `getActiveSessions(listener)` with its listener, the key session with its listener, one callback per session. A `SecurityException` = no access |
 | `AndroidCardSession` : `CardSession` | The framework's `MediaSession`, not media3: exact control of each state, no service |
 | `CoverPainter` | `GlucoseCover.image`; one at a time off the main thread, the newest wins |
@@ -625,8 +655,8 @@ hub, treatments, graph config ─► CoverPainter ─► CoverShelf ────
 - **An address nobody opens** within 10 s is written to the log (never the song, never a value). The bitmap doesn't take the
   glucose instead: that could be the screen behind the wheel.
 - **Battery:** only while a car is connected, when the phone draws the car's whole screen anyway; a picture per reading.
-- **A tap on *Sukrara's card*** opens Sukrara on the phone with `byItself()`: opened that way it answers no alert. The intent
-  is given to the module by `AppGraph`.
+- **A tap on the card** is Android Auto's: it opens Sukrara, and [answers no alert](#a-tap-on-the-card-and-an-alert). Our session names no page
+  for it.
 - **Before the first unlock** nothing runs: the settings are encrypted until then.
 
 `GlucoseCover` (`:core:graph`, branch `car-graph`) says the reading's time at every age and gives the range's colour, as asked here.
@@ -676,8 +706,10 @@ On the emulator, in this order. **1 decides the rest.**
    card.
 7. Readings stopped: 5 and 20 minutes later the card says so. *(24 December: struck at 5 minutes, and with each song until 11. Not 20.)*
 8. `CROPPED`, `TALL` and `WHOLE` on small, wide and tall screens; look B in each, by day and at night, in a low's and a high's colour.
-9. A very low rings while the music plays: next, pause, a tap on the card. It rings on, and the followers are told after 5
-   minutes.
+9. A very low rings while the music plays: next, pause, a tap on the card, with Sukrara open on the phone, behind another app, closed, and its
+   process ended (`am kill`). It rings on, *Recent activity* has no *answered*, and the followers are told after 5 minutes. Then one touch in
+   Sukrara: it stops. Again, a tap on the alert's notification on the phone: it stops at once. Out of the car for a minute: the icon stops
+   it at once, and within 2 s or so with the process ended.
 10. Two real music apps, a podcast app, and another glucose app's player beside them. *(24 December: a second test player that starts takes the
     card. As a glucose app it brings a second value, [Open points](#open-points).)*
 11. *Play / pause* pressed once, right after Sukrara's own alarm sound: the music reacts, the alarm neither stops nor counts as

@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.car
 
-import android.app.PendingIntent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
@@ -49,12 +48,6 @@ data class CarScene(
     val letter: Char? = null,
 )
 
-/** *Sukrara's card*'s own words, in the phone's language now, and what a tap on it opens. */
-class OwnCard(
-    val song: () -> Song,
-    val tap: () -> PendingIntent?,
-)
-
 /** What the car shows of Sukrara now: neither = nothing. */
 data class OnCard(
     /** The package of the music app whose card has the glucose. */
@@ -85,7 +78,8 @@ internal class CarController(
     private val painter: CoverPainter,
     private val shelf: CoverShelf,
     private val access: () -> Boolean,
-    private val own: OwnCard,
+    /** *Sukrara's card*'s own words, in the phone's language now. */
+    private val own: () -> Song,
     private val nowS: () -> Long,
     /** The diagnostic log: never a song, never a value. */
     private val log: (String) -> Unit,
@@ -305,7 +299,7 @@ internal class CarController(
     /** The card is up and says what the music says. */
     private fun stand(m: Music?) {
         val of = m?.session ?: OWN
-        if (!up || of != postedOf) life.open(m?.tap ?: own.tap(), if (m == null) way?.keys else m.keys, remote)
+        if (!up || of != postedOf) life.open(if (m == null) way?.keys else m.keys, remote)
         if (!up && behind) {
             behindDue =
                 scope.launch {
@@ -461,7 +455,7 @@ internal class CarController(
         if (was) goodbye()
     }
 
-    private fun wordsOf(m: Music?): Song = m?.song ?: own.song()
+    private fun wordsOf(m: Music?): Song = m?.song ?: own()
 
     private fun request(
         s: CarScene,

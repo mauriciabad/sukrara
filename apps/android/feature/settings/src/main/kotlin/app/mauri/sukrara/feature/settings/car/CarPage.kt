@@ -132,6 +132,8 @@ class CarActions(
 object NoCar : CarPort {
     override val state: StateFlow<CarState> = MutableStateFlow(CarState(installed = false))
 
+    override val carMayTap: StateFlow<Boolean?> = MutableStateFlow(false)
+
     override fun refresh() = Unit
 
     override fun openAccess() = Unit

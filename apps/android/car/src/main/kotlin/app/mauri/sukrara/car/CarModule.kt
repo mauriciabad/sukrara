@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.car
 
-import android.app.PendingIntent
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import app.mauri.sukrara.core.model.CarChoices
 import app.mauri.sukrara.core.model.CarPort
 import app.mauri.sukrara.core.model.CarState
@@ -23,7 +23,9 @@ import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.stats.GlucosePoint
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -82,8 +84,6 @@ class CarModule(
     private val from: CarInflow,
     private val record: StateStore<CarRecord>,
     private val access: MusicAccess,
-    /** What a tap on *Sukrara's card* opens: a `PendingIntent` nobody else has, of an intent sent *by itself* (docs/58). */
-    private val ownTap: () -> PendingIntent?,
     /** The diagnostic log: what happened, never a song or a value. */
     private val log: (String) -> Unit,
     private val looper: () -> Looper = { HandlerThread("car").apply { start() }.looper },
@@ -102,10 +102,13 @@ class CarModule(
     private val onCard = MutableStateFlow(OnCard())
     private val looks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val shown = MutableStateFlow(CarState())
+    private val mayTap = MutableStateFlow<Boolean?>(null)
 
     val port: CarPort =
         object : CarPort {
             override val state: StateFlow<CarState> = shown.asStateFlow()
+
+            override val carMayTap: StateFlow<Boolean?> = mayTap.asStateFlow()
 
             override fun refresh() {
                 scope.launch(dispatchers.io) { readPhone() }
@@ -124,7 +127,20 @@ class CarModule(
     fun start() {
         CarCoverProvider.shelf = shelf
         scope.keep("car link") {
-            link.connected.collect { now ->
+            var leaving: Job? = null
+            link.connected.collect { answer ->
+                // over before anything else is said: it would take a new car's word back
+                leaving?.cancelAndJoin()
+                if (mayTap.value == true && answer != true) {
+                    leaving =
+                        launch {
+                            cardsGone()
+                            mayTap.value = answer
+                        }
+                } else {
+                    mayTap.value = answer
+                }
+                val now = answer == true
                 if (now != connected.value) log(if (now) "Android Auto connected" else "Android Auto gone")
                 // the check's last letter goes with the car
                 if (!now) letter.value = null
@@ -155,6 +171,12 @@ class CarModule(
         }
     }
 
+    /** Until no card of ours can be on the car's screen. By the clock that goes on while the phone sleeps, which [delay]'s doesn't. */
+    private suspend fun cardsGone() {
+        val since = SystemClock.elapsedRealtime()
+        while (SystemClock.elapsedRealtime() - since < TAPS_MS) delay(TAPS_LOOK_MS)
+    }
+
     /** A car is connected and the switch is on, until either ends. */
     private suspend fun drive() =
         withContext(thread) {
@@ -169,7 +191,7 @@ class CarModule(
                         painter = GlucosePainter(context, clock, dispatchers.default.limitedParallelism(1)),
                         shelf = shelf,
                         access = access::granted,
-                        own = OwnCard(::ownSong, ownTap),
+                        own = ::ownSong,
                         nowS = { clock.now().epochSecond },
                         log = log,
                     )
@@ -229,8 +251,15 @@ class CarModule(
         shown.update { it.copy(installed = auto, access = granted, restriction = restriction) }
     }
 
-    private companion object {
+    internal companion object {
         /** How often what never says that it changed is looked at while a car is connected: the access, the connection, ms. */
-        const val LOOK_MS = 60_000L
+        private const val LOOK_MS = 60_000L
+
+        /**
+         * How long after Android Auto's last word of a car a tap there may still open Sukrara, ms: our card says goodbye for up to
+         * [CardLife.GOODBYE_MOST_MS], and Android Auto keeps an ended one for 3 to 7 s more. As much again for a slow phone.
+         */
+        const val TAPS_MS = 30_000L
+        private const val TAPS_LOOK_MS = 1_000L
     }
 }

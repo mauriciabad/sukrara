@@ -171,7 +171,6 @@ class CarModuleTest {
                 ),
             record = record,
             access = access,
-            ownTap = { null },
             log = { log += it },
             looper = Looper::getMainLooper,
         ).also {
@@ -397,6 +396,51 @@ class CarModuleTest {
             testScheduler.advanceTimeBy(AndroidCarLink.AGAIN_MS + 1)
             settle()
             assertFalse("two are", port.state.value.connected)
+        }
+
+    /** Whether opening Sukrara answers an alert hangs on it (SPEC §4). */
+    @Test fun `a tap in a car is possible from its connection until our last card is gone, and unknown until Android Auto answers`() =
+        runTest {
+            /** Both clocks: the phone's, and that of what waits. */
+            fun seconds(n: Long) =
+                repeat(n.toInt()) {
+                    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+                    testScheduler.advanceTimeBy(1_000)
+                    runCurrent()
+                }
+            fails = 2
+            val port = module().port
+            settle()
+            assertNull("it failed once", port.carMayTap.value)
+            seconds(AndroidCarLink.AGAIN_MS / 1000 + 1)
+            assertNull("twice: that is no word of there being no car", port.carMayTap.value)
+            // out of a car nothing is asked as the screen comes on, but it isn't known that this is out of one
+            app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+            settle()
+            assertEquals("never in a car, so at once", false, port.carMayTap.value)
+            screen(AndroidCarLink.PROJECTION)
+            assertEquals(true, port.carMayTap.value)
+            screen(0)
+            assertFalse(port.state.value.connected)
+            seconds(CarModule.TAPS_MS / 1000 - 2)
+            assertEquals("our card may still be there", true, port.carMayTap.value)
+            screen(AndroidCarLink.PROJECTION)
+            seconds(CarModule.TAPS_MS / 1000 * 2)
+            assertEquals("back, and it stays", true, port.carMayTap.value)
+            screen(0)
+            // asleep for longer: the first look after it knows
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CarModule.TAPS_MS))
+            seconds(1)
+            assertEquals(false, port.carMayTap.value)
+            // an Android Auto that fails in the car: never "no car"
+            screen(AndroidCarLink.PROJECTION)
+            fails = 2
+            screen(AndroidCarLink.PROJECTION)
+            seconds(AndroidCarLink.AGAIN_MS / 1000 + 1)
+            assertFalse(port.state.value.connected)
+            assertEquals(true, port.carMayTap.value)
+            seconds(CarModule.TAPS_MS / 1000 + 1)
+            assertNull(port.carMayTap.value)
         }
 
     @Test fun `a goodbye that never came is noticed as the phone's screen goes off, and out of a car that asks nothing`() =

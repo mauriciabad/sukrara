@@ -50,7 +50,7 @@ class PenNotices(
 
     private fun openApp(): PendingIntent? =
         ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
-            PendingIntent.getActivity(ctx, 400, it, PendingIntent.FLAG_IMMUTABLE)
+            PendingIntent.getActivity(ctx, 400, it.putExtra(NavTargets.EXTRA_BY_PERSON, true), PendingIntent.FLAG_IMMUTABLE)
         }
 
     private fun action(
@@ -230,7 +230,11 @@ class PenNotices(
         /** Sukrara's home (a question chosen on its card). */
         fun home(
             ctx: Context,
-        ): Intent? = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ): Intent? =
+            ctx.packageManager
+                .getLaunchIntentForPackage(ctx.packageName)
+                ?.putExtra(NavTargets.EXTRA_BY_PERSON, true)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         /** Settings › Insulin pens › this pen (the app's main screen); [review]: its last big read in Doses read. */
         fun penPage(
@@ -243,6 +247,7 @@ class PenNotices(
                 .setAction(NavTargets.ACTION_PEN_PAGE)
                 .putExtra(NavTargets.EXTRA_PEN_SERIAL, serial)
                 .putExtra(NavTargets.EXTRA_PEN_REVIEW, review)
+                .putExtra(NavTargets.EXTRA_BY_PERSON, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

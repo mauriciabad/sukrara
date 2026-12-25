@@ -2531,7 +2531,8 @@ redesign (the cover whole and bright). No picture goes in the repository. Each a
       never an old one, and the wheel's keys worked all the time. Does the screen go to the glucose by itself after that, with a call or another app's
       player? Write down how long an old number stood. Once more with the car's own screen
       (its radio, the camera) in front of Android Auto for 7 minutes: which card is there afterwards?
-- [ ] A test alert while the glucose is on the card: next, pause and a tap on the card don't stop it. Only the phone does.
+- [ ] A test alert while the glucose is on the card: next, pause and a tap on the card don't stop it. The tap opens Sukrara on the phone, and the
+      first touch there stops it. So does a tap on its notification. Out of the car for a minute, opening Sukrara by its icon stops one.
 - [ ] A call and a spoken direction: the call has the screen; afterwards the music's card with the glucose, playing or paused as the music is.
 - [ ] No music app open: no card of Sukrara's. With *Sukrara's card* on: one swipe away, still there after a minute (or its row says that it
       waits for music from an app that headphones can start). *Play* on it: write down what starts.

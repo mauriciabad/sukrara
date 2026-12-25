@@ -175,7 +175,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   Sensitive, through its own Mute, Remind less and Mute all, once (its own quiet states apply to the escalated repeats
   after it). An answer on the wearer's phone: tapping or swiping the alert, opening the app (a person does: by an icon or a
   notification, else by the first touch in it; a screen that lights up by itself with Sukrara in front is nobody,
-  `OpenedByPersonActivity`, #372), any of its buttons
+  `OpenedByPersonActivity`, #372; while [Android Auto](#android-auto) is connected only the touch, or a tap on something of Sukrara's), any of its buttons
   (*Mute*, *Remind less*, *Unmute*, *Treatment*), *Mute all* or carbs logged after it fired; a Mute or Mute all set before it is no
   answer (nobody heard it). A swipe or the app's start that brings back a process Android had stopped is an answer too
   (Android: the runtime reads its saved alerts first, `AlertAnswerAfterRestartTest`). Answered after the escalation: the followers' alert turns plain again without sound. It
@@ -5119,8 +5119,14 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
 - **What it doesn't do**:
   - It is no alert. Nothing rings from here, nothing pops up over the map, and no button or key in the car answers or mutes an alert
     ([SPEC §4](../contracts/alerts/SPEC.md)). What rings is up to the phone's [alerts](#alerts) alone.
+  - **A tap on the card does nothing to an alert that rings**, though it opens Sukrara on the phone: the sound ends at its own time, its
+    repeats go on, a very low that nobody answers reaches the followers, and *Mute* is on the phone. So while Android Auto is connected, and
+    for 30 s after it, opening Sukrara doesn't answer an alert, from the phone's icon neither (Android gives both the same): the first
+    touch in it does, or a key, or a click of TalkBack. A tap on Sukrara's notification, widget, tile or a button answers as always
+    (`OpenedByPersonActivity`, `CarPort.carMayTap`). Without a car opening it answers, as ever; as it starts it asks Android Auto first,
+    a second or two, and answers then if it is still in front and no other alert has begun meanwhile.
   - Browsing, searching, the queue and voice stay in the music app, which is in the car's app list as always. Sukrara isn't in that list,
-    and a tap on the card opens the music app on the phone (*Sukrara's card*, or an app that names no page of its own: Sukrara).
+    and a tap on the card opens Sukrara on the phone, never the music app: Android Auto opens the app whose card it is.
   - The value is never in the title, the artist or the album.
   - Music that is cast to a speaker, or that has no title, keeps its own card.
 - **Not proven yet** (all of it, with the check that answers it: docs/58 *What it does and doesn't*; a line goes once it is seen, or the

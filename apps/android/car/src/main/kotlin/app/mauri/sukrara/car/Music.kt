@@ -14,8 +14,6 @@ data class Music(
     val app: String,
     val song: Song,
     val play: Play,
-    /** Its own page on the phone, which a tap on the card opens; null = it names none. */
-    val tap: PendingIntent? = null,
     /** The way to it for a media key once nobody has a session ([CardSession.open]); null = it has none that Sukrara could name. */
     val keys: PendingIntent? = null,
 )

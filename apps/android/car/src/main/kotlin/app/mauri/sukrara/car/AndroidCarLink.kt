@@ -39,14 +39,14 @@ internal class AndroidCarLink(
     private val looks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** The last answer. */
-    @Volatile private var inCar = false
+    @Volatile private var last: Boolean? = null
 
     /**
      * Asked at the start and whenever Android Auto says that something changed. In a car also as the phone's screen goes on or off: a
-     * goodbye that never came would keep the widgets drawing for nobody. Out of one that asks nothing: it would start Android Auto
-     * each time.
+     * goodbye that never came would keep the widgets drawing for nobody. The same after a failure, until there is an answer. Out of a
+     * car that asks nothing: it would start Android Auto each time.
      */
-    override val connected: Flow<Boolean> =
+    override val connected: Flow<Boolean?> =
         callbackFlow {
             val receiver =
                 object : BroadcastReceiver() {
@@ -54,7 +54,7 @@ internal class AndroidCarLink(
                         context: Context,
                         intent: Intent,
                     ) {
-                        if (intent.action == UPDATED || inCar) trySend(Unit)
+                        if (intent.action == UPDATED || last != false) trySend(Unit)
                     }
                 }
             val news = IntentFilter(UPDATED)
@@ -65,8 +65,8 @@ internal class AndroidCarLink(
             trySend(Unit)
             awaitClose { context.unregisterReceiver(receiver) }
         }.conflate()
-            .map { onScreen() ?: onceMore() ?: false }
-            .onEach { inCar = it }
+            .map { onScreen() ?: onceMore() }
+            .onEach { last = it }
             .distinctUntilChanged()
             .flowOn(io)
 
@@ -74,7 +74,7 @@ internal class AndroidCarLink(
         looks.tryEmit(Unit)
     }
 
-    /** One question that failed ends no drive: Android Auto may be starting again. Failing twice, there is no car. */
+    /** One question that failed ends no drive: Android Auto may be starting again. Failing twice, nothing is known. */
     private suspend fun onceMore(): Boolean? {
         delay(AGAIN_MS)
         return onScreen()

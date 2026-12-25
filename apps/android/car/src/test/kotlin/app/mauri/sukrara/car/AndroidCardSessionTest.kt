@@ -139,7 +139,7 @@ class AndroidCardSessionTest {
     private fun new() = told.toList().also { told.clear() }
 
     private fun up(accent: Int? = 0xFF3DD47A.toInt()): Uri {
-        life.open(null, null, remote)
+        life.open(null, remote)
         life.post(playing)
         val address = shelf.put(drawn)
         life.post(song, CarPictures(address, cover, accent))
@@ -149,7 +149,7 @@ class AndroidCardSessionTest {
     private fun passes(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
 
     @Test fun `the car sees it only once it has a state and a song`() {
-        session.open(null, null, remote)
+        session.open(null, remote)
         session.post(playing)
         assertEquals(listOf("state ${PlaybackState.STATE_PLAYING}"), new())
         session.post(song, CarPictures(shelf.put(drawn), cover, null))
@@ -243,7 +243,7 @@ class AndroidCardSessionTest {
     }
 
     @Test fun `one that the car never listed ends at once, and the next one needn't wait`() {
-        life.open(null, null, remote)
+        life.open(null, remote)
         life.post(playing)
         new()
         life.close()
@@ -258,7 +258,6 @@ class AndroidCardSessionTest {
         val next = mutableListOf<CarCommand>()
         life.open(
             null,
-            null,
             object : MusicRemote {
                 override fun send(command: CarCommand) {
                     next += command
@@ -272,15 +271,15 @@ class AndroidCardSessionTest {
 
     @Test fun `it names the music app for the media keys, also when that changes`() {
         fun way(action: String) = PendingIntent.getBroadcast(app, 0, Intent(action), PendingIntent.FLAG_IMMUTABLE)
-        session.open(null, way("a"), remote)
+        session.open(way("a"), remote)
         assertEquals(way("a"), Told.wakes)
-        session.open(null, way("b"), remote)
+        session.open(way("b"), remote)
         assertEquals(way("b"), Told.wakes)
     }
 
     @Test fun `a goodbye that fails ends the session all the same`() {
         val broken = CardLife(thread, session, NoShelf)
-        broken.open(null, null, remote)
+        broken.open(null, remote)
         broken.post(playing)
         broken.post(song, CarPictures(Uri.parse("content://a/b"), cover, null))
         assertThrows(IllegalStateException::class.java) { broken.close() }

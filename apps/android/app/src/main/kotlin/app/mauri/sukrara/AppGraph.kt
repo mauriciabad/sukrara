@@ -2227,7 +2227,6 @@ class AppGraph(
                 ),
             record = data.typedStore("car", CarRecord.serializer(), CarRecord(), whenCorrupt = CarRecord()),
             access = CarMusicAccess(app),
-            ownTap = { carCardTap(app) },
             log = { data.diagLog.log("car", it) },
         )
     }

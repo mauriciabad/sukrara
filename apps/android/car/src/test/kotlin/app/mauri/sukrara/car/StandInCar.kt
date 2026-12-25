@@ -55,7 +55,6 @@ internal class StandInCar(
     fun new(): List<String> = told.toList().also { told.clear() }
 
     override fun open(
-        tap: PendingIntent?,
         keys: PendingIntent?,
         remote: MusicRemote,
     ) {

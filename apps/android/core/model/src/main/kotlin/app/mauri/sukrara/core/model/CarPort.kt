@@ -10,6 +10,13 @@ import kotlinx.coroutines.flow.StateFlow
 interface CarPort {
     val state: StateFlow<CarState>
 
+    /**
+     * Whether a tap on the car's screen may be what opens Sukrara now: from Android Auto's word that a car is there until no card of
+     * Sukrara's can be on its screen any more. null = not known: Android Auto hasn't answered this process yet, or failed. For whether
+     * opening Sukrara answers an alert (contracts/alerts/SPEC.md §4), which nobody else decides.
+     */
+    val carMayTap: StateFlow<Boolean?>
+
     /** A page came back to the front: the access may have changed on Android's page. */
     fun refresh()
 

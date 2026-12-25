@@ -788,8 +788,11 @@ alert" labels.
   or closes over the app, the phone turned or unfolded, the app restored, a sensor the phone lies against. In doubt it rings on.
 - **The car's screen is not the phone** (#366): nothing in a car answers. Sukrara's card in Android Auto is the music's, so its
   buttons, the wheel's and the headphones' keys that reach it, and whatever the car starts, plays, shows or opens by itself neither
-  answer an alert nor stop its sound. A tap on that card may open Sukrara on the phone: it came by itself, and only a touch on the
-  phone afterwards answers.
+  answer an alert nor stop its sound. A tap on that card opens Sukrara on the phone, and nothing tells it from a tap on the phone's icon.
+  So **while Android Auto is connected, opening Sukrara never answers an alert; the first touch, key or click on the phone does**. The same
+  for 30 s after it has gone, and while nobody knows yet whether a car is there: once there is known to be none, that opening counts,
+  if Sukrara is still in front and no alert has begun since. A tap on a notification, a widget, a tile or a button of Sukrara's own
+  answers in a car too: it says so itself, and a car can't send one.
 - **Answered after the escalation**: the wearer sends `answered` with the escalated `id`; followers show that very low
   again without the escalation and without sound ("follower answered very_low").
 - It ends with the very low: the wearer's `clear` of it, or a less severe kind (the stretch is over). One escalation

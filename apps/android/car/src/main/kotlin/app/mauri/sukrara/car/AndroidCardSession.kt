@@ -33,7 +33,6 @@ internal class AndroidCardSession(
 
     @Suppress("DEPRECATION") // the one that replaced it names only Sukrara's own receivers
     override fun open(
-        tap: PendingIntent?,
         keys: PendingIntent?,
         remote: MusicRemote,
     ) {
@@ -42,7 +41,6 @@ internal class AndroidCardSession(
         session = s
         // first: Android may give this session the media keys, and remember its way, from the moment it is there
         s.setMediaButtonReceiver(keys)
-        s.setSessionActivity(tap)
     }
 
     override fun post(play: Play) {

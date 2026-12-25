@@ -107,6 +107,7 @@ class CarPageTest {
         first: CarState,
     ) : CarPort {
         override val state = MutableStateFlow(first)
+        override val carMayTap = MutableStateFlow<Boolean?>(null)
         val opened = mutableListOf<String>()
 
         override fun refresh() = Unit

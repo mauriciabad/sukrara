@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Whether Android Auto shows on a car's screen now (`content://androidx.car.app.connection`, 2 = projection). */
 interface CarLink {
-    /** From the first answer on, then at each change. */
-    val connected: Flow<Boolean>
+    /** From the first answer on, then at each change. null = it failed, twice: no card stands on that, and there may be a car. */
+    val connected: Flow<Boolean?>
 
     /** Asks again: an Android Auto that ended without a word never says that the car is gone. */
     fun look()
@@ -129,15 +129,14 @@ interface MusicRemote {
 /** Our media session. No sound, no audio focus, no notification, no browser service, no media button receiver. [CardLife] says when. */
 interface CardSession {
     /**
-     * Makes it if there is none. The car sees it once it has a state and a song. [tap] = what a tap on the card opens on the phone: the
-     * music app's own page, else ours. [remote] = where its buttons go from now on.
+     * Makes it if there is none. The car sees it once it has a state and a song. [remote] = where its buttons go from now on. It names no
+     * page: Android Auto opens the app whose session it is, Sukrara, whatever a session names (docs/58), and nobody else shows ours.
      *
      * [keys] = what Android sends a media key to once nobody has a session any more. After Sukrara's own alarm Android takes our
      * session for the last one that played, forgets the music app and remembers only what this one names. Without it the headphones'
      * *play* would wake nothing after the drive.
      */
     fun open(
-        tap: PendingIntent?,
         keys: PendingIntent?,
         remote: MusicRemote,
     )
