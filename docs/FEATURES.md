@@ -5361,8 +5361,14 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   a card. So it is off by default, and it stands only while Sukrara knows which app to give the button back to. Until music has played
   from an app that headphones can start (its media button receiver is open to other apps), the row says that it waits; music from another app
   doesn't end that. In a call without music it waits too.
-- **Buttons and keys**: play, pause, next, previous, forward, back and the position go to the music app, from the card, the wheel and the
-  headphones. **The music app's own buttons** (like, shuffle, repeat…) pass only from apps that say what a button's picture means, those built
+- **In front as the music starts**, also in a car that connected before it played: Android doesn't tell apps the new order of the
+  players as one starts, so Sukrara has it told again and says once more that it plays (`CarController.toFront`).
+- **A cover that comes after its song**: Spotify gives a new song first and its cover up to 1.5 s later. The card keeps the song before until the
+  cover is there, 4 s at the most, because a car may keep the first picture that it gets with a title. An app that never gives the cover itself is
+  waited for once.
+- **Buttons and keys**: play, pause, next, previous, forward and back go to the music app, from the card, the wheel and the
+  headphones. So does the position, but not where that would cost previous and next: Android Auto draws 10 s back and forward instead on a card
+  that can be moved in and has no button of its own, as Spotify's would be. **The music app's own buttons** (like, shuffle, repeat…) pass only from apps that say what a button's picture means, those built
   on Android's media3; the others' are missing on Sukrara's card, Spotify's like button among them (`MusicButtons`). The card changes when the
   music does, not when a button is pressed.
 - **Never an old value that looks current**: struck through and grey, then *no readings since*, by the [freshness
@@ -5404,13 +5410,13 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   - Music that is cast to a speaker, or that has no title, keeps its own card.
 - **Not proven yet** (all of it, with the check that answers it: docs/58 *What it does and doesn't*; a line goes once it is seen, or the
   behaviour above changes):
-  - Any real car: first of all that the screens it draws itself take the song's own cover, as Android Auto's test head unit did.
+  - Other cars than the one that was tried, parked, with Spotify (docs/58 *In a real car*); and there, that the screen behind the wheel has the song's
+    own cover, and what stays on it when the phone leaves.
   - Real music apps. The emulator had a test player: every press obeyed, and a second one that started took the card. Not seen: going back from
     one app to another, and *play* on *Sukrara's card* starting the last one.
   - What stands on the card that is swiped back to on a very busy phone after more than 5 minutes (on a quiet one: the current number at once), that
     a second absence moves nothing, and the music's buttons and keys in the seconds between the two cards (check 13).
-  - That the card the driver chose stays in front when another app's player or a call comes and goes, and that Sukrara's comes to the front when a
-    car connects with the music paused (check 13).
+  - That the card the driver chose stays in front when another app's player or a call comes and goes (check 13).
   - A value older than 11 minutes, the colour of a high, very wide screens, on the car's screen.
   - A tap on the card while an alert sounds, since it answers none (check 9).
   - The headphones' *play* after an alert with *Sukrara's card* on, or after the phone has started again. With it off the music starts.

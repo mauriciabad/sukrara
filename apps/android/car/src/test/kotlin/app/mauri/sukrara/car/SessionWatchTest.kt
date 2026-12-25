@@ -438,6 +438,37 @@ class SessionWatchTest {
         assertEquals(listOf(MusicButton("like", "Like", R.drawable.car_ic_heart)), play.buttons)
     }
 
+    /** Seen in a real car: Android Auto draws the 10 s where a song can be moved in and no own button is there (#403). */
+    @Test fun `songs whose app's own buttons stay behind can be skipped, and only then nobody can move in them`() {
+        val move = PlaybackState.ACTION_SEEK_TO
+        val skip = PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS
+
+        fun actions(
+            offered: Long,
+            vararg own: PlaybackState.CustomAction,
+        ): Long {
+            val s = PlaybackState.Builder().setState(playing, 0, 1f).setActions(offered)
+            own.forEach(s::addCustomAction)
+            return playOf(s.build()).actions
+        }
+        assertEquals("Spotify", skip, actions(skip or move, button("shuffle", null), button("add", null)))
+        assertEquals("its like is on our card too", skip or move, actions(skip or move, button("like", 59517)))
+        assertEquals("the app's own card has the 10 s as well", skip or move, actions(skip or move))
+        assertEquals("a podcast with nothing to skip to", move, actions(move, button("speed", null)))
+    }
+
+    @Test fun `a song without its cover says whether one is on its way`() {
+        fun song(vararg addresses: String): MediaMetadata.Builder =
+            MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "One").apply {
+                addresses.forEach { putString(it, "https://covers.example/1") }
+            }
+        assertEquals(false, songOf(song().build())!!.coverComes)
+        for (k in AndroidCardSession.ADDRESSES) assertEquals(k, true, songOf(song(k).build())!!.coverComes)
+        val there = song(MediaMetadata.METADATA_KEY_ART_URI)
+        there.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888))
+        assertEquals("it is there", false, songOf(there.build())!!.coverComes)
+    }
+
     @Test fun `the car's buttons and keys reach the music as they came`() {
         val a = player("com.a")
         shadowOf(a).setPlaybackState(state(playing, button("like", 59517)))
