@@ -7,6 +7,10 @@ import Foundation
 public protocol ReadingsStoring: Sendable {
     /// Readings measured at or after `since`, oldest first.
     func load(since: Date) async throws -> [Reading]
+    /// Those from `from` on and before `to`, oldest first.
+    func load(from: Date, to: Date) async throws -> [Reading]
+    /// The oldest one's time; nil = none is stored.
+    func oldest() async throws -> Date?
     /// Adds readings; one per timestamp: the first reading stored for a `t` is kept (the sync fixtures' rule).
     func merge(_ readings: [Reading]) async throws
     /// Adds readings from a source that may correct one (the wearer's phone, CareLink): another value at a stored `t`
@@ -16,6 +20,14 @@ public protocol ReadingsStoring: Sendable {
     func removeAll() async throws
     /// The file was unreadable and moved aside (shown to the person).
     var issue: StoreIssue? { get async }
+}
+
+extension ReadingsStoring {
+    public func load(from: Date, to: Date) async throws -> [Reading] {
+        try await load(since: from).filter { $0.t < to }
+    }
+
+    public func oldest() async throws -> Date? { try await load(since: .distantPast).first?.t }
 }
 
 /// The treatment log under `SukraraPaths.appSupport` (`TreatmentFileStore`).

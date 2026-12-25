@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
+import SukraraAlerts
 import SukraraCore
 import Testing
 
@@ -35,6 +36,68 @@ struct FormTests {
         for stored in stride(from: 50.0, through: 119, by: 1) {
             #expect(TypedLevel(.low, .mmol, level: stored).value == stored)
         }
+    }
+
+    // MARK: the levels keep their order
+
+    /// Android's rule and its test's own numbers (`BandOrder`, SettingsPagesTest).
+    @Test func aLevelCannotPassTheAlertsNextToIt() {
+        let rules = AlertSettings()
+        #expect(rules.room(.low, atNight: false).has(65))
+        #expect(rules.room(.veryLow, atNight: false) == LevelRoom(under: 70))
+        #expect(!rules.room(.veryLow, atNight: false).has(80))
+        #expect(rules.room(.veryHigh, atNight: false) == LevelRoom(over: 180, under: 300))
+        #expect(!rules.room(.veryHigh, atNight: false).has(160))
+        #expect(rules.room(.noData, atNight: false) == LevelRoom())
+        // the same number is no order either
+        #expect(!rules.room(.low, atNight: false).has(55) && !rules.room(.low, atNight: false).has(180))
+    }
+
+    /// The day's levels say nothing about the night's.
+    @Test func theNightHasAnOrderOfItsOwn() {
+        var rules = AlertSettings()
+        rules.night[.veryLow].threshold = 65
+        #expect(rules.room(.low, atNight: true).over == 65 && rules.room(.low, atNight: false).over == 55)
+        var low = TypedLevel(
+            AlertLimits.threshold(.low), .mgdl, level: 70, room: rules.room(.low, atNight: true))
+        #expect(low.presets == [70, 75, 80])
+        #expect(low.limits == (66, 120) && low.isNarrowed)
+        low.text = "65"
+        #expect(low.value == nil)
+        low.text = "66"
+        #expect(low.value == 66)
+        // off by itself it still keeps its place, as on Android
+        rules.night[.low].on = false
+        #expect(rules.room(.high, atNight: true).over == 70)
+        // the least and the most of this alert alone, where nobody is in the way
+        let high = TypedLevel(AlertLimits.threshold(.high), .mgdl, level: 180, room: rules.room(.high, atNight: true))
+        #expect(high.limits == (120, 249) && high.isNarrowed)
+        #expect(!TypedLevel(AlertLimits.threshold(.noData), .mgdl, level: 20, room: LevelRoom()).isNarrowed)
+        #expect(!TypedLevel(AlertLimits.threshold(.risingFast), .mmol, level: 2, room: LevelRoom()).isNarrowed)
+    }
+
+    /// Set out of order before there was this rule: it shows, and can only be put right.
+    @Test func whatIsOutOfOrderCanOnlyBePutRight() {
+        var rules = AlertSettings()
+        rules.night[.low].threshold = 52
+        var low = TypedLevel(AlertLimits.threshold(.low), .mgdl, level: 52, room: rules.room(.low, atNight: true))
+        #expect(low.value == 52 && !low.presets.contains(52))
+        low.text = "54"
+        #expect(low.value == nil)
+        low.text = "60"
+        #expect(low.value == 60)
+    }
+
+    @Test func mmolGoesByTheSameRule() {
+        let rules = AlertSettings()
+        var low = TypedLevel(AlertLimits.threshold(.low), .mmol, level: 70, room: rules.room(.low, atNight: false))
+        for text in ["3.0", "10.0"] {
+            low.text = text
+            #expect(low.value == nil, "\(text)")
+        }
+        low.text = "3.5"
+        #expect(low.value == 63)
+        #expect(low.presets.allSatisfy { $0 > 55 && $0 < 180 } && !low.presets.isEmpty)
     }
 
     private func changed(_ entry: Treatment, _ change: (inout TreatmentForm.Fields) -> Void) -> Treatment? {

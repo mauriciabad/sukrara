@@ -33,5 +33,9 @@ public class NumTests
     public void RoundedGoesAwayFromZeroAsSwift()
     {
         Assert.Equal((3, -3, 1), (Num.Int(2.5), Num.Int(-2.5), Num.Int(0.5)));
+        // out of all bounds: the largest and the smallest there are; no number: nothing
+        Assert.Equal((int.MaxValue, int.MinValue, 0), (Num.Int(1e300), Num.Int(double.NegativeInfinity), Num.Int(double.NaN)));
+        Assert.Equal((long.MaxValue, long.MinValue, 0), (Num.Long(1e300), Num.Long(-1e19), Num.Long(double.NaN)));
+        Assert.Equal((int.MaxValue, 9_007_199_254_740_992), (Num.Int(3e9), Num.Long(9_007_199_254_740_992)));
     }
 }

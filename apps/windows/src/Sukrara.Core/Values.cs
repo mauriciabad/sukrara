@@ -178,8 +178,10 @@ public static class Num
     /// the even number: 2.5 → 2).</summary>
     public static double Rounded(double x) => Math.Round(x, MidpointRounding.AwayFromZero);
 
-    /// <summary><c>Int(x.rounded())</c>.</summary>
-    public static int Int(double x) => checked((int)Rounded(x));
+    /// <summary>The whole number nearest to <paramref name="x"/>. One too large for its kind is the largest there is, as the
+    /// logic's Kotlin has it (<c>roundToInt</c>), and no number is 0: what comes of an absurd one never costs the panel
+    /// everything else (Swift's own <c>Int(_:)</c> ends the app).</summary>
+    public static int Int(double x) => (int)Math.Clamp(Long(x), int.MinValue, int.MaxValue);
 
     /// <summary>A number with <paramref name="decimals"/> places as C's <c>%.1f</c> and the Mac write it: a value exactly
     /// half way goes to the even digit (0.25 → "0.2", 2.75 → "2.8"; .NET's own "F1" takes it away from zero).</summary>
@@ -195,6 +197,7 @@ public static class Num
             "F" + decimals.ToString(CultureInfo.InvariantCulture), culture ?? CultureInfo.InvariantCulture);
     }
 
-    /// <summary><c>Int64(x.rounded())</c>.</summary>
-    public static long Long(double x) => checked((long)Rounded(x));
+    /// <summary>The same for a long one.</summary>
+    public static long Long(double x) =>
+        double.IsNaN(x) ? 0 : x >= long.MaxValue ? long.MaxValue : x <= long.MinValue ? long.MinValue : (long)Rounded(x);
 }

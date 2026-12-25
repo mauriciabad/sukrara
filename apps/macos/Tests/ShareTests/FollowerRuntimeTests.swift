@@ -99,6 +99,48 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
         await h.runtime.stop()
     }
 
+    /// #408: after a start the relays bring back what the wearer's phone sent before its own update. Neither the person nor
+    /// the wearer's phone hears of it; a phone that really is older is told at its next message (contracts/protocol/sync/
+    /// other-version.json, over the relays).
+    @Test func anOldMessageAfterAStartTellsNobodyToUpdate() async throws {
+        let fixture = loadJSON("protocol/sync/other-version.json")
+        let keys = fixture["keys"] as! [String: [String: String]]
+        let events = fixture["events"] as! [String: Any]
+        let now = fixture["now"] as! Int
+        var state = FollowerState(
+            follower: SecretKeyHex(keys["F"]!["sec"]!)!, identity: keys["I"]!["pub"]!, token: "t", code: "0000",
+            pair: nil, me: Profile(name: "Mac", avatar: nil), wearer: nil, relays: Wire.defaultRelays)
+        state.status = .active
+        state.sid = fixture["sid"] as? String
+        state.epochs = [.init(n: 1, g: SecretKeyHex(keys["G1"]!["sec"]!)!)]
+        state.devices = [keys["D"]!["pub"]!]
+        state.writers = [keys["W"]!["pub"]!]
+        let secrets = InMemorySecretStore()
+        secrets.write(try state.encoded(), account: KeychainStore.followerAccount)
+        let h = RuntimeHarness(now: now, secrets: secrets)
+        func push(_ name: String) async throws {
+            await h.hub.push(try #require(SignedEvent.decode(json: JSONText.encode(events[name]!))))
+        }
+        let identity = SecretKeyHex(keys["I"]!["sec"]!)!
+        let notice = JSONText.encode(FollowerMessages.versionBody())
+        @Sendable func notices() async -> Int {
+            await h.hub.published().filter { (try? crypto.unwrap($0, with: identity))?.content == notice }.count
+        }
+        await h.runtime.start()
+        try await push("treatment-old")
+        try await push("writer-readable")  // events are read in order: once this one is stored, the old one was judged
+        #expect(await eventually { (try? await h.stores.treatments.load().entries.count) == 1 })
+        #expect(await notices() == 0)
+
+        try await push("live-older")
+        for await snapshot in await h.runtime.snapshots() where snapshot.update != nil {
+            #expect(snapshot.update == .wearer)
+            break
+        }
+        #expect(await eventually { await notices() == 1 })
+        await h.runtime.stop()
+    }
+
     @Test func joinRequestThenFollowFillsTheStores() async throws {
         let hub = FakeRelayHub(stored: [v.event("invite")])
         let h = RuntimeHarness(now: v.now, hub: hub)

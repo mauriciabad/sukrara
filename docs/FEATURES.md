@@ -4084,7 +4084,12 @@ picture is shown at its own aspect ratio (`ContentScale.Fit`), so a size a few d
 never a stretched card: *Glucose only* (value, trend, rings / last treatment), *Graph only* (the chart alone) and *Glucose and graph*
 (value + slots + chart). Sizes: *Glucose only* is placed at 2×1 and resizes down to one cell, where the renderer keeps
 the value and its arrow and drops the rings (surfaces.json `widget-value` 48×48 in `CardLayoutTest`; `WidgetShotsTest`
-`oneCell`); *Glucose and graph* is placed at 4×3; *Graph only* at 4×2. Their style is `widgetCardStyle` (`:core:graph`), the same one `CardLayoutTest` renders. The
+`oneCell`); *Glucose and graph* is placed at 4×3; *Graph only* at 4×2. **In one row** *Glucose and graph* has the value beside the
+graph, in 72 dp at least, without metrics; where the hours and amounts under the graph would leave no room for its line they go, so
+the graph's place is never empty, and in a widget under 245 dp wide words instead of a value (*No reading since 8:35 AM*, *Sensor
+ended*, *Warming up*) stand alone, without a ring whose number would read as the glucose (contracts/graph/layout/rules.json
+`lowCard`, `aLowCardKeepsItsLine` on Android, the Mac and Windows; the Mac's and Windows' widgets are never that low, the iPhone's
+on the Lock Screen is). Their style is `widgetCardStyle` (`:core:graph`), the same one `CardLayoutTest` renders. The
 phone's dynamic colours (#181, as in the PoC): the background is Glance's widget background (`system_accent2_50` light,
 `system_accent2_800` dark, the wallpaper's tint) and the text and grid the system's on-surface colours (`widgetPalette`);
 the values keep Sukrara's range colours. The system corner radius, the widget fills its cell. Freshness as on every surface: the number is
@@ -5921,7 +5926,10 @@ each reads only the current version, but every mismatch is detected and **the de
   "Until then, Ana's new readings can't be shown here." + **Update** (Android: the GitHub version's About and updater,
   Google Play's listing; Mac: Sparkle's check, the App Store version's page), or *Ana needs to update Sukrara* ·
   "Their Sukrara is older than this one. New readings come once they update it." (nothing to tap); the following line
-  on Android's home says it too, the Mac's widgets in their words. The first readable event clears it. The **No data
+  on Android's home says it too, the Mac's widgets in their words. The first readable event clears it. What the wearer's
+  phone sent last decides (#408): a treatment from before its update that the relays bring back at a start says nothing,
+  nor does an entry of another follower with an old Sukrara; a wearer's phone that really is older is named at its next
+  reading (or at once, when it sent anything in the last 2 h). The **No data
   alarm** rings as always (its timing never changes) and its title says why: *No data · update Sukrara* with
   **Update** first in its buttons (what home's *Update* does), or *No data · their Sukrara needs an update*
   (contracts/alerts/copy.json `why: update`).
@@ -6149,10 +6157,23 @@ following) → the first page again, asking only what is missing.
 One page (`HomeView`): the glucose card, what needs an answer, the last 24 hours of treatments; *Settings*, the bell and **+** at
 the bottom. *Starting…* until what is kept was read.
 
-- **The card** (`CardView`): value, arrow, metrics, sensor, pump and the last 12 hours, as wide as the screen. **A still
-  picture**: the graph doesn't scroll, zoom or show a value under the finger. The pill is a button: *Eat carbs* and *Take insulin*
-  open the treatment form at their field, the one for a new sensor the scan. VoiceOver reads one sentence, with the pill, *Mute*
-  and *Unmute* as actions and the graph as sound (not tried with VoiceOver yet).
+- **The card** (`CardView`): value, arrow, metrics, sensor, pump and the last 12 hours, as wide as the screen. The value is always
+  the one of now. The pill is a button: *Eat carbs* and *Take insulin* open the treatment form at their field, the one for a new
+  sensor the scan.
+- **The graph by touch** (`GraphTouch`, `GraphLook`, `MovingCard`): a swipe sideways goes back through every day kept here, one up or
+  down scrolls the page. A finger that rests on it reads that moment, and goes on reading as it slides: the time, the value with its
+  arrow, and what was logged there, or else the last carbs and rapid insulin of the 3 hours before. It stands where the metrics are
+  and goes with the finger; a tap leaves it there. Two taps look closer, at 3 hours around the place, and lead back; two fingers
+  show from 2 hours to 31 days.
+- **Away from now** the graph says its day and how long ago it ends (*Yesterday · 16h ago*), beside *Now*, which leads back. The
+  day's name opens a calendar; the day chosen is shown whole. An alert that begins to ring brings now back (not *No
+  Readings*: there is nothing at now to see), and so does a minute away from Sukrara. What this phone logs is brought into sight. Nothing of where it looks is kept.
+- **After 3 hours without a reading** the chart stays here, unlike everywhere else, to look back in; a stretch without any has
+  *Earlier Readings*.
+- **By voice** the card is one sentence, with the pill, *Mute* and *Unmute* as actions, and the graph a second element
+  (`GraphSpoken`): up and down go from reading to reading, three fingers sideways by half a window; *Earlier*, *Later*, *Zoom In*,
+  *Zoom Out*, *Choose a Day* and *Back to Now* are its actions, and the audio graph plays the hours shown. With Reduce Motion
+  nothing glides.
 - **Blocks** under it (`HomeBlock.of`), one of each sort at most; VoiceOver says a new one. For a second after a block's buttons
   change, touches there do nothing, so a second tap never answers something else.
   - *An alert*: its name and how often it repeats (at night by the night's rule), *Repeat Less* / *Repeat as Usual*, *Mute* that
@@ -6172,7 +6193,9 @@ the bottom. *Starting…* until what is kept was read.
 **States and exits**: *An alert up* → a treatment, *Repeat Less*, *Mute*, or by itself back in range. *Repeating less* → *Repeat
 as Usual*, or back in range. *Muted* → *Unmute* / *Change Time*, or its end. *Quiet after a treatment* → *Alert Me Anyway*,
 *Undo*, or its end. *No readings*, *Alerts may not ring* → their button, or by themselves once it is over. *Alerts are off* →
-*Turn On Alerts*, or Settings › Alerts.
+*Turn On Alerts*, or Settings › Alerts. *Graph on another day or length* → *Now*, a swipe back, a minute away, an alert.
+*Looked at closer* → two taps, *Now*. *A finger resting on it* → lift it. *A moment left by a tap* → the same tap, *Now*, a swipe.
+*Calendar open* → a day, ✕, or a swipe down. *Nothing in the hours shown* → *Earlier Readings*, a swipe, the calendar.
 
 ## Treatments (iPhone)
 
@@ -6349,11 +6372,19 @@ Seen on the simulator with made-up glucose, where iOS took the sounds chosen; **
 - **Sounds**: *Sound Pack* for every alert (Arcade, Kart, Quest, Soft, *System Sound*, *No Sound*), *Different Sound Each Time*,
   and on an alert's page a sound of its own or *Same as the Pack*. Play lets one be heard; a tap on its name chooses and plays
   it. *Try It in 10 Seconds* sends the real thing with this sound, the only way to hear iOS's own. **No Sound** also silences a
-  very low, with no question first: the page says so in red.
+  very low: the page says so in red.
+- **Asked first** (`Quieter`, `AsksFirst`), before a very low or no readings can go unheard: *Alerts* turned off; no readings turned
+  off, or a very low by day; *Ring Like an Alarm* off for either, by day, at night or at the first start; *No Sound* for a very low,
+  also by the pack; *Night Alerts* off while a very low is quieter by day. The question says what happens then. What was already
+  that quiet isn't asked again. Android asks only before an alert, or all of them, are turned off.
+- **Levels keep their order** (`LevelRoom`), by day and at night: an alert's level can't pass the ones next to it, on or off; only
+  what is between them can be picked, and the page says from where to where.
+- The night's page leads to *Sensor End*: its reminders wait for the end of the same hours, also with Night Alerts off.
 
 **States and exits**: *Night Alerts off* → the switch; the page lists the day's alerts, each leading to its page. *On, by day* →
 the row says 22:00–7:00. *On now* → *On now · until 7:00* there and on the page, the bell's menu on home; out by the switch,
-other hours, or their end. *Starts and Ends the same* → they never apply, said in red. *An automatic mute on* → its switch; one
+other hours, or their end. *Starts and Ends the same* → they never apply, said in red and on the row (*Never apply*). *Asked
+first* → *Turn Off* / *No Sound*, or a tap beside the question: nothing changed. *An automatic mute on* → its switch; one
 that quiets an alert now is on home, with *Alert Me Anyway* after a treatment. *Following with their settings* → switches,
 hours, levels, repeats and automatic mutes are grey, *Comes from their phone*; *Ring Like an Alarm*, the sounds and *No
 Readings* stay one's own. *No Sound* → the alert only shows, *Ring Like an Alarm* is grey, *Needs a sound*; choose another. *A
@@ -6399,23 +6430,27 @@ looking**, only an old value on the Live Activity or a widget.
 
 `OutsideTheApp`, `apps/ios/Widget`; drawn by the one renderer from the card's own data.
 
-- **Live Activity**: the card on the Lock Screen; in the Dynamic Island the value in its range's colour and the arrow, opened the
-  card's own value, metrics and graph. The reading's time is always there, for iOS may stop drawing it at any moment; for a
-  followed person so is their name.
+- **Live Activity**: the card on the Lock Screen, always dark (on a light ground iOS wrote its numbers white on white); in the Dynamic
+  Island the value in its range's colour and the arrow, opened the card's own value, metrics and graph. The reading's time is always there,
+  for iOS may stop drawing it at any moment; for a followed person so is their name.
 - **An old value** is struck through under *Last reading 6 minutes ago*, which goes on by itself; the closed Island shows -- and
   its age. What would stand still and be wrong leaves that picture: the pill, the mute's time, the pump, the last treatment, the
   sensor's and the doses' times.
 - **iOS lets it start only with Sukrara open, for 8 hours**: opening Sukrara starts it, or renews one older than an hour. After 7¾
-  hours it ends with *Open Sukrara to show your glucose here again* and, with this iPhone's sensor, *Your alerts go on*. The
-  warm-up of a first sensor, without a reading yet, ends it too.
-- **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value, its
-  arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background; between, they age
-  by themselves, the time since a dose too, and strike a value from 5 min on. Nothing to choose on them. They get the last day's
-  readings, with the longer metrics counted before: iOS gives a widget little memory. The Lock Screen's card is so low that it loses
-  its graph when two lines stand in the value's place: the sensor ended, or a low that carbs already mute.
-- **Seen on the simulator**: the Live Activity on the Lock Screen, dark, also old, very low, muted, with a pump and in mmol/L; the
-  Island opened; the small and the medium widget, also with Sukrara ended. **Never seen**: the closed Island as it is now, an ended
-  Live Activity, light, StandBy, CarPlay, the large widget, both of the Lock Screen, tinted ones.
+  hours it ends with *Open Sukrara to show your glucose here again* and, with this iPhone's sensor, *Your alerts go on*.
+- **A new sensor doesn't end it** (`ActivityPicture`): it says *Sensor warming up*, when it will be ready and that there is no
+  glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading*. One can start in a warm-up,
+  but not in the wait after it.
+- **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value
+  between its arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background;
+  between, they age by themselves, the time since a dose too, and strike a value from 5 min on. Nothing to choose on them. They get
+  the last day's readings, with the longer metrics counted before: iOS gives a widget little memory. The Lock Screen's card is so low (58 to 60 pt)
+  that the value stands beside the graph, without metrics; *No reading since 8:35 AM*, *Sensor ended* or *Warming up* have the whole
+  widget.
+- **Seen on the simulator**: the Live Activity and both widgets of the Lock Screen over a dark and a light wallpaper (iPhone 17e and
+  18 Pro Max), also old, low, very low, without readings, with an ended sensor, in a warm-up and in mmol/L; the Island opened; the
+  small and the medium widget, also with Sukrara ended. **Never seen**: the closed Island as it is now, an ended Live Activity,
+  StandBy, Always On, CarPlay, the large widget, tinted ones.
 
 **States and exits**: *Showing* → swipe it away, or iOS's Settings turns Live Activities off for Sukrara (Settings › Live
 Activity opens it). *Swiped away* → Settings › Live Activity says until when it stays away, with *Show It Again*; after 8 h

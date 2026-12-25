@@ -18,7 +18,7 @@ read-only (no bytecode written next to it) and the PROTOCOL-v2 rules it predates
 the latest key, revoked notice vs key delivery ordered by the rumor's `created_at`, a restart, events from an author
 not yet in the roster not remembered, the settings rule, readings in the future (a live event rejected whole, its
 sensor fields too), a roster without a profile keeping the last one, a payload of another version refused as `version`
-and naming the app to update, the wearer's source status, the wearer's pump and the chunks' pump rows) and `aligned_vectors` (the rekey request's `have`). The
+and the wearer's newest message naming the app to update, the wearer's source status, the wearer's pump and the chunks' pump rows) and `aligned_vectors` (the rekey request's `have`). The
 reference's payload `v` is the sharing format's current version (contracts/apps/formats.json: 4 since docs/54 P1), set
 before anything runs, and the treatment payload's `v` the treatment format's (2 since S3, which adds the `site` kind); the
 rules are unchanged by them. Both apps implement the same rules (Android `StreamFollower`, Mac `FollowerSession`). Standard
@@ -54,6 +54,7 @@ with open(os.path.join(ROOT, "contracts", "apps", "formats.json"), encoding="utf
 Result = ref.Result
 FUTURE_TOLERANCE = 300
 REKEY_THROTTLE = 300
+VERSION_WINDOW = 2 * 3600
 NOT_IN_ROSTER_YET = ("author-not-device", "author-not-in-roster")
 
 
@@ -68,23 +69,40 @@ class Follower(ref.Follower):
         self.source_status: dict | None = None  # the newest status, with its created_at as "at"
         self.pump: dict | None = None  # the newest pump event's summary, with its created_at as "at"
         self.pump_hours: dict[int, list[int]] = {}  # hour → its newest chunk's pump row counts
-        self.update: str | None = None  # THE VERSION RULE: "this" or "wearer", until the next event accepted
+        self.update: str | None = None  # THE VERSION RULE: "this" or "wearer", None once a newer message was read
+        self.spoke_at = -1  # when the wearer's phone sent the newest message that told its version
+        self.live_at = -1  # the newest live event's created_at
 
     def restart(self):
         """An app restart: trust state and stored data kept; seen ids and the rekey throttle forgotten."""
         self._seen = set()
         self._rekey_at = {}
-        self.update = None  # not persisted: the relays bring the wearer's events again
+        self.update = None  # not persisted: a phone in use sends again within its upload interval
+        self.spoke_at = max(self.live_at, self.source_status["at"] if self.source_status else -1)
 
     def _on_event(self, ev: dict, now: int) -> Result:
         r = self._judge(ev, now)
-        if r.verdict == "accepted":
-            self.update = None
+        if r.verdict == "accepted" and ev["kind"] != m.KIND_WRAP:
+            self._spoke(None, ev["pubkey"], ev["created_at"], now)
+            if ev["kind"] == m.KIND_LIVE:
+                self.live_at = max(self.live_at, ev["created_at"])
         return r
 
-    def _invalid(self, e: Exception) -> Result:
+    def _spoke(self, newer: bool | None, author: str, sent_at: int, now: int):
+        """PROTOCOL-v2 "Another version": the message the wearer's phone sent last says who updates, whatever the order
+        they came in; an older version's only when sent in the last 2 h. `newer` None: a message this app read."""
+        if author != self.i_pub and author not in self.devices:
+            return
+        at = min(sent_at, now)
+        if newer is None:
+            if at >= self.spoke_at:
+                self.spoke_at, self.update = at, None
+        elif at > self.spoke_at and (newer or now - at <= VERSION_WINDOW):
+            self.spoke_at, self.update = at, "this" if newer else "wearer"
+
+    def _invalid(self, e: Exception, author: str, sent_at: int, now: int, want: int) -> Result:
         """THE VERSION RULE (docs/48): the reference's `unsupported v=<n>` is a payload of another version, refused as
-        `version`; the smaller version is the app to update (against the stream's version: the fixtures' events)."""
+        `version`; the smaller version (`want`: the one read here) is the app to update."""
         text = str(e)
         if text.startswith("unsupported v="):
             try:
@@ -92,7 +110,7 @@ class Follower(ref.Follower):
             except ValueError:
                 v = None
             if v is not None:
-                self.update = "this" if v > m.WIRE_V else "wearer"
+                self._spoke(v > want, author, sent_at, now)
                 return Result("rejected", "version", text)
         return Result("rejected", "invalid", text)
 
@@ -130,7 +148,8 @@ class Follower(ref.Follower):
             else:
                 r = Result("ignored", "unknown-kind")
         except (ValueError, KeyError, TypeError) as e:
-            r = self._invalid(e)
+            treatment = tag(ev, "c") == m.c_treatments(self.sid)
+            r = self._invalid(e, author, ev["created_at"], now, m.TREATMENT_V if treatment else m.WIRE_V)
         if r.verdict == "rejected" and r.what in NOT_IN_ROSTER_YET:
             self._seen.discard(eid)  # the roster that adds the author may still be on its way: judged again then
         return r
@@ -248,10 +267,11 @@ class Follower(ref.Follower):
         try:
             body = m.parse_rumor(json.loads(rum["content"]), m.KIND_TO_FOLLOWER)
             typ = body["type"]
+            self._spoke(None, sender, at, now)  # the rumor's time: a wrap's own is made up (NIP-59)
             if typ == "key":
                 return self._on_key_at(body, at)
         except (ValueError, KeyError, TypeError) as e:
-            return self._invalid(e)
+            return self._invalid(e, sender, at, now, m.WIRE_V)
         if typ == "revoked":
             if at < self.last_key_at:
                 return Result("ignored", "revoked-before-latest-key")

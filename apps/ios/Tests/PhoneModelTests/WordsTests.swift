@@ -19,6 +19,17 @@ struct WordsTests {
         Treatment(k: kind, a: amount, t: at, n: note, u: 1, o: .phone)
     }
 
+    /// The row says what the page says: hours that end as they start never come.
+    @Test func theNightInItsRow() {
+        var night = NightSettings()
+        (night.on, night.from, night.to) = (true, 22 * 60, 7 * 60)
+        #expect(Words.night(night, until: nil).contains("–"))
+        night.from = night.to
+        #expect(Words.night(night, until: nil) == "Never apply")
+        night.on = false
+        #expect(Words.night(night, until: nil) == "Off")
+    }
+
     @Test func treatments() {
         #expect(Words.treatment(entry(.rapid, 6.5)) == "6.5u rapid insulin")
         #expect(Words.treatment(entry(.long, 12)) == "12u long-acting insulin")
