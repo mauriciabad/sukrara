@@ -201,6 +201,19 @@ public func isBackByMargin(_ side: AlertSide, _ reading: GlucoseSample, _ s: Ale
     }
 }
 
+/// What the wearer's phone said with an alert of `kind` that rang at `threshold` still holds at `reading`, a newer one: its side is
+/// out of range by the rules here (`s`, in force) or by that threshold, as the wearer's settings may have changed on their way here
+/// (SPEC §4). nil = `reading` can't tell: a fast change without a held trend.
+public func stillHolds(_ kind: AlertKind, _ threshold: Double, at reading: GlucoseSample, _ s: AlertSettings) -> Bool? {
+    let byRules = isBackByMargin(kind.side, reading, s, margin: 0) == false
+    switch kind.side {
+    case .low, .high: return byRules || kind.reaches(reading.mgdl, threshold)
+    case .fallingFast: return reading.held.map { $0 <= -threshold || byRules }
+    case .risingFast: return reading.held.map { $0 >= threshold || byRules }
+    case .noData: return nil
+    }
+}
+
 /// `reading` keeps a level episode of `side` out of range (SPEC §1 "Back by the margin", #37): fresh, and not yet
 /// `persistence.marginMgdl` inside the side's threshold. No margin (0, the default): never, today's behaviour.
 public func isOutOfRange(_ side: AlertSide, _ reading: GlucoseSample?, _ s: AlertSettings, at t: Date) -> Bool {
