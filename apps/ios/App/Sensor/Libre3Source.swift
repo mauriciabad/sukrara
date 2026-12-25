@@ -21,7 +21,7 @@ final class Libre3Source: SensorSource {
 
     let kind = SourceKind.sensor
     private let reader: Libre3Reader
-    private let tags = SensorTagReader(log: Libre3Source.log.add)
+    private let tags = SensorTagReader { Libre3Source.log.add($0) }
     private var tell: ((SourceNews) -> Void)?
     private var newest: Date?
     private var quiet: Task<Void, Never>?

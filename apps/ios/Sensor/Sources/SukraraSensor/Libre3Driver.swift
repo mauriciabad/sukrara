@@ -362,17 +362,20 @@ final class Libre3Driver: SensorDriver {
 
     /// The sensor is in this minute now: the start is what follows from it. The first count of a connection is fresh, as
     /// the handshake just was, and so is one that came a minute after the last. Another may have waited until iOS woke the
-    /// app: only a start that would put it in the future moves then.
-    private func counts(_ minute: Int, running: Bool = true) {
+    /// app: only a start that would put it in the future moves then. True: it is of now.
+    @discardableResult
+    private func counts(_ minute: Int, running: Bool = true) -> Bool {
         let age = TimeInterval(60 * (minute + 1))
         let regular =
             last.map { abs(clock.running() - $0.at - TimeInterval(60 * (minute - $0.minute))) < SensorStart.jitter }
-        if running, regular ?? !hasCounted {
+        let isFresh = regular ?? !hasCounted
+        if running, isFresh {
             hasCounted = true
             start.says(age: age, late: 60, early: 60 + SensorStart.jitter)
         } else {
             start.measured(age: age, early: 60 + SensorStart.jitter)
         }
+        return regular ?? true
     }
 
     private func time(of minute: Int) -> TimeInterval? { start.time.map { $0 + TimeInterval(60 * (minute + 1)) } }
@@ -395,14 +398,14 @@ final class Libre3Driver: SensorDriver {
             return
         }
         if let newest = fill.progress.newest, minute <= newest { return keep(minute: minute, mgdl) }
-        counts(minute)
+        let isFresh = counts(minute)
         last = (minute, clock.running())
         lifeCount = max(lifeCount, minute)
         waitForGlucose()
         let now = clock.now()
         let measured = time(of: minute) ?? now
         // on its way for a moment: now, as on Android; one that iOS held back keeps its own time
-        let at = abs(now - measured) <= 90 ? now : min(measured, now)
+        let at = isFresh && abs(now - measured) <= 90 ? now : min(measured, now)
         let slope = Int(Int16(truncatingIfNeeded: d.word(4)))
         let rate: Double? = if case .number = value, slope != Int(Int16.min) { Double(slope) / 100 } else { nil }
         fill.tell(minute)

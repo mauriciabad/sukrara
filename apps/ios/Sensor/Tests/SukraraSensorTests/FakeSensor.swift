@@ -55,11 +55,11 @@ final class FakeSensor: SensorRadio {
     private var sequence: UInt16 = 0
     private var work: [() -> Void] = []
 
-    var credential: AppIdentity {
+    private(set) lazy var credential: AppIdentity = {
         var raw = Data([3, 3]) + Data(0..<16) + Data(count: 15) + appKey.publicKey.x963Representation
         raw += try! signer.signature(for: raw).rawRepresentation
         return try! AppIdentity(label: "test", privateKey: appKey, certificate: PhoneCert(raw: raw))
-    }
+    }()
 
     var pairing: SensorPairing {
         SensorPairing(serial: "0A1B2C3D4", address: address, pin: pin, start: 0, warmup: 60, wear: 21_600)
@@ -265,6 +265,8 @@ final class HandClock {
     var running: TimeInterval = 5_000
     private var waits: [(at: TimeInterval, id: Int, work: @MainActor () -> Void)] = []
     private var ids = 0
+    /// What goes on by itself after a wait: the radio.
+    var settle: () -> Void = {}
 
     var clock: SensorClock { SensorClock(now: { self.now }, running: { self.running }) }
 
@@ -285,6 +287,7 @@ final class HandClock {
             now += max(0, next.at - running)
             running = max(running, next.at)
             next.work()
+            settle()
         }
         now += end - running
         running = end
