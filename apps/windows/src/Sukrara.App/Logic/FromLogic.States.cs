@@ -52,7 +52,8 @@ abstract partial record FromLogic
         : FromLogic;
 
     /// <summary><see cref="PumpState"/>, its members the message's own fields.</summary>
-    public sealed record Pump(PumpState State) : FromLogic;
+    /// <param name="Unheard"><see cref="AppModel.PumpUnheard"/>; written only when it is so.</param>
+    public sealed record Pump(PumpState State, bool Unheard = false) : FromLogic;
 
     /// <summary><see cref="TreatmentsNow"/>, its members the message's own fields.</summary>
     public sealed record Treatments(TreatmentsNow Log) : FromLogic;

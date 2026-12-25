@@ -39,6 +39,13 @@ abstract partial class AppModel
     /// <summary>The badge under the value, the mute lines and the last treatment.</summary>
     CardAlerts CardAlerts(ValueList<GraphReading> readings, ValueList<GraphMark> marks, DateTimeOffset now)
     {
+        var shown = DecidedAlerts(readings, marks, now);
+        return PumpUnheard && shown.Status is AlertStatus.Needed { Side: AlertStatus.Side.High }
+            ? shown with { Status = AlertStatus.None } : shown;
+    }
+
+    CardAlerts DecidedAlerts(ValueList<GraphReading> readings, ValueList<GraphMark> marks, DateTimeOffset now)
+    {
         var alerts = Alerts;
         if (alerts is not { Mirroring: true })
             return CardAlertsMapping.Of(alerts?.Ui ?? AlertUIState.Idle, alerts?.Settings, marks, now, Graph.LastShown);

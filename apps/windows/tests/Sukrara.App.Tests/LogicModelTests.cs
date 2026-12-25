@@ -361,6 +361,33 @@ public sealed class LogicModelTests
         });
     }
 
+    /// <summary>#315: an automatic pump nothing is heard of may be correcting the high, so the card never says <i>Take insulin</i>
+    /// on top of it; <i>Eat carbs</i> as always.</summary>
+    [Theory, InlineData(202, true), InlineData(202, false), InlineData(60, true)]
+    public Task NoInsulinIsAskedForWhileAPumpIsUnheard(int mgdl, bool unheard)
+    {
+        var at = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var pump = Contracts.Object("windows/logic.json").Array("logic").Select(j => j.Element)
+            .First(e => e.GetProperty("m").GetString() == "pump" && e.TryGetProperty("unheard", out _)).GetRawText();
+        if (!unheard) pump = pump.Replace("\"unheard\": true", "\"unheard\": false", StringComparison.Ordinal);
+        return With(LogicRig.Works + $$$"""
+
+            on opened
+            say {"m":"alerts","active":{},"quiets":[],"muteAllUntil":0,"lifted":{},"nightUntil":null,"mirroring":true,"rules":{"on":true}}
+            say {"m":"readings","history":2,"list":[[{{{at}}},{{{mgdl}}},null,null]]}
+            say {{{pump}}}
+            """ + LogicRig.Marks, async rig =>
+        {
+            rig.Model.Opened();
+            await rig.Said();
+            var side = mgdl > 100 ? AlertStatus.Side.High : AlertStatus.Side.Low;
+            Assert.Equal(unheard, rig.Model.PumpUnheard);
+            Assert.Equal(
+                unheard && side == AlertStatus.Side.High ? AlertStatus.None : new AlertStatus.Needed(side),
+                rig.Model.CardData.Alerts.Status);
+        });
+    }
+
     static string Sources(string ahead) => $$$"""
 
         say {"m":"sources","chosen":{"person":"yours","kind":"libreLinkUp"},"list":[{"kind":"libreLinkUp","account":"a","state":"live","people":[],"last":null,"ahead":{{{ahead}}}}]}

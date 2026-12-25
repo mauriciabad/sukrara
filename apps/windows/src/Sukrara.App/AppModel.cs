@@ -267,6 +267,11 @@ abstract partial class AppModel : TreatmentActions
     /// <summary>THE pump hub's state: the pump known to be the shown person's, and its series.</summary>
     public abstract PumpState Pump { get; }
 
+    /// <summary>A pump is used by the person whose glucose shows, or may be, and nothing is heard of it: it may correct highs by
+    /// itself, so no surface asks for insulin (contracts/alerts/SPEC.md §2 "Automatic doses"; with data the renderer answers,
+    /// <c>StatusBadge</c>).</summary>
+    public virtual bool PumpUnheard => false;
+
     /// <summary>The answer to <i>Is this Ana's pump?</i>. False = it wasn't kept: another account or person is asked
     /// about by now.</summary>
     public abstract Task<bool> AnswerPump(AccountPump asked, bool same);

@@ -21,7 +21,7 @@ static class LogicJson
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
         Converters =
         {
-            new LogicRowJson(), new OwnFieldsJson<FromLogic.Pump, PumpState>(p => p.State, s => new(s)),
+            new LogicRowJson(), new LogicPumpJson(),
             new OwnFieldsJson<FromLogic.Treatments, TreatmentsNow>(t => t.Log, t => new(t)),
         },
     };
@@ -130,6 +130,25 @@ sealed class OwnFieldsJson<M, V>(Func<M, V> value, Func<V, M> message) : JsonCon
 
     public override void Write(Utf8JsonWriter writer, M m, JsonSerializerOptions options) =>
         JsonSerializer.Serialize(writer, value(m), options);
+}
+
+/// <summary>The pump's state and, only when it is so, <c>unheard</c>.</summary>
+sealed class LogicPumpJson : JsonConverter<FromLogic.Pump>
+{
+    public override FromLogic.Pump Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        var o = JsonElement.ParseValue(ref reader);
+        return new(
+            o.Deserialize<PumpState>(options) ?? throw new JsonException("null"),
+            Unheard: o.TryGetProperty("unheard", out var unheard) && unheard.ValueKind == JsonValueKind.True);
+    }
+
+    public override void Write(Utf8JsonWriter writer, FromLogic.Pump m, JsonSerializerOptions options)
+    {
+        var o = JsonSerializer.SerializeToNode(m.State, options)!.AsObject();
+        if (m.Unheard) o["unheard"] = true;
+        o.WriteTo(writer, options);
+    }
 }
 
 /// <summary><c>[t, mgdl, rate, band]</c>: 90 days of readings are 130,000 of them.</summary>

@@ -21,7 +21,7 @@ sealed partial class LogicModel
         public FromLogic.Glucose? Glucose { get; init; }
         public FromLogic.Why? Why { get; init; }
         public FromLogic.Sensor? Sensor { get; init; }
-        public PumpState Pump { get; init; } = PumpState.None;
+        public FromLogic.Pump Pump { get; init; } = new(PumpState.None);
         public TreatmentsNow Treatments { get; init; } = TreatmentsNow.None;
         public FromLogic.Alerts? Alerts { get; init; }
         public FromLogic.Link? Link { get; init; }
@@ -77,7 +77,7 @@ sealed partial class LogicModel
                 }
                 break;
             case FromLogic.Sensor m: states = states with { Sensor = m }; break;
-            case FromLogic.Pump m: states = states with { Pump = m.State }; break;
+            case FromLogic.Pump m: states = states with { Pump = m }; break;
             case FromLogic.Treatments m:
                 // one of no moment there is can't be shown anywhere
                 ValueList<Treatment> entries = [.. m.Log.Entries.Where(t => LogicTime.Holds(t.T))];
@@ -337,5 +337,7 @@ sealed partial class LogicModel
     // MARK: treatments and the pump
 
     public override TreatmentsNow TreatmentLog => states.Treatments;
-    public override PumpState Pump => Ready ? states.Pump : PumpState.None;
+    public override PumpState Pump => Ready ? states.Pump.State : PumpState.None;
+    /// <summary>One that is read isn't heard of either while the logic starts again.</summary>
+    public override bool PumpUnheard => states.Pump.Unheard || !Ready && states.Pump.State.Source != null;
 }
