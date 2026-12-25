@@ -86,7 +86,9 @@ class AlertRestartEveryStepTest {
 
         private suspend fun feed() {
             if (!feeds) return
-            runtime.onState(rig.wearerState(latest = null).copy(latest = newest, recent = listOfNotNull(newest), monitoringStartedAt = started))
+            runtime.onState(
+                rig.wearerState(latest = null).copy(latest = newest, recent = listOfNotNull(newest), monitoringStartedAt = started),
+            )
         }
 
         /** The process dies and starts again over what it saved; gives what the driver must know of it: never its silent shows. */
@@ -118,7 +120,15 @@ class AlertRestartEveryStepTest {
             }
 
         private fun readingOf(r: AlertReading) =
-            Reading(Instant.ofEpochSecond(r.t), r.mgdl, null, SourceId.Libre3, r.rate?.let { ReadingTrend(it, TrendRate.plainBand(it), TrendFrom.entries.first(), r.held) })
+            Reading(
+                Instant.ofEpochSecond(r.t),
+                r.mgdl,
+                null,
+                SourceId.Libre3,
+                r.rate?.let {
+                    ReadingTrend(it, TrendRate.plainBand(it), TrendFrom.entries.first(), r.held)
+                },
+            )
 
         override fun restart(settings: AlertSettings, doses: Doses, sensor: SensorWindow?, t: Long, elapsed: Long): List<AlertEffect> =
             runBlocking {
@@ -182,12 +192,20 @@ class AlertRestartEveryStepTest {
         val wrong = mutableListOf<String>()
         for (sc in AlertScenarios.load()) {
             // the hub's state would need the scenario's sensor, imports and clock: those run without it only
-            if (feeds && sc.lines.any { l -> l.events.any { it.startsWith("sensor") || it.startsWith("import") || it.startsWith("clock") } }) continue
+            if (feeds &&
+                sc.lines.any { l -> l.events.any { it.startsWith("sensor") || it.startsWith("import") || it.startsWith("clock") } }
+            ) {
+                continue
+            }
             lateinit var whole: Device
             lateinit var dying: Device
             AlertScenarios.run(sc) { s, t -> Device(s, t, dies = false, feeds).also { whole = it } }
             AlertScenarios.run(sc) { s, t -> Device(s, t, dies = true, feeds).also { dying = it } }
-            if (whole.shade.rings != dying.shade.rings) wrong += "${sc.file}: ${sc.title}: rang ${whole.shade.rings}, but ${dying.shade.rings}"
+            if (whole.shade.rings !=
+                dying.shade.rings
+            ) {
+                wrong += "${sc.file}: ${sc.title}: rang ${whole.shade.rings}, but ${dying.shade.rings}"
+            }
             if (KNOWN.none { sc.title.startsWith(it) }) differs(whole, dying)?.let { wrong += "${sc.file}: ${sc.title}: $it" }
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
