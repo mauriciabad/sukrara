@@ -72,7 +72,7 @@ class AppFollowerSharingTest {
 
     @Test fun `a join, its codes that differ and its cancel delete nothing`() =
         runTest {
-            for (beside in listOf(null, AskedBeside("theirs", "person-1", same = false))) {
+            for (beside in listOf(null, AskedBeside("theirs"))) {
                 history()
                 val sharing = sharing()
                 assertEquals(JoinResult.Joined, sharing.join(invite, null, beside))

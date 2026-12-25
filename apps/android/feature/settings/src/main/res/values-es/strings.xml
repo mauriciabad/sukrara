@@ -1338,8 +1338,11 @@
     <string name="st_source_asked_stays">Tu fuente sigue siendo «%1$s».</string>
     <string name="st_source_asked_nothing_until">Hasta entonces aquí no se lee nada: ni glucosa ni alertas.</string>
     <string name="st_source_asked_nothing">Ahora aquí no se lee nada: ni glucosa ni alertas.</string>
-    <string name="st_source_asked_deletes">El historial de aquí se elimina cuando te dé acceso.</string>
-    <string name="st_source_asked_allowed">%1$s te ha dado acceso. La fuente está cambiando.</string>
+    <string name="st_source_asked_allowed">%1$s ya te da acceso.</string>
+    <string name="st_source_asked_until_follow">Tu fuente sigue siendo «%1$s», con sus alertas, hasta que le sigas.</string>
+    <string name="st_source_asked_nothing_follow">Aquí no se lee nada hasta que le sigas: ni glucosa ni alertas.</string>
+    <string name="st_source_asked_follow">Seguir</string>
+    <string name="st_source_asked_removed">%1$s ha dejado de compartir contigo.</string>
     <string name="st_source_asked_code">Comparar código</string>
     <string name="st_source_asked_declined">%1$s no te ha dado acceso.</string>
     <string name="st_source_asked_used">Otro dispositivo usó antes la invitación de %1$s.</string>
@@ -1347,7 +1350,7 @@
     <string name="st_source_asked_someone">la persona que te invitó</string>
     <string name="st_source_asked_cancel">Cancelar la solicitud</string>
     <string name="st_source_asked_see">Ver solicitud</string>
-    <string name="st_source_asked_close">Ahora no</string>
+    <string name="st_source_asked_close">Cerrar</string>
     <string name="st_source_asked_again">Seguir con un enlace nuevo</string>
     <string name="st_sensor_pump">Tu bomba lee este sensor. Inicia uno nuevo con tu bomba y MiniMed Mobile.</string>
     <string name="st_sensor_status_warming_pump">Calentándose · MiniMed Mobile dice cuándo está listo</string>

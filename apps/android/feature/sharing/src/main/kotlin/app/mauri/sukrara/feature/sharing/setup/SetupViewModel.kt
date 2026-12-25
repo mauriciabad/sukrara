@@ -25,6 +25,9 @@ import app.mauri.sukrara.designsystem.platform.NeedsAndroid
 import app.mauri.sukrara.designsystem.root.AccessProblem
 import app.mauri.sukrara.designsystem.root.AccessRunner
 import app.mauri.sukrara.feature.sharing.DirectOffer
+import app.mauri.sukrara.feature.sharing.FollowAnswer
+import app.mauri.sukrara.feature.sharing.Followed
+import app.mauri.sukrara.feature.sharing.HistoryAnswer
 import app.mauri.sukrara.feature.sharing.HistoryLoss
 import app.mauri.sukrara.feature.sharing.LeaveAnswers
 import app.mauri.sukrara.feature.sharing.LeaveFacts
@@ -112,31 +115,18 @@ data class SourceChange(
     val whose: HistoryLoss? = null,
     /** *Someone else* was tapped: [loss] shows as for a change of person. */
     val another: Boolean = false,
-    /** Another Sukrara while a source reads here: nothing changes, the history included, until the other person allows it. */
-    val waits: Boolean = false,
-    /** What it was asked about: the answer counts for that alone ([SetupViewModel.chooseSource]). */
-    val about: AskedAbout? = null,
+    /** *Follow* on a request they allowed (#392); null = a source picked. */
+    val offer: Offer? = null,
 )
 
 /**
- * What a question of a source change is about: the person who [shown] here (`SourcePort.shown`), the [source] stored, and the
- * [wearer] whose invite it was asked over (their key; null = no invite yet). A question stays open while the world goes on (a
- * follow is allowed, an account reads someone else), and an answer counts only while all of it is still so (#392).
+ * Whom a question on *Follow* is about: [name] = the wearer's ("" = none), [here] = whose glucose is on this phone, and [shown] =
+ * that person (`SourcePort.shown`), so that an answer counts for them alone.
  */
-data class AskedAbout(
+data class Offer(
+    val name: String,
+    val here: Person?,
     val shown: String,
-    val source: String,
-    val wearer: String? = null,
-)
-
-/**
- * What was said for the next request to follow: of whom ([about]), the link it is ([spec]), and whether the history here is that
- * person's too ([same]).
- */
-private data class Said(
-    val about: AskedAbout,
-    val spec: SourceSpec,
-    val same: Boolean,
 )
 
 /**
@@ -281,6 +271,8 @@ class SetupViewModel(
     review: SourceSpec? = null,
     /** A pump chosen before this opened (`PumpSystem.id`, `none`): stored with the source picked here, not before. */
     pump: String? = null,
+    /** *Follow* was tapped on home or on the notification: what it asks shows at once ([followAllowed]). */
+    follow: Boolean = false,
 ) : ViewModel() {
     /** Walk, Finish or Visit ([Mode]); null until setup opened from home has read what is left. */
     private val mode = saved.getMutableStateFlow(MODE, if (openedOn != null) Mode.Visit.name else null)
@@ -315,15 +307,6 @@ class SetupViewModel(
 
     /** *Same person* on *Is it the same person?*, kept until the source is stored. */
     private val samePerson = saved.getMutableStateFlow(SAME_PERSON, false)
-
-    /**
-     * What was said here ([Said], null = nothing): of the source that waits to connect, or for the next request to follow. One
-     * that is sent keeps it ([AskedBeside]).
-     */
-    private val said = saved.getMutableStateFlow<String?>(SAID, null)
-
-    /** *Follow* on an invite whose person nothing was said of yet: it goes on once *Is it the same person?* is answered. */
-    private var followNext: (() -> Unit)? = null
 
     /** The thresholds being edited on the alert step (null = the stored ones). */
     private val editing = MutableStateFlow<AlertSettings?>(null)
@@ -473,6 +456,13 @@ class SetupViewModel(
             person.value = review.person.id
             viewModelScope.launch { reviewChosen(review) }
         }
+        // with nothing to ask, the step has the button: one tap in the notification shade changes no source
+        if (follow) {
+            viewModelScope.launch {
+                m.follower.state.first { it != FollowState.Loading }
+                offered()?.takeIf { it.asks }?.let { sourceChange.value = it }
+            }
+        }
         // opened from home: the walk where it stopped, or (the walk is over) the first skipped step that still matters
         if (mode.value == null) {
             viewModelScope.launch {
@@ -586,13 +576,8 @@ class SetupViewModel(
      */
     fun reviewSource(spec: SourceSpec) {
         if (busy.value) return
-        // already asked, and no answer yet: that request, with its way out (looking at it says nothing new of whose it is)
-        val waiting = (m.follower.state.value as? FollowState.Following)?.takeIf { it.asked?.answer?.open == true }?.beside
-        if (spec.stream && waiting != null) {
-            said.value = null
-            showConnect(askedSource(waiting))
-            return
-        }
+        // asked already: that request, how it stands and its ways out
+        if (spec.stream && m.follower.state.value.asked != null) return showConnect(spec)
         viewModelScope.launch {
             busy.value = true
             var running = false
@@ -613,10 +598,7 @@ class SetupViewModel(
                                     .first()
                                     .careLinkOnly
                             ),
-                        whose = otherSomeone(spec, running),
-                        waits =
-                            replaces != null && spec.stream && SetupMachine.switchesWhenConnected(spec, replaces, connected(spec), running),
-                        about = now(),
+                        whose = otherSomeone(spec),
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -638,6 +620,10 @@ class SetupViewModel(
                 direct.value = direct.value.copy(asking = true)
                 return@launch
             }
+            // another Sukrara while a source reads here: nothing changes before they allow this phone and *Follow* is tapped, so
+            // there is nothing to ask yet ([followAllowed]). One followed already is picked as any source
+            val followed = (m.follower.state.value as? FollowState.Following)?.ended == false
+            if (spec.stream && running && change.replaces?.stream == false && !followed) return@launch showConnect(spec)
             connecting.value = null
             val replaces = change.replaces
             when (
@@ -719,17 +705,13 @@ class SetupViewModel(
 
     /**
      * Someone else's glucose now, or kept here from a link that was left, and someone else's from [spec]: two people can be
-     * someone else, and no account or address says whether it is the same one, so the history asks. (Leaving a Sukrara link has its
-     * own questions, and a request to follow asks over its invite, where nothing [reads] any more: [waitsFor].)
+     * someone else, and no account or address says whether it is the same one, so the history asks (a Sukrara link has its own
+     * questions, and a request to follow asks on *Follow*: [followAllowed]).
      */
-    private suspend fun otherSomeone(
-        spec: SourceSpec,
-        reads: Boolean,
-    ): HistoryLoss? {
+    private suspend fun otherSomeone(spec: SourceSpec): HistoryLoss? {
         val running = m.sources.running.first()
-        if ((running?.person ?: m.sources.person()) != Person.Theirs || spec.person != Person.Theirs) return null
+        if (spec.stream || spec.person != Person.Theirs || (running?.person ?: m.sources.person()) != Person.Theirs) return null
         if (running != null && (running.kind == spec.kind || running.stream)) return null
-        if (spec.stream && (running == null || !reads)) return null
         return m.sources.held()
     }
 
@@ -737,13 +719,11 @@ class SetupViewModel(
     fun anotherSomeone() {
         sourceChange.value =
             sourceChange.value?.let {
-                it.copy(spec = if (it.waits) anotherLink(it.spec) else it.spec, another = true, loss = it.whose)
+                // it isn't yours, so the link you follow isn't your other phone
+                val theirs = it.offer != null && it.spec.person == Person.Yours
+                it.copy(spec = if (theirs) SourceSpec.TheirSukrara else it.spec, another = true, loss = it.whose)
             }
     }
-
-    /** The link to follow when it isn't the person's of [link]: someone else's, or your other phone if that was picked. */
-    private fun anotherLink(link: SourceSpec): SourceSpec =
-        connecting.value?.let(::specOf)?.takeIf { it.stream && it.person != link.person } ?: SourceSpec.TheirSukrara
 
     /** *Stop following* on *Keep following?*: the leave questions show in its place. */
     fun stopFollowingFirst() {
@@ -756,13 +736,12 @@ class SetupViewModel(
      * *Stop following* on the leave questions: the link is left with [answers] (settings, history, the wearer told),
      * then the picked source is stored and its own step follows. The key store refusing leaves everything as it was.
      */
-    fun leaveAndChoose(answers: LeaveAnswers) {
-        val change = sourceChange.value ?: return
-        answer(change.spec, change) {
-            if (!m.link.leave(answers, change.spec)) return@answer
+    fun leaveAndChoose(answers: LeaveAnswers) =
+        act {
+            val change = sourceChange.value ?: return@act
+            if (!m.link.leave(answers, change.spec)) return@act
             storeSource(change.spec)
         }
-    }
 
     /**
      * Reading your sensor directly vs LibreLinkUp ([SetupUi.direct]): whether it is worth explaining (re-read on resume
@@ -837,7 +816,6 @@ class SetupViewModel(
     /** Cancel on the source confirmation: the source stays as it was and nothing is deleted. */
     fun cancelSource() {
         sourceChange.value = null
-        followNext = null
         miniMedPick = null
         // the pump asked for this source: not taken, so it doesn't wait for another one the person picks later
         if (PumpSystem.of(pendingPump.value)?.source != null) pendingPump.value = null
@@ -846,89 +824,23 @@ class SetupViewModel(
     /**
      * P10: the confirmation's OK (or, when it deletes history, *Delete and continue*): [spec] is stored, or, an online
      * source of the same person not connected yet ([SetupMachine.switchesWhenConnected]), its Connect step shows and it
-     * replaces the stored source once it connects ([switchWhenConnected]); another Sukrara while a source reads here shows
-     * *Follow someone*, and takes its place once the other person allows it ([beside]). A change of whose glucose, or of how it
+     * replaces the stored source once it connects ([switchWhenConnected]). A change of whose glucose, or of how it
      * alerts (the wearer's own alerts ↔ a stream's), resets the alert runtime first; a source change for the same
      * person keeps the episodes.
      */
-    fun chooseSource(spec: SourceSpec) {
-        val change = sourceChange.value?.takeIf { it.spec == spec }
-        answer(spec, change) {
-            val follow = followNext
-            followNext = null
-            val stored = m.sources.stored.first()
-            if (follow != null && change != null) {
-                // said over an invite: the request goes on, and nothing changes here before it is allowed
-                sourceChange.value = null
-                keepSaid(Said(change.about ?: now(), spec, same = !change.another))
-                if (stored?.stream == false) showConnect(spec)
-                follow()
-                return@answer
-            }
+    fun chooseSource(spec: SourceSpec) =
+        act {
+            val change = sourceChange.value?.takeIf { it.spec == spec }
+            if (change?.offer != null) return@act follow(change)
             leaving.value = change?.another == true
             samePerson.value = change?.whose != null && !change.another
-            val reads = stored != null && m.sourceReads(stored)
-            if (SetupMachine.switchesWhenConnected(spec, stored, connected(spec), reads)) {
+            if (SetupMachine.switchesWhenConnected(spec, m.sources.stored.first(), connected(spec))) {
                 sourceChange.value = null
-                val same = !leaving.value && (spec.person == Person.Yours || samePerson.value)
-                keepSaid(Said(change?.about ?: now(), spec, same))
                 showConnect(spec)
             } else {
                 storeSource(spec)
             }
         }
-    }
-
-    private fun saidOf(): Said? {
-        val (shown, source, wearer, spec, same) = said.value?.split(SAID_SEP)?.takeIf { it.size == 5 } ?: return null
-        return Said(AskedAbout(shown, source, wearer.ifEmpty { null }), specOf(spec) ?: return null, same.toBoolean())
-    }
-
-    private fun keepSaid(s: Said?) {
-        said.value = s?.run { listOf(about.shown, about.source, about.wearer.orEmpty(), idOf(spec), "$same").joinToString(SAID_SEP) }
-    }
-
-    /** What an answer given now would be about ([AskedAbout]). */
-    private suspend fun now(wearer: String? = null) =
-        AskedAbout(
-            m.sources.shown(),
-            m.sources.stored
-                .first()
-                ?.let(::idOf)
-                .orEmpty(),
-            wearer,
-        )
-
-    /**
-     * THE rule for an answer to a question of a source change (Windows' `StillSo`): it counts only for what was so when it was
-     * asked. While the question was open a follow may have been allowed, or someone else come to show here: then nothing of it
-     * is done, and what is so by now is asked.
-     */
-    private fun answer(
-        spec: SourceSpec,
-        change: SourceChange?,
-        block: suspend () -> Unit,
-    ) = act {
-        val about = change?.about
-        if (about == null || about == now(about.wearer)) return@act block()
-        sourceChange.value = null
-        askAgain(spec)
-    }
-
-    /** [spec] asked about anew, or the invite it was asked over, once this step is done. */
-    private fun askAgain(spec: SourceSpec) {
-        val again = followNext
-        followNext = null
-        viewModelScope.launch {
-            busy.first { !it }
-            if (again != null) {
-                again()
-            } else {
-                if (mode.value == Mode.Walk.name) shown.value = SetupStep.Source.name else alone.value = SetupStep.Source.name
-                reviewSource(spec)
-            }
-        }
-    }
 
     /** [spec]'s own step shows while the source stored goes on. */
     private fun showConnect(spec: SourceSpec) {
@@ -939,67 +851,79 @@ class SetupViewModel(
 
     private fun askedSource(beside: AskedBeside) = SourceSpec(Person.of(beside.person) ?: Person.Theirs, SourceKind.Sukrara)
 
-    /** What a request waits beside ([asked], null = nothing: the link is the source at once), or what has to be said [first]. */
-    private class Waits(
-        val asked: AskedBeside?,
-        val first: SourceChange? = null,
-    )
-
     /**
-     * THE rule for a request to follow [wearer] (their key), whatever this phone reads (#392): whose the history here is decides,
-     * never whose link the source is. It is [wearer]'s when it came through their own link, or when that was said of them (here, or
-     * with an earlier request) while the same person showed here as now. Of any other history it is asked, before anything
-     * is sent; one that isn't theirs stays until they allow this phone ([AskedBeside]).
+     * What a request to [wearer] (their key) waits beside until *Follow* ([followAllowed]); null = it starts with their answer
+     * ([SetupMachine.startsWithAnswer]).
      */
-    private suspend fun waitsFor(wearer: String): Waits {
+    private suspend fun besideFor(wearer: String): AskedBeside? {
         val stored = m.sources.stored.first()
-        val person = m.sources.person()
-        val shown = m.sources.shown()
-        val held = m.sources.held()
-        val was = (m.follower.state.value as? FollowState.Following)?.takeIf { it.identity == wearer }
-        val answer = saidOf()?.takeIf { it.about.shown == shown && (it.about.wearer == null || it.about.wearer == wearer) }
-        val earlier = was?.beside?.takeIf { it.shown == shown }
-        val theirs = stored?.stream == true && was != null && was.beside == null
-        if (held != null && answer == null && earlier == null && !theirs) {
-            val link = SourceSpec(person ?: Person.Theirs, SourceKind.Sukrara)
-            return Waits(null, SourceChange(link, loss = null, replaces = stored, whose = held, waits = true, about = now(wearer)))
-        }
-        val spec =
-            answer?.spec
-                ?: earlier?.let(::askedSource)
-                ?: stored?.takeIf { it.stream }
-                ?: connecting.value?.let(::specOf)?.takeIf { it.stream }
-                ?: SourceSpec.TheirSukrara
-        val same = (person == null || person == spec.person) && (answer?.same ?: earlier?.same ?: (theirs || spec.person == Person.Yours))
-        if (same || held == null) {
-            // nothing to wait beside: the link is the source, or is now that nothing else reads (link.json `asked`), and nothing goes
-            if (stored == null || stored == spec) return Waits(null)
-            if (stored.stream || !m.sourceReads(stored)) {
-                m.sources.set(spec, same)
-                connecting.value = null
-                return Waits(null)
-            }
-        }
-        if (stored?.stream == false) connecting.value = idOf(spec)
-        return Waits(AskedBeside(spec.person.id, shown, same))
+        val was = m.follower.state.value as? FollowState.Following
+        val theirs = stored?.stream == true && was?.identity == wearer && was.beside == null
+        if (SetupMachine.startsWithAnswer(stored, m.sources.held() != null, theirs)) return null
+        val person =
+            connecting.value
+                ?.let(::specOf)
+                ?.takeIf { it.stream }
+                ?.person
+                ?.id
+                ?: was?.beside?.person
+                ?: stored?.person?.takeIf { stored.stream }?.id
+                ?: Person.Theirs.id
+        return AskedBeside(person)
     }
 
     /**
-     * Sends the request [join] makes to [wearer], or asks first whose the history here is ([again] = this once more, answered);
-     * null = asked.
+     * *Follow* on a request they allowed (#392). What it means for what is on this phone is asked now, about today: whether the
+     * history here is the same person's, or that it goes. With no history nothing is asked.
      */
-    private suspend fun request(
-        wearer: String,
-        again: () -> Unit,
-        join: suspend (AskedBeside?) -> JoinResult,
-    ): JoinResult? {
-        val waits = waitsFor(wearer)
-        if (waits.first != null) {
-            followNext = again
-            sourceChange.value = waits.first
-            return null
+    fun followAllowed() = act { offered()?.let { if (it.asks) sourceChange.value = it else follow(it) } }
+
+    private val SourceChange.asks: Boolean get() = loss != null || whose != null
+
+    /** What *Follow* asks now; null = nobody allows this phone (any more), or the link is the source. */
+    private suspend fun offered(): SourceChange? {
+        val state = m.follower.state.value as? FollowState.Following
+        val asked = state?.asked?.takeIf { it.answer == Link.Answer.Allowed } ?: return null
+        val link = state.beside?.let(::askedSource) ?: return null
+        val held = m.sources.held()
+        val here = m.sources.person()
+        val ask = SetupMachine.followAsks(link.person, here, held != null)
+        return SourceChange(
+            link,
+            loss = held.takeIf { ask == SetupMachine.FollowAsk.Goes },
+            whose = held.takeIf { ask == SetupMachine.FollowAsk.Whose },
+            offer = Offer(asked.name, here, m.sources.shown()),
+        )
+    }
+
+    private suspend fun follow(change: SourceChange) {
+        val offer = change.offer ?: return
+        val history =
+            when {
+                change.loss != null -> HistoryAnswer.Delete
+                change.whose != null -> HistoryAnswer.Same
+                else -> HistoryAnswer.None
+            }
+        sourceChange.value = null
+        joining.value = JoinUi.Idle
+        when (m.follower.follow(FollowAnswer(change.spec.person, history, offer.shown))) {
+            Followed.Done -> {
+                connecting.value = null
+            }
+
+            Followed.AskAgain -> {
+                sourceChange.value = offered()
+            }
+
+            Followed.Offline -> {
+                joining.value = JoinUi.Failed(JoinResult.Offline)
+            }
+
+            // the step says that they took it back
+            Followed.NotAllowed -> {
+                Unit
+            }
         }
-        return join(waits.asked).also { if (it == JoinResult.Joined) keepSaid(null) }
     }
 
     /** *Cancel request* (the other person is told), or closing one that ended: the source in use goes on as it was. */
@@ -1007,13 +931,8 @@ class SetupViewModel(
         act {
             val was = (m.follower.state.value as? FollowState.Following)?.beside
             if (!m.follower.cancelRequest()) return@act
-            // the page stays: another link pasted here is asked beside the source too, never in its place
-            keepSaid(null)
-            val beside =
-                m.sources.stored
-                    .first()
-                    ?.stream == false
-            connecting.value = was?.takeIf { beside }?.let { idOf(askedSource(it)) }
+            // the page stays, for another link
+            connecting.value = was?.let { idOf(askedSource(it)) }
         }
 
     /** [spec]'s account or site is saved and answering already: picking it is connecting it. */
@@ -1037,13 +956,6 @@ class SetupViewModel(
                     .let { it.saved && it.root.isNotEmpty() && it.health != OnlineHealth.SignedOut }
             }
 
-            // following already (kept behind another source): only a request still to be answered waits, and one that can't be read
-            // now may be that
-            SourceKind.Sukrara -> {
-                m.follower.state.value
-                    .let { it is FollowState.Following && it.following && it.asked == null }
-            }
-
             else -> {
                 true
             }
@@ -1053,8 +965,6 @@ class SetupViewModel(
     private suspend fun switchWhenConnected() {
         val spec = connecting.value?.let(::specOf) ?: return
         connecting.value = null
-        // a follow was allowed while its step was open: the link is the source by now, and leaving it is asked first
-        if (saidOf().let { it != null && it.about.source != now().source }) return askAgain(spec)
         storeSource(spec)
     }
 
@@ -1063,13 +973,6 @@ class SetupViewModel(
         searching.value = null
         val before = m.sources.running.first()
         val person = before?.person ?: m.sources.person()
-        // a request that ended is over once another link is picked: they are told, and an answer heard late changes nothing
-        if (spec.stream && m.follower.state.value.asked
-                ?.answer
-                ?.open == false
-        ) {
-            m.follower.cancelRequest()
-        }
         if (before == null || before.person != spec.person || before.owner != spec.owner ||
             before.stream != spec.stream
         ) {
@@ -1088,8 +991,6 @@ class SetupViewModel(
         val same = samePerson.value
         samePerson.value = false
         m.sources.set(spec, same)
-        // the link is the source at once: whose the history is was said by picking it, for the first invite that opens here
-        keepSaid(if (spec.stream && (same || spec.person == Person.Yours)) Said(now(), spec, same = true) else null)
         this.person.value = null
         // the pump that waited for this source, or the one the source brings; another source picked apart keeps the pump
         val pump = pendingPump.value
@@ -1163,10 +1064,6 @@ class SetupViewModel(
                 } catch (_: Exception) {
                     InviteLookup.Failed(JoinResult.Offline)
                 }
-            // what was said before any invite was open is about the first person whose invite opens, not the next one's
-            if (found is InviteLookup.Found) {
-                keepSaid(saidOf()?.let { it.copy(about = it.about.copy(wearer = it.about.wearer ?: found.invite.identity.hex)) })
-            }
             joining.value =
                 when (found) {
                     is InviteLookup.Found -> JoinUi.Confirm(found.invite)
@@ -1182,17 +1079,12 @@ class SetupViewModel(
         viewModelScope.launch {
             val result =
                 try {
-                    request(invite.identity.hex, again = { join(name) }) { m.follower.join(invite, profileFor(name), it) }
+                    m.follower.join(invite, profileFor(name), besideFor(invite.identity.hex))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                     JoinResult.Offline
                 }
-            if (result == null) {
-                // the question shows over the invite
-                joining.value = JoinUi.Confirm(invite)
-                return@launch
-            }
             joining.value = if (result == JoinResult.Joined) JoinUi.Idle else JoinUi.Failed(result)
             if (result == JoinResult.Joined) {
                 m.pendingInvite.value = null
@@ -1541,18 +1433,12 @@ class SetupViewModel(
             searching.value = null
             val result =
                 try {
-                    request(offer.pairing.identity.hex, again = { joinNearby(offer, name) }) {
-                        m.follower.joinNearby(offer, profileFor(name), it)
-                    }
+                    m.follower.joinNearby(offer, profileFor(name), besideFor(offer.pairing.identity.hex))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                     JoinResult.Offline
                 }
-            if (result == null) {
-                joining.value = JoinUi.Idle
-                return@launch
-            }
             joining.value = if (result == JoinResult.Joined) JoinUi.Idle else JoinUi.Failed(result)
         }
     }
@@ -1926,7 +1812,6 @@ class SetupViewModel(
         private const val ALONE = "setup.alone"
         private const val VISITED = "setup.visited"
         private const val SHOWN = "setup.shown"
-        private const val SAID_SEP = "|"
         private const val ROOTED = "setup.rooted"
         private const val PICKED = "setup.rootPicked"
         private const val PERSON = "setup.person"
@@ -1934,7 +1819,6 @@ class SetupViewModel(
         private const val CONNECTING = "setup.connecting"
         private const val LEAVING = "setup.leaving"
         private const val SAME_PERSON = "setup.same-person"
-        private const val SAID = "setup.said"
         private const val MINIMED_PICK = "setup.miniMedPick"
         private const val PUMP = "setup.pump"
 
@@ -1948,6 +1832,7 @@ class SetupViewModel(
             startAt: SetupStep? = null,
             review: SourceSpec? = null,
             pump: String? = null,
-        ) = viewModelFactory { initializer { SetupViewModel(module, startAt, createSavedStateHandle(), review, pump) } }
+            follow: Boolean = false,
+        ) = viewModelFactory { initializer { SetupViewModel(module, startAt, createSavedStateHandle(), review, pump, follow) } }
     }
 }

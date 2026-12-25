@@ -118,9 +118,9 @@ enum class BannerKind(val safety: Boolean) {
     SharingUpdate(safety = false),
 
     /**
-     * A follow asked for while a source is read here ([HomeEnvironment.askedFollow], #392): whose answer it waits for, or how it
-     * ended, and that the source goes on. *See request* opens Settings › Source, which has the way out; closing it hides this
-     * answer to this request only.
+     * A follow asked for while a source is read here ([HomeEnvironment.askedFollow], #392): whose answer it waits for, *Follow* once
+     * they allow it, or how it ended, and that the source goes on. *See request* opens Settings › Source, which has the way out;
+     * closing it (*Not now*) hides this answer to this request only.
      */
     AskedFollow(safety = false),
 
@@ -327,14 +327,36 @@ data class AskedFollowTip(
     val answer: Link.Answer,
     val reads: Boolean = true,
 ) {
+    /** How it stands, with their name. */
+    @get:StringRes
+    val title: Int
+        get() =
+            when (answer) {
+                Link.Answer.None, Link.Answer.Cancelled -> R.string.banner_asked_waiting
+                Link.Answer.Compare -> R.string.banner_asked_compare
+                Link.Answer.Allowed -> R.string.banner_asked_allowed
+                Link.Answer.Declined -> R.string.banner_asked_declined
+                Link.Answer.InviteUsed -> R.string.banner_asked_used
+                Link.Answer.Expired -> R.string.banner_asked_expired
+                Link.Answer.Removed -> R.string.banner_asked_removed
+            }
+
     /** What goes on here meanwhile: never a source and its alerts where nothing is read. */
     @get:StringRes
     val text: Int
         get() =
-            when {
-                reads -> if (answer.open) R.string.banner_asked_waiting_text else R.string.banner_asked_ended_text
-                answer.open -> R.string.banner_asked_waiting_nothing
-                else -> R.string.banner_asked_ended_nothing
+            when (answer.request) {
+                Link.Request.Waits, Link.Request.Compares -> {
+                    if (reads) R.string.banner_asked_waiting_text else R.string.banner_asked_waiting_nothing
+                }
+
+                Link.Request.Offered -> {
+                    if (reads) R.string.banner_asked_allowed_text else R.string.banner_asked_allowed_nothing
+                }
+
+                Link.Request.Told, Link.Request.Gone -> {
+                    if (reads) R.string.banner_asked_ended_text else R.string.banner_asked_ended_nothing
+                }
             }
 }
 

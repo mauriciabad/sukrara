@@ -88,22 +88,19 @@ interface SourcePort {
         same: Boolean = false,
     )
 
-    /**
-     * The person whose glucose shows here, as an id that is new whenever that changes: what *the same person* was said of
-     * ([AskedBeside.shown]).
-     */
+    /** The person whose glucose shows here, as an id that is new whenever that changes ([FollowAnswer.shown]). */
     suspend fun shown(): String
 
     /**
-     * The link is the source, now that the wearer allowed the request [asked] ([Link.asked]). The history stays when it was said
-     * to be the same person's and still is ([AskedBeside.keeps]); any other goes. Made again after a cut, it finishes the change.
+     * The link is the source: *Follow* tapped on a request that was allowed, with what the person said of the history here. False
+     * = that isn't about what is here now, and nothing changed. [request] = which one ([AskedBeside.request]), for [made].
      */
-    suspend fun follow(asked: AskedBeside)
+    suspend fun follow(
+        answer: FollowAnswer,
+        request: String,
+    ): Boolean
 
-    /**
-     * Whether the change for [asked] was made: the source is a link, and another person shows here than when it was asked. A link that
-     * was the source by then, its own follow over, still shows that person.
-     */
+    /** Whether the source was changed for [asked] already, and only the rest of that change is missing (Android cut it). */
     suspend fun made(asked: AskedBeside): Boolean = false
 
     /**

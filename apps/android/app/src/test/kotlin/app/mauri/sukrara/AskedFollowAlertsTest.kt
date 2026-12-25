@@ -24,6 +24,9 @@ import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.core.testing.TestDispatchers
+import app.mauri.sukrara.feature.sharing.FollowAnswer
+import app.mauri.sukrara.feature.sharing.Followed
+import app.mauri.sukrara.feature.sharing.HistoryAnswer
 import app.mauri.sukrara.monitor.alerts.AlertAlarm
 import app.mauri.sukrara.monitor.alerts.AlertEventSink
 import app.mauri.sukrara.monitor.alerts.AlertPresenter
@@ -57,7 +60,8 @@ import java.time.Duration
 
 /**
  * #392: the alerts around a follow asked for beside the source in use, with the real alert engine, hub, source store and
- * [AskedFollow]: the person's own low and *No data* ring while the request waits, and the new person's right after the change.
+ * [AskedFollow]: the person's own low and *No data* ring while the request waits and once it is allowed, and the new person's right
+ * after *Follow*.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AskedFollowAlertsTest {
@@ -160,17 +164,28 @@ class AskedFollowAlertsTest {
             test.runCurrent()
             runtime.observe(scope, hub.state, flowOf(null), hers)
             scope.launch { spec.collectLatest { s -> s?.let { hub.attach(inUse.getValue(it.kind)) } } }
-            scope.launch {
-                AskedFollow(
-                    follow = follow,
-                    sources = sources,
-                    listen = { awaitCancellation() },
-                    taken = { follow.value = (follow.value as FollowState.Following).copy(beside = null) },
-                    resetMonitoring = ::reset,
-                    startMonitoring = { hub.expectReadings(spec.first()!!) },
-                ).run()
-            }
+            scope.launch { asked.run() }
             answer(FollowStatus.Requested)
+        }
+
+        private val asked =
+            AskedFollow(
+                follow = follow,
+                sources = sources,
+                listen = { awaitCancellation() },
+                upToDate = { true },
+                take = { _, change ->
+                    change(AskedBeside(Person.Theirs.id, "request")).also { if (it) follow.value = (follow.value as FollowState.Following).copy(beside = null) }
+                },
+                resetMonitoring = ::reset,
+                startMonitoring = { hub.expectReadings(spec.first()!!) },
+            )
+
+        /** *Follow* tapped, and that the history here goes. */
+        suspend fun follows() {
+            hub.setLink(LinkState("Ana", clock.now(), revoked = false, active = true))
+            assertEquals(Followed.Done, asked.follow(FollowAnswer(Person.Theirs, HistoryAnswer.Delete, sources.shown())))
+            test.runCurrent()
         }
 
         suspend fun answer(status: FollowStatus) {
@@ -182,9 +197,8 @@ class AskedFollowAlertsTest {
                     false,
                     null,
                     emptyMap(),
-                    beside = AskedBeside(Person.Theirs.id, sources.shown(), same = false),
+                    beside = AskedBeside(Person.Theirs.id),
                 )
-            if (status == FollowStatus.Active) hub.setLink(LinkState("Ana", clock.now(), revoked = false, active = true))
             test.runCurrent()
         }
 
@@ -222,20 +236,23 @@ class AskedFollowAlertsTest {
     private val own = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
 
     @Test
-    fun `your low rings while the request waits, hers right after the change by her rules`() =
+    fun `your low rings once she allows it too, hers right after Follow by her rules`() =
         runTest {
             val phone = Phone(this)
             phone.asksBeside(own)
             phone.reads(110)
             phone.minutes(5)
             assertTrue("${phone.rang}", phone.rang.isEmpty())
+            // she allows it: yours goes on, with its alerts, until *Follow*
+            phone.answer(FollowStatus.Active)
+            phone.minutes(5)
             phone.reads(66)
             assertEquals("your own low", listOf<Pair<AlertKind, Int?>>(AlertKind.LOW to 66), phone.rang)
             assertEquals(own, phone.source())
 
             phone.minutes(2)
             phone.rang.clear()
-            phone.answer(FollowStatus.Active)
+            phone.follows()
             assertEquals(SourceSpec.TheirSukrara, phone.source())
             assertTrue("the change itself rings nothing: ${phone.rang}", phone.rang.isEmpty())
             // *Settings from: Ana* (the default): a low by her 90, not by this phone's 70; the episode of yours doesn't silence it
@@ -254,13 +271,14 @@ class AskedFollowAlertsTest {
             phone.minutes(2)
             phone.rang.clear()
             phone.answer(FollowStatus.Active)
+            phone.follows()
             assertTrue("the change itself rings nothing: ${phone.rang}", phone.rang.isEmpty())
             phone.reads(65)
             assertEquals("her low", listOf<Pair<AlertKind, Int?>>(AlertKind.LOW to 65), phone.rang)
         }
 
     @Test
-    fun `no data rings while the request waits, and after the change when nothing of hers comes`() =
+    fun `no data rings while the request waits, and after Follow when nothing of hers comes`() =
         runTest {
             val phone = Phone(this)
             phone.asksBeside(own)
@@ -273,6 +291,7 @@ class AskedFollowAlertsTest {
             phone.minutes(1)
             phone.rang.clear()
             phone.answer(FollowStatus.Active)
+            phone.follows()
             phone.minutes(60)
             assertTrue("hers never came: ${phone.rang}", phone.rang.any { it.first == AlertKind.NO_DATA })
         }

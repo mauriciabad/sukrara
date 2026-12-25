@@ -302,7 +302,10 @@ class FollowerEngineTest {
 
     private fun following(e: FollowerEngine) = e.state.value as FollowState.Following
 
-    private val asked = AskedBeside("theirs", "person-1", same = false)
+    private val asked = AskedBeside("theirs")
+
+    /** The request as it was asked: its own key is the engine's to fill in. */
+    private val FollowState?.beside: AskedBeside? get() = (this as? FollowState.Following)?.beside?.copy(request = "")
 
     @Test fun aRequestBesideASourceTouchesNothingOfItAndHearsOnlyTheAnswer() =
         runTest {
@@ -310,14 +313,15 @@ class FollowerEngineTest {
             val e = engine()
             val request = askedBeside(e)
             ownHistoryStays("asked")
-            assertEquals(asked, following(e).beside)
+            assertEquals(asked, e.state.value.beside)
             // that history never shows under the name of the person who is only asked
             assertEquals(LinkState(null, null, revoked = true), links.last())
 
             val (wearer, published) = approve(request)
             deliverAll(published)
             runCurrent()
-            // allowed: nothing of theirs comes in before the app made the link the source
+            // allowed: the person is told, and nothing of theirs comes in before they tap *Follow*
+            assertEquals(listOf(FollowerNotice.Allowed), notices)
             assertEquals(FollowStatus.Active, following(e).status)
             assertEquals(setOf(FollowerEngine.INBOX), relay.subscriptions.keys)
             val live =
@@ -329,16 +333,24 @@ class FollowerEngineTest {
             assertTrue(received.isEmpty())
             ownHistoryStays("allowed")
 
-            // a restart in between finds it allowed and not taken yet
+            // a restart in between finds the offer, and doesn't tell it twice
             val again = engine()
             again.load()
             runCurrent()
-            assertEquals(FollowStatus.Active to asked, following(again).let { it.status to it.beside })
+            assertEquals(FollowStatus.Active to asked, following(again).let { it.status to again.state.value.beside })
+            assertEquals(1, notices.size)
 
-            backgroundScope.launch { e.taken(tell = true) }
+            // the change that changed nothing (someone else shows here by now) leaves the offer
+            var took: Boolean? = null
+            backgroundScope.launch { took = e.take { false } }
             runCurrent()
-            assertNull(following(e).beside)
-            assertEquals(listOf(FollowerNotice.Took), notices)
+            assertEquals(false, took)
+            assertEquals(asked, e.state.value.beside)
+            backgroundScope.launch { took = e.take { true } }
+            runCurrent()
+            assertEquals(true, took)
+            assertNull(e.state.value.beside)
+            assertEquals("the person tapped it: nothing to tell", 1, notices.size)
             deliverAll(published + live)
             runCurrent()
             assertEquals(listOf(123), received.flatten().map { it.mgdl })
@@ -353,7 +365,7 @@ class FollowerEngineTest {
             val again = engine()
             again.load()
             runCurrent()
-            assertEquals(FollowStatus.Requested to asked, following(again).let { it.status to it.beside })
+            assertEquals(FollowStatus.Requested to asked, following(again).let { it.status to again.state.value.beside })
 
             val handled = HandleInbox(ctx)(created.step.state, request, NOW)
             val declined =
@@ -777,7 +789,7 @@ class FollowerEngineTest {
             assertNull("nothing to decide by yet", read)
             advanceTimeBy(60_000)
             runCurrent()
-            assertEquals(asked, (read as? FollowState.Following)?.beside)
+            assertEquals(asked, read.beside)
         }
 
     /** #392: with nothing left to read only the health check wakes the phone: it stays awake for the answer, and for the change. */
@@ -802,19 +814,68 @@ class FollowerEngineTest {
                 relay.endOfStored(FollowerEngine.INBOX)
                 advanceTimeBy(3_000)
             }
+            check("no relay in reach", done = true) { advanceTimeBy(9_000) }
             val (_, published) = approve(request)
-            check("allowed, the source not changed yet", done = false) {
+            check("allowed: told, and the rest is the person's", done = true) {
                 deliverAll(published)
                 relay.endOfStored(FollowerEngine.INBOX)
                 advanceTimeBy(3_000)
             }
-            check("no relay in reach", done = true) { advanceTimeBy(9_000) }
-            e.taken(tell = true)
-            check("changed", done = true) {}
+            assertEquals(listOf(FollowerNotice.Allowed), notices)
+            check("offered", done = true) {}
         }
 
-    /** #392: *Cancel request* ends one that waits; once it is allowed the source is being changed, and it does nothing. */
-    @Test fun aRequestIsCancelledOrAllowedNeverBoth() =
+    /** #392, finding 2: she allowed the wrong request and took it back while this phone was off: the relays hand over both, in any order. */
+    @Test fun allowedAndTakenBackInOneBurstIsNoOffer() =
+        runTest {
+            for (keyFirst in listOf(true, false)) {
+                lookupFirst = true
+                lookup.stored.clear()
+                relay.published.clear()
+                notices.clear()
+                val phone = InMemorySecureStore()
+                val (wearer, key) = approve(askedBeside(engine(secureStore = phone)))
+                val follower = wearer.activeFollowers().single().key
+                val removed =
+                    RemoveFollower(ctx)(wearer, follower, NOW + 60)!!
+                        .publish
+                        .filter { it.kind == Wire.KIND_WRAP && it.tag("p") == follower }
+                val again = engine(secureStore = phone)
+                attach(again)
+                deliverAll(if (keyFirst) key + removed else removed + key)
+                runCurrent()
+                assertEquals("keyFirst=$keyFirst", FollowStatus.Revoked to asked, following(again).let { it.status to again.state.value.beside })
+                assertEquals("the last word stays: $notices", FollowerNotice.Withdrawn, notices.last())
+                var took: Boolean? = true
+                backgroundScope.launch { took = again.take { error("nothing may change") } }
+                runCurrent()
+                assertNull("keyFirst=$keyFirst", took)
+            }
+        }
+
+    /** #392: before the source goes the relays are read once more: with nobody in reach, or taken back meanwhile, it stays. */
+    @Test fun theTapKnowsWhatTheWearerSaidLast() =
+        runTest {
+            val e = engine()
+            deliverAll(approve(askedBeside(e)).second)
+            var known: Boolean? = null
+            val offline = backgroundScope.launch { known = e.upToDate() }
+            runCurrent()
+            assertEquals(1, relay.checks)
+            assertNull(known)
+            advanceTimeBy(FollowerEngine.HEAR_MS + 1)
+            runCurrent()
+            assertEquals(false, known)
+            offline.cancel()
+            backgroundScope.launch { known = e.upToDate() }
+            runCurrent()
+            relay.endOfStored(FollowerEngine.INBOX)
+            runCurrent()
+            assertEquals(true, known)
+        }
+
+    /** #392: *Cancel request* ends one that waits and one that is offered, and they are told; a follow that was taken isn't a request. */
+    @Test fun aRequestIsCancelledOrTakenNeverBoth() =
         runTest {
             ownHistory()
             val e = engine()
@@ -823,8 +884,22 @@ class FollowerEngineTest {
             deliverAll(published)
             backgroundScope.launch { done = e.cancelRequest() }
             runCurrent()
-            assertEquals(false, done)
-            assertEquals(FollowStatus.Active to asked, following(e).let { it.status to it.beside })
+            assertEquals("offered, not taken", true, done)
+            assertEquals(FollowState.NotFollowing, e.state.value)
+            ownHistoryStays("an offer cancelled")
+            backgroundScope.launch { assertNull(e.take { error("nothing may change") }) }
+            runCurrent()
+
+            lookupFirst = true
+            lookup.stored.clear()
+            relay.published.clear()
+            val taken = engine(secureStore = InMemorySecureStore())
+            deliverAll(approve(askedBeside(taken)).second)
+            backgroundScope.launch { taken.take { true } }
+            backgroundScope.launch { done = taken.cancelRequest() }
+            runCurrent()
+            assertEquals("the link is the source: *Stop following*", false, done)
+            assertEquals(FollowStatus.Active, following(taken).status)
 
             lookupFirst = true
             val other = engine(secureStore = InMemorySecureStore())
@@ -878,7 +953,7 @@ class FollowerEngineTest {
             val (wearer, published) = approve(request)
             deliverAll(published)
             runCurrent()
-            backgroundScope.launch { e.taken(tell = false) }
+            backgroundScope.launch { e.take { true } }
             runCurrent()
             deliverAll(published)
             runCurrent()

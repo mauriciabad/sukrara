@@ -401,21 +401,15 @@ object SetupMachine {
      * the source (#267 "Discard": the old one keeps running meanwhile and Back from Connect changes nothing). Only an
      * online source of the same person that isn't [connected] yet (a saved LibreLinkUp or Dexcom account, a saved
      * Nightscout site): a person change deletes the other person's history once confirmed (nothing left to keep
-     * running), and Juggluco is only proven by being read. Another Sukrara, whosever: only the other person's answer can
-     * connect it, maybe hours later, so while the source in use is set up to read ([reads]) it goes on until then, and the
-     * history of a person change with it (#392, link.json `asked`).
+     * running), and Juggluco or another Sukrara are only proven by being read.
      */
     fun switchesWhenConnected(
         spec: SourceSpec,
         replaces: SourceSpec?,
         connected: Boolean,
-        reads: Boolean = true,
     ): Boolean =
-        when {
-            replaces == null || replaces == spec || connected -> false
-            spec.stream -> reads && !replaces.stream
-            else -> replaces.person == spec.person && spec.kind.connectsFirst
-        }
+        replaces != null && replaces != spec && replaces.person == spec.person && !connected &&
+            spec.kind.connectsFirst
 
     /**
      * The Finish-setup walk (home's banner after the walk is over): the next skipped step that still matters, not shown
@@ -519,8 +513,37 @@ object SetupMachine {
         facts: SetupFacts,
     ): SetupRecord = if (facts.following) record.done(SetupStep.Join) else record
 
-    /** A follow asked for beside the source in use was allowed and is the source now: its step is answered. */
-    fun allowedBeside(record: SetupRecord): SetupRecord = record.done(SetupStep.Join)
+    /**
+     * Whether a request to follow starts with the wearer's answer, as there is nothing here to ask about (#392): no source of this
+     * phone's own ([stored]), and no history ([held]) but the one that came through this wearer's own link ([theirs]). Any other
+     * waits beside what is here until *Follow* is tapped.
+     */
+    fun startsWithAnswer(
+        stored: SourceSpec?,
+        held: Boolean,
+        theirs: Boolean,
+    ): Boolean = stored?.stream != false && (theirs || !held)
+
+    /** What *Follow* on an allowed request asks about the history here. */
+    enum class FollowAsk { Nothing, Whose, Goes }
+
+    /**
+     * [held] = there is a history here, of the person [here] (null = not known), and [picked] was said to be whom this follows:
+     * someone other than the one here, so only that it goes is left to ask, else whether it is the same person.
+     */
+    fun followAsks(
+        picked: Person,
+        here: Person?,
+        held: Boolean,
+    ): FollowAsk =
+        when {
+            !held -> FollowAsk.Nothing
+            here != null && here != picked -> FollowAsk.Goes
+            else -> FollowAsk.Whose
+        }
+
+    /** *Follow* was tapped on a request that was allowed beside the source in use: its step is answered. */
+    fun followed(record: SetupRecord): SetupRecord = record.done(SetupStep.Join)
 
     /** The checklist step is done (missing items stay on the home reliability row). */
     fun completePermissions(record: SetupRecord): SetupRecord = record.done(SetupStep.Permissions)

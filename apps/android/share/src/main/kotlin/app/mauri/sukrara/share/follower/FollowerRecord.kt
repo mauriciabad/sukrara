@@ -69,7 +69,7 @@ data class FollowerRecord(
      * source comes back from it at the next start. Null = none yet.
      */
     val pump: PumpPayload? = null,
-    /** Asked for while another source is read here, which goes on until the wearer allows this one; null = the link is the source. */
+    /** Asked for beside what is here, which goes on until the person taps *Follow* on an allowed one; null = the link is the source. */
     val beside: AskedBeside? = null,
 ) {
     /** May add entries: active and F is one of the roster's writers. */
@@ -79,16 +79,13 @@ data class FollowerRecord(
 }
 
 /**
- * A follow asked for beside the source in use (contracts/sources/link.json `asked`, #392): nothing changes on this phone until
- * the wearer allows it. Then the app makes the link the source ([FollowerEngine.taken]): [person] = whose glucose it brings (the
- * app's own id). The history here stays only if it is that person's: [same] = said so, of the one [shown] here then (the app's
- * id, new whenever whose glucose changes). The answer is of those two people alone, so with another wearer's invite, or once
- * someone else shows here, it says nothing any more.
+ * A follow asked for beside the source in use, or a history (contracts/sources/link.json `asked`, #392): nothing changes on this
+ * phone whatever the wearer answers. Once they allow it the person is told, and their tap on *Follow* makes the link the source
+ * ([FollowerEngine.take]), with what it means for the history asked then. [person] = whose glucose the person picked (the app's
+ * own id); [request] = this request's own key (the engine's to fill in), which the source keeps once it was made, so a change that
+ * Android cut is told from one never made.
  */
-data class AskedBeside(val person: String, val shown: String, val same: Boolean) {
-    /** Whether the history of the person [now] shown here is the wearer's too, as far as the person said. */
-    fun keeps(now: String): Boolean = same && shown.isNotEmpty() && shown == now
-}
+data class AskedBeside(val person: String, val request: String = "")
 
 /** The wearer's source status as heard: what it said and when (its `created_at`, unix s). */
 data class HeardStatus(val status: StatusPayload, val at: Long)
@@ -233,8 +230,7 @@ internal object FollowerCodec {
                 r.beside?.let {
                     buildJsonObject {
                         put("person", it.person)
-                        put("shown", it.shown)
-                        put("same", it.same)
+                        put("request", it.request)
                     }
                 } ?: JsonNull,
             )
@@ -328,7 +324,7 @@ internal object FollowerCodec {
                 pump = pump,
                 beside =
                     (o["beside"] as? JsonObject)?.let { b ->
-                        AskedBeside(b.str("person")!!, b.str("shown").orEmpty(), b["same"]?.jsonPrimitive?.booleanOrNull ?: false)
+                        AskedBeside(b.str("person")!!, b.str("request").orEmpty())
                     },
             )
         }.getOrNull()

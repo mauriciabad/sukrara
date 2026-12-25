@@ -487,6 +487,9 @@ sealed interface HomeAction {
 
     data object OpenSettings : HomeAction
 
+    /** *Follow* on a request they allowed beside the source in use (#392): where it asks about the history here. */
+    data object FollowAllowed : HomeAction
+
     data object PairSensor : HomeAction
 
     data object OpenSensor : HomeAction

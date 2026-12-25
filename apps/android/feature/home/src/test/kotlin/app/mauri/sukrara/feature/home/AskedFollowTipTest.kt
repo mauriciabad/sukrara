@@ -15,12 +15,14 @@ class AskedFollowTipTest {
         reads: Boolean,
     ) = AskedFollowTip("Ana", "0420", answer, reads).text
 
-    @Test fun `what goes on while the request waits or once it ended`() {
+    @Test fun `what goes on while the request waits, until Follow is tapped, or once it ended`() {
         for (open in listOf(Link.Answer.None, Link.Answer.Compare)) {
             assertEquals(R.string.banner_asked_waiting_text, text(open, reads = true))
             assertEquals(R.string.banner_asked_waiting_nothing, text(open, reads = false))
         }
-        for (ended in listOf(Link.Answer.Declined, Link.Answer.InviteUsed, Link.Answer.Expired)) {
+        assertEquals(R.string.banner_asked_allowed_text, text(Link.Answer.Allowed, reads = true))
+        assertEquals(R.string.banner_asked_allowed_nothing, text(Link.Answer.Allowed, reads = false))
+        for (ended in listOf(Link.Answer.Declined, Link.Answer.InviteUsed, Link.Answer.Expired, Link.Answer.Removed)) {
             assertEquals(R.string.banner_asked_ended_text, text(ended, reads = true))
             assertEquals(R.string.banner_asked_ended_nothing, text(ended, reads = false))
         }

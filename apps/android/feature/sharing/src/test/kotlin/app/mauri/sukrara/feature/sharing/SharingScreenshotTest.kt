@@ -275,7 +275,7 @@ class SharingScreenshotTest {
                 index = 0,
                 count = 0,
                 single = true,
-                follow = (u.follow as FollowState.Following).copy(beside = AskedBeside(Person.Theirs.id, "person-1", same = false)),
+                follow = (u.follow as FollowState.Following).copy(beside = AskedBeside(Person.Theirs.id)),
             )
         }
 
@@ -671,6 +671,7 @@ class SharingScreenshotTest {
             // a link join waiting: the match code as one quiet line (the wearer asks for it only for a leaked link)
             "setup-join-waiting" to { SetupContent(linkUi(FollowStatus.Requested), a) },
             "setup-join-waiting-beside" to { SetupContent(besideUi(FollowStatus.Requested), a) },
+            "setup-join-allowed-beside" to { SetupContent(besideUi(FollowStatus.Active), a) },
             "setup-join-declined-beside" to { SetupContent(besideUi(FollowStatus.Declined), a) },
             "setup-join-allowed" to { SetupContent(linkUi(FollowStatus.Active), a) },
             "following-waiting" to {

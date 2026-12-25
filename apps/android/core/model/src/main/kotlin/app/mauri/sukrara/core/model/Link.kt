@@ -53,56 +53,36 @@ object Link {
         }
 
     /**
-     * How a request to follow stands (link.json `asked.answer`). [Compare]: *Pair nearby* showed its code, and it is this
-     * person's turn to compare it, whatever the other one said; [Cancelled]: the person, or different codes nearby.
+     * How a request to follow stands beside what is on this phone (link.json `asked`, #392), and what shows of it. No answer changes
+     * the source, its alerts or its history: only the person does, with *Follow* on an [Allowed] one. [Compare]: *Pair nearby*
+     * showed its code, and it is this person's turn to compare it, whatever the other one said; [Removed]: allowed, and taken
+     * back before that; [Cancelled]: the person, or different codes nearby.
      */
-    enum class Answer {
-        None,
-        Compare,
-        Allowed,
-        Declined,
-        InviteUsed,
-        Expired,
-        Cancelled,
+    enum class Answer(
+        val request: Request,
+    ) {
+        None(Request.Waits),
+        Compare(Request.Compares),
+        Allowed(Request.Offered),
+        Declined(Request.Told),
+        InviteUsed(Request.Told),
+        Expired(Request.Told),
+        Removed(Request.Told),
+        Cancelled(Request.Gone),
         ;
 
-        /** Nothing is decided yet: it can be cancelled. */
+        /** No answer yet. */
         val open: Boolean get() = this == None || this == Compare
 
-        /** An answer can still come: also after the invite's end, one given in time and heard late. */
-        val heard: Boolean get() = open || this == Expired
+        /** Their word can still change it: also after the invite's end (one given in time and heard late), and once allowed. */
+        val heard: Boolean get() = open || this == Expired || this == Allowed
     }
 
-    /** What a request to follow does to this phone (link.json `asked`): [linkIsSource], and what shows of the [request]. */
-    data class Asked(
-        val linkIsSource: Boolean,
-        val request: Request,
-    )
-
     /**
-     * [Waits]: shown, with a way to cancel it; [Compares]: that, and that it waits for this person; [Told]: why it ended, until
-     * closed or asked again; [Gone]: nothing.
+     * [Waits]: shown, with a way to cancel it; [Compares]: that, and that it waits for this person; [Offered]: *Follow*, *Not now*
+     * and the way to cancel it; [Told]: why it ended, until closed or asked again; [Gone]: nothing.
      */
-    enum class Request { Waits, Compares, Told, Gone }
-
-    /**
-     * A follow asked for while a source is set up to read here ([reads]) leaves it as it is, readings, alerts and history,
-     * until the wearer allows it (#392): only then the link is the source. With nothing that reads, it is from the start.
-     */
-    fun asked(
-        reads: Boolean,
-        answer: Answer,
-    ): Asked =
-        Asked(
-            linkIsSource = !reads || answer == Answer.Allowed,
-            request =
-                when (answer) {
-                    Answer.None -> Request.Waits
-                    Answer.Compare -> Request.Compares
-                    Answer.Allowed, Answer.Cancelled -> Request.Gone
-                    Answer.Declined, Answer.InviteUsed, Answer.Expired -> Request.Told
-                },
-        )
+    enum class Request { Waits, Compares, Offered, Told, Gone }
 
     /** The wearer's mirrored settings this phone holds (link.json `leave.theirs`). */
     enum class Theirs { None, Defaults, Differ }

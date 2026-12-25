@@ -140,7 +140,8 @@ class AppLink(
         /**
          * What a follow record found behind [stored] at start asks (link.json `behind`, [Link.behind]): asked about
          * while it is live, left at once when it ended; null = the link is the source, or no record. One asked for beside the source
-         * in use waits, or says why it ended, until the person closes it ([AskedFollow]); one that can't be read now may be that.
+         * in use waits, or says how it stands, until the person follows or closes it ([AskedFollow]); one that can't be read now may
+         * be that.
          */
         fun behind(
             stored: SourceSpec?,

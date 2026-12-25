@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.mauri.sukrara.core.model.Link
 import app.mauri.sukrara.designsystem.avatar.AvatarImage
 import app.mauri.sukrara.designsystem.banner.NoticeCard
 import app.mauri.sukrara.designsystem.banner.NoticeTone
@@ -71,9 +72,13 @@ internal fun ColumnScope.JoinStep(
     actions: SetupActions,
 ) {
     val follow = u.follow
-    // *Follow* on another person's invite than the one the answer was about: asked again first
+    // *Follow* on a request they allowed: whose the history here is, or that it goes
     SourceQuestions(u, actions)
     StepHeader(stringResource(R.string.sh_join_title), stringResource(R.string.sh_join_body), Service.Sukrara)
+    if (follow is FollowState.Following && follow.asked?.answer == Link.Answer.Allowed) {
+        AllowedOffer(u, follow, actions)
+        return
+    }
     if (follow is FollowState.Following && follow.status in WAITING) {
         val name = follow.wearer?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.sh_join_someone)
         val pairing = follow.pairing
@@ -128,7 +133,7 @@ internal fun ColumnScope.JoinStep(
         return
     }
     if (follow is FollowState.Following) {
-        val name = follow.wearer?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.sh_join_someone)
+        val name = wearerName(follow, starts = true)
         val ended =
             when (follow.status) {
                 FollowStatus.Declined -> R.string.sh_join_declined
@@ -191,10 +196,66 @@ internal fun ColumnScope.JoinStep(
         // a request beside the source in use that ended: what it said is closed with it
         secondary =
             listOfNotNull(
-                (stringResource(R.string.sh_setup_updates_not_now) to actions.cancelRequest).takeIf { u.follow.asked != null && !busy },
+                (stringResource(R.string.sh_join_close) to actions.cancelRequest).takeIf { u.follow.asked != null && !busy },
             ),
     )
     FindNearby(u.nearby, name, greyed = greyedWhile(busy), actions = actions)
+}
+
+/** Who invited this phone; [starts] = the sentence starts with it. */
+@Composable
+private fun wearerName(
+    follow: FollowState.Following,
+    starts: Boolean,
+): String =
+    follow.wearer?.name?.takeIf { it.isNotBlank() }
+        ?: stringResource(R.string.sh_join_someone).let { if (starts) it.replaceFirstChar(Char::uppercase) else it }
+
+/**
+ * They allow this phone, beside what is here (#392): *Follow* where *Continue* was while it waited, so with both people there it is
+ * the next tap. *Not now* leaves the step, and the offer in Settings › Source.
+ */
+@Composable
+private fun ColumnScope.AllowedOffer(
+    u: SetupUi,
+    follow: FollowState.Following,
+    actions: SetupActions,
+) {
+    val name = wearerName(follow, starts = true)
+    ConfirmWhenAllowed(follow.status)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            AvatarImage(follow.wearer?.avatar, name, size = 48.dp)
+            Text(
+                stringResource(R.string.sh_join_allowed, name),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+    }
+    val stored = u.facts.spec?.takeIf { !it.stream && u.reads }
+    NoticeCard(
+        if (stored == null) {
+            stringResource(R.string.sh_join_allowed_nothing)
+        } else {
+            stringResource(R.string.sh_join_allowed_keeps, stringResource(stored.titleRes()))
+        },
+    )
+    val failed = (u.join as? JoinUi.Failed)?.result
+    Reveal(failed != null) { failed?.let { JoinFailed(it, actions.updateSukrara) } }
+    StepButtons(
+        stringResource(R.string.sh_join_follow),
+        onPrimary = actions.followAllowed,
+        greyed = greyedWhile(u.busy),
+        secondary =
+            listOf(
+                stringResource(R.string.sh_setup_updates_not_now) to actions.completeJoin,
+                stringResource(R.string.sh_join_cancel_request) to actions.cancelRequest,
+            ),
+    )
 }
 
 /** What happens until they allow this phone: beside a source that reads here, that it goes on ([AskingNotice]). */

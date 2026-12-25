@@ -25,7 +25,6 @@ import app.mauri.sukrara.core.model.SystemAccessState
 import app.mauri.sukrara.core.model.UnlockedSound
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.feature.sharing.setup.AlertSettingsAccess
-import app.mauri.sukrara.share.follower.AskedBeside
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -77,12 +76,15 @@ class FakeRoles(
         role.value = spec
     }
 
-    /** The person shown now ([AskedBeside.shown]). */
+    /** The person shown now ([FollowAnswer.shown]). */
     var shownNow = "person-1"
 
     override suspend fun shown() = shownNow
 
-    override suspend fun follow(asked: AskedBeside) = Unit
+    override suspend fun follow(
+        answer: FollowAnswer,
+        request: String,
+    ) = true
 
     override suspend fun finish() = Unit
 }

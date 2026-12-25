@@ -194,7 +194,7 @@ class AppLinkTest {
             assertNull(AppLink.behind(llu, FollowState.NotFollowing))
             assertNull(AppLink.behind(null, found(FollowStatus.Active)))
             // one asked for beside the source waits (#392), and one that can't be read may be that: nothing is asked or left
-            assertNull(AppLink.behind(llu, found(FollowStatus.Requested).copy(beside = AskedBeside("theirs", "person-1", false))))
+            assertNull(AppLink.behind(llu, found(FollowStatus.Requested).copy(beside = AskedBeside("theirs"))))
             assertNull(AppLink.behind(llu, FollowState.Unreadable(true)))
 
             // the question: whom, told, and nothing about settings or history (kept: it lies among the source's readings)

@@ -1350,8 +1350,11 @@
     <string name="st_source_asked_stays">Your source stays “%1$s”.</string>
     <string name="st_source_asked_nothing_until">Nothing is read here until then: no glucose and no alerts.</string>
     <string name="st_source_asked_nothing">Nothing is read here now: no glucose and no alerts.</string>
-    <string name="st_source_asked_deletes">The history here is deleted when they allow you.</string>
-    <string name="st_source_asked_allowed">%1$s allowed you. The source is changing.</string>
+    <string name="st_source_asked_allowed">%1$s allows you now.</string>
+    <string name="st_source_asked_until_follow">Your source stays “%1$s”, with its alerts, until you follow.</string>
+    <string name="st_source_asked_nothing_follow">Nothing is read here until you follow: no glucose and no alerts.</string>
+    <string name="st_source_asked_follow">Follow</string>
+    <string name="st_source_asked_removed">%1$s stopped sharing with you.</string>
     <string name="st_source_asked_code">Compare code</string>
     <string name="st_source_asked_declined">%1$s didn’t allow you.</string>
     <string name="st_source_asked_used">Another device used the invite from %1$s first.</string>
@@ -1359,7 +1362,7 @@
     <string name="st_source_asked_someone">the person who invited you</string>
     <string name="st_source_asked_cancel">Cancel request</string>
     <string name="st_source_asked_see">See request</string>
-    <string name="st_source_asked_close">Not now</string>
+    <string name="st_source_asked_close">Close</string>
     <string name="st_source_asked_again">Follow with a new link</string>
     <string name="st_sensor_pump">Your pump reads this sensor. Start a new one with your pump and MiniMed Mobile.</string>
     <string name="st_sensor_status_warming_pump">Warming up · MiniMed Mobile says when it\'s ready</string>

@@ -54,17 +54,12 @@ class LinkContractTest {
     }
 
     @Test
-    fun `a request beside a source that reads changes nothing until it is allowed`() {
+    fun `what shows of a request beside a source, by its answer`() {
         val cases = link.cases("asked")
-        assertEquals(9, cases.size)
+        assertEquals(Link.Answer.entries.map { enumId(it.name) }.toSet(), cases.map { it.str("answer") }.toSet())
         for (c in cases) {
-            val asked =
-                Link.asked(
-                    reads = c.getValue("reads").jsonPrimitive.boolean,
-                    answer = Link.Answer.entries.single { enumId(it.name) == c.str("answer") },
-                )
-            assertEquals(c.str("name"), c.str("source") == "link", asked.linkIsSource)
-            assertEquals(c.str("name"), c.str("request"), enumId(asked.request.name))
+            val answer = Link.Answer.entries.single { enumId(it.name) == c.str("answer") }
+            assertEquals(c.str("name"), c.str("request"), enumId(answer.request.name))
         }
     }
 

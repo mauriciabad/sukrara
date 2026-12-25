@@ -98,6 +98,9 @@ object NavTargets {
     /** The glucose (*Open Sukrara* on an alarm's page, #368), wherever Sukrara was left: MainActivity opens it. */
     const val ACTION_GLUCOSE = "app.mauri.sukrara.action.GLUCOSE"
 
+    /** *Follow* on *Ana allows you now* (#392): MainActivity opens *Follow someone*, with its question. */
+    const val ACTION_FOLLOW = "app.mauri.sukrara.action.FOLLOW"
+
     /** The Pump page (the new-time-zone prompt's tap): MainActivity opens it. */
     const val ACTION_PUMP_PAGE = "app.mauri.sukrara.action.PUMP_PAGE"
 

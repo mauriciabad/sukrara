@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara
 
+import app.mauri.sukrara.feature.sharing.FollowAnswer
+import app.mauri.sukrara.feature.sharing.Followed
 import app.mauri.sukrara.feature.sharing.FollowerSharing
 import app.mauri.sukrara.feature.sharing.asked
 import app.mauri.sukrara.protocol.event.Profile
@@ -21,8 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * The follower role for setup and the Following page, with what the rest of the app does around it: a join starts
  * monitoring afresh (no alarm armed from a previous role: the alert state and "monitoring since" are reset, then the
- * service connects and sends the request). One asked for beside the source in use, or over someone else's history, changes nothing
- * here ([AskedFollow]).
+ * service connects and sends the request). One asked for beside a source or a history changes nothing here before *Follow* is tapped
+ * ([AskedFollow]).
  * Leaving is [AppLink]'s (one person, one link).
  */
 class AppFollowerSharing(
@@ -33,8 +35,10 @@ class AppFollowerSharing(
      */
     private val resetMonitoring: suspend (fence: Boolean) -> Unit,
     private val startMonitoring: suspend () -> Unit,
-    /** There is a history here: asking never deletes it, whoever's it is (setup asks whose it is first; [AskedFollow] changes it). */
+    /** There is a history here: asking never deletes it, whoever's it is. */
     private val held: suspend () -> Boolean = { true },
+    /** *Follow* on a request that was allowed ([AskedFollow.follow]). */
+    private val follow: suspend (FollowAnswer) -> Followed = { Followed.NotAllowed },
 ) : FollowerSharing {
     override val state: StateFlow<FollowState> = engine.state
 
@@ -56,6 +60,8 @@ class AppFollowerSharing(
     ): JoinResult = started(engine.join(invite, me, beside, keepHistory = held()), beside)
 
     override suspend fun cancelRequest(): Boolean = engine.cancelRequest()
+
+    override suspend fun follow(answer: FollowAnswer): Followed = follow.invoke(answer)
 
     override fun findNearby(): Flow<NearbySearch> = engine.findNearby()
 

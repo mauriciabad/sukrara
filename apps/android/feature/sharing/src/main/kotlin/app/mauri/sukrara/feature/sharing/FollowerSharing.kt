@@ -4,6 +4,7 @@
 package app.mauri.sukrara.feature.sharing
 
 import app.mauri.sukrara.core.model.Link
+import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.protocol.invite.Invite
@@ -31,8 +32,8 @@ interface FollowerSharing {
     suspend fun lookUp(link: String): InviteLookup
 
     /**
-     * The person tapped *Follow* on [invite]: asks the wearer for access as [me]. [beside]: another source is read here and
-     * goes on, with its alerts, until the wearer allows this phone (contracts/sources/link.json `asked`).
+     * The person tapped *Follow* on [invite]: asks the wearer for access as [me]. [beside]: what is here goes on, whatever the
+     * answer, until [follow] (contracts/sources/link.json `asked`).
      */
     suspend fun join(
         invite: Invite,
@@ -41,11 +42,13 @@ interface FollowerSharing {
     ): JoinResult
 
     /**
-     * *Cancel request* on a follow asked for beside the source in use (the wearer is told), or closing one that ended: it goes,
-     * the source and its history stay as they are. False when the key store refused, or they allowed it: the source is being
-     * changed by then.
+     * *Cancel request* on a follow asked for beside the source in use, allowed or not (the wearer is told), or closing one that
+     * ended: it goes, the source and its history stay as they are. False when the key store refused, or the link is the source.
      */
     suspend fun cancelRequest(): Boolean = false
+
+    /** *Follow* on a request they allowed: the link takes the place of the source here, by what the person [answer]ed just now. */
+    suspend fun follow(answer: FollowAnswer): Followed = Followed.NotAllowed
 
     /** The Bluetooth link to the wearer's phone (following goes on over the internet in every state). */
     val nearby: StateFlow<NearbyStatus> get() = MutableStateFlow(NearbyStatus.Stopped)
@@ -99,6 +102,39 @@ val FollowState.ended: Boolean
 val FollowState.following: Boolean
     get() = (this is FollowState.Following && !ended) || this is FollowState.Unreadable
 
+/** What the person said of the history on this phone, on *Follow*. */
+enum class HistoryAnswer {
+    /** There was none, so nothing was asked. */
+    None,
+
+    /** It is the same person's: it stays. */
+    Same,
+
+    /** It is someone else's: they said that it goes. */
+    Delete,
+}
+
+/** *Follow* on a request that was allowed: [person] = whose glucose it is, [history] = what was said of the one [shown] here then. */
+data class FollowAnswer(
+    val person: Person,
+    val history: HistoryAnswer,
+    val shown: String,
+)
+
+/** What came of *Follow* on a request that was allowed; nothing changed unless it is [Done]. */
+enum class Followed {
+    Done,
+
+    /** They took it back. */
+    NotAllowed,
+
+    /** Someone else shows here, or a history came, since the question. */
+    AskAgain,
+
+    /** Neither the relays nor their phone in reach: they may have taken it back. */
+    Offline,
+}
+
 /**
  * A follow asked for while another source is read here ([name] as the wearer gives it, "" = none yet) and its [answer]; [code]
  * = this request's, to tell it from the next.
@@ -131,8 +167,12 @@ val FollowState.asked: AskedFollowState?
                     Link.Answer.Expired
                 }
 
-                FollowStatus.Declined, FollowStatus.Revoked -> {
+                FollowStatus.Declined -> {
                     Link.Answer.Declined
+                }
+
+                FollowStatus.Revoked -> {
+                    Link.Answer.Removed
                 }
             }
         return AskedFollowState(Profile.shownName(f.wearer?.name.orEmpty()), answer, f.code)

@@ -93,6 +93,8 @@ import app.mauri.sukrara.feature.settings.R as SettingsR
 internal fun SourceScreen(
     graph: AppGraph,
     openStep: (SetupStep) -> Unit,
+    /** *Follow* on a request they allowed beside the source in use: the step that asks about the history here. */
+    openFollow: () -> Unit,
     openSensor: () -> Unit,
     /** The service that brings the glucose, on its own page. */
     openService: () -> Unit,
@@ -138,7 +140,6 @@ internal fun SourceScreen(
     val untold by graph.untoldLeave.collectAsStateWithLifecycle(null)
     val follow by graph.follower.engine.state
         .collectAsStateWithLifecycle()
-    val askedDeletes by graph.askedDeletes.collectAsStateWithLifecycle(false)
     val askedReads by graph.askedReads.collectAsStateWithLifecycle(true)
     // a live follow found behind the source in use at start: asked here, never left unasked (link.json `behind`)
     val behind by graph.followBehind.collectAsStateWithLifecycle()
@@ -190,7 +191,7 @@ internal fun SourceScreen(
                 answered = answered || stored != null,
                 saved = saved,
                 untold = untold,
-                asked = follow.asked?.let { AskedToFollow(it.name, it.answer, askedDeletes, askedReads) },
+                asked = follow.asked?.let { AskedToFollow(it.name, it.answer, askedReads) },
                 careLinkOnly = spec?.kind == SourceKind.MiniMed && spec.person == Person.Yours && careLinkOnly,
             ),
             now,
@@ -211,6 +212,7 @@ internal fun SourceScreen(
                 openSensor = openSensor,
                 openImport = openImport,
                 openRequest = { openStep(SetupStep.Join) },
+                followAllowed = openFollow,
                 cancelRequest = { pageScope.launch { graph.setup.follower.cancelRequest() } },
                 signOutLibreLinkUp = { pageScope.launch { graph.signOut(graph.integrations.libreLinkUpSource::signOut) } },
                 signOutDexcomShare = { pageScope.launch { graph.signOut(graph.integrations.dexcomShareSource::signOut) } },

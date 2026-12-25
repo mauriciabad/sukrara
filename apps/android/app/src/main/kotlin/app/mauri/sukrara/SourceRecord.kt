@@ -16,6 +16,7 @@ import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.settings.NumberSpec
 import app.mauri.sukrara.settings.SettingsSpec
+import app.mauri.sukrara.share.follower.AskedBeside
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -100,6 +101,11 @@ data class SourceRecord(
      * What it holds is the source that keeps its sign-in ([SourceKind.id], "" = none); null = nothing to finish.
      */
     val leaving: String? = null,
+    /**
+     * The request to follow that this link was ([AskedBeside.request]), written together with the source, so a change that Android
+     * cut is told from an offer nobody took (#392); "" = the source came another way.
+     */
+    val took: String = "",
 ) {
     val spec: SourceSpec? get() = SourceSpec.of(Person.of(person), SourceKind.of(kind))
 
@@ -285,7 +291,7 @@ class SourceStore(
 
     private val writing = Mutex()
 
-    /** One write at a time over the two files: a follow that is allowed changes the source by itself, whatever is on the screen. */
+    /** One write at a time over the two files. */
     override suspend fun update(transform: (SourceRecord) -> SourceRecord) =
         writing.withLock {
             val next = transform(data.first())

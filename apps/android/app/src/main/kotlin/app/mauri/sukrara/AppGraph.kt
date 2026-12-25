@@ -441,7 +441,7 @@ class AppGraph(
         val open = unlocked.value
         val found =
             inferredSource(
-                // one asked for beside a source isn't the source until it is allowed ([askedFollow])
+                // one asked for beside a source isn't the source ([askedFollow])
                 following = { open && follower.engine.isFollowing() && follower.engine.state.value.asked == null },
                 readings = if (open) data.readings else null,
                 paired = { sensor.pairings.exists() },
@@ -1459,6 +1459,7 @@ class AppGraph(
                     resetMonitoring = ::resetMonitoring,
                     startMonitoring = { startMonitoring(StartReason.App) },
                     held = { setup.sources.held() != null || spec.first()?.person == Person.Yours },
+                    follow = { askedFollow.follow(it) },
                 ),
             // the updates step (the GitHub version only)
             updates = updateSuggestion?.setup(),
@@ -1651,24 +1652,18 @@ class AppGraph(
         }
     }
 
-    /** A follow asked for beside the source in use: it takes its place once the wearer allows this phone (#392). */
+    /** A follow asked for beside the source in use: it takes its place when the person taps *Follow* on an allowed one (#392). */
     private val askedFollow: AskedFollow by lazy {
         AskedFollow(
             follow = follower.engine.state,
             sources = setup.sources,
             listen = { follower.engine.readings.collect {} },
-            taken = follower.engine::taken,
+            upToDate = follower.engine::upToDate,
+            take = follower.engine::take,
             resetMonitoring = { resetMonitoring() },
             startMonitoring = { startMonitoring(StartReason.App) },
-            joined = { setup.setupStore.update(SetupMachine::allowedBeside) },
+            joined = { setup.setupStore.update(SetupMachine::followed) },
         )
-    }
-
-    /** Whether the history here goes when the request beside the source in use is allowed ([AppSources.follow]). */
-    val askedDeletes: Flow<Boolean> by lazy {
-        combine(follower.engine.state, source.data) { f, r ->
-            (f as? FollowState.Following)?.beside?.let { r.person != it.person || !it.keeps(r.shown) } == true
-        }.distinctUntilChanged()
     }
 
     /**
@@ -1686,6 +1681,15 @@ class AppGraph(
         ) { s, _, _ ->
             s != null && !s.stream && sourceReadiness(s) != Readiness.Nothing
         }.distinctUntilChanged()
+    }
+
+    /** *Ana allows you now* leaves with the offer: followed, or the request cancelled. (Taken back, the wearer's word replaces it.) */
+    private suspend fun offerGone() {
+        var offered = false
+        follower.engine.state.map { it.asked?.answer }.distinctUntilChanged().collect { answer ->
+            if (offered && answer == null) NotificationGroups.cancel(app, NotificationIds.FOLLOWING, NotificationGroups.Group.INFO)
+            offered = answer == Link.Answer.Allowed
+        }
     }
 
     /** *Keep following* on a follow found behind the source in use: the link is the source again (that source's account kept). */
@@ -1719,7 +1723,7 @@ class AppGraph(
     val follower by lazy {
         val info = NotificationGroups.Group.INFO
         val notifications =
-            FollowerNotifications(app, Channels.REQUESTS, info.key) {
+            FollowerNotifications(app, Channels.REQUESTS, info.key, notNow = { NotNowReceiver.intent(app) }) {
                 NotificationGroups.post(app, NotificationIds.FOLLOWING, Channels.REQUESTS, it)
             }
         FollowerModule(
@@ -2022,10 +2026,8 @@ class AppGraph(
             libreAppStopped = { integrations.libreView.libreAppStopped },
             askedFollow = {
                 onceUnlocked { combine(flow { emitAll(follower.engine.state) }, askedReads, ::Pair) }
-                    // allowed: the source is being changed, and the notification says so
-                    .map { (f, reads) ->
-                        f.asked?.takeIf { it.answer != Link.Answer.Allowed }?.let { AskedFollowTip(it.name, it.code, it.answer, reads) }
-                    }.distinctUntilChanged()
+                    .map { (f, reads) -> f.asked?.let { AskedFollowTip(it.name, it.code, it.answer, reads) } }
+                    .distinctUntilChanged()
             },
             updateChecksOff = { updateSuggestion?.checksOff ?: emptyFlow() },
             clinicMarks = { integrations.libreView.entryMarks.map { m -> m?.let(::LibreViewMarks) } },
@@ -2670,6 +2672,7 @@ class AppGraph(
                 followUntoldLeaves()
                 // a follow that ended (declined, invite used, removed) arms no "no data" alarm for a stream that won't come
                 scope.keep("asked follow", vital = true) { askedFollow.run() }
+                scope.keep("asked follow told") { offerGone() }
                 scope.keep("follower") {
                     follower.engine.state.map { it.ended }.distinctUntilChanged().collect { ended ->
                         if (ended && spec.first()?.stream == true) resetMonitoring(fence = true)

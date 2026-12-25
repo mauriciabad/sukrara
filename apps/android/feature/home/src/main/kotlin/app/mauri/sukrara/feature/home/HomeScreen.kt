@@ -1671,48 +1671,23 @@ private fun banner(
         // a follow asked for beside the source in use: it goes on whatever the answer; the page has the way out
         BannerKind.AskedFollow -> {
             val tip = state.askedFollow ?: return null
-            val name = tip.name
+            val someone = tip.name.ifEmpty { stringResource(R.string.banner_asked_someone) }
+            // *Not now* hides the offer here alone: Settings › Source keeps it
+            val offered = tip.answer.request == Link.Request.Offered
             Banner(
                 "${kind.name}:${tip.code}:${tip.answer.name}",
-                DsR.drawable.ds_ic_schedule.takeIf { tip.answer.open } ?: DsR.drawable.ds_ic_info,
-                when (tip.answer) {
-                    Link.Answer.Declined -> {
-                        if (name.isEmpty()) {
-                            stringResource(R.string.banner_asked_declined_unnamed)
-                        } else {
-                            stringResource(R.string.banner_asked_declined, name)
-                        }
-                    }
-
-                    Link.Answer.InviteUsed -> {
-                        stringResource(R.string.banner_asked_used)
-                    }
-
-                    Link.Answer.Expired -> {
-                        stringResource(R.string.banner_asked_expired)
-                    }
-
-                    Link.Answer.Compare -> {
-                        if (name.isEmpty()) {
-                            stringResource(R.string.banner_asked_compare_unnamed)
-                        } else {
-                            stringResource(R.string.banner_asked_compare, name)
-                        }
-                    }
-
-                    Link.Answer.None, Link.Answer.Allowed, Link.Answer.Cancelled -> {
-                        if (name.isEmpty()) {
-                            stringResource(R.string.banner_asked_waiting_unnamed)
-                        } else {
-                            stringResource(R.string.banner_asked_waiting, name)
-                        }
-                    }
+                when {
+                    tip.answer.open -> DsR.drawable.ds_ic_schedule
+                    offered -> DsR.drawable.ds_ic_check_circle
+                    else -> DsR.drawable.ds_ic_info
                 },
+                stringResource(tip.title, someone).let { if (tip.name.isEmpty()) it.replaceFirstChar(Char::uppercase) else it },
                 stringResource(tip.text),
-                stringResource(R.string.banner_asked_action),
-                open(HomeAction.OpenSource),
+                stringResource(if (offered) R.string.banner_asked_follow else R.string.banner_asked_action),
+                open(if (offered) HomeAction.FollowAllowed else HomeAction.OpenSource),
                 dismiss,
                 severity,
+                secondary = dismiss?.takeIf { offered }?.let { stringResource(R.string.banner_asked_not_now) to it },
             )
         }
 

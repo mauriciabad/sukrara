@@ -4,8 +4,11 @@
 package app.mauri.sukrara
 
 import app.mauri.sukrara.core.model.Link
+import app.mauri.sukrara.feature.sharing.FollowAnswer
+import app.mauri.sukrara.feature.sharing.Followed
 import app.mauri.sukrara.feature.sharing.SourcePort
 import app.mauri.sukrara.feature.sharing.asked
+import app.mauri.sukrara.share.follower.AskedBeside
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
@@ -15,21 +18,25 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 
 /**
- * A follow asked for while this phone reads a source (contracts/sources/link.json `asked`, #392): that source goes on, with its
- * alerts, until the wearer allows this phone, and only then the link takes its place, once. Any other end changes nothing. So too
- * where nothing reads any more and the history here is another person's: it stays until then.
+ * A follow asked for while this phone reads a source, or keeps a history (contracts/sources/link.json `asked`, #392). No answer
+ * changes anything here: the source goes on, with its alerts, and once the wearer allows this phone the person is told. Their
+ * tap on *Follow* ([follow]) is the one place where the link takes the source's place.
  *
- * The request lives in the follower record, so a restart finds it: it is sent again and its answer read ([listen]) while the
- * monitoring service reads the source in use. The change ([take]) is made again from its start when something cut it: until
- * [taken], the engine hands on nothing of the wearer's, so what is deleted here is never theirs.
+ * The request lives in the follower record, so a restart finds it: it is sent again and its answer read ([listen]) for as long
+ * as the app runs, also after they allowed it, as they may take it back.
  */
 class AskedFollow(
     private val follow: StateFlow<FollowState>,
     private val sources: SourcePort,
-    /** The link connected for the answer alone, until cancelled. */
+    /** The link connected for the wearer's answer alone, until cancelled. */
     private val listen: suspend () -> Unit,
-    /** The link is the source: what the wearer sends counts from now; true = the person is told of the change. */
-    private val taken: suspend (tell: Boolean) -> Unit,
+    /** Whether what this phone knows of the request is what the wearer said last (`FollowerEngine.upToDate`). */
+    private val upToDate: suspend () -> Boolean,
+    /**
+     * Runs the change while the wearer allows this phone; cut = it was made already, and is finished. Null = they don't allow it,
+     * false = the change changed nothing (`FollowerEngine.take`).
+     */
+    private val take: suspend (cut: Boolean, change: suspend (AskedBeside) -> Boolean) -> Boolean?,
     /**
      * The alert state back to nothing (another person's alerts, or the same one's through the wearer's phone) and "monitoring
      * since" too, without a fence: the link's backfill must arm no data.
@@ -39,52 +46,60 @@ class AskedFollow(
     /** Setup's *Follow someone* is answered. */
     private val joined: suspend () -> Unit = {},
 ) {
-    private enum class Now { Listens, Takes, IsSource }
+    private enum class Now { Listens, Cut }
 
     /** Runs for as long as the app does. */
     suspend fun run() =
         combine(follow, sources.stored) { f, spec ->
-            val asked = f.asked ?: return@combine null
-            val beside = (f as FollowState.Following).beside ?: return@combine null
+            val beside = (f as? FollowState.Following)?.beside ?: return@combine null
             when {
-                Link.asked(reads = true, asked.answer).linkIsSource -> Now.Takes
-
-                // the change was made and cut before it was said, or the person made the link the source meanwhile
-                sources.made(beside) -> Now.IsSource
+                sources.made(beside) -> Now.Cut
 
                 // the link was the source when this was asked, its own follow over: the service has it connected
                 spec?.stream == true -> null
 
-                // after the invite's end too: allowed in time, their answer may be heard only now
-                asked.answer.heard -> Now.Listens
+                f.asked?.answer?.heard == true -> Now.Listens
 
                 else -> null
             }
         }.distinctUntilChanged().collectLatest { now ->
             when (now) {
                 Now.Listens -> listen()
-                Now.Takes -> withContext(NonCancellable) { take() }
-                Now.IsSource -> withContext(NonCancellable) { isSource() }
+                // the source was changed, and Android ended the app before the rest
+                Now.Cut -> changed(cut = true) { sources.finish().let { true } }
                 null -> Unit
             }
         }
 
     /**
-     * Allowed: the old source reads, with its alerts, until [SourcePort.follow]'s one write, and the link from then on. A write
-     * that fails (a full phone) leaves it reading. Everything else here can be done again, so a change cut anywhere is made from
-     * its start at the next one.
+     * THE change (*Follow* tapped, [answer] = what was said of the history here just now). The old source reads, with its alerts,
+     * until [SourcePort.follow]'s one write, and the link from then on. Everything after that write can be done again, so a
+     * change cut anywhere is finished at the next start ([run]). A write that fails (a full phone) changes nothing.
      */
-    private suspend fun take() {
-        val asked = (follow.value as? FollowState.Following)?.beside ?: return
-        sources.follow(asked)
-        resetMonitoring()
-        joined()
-        taken(true)
-        startMonitoring()
+    suspend fun follow(answer: FollowAnswer): Followed {
+        if (!upToDate()) return Followed.Offline
+        return when (changed(cut = false) { sources.follow(answer, it.request) }) {
+            null -> Followed.NotAllowed
+            false -> Followed.AskAgain
+            true -> Followed.Done
+        }
     }
 
-    private suspend fun isSource() {
-        sources.finish()
-        taken(false)
-    }
+    private suspend fun changed(
+        cut: Boolean,
+        change: suspend (AskedBeside) -> Boolean,
+    ): Boolean? =
+        withContext(NonCancellable) {
+            val done =
+                take(cut) { asked ->
+                    change(asked).also {
+                        if (it) {
+                            resetMonitoring()
+                            joined()
+                        }
+                    }
+                }
+            if (done == true) startMonitoring()
+            done
+        }
 }

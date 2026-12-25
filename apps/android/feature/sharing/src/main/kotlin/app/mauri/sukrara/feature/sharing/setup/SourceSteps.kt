@@ -528,7 +528,12 @@ internal fun SourceQuestions(
     if (change.whose != null && !change.another) {
         SamePersonDialog(
             title = stringResource(R.string.sh_setup_same_person_title),
-            text = stringResource(if (change.waits) R.string.sh_setup_same_person_follow else R.string.sh_setup_same_person_source),
+            text =
+                change.offer?.let { offer ->
+                    val name = offer.name.ifEmpty { stringResource(R.string.sh_join_someone) }
+                    val here = if (offer.here == Person.Yours) R.string.sh_join_whose_yours else R.string.sh_join_whose_theirs
+                    stringResource(here, name)
+                } ?: stringResource(R.string.sh_setup_same_person_source),
             same = stringResource(R.string.sh_setup_same_person_yes),
             another = stringResource(R.string.sh_setup_same_person_no),
             onSame = { actions.chooseSource(change.spec) },
@@ -539,7 +544,6 @@ internal fun SourceQuestions(
         HistoryLossDialog(
             personName = stringResource(change.spec.person.labelRes()),
             loss = loss,
-            whenAllowed = change.waits,
             onExport = actions.exportHistory,
             onDelete = { actions.chooseSource(change.spec) },
             onCancel = actions.cancelSource,
@@ -573,7 +577,7 @@ internal fun ConnectingNotice(u: SetupUi) {
     NoticeCard(stringResource(R.string.sh_setup_connect_keeps, stringResource(stored.titleRes())))
 }
 
-/** *Follow someone* beside a source that reads here ([ConnectingNotice]'s for a request, #392): it goes on until they answer. */
+/** *Follow someone* beside a source that reads here ([ConnectingNotice]'s for a request, #392): it goes on until *Follow*. */
 @Composable
 internal fun AskingNotice(u: SetupUi) {
     val stored = u.facts.spec?.takeIf { !it.stream && u.reads } ?: return
@@ -663,11 +667,7 @@ internal fun sourceChangeText(
         }
 
         SourceKind.Sukrara -> {
-            when {
-                change.waits -> R.string.sh_setup_source_change_sukrara_waits
-                following -> R.string.sh_setup_source_change_sukrara_again
-                else -> R.string.sh_setup_source_change_sukrara
-            }
+            if (following) R.string.sh_setup_source_change_sukrara_again else R.string.sh_setup_source_change_sukrara
         }
     }
 }

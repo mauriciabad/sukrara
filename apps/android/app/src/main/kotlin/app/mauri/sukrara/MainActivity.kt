@@ -76,6 +76,7 @@ class MainActivity :
     private var openPump by mutableStateOf(false)
     private var openSet by mutableStateOf(false)
     private var openGlucose by mutableStateOf(false)
+    private var openFollow by mutableStateOf(false)
 
     /** Settings or Help and feedback, asked for from outside (the icon's shortcut, App info), until it is open. */
     private var openSettings by mutableStateOf<SettingsRoute?>(null)
@@ -97,6 +98,7 @@ class MainActivity :
             openPump = intent?.action == NavTargets.ACTION_PUMP_PAGE
             openSet = intent?.action == NavTargets.ACTION_INFUSION_SET
             openGlucose = intent?.action == NavTargets.ACTION_GLUCOSE
+            openFollow = intent?.action == NavTargets.ACTION_FOLLOW
             openSettings = settingsPage(intent)
             openFile = OpenedFile.of(this, intent)
             updateSukrara(intent)
@@ -134,6 +136,8 @@ class MainActivity :
                         onSetShow = { openSet = false },
                         openGlucose = openGlucose,
                         onGlucoseShow = { openGlucose = false },
+                        openFollow = openFollow,
+                        onFollowShow = { openFollow = false },
                         openFile = openFile,
                         onFileShow = { openFile = null },
                     )
@@ -154,6 +158,7 @@ class MainActivity :
         if (intent.action == NavTargets.ACTION_PUMP_PAGE) openPump = true
         if (intent.action == NavTargets.ACTION_INFUSION_SET) openSet = true
         if (intent.action == NavTargets.ACTION_GLUCOSE) openGlucose = true
+        if (intent.action == NavTargets.ACTION_FOLLOW) openFollow = true
         settingsPage(intent)?.let { openSettings = it }
         OpenedFile.of(this, intent)?.let { openFile = it }
         updateSukrara(intent)

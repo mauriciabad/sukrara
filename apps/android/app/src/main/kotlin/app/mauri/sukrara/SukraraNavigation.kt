@@ -190,6 +190,8 @@ data class SetupStepRoute(
     val review: String? = null,
     /** The pump stored with the source picked there (`PumpSystem.id`), not before. */
     val pump: String? = null,
+    /** *Follow* was tapped on a request that they allowed: its question opens at once (#392). */
+    val follow: Boolean = false,
 ) : AppRoute
 
 @Serializable
@@ -662,6 +664,8 @@ fun SukraraNavigation(
     onSetShow: () -> Unit = {},
     openGlucose: Boolean = false,
     onGlucoseShow: () -> Unit = {},
+    openFollow: Boolean = false,
+    onFollowShow: () -> Unit = {},
     /** A CSV opened with Sukrara (MainActivity's [OpenedFile]), until it is handed to Import history. */
     openFile: Uri? = null,
     onFileShow: () -> Unit = {},
@@ -700,6 +704,13 @@ fun SukraraNavigation(
         if (!openGlucose) return@LaunchedEffect
         backStack.showHome()
         glucoseShown()
+    }
+    // *Follow* on *Ana allows you now* (#392): the step where it is confirmed
+    val followShown by rememberUpdatedState(onFollowShow)
+    LaunchedEffect(openFollow) {
+        if (!openFollow) return@LaunchedEffect
+        backStack.openFromOutside(SetupStepRoute(SetupStep.Join, follow = true))
+        followShown()
     }
     // the new-time-zone prompt (its tap): the Pump page
     val pumpShown by rememberUpdatedState(onPumpShow)
@@ -1001,6 +1012,7 @@ fun SukraraNavigation(
                                                 SourceSpec.YourSensor.takeIf { key.yourSensor }
                                                     ?: SourceKind.of(key.review)?.let { SourceSpec.of(Person.Yours, it) },
                                             pump = key.pump,
+                                            follow = key.follow,
                                         ),
                                 ),
                             onOpenSensorSetup = { backStack.push(NewSensorKey) },
@@ -1350,6 +1362,7 @@ fun SukraraNavigation(
                         SourceScreen(
                             graph,
                             openStep = { backStack.push(SetupStepRoute(it)) },
+                            openFollow = { backStack.push(SetupStepRoute(SetupStep.Join, follow = true)) },
                             openSensor = { backStack.push(SensorSettingsKey) },
                             openService = { backStack.push(SourceServiceKey) },
                             openPump = { system ->
@@ -1538,6 +1551,10 @@ private fun route(
         // an online source's state, site and sign-in
         HomeAction.OpenSource -> {
             backStack.push(SourceKey)
+        }
+
+        HomeAction.FollowAllowed -> {
+            backStack.push(SetupStepRoute(SetupStep.Join, follow = true))
         }
 
         HomeAction.AddTreatment -> {

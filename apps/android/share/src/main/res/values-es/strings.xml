@@ -23,8 +23,13 @@
     <string name="share_follow_revoked_text">%1$s ha dejado de compartir contigo. Sus lecturas ya no llegan a este teléfono.</string>
     <string name="share_follow_expired_title">Invitación caducada</string>
     <string name="share_follow_expired_text">La invitación de %1$s caducó antes de que te diera acceso. Pídele un enlace nuevo y vuelve a seguirle en Ajustes › Fuente.</string>
-    <string name="share_follow_took_title">Ahora sigues a %1$s</string>
-    <string name="share_follow_took_text">La glucosa y las alertas de este móvil vienen ahora del Sukrara de %1$s.</string>
+    <string name="share_follow_allowed_title">%1$s ya te da acceso</string>
+    <string name="share_follow_allowed_text">Síguele para ver aquí su glucosa y recibir las alertas. Hasta entonces, tu fuente sigue como está.</string>
+    <string name="share_follow_inviter">La persona que te invitó</string>
+    <string name="share_follow_allowed_follow">Seguir</string>
+    <string name="share_follow_allowed_not_now">Ahora no</string>
+    <string name="share_follow_withdrawn_title">%1$s ha dejado de compartir contigo</string>
+    <string name="share_follow_withdrawn_text">Aún no le seguías, así que nada ha cambiado: tu fuente sigue como está.</string>
     <string name="share_left_title">%1$s ha dejado de seguirte</string>
     <string name="share_left_text">Ya no ve tu glucosa ni recibe tus alertas.</string>
     <string name="share_leave_untold_title">%1$s aún no lo sabe</string>

@@ -82,24 +82,30 @@ data class SourcePageState(
 )
 
 /**
- * Whom this phone asked to follow ([name], "" = unknown) and how it stands ([answer]); [deletes] = the history here is someone
- * else's, so it goes when they allow it; [reads] = the source in use still has something to read.
+ * Whom this phone asked to follow ([name], "" = unknown) and how it stands ([answer]); [reads] = the source in use still has
+ * something to read.
  */
 data class AskedToFollow(
     val name: String,
     val answer: Link.Answer,
-    val deletes: Boolean = false,
     val reads: Boolean = true,
 ) {
     /** What goes on here meanwhile (the source's name in it): never a source and its alerts where nothing is read. */
     @get:StringRes
-    val goesOn: Int?
+    val goesOn: Int
         get() =
-            when {
-                answer == Link.Answer.Allowed -> null
-                reads -> if (answer.open) R.string.st_source_asked_goes_on else R.string.st_source_asked_stays
-                answer.open -> R.string.st_source_asked_nothing_until
-                else -> R.string.st_source_asked_nothing
+            when (answer.request) {
+                Link.Request.Waits, Link.Request.Compares -> {
+                    if (reads) R.string.st_source_asked_goes_on else R.string.st_source_asked_nothing_until
+                }
+
+                Link.Request.Offered -> {
+                    if (reads) R.string.st_source_asked_until_follow else R.string.st_source_asked_nothing_follow
+                }
+
+                Link.Request.Told, Link.Request.Gone -> {
+                    if (reads) R.string.st_source_asked_stays else R.string.st_source_asked_nothing
+                }
             }
 }
 
@@ -130,7 +136,9 @@ class SourceActions(
     val openSource: () -> Unit = {},
     /** The request beside the source in use: *Follow someone*, where it waits or takes a new link. */
     val openRequest: () -> Unit = {},
-    /** *Cancel request*, or *Not now* on one that ended: the source stays as it is. */
+    /** *Follow* on one that they allowed: where it asks about the history here. */
+    val followAllowed: () -> Unit = {},
+    /** *Cancel request*, or *Close* on one that ended: the source stays as it is. */
     val cancelRequest: () -> Unit = {},
     /** The pump's own page. */
     val openPump: (PumpSystem) -> Unit = {},
@@ -625,7 +633,7 @@ private fun AlsoSavedGroup(
     }
 }
 
-/** The request beside the source in use: whose answer it waits for, or why it ended, that the source goes on, and the ways out. */
+/** The request beside the source in use: how it stands, that the source goes on, and the ways on and out. */
 @Composable
 private fun AskedStrip(
     asked: AskedToFollow,
@@ -634,41 +642,36 @@ private fun AskedStrip(
 ) {
     val name = asked.name.ifEmpty { stringResource(R.string.st_source_asked_someone) }
     val source = spec?.let { stringResource(it.titleRes()) }.orEmpty()
-    val open = asked.answer.open
     val answer =
         when (asked.answer) {
+            Link.Answer.None, Link.Answer.Cancelled -> R.string.st_source_asked
+            Link.Answer.Compare -> R.string.st_source_asked_compare
+            Link.Answer.Allowed -> R.string.st_source_asked_allowed
             Link.Answer.Declined -> R.string.st_source_asked_declined
             Link.Answer.InviteUsed -> R.string.st_source_asked_used
             Link.Answer.Expired -> R.string.st_source_asked_expired
-            Link.Answer.Allowed -> R.string.st_source_asked_allowed
-            Link.Answer.Compare -> R.string.st_source_asked_compare
-            Link.Answer.None, Link.Answer.Cancelled -> R.string.st_source_asked
+            Link.Answer.Removed -> R.string.st_source_asked_removed
         }
-    val said = listOfNotNull(stringResource(answer, name), asked.goesOn?.let { stringResource(it, source) }).joinToString(" ")
+    val said = stringResource(answer, name).let { if (asked.name.isEmpty()) it.replaceFirstChar(Char::uppercase) else it }
+    val request = asked.answer.request
+    val (go, out) =
+        when (request) {
+            Link.Request.Waits -> R.string.st_source_asked_see to R.string.st_source_asked_cancel
+            Link.Request.Compares -> R.string.st_source_asked_code to R.string.st_source_asked_cancel
+            // *Not now* is to leave it here: it asks for nothing, and the source goes on
+            Link.Request.Offered -> R.string.st_source_asked_follow to R.string.st_source_asked_cancel
+            Link.Request.Told, Link.Request.Gone -> R.string.st_source_asked_again to R.string.st_source_asked_close
+        }
     StateStrip(
-        if (open) DsR.drawable.ds_ic_schedule else DsR.drawable.ds_ic_info,
-        if (open && asked.deletes) said + " " + stringResource(R.string.st_source_asked_deletes) else said,
-        when {
-            // the invite works once: seeing it first, cancelling it second
-            open -> {
-                val see = if (asked.answer == Link.Answer.Compare) R.string.st_source_asked_code else R.string.st_source_asked_see
-                listOf(
-                    stringResource(see) to actions.openRequest,
-                    stringResource(R.string.st_source_asked_cancel) to actions.cancelRequest,
-                )
-            }
-
-            // the source changes by itself in a moment: no way back from here, *Stop following* is on the page that comes
-            asked.answer == Link.Answer.Allowed -> {
-                listOf(stringResource(R.string.st_source_asked_see) to actions.openRequest)
-            }
-
-            else -> {
-                listOf(
-                    stringResource(R.string.st_source_asked_again) to actions.openRequest,
-                    stringResource(R.string.st_source_asked_close) to actions.cancelRequest,
-                )
-            }
+        when (request) {
+            Link.Request.Waits, Link.Request.Compares -> DsR.drawable.ds_ic_schedule
+            Link.Request.Offered -> DsR.drawable.ds_ic_check_circle
+            Link.Request.Told, Link.Request.Gone -> DsR.drawable.ds_ic_info
         },
+        said + " " + stringResource(asked.goesOn, source),
+        listOf(
+            stringResource(go) to if (request == Link.Request.Offered) actions.followAllowed else actions.openRequest,
+            stringResource(out) to actions.cancelRequest,
+        ),
     )
 }

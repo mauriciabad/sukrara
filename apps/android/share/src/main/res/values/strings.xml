@@ -23,8 +23,15 @@
     <string name="share_follow_revoked_text">%1$s stopped sharing with you. Their readings no longer reach this phone.</string>
     <string name="share_follow_expired_title">Invite expired</string>
     <string name="share_follow_expired_text">The invite from %1$s expired before they allowed you. Ask them for a new link, then follow again in Settings › Source.</string>
-    <string name="share_follow_took_title">You follow %1$s now</string>
-    <string name="share_follow_took_text">This phone’s glucose and alerts now come from %1$s’s Sukrara.</string>
+    <!-- they allowed a request to follow while this phone reads a source: nothing changes before *Follow*; %1$s = their name, or share_follow_inviter -->
+    <string name="share_follow_allowed_title">%1$s allows you now</string>
+    <string name="share_follow_allowed_text">Follow to see their glucose and get the alerts here. Until then your source stays as it is.</string>
+    <string name="share_follow_inviter">The person who invited you</string>
+    <string name="share_follow_allowed_follow">Follow</string>
+    <string name="share_follow_allowed_not_now">Not now</string>
+    <!-- they allowed it and removed this phone again before it followed -->
+    <string name="share_follow_withdrawn_title">%1$s stopped sharing with you</string>
+    <string name="share_follow_withdrawn_text">You weren’t following yet, so nothing changed: your source stays as it is.</string>
     <!-- the wearer's phone: a follower stopped following (PROTOCOL-v2 "Leave"); %1$s = the follower's name -->
     <string name="share_left_title">%1$s stopped following you</string>
     <string name="share_left_text">They no longer see your glucose or get your alerts.</string>
