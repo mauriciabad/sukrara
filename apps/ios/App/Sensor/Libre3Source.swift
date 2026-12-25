@@ -63,20 +63,19 @@ final class Libre3Source: SensorSource {
         self.tell = tell
         newest = since
         screen = [
-            (UIApplication.didBecomeActiveNotification, "Sukrara is on the screen", {}),
-            (
-                UIApplication.didEnterBackgroundNotification, "Sukrara left the screen",
-                { [reader] in reader.leftTheScreen() }
-            ),
-        ].map { (name: Notification.Name, line: String, then: @escaping @MainActor () -> Void) in
-            Task {
-                for await _ in NotificationCenter.default.notifications(named: name).map({ _ in () }) {
-                    Self.log.add(line)
-                    then()
-                }
-            }
-        }
+            Self.each(UIApplication.didBecomeActiveNotification) { Self.log.add("Sukrara is on the screen") },
+            Self.each(UIApplication.didEnterBackgroundNotification) { [reader] in
+                Self.log.add("Sukrara left the screen")
+                reader.leftTheScreen()
+            },
+        ]
         reader.start(fromNothing: since == nil) { [weak self] in self?.take($0) }
+    }
+
+    private static func each(_ name: Notification.Name, _ then: @escaping @MainActor () -> Void) -> Task<Void, Never> {
+        Task {
+            for await _ in NotificationCenter.default.notifications(named: name).map({ _ in () }) { then() }
+        }
     }
 
     func stop() async {
