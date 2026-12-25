@@ -34,8 +34,8 @@ public class TimeInTheWindowTests
             Save = async entries => [.. await Task.WhenAll(entries.Select(Send).ToList())],
             IsLogged = logged.Contains,
             Close = () => closed++,
-            PenDuplicate = e => pens?.FirstOrDefault(p => p.K == e.K),
-            PumpDuplicate = e => e.K == Kind.Rapid ? bolus : null,
+            PenDuplicates = entries => [.. (pens ?? []).Where(p => entries.Any(e => e.K == p.K))],
+            PumpDuplicates = entries => bolus is { } b && entries.Any(e => e.K == Kind.Rapid) ? [b] : [],
         };
 
     async Task<LogAnswer> Send(Treatment e)
@@ -209,75 +209,78 @@ public class TimeInTheWindowTests
 
     static readonly Treatment pen = new(Kind.Rapid, 8.5, 1_799_999_000, 1, Origin.Phone, Pen: "NP1");
 
-    /// <summary>Cancel on <i>Already logged by the pen?</i>: the carbs of the same save are saved, the insulin stays
-    /// typed. </summary>
+    static readonly Treatment longPen = pen with { K = Kind.Long, A = 14, Id = "l" };
+
+    /// <summary>The pens logged both doses, the pump gave one too, and they are typed again (#389). Left without an answer
+    /// (<i>Cancel</i>, Enter, Esc), the question saves nothing, neither the other insulin nor the carbs, and the form is as it
+    /// was: Save asks again.</summary>
     [Fact]
-    public Task ThePensInsulinIsAskedAbout() => MainThread.Run(async () =>
+    public Task LeavingThePenQuestionSavesNothing() => MainThread.Run(async () =>
     {
-        var f = Add(fields: new TreatmentForm.Fields(Rapid: "8", Carbs: "45"), pens: [pen]);
-        await f.Commit();
-        Assert.True(f.Asking is { Title: "Already logged by the pen?" } && saved.Count == 0);
-        // Enter again answers nothing
-        await f.Commit();
-        Assert.Empty(saved);
-        f.Asking!.Cancelled();
-        await MainThread.Until(() => saved.Count > 0);
-        Assert.Equal([Kind.Carbs], saved.Select(e => e.K));
-        Assert.True(f.Fields == new TreatmentForm.Fields(Rapid: "8") && f.Cursor == Kind.Rapid && closed == 0);
-        await MainThread.Until(() => !f.Busy);
-        await f.Commit();
-        f.Asking!.Answers[0].Act();
-        await MainThread.Until(() => closed > 0);
-        Assert.Equal([Kind.Carbs, Kind.Rapid], saved.Select(e => e.K));
-        Assert.Equal(1, closed);
+        var typed = new TreatmentForm.Fields(Rapid: "4", Long: "14", Carbs: "45", Note: "pasta");
+        var f = Add(fields: typed, pens: [pen, longPen], bolus: (NowS - 600, 3.5));
+        f.CursorIn(Kind.Long);
+        for (var i = 0; i < 2; i++)
+        {
+            await f.Commit();
+            Assert.Equal("Already logged by the pen?", f.Asking?.Title);
+            Assert.Equal(4, f.Asking!.Text.Split('\n').Length);
+            // nothing changes under the question, and Enter again answers nothing
+            f.Type(Kind.Rapid, "9");
+            f.When = new When(NowS - 3600);
+            await f.Commit();
+            f.Asking.Cancelled();
+            await MainThread.Until(() => !f.Busy);
+            Assert.True(f.Asking == null && saved.Count == 0 && closed == 0);
+            Assert.True(f.Fields == typed && f.When == new When() && f.Cursor == Kind.Long && f.Problem == null);
+        }
     });
 
-    /// <summary>Both pens logged theirs already: each insulin of the save has its question, and nothing is logged before
-    /// the last answer. <i>Cancel</i>, what a reflex Enter gives, never logs an insulin.</summary>
+    /// <summary>A dose that arrives while the question is open isn't in it (#389): <i>Log anyway</i> saves nothing and asks again.
+    /// The next one saves everything typed, once.</summary>
     [Fact]
-    public Task EveryPensInsulinIsAskedAbout() => MainThread.Run(async () =>
+    public Task LogAnywayLooksOnceMore() => MainThread.Run(async () =>
     {
-        var longs = pen with { K = Kind.Long, A = 14, Id = "l" };
-        var f = Add(fields: new TreatmentForm.Fields(Rapid: "4", Long: "14", Carbs: "45"), pens: [longs, pen]);
-        async Task Answer(Action<Question> how, string asked)
+        List<Treatment> pens = [pen];
+        List<(long, double)> boluses = [];
+        var f = new AddTreatmentForm(
+            Kind.Rapid, fields: new TreatmentForm.Fields(Rapid: "4", Long: "14", Carbs: "45"), clock: clock)
         {
-            Assert.StartsWith(asked, f.Asking?.Text);
-            how(f.Asking!);
+            Save = async entries => [.. await Task.WhenAll(entries.Select(Send).ToList())],
+            Close = () => closed++,
+            PenDuplicates = _ => [.. pens],
+            PumpDuplicates = _ => [.. boluses],
+        };
+        async Task LogAnyway()
+        {
+            var question = f.Asking!;
+            question.Answers[0].Act();
+            question.Answers[0].Act(); // a second click while it closes
+            // an Enter meanwhile starts no second save
+            Assert.True(f.Busy && f.Greyed?.Reason == "One moment…");
+            await f.Commit();
             await MainThread.Until(() => !f.Busy);
         }
-        string first = $"{L10n.Decimal("8.5")}u rapid at ", second = "14u long-acting at ";
         await f.Commit();
-        await Answer(q => q.Cancelled(), first);
-        Assert.Empty(saved);
-        await Answer(q => q.Cancelled(), second);
-        Assert.Equal([Kind.Carbs], saved.Select(e => e.K));
-        Assert.True(f.Fields == new TreatmentForm.Fields(Rapid: "4", Long: "14") && f.Cursor == Kind.Rapid && closed == 0);
-        // the first logged anyway: the second is asked about all the same
-        await f.Commit();
-        await Answer(q => q.Answers[0].Act(), first);
-        Assert.Single(saved);
-        await Answer(q => q.Cancelled(), second);
-        Assert.Equal([Kind.Carbs, Kind.Rapid], saved.Select(e => e.K));
-        await f.Commit();
-        await Answer(q => q.Answers[0].Act(), second);
-        Assert.True(saved.Count == 3 && saved[2].A == 14 && closed == 1);
-    });
-
-    /// <summary>What is logged beside the pen's dose is still asked about when the pump gave one too.</summary>
-    [Fact]
-    public Task ThePumpIsAskedAboutAfterThePen() => MainThread.Run(async () =>
-    {
-        var f = Add(fields: new TreatmentForm.Fields(Rapid: "8"), pens: [pen], bolus: (NowS - 600, 3.5));
-        await f.Commit();
-        f.Asking!.Answers[0].Act();
-        // an Enter meanwhile starts no second save
-        Assert.True(f.Busy && f.Greyed?.Reason == "One moment…");
-        await f.Commit();
-        await MainThread.Until(() => !f.Busy);
-        Assert.Equal("Already given by your pump?", f.Asking?.Title);
-        f.Asking!.Cancelled();
-        await MainThread.Until(() => !f.Busy);
-        Assert.True(saved.Count == 0 && f.Asking == null && f.Fields.Rapid == "8" && closed == 0);
+        Assert.Equal("Already logged by the pen?", f.Asking?.Title);
+        foreach (var (arrives, doses) in new (Action, int)[]
+        {
+            (() => pens.Add(longPen), 2), (() => boluses.Add((NowS - 60, 3)), 3),
+            // a second injection joined the one the pen had logged
+            (() => pens[0] = pen with { A = 10, U = 2 }, 3),
+        })
+        {
+            arrives();
+            await LogAnyway();
+            Assert.Equal("Another dose was just logged", f.Asking?.Title);
+            Assert.Equal(doses + 1, f.Asking!.Text.Split('\n').Length);
+            Assert.Empty(saved);
+        }
+        // one that went meanwhile is no reason to ask again
+        boluses.Clear();
+        await LogAnyway();
+        Assert.True(f.Asking == null && closed == 1);
+        Assert.Equal([Kind.Rapid, Kind.Long, Kind.Carbs], saved.Select(e => e.K));
     });
 
     /// <summary>Closed while a save is on its way (<i>Cancel</i>, Esc, the ×): the window waits, stays with what couldn't be

@@ -129,9 +129,10 @@ sealed class TreatmentWindows(AppModel model, TreatmentsModel treatments, TimeSo
     {
         Quiet = (rapid, carbs, at) => TreatmentQuietNote.Of(
             rapid, carbs, at, NowS, model.Alerts?.Settings, model.Alerts?.Mirroring ?? false),
-        PenDuplicate = treatments.PenDuplicate,
-        PumpDuplicate = e => model.Pump.Source != null && e.K == Treatment.Kind.Rapid
-            ? PumpList.Near(model.Pump.Boluses, e.T) : null,
+        PenDuplicates = treatments.PenDuplicates,
+        PumpDuplicates = entries =>
+            model.Pump.Source != null && entries.FirstOrDefault(e => e.K == Treatment.Kind.Rapid) is { } rapid
+                ? PumpList.Near(model.Pump.Boluses, rapid.T) : [],
         // sent in their order, waited for together: no answer to four of them takes as long as to one
         Save = async entries => [.. await Task.WhenAll(entries.Select(e => treatments.Log(e)).ToList())],
         IsLogged = treatments.IsLogged,

@@ -86,10 +86,10 @@ sealed class AddTreatmentForm
     /// <summary>The quiet line for entries logged at a time (epoch s): rapid insulin, carbs; null = nothing to say.
     /// </summary>
     public Func<bool, bool, long, string?> Quiet { get; init; } = (_, _, _) => null;
-    /// <summary>The pen entry of an insulin's kind close enough in time to be the same injection; null = none.</summary>
-    public Func<Treatment, Treatment?> PenDuplicate { get; init; } = _ => null;
-    /// <summary>The pump bolus near a rapid dose (<see cref="PumpList.Near"/>); null = none.</summary>
-    public Func<Treatment, (long T, double Units)?> PumpDuplicate { get; init; } = _ => null;
+    /// <summary>Every pen entry close enough in time to be the same injection as an insulin in the entries.</summary>
+    public Func<ValueList<Treatment>, ValueList<Treatment>> PenDuplicates { get; init; } = _ => [];
+    /// <summary>The pump's boluses near a rapid dose in the entries (<see cref="PumpList.Near"/>).</summary>
+    public Func<ValueList<Treatment>, ValueList<(long T, double Units)>> PumpDuplicates { get; init; } = _ => [];
     /// <summary>Logs the entries, waited for, and says what came of each, in their order. The Mac's window closes before
     /// it knows; here a dose that isn't in the log is still in the window, and it says so.</summary>
     public required Func<ValueList<Treatment>, Task<ValueList<LogAnswer>>> Save { get; init; }
@@ -140,7 +140,7 @@ sealed class AddTreatmentForm
         set
         {
             // what is saved is what the window shows
-            if (Busy) { }
+            if (Busy || Asking != null) { }
             else if (SetShown is { } q) q.When = value;
             else when = value;
             Tell();
@@ -162,7 +162,8 @@ sealed class AddTreatmentForm
     /// is on its way: what is saved is what the window shows.</summary>
     public void Type(Treatment.Kind kind, string typed)
     {
-        if (Busy)
+        // nor while a question asks about it
+        if (Busy || Asking != null)
         {
             Tell();
             return;
@@ -379,7 +380,11 @@ sealed class AddTreatmentForm
             return;
         }
         if (when.Resolve(now.ToUnixTimeSeconds()) is not { } at) return;
-        await Check(Entries(at, now), agreed: [], kept: []);
+        var entries = Entries(at, now);
+        // near a pen's entry or a pump bolus: the same insulin never twice without asking
+        var found = Near(entries);
+        if (found.IsEmpty) await Finish(entries);
+        else Ask(found, entries, again: false);
     }
 
     /// <summary>What is typed, as entries at <paramref name="at"/>. What was sent before and isn't known to be in the log
@@ -391,36 +396,63 @@ sealed class AddTreatmentForm
             ? e with { Id = s.Entry.Id, T = s.Pick == when.Pick ? s.Entry.T : e.T } : e),
     ];
 
-    /// <summary>Asks about each insulin of this save that the pen or the pump may have logged already, one after another.
-    /// Every answer comes back here with what is left, so nothing is logged that should have been asked about.</summary>
-    /// <param name="agreed">The doses of the pen and the pump she logs hers beside.</param>
-    /// <param name="kept">The insulin of a cancelled question: it stays typed.</param>
-    async Task Check(ValueList<Treatment> entries, ValueSet<string> agreed, ValueList<Treatment.Kind> kept)
+    /// <summary>What is in the log near the insulin typed, each oldest first.</summary>
+    sealed record Asked(ValueList<Treatment> Pens, ValueList<(long T, double Units)> Pump)
     {
-        foreach (var e in entries)
-        {
-            if (PenDuplicate(e) is { } pen && !agreed.Contains(pen.Id))
-            {
-                Ask(PenQuestion(
-                    pen, log: () => Check(entries, agreed.With(pen.Id), kept),
-                    // everything else of this save goes on
-                    keep: () => Check([.. entries.Where(x => x != e)], agreed, [.. kept, e.K])));
-                return;
-            }
-            // near a pump bolus: the same insulin never twice without asking
-            if (PumpDuplicate(e) is { } bolus && $"pump {bolus.T}" is var given && !agreed.Contains(given))
-            {
-                Ask(PumpQuestion(bolus.T, bolus.Units, log: () => Check(entries, agreed.With(given), kept)));
-                return;
-            }
-        }
-        await Finish(entries, kept);
+        public bool IsEmpty => Pens.Count == 0 && Pump.Count == 0;
+
+        /// <summary>Every dose of <paramref name="other"/> is in this question, with no less insulin (a second injection can
+        /// join one the pen logged).</summary>
+        public bool Names(Asked other) =>
+            other.Pens.All(o => Pens.Any(p => p.Id == o.Id && p.A >= o.A))
+            && other.Pump.All(o => Pump.Any(p => p.T == o.T && p.Units >= o.Units));
     }
 
-    void Ask(Question question)
+    Asked Near(ValueList<Treatment> entries) => new(PenDuplicates(entries), PumpDuplicates(entries));
+
+    /// <summary>Asks before <paramref name="entries"/> are logged. <i>Cancel</i> saves nothing: everything stays typed
+    /// (#389).</summary>
+    void Ask(Asked found, ValueList<Treatment> entries, bool again)
     {
-        Asking = question;
+        Asking = TwiceQuestion(found.Pens, found.Pump, again, log: () => Answer(() => LogAnyway(found, entries))) with
+        {
+            Cancelled = () => Answer(() => Task.CompletedTask),
+        };
         Tell();
+    }
+
+    /// <summary><i>Log anyway</i>: saves everything typed, unless a dose that the question didn't name is in the log by now
+    /// (the pen read on the phone meanwhile, a bolus). Then a new question names that one too.</summary>
+    Task LogAnyway(Asked asked, ValueList<Treatment> entries)
+    {
+        var found = Near(entries);
+        if (asked.Names(found)) return Finish(entries);
+        Ask(found, entries, again: true);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The same insulin logged twice counts twice as active, and can keep a high quiet: no answer on Enter. One
+    /// question names every dose that may be in the log already, as <i>Log anyway</i> logs all that is typed; without it
+    /// nothing is saved and the form stays as it was (#389).</summary>
+    /// <param name="again">A dose came while it was open.</param>
+    public static Question TwiceQuestion(
+        ValueList<Treatment> pens, ValueList<(long T, double Units)> pump, bool again, Action log)
+    {
+        string Text(bool spoken) => string.Join('\n',
+        [
+            .. pens.Select(p => PenLine(p, spoken)),
+            .. pump.Select(p =>
+            {
+                var (amount, at) = (Units(p.Units, spoken), TreatmentsView.Time(p.T));
+                return L10n.F($"Your pump gave {amount} at {at}");
+            }),
+            L10n.T("Log what you typed too?"),
+        ]);
+        return new Question(
+            again ? L10n.T("Another dose was just logged")
+                : pens.Count == 0 ? L10n.T("Already given by your pump?") : L10n.T("Already logged by the pen?"),
+            Text(spoken: false), [new(L10n.T("Log anyway"), log)])
+        { Spoken = Text(spoken: true) };
     }
 
     /// <summary>Once: a second click while the question closes answers nothing, nor does one whose window closed. Until
@@ -443,44 +475,24 @@ sealed class AddTreatmentForm
     /// logged.</summary>
     public void WindowClosed() => Asking = null;
 
-    Question PenQuestion(Treatment pen, Func<Task> log, Func<Task> keep) =>
-        new(L10n.T("Already logged by the pen?"), PenLine(pen), [new(L10n.T("Log anyway"), () => Answer(log))])
-        { Cancelled = () => Answer(keep) };
-
-    Question PumpQuestion(long t, double units, Func<Task> log)
+    /// <summary>"8.5u rapid at 12:40"; Narrator: "8.5 units rapid at 12:40".</summary>
+    public static string PenLine(Treatment t, bool spoken = false)
     {
-        var (amount, at) = (TreatmentsView.Amount(units), TreatmentsView.Time(t));
-        return new Question(
-            L10n.T("Already given by your pump?"), L10n.F($"Your pump gave {amount}u at {at}. Log this dose too?"),
-            [new(L10n.T("Log anyway"), () => Answer(log))])
-        {
-            Cancelled = () => Answer(() =>
-            {
-                MoveCursor(Treatment.Kind.Rapid);
-                return Task.CompletedTask;
-            }),
-        };
-    }
-
-    /// <summary>"8.5u rapid at 12:40".</summary>
-    public static string PenLine(Treatment t)
-    {
-        var (amount, at) = (TreatmentsView.Amount(t.A), TreatmentsView.Time(t.T));
+        var (amount, at) = (Units(t.A, spoken), TreatmentsView.Time(t.T));
         return t.K == Treatment.Kind.Long
-            ? L10n.F($"{amount}u long-acting at {at}") : L10n.F($"{amount}u rapid at {at}");
+            ? L10n.F($"{amount} long-acting at {at}") : L10n.F($"{amount} rapid at {at}");
     }
 
-    /// <summary>Logs what nothing is asked about any more; then the window closes, unless something is still typed in
-    /// it.</summary>
-    async Task Finish(ValueList<Treatment> entries, ValueList<Treatment.Kind> kept)
+    static string Units(double a, bool spoken)
     {
-        var logged = entries.Count == 0 || await Log(entries);
-        if (kept.Count > 0)
-        {
-            Leaving = false;
-            MoveCursor(kept[0]);
-        }
-        else if (logged) Next();
+        var n = TreatmentsView.Amount(a);
+        return !spoken ? $"{n}u" : n == "1" ? L10n.T("1 unit") : L10n.F($"{n} units");
+    }
+
+    /// <summary>Logs everything typed; then the window goes on.</summary>
+    async Task Finish(ValueList<Treatment> entries)
+    {
+        if (await Log(entries)) Next();
     }
 
     /// <summary>Logs <paramref name="entries"/>. What is in the log leaves the form at once, so saving again never logs

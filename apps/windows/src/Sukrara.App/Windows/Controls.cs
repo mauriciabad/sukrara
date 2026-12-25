@@ -103,6 +103,8 @@ sealed record Question(string Title, string Text, ValueList<Question.Answer> Ans
 {
     public sealed record Answer(string Title, Action Act, bool Destructive = false);
 
+    /// <summary>What Narrator says for <c>Text</c>, when that differs (amounts in words).</summary>
+    public string? Spoken { get; init; }
     public string Cancel { get; init; } = L10n.T("Cancel");
     /// <summary>What cancelling does (never run when its window is closed from elsewhere).</summary>
     public Action Cancelled { get; init; } = () => { };

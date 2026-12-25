@@ -94,11 +94,13 @@ public static class PumpList
         return new PumpListRows(piles, [.. runs]);
     }
 
-    /// <summary>The pump bolus within <see cref="NearS"/> of <paramref name="t"/> (the nearest; a tie: the later) as
-    /// (time, units), else null.</summary>
-    public static (long T, double Units)? Near(IEnumerable<PumpBolusDetail> boluses, long t) =>
-        boluses.Where(b => Math.Abs(b.T - t) <= NearS && (b.Treatment != null || b.Unconfirmed))
-            .MinBy(b => (Math.Abs(b.T - t), -b.T)) is { } near ? (near.T, Bolus(near).Units) : null;
+    /// <summary>Every pump bolus within <see cref="NearS"/> of <paramref name="t"/>, oldest first, as (time,
+    /// units).</summary>
+    public static ValueList<(long T, double Units)> Near(IEnumerable<PumpBolusDetail> boluses, long t) =>
+    [
+        .. boluses.Where(b => Math.Abs(b.T - t) <= NearS && (b.Treatment != null || b.Unconfirmed))
+            .OrderBy(b => b.T).Select(b => (b.T, Bolus(b).Units)),
+    ];
 
     /// <summary>Her boluses for the reservoir's daily use: with bolus details from the pump its boluses only (what she
     /// injected never came from the reservoir; an unconfirmed one as programmed, the safe side), else the

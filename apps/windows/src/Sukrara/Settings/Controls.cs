@@ -498,14 +498,27 @@ static class QuestionDialog
     public static async Task Ask(Question question, UIElement root)
     {
         var answers = new WrapRow();
+        var text = Kit.Text("KitTitle", question.Text);
+        AutomationProperties.SetName(text, question.Spoken ?? question.Text);
+        // longer than a small window (every dose of a loop's last hour): the text scrolls, and its answers stay in sight
+        var words = new ScrollViewer
+        {
+            Content = text,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            UseSystemFocusVisuals = true,
+            FocusVisualMargin = new Thickness(-6),
+        };
+        words.SizeChanged += (_, _) => words.IsTabStop = words.ScrollableHeight > 0;
+        Grid.SetRow(answers, 1);
         var dialog = new ContentDialog
         {
             XamlRoot = root.XamlRoot,
             Title = question.Title,
-            Content = new StackPanel
+            Content = new Grid
             {
-                Spacing = 16,
-                Children = { Kit.Text("KitTitle", question.Text), answers },
+                RowSpacing = 16,
+                RowDefinitions = { new() { Height = new GridLength(1, GridUnitType.Star) }, new() { Height = GridLength.Auto } },
+                Children = { words, answers },
             },
             CloseButtonText = question.Cancel,
             DefaultButton = ContentDialogButton.Close,

@@ -150,7 +150,7 @@ All in `PenEngine` / `PenRules` (every window in one place), all scenario-tested
    *Same injection?*. The wearer's own entry (`o` phone / mac) is upgraded in place (id, note kept); a **writer's**
    (a caregiver's, `o` follower) is tombstoned and a new pen entry of the wearer's takes its note (protocol review: a
    writer may edit its own entry and could drop the pen keys).
-6. Typing rapid / long within 45 min of a pen entry of that kind → *Already logged by your pen?*.
+6. Typing rapid / long within 45 min of pen entries of that kind → *Already logged by your pen?*, naming each.
 7. **User edits win**: an entry whose `u` isn't the engine's last write, or whose `pd` roles differ from the ledger's
    (a correction on the other device), is never rewritten; a dose that would join it is asked.
 8. Every dose of a pen entry can be set *Priming* / *Injected* (the entry's sheet); all priming = *Remove from log*.

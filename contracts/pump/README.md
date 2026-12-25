@@ -165,8 +165,8 @@ pump's bolus, read-only wherever it came from (CareLink, an import, Nightscout),
 unconfirmed bolus's programmed dose with "?"). Beside her entries a list adds (`rows`) the pump's unconfirmed boluses
 (the ball pile; never treatments) and its automatic boluses grouped in runs (auto basal pulses never): a run ends after
 an hour without a dose (`run_gap_s`), at any listed row between two doses, and at local midnight. A dose she logs
-within 30 min (`near_s`) of a pump bolus asks first (`near`). The reservoir's daily use takes the pump's boluses when
-it sends details, else the rapid insulin she logged (`given`): each unit once.
+within 30 min (`near_s`) of pump boluses asks first and names each (`near`). The reservoir's daily use takes the
+pump's boluses when it sends details, else the rapid insulin she logged (`given`): each unit once.
 
 ## The hub
 

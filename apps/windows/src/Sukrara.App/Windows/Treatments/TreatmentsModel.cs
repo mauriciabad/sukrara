@@ -139,13 +139,16 @@ sealed class TreatmentsModel
     /// injection. </summary>
     public const long PenWindow = 45 * 60;
 
-    /// <summary>The newest pen entry of the insulin <paramref name="e"/> is, within <see cref="PenWindow"/> of it (Add
-    /// treatment asks first); null = none, or it isn't insulin.</summary>
-    public Treatment? PenDuplicate(Treatment e) =>
-        e.K is not (Treatment.Kind.Rapid or Treatment.Kind.Long) ? null
-        : Rows.Select(r => r.Treatment)
-            .Where(pen => pen.FromPen && !pen.Del && pen.K == e.K && Math.Abs(e.T - pen.T) <= PenWindow)
-            .MaxBy(pen => pen.T);
+    /// <summary>Every pen entry that an insulin in <paramref name="entries"/> could be: of its kind and within
+    /// <see cref="PenWindow"/> of it, oldest first. Add treatment names them all before it saves: which one was typed again
+    /// only the person knows (#389).</summary>
+    public ValueList<Treatment> PenDuplicates(ValueList<Treatment> entries) =>
+    [
+        .. Rows.Select(r => r.Treatment)
+            .Where(pen => pen.FromPen && !pen.Del
+                && entries.Any(e => e.K == pen.K && Math.Abs(e.T - pen.T) <= PenWindow))
+            .OrderBy(pen => pen.T),
+    ];
 
     /// <summary>This PC wrote the entry: it has a delivery state (the runtime keeps one for every entry this PC sent;
     /// they travel as <c>o: follower</c>, like every writer's). Never the phone's, a pen's or another

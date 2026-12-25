@@ -470,9 +470,9 @@ public class PumpTests
         foreach (var c in d.Array("near"))
         {
             var got = PumpList.Near(c.Array("boluses").Select(Detail), M(c["t"]!.Value));
-            var e = c.Array("expect").Select(x => x.Element).ToList();
-            check.Equal(e.Count == 0 ? null : M(e[0]), got?.T, c.Name);
-            check.Near(e.Count == 0 ? null : e[1].Num, got?.Units, c.Name);
+            var want = c.Array("expect").Select(x => x.Items).ToList();
+            check.Same(want.Select(x => M(x[0])), got.Select(b => b.T), c.Name);
+            foreach (var (x, b) in want.Zip(got)) check.Near(x[1].Num, b.Units, c.Name);
         }
         foreach (var c in d.Array("given"))
         {
