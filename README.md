@@ -20,7 +20,7 @@ beside it: a MiniMed 780G, any pump AAPS, Loop or Trio runs, or an Omnipod 5, no
 reads the pump, never controls it. It alerts you when glucose goes low or high or stops
 arriving, with minimal alarm fatigue thanks to smart features and discreet sound packs, and lets you log insulin and
 carbs in seconds. The people who look after you see your glucose live on their Android phone or in their **Mac menu
-bar** (or your own; Sukrara for **Windows** is being built and isn't out yet), shared **end-to-end encrypted** over
+bar** or on the taskbar of a **Windows** PC (or your own), shared **end-to-end encrypted** over
 public Nostr relays or Bluetooth nearby. There's no cloud account to create and no server to host. It's compatible with the DIY diabetes ecosystem (xDrip+, Nightscout...), and
 its glucose charts are advanced, beautiful and easy to understand.
 The name is Catalan-ish: *sucre* (sugar) + *ara* (now).
@@ -401,8 +401,9 @@ and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](do
   bar (no Dock icon). Or with Homebrew: `brew install --cask mauriciabad/tap/sukrara`. Either way Sukrara then
   updates itself (the cask says `auto_updates`, so `brew upgrade` leaves it to the app; `brew upgrade --greedy` still
   works).
-- **Windows** (Windows 10 1809+ and 11, x64 and arm64): not released yet, there is nothing to download. What it will do and
-  how it will be installed: [sukrara.mauri.app/windows](https://sukrara.mauri.app/windows/).
+- **Windows** (Windows 10 1809+ and 11): download `Sukrara-<version>-x64-Setup.exe`, or the `arm64` one for a PC with a Snapdragon,
+  and open it. It needs no administrator. It has no certificate that Windows knows, so Windows asks first:
+  [what to press, and what it does](https://sukrara.mauri.app/windows/). Sukrara then updates itself.
 - **Garmin**: from the Connect IQ store
   ([Sukrara Aura](https://apps.garmin.com/en-US/apps/2859fe48-7e9e-4e52-ae2a-a319fa76fcfc),
   [the watch app](https://apps.garmin.com/en-US/apps/c8c7b5e9-35e6-4941-b811-3bf7c9238c9a),
@@ -429,7 +430,7 @@ and links to the privacy policy ([docs/FEATURES.md › Mac App Store version](do
 apps/
   android/       Sukrara for Android (Kotlin, Compose; Gradle root)               → apps/android/README.md
   macos/         Sukrara for Mac (Swift 6, SwiftPM; menu bar app + widget)         → apps/macos/README.md
-  windows/       Sukrara for Windows (C#, WinUI 3), being built: it can't be used yet → apps/windows/README.md
+  windows/       Sukrara for Windows (C#, WinUI 3, over Android's Kotlin in a process of its own) → apps/windows/README.md
   garmin/        Sukrara on Garmin (Monkey C, Connect IQ): the faces, the app, the field → apps/garmin/README.md
 contracts/       what every app agrees on: alert rules + scenarios, card fixtures, settings schema, protocol,
                  treatments, export, sensor traces (every app's tests read it)      → contracts/README.md

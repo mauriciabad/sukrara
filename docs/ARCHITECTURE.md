@@ -386,11 +386,16 @@ order. How to write and change a twin: [`PORTING.md`](../apps/windows/PORTING.md
 [`PARITY.md`](../apps/windows/PARITY.md), generated from `twins.json`, which the check `twins` holds both apps to.
 
 ```
-Sukrara (exe, WinUI 3) ─► Sukrara.App ─► Sukrara.Core, Sukrara.Graph, Sukrara.Alerts   (Sukrara.Share: not yet)
+Sukrara (exe, WinUI 3) ─► Sukrara.App ─► Sukrara.Core, Sukrara.Graph, Sukrara.Alerts, Sukrara.Share
+logic (Java, Android's Kotlin) ◄─ a line of JSON a message, over its input and output (docs/67) ─► Sukrara.App/Logic
 Sukrara.Widget (exe, in the package only) ─► Sukrara.App; from the running Sukrara, over a pipe, what the widgets show
 Tests: Sukrara.{Core,Graph,Alerts,App}.Tests ─► Sukrara.Testing (Contracts, fixtures)
 ```
 
+- **The logic** (`apps/windows/logic`, [docs/67](67-windows-logic.md)) reads the sources, follows the phone, keeps the readings, the
+  treatments and the passwords, and decides when something rings. Its Gradle build compiles Android's own files again (`:core:model`,
+  `:core:alerts`, `:core:protocol`, `:core:data`, `:core:graph`, `:share`, and picked files of the other modules), without Android; a
+  desktop file stands in for each that needs it. It ships beside `Sukrara.exe` with a Java of its own, which only it uses.
 - `Sukrara.Core`, `Sukrara.Graph` and `Sukrara.Alerts` know nothing of Windows' UI and are plain `net10.0`.
 - `Sukrara.App` is the app without its windows (launch gate, model, tray icon, texts): no WinUI, so the tests run it as
   it is. `Sukrara` holds only the windows. It is unpackaged and self-contained: it runs from its folder.
@@ -762,14 +767,15 @@ TTLs, JSON field names and number forms, invite link `https://sukrara.mauri.app/
   builds it for `AppGraph` from only the storage it uses (the secure store, the settings, the treatment log, the
   seen-wraps ledger as a `SeenWraps` port), not the whole `DataModule`; `FollowerModule` likewise.
 - `ble/` — Bluetooth share (ogs-ble). Pure protocol cores without android.bluetooth, JVM-tested with fake frames:
-  `NearbyServerCore` (wearer: per-central framing, HELLO → INFO + backlog, identity proof, pushes, B§8 limits) and
-  `NearbyLink` (follower: HELLO + proof, the which-owner gate, one write in flight). Thin adapters run them on one
-  handler thread: `AndroidNearbyServer` (the engine's `OwnerNearby`; GATT server + advertiser, Bluetooth on/off, the
+  `NearbyServerCore` (wearer: per-central framing, HELLO → INFO + backlog, identity proof, pushes, B§8 limits),
+  `NearbyLink` (follower: HELLO + proof, the which-owner gate, one write in flight) and `NearbyCentralCore` (follower,
+  over any radio: who waits for a send, the silences, the backoff). Thin adapters run them on one handler thread:
+  `AndroidNearbyServer` (the engine's `OwnerNearby`; GATT server + advertiser, Bluetooth on/off, the
   `sharing.bleFollowers` switch) and `AndroidNearbyCentral` (the follower engine's `NearbyTransport`; scan, connect,
   timeouts, backoff). `OwnerEngine.send` keeps the backup and the invite wrap off Bluetooth; `FollowerEngine` runs the
   transport beside the relays while attached and feeds its events to the same `StreamFollower`. Tests:
-  `NearbyServerCoreTest`, `NearbyLinkTest`, `OwnerNearbyTest`, `FollowerNearbyTest` (fakes `FakeNearbyServer` /
-  `FakeNearbyTransport`).
+  `NearbyServerCoreTest`, `NearbyLinkTest`, `NearbyCentralCoreTest`, `OwnerNearbyTest`, `FollowerNearbyTest` (fakes
+  `FakeNearbyServer` / `FakeNearbyTransport`).
 
 ## Android integrations (`apps/android/integrations`)
 

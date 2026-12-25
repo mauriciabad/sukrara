@@ -54,6 +54,69 @@ jobs:
             dotnet build src/Sukrara -c Release -p:Platform=$platform -p:ArtifactsPath="$PWD/artifacts/$platform"
           done
 
+  # checks.yml's `windows-logic` and `windows-release` in one, the second as a trial: nothing it makes can be released
+  logic:
+    runs-on: windows-latest
+    timeout-minutes: 100
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/gradle
+        with:
+          cache: windows-logic
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/windows/global.json
+      - name: The logic compiles, with its tests; its folder says what it is
+        run: |
+          (cd apps/windows/logic && ./gradlew testClasses kit > compile.log 2>&1) || { grep -E '^e:|went wrong|error:' apps/windows/logic/compile.log | head -c 5000 > said.txt; cat said.txt; echo "::error title=compile::$(tr '\n' ' ' < said.txt)"; exit 1; }
+          python tools/release/windows-release.py logic apps/windows/logic/build/logic
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logic-windows-x64
+          path: apps/windows/logic/build/logic
+          retention-days: 30
+      - name: Every alert timeline, the app over the real logic
+        id: joint
+        working-directory: apps/windows
+        run: |
+          export SUKRARA_TEST_LOGIC="$(cygpath -w "$PWD/logic/build")"
+          dotnet test --project tests/Sukrara.App.Tests --no-progress --filter-class '*LogicTimeline*' > "$RUNNER_TEMP/joint.txt" 2>&1 && ok=0 || ok=$?
+          sed -i -E 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/joint.txt"; tail -8 "$RUNNER_TEMP/joint.txt"
+          [ $ok = 0 ] && exit 0
+          text=$(grep -E -A14 '^ *failed |: error ' "$RUNNER_TEMP/joint.txt" | head -c 6000); text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
+          echo "::error title=joint run::$text"; exit 1
+      - name: The logic's own tests
+        if: ${{ !cancelled() }}
+        working-directory: apps/windows/logic
+        run: |
+          ./gradlew --continue test > test.log 2>&1 && exit 0
+          text=$(grep -E -A6 ' FAILED$|went wrong' test.log | head -c 6000); echo "$text"; text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
+          echo "::error title=logic tests::$text"; exit 1
+      - name: The release's logic, started once, and a trial of the installers with it
+        if: ${{ !cancelled() }}
+        run: |
+          (cd apps/windows/logic && ./gradlew kit -Prelease > release.log 2>&1) || { tail -30 apps/windows/logic/release.log; exit 1; }
+          python tools/release/windows-release.py logic apps/windows/logic/build/logic
+          python tools/windows/logic_start.py apps/windows/logic/build/logic contracts/windows/logic.json
+          python tools/release/windows-release.py build --dry-run --logic apps/windows/logic/build/logic --out "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-release-trial
+          path: ${{ runner.temp }}/release
+          retention-days: 14
+          if-no-files-found: ignore
+
   # what checks.yml's `rules` runs of what this branch changes: some of these tests need sh and openssl, and can't run on Windows
   tools:
     runs-on: ubuntu-latest

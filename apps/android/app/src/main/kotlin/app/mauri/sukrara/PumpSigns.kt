@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara
 
+import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.pump.PumpSystem
 
 /**
@@ -24,6 +25,12 @@ data class PumpSigns(
     val sets: Boolean = false,
 ) {
     val any: Boolean get() = switched || omnipod5 || miniMed || medtrum || heard || sets
+
+    /** There is a sign, no pump was [chosen] (*No pump* neither), and it is your own glucose that shows ([spec]). */
+    fun counts(
+        chosen: String,
+        spec: SourceSpec?,
+    ): Boolean = chosen.isEmpty() && spec?.owner == true && any
 
     /** The pump they name, for the list to offer first; null = none is named, or more than one. */
     val pump: PumpSystem?

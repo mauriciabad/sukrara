@@ -51,6 +51,9 @@ state and every token family):
   patients  two (default: wearer_a, wearer_e) | one | none | pending (wearer_e's link not accepted yet)
   sensor    ok | warmup (a new sensor: an hour without readings, ~15 d left) | ended (CHANGE_SENSOR) | <days left>
   ttl       seconds a new access token lasts (default 10800)
+  slow      seconds a refresh waits for its answer (default 0; the token is rotated as it answers): what is asked
+            meanwhile, or a client that ends. `renewals` in the state counts the refreshes asked, waiting ones too
+  display   ok (default) | empty (204) | page (a 200 maintenance page): what display/message answers a good call
   tz        the pump's clock set by hand to this offset from UTC in hours (default 1), from now on: what it wrote
             before keeps its stamps
   phone     the phone's offset from UTC in hours (travel: lastConduitDateTime), or `pump` (default: the pump's)
@@ -100,7 +103,7 @@ STATE = {"offline": 0, "offlineAt": None, "backfilled": [], "rotate": "on", "upg
          "role": "patient", "region": "eu", "patients": "two", "sensorStart": NOW0 - 3 * 86400,
          "sensorEnd": NOW0 - 3 * 86400 + LIFE, "ttl": 10800, "tz": 1.0, "lo": None, "limit": None, "reports": "ok", "status": "ready",
          "history": 40, "clocks": [(0, 1.0)], "phone": None, "rewrite": 0,
-         "historyLag": 0, "pump": "auto", "reservoir": 142, "battery": 75}
+         "historyLag": 0, "pump": "auto", "reservoir": 142, "battery": 75, "slow": 0.0, "renewals": 0, "display": "ok"}
 REPORTS: dict[str, dict] = {}  # uuid -> {first, last, polls}
 CODES: dict[str, dict] = {}  # code -> {challenge, username, audience, redirect, expires}
 FAMILIES: list[dict] = []  # one per sign-in: username, role, region, refresh, old, access {token: expires}, revoked
@@ -527,6 +530,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         form, raw = self.body()
+        if path == "/oauth/token" and form.get("grant_type") == "refresh_token":
+            with LOCK:
+                STATE["renewals"] += 1
+                wait = STATE["slow"]
+            time.sleep(wait)
         with LOCK:
             self.post(path, form, raw)
 
@@ -641,6 +649,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(403, {"message": "Upgrade application"})
             if raw.get("username") != f["username"]:
                 return self.send(403, {"message": "Forbidden"})
+            if STATE["display"] == "empty":
+                return self.send(204, None)
+            if STATE["display"] == "page":
+                return self.html(200, "<!DOCTYPE html><html><body><h1>CareLink is under maintenance</h1></body></html>")
             if f["role"] == "carepartner":
                 active = [u for u, s in LINKS[STATE["patients"]] if s == "ACTIVE"]
                 if raw.get("patientId") not in active:
@@ -697,7 +709,9 @@ class Handler(BaseHTTPRequestHandler):
                 STATE[k] = int(v)
             elif k == "pump" and v in SHIELD:
                 STATE["pump"] = v
-            elif k in ("reservoir", "battery"):
+            elif k == "display" and v in ("ok", "empty", "page"):
+                STATE[k] = v
+            elif k in ("reservoir", "battery", "slow"):
                 STATE[k] = float(v)
             elif k == "historyLag":
                 STATE[k] = float(v)

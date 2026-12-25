@@ -713,8 +713,9 @@ TalkBack reads each row's title and summary.
 
 ## Glucose on the taskbar, or floating (Windows)
 
-Sukrara for Windows is being built (docs/65): a debug build shows this with made-up readings; a release build says *This
-version can't read glucose yet*, in the icon's tooltip and the panel, and never looks as if it were watching.
+Sukrara for Windows (docs/65) reads and alerts through Android's own code, in a process beside it ([docs/67](67-windows-logic.md)). A
+build without that process says *This version can't read glucose yet*, in the icon's tooltip and the panel, and never looks as if it
+were watching.
 
 - **Three places to see the glucose** (`taskbar.glucose`, `GlucosePlace`): **On the taskbar** (from the start), **Floating**
   over the other windows, or **Only the icon**. Windows puts every new icon behind the ^ and lets no app take it out, so
@@ -747,8 +748,7 @@ elsewhere. *Quit Sukrara* → the icon's right-click; starting Sukrara again bri
 
 ## Sukrara's window, panel and settings (Windows)
 
-docs/65. The Mac's panel, windows and settings, in the shape Windows apps have: one window with pages. A debug build fills it
-with made-up data; a release build says that this version can't read glucose yet.
+docs/65. The Mac's panel, windows and settings, in the shape Windows apps have: one window with pages.
 
 - **The panel** (a click on the icon or the glucose): THE overview, scrolled and zoomed as the Mac's; what needs attention
   (`Attention`: why there is no value and what to do, the notices in the Mac's order, each side's alerts with their ways out);

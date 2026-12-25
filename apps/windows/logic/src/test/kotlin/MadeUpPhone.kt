@@ -1,0 +1,43 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.desktop
+
+import kotlin.system.exitProcess
+
+/**
+ * A made-up wearer's phone ([Wearer]) that a person talks to, to walk following on the app: Android's own sharing over a relay of this
+ * machine, never another. In the finished folder's Java: `bin/java -cp lib/logic.jar;phone.jar app.mauri.sukrara.desktop.MadeUpPhoneKt
+ * --relay ws://127.0.0.1:7447 --name Ana`. A line in, a line out: `reads 120 [minutes]`, `invite`, `waiting`, `allow`, `deny`,
+ * `followers`, `alert very_low 52`, `clear very_low 75`, `writers on`, `treatments`; the end of the input ends it.
+ */
+fun main(args: Array<String>) {
+    fun arg(name: String) = args.indexOf(name).takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
+    // refuses whatever isn't of this machine
+    TestServers(args)
+    val relay = arg("--relay") ?: error("--relay ws://127.0.0.1:<port>")
+    Wearer(arg("--name") ?: "Ana", relay).use { phone ->
+        println("ready")
+        for (line in generateSequence(::readlnOrNull)) {
+            val words = line.trim().split(' ')
+            val says =
+                runCatching {
+                    when (words[0]) {
+                        "reads" -> phone.reads(words[1].toInt(), words.getOrNull(2)?.toInt() ?: 30)
+                        "invite" -> phone.invite()
+                        "waiting" -> phone.waiting()
+                        "allow" -> phone.allow()
+                        "deny" -> phone.deny()
+                        "followers" -> phone.followers()
+                        "alert" -> phone.alert(words[1], words[2].toInt())
+                        "clear" -> phone.alert(words[1], words[2].toInt(), fire = false)
+                        "writers" -> phone.writers(words[1] == "on")
+                        "treatments" -> phone.treatments()
+                        else -> "unknown"
+                    }
+                }.getOrElse { "failed: ${it.javaClass.simpleName}" }
+            println(if (says == Unit) "ok" else "$says")
+        }
+    }
+    exitProcess(0)
+}

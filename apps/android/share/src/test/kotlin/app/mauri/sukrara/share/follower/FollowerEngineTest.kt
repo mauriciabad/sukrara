@@ -234,6 +234,30 @@ class FollowerEngineTest {
             assertEquals("detached: nothing to reconnect", 1, relay.reconnects)
         }
 
+    /** On Windows who reads changes with the source, and the two overlap: the one that goes must not end the other's connection. */
+    @Test fun theLastToCollectKeepsTheConnectionAsTheOneBeforeGoes() =
+        runTest {
+            val e = engine()
+            val invite = lookedUp(e)
+            backgroundScope.launch { e.join(invite, Profile("Bea", null)) }
+            runCurrent()
+            val before = backgroundScope.launch { e.readings.collect { } }
+            runCurrent()
+            val last = backgroundScope.launch { e.readings.collect { } }
+            runCurrent()
+            assertEquals("one connection at a time", 1, network.open)
+
+            before.cancel()
+            runCurrent()
+            assertEquals(1, network.open)
+            assertTrue(relay.started)
+
+            last.cancel()
+            runCurrent()
+            assertEquals(0, network.open)
+            assertFalse(relay.started)
+        }
+
     @Test fun joinOpensTheInviteAndTheRequestGoesOutOnConnect() =
         runTest {
             val e = engine()
