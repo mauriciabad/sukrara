@@ -20,7 +20,7 @@ object PumpAmount {
         a: Double,
         sep: Char = '.',
     ): String {
-        val m = Math.round(abs(a) * 1000.0)
+        val m = Math.round(abs(a) * 1000.0).coerceAtMost(Long.MAX_VALUE - 50) // room for the rounding below
         val hundredths = (m + 5) / 10
         val text =
             if (hundredths < 100) {
