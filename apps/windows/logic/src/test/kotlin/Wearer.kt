@@ -13,6 +13,10 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.SystemClock
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.protocol.event.AlertPayload
@@ -85,6 +89,10 @@ class Wearer(
             override fun setLink(link: LinkState?) = Unit
         }
     private val log = InMemoryTreatmentsRepository()
+
+    /** What her phone knows of her sensor and her pump. */
+    val sensor = MutableStateFlow<SensorLife?>(null)
+    val pump = MutableStateFlow(PumpState.None)
     private val engine: OwnerEngine
 
     init {
@@ -100,6 +108,8 @@ class Wearer(
                 log,
                 SystemClock,
                 Dispatchers.Default,
+                sensor = sensor,
+                pump = pump,
             )
         self = engine
         runBlocking { check(engine.createIdentity(scope, Profile(name, null))) }
@@ -148,6 +158,17 @@ class Wearer(
     fun writers(allowed: Boolean) {
         runBlocking { sharing()?.followers?.forEach { engine.setWriter(it.key, allowed) } }
     }
+
+    /** She logs [t]. */
+    fun logs(t: Treatment) =
+        runBlocking {
+            val r = TreatmentRecord(t)
+            log.replace(r)
+            engine.publishTreatment(r)
+        }
+
+    /** The entry [id] as her phone has it. */
+    fun entry(id: String): Treatment? = runBlocking { log.get(id)?.treatment }
 
     /** What her log has of the last day: hers and what the followers added. */
     fun treatments(): String =
