@@ -37,7 +37,10 @@ data class Pairing(
     val ended: Boolean = false,
     /** The name the sensor advertises, once a scan found it (what the person sees for a family without an id). */
     val deviceName: String = "",
-    /** When a scanned family's pairing was made (epoch ms): tells two pairings of the same id-less family apart. */
+    /**
+     * When the pairing was made (epoch ms; 0 = by a version that didn't keep it for a Libre 3): tells two pairings of the same
+     * id-less family apart, and what a Libre 3 told before from what it told this phone (the LibreView upload).
+     */
     val pairedAt: Long = 0,
     /**
      * Why this pairing can't go on without the person (wrong id, refused, PIN not entered): kept, so a restart never
@@ -61,7 +64,13 @@ data class Pairing(
     val label: String get() = serial.ifEmpty { deviceName.ifEmpty { profile.label } }
 
     /** Null while the start isn't known (a scanned family before its first message). */
-    val info: SensorInfo? get() = if (startEpoch > 0) SensorLife.fromStart(label, startEpoch, wearMin, warmupMin) else null
+    val info: SensorInfo? get() = if (startEpoch > 0) infoFrom(startEpoch) else null
+
+    /** [info] with its start at [startEpoch], as the sensor said it. */
+    fun infoFrom(startEpoch: Long): SensorInfo =
+        SensorLife
+            .fromStart(label, startEpoch, wearMin, warmupMin)
+            .copy(scannedEpoch = if (profile.needsScan) 0 else pairedAt / 1000)
 
     override fun equals(other: Any?): Boolean =
         other is Pairing && serial == other.serial && address == other.address && startEpoch == other.startEpoch &&

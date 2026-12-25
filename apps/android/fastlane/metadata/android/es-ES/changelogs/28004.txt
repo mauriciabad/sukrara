@@ -1,0 +1,6 @@
+• Las alertas de noche empiezan como copia de las de día.
+• Si sigues a alguien con sus ajustes y sin noche propia, tu noche va como tu día: una baja que de día suena como alarma, de noche también.
+• Cada alerta dice cómo llega de noche.
+• LibreView: las mismas horas ya no se suben dos veces si el sensor estuvo en otro móvil.
+• LibreLinkUp y Dexcom Share siguen diciendo qué falla.
+¿Vienes de antes de la 0.26? Actualiza cada móvil y Mac que comparta glucosa.
