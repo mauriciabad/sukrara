@@ -380,9 +380,7 @@ final class LiveLogic: Logic {
         let linked = state.source.isLinked
         let theirs = wearer?.wearerSettings.flatMap { WearerSettings(json: $0.json, wearer: nil) }
         let mirrors = linked && own.source == .wearer
-        var mine = own
-        if mirrors { mine.night = own.nightOrDay }
-        alerts.settings(mine.inUse(from: mirrors ? .wearer : .custom, wearer: theirs))
+        alerts.settings(own.inUse(from: mirrors ? .wearer : .custom, wearer: theirs))
         // what a mute held back may ring as soon as this phone mirrors: not before their settings are here
         alerts.setMirroring(linked && history != nil && wearer != nil && own.source == .wearer)
         let before = theirLook

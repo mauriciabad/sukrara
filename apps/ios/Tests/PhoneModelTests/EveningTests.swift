@@ -301,19 +301,18 @@ private final class Evening {
         #expect(world.alarms("No data") == before(420))
     }
 
-    /// The first night by the two ways, as the owner's table has it: the iPhone's begins as the day, the other apps' with the
-    /// defaults.
-    @Test(arguments: [false, true]) func theFirstNight(asTheDay: Bool) async {
+    /// The first night, as the owner's table has it: what rings like an alarm by day does at night too.
+    @Test func theFirstNight() async {
         let world = await Evening()
         // the first start's page with *Ring Like an Alarm*, and its two switches as they are
         await world.set { for kind in [AlertKind.low, .veryLow, .noData] { $0[kind].alarm = true } }
         await world.set {
             $0.night.from = 21 * 60
-            if asTheDay { $0.turnNight(on: true) } else { $0.night.on = true }
+            $0.turnNight(on: true)
         }
         await world.read(65)
-        #expect(world.alarms("Low").isEmpty != asTheDay)
-        #expect(!world.alarms("No data").contains { $0 < 600 } != asTheDay)
+        #expect(!world.alarms("Low").isEmpty)
+        #expect(world.alarms("No data").contains { $0 < 600 })
         world.pass(minutes: 1)
         await world.read(50)
         world.pass(minutes: 1)
@@ -555,6 +554,36 @@ private final class Evening {
         await world.set { $0.night[.low].alarm = true }
         await world.set { $0[.low].alarm = false }
         #expect(night()[.low].alarm && night()[.low].threshold == 65)
+    }
+
+    /// A low that rings like an alarm by day here, made quiet for the night: the night is then just the standard, and still the
+    /// night's own, also after a restart. The day chosen again doesn't bring the alarm back.
+    @Test func aFollowersLowMadeQuietForTheNightStaysQuiet() async throws {
+        var hers = AlertSettings()
+        hers.turnNight(on: true)
+        hers.night.from = 21 * 60
+        var snapshot = FollowerSnapshot.empty
+        snapshot.wearerSettings = MirroredSettings(
+            u: 1, json: #"{"alerts":\#(String(decoding: hers.encoded(), as: UTF8.self))}"#)
+        let world = await Evening([
+            .source(SourceFacts(person: .theirs, kind: .sukrara)), .history("Ana"),
+            .link(LinkFacts(state: .following)), .wearer(snapshot),
+        ])
+        await world.set {
+            $0[.low].alarm = true
+        } before: {
+            $0.night = $1.night
+        }
+        func night() -> NightSettings { world.seen.alerts.rules.night }
+        #expect(night()[.low].alarm)
+        await world.set { $0.night[.low].alarm = false }
+        #expect(!night()[.low].alarm)
+        #expect(LiveFiles(paths: world.paths).loadAlertSettings().night.set == true)
+        await world.launch()
+        #expect(!night()[.low].alarm && world.seen.alerts.rules[.low].alarm)
+        await world.set { $0[.low].alarm = false }
+        await world.set { $0[.low].alarm = true }
+        #expect(!night()[.low].alarm && night()[.veryLow].alarm)
     }
 
     // MARK: what the pages say
