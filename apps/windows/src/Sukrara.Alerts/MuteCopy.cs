@@ -87,11 +87,9 @@ public static class MuteCopy
     /// <summary>A Mute choice: "For 30 min", "For 1 h".</summary>
     public static string Choice(int minutes, AppLanguage? l = null) =>
         (Es(l) ? "Durante " : "For ") + Durations.Text(minutes);
+    /// <summary>Also the menu's item: only the Mac writes its menus with capitals.</summary>
     public static string ChoiceForever(AppLanguage? l = null) =>
         Es(l) ? "Hasta que lo desactives" : "Until you turn it off";
-    /// <summary>The menu item (title case in English, as on the Mac).</summary>
-    public static string MenuForever(AppLanguage? l = null) =>
-        Es(l) ? "Hasta que lo desactives" : "Until You Turn It Off";
 
     /// <summary>The line for Mute all ending at <paramref name="until"/> (<c>Mutes.MuteAllForever</c> = indefinite),
     /// null once it is over.</summary>

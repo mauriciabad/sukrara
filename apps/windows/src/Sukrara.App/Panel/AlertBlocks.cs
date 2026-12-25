@@ -54,7 +54,7 @@ static class MuteAllLengths
         return
         [
             .. AlertLimits.MuteAllPresets.Where(m => m > 0).Select(m => Until(MuteCopy.Choice(m), now.AddMinutes(m))),
-            Until(MuteCopy.MenuForever(), Mutes.MuteAllForever),
+            Until(MuteCopy.ChoiceForever(), Mutes.MuteAllForever),
             .. custom is null ? [] : new Act?[] { null, new Act(L10n.T("Custom…"), custom) },
         ];
     }

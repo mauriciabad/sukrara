@@ -20,8 +20,9 @@ every source the Mac reads, and be woken by it.
 - [ ] **Each source works in the app**, over the real logic and a made-up server on this PC: connect, a wrong password, several people, a change of
       person, the service away and back, the network away and back, sign out, after a restart. *L writes it, W walks it*, and only then turns it on in
       `website/src/lib/windows.ts`:
-  - [ ] LibreLinkUp (in the logic since 0272c5ab6)
-  - [ ] Following someone, by invite over the internet (in the logic since 0272c5ab6)
+  - [ ] LibreLinkUp: walked whole on 2026-12-25 over 0272c5ab6; left is the Source page's map and name, which come with the state `flow`
+  - [ ] Following someone, by invite over the internet: walked on 2026-12-25 (denied, allowed, also with the app closed, used, restart, stop); left are
+        their alerts mirrored here, a mute there, their phone gone silent, and `flow`
   - [ ] Nightscout
   - [ ] Dexcom Share
   - [ ] MiniMed CareLink, with its pump
@@ -39,7 +40,7 @@ every source the Mac reads, and be woken by it.
 - [ ] **An independent review** of the night's rules, the loop and the presenter, its findings fixed. *L arranges it.*
 - [ ] **On a real Windows**: sound, repeats, buttons, *Do not disturb*, the volume at zero, the logic killed, the app killed, and what *Start with
       Windows* runs, run by hand. *W*, the sounds when the house allows it.
-- [ ] **Asleep and awake again**: app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
+- [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
       off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
       own clocks over a real sleep: the log of that PC's first one will.)
 - [ ] **Two devices of one person**: the phone and the PC ring for the same alert; a mute or a dose on one reaches the other, also when the PC was
