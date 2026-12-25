@@ -457,6 +457,37 @@ struct HandOverTests {
         #expect(it.engine.alerts.last?.answered == true)
     }
 
+    /// SPEC §1 "After a start of the app" (#406): a very low that was over while Sukrara was gone goes from the followers' phones too, with
+    /// the wait for an answer. One that goes on is a new alert there, and *no response* follows after a whole wait of its own.
+    @Test(arguments: [true, false]) func whatIsOverAfterAStartGoesForTheFollowersToo(goesOn: Bool) async {
+        let it = Sharer()
+        await it.world.start()
+        await it.world.reading(48)
+        let first = it.engine.alerts.first?.id
+        it.world.endAndMakeAgain()
+        // its glucose is too old by then, and it isn't no data yet
+        it.world.clock.advance(by: 17 * 60)
+        await it.world.start(opens: false)
+        #expect(it.engine.alerts.map(\.id) == [first] && it.engine.alerts.first?.fires == false)
+        // once, whatever starts it again
+        it.world.endAndMakeAgain()
+        await it.world.start(opens: false)
+        #expect(it.engine.alerts.isEmpty)
+        for _ in 1...4 {
+            await it.world.reading(goesOn ? 48 : 110)
+            it.world.logic.alerts.tick()
+            it.world.clock.advance(by: 60)
+        }
+        #expect(it.engine.alerts.map(\.kind) == (goesOn ? ["very_low"] : []))
+        #expect(it.engine.alerts.first?.id != first && !it.engine.alerts.contains { $0.esc != nil })
+        for _ in 1...3 {
+            await it.world.reading(goesOn ? 48 : 110)
+            it.world.logic.alerts.tick()
+            it.world.clock.advance(by: 60)
+        }
+        #expect(it.engine.alerts.filter { $0.esc != nil }.count == (goesOn ? 1 : 0))
+    }
+
     /// SPEC §4 and #372: a call that ends, an alarm that is stopped or an unlock brings Sukrara to the front, and that is nobody.
     @Test func onlyAPersonAnswersAVeryLow() async {
         let it = Sharer()

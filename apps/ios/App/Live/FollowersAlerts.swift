@@ -27,8 +27,10 @@ final class FollowersAlerts {
     private var engine: AlertEngine
     private var watch = EscalationWatch()
 
+    /// `answered`: somebody was here before these rules were, and that comes before what they find over or due.
     init(
-        of history: String, settings: AlertSettings, file: URL, clock: any TimeSource, wake: any WakeScheduling,
+        of history: String, settings: AlertSettings, answered: Bool, file: URL, clock: any TimeSource,
+        wake: any WakeScheduling,
         zone: @escaping () -> TimeZone, sending send: @escaping (String) -> Void
     ) {
         (self.history, self.file, self.clock, self.wake, self.zone, self.send) = (
@@ -36,12 +38,15 @@ final class FollowersAlerts {
         )
         let kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
         let mine = kept.flatMap { $0.history == history ? $0 : nil }
-        // what was up is up on their phones too: nothing is told again
-        engine =
-            AlertEngine.restore(
-                mine?.engine, context: AlertContext(settings: settings, timeZone: zone()), at: clock.now
-            ).0
+        let (engine, effects) = AlertEngine.restore(
+            mine?.engine, context: AlertContext(settings: settings, timeZone: zone()), at: clock.now)
+        self.engine = engine
         watch = mine?.watch ?? EscalationWatch()
+        guard mine != nil else { return }
+        // what is up is up on their phones too. What is over meanwhile goes there, and the wait for an answer with it: these rules
+        // have forgotten it, so nothing after this would take it away (#406)
+        tell(effects, answer: answered)
+        after()
     }
 
     func take(_ news: AlertController.Beside) {

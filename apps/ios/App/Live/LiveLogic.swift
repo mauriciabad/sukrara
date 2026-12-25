@@ -686,10 +686,10 @@ final class LiveLogic: Logic {
         share.sensor(sensor)
         shareSettings()
         let theirs = FollowersAlerts(
-            of: id, settings: alerts.settings, file: files.followersAlerts, clock: clock, wake: makesWake(), zone: zone
+            of: id, settings: alerts.settings, answered: isAnswered, file: files.followersAlerts, clock: clock,
+            wake: makesWake(), zone: zone
         ) { [weak share] in share?.alert($0) }
         followersAlerts = theirs
-        if isAnswered { theirs.take(.answered(nil)) }
         isAnswered = false
     }
 

@@ -6295,7 +6295,8 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   it), *Can Add Treatments* (off), your name the first time → the QR code for somebody beside you, *Send Link* (iOS's share
   sheet) for somebody far away, until when it works. With the page open it goes on by itself: *Pau asks to follow you*, the four
   digits their phone shows too, *Can Add Treatments*, what they will get (from before too: the last day of glucose, the last 30 days of the
-  log with its notes), *Allow* or *Don't Allow*. A question that came by itself takes no touch for
+  log with its notes), *Allow* or *Don't Allow*: under the page, or at its end where the code wouldn't be seen above them (large text, a
+  small iPhone). A question that came by itself takes no touch for
   0.7 s. Other phones tried the link → the code isn't shown, it has to be typed from their screen.
 - **Closed too early**: the invite waits under *Invites Not Used Yet* with its code and link, also after Sukrara is started again
   (the link is in the keychain until the invite is used or ends).
@@ -6383,7 +6384,7 @@ first one has no switch. *Forgotten* → *Scan Your Sensor*, here and on home.
 ## Settings (iPhone)
 
 Pushed from home (`SettingsView`): iOS's grouped list, with the *Early version* note on top: with a sensor, what the scan takes
-from the other phone; else *It is new, and an alert can still fail. Keep your other alarm on too.*
+from the other phone, and the two ways to have it ring again (it follows you, or scans the sensor); else *It is new, and an alert can still fail. Keep your other alarm on too.*
 
 - **Alerts** (`alerts.on`) over the shared rules ([Alerts](#alerts)), then each of the eight: its switch; its level from a list,
   or typed (out of its limits it says so and the old one holds); *Ring Like an Alarm*, *In silent mode and Focus too*; *Repeat*,

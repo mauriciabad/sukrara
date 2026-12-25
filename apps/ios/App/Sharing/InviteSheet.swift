@@ -303,6 +303,8 @@ private struct RequestPage: View {
     /// It may have come by itself under a finger that wanted something else.
     @State private var isReady = false
     @State private var problem: Problem?
+    /// What the page needs from its top to the code, with the buttons under it, when a name or an invite takes two lines.
+    @ScaledMetric private var room: CGFloat = 470
 
     init(request: FollowRequest, now: Date, work: PageWork, given: @escaping (InviteStep.Given) -> Void) {
         self.request = request
@@ -313,8 +315,19 @@ private struct RequestPage: View {
     }
 
     var body: some View {
-        let name = Words.name(request.name)
-        List {
+        GeometryReader { page($0.size.height) }
+            .task {
+                try? await Task.sleep(for: .seconds(0.7))
+                isReady = true
+            }
+            .problemAlert($problem)
+    }
+
+    /// *Allow* never shows before the code does: where both don't fit in `height` (large text, a small iPhone), the buttons are the end
+    /// of the page, as in Apple's own, and whoever gets there has passed the code. One that is typed opens *Allow* by itself.
+    private func page(_ height: CGFloat) -> some View {
+        let isLong = textSize.isAccessibilitySize || (!request.needsCode && height < room)
+        return List {
             Section {
                 VStack(spacing: 8) {
                     PersonPicture(name: Words.given(request.name), side: 84)
@@ -325,7 +338,7 @@ private struct RequestPage: View {
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             }
-            code(name)
+            code
             Section {
                 Toggle("Can Add Treatments", isOn: $canAdd)
             } footer: {
@@ -337,34 +350,32 @@ private struct RequestPage: View {
                     "If you allow them, they see your glucose, treatments, notes, alerts and sensor until you stop it. They also get what was before: your glucose of the last day and your log of the last 30 days, with its notes."
                 )
             }
-            // over the main button it would hide half of the page
-            if textSize.isAccessibilitySize { Section { deny } }
+            if isLong {
+                Section { buttons.listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom) {
-            VStack(spacing: 4) {
-                Button(action: allow) {
-                    MainLabel(title: "Allow", isWorking: work.isRunning && !isDenying)
-                }
-                .mainButton()
-                .greyed(
-                    Greyed(model.sharing?.lockForNew) {
-                        Task { problem = await model.set(sharing: true) }
-                    } ?? .unless(!request.needsCode || typed.count == 4, "Needs the code on their phone"))
-                if !textSize.isAccessibilitySize { deny.quietButton() }
-            }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 8)
-            .allowsHitTesting(isReady)
+            if !isLong { buttons.padding(.horizontal, 28).padding(.bottom, 8) }
         }
-        .task {
-            try? await Task.sleep(for: .seconds(0.7))
-            isReady = true
-        }
-        .problemAlert($problem)
     }
 
-    @ViewBuilder private func code(_ name: String) -> some View {
+    private var buttons: some View {
+        VStack(spacing: 4) {
+            Button(action: allow) {
+                MainLabel(title: "Allow", isWorking: work.isRunning && !isDenying)
+            }
+            .mainButton()
+            .greyed(
+                Greyed(model.sharing?.lockForNew) {
+                    Task { problem = await model.set(sharing: true) }
+                } ?? .unless(!request.needsCode || typed.count == 4, "Needs the code on their phone"))
+            deny.quietButton()
+        }
+        .allowsHitTesting(isReady)
+    }
+
+    @ViewBuilder private var code: some View {
         if request.needsCode {
             Section {
                 LabeledContent("Their Code") {

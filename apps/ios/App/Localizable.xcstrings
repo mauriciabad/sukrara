@@ -7227,12 +7227,12 @@
         }
       }
     },
-    "Once this iPhone reads your sensor, your other phone gets no glucose from it and can't ring for a low. Before the night, scan the sensor with your other phone again." : {
+    "Once this iPhone reads your sensor, your other phone can't ring for a low unless it follows you. Before the night, share with it, or scan the sensor with it again." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En cuanto este iPhone lea tu sensor, tu otro móvil dejará de recibir su glucosa y no podrá avisarte de una baja. Antes de la noche, vuelve a escanear el sensor con tu otro móvil."
+            "value" : "En cuanto este iPhone lea tu sensor, tu otro móvil no podrá alertarte de una baja si no te sigue. Antes de la noche, comparte con él o vuelve a escanear el sensor con él."
           }
         }
       }
