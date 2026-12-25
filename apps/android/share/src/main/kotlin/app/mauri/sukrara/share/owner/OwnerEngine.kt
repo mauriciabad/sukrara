@@ -797,7 +797,7 @@ class OwnerEngine(
                 } catch (_: Exception) {
                     false
                 }
-            if (!saved) return@locked endTelling(keep = true)
+            if (!saved) return@locked endTelling(keep = true, late = late?.notices.orEmpty().values)
             endTelling(keep = false)
             halt()
             begin(scope, state)
@@ -805,11 +805,14 @@ class OwnerEngine(
         }
     }
 
-    /** The replace ends here; [keep]: the identity stays and the followers told get the key again. */
-    private suspend fun endTelling(keep: Boolean): Replace {
+    /** The replace ends here; [keep]: the identity stays and the followers told, [late] ones too, get the key again. */
+    private suspend fun endTelling(keep: Boolean, late: Collection<SignedEvent> = emptyList()): Replace {
+        val notices = (tellingNow?.notices.orEmpty().values + late).mapTo(HashSet()) { it.id }
         tellingNow = null
         replaceBusy = false
         _telling.value = null
+        // a notice that no relay took yet would tell them later that it ended
+        if (keep && notices.isNotEmpty()) forgetWaiting { it.id in notices }
         if (keep) owner?.let { s -> KeepIdentity(ctx)(s, now())?.let { apply(it) } }
         return Replace.Kept
     }
@@ -1013,10 +1016,30 @@ class OwnerEngine(
     private suspend fun apply(step: Step, overBluetooth: Boolean = true) {
         val before = owner
         commit(step.state)
+        before?.let { withdraw(it, step.state) }
         step.publish.forEach { send(it, overBluetooth) }
         // a new epoch (rotation, conflict retry): the log and the settings again, encrypted to the new read key
         if (before != null && before.current.n != step.state.current.n) republishShared()
         if (before != null && before.activeWriters() != step.state.activeWriters()) subscribeWriters(step.state)
+    }
+
+    /**
+     * What waits and is for nobody any more goes before anything new is sent: every key and notice for whoever was just removed or
+     * left ([RemoveFollower] promises it, and may have replaced one that still waits), and with the last follower the glucose, the
+     * log and the alerts, which whoever has their key could still read. What waits for the others stays, or they would miss hours.
+     */
+    private fun withdraw(before: OwnerState, now: OwnerState) {
+        val active = now.activeFollowers().mapTo(HashSet()) { it.key }
+        val gone = before.activeFollowers().map { it.key }.filterTo(HashSet()) { it !in active }
+        if (gone.isEmpty()) return
+        val device = before.device(ctx.crypto).public.hex.takeIf { active.isEmpty() }
+        forgetWaiting { it.pubkey == device || (it.kind == Wire.KIND_WRAP && it.tag("p") in gone) }
+    }
+
+    /** Nothing of [which] is sent any more, neither to a relay nor to a device nearby that asks what it missed. */
+    private fun forgetWaiting(which: (SignedEvent) -> Boolean) {
+        transport.forget(which)
+        nearby.forgetEvents(which)
     }
 
     private suspend fun commit(s: OwnerState) {

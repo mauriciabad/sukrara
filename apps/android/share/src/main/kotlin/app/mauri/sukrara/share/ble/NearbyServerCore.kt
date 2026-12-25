@@ -266,6 +266,15 @@ class NearbyServerCore(
             Effect.Disconnect(id)
         }
 
+    /** Takes the events of [which] out of the backlog. */
+    fun forgetEvents(which: (SignedEvent) -> Boolean) {
+        if (roster?.let(which) == true) roster = null
+        if (live?.let(which) == true) live = null
+        others.values.removeAll(which)
+        treatments.values.removeAll(which)
+        wraps.removeAll(which)
+    }
+
     /** Bluetooth went off / the server closed: every central is gone. */
     fun reset() {
         peers.clear()

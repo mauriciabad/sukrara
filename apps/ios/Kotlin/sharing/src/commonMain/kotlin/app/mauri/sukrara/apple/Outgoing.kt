@@ -64,6 +64,14 @@ internal class Outgoing(
         relays.publish(event)
     }
 
+    /** What isn't sent any more, nobody waits for. */
+    override fun forget(which: (SignedEvent) -> Boolean) =
+        relays.forget { e ->
+            which(e).also { isGone ->
+                if (isGone) sent.update { it.copy(open = it.open - e.id, readings = it.readings - e.id) }
+            }
+        }
+
     override fun stop() {
         sent.update { it.copy(open = emptyMap(), readings = emptySet()) }
         relays.stop()

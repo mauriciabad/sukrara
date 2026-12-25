@@ -18,7 +18,9 @@ import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.FakeClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.protocol.KeyPair
 import app.mauri.sukrara.protocol.Wire
+import app.mauri.sukrara.protocol.event.AlertPayload
 import app.mauri.sukrara.protocol.event.Avatar
 import app.mauri.sukrara.protocol.event.LivePayload
 import app.mauri.sukrara.protocol.event.Profile
@@ -376,6 +378,64 @@ class OwnerEngineTest {
             assertEquals(ApproveResult.NeedsCode, e.approve(mom.public.hex, typedCode = "0000".takeIf { it != request.code } ?: "1111"))
             assertEquals(ApproveResult.Allowed, e.approve(mom.public.hex, typedCode = request.code))
             assertEquals(ApproveResult.Gone, e.approve(mom.public.hex, typedCode = request.code))
+            e.stop()
+        }
+
+    /** [name] opens a new invite and is allowed. */
+    private suspend fun OwnerEngine.allow(test: TestScope, name: String): KeyPair {
+        val key = crypto.generate()
+        val link = InviteLink.parse(createInvite(name)!!)!!
+        val s = (store.load() as OwnerIdentityStore.Load.Loaded).state
+        relay.deliver("inbox", OwnerFixtures.request(key, s, link.token, name))
+        test.runCurrent()
+        assertEquals(ApproveResult.Allowed, approve(key.public.hex))
+        return key
+    }
+
+    /**
+     * Allowed with no internet, and it was the wrong person: the key that waited for a relay is never theirs, nor the one before it,
+     * which a new key had already taken the place of here. That it ended reaches them, and the others keep what waits for them.
+     */
+    @Test fun whoIsRemovedBeforeARelayCameNeverGetsTheKey() =
+        runTest {
+            val e = engine()
+            assertTrue(e.createIdentity(backgroundScope, null))
+            runCurrent()
+
+            fun waitsFor(key: KeyPair) = relay.waiting.mapNotNull { OwnerFixtures.open(key, it) }
+            val mom = e.allow(this, "Mom")
+            val gone = e.allow(this, "Gone")
+            val wrong = e.allow(this, "Wrong")
+            // a new key for whoever stays: another one waits for each
+            e.remove(gone.public.hex)
+            runCurrent()
+            assertEquals(2, waitsFor(wrong).count { it is Rumor.KeyDelivery })
+            e.remove(wrong.public.hex)
+            runCurrent()
+            assertEquals(listOf<Rumor>(Rumor.Revoked), waitsFor(wrong))
+            assertEquals(listOf<Rumor>(Rumor.Revoked), waitsFor(gone))
+            assertEquals(3, waitsFor(mom).count { it is Rumor.KeyDelivery })
+            e.stop()
+        }
+
+    /** The last one is removed: what waited of the glucose under a key they have is sent to nobody. While others follow, it is. */
+    @Test fun withTheLastFollowerWhatWaitedOfTheGlucoseGoes() =
+        runTest {
+            val e = engine()
+            assertTrue(e.createIdentity(backgroundScope, null))
+            runCurrent()
+
+            fun alerts() = relay.waiting.count { it.kind == Wire.KIND_ALERT }
+            val mom = e.allow(this, "Mom")
+            val dad = e.allow(this, "Dad")
+            e.publishAlert(AlertPayload("a1", "low", fire = true, at = NOW, t = NOW - 30, sgv = 65, rate = -1.0, threshold = 70.0, n = 1, tr = 0))
+            e.remove(mom.public.hex)
+            runCurrent()
+            assertEquals(1, alerts())
+            e.remove(dad.public.hex)
+            runCurrent()
+            assertEquals(0, alerts())
+            assertEquals(listOf<Rumor>(Rumor.Revoked), relay.waiting.mapNotNull { OwnerFixtures.open(dad, it) })
             e.stop()
         }
 

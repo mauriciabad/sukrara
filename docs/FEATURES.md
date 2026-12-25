@@ -6722,7 +6722,9 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   add treatments**, off: whoever joins with it starts with *Can add treatments*; docs/40); the first phone to use it
   claims it, later ones get *invite used* and the request shows how many others tried. The choice stays on this phone
   (not in the backup, not on the wire).
-- **Approve / Deny** a request; **Remove** a follower → *revoked* notice + new epoch, so it can't read anything new.
+- **Approve / Deny** a request; **Remove** a follower → *revoked* notice + new epoch, so it can't read anything new. What waited for a
+  relay for them (a key, after an *Allow* without internet) is forgotten, and with the last follower all that waited of the glucose and
+  the log too (`OwnerEngine.withdraw`).
 - **A follower stops following** (PROTOCOL-v2 "Leave"): its `leave` reaches the inbox like any request (relays or
   Bluetooth, handled once; the relays keep it a year, so a phone that was off for days still gets it). An approved
   follower is marked left at the time it left (not when this phone heard), out of the writers and Nearby devices, and the
