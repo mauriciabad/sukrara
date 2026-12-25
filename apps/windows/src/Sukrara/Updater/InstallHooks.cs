@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Windows.AppNotifications;
 using Sukrara.App;
 using Sukrara.Core;
 using Windows.UI.Notifications;
@@ -109,6 +111,9 @@ static class InstallHooks
         var notifier = ToastNotificationManager.CreateToastNotifier(SukraraIDs.AppID);
         foreach (var waiting in notifier.GetScheduledToastNotifications()) notifier.RemoveFromSchedule(waiting);
         ToastNotificationManager.History.Clear(SukraraIDs.AppID);
+        // and what a click on one would start, which the app registered at its first start (NotificationActivator)
+        Marshal.ThrowExceptionForHR(Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID));
+        AppNotificationManager.Default.UnregisterAll();
     }
 
     static void Attempt(string failed, Action step)
