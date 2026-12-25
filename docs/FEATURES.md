@@ -2328,8 +2328,9 @@ also draw it from the synthetic pump (docs/DEVELOPMENT.md "The synthetic pump").
   widgets, notification, Live Update, status bar, Mac menu bar, pump page, alerts and prompts, the high checklist, the
   watch and followers never get another person's; a pump that isn't shown is neither collected nor stored, and rows an
   earlier version stored never show. **States and exits**: *shown*; *not said* → the question, by itself when Source or the
-  pump's page opens (*Cancel*, Back: hidden still), or *Whose pump* on its page any time; *someone else's* → hidden, its
-  rows deleted, *Whose pump* changes it; *yours beside someone else's glucose* → hidden, back by itself with your own
+  pump's page opens (*Cancel*, Back: hidden still), or *Whose pump* on its page any time; *someone else's* → hidden,
+  *Whose pump* changes it (Android deletes its rows; on the Mac they stay under the pump's own id, and are there again once it is said to be
+  the person's shown); *yours beside someone else's glucose* → hidden, back by itself with your own
   glucose; *it brings its own glucose and the glucose comes from elsewhere* (a 780G beside a Libre 3) → hidden, *Choose
   source* › your pump's sensor; no glucose source → no pump. A change of whose glucose, of the Nightscout site or of the
   source takes the other's pump off at once. A follower whose wearer runs an older version that shares an EasyView pump
@@ -2873,9 +2874,10 @@ ends at the first answer that no longer says it (also one the hub took late: ans
 says so in the dialog and saves nothing; *Cancel* leaves the page as it was); EasyView refusing the saved password
 later signs out with *Sign in again* on the page, never retried by itself; EasyView not answering or no internet shows
 *Try again* (it also tries by itself); asked to wait says so and waits; nobody sharing a pump shows *Try again*;
-several people show *The account follows* (changeable any time, and asked whose it is again; another person's pump starts clean, the rows of the one before
-go, also after a restart, a sign-out and another account, and before their pump sends any data; the page says
-nothing of the one before's pump as theirs); *Sign out* (confirmed) detaches its pump (its rows stay as history; the card is the glucose card again) and forgets
+several people show *The account follows* (changeable any time, and asked whose it is again; another person's pump starts clean, also after a restart, a
+sign-out and another account, and before their pump sends any data: on Android the rows of the one before go once theirs is read; on the
+Mac each person's stay under their own pump's id, never shown with another's, and are there again when that person is read again, where a
+pause or stop left open ends at their own next answer (#323); Android's page says nothing of the one before's pump as theirs); *Sign out* (confirmed) detaches its pump (its rows stay as history; the card is the glucose card again) and forgets
 the account; a pause or stop ends at the first answer that no longer says it, also one open when she signed out. A Nightscout pump comes while Nightscout is the source and the site
 has a pump's data from the last 3 days (an SMB or temp basal deleted or edited there goes from its data at the next
 read); it leaves when another source is picked, the site changes (another site is

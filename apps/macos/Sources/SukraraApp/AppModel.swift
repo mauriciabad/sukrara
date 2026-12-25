@@ -680,11 +680,12 @@ public final class AppModel {
 
     /// The Medtrum pump (docs/54 I5): EasyView's pump data feeds the hub while a follower account is signed in and its
     /// pump is known to be the person's whose glucose shows (somebody said so: `PumpPerson`), each update once; signing out
-    /// detaches it (its rows stay as history). Another account or person is another pump; the rows of the one before go
-    /// (the source's `personSeq`: whose is kept in its state, so across a restart and a sign-out too).
+    /// detaches it (its rows stay as history). Another account or person is another pump: the rows of the one before stay under
+    /// their own id, never shown with this one's, and come back when it is read again (#323: a change of person deletes nothing).
     @ObservationIgnored private var easyViewPump: AsyncStream<PumpUpdate>.Continuation?
     @ObservationIgnored private var easyViewPumpSeq = 0
-    @ObservationIgnored private var easyViewPersonSeq = 0
+    /// The feed of the one read before: its last update is stored once it ended, before the next one's rows are read.
+    @ObservationIgnored private var easyViewLeaving: Task<Void, Never>?
 
     /// What the EasyView source said: the pump hub follows it, then Settings › Pump.
     func apply(easyView snapshot: EasyViewSnapshot) {
@@ -704,14 +705,14 @@ public final class AppModel {
             if easyViewPump != nil {
                 easyViewPump?.finish()
                 easyViewPump = nil
-                if let easyViewPumpId { detachPump(easyViewPumpId) }
+                if let easyViewPumpId {
+                    easyViewLeaving = pumpTasks[easyViewPumpId]
+                    detachPump(easyViewPumpId)
+                }
             }
             easyViewPumpId = nil
         }
-        if snap.personSeq != easyViewPersonSeq {
-            easyViewPersonSeq = snap.personSeq
-            dropEasyViewPumps(but: id)
-        }
+        for other in pumpHub.feeds.keys where leftByEasyView(other) { detachPump(other) }
         guard let id, PumpPerson.shows(id, hubGlucose) else { return }
         if easyViewPump == nil {
             let (stream, cont) = AsyncStream.makeStream(of: PumpUpdate.self)
@@ -721,7 +722,7 @@ public final class AppModel {
             easyViewPumpSeq = snap.pumpSeq - (snap.pump == nil ? 0 : 1)
             var info = EasyViewPumpMap.info
             info.id = id
-            attachPump(StreamPump(info: info, updates: stream))
+            attachPump(StreamPump(info: info, updates: stream), after: easyViewLeaving)
         }
         if snap.pumpSeq != easyViewPumpSeq, let u = snap.pump {
             easyViewPumpSeq = snap.pumpSeq
@@ -729,23 +730,11 @@ public final class AppModel {
         }
     }
 
-    /// Another person's pump is read: the rows of every other one an account brought leave the hub and the stores.
-    private func dropEasyViewPumps(but id: String?) {
-        for other in pumpHub.feeds.keys where PumpPerson.of(other) == .account && other != id { dropPump(other) }
-    }
-
-    /// `id` leaves the hub at once, and its rows the stores after the old feed's last one.
-    private func dropPump(_ id: String) {
-        let old = pumpTasks[id]
-        old?.cancel()
-        pumpTasks[id] = nil
-        pumpHub.detach(id)
-        publishPump()
-        let store = pumpStore
-        Task {
-            await old?.value
-            _ = try? await store?.take(id)
-        }
+    /// Whether `id` is an EasyView pump that the account doesn't read any more: a run that ended at the change left it
+    /// attached, and the stores replay it at the next start.
+    private func leftByEasyView(_ id: String) -> Bool {
+        guard let read = easyViewSnapshot.pumpId else { return false }
+        return PumpPerson.of(id) == .account && id != read
     }
 
     /// The pump chosen (schema `source.pump`: "" = not answered, `none` = no pump): EasyView's is read only while it is
@@ -789,12 +778,12 @@ public final class AppModel {
         answerPump(asked.id, same: same)
     }
 
-    /// Somebody said whose pump `id` is: the person's whose glucose shows (`same`) or someone else's, whose rows go. Nothing
-    /// is kept while this Mac can't tell whose glucose it reads.
+    /// Somebody said whose pump `id` is: the person's whose glucose shows (`same`) or someone else's, which takes it off the
+    /// hub at once (`whosePumpChanged`). Its rows stay under its own id: they are its person's, and are there again once it is
+    /// said to be theirs who shows. Nothing is kept of the answer while this Mac can't tell whose glucose it reads.
     func answerPump(_ id: String, same: Bool) {
         guard let shown = pumpGlucose.shown else { return }
         pumpAnswers = PumpPerson.answered(pumpAnswers, id, person: nil, shown: shown, same: same)
-        if !same { dropPump(id) }
         onPumpAnswers?(pumpAnswers)
     }
 
@@ -852,6 +841,11 @@ public final class AppModel {
         for info in infos where pumpTasks[info.id] == nil && info.id != CareLinkPumpMap.info.id {
             let replay = try? await store.replay(info.id, now: pumpNow)
             guard pumpTasks[info.id] == nil else { continue }
+            // EasyView said whose pump it reads while these rows were read
+            guard !leftByEasyView(info.id) else {
+                detachPump(info.id)
+                continue
+            }
             pumpHub.seed(info, replay, now: pumpNow)
         }
         publishPump()
