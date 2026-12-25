@@ -83,6 +83,7 @@ jobs:
           s="$ANDROID_HOME/cmdline-tools/latest/bin"; img='system-images;android-36;google_apis;x86_64'
           (yes || true) | "$s/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$s/sdkmanager" --install "$img" emulator platform-tools > /dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$s/avdmanager" create avd -n bench -k "$img" -d pixel_6 --force > /dev/null
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           mkdir -p out

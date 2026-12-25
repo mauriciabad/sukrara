@@ -88,7 +88,7 @@ def picture(name):
 def check(name, ok, why='', soft=False):
     RESULTS.append((name, bool(ok), str(why), soft))
     say('%s %s%s' % ('ok  ' if ok else 'look' if soft else 'FAIL', name, ' | ' + str(why) if why != '' else ''))
-    if not ok:
+    if not ok and LOG:
         picture('fail-' + name)
         with LOG.cv: tail = [l for _, l in LOG.lines[-400:] if re.search(r'ukrara[.D]|RingtonePlayer|FATAL', l)][-25:]
         with open(OUT + '/fails.txt', 'a') as f: f.write('== %s | %s\n%s\n' % (name, why, '\n'.join(tail)))
@@ -105,7 +105,7 @@ def finish():
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f: f.write(md)
     say('RED: ' + ', '.join(r[0] for r in bad) if bad else 'GREEN')
-    LOG.end = True
+    if LOG: LOG.end = True
     sys.exit(1 if bad else 0)
 
 
