@@ -49,6 +49,9 @@ static class AttentionContent
 
     static Act Button(string title, Action act) => new(title, act);
 
+    /// <summary>Windows' own page of what fills the disk.</summary>
+    const string StorageSettings = "ms-settings:storagesense";
+
     static AttentionNotice Say(string id, NoticeContent content, params ReadOnlySpan<Act> buttons) =>
         new(id, content with { Buttons = ValueList.Create(buttons) });
 
@@ -93,6 +96,9 @@ static class AttentionContent
             {
                 Buttons = [Button(L10n.T("Finish setup…"), setup)],
             };
+        // it goes by itself, and can't be closed
+        if (model.NotSaving is { } unsaved)
+            yield return Say("saves", unsaved, model.DiskFull ? [Button(L10n.T("Free up space"), () => links.OpenLink(StorageSettings))] : []);
         if (SettingsTrouble.Of(model.SettingsFile) is { } trouble) yield return new AttentionNotice("settings", trouble);
         if (model.Damaged is { } damaged) yield return Say("damaged", damaged, Button(L10n.T("OK"), model.CloseDamaged));
         if (model is { ShowsNotificationsWarning: true, Notifications.Permission: { } permission })

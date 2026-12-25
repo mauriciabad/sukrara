@@ -85,6 +85,30 @@ public sealed class LogicModelTests
         Assert.Equal("What the alerts remembered was damaged", rig.Model.Damaged?.Title);
     });
 
+    /// <summary>What isn't saved is said while it lasts, above everything but the glucose's own reason; it can't be
+    /// closed.</summary>
+    [Fact]
+    public Task WhatIsNotSavedIsSaid() => With(LogicRig.Works + """
+
+        on opened
+        say {"m":"saves","trouble":"full"}
+        on opened
+        say {"m":"saves","trouble":"failing"}
+        on opened
+        say {"m":"saves","trouble":null}
+        """, async rig =>
+    {
+        Assert.Null(rig.Model.NotSaving);
+        rig.Model.Opened();
+        await MainThread.Until(() => rig.Model.NotSaving != null);
+        Assert.Equal(("Your PC's storage is full", true), (rig.Model.NotSaving?.Title, rig.Model.DiskFull));
+        rig.Model.Opened();
+        await MainThread.Until(() => !rig.Model.DiskFull);
+        Assert.Equal("Sukrara can't save on this PC", rig.Model.NotSaving?.Title);
+        rig.Model.Opened();
+        await MainThread.Until(() => rig.Model.NotSaving == null);
+    });
+
     /// <summary>The phone nearby: looked for only when the logic says so, its frames cross both ways, and it is left when the
     /// logic goes.</summary>
     [Fact]

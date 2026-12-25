@@ -6,6 +6,7 @@ package app.mauri.sukrara.desktop
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.SourceKind
 import app.mauri.sukrara.core.model.storage.StateStore
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -122,6 +123,8 @@ class Histories(
     private val backup: StateStore<HistoryIndex>,
     private val storage: DesktopStorage,
     private val clock: Clock,
+    /** Whether the index is on the disk, tried once more if it isn't: Windows refuses to write a file that another program has open. */
+    private val stored: suspend () -> Boolean = { true },
 ) {
     val data: Flow<HistoryIndex> = combine(primary.data, backup.data) { p, b -> p.takeIf { it.now.isNotEmpty() } ?: b }
 
@@ -130,9 +133,13 @@ class Histories(
     /** One change at a time: each reads the index and writes what came of it, so two at once would undo each other's. */
     private val turn = Mutex()
 
+    /** The history that the disk says is the one here: a start opens it, whatever is said in memory. It is never deleted. */
+    @Volatile private var named = ""
+
     /** Before the databases open. */
     suspend fun open() {
         var i = now()
+        named = i.now
         val folders = storage.histories()
         // written before its folder was made, or its folder came without a word of it: nothing is left out of the list
         for (f in folders) if (i.all.none { it.id == f }) i = i.with(History(f))
@@ -144,6 +151,19 @@ class Histories(
     private suspend fun save(i: HistoryIndex) {
         primary.update { i }
         backup.update { i }
+        if (stored()) named = i.now
+    }
+
+    /** Whether the index is on the disk; waits a moment for a program that has it open. */
+    private suspend fun noted(): Boolean {
+        repeat(TRIES) { n ->
+            if (n > 0) delay(AGAIN_MS)
+            if (stored()) {
+                named = now().now
+                return true
+            }
+        }
+        return false
     }
 
     suspend fun update(change: (HistoryIndex) -> HistoryIndex) = turn.withLock { save(change(now())) }
@@ -208,20 +228,40 @@ class Histories(
     suspend fun open(to: HistoryIndex) =
         turn.withLock {
             save(to)
+            // a disk that goes on refusing is no reason to show nobody's glucose: the one before stays until it is said there
+            noted()
             storage.history = to.now
         }
 
     /** Takes [id], which isn't the one here, away for good; its databases are closed. */
     suspend fun delete(id: String): Boolean = turn.withLock { deleted(id) }
 
+    /** [delete], as soon as it can go; false = it is the one here again, or gone already. */
+    suspend fun deleteOnceItCan(id: String): Boolean {
+        while (!delete(id)) {
+            if (now().others.none { it.id == id }) return false
+            delay(LATER_MS)
+        }
+        return true
+    }
+
     private suspend fun deleted(id: String): Boolean {
         val i = now()
         if (id == i.now || i.all.none { it.id == id }) return false
+        // a start would open it, empty, and what was logged since would be in none that is here
+        if (id == named && !noted()) return false
         // first its files: one that can't go stays in the list
         if (!storage.delete(id)) return false
         val all = i.others.filter { it.id != id } + i.current
         // nor is anything known any more of who was in it alone
         save(i.copy(all = all, shown = i.shown.filterKeys { k -> all.any { k in it.people } }))
         return true
+    }
+
+    private companion object {
+        /** Two seconds for a program that has the file open. */
+        const val TRIES = 20
+        const val AGAIN_MS = 100L
+        const val LATER_MS = 15_000L
     }
 }

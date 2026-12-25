@@ -3876,7 +3876,7 @@ period.* TalkBack reads each row as one line with its goal and *goal met* / *goa
 shares (snaps with reduced motion). Ranges and the average are in the glucose unit, like the chart's range labels.
 Garmin's Numbers page keeps 1 / 7 / 14 / 30 days (`WatchDisplay.REPORT_DAYS`: the watch payload's `rep` carries four).
 
-**A phone that can't save** (Android, #315; `KeptDataStore`, `HubReadings`, `StorageHealth`): on a full phone, or one whose
+**A phone or PC that can't save** (Android and Windows, #315; `KeptDataStore`, `HubReadings`, `StorageHealth`): on a full phone, or one whose
 storage fails, Sukrara opens, shows every new reading and rings as always, from memory; before, it crashed at every start.
 Home's banner *Your phone's storage is full* (*Sukrara can't save new readings. Alerts still work, but what isn't saved is
 lost if the phone restarts.*) → *Free up space* (Android's own page); *Sukrara can't save on this phone* when there is space
@@ -3889,6 +3889,12 @@ again.*; a delete from a list or a pen treatment's sheet says the same (Android'
 treatment is still listed; *Undo* says *Not undone. Try again.* and is offered again, also when the wearer took the right to
 add treatments away meanwhile (Android; `EditAndRetryTest`) (`QuickSetTest`, `HomeViewModelTest`, the
 Mac's `TreatmentsUndoTests`). The history and older days may be missing from the card meanwhile.
+Windows keeps the same files the same way and says it in the panel, in the same words: *Your PC's storage is full* → *Free up space*
+(Windows' own page), or *Sukrara can't save on this PC*, once it has lasted five seconds, as there another program (a virus scanner)
+may hold a file for a moment; it goes by itself once everything is saved. A refused change is tried again after 0.2, 1 and 4 seconds,
+then every 15 (Android too), and on Windows once more as Sukrara closes, so what was changed just before isn't lost (*Sign out* of a
+source among it). Refused then too, the next start shows what is on the disk: still signed in (`HeldFilesTest`). A history that the
+disk still names as the one here is never deleted, so what was logged is never in one that nobody opens (`MiniMedProcessTest`).
 *States and exits*: *saving* → storage full → *not saving* (the banner) → free space → *saving* (by itself). Restarted
 while not saving: the readings since it began are gone from this phone (the source's own backfill brings back what it has).
 
