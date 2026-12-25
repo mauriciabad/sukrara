@@ -1305,6 +1305,7 @@ class AppGraph(
                             source ?: SourceId.Libre3,
                             // the length the sensor itself reports; Juggluco reports none (its is the person's setting)
                             if (source != null) it.wearMin else 0,
+                            it.scannedEpoch.takeIf { s -> s > 0 }?.let(Instant::ofEpochSecond),
                         )
                     }
                 },

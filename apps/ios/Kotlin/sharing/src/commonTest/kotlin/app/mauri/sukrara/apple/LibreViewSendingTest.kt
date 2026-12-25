@@ -47,7 +47,7 @@ class LibreViewSendingTest {
             phone.minutes(1)
             phone.answer(assertNotNull(phone.lacks))
             phone.minutes(10)
-            assertTrue(site.times().min() in phone.since..phone.since + 300)
+            assertTrue(site.times().min() in phone.since - UNTOLD..phone.since)
             assertWhole()
             assertEquals(0, phone.now?.earlier)
         }
@@ -102,7 +102,46 @@ class LibreViewSendingTest {
             phone.minutes(60)
             phone.sendEarlier()
             phone.minutes(10)
-            assertTrue(site.rows.isNotEmpty() && site.times().all { it >= phone.since })
+            assertTrue(site.rows.isNotEmpty() && site.times().all { it > phone.since - UNTOLD })
+        }
+
+    @Test
+    fun scanningItsOwnSensorAgainLosesNothing() =
+        run {
+            on()
+            phone.minutes(60)
+            // out of reach for five hours, then scanned to mend it
+            phone.passes(300)
+            phone.scansAgain()
+            phone.minutes(1)
+            phone.answer(assertNotNull(phone.lacks))
+            phone.minutes(30)
+            assertTrue(site.rows.size > 70, "${site.rows.size}")
+            assertWhole()
+        }
+
+    @Test
+    fun whatAndroidReadAndSentBetweenIsNotSentAgain() =
+        run {
+            on()
+            phone.minutes(60)
+            val left = phone.time
+            // Android has the sensor for five hours and uploads as its own device
+            phone.passes(300)
+            val back = phone.time
+            site.active = "Android"
+            site.token = "theirs"
+            phone.scansAgain()
+            phone.answer(3360 - 1440)
+            phone.minutes(20)
+            assertEquals(UploadState.OtherDevice, phone.now?.state)
+            assertEquals(UploadAnswer.Done, phone.takeOver())
+            phone.lacks = null
+            phone.minutes(30)
+            assertNull(phone.lacks)
+            assertTrue(site.times().none { it > left - UNTOLD && it <= back - UNTOLD }, "sent again")
+            assertTrue(site.times().any { it > back - UNTOLD && it <= back - UNTOLD + 300 }, "a hole after the scan")
+            assertEquals(phone.firstScan, phone.now?.earlier)
         }
 
     @Test
@@ -171,9 +210,10 @@ class LibreViewSendingTest {
             site.isThere = true
             phone.look()
             assertEquals(0, site.rows.size)
-            phone.sensor(ONE, age = 3500)
+            // back to the own sensor: what it told until then stays where it is, but for the newest value
+            phone.sensor(ONE, age = 3120)
             phone.minutes(30)
-            assertTrue(site.rows.isNotEmpty() && site.times().all { it >= phone.since })
+            assertTrue(site.rows.isNotEmpty() && site.times().all { it > phone.since - UNTOLD - 300 })
         }
 
     @Test
@@ -221,5 +261,8 @@ class LibreViewSendingTest {
     private companion object {
         const val ONE = "0PHV0Y5AN"
         const val TWO = "0PHV0Y5AC"
+
+        /** A sensor tells a 5-minute value 16 minutes after measuring it: at a scan the last ones are nobody's yet. */
+        const val UNTOLD = 16 * 60
     }
 }

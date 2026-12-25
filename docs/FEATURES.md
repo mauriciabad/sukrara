@@ -7305,7 +7305,7 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   *issue 271* / *issue 272*). **Into Sukrara**: when the sensor is taken from the Libre app (LibreLinkUp was your
   source, now your sensor), the first reading Sukrara reads from it proves it holds the sensor, so the Libre app has
   nothing left to upload: the upload turns on with *Glucose* (*Insulin, carbs and notes* as set) and takes over the
-  Libre 3 identity by itself (`SetDevice:true`), glucose from that moment on; until that reading nothing signs in on the
+  Libre 3 identity by itself (`SetDevice:true`), glucose from the scan on; until that reading nothing signs in on the
   Libre 3 identity (no *Another device uploads* flash). The clinic and LibreLinkUp followers keep seeing the glucose. Its
   cost: the Libre app's LibreView sign-in stops working (seen 2026-12-02); the way back asks for one sign-in there. A
   failure stays pending and is tried again at a later reading (with the upload's backoff). **Back to the Libre app**
@@ -7338,10 +7338,11 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
 - *What to send*: *Glucose* ("Since <date time>"; "Not sent: this sensor's glucose can't go up." for a family that
   can't) and *Insulin, carbs and notes* (treatments added or changed from now on; edits and deletes correct what
   LibreView has); both on, disabled while the upload is off. **Send earlier glucose** (docs/41; shown only while
-  *Glucose* is on and the phone holds the current sensor's glucose from before the moment it was switched on, e.g.
-  Sukrara came mid-sensor): "From 3 Nov, 14:40" (the oldest value held) → *Send earlier glucose?* "This sensor's glucose
-  from 3 Nov, 14:40 goes up too. If another app already sent it, LibreView counts it twice." *Send* (moves the glucose
-  start back to it: the backlog goes up 288 values per upload, one after the other, and the row leaves) or *Cancel*.
+  *Glucose* is on and the phone holds glucose of the current sensor that doesn't go up by itself: from before the moment it was
+  switched on, e.g. Sukrara came mid-sensor, or that another phone may have sent, below): "From 3 Nov, 14:40" (the oldest
+  such value) → *Send earlier glucose?* "This sensor's glucose from 3 Nov, 14:40 goes up too. If another app or phone
+  already sent it, LibreView counts it twice." *Send* (all of it until now goes up, 288 values per upload, one after the
+  other, and the row leaves; the word doesn't hold for the next time) or *Cancel*.
   Never by itself: only the person knows whether another app sent that time (`LibreViewUploader.sendEarlier`). *Upload every* (`apps.libreviewInterval`, `NumberDialog`: 5 / 15 / 60 min or a custom 1–240 min,
   default 5; disabled while the upload is off): the upload's cycle, and new glucose wakes it only once that long has
   passed since the last upload; treatment and setting changes still go at once. Each part goes up only from the moment it (or the upload) was switched on: the person's earlier
@@ -7378,6 +7379,15 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   use goes meanwhile, and is registered again after it, since LibreView has one sensor in use per account. With Juggluco as the source, its first history after the app starts
   is the current sensor's whole life (`JugglucoSource.historyPath`), so the phone holds it all even when Sukrara came
   mid-sensor.
+- **One sensor, two phones** (`LvOwn`, `LibreViewTwoPhonesTest`; docs/45 "One sensor, two phones"; the iPhone's upload has the
+  same rule). LibreView keeps one row per device and record number, so a value that two devices send is there twice. By
+  itself a phone sends every 5-minute value it was there for, whatever happens later, and what the sensor kept for it while
+  it was away or off, unless another phone may have sent that: what the sensor had told before this phone's **first** scan of
+  it, and what it told while this phone was away before the moment LibreView stopped having another device as the one that
+  uploads (*Take over*, the hand-over). A later scan by the same phone changes nothing: nobody else was there unless
+  LibreView says so. The sensor tells a value 16 minutes after it measured it, so the last quarter of an hour before a scan is
+  the new phone's to send (after the hand-over from the Libre app too). What stays out is offered as *Send earlier glucose*.
+  A Libre 1 / 2 through Juggluco: as before, no scan and no second phone.
 - When: after each new reading that can go up, treatment change or setting change, and every 5 minutes. At most 100 treatments and
   288 readings per upload; a bigger catch-up continues at once. Network or server trouble retries after 30 s doubling
   to 15 min (±20 %), LibreView's maintenance too (HTTP 911 or `status 911`, docs/45: *LibreView is down for
@@ -7447,8 +7457,8 @@ email filled in (sign in again, or *Sign out*). *Off* (default) → main switch.
 main switch off; signing out is the account screen's. *Trying again* → retries by itself; switch off to stop. *Refused*
 → change or switch off. *No glucose sent since …* (also home's banner) → retries by itself; *Glucose* or the main switch
 off; with a family that can't go up as the source (switch it off, or read a Libre 3 here or a Libre 1 / 2 through
-Juggluco). *Earlier glucose held* → *Send earlier glucose* → *Send* (the row leaves once the start moved back; what
-went up stays in LibreView, as with any upload) or *Cancel* / back (nothing changes, the row stays). *Follower phone* →
+Juggluco). *Earlier glucose held* (from before the switch-on, or another phone may have sent it) → *Send earlier glucose* → *Send* (the
+row leaves; what went up stays in LibreView, as with any upload) or *Cancel* / back (nothing changes, the row stays). *Follower phone* →
 switch shown off and disabled with the reason. Back leaves the page.
 
 ## Nightscout upload (docs/25)

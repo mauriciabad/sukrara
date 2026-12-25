@@ -20,6 +20,7 @@ import app.mauri.sukrara.integrations.libreview.LibreViewUploader
 import app.mauri.sukrara.integrations.libreview.LvAuth
 import app.mauri.sukrara.integrations.libreview.LvDevice
 import app.mauri.sukrara.integrations.libreview.LvGlucose
+import app.mauri.sukrara.integrations.libreview.LvOwn
 import app.mauri.sukrara.integrations.libreview.LvPageState
 import app.mauri.sukrara.integrations.libreview.LvReadings
 import app.mauri.sukrara.integrations.libreview.LvState
@@ -36,9 +37,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Instant
+import kotlin.concurrent.Volatile
 
 enum class UploadState { Off, SignIn, SignInAgain, OtherDevice, Waiting, Sent, Behind, Failing }
 
@@ -57,7 +58,7 @@ data class LibreViewNow internal constructor(
     val trouble: UploadTrouble?,
     /** Glucose goes up from here on. */
     val from: Long,
-    /** *Send earlier glucose*: this iPhone has read the sensor since then, before [from]. */
+    /** *Send earlier glucose*: this iPhone has the sensor since then, and LibreView lacks something of it that goes only when asked for. */
     val earlier: Long,
     val everyMinutes: Double,
 )
@@ -103,11 +104,11 @@ class LibreViewSending internal constructor(
     private val sensor = MutableStateFlow<CurrentSensor?>(null)
     private val role = MutableStateFlow<SourceSpec?>(null)
 
-    /** Since when this iPhone alone has read the sensor (epoch s). */
-    private val since = MutableStateFlow(0L)
-    private var newest = 0
+    @Volatile private var newest = 0
     private val latest = MutableStateFlow<Measured?>(null)
-    private val none = mutableSetOf<Int>()
+
+    /** The minutes the sensor was asked for and hadn't. */
+    @Volatile private var none: Set<Int> = emptySet()
     private var asked: Asked? = null
 
     private class Asked(val from: Int, val upTo: Int, val at: Long)
@@ -144,7 +145,7 @@ class LibreViewSending internal constructor(
         }
         next { uploader.load() }
         scope.launch {
-            combine(uploader.page, state.data.map { it.lastOkMs to it.lastCount }.distinctUntilChanged(), since) { p, ok, s -> now(p, ok, s) }
+            combine(uploader.page, state.data, unsent.data, sensor) { p, st, u, life -> now(p, st, life?.let { earlier(st, u, it) } ?: 0) }
                 .distinctUntilChanged()
                 .collect(tell)
         }
@@ -155,18 +156,18 @@ class LibreViewSending internal constructor(
     }
 
     /**
-     * The sensor this iPhone reads for its own person. [since]: when it was scanned here; what it measured before is of whoever
-     * read it then, and never goes up from here: LibreView would count it twice.
+     * The sensor this iPhone reads for its own person. [since]: when it was scanned here last (epoch s). What it had told before
+     * its first scan here is of whoever read it then, and never goes up from here: LibreView would count it twice ([LvOwn]).
      */
     fun sensor(serial: String, start: Long, end: Long, wearMinutes: Int, since: Long) =
         next {
             if (sensor.value?.serial != serial) {
                 newest = 0
-                none.clear()
+                none = emptySet()
                 asked = null
             }
-            this.since.value = since
-            sensor.value = CurrentSensor(serial, Instant.ofEpochSecond(start), Instant.ofEpochSecond(end), wearMin = wearMinutes)
+            sensor.value =
+                CurrentSensor(serial, Instant.ofEpochSecond(start), Instant.ofEpochSecond(end), wearMin = wearMinutes, scanned = Instant.ofEpochSecond(since))
             role.value = SourceSpec(Person.Yours, SourceKind.Sensor)
         }
 
@@ -175,7 +176,6 @@ class LibreViewSending internal constructor(
         next {
             role.value = null
             sensor.value = null
-            since.value = 0
             latest.value = null
             if (another) uploader.leavePerson()
         }
@@ -185,8 +185,7 @@ class LibreViewSending internal constructor(
         next {
             try {
                 if (serial != sensor.value?.serial) return@next
-                val batch =
-                    LvReadings(serial, live?.takeIf(::isOurs)?.let(::value), fives.filter { isOurs(it) && it.minute % LibreViewQueue.SLOT_MIN == 0 }.map(::value))
+                val batch = LvReadings(serial, live?.let(::value), fives.filter { it.minute % LibreViewQueue.SLOT_MIN == 0 }.map(::value))
                 live?.let {
                     newest = maxOf(newest, it.minute)
                     latest.value = Measured(Instant.ofEpochSecond(it.at), it.mgdl, null, SourceId.Libre3)
@@ -198,8 +197,6 @@ class LibreViewSending internal constructor(
                 done()
             }
         }
-
-    private fun isOurs(v: SensorValue) = v.at >= since.value
 
     private fun value(v: SensorValue) = LvGlucose(v.minute, v.mgdl, v.at, v.rate)
 
@@ -223,9 +220,9 @@ class LibreViewSending internal constructor(
         if (st.glucoseFrom <= 0 || newest == 0) return
         val sent = st.sensors.firstOrNull { it.serial == life.serial }
         val held = unsent.data.first().takeIf { it.serial == life.serial }?.history.orEmpty()
-        val from = maxOf(st.glucoseFrom, since.value)
+        val own = LvOwn.of(st, life.serial, life.scanned?.epochSecond ?: 0)
 
-        fun first() = LibreViewQueue.lacking(sent, held, life.start.epochSecond, from, newest - OLD, none)
+        fun first() = LibreViewQueue.lacking(sent, held, life.start.epochSecond, own, newest - OLD, none)
         asked?.takeIf { clock.now().epochSecond - it.at >= ANSWERS_S }?.let { a ->
             while (true) none += first()?.takeIf { it in a.from..a.upTo } ?: break
             asked = null
@@ -270,13 +267,37 @@ class LibreViewSending internal constructor(
 
     fun every(minutes: Double) = next { uploader.setInterval(minutes) }
 
-    /** *Send earlier glucose*: all since this iPhone reads the sensor, which nobody else can have sent. */
+    /**
+     * *Send earlier glucose*: all the sensor told since its first scan here, which nobody else can have sent unless the sensor
+     * went to another phone and back in between.
+     */
     fun sendEarlier(answer: (UploadAnswer) -> Unit) =
         asks(answer) {
-            if (since.value > 0) uploader.sendEarlier(since.value)
+            sensor.value?.let { life ->
+                val from = untold(state.data.first(), life)
+                if (from > 0) uploader.sendEarlier(from)
+            }
             look()
             UploadAnswer.Done
         }
+
+    /** Since when a value of [life] can be this iPhone's: what the sensor hadn't told yet at its first scan here (0 = no scan known). */
+    private fun untold(st: LvState, life: CurrentSensor): Long {
+        val scanned = st.sensors.firstOrNull { it.serial == life.serial }?.scannedS ?: life.scanned?.epochSecond ?: 0
+        return if (scanned > 0) scanned - LvOwn.TOLD_S + 1 else 0
+    }
+
+    /** [LibreViewNow.earlier]: the first scan here, if LibreView lacks what only a person's word sends, 0 if not. */
+    private fun earlier(st: LvState, kept: LvUnsent, life: CurrentSensor): Long {
+        val from = untold(st, life)
+        val until = maxOf(st.glucoseFrom, st.aloneFrom - LvOwn.TOLD_S)
+        if (st.glucoseFrom <= 0 || from <= 0 || until <= from + EARLIER_S) return 0
+        val start = life.start.epochSecond
+        val sent = st.sensors.firstOrNull { it.serial == life.serial }
+        val held = kept.takeIf { it.serial == life.serial }?.history.orEmpty()
+        val lacks = LibreViewQueue.lacking(sent, held, start, LvOwn(from, 0, emptyList()), ((until - start) / 60).toInt(), none)
+        return if (lacks == null) 0 else from + LvOwn.TOLD_S - 1
+    }
 
     /** One answer always; then what the change lets go up, without the person waiting for it. */
     private fun asks(answer: (UploadAnswer) -> Unit, what: suspend () -> UploadAnswer) =
@@ -299,7 +320,7 @@ class LibreViewSending internal constructor(
             else -> UploadAnswer.NoAnswer
         }
 
-    private fun now(p: LvPageState, ok: Pair<Long, Int>, since: Long): LibreViewNow {
+    private fun now(p: LvPageState, st: LvState, earlier: Long): LibreViewNow {
         val s = p.status
         val from = p.glucoseFrom?.epochSecond ?: 0
         return LibreViewNow(
@@ -314,15 +335,15 @@ class LibreViewSending internal constructor(
             },
             p.settings.on,
             p.email,
-            if (s is UploadStatus.Behind) s.since.epochSecond else ok.first / 1000,
-            ok.second,
+            if (s is UploadStatus.Behind) s.since.epochSecond else st.lastOkMs / 1000,
+            st.lastCount,
             when (s) {
                 is UploadStatus.Behind -> s.why
                 is UploadStatus.Failing -> s.why
                 else -> null
             }?.let(::trouble),
             from,
-            since.takeIf { it > 0 && from > it + EARLIER_S } ?: 0,
+            earlier,
             p.intervalMin,
         )
     }
@@ -342,7 +363,7 @@ class LibreViewSending internal constructor(
         const val OLD = 25
         const val ANSWERS_S = 120
 
-        /** Less than that isn't worth a question. */
-        const val EARLIER_S = 600
+        /** Less than that isn't worth a question: what is measured in the sensor's first quarter of an hour here, and some minutes. */
+        const val EARLIER_S = LvOwn.TOLD_S + 600
     }
 }

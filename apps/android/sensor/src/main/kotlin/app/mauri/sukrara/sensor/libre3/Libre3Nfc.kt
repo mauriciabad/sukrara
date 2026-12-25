@@ -179,6 +179,7 @@ internal object Libre3Nfc {
             warmupMin = p.warmupMin.takeIf { it > 0 } ?: SensorLife.DEFAULT_WARMUP_MIN,
             pin = pin,
             kAuth = null,
+            pairedAt = now * 1000,
         )
     }
 

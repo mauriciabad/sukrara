@@ -332,6 +332,38 @@ comes after LibreView's downtime.
 - **What it would cost.** One more Abbott sign-in to keep alive; a format Abbott can change without notice; and about
   400 requests a day.
 
+### One sensor, two phones
+
+*December 2026.* The iPhone reads a Libre 3 too, so one sensor can go from an Android phone to an iPhone and back. LibreView
+keeps one row per device and record number ([docs/04](04-libreview.md)), and every Android install is a device of its own.
+
+**What Android did.** At each connection it asks the sensor for the last 24 hours and sent all it hadn't sent itself: up to a
+day twice after the sensor had been on another phone or in Abbott's app (seen in a test against a made-up LibreView, never in
+a real account). After a scan, and without one too: two apps of one account both keep working keys ([docs/44](44-external-sources.md)
+"The way back"), so the old phone can go on by itself once the new one is gone.
+
+| Added | Where |
+|---|---|
+| A value the phone wasn't there for is marked when it comes, and stays marked on the disk | `LvGlucose.away`, `LvOwn.heard` |
+| Such a value goes up only if the sensor told it after this phone's first scan of it, and after the last moment another device was the account's uploading one | `LvOwn`, `LvSensorState.scannedS`, `LvState.aloneFrom`; the scan's time: `Pairing.pairedAt`, `CurrentSensor.scanned` |
+| The last 16 minutes before a scan, which the sensor hadn't told anybody, go up, after the hand-over from the Libre app too | `LvOwn.TOLD_S` |
+| What stays out is offered, with the warning that was there | *Send earlier glucose*, `LibreViewQueue.earlier` |
+
+| Who could lose something | What happens |
+|---|---|
+| A phone away or off for up to a day | the sensor's kept values go up: no new scan, and LibreView names no other device |
+| The same phone scans its sensor again (out of reach, forgotten and set up again) | the same: its first scan counts |
+| The account signed out and in again | nothing is lost: what was read meanwhile waits |
+| Another device signed in to LibreView and never read the sensor | what this phone was there for goes up at *Take over*; what fell in its own silences is offered |
+| Installed again | a new device, from its switch-on; what the install before had left to send is offered |
+| A new phone | from its switch-on. The old one had at most one upload interval left to send |
+
+| Discarded | Why |
+|---|---|
+| Only since the last scan | a scan to mend a lost connection would leave a hole of hours, though nobody else had the sensor |
+| Only LibreView's word | an uploader LibreView keeps apart (another app identity) doesn't show as another device |
+| One device id for all phones of a person, made of the account | the owner's to decide: it would make this rule unnecessary, but each phone in use would have to take over once |
+
 ### In Sukrara: LibreView's maintenance (both apps)
 
 *2026-11-18, the owner: "would be nice to detect 'Down for maintenance' edge case, and act accordingly … no readings

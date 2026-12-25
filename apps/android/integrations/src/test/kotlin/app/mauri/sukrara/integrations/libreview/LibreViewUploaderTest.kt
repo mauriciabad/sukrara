@@ -627,9 +627,10 @@ class LibreViewUploaderTest {
                 }" in sent,
             )
             assertEquals(LvMark.Uploaded, uploader.entryMarks.first()!!.mark(treatments.get("pen")!!.treatment, clock.now()))
-            // glucose goes up from the takeover: the Libre app sent what came before (its backfill would count twice)
+            // glucose goes up from the takeover: the Libre app sent what came before (its backfill would count twice), but for
+            // the last quarter of an hour, which the sensor hadn't told it yet
             assertTrue(store.data.first().glucoseFrom > glucoseFrom)
-            assertEquals(start.epochSecond + 6 * 86400, store.data.first().glucoseFrom)
+            assertEquals(start.epochSecond + 6 * 86400 - LvOwn.TOLD_S, store.data.first().glucoseFrom)
         }
 
     @Test
@@ -1072,14 +1073,19 @@ class LibreViewUploaderTest {
         sensor.value = CurrentSensor("3MH000ABCD", now - Duration.ofDays(13), now + Duration.ofDays(1), wearMin = 20_160)
         uploader.hear(LvReadings("3MH000ABCD", null, listOf(LvGlucose(18_730, 118, t - 900), LvGlucose(18_735, 120, t - 600))))
         clock.advance(Duration.ofHours(2))
-        sensor.value = CurrentSensor("3MH000EFGH", clock.now() - Duration.ofMinutes(80), clock.now() + Duration.ofDays(14), wearMin = 20_160)
+        sensor.value =
+            CurrentSensor("3MH000EFGH", clock.now() - Duration.ofMinutes(80), clock.now() + Duration.ofDays(14), wearMin = 20_160)
         uploader.hear(LvReadings("3MH000EFGH", null, listOf(LvGlucose(60, 99, clock.now().epochSecond - 1000))))
     }
 
     /** Each glucose record in the uploads: whose sensor and minute. */
     private fun glucoseRecords() =
         uploads().flatMap { body ->
-            val glucose = body.substringAfter("\"scheduledContinuousGlucoseEntries\"").substringBefore("\"unscheduledContinuousGlucoseEntries\"")
+            val glucose =
+                body
+                    .substringAfter(
+                        "\"scheduledContinuousGlucoseEntries\"",
+                    ).substringBefore("\"unscheduledContinuousGlucoseEntries\"")
             Regex("\"recordNumber\":(-?\\d+)").findAll(glucose).map { it.groupValues[1].toLong() }.toList()
         }
 
@@ -1539,7 +1545,7 @@ class LibreViewUploaderTest {
                 val st = store.data.first()
                 assertFalse(st.handOver)
                 assertFalse(st.otherDevice)
-                assertEquals(clock.now().epochSecond, st.glucoseFrom)
+                assertEquals("what the sensor hadn't told the Libre app yet too", clock.now().epochSecond - LvOwn.TOLD_S, st.glucoseFrom)
                 assertTrue(st.libre3Since > 0)
                 assertTrue(uploader.holdsLibreAppUpload.first())
             } finally {

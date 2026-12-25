@@ -247,7 +247,7 @@
     <string name="in_lv_earlier">Enviar glucosa anterior</string>
     <string name="in_lv_earlier_summary">Desde el %1$s</string>
     <string name="in_lv_earlier_title">¿Enviar glucosa anterior?</string>
-    <string name="in_lv_earlier_text">También sube la glucosa de este sensor desde el %1$s. Si otra app ya la envió, LibreView la cuenta dos veces.</string>
+    <string name="in_lv_earlier_text">También sube la glucosa de este sensor desde el %1$s. Si otra app u otro móvil ya la envió, LibreView la cuenta dos veces.</string>
     <string name="in_lv_earlier_send">Enviar</string>
     <string name="in_lv_entries_summary">Los tratamientos que añadas o cambies a partir de ahora; editar o borrar corrige lo que tiene LibreView</string>
     <string name="in_lv_footer">Sukrara usa la cuenta de LibreView con la que iniciaste sesión una vez (la de LibreLink o la app Libre 3): su email y contraseña se guardan cifrados en este teléfono, y la subida inicia sesión con ellos por sí sola. LibreView acepta un dispositivo que sube por cada app Libre: si otro dispositivo sube como la que usa Sukrara, Sukrara pregunta antes de tomar el relevo. Mientras la app Libre sube tu glucosa (LibreLinkUp es tu fuente), Sukrara envía solo tus tratamientos, como la otra app Libre, así que la subida de la app Libre sigue. La glucosa sube de un Libre 3 conectado a este teléfono o de un Libre 1 o 2 leído con Juggluco.</string>

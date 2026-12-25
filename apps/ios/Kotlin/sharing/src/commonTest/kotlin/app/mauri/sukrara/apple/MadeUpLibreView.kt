@@ -83,7 +83,7 @@ internal class MadeUpLibreView : Web {
     }
 }
 
-/** An iPhone and the sensor on its person: every minute a live value with the 5-minute value of 17 minutes before. */
+/** An iPhone and the sensor on its person: every minute a live value with the newest 5-minute value, 16 to 20 minutes old. */
 internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1_798_200_000) {
     private val disk = mutableMapOf<String, String>()
     val secrets = mutableMapOf<String, String>()
@@ -141,13 +141,27 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
         tellSensor()
     }
 
+    /** [LibreViewSendingTest] scans its first sensor before any time passes. */
+    val firstScan = time
+
+    /** Time without the sensor. */
+    suspend fun passes(minutes: Int) {
+        time += minutes * 60L
+        look()
+    }
+
+    fun scansAgain() {
+        since = time
+        tellSensor()
+    }
+
     private fun tellSensor() = sending.sensor(serial, start, start + 14 * 86_400, 20_160, since)
 
     suspend fun minutes(n: Int) =
         repeat(n) {
             time += 60
             val minute = ((time - start) / 60 - 1).toInt()
-            val old = (minute - 15) / 5 * 5
+            val old = (minute - 16) / 5 * 5
             val fives = if (skips || old < 60) emptyList() else listOf(five(old))
             wait { done -> sending.readings(serial, SensorValue(minute, 100 + minute % 50, time, 0.5), fives, done) }
         }
@@ -156,7 +170,7 @@ internal class MadeUpPhone(private val site: MadeUpLibreView, var time: Long = 1
 
     /** The sensor sends the 5-minute values it keeps, from that minute on. */
     suspend fun answer(from: Int) {
-        val last = (((time - start) / 60 - 16) / 5 * 5).toInt()
+        val last = (((time - start) / 60 - 17) / 5 * 5).toInt()
         wait { done -> sending.readings(serial, null, (from / 5 * 5..last step 5).map(::five), done) }
     }
 
