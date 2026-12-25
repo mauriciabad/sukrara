@@ -274,6 +274,139 @@ struct LiveLogicTests {
         #expect(kept.sounds.shuffle == page.sounds.shuffle)
     }
 
+    /// One's own: a low at 80, and a night with one at 75.
+    private func withOnesOwnLevels() async -> (LiveWorld, () -> AlertSettings) {
+        let world = LiveWorld()
+        await world.start()
+        var mine = world.seen.alerts.rules
+        mine[.low].threshold = 80
+        mine.turnNight(on: true)
+        mine.night[.low].threshold = 75
+        #expect(await world.logic.set(alerts: mine).isDone)
+        return (world, { LiveFiles(paths: SukraraPaths(home: world.home)).loadAlertSettings() })
+    }
+
+    private func isOwn(_ rules: AlertSettings) -> Bool {
+        rules[.low].threshold == 80 && rules.night.on && rules.night[.low].threshold == 75
+    }
+
+    enum Reply: CaseIterable { case allowed, refused, cancelled }
+
+    /// Asked to follow, and nothing else gives glucose: Sukrara's standard stands in for their levels, and the pages say whose
+    /// they are. Whatever is changed meanwhile, one's own levels and night stay, and are there again afterwards.
+    @Test(arguments: Reply.allCases) func aChangeWhileARequestWaitsKeepsOnesOwnLevels(_ reply: Reply) async {
+        let (world, kept) = await withOnesOwnLevels()
+        #expect(isOwn(world.seen.alerts.rules) && !world.seen.alerts.settingsFromThem)
+        // the sensor was forgotten: one's own rules still
+        await world.tell([.source(SourceFacts(person: .yours, kind: .sensor)), .history(nil)])
+        #expect(isOwn(world.seen.alerts.rules) && !world.seen.alerts.settingsFromThem)
+        let source = SourceFacts(person: .theirs, kind: .sukrara)
+        await world.tell([.source(source), .link(LinkFacts(state: .requested(code: "4821")))])
+
+        /// Every page is changed; what isn't greyed there is this iPhone's.
+        func change() async {
+            #expect(world.seen.alerts.settingsFromThem)
+            var page = world.seen.alerts.rules
+            page.sounds.shuffle.toggle()
+            page[.low].alarm.toggle()
+            page[.noData].threshold += 5
+            page[.low].threshold = 60
+            page.muteAfterCarbs.min = 45
+            #expect(await world.logic.set(alerts: page).isDone)
+            #expect(isOwn(kept()) && kept().muteAfterCarbs.min == 15 && kept().source == .wearer)
+            #expect(kept().sounds == page.sounds && kept()[.low].alarm == page[.low].alarm)
+            #expect(kept()[.noData] == page[.noData] && kept().night.set == true)
+            // and what the page shows then
+            #expect(world.seen.alerts.rules[.low].threshold != 60)
+            #expect(world.seen.alerts.rules[.noData] == page[.noData])
+        }
+        await change()
+        #expect(world.seen.alerts.rules[.low].threshold == 70 && !world.seen.alerts.rules.night.on)
+        // the app ends and starts again, still without an answer
+        world.endAndMakeAgain()
+        await world.start(source, nil)
+        await world.tell(.link(LinkFacts(state: .requested(code: "4821"))))
+        await change()
+
+        switch reply {
+        case .allowed:
+            var hers = AlertSettings()
+            hers[.low].threshold = 65
+            var snapshot = FollowerSnapshot.empty
+            snapshot.wearerSettings = MirroredSettings(
+                u: 1, json: #"{"alerts":\#(String(decoding: hers.encoded(), as: UTF8.self))}"#)
+            await world.tell([.history("Ana"), .link(LinkFacts(state: .following))])
+            await change()
+            await world.tell(.wearer(snapshot))
+            #expect(world.seen.alerts.rules[.low].threshold == 65)
+            await change()
+            // *This iPhone*
+            var page = world.seen.alerts.rules
+            page.source = .own
+            #expect(await world.logic.set(alerts: page).isDone)
+        case .refused:
+            await world.tell(.link(LinkFacts(state: .declined)))
+            await change()
+            var page = world.seen.alerts.rules
+            page.source = .own
+            #expect(await world.logic.set(alerts: page).isDone)
+        case .cancelled:
+            await world.tell([.source(SourceFacts()), .history(nil), .link(LinkFacts())])
+        }
+        // one's own again, and now a change is about them
+        #expect(isOwn(world.seen.alerts.rules) && !world.seen.alerts.settingsFromThem)
+        var page = world.seen.alerts.rules
+        page[.low].threshold = 85
+        page.night[.low].threshold = 78
+        #expect(await world.logic.set(alerts: page).isDone)
+        #expect(kept()[.low].threshold == 85 && kept().night[.low].threshold == 78)
+        #expect(world.seen.alerts.rules[.low].threshold == 85)
+    }
+
+    /// The same beside a sensor of one's own, which goes on until they answer: all of it is one's own.
+    @Test func aRequestBesideOnesOwnSensorLeavesTheLevelsOnesOwn() async {
+        let (world, kept) = await withOnesOwnLevels()
+        await world.tell([
+            .source(
+                SourceFacts(
+                    person: .yours, kind: .sensor, pairing: .paired, next: .sukrara, nextPerson: .theirs)),
+            .link(LinkFacts(state: .requested(code: "4821"))),
+        ])
+        var page = world.seen.alerts.rules
+        #expect(isOwn(page) && !world.seen.alerts.settingsFromThem)
+        page[.low].threshold = 72
+        #expect(await world.logic.set(alerts: page).isDone)
+        #expect(kept()[.low].threshold == 72 && kept().source == .wearer)
+        #expect(world.seen.alerts.rules[.low].threshold == 72)
+    }
+
+    /// The next source is there and its glucose isn't: the page still shows whose rules were in force, and that decides.
+    @Test func aChangeWhileTheSourceChanges() async {
+        let (world, kept) = await withOnesOwnLevels()
+        // from one's own sensor to somebody's: one's own levels show
+        await world.tell(.source(SourceFacts(person: .theirs, kind: .sukrara)))
+        var page = world.seen.alerts.rules
+        #expect(isOwn(page))
+        page.sounds.shuffle.toggle()
+        #expect(await world.logic.set(alerts: page).isDone)
+        #expect(isOwn(kept()) && kept().source == .wearer, "nobody chose This iPhone")
+        // and back: theirs show
+        var hers = AlertSettings()
+        hers[.low].threshold = 65
+        var snapshot = FollowerSnapshot.empty
+        snapshot.wearerSettings = MirroredSettings(
+            u: 1, json: #"{"alerts":\#(String(decoding: hers.encoded(), as: UTF8.self))}"#)
+        await world.tell([.history("Ana"), .link(LinkFacts(state: .following)), .wearer(snapshot)])
+        await world.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
+        page = world.seen.alerts.rules
+        #expect(page[.low].threshold == 65)
+        page.sounds.shuffle.toggle()
+        #expect(await world.logic.set(alerts: page).isDone)
+        #expect(isOwn(kept()) && kept().sounds == page.sounds)
+        await world.tell(.history("me"))
+        #expect(isOwn(world.seen.alerts.rules))
+    }
+
     /// Nobody's glucose, or another person's by now: nothing was stored.
     @Test func withoutAHistoryNothingCountsAsStored() async {
         let world = LiveWorld()

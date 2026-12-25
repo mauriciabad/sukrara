@@ -52,6 +52,18 @@ final class AlertsDraft {
         if asked == nil { keep(new) }
     }
 
+    /// A wheel is turned to `new`, and closed later (`closeWheel`).
+    func turn(to new: AlertSettings, by control: AlertControl) { change(to: new, by: control) }
+
+    func closeWheel() {}
+
+    /// What the first start's page is about to keep: whether a low rings like an alarm, and its two switches.
+    func answered(low rings: Bool) -> AlertSettings {
+        var rules = rules
+        rules[.low].alarm = rings
+        return rules
+    }
+
     /// *Cancel*: everything is as it was.
     func cancel() { asked = nil }
 
