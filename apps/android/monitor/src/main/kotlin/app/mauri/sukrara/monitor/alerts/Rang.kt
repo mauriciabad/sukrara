@@ -56,5 +56,14 @@ data class Rang(
 
         /** It should have been heard and wasn't, or not yet: it rings again, unless Sukrara's own sound still comes out. */
         NOBODY,
+
+        /**
+         * The person stopped the sound before anybody heard it, which was no answer to this alert (*Close* on an alarm's page, or the
+         * answer to another one): it rings again too, and nothing is wrong with the phone.
+         */
+        STOPPED,
     }
+
+    /** Nobody has heard it: it rings again. */
+    val again get() = by == By.NOBODY || by == By.STOPPED
 }

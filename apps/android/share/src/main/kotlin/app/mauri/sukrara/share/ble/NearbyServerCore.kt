@@ -12,6 +12,7 @@ import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.HelloProof
 import app.mauri.sukrara.protocol.ble.RateLimit
 import app.mauri.sukrara.protocol.ble.Reassembler
+import app.mauri.sukrara.share.fromOutside
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -38,6 +39,15 @@ class NearbyServerCore(
 
         /** *Pair nearby* while open and unexpired: INFO then carries `i`, `relays` and `pair` (B§7.3). */
         fun pairing(): BleMessages.Pairing? = null
+
+        /**
+         * A request with the *Pair nearby* invite waits for the wearer's answer. The offer is closed by then, but the
+         * phone that asked still has to get the code both people compare, maybe over Bluetooth alone.
+         */
+        fun answerDue(): Boolean = false
+
+        /** Whether the server is there at all (B§3): somebody follows, *Pair nearby* is open or its request waits. */
+        fun wanted(): Boolean = sid() != null && (followers().isNotEmpty() || pairing() != null || answerDue())
     }
 
     sealed interface Effect {
@@ -188,7 +198,7 @@ class NearbyServerCore(
         if (BleFraming.header(value) == null) return refuse(peer, p)
         val message = p.rx.add(value) ?: return true to emptyList()
         if (!p.limit.message()) return true to emptyList()
-        val m = BleMessages.parse(message) ?: return true to emptyList()
+        val m = fromOutside("nearby message") { BleMessages.parse(message) } ?: return true to emptyList()
         return true to
             when (m.type) {
                 "HELLO" -> {
@@ -196,9 +206,7 @@ class NearbyServerCore(
                 }
 
                 "EVENT" -> {
-                    listOfNotNull(
-                        (m.body as? JsonObject)?.let { SignedEvent.parse(it.toString()) }?.let { Effect.Incoming(it, peer) },
-                    )
+                    listOfNotNull(fromOutside("nearby message") { SignedEvent.of(m.body) }?.let { Effect.Incoming(it, peer) })
                 }
 
                 else -> {

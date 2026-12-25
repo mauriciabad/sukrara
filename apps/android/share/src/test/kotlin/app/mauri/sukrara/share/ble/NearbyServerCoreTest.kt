@@ -10,6 +10,8 @@ import app.mauri.sukrara.protocol.ble.BleFraming
 import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.HelloProof
 import app.mauri.sukrara.protocol.ble.Reassembler
+import app.mauri.sukrara.protocol.testing.OutsideMessages
+import app.mauri.sukrara.protocol.testing.OutsideMessages.onAPhonesThread
 import app.mauri.sukrara.share.OwnerFixtures.crypto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -241,6 +243,27 @@ class NearbyServerCoreTest {
         assertEquals(listOf(NearbyServerCore.Effect.Disconnect("p8")), core.connected("p8"))
     }
 
+    /**
+     * The longest message a phone nobody knows yet may write within its minute's bytes, all of it one inside the other:
+     * dropped, that phone stays connected and its next event is read.
+     */
+    @Test fun aDamagedMessageFromAnyPhoneIsDroppedAndTheNextIsRead() {
+        core.connected("a", mtu = 517)
+        core.subscribed("a", true)
+        val ev = event(Wire.KIND_WRAP)
+        onAPhonesThread {
+            for (arrays in listOf(false, true)) {
+                val damaged = "[\"EVENT\",${OutsideMessages.deep(ev, LONGEST_WRITTEN, arrays)}]".toByteArray()
+                for (f in BleFraming.frames(1, damaged, 517)) {
+                    assertEquals(true to emptyList<NearbyServerCore.Effect>(), core.write("a", f, true, false, 0))
+                }
+                nowMs += 60_000
+            }
+            val next = BleFraming.frames(2, BleMessages.event(ev), 517).flatMap { core.write("a", it, true, false, 0).second }
+            assertEquals(listOf(NearbyServerCore.Effect.Incoming(ev, "a")), next)
+        }
+    }
+
     @Test fun eventsFromACentralGoToTheEngineAndForwardSkipsTheSender() {
         val a = Device("a")
         val b = Device("b")
@@ -256,5 +279,10 @@ class NearbyServerCoreTest {
         assertEquals(ev, b.events().last())
         assertEquals(aBefore, a.events().size)
         assertTrue(forwarded.none { it is NearbyServerCore.Effect.Notify && it.peer == "a" })
+    }
+
+    private companion object {
+        /** About all that fits the 256 KiB a minute the wearer's phone takes from one, each frame's header with it. */
+        const val LONGEST_WRITTEN = 255 * 1024 - 4096
     }
 }

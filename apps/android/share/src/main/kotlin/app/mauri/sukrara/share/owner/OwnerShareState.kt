@@ -111,7 +111,7 @@ interface OwnerNearby {
 
     fun stop()
 
-    /** The followers changed (advertise only while there is one, B§3). */
+    /** The followers changed, or a *Pair nearby* offer or request came or ended ([NearbyServerCore.Host.wanted]). */
     fun refresh()
 
     fun publish(event: SignedEvent)

@@ -225,7 +225,15 @@ data class PenMoment(
             return maxOf(CLOSE_MS, recommended(CLOSE_MS))
         }
 
-        /** Back or leaving the screen: what was typed is saved (never lost), else it just closes. */
-        fun leave(typed: Boolean): Leave = if (typed) Leave.Save else Leave.Close
+        /**
+         * What leaving does with what was [typed]: it is saved (never lost), also by Back or Home. Once the read was [undone] only its own
+         * button *Save* does ([bySave]): whoever undoes a dose and leaves takes all of it back, and carbs that nobody ate would quiet
+         * the lows (#234).
+         */
+        fun leave(
+            typed: Boolean,
+            undone: Boolean = false,
+            bySave: Boolean = false,
+        ): Leave = if (typed && (bySave || !undone)) Leave.Save else Leave.Close
     }
 }

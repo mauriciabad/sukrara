@@ -214,6 +214,9 @@ class OwnerEngine(
         pairingTimer?.cancel()
         pairingTimer = null
         pairingNow.value = null
+        answerTimer?.cancel()
+        answerTimer = null
+        answerEnds = null
         runScope = null
     }
 
@@ -248,6 +251,8 @@ class OwnerEngine(
                     PairingCode.commit(nonce),
                 )
             }
+
+            override fun answerDue(): Boolean = owner?.let { answerBy(it) } != null
 
             override fun onEvent(event: SignedEvent, peer: String) {
                 runScope?.launch(serial) { locked { alone("bluetooth event") { onNearby(event, peer) } } }
@@ -298,6 +303,39 @@ class OwnerEngine(
             owner?.let { s -> CloseNearbyPairing(ctx)(s, p.token, now())?.let { apply(it, overBluetooth = false) } }
             endPairing(p.token)
         }
+
+    /**
+     * Until when a phone that asked with *Pair nearby* is still talked to: its invite's end, the 10 minutes from its offer
+     * (epoch s, the last one's), answered or not, so that the answer reaches it too; null = none asked.
+     */
+    private fun answerBy(s: OwnerState): Long? =
+        s.invites
+            .filter { it.nearby && it.claimedBy != null && it.expiry > now() }
+            .maxOfOrNull { it.expiry }
+
+    /** What [answerTimer] waits for. */
+    private var answerEnds: Long? = null
+    private var answerTimer: Job? = null
+
+    /** The Bluetooth server stays for a phone that asked with *Pair nearby*: it looks again when the last one's time ends. */
+    private fun watchAnswer(s: OwnerState) {
+        // stopped: the next start looks, or the timer would never be set
+        val scope = runScope ?: return
+        val ends = answerBy(s)
+        if (ends == answerEnds) return
+        answerTimer?.cancel()
+        answerEnds = ends
+        answerTimer =
+            ends?.let {
+                scope.launch(serial) {
+                    delay((it - now()).coerceAtLeast(0) * 1000)
+                    answerEnds = null
+                    // the clock was set back meanwhile: it goes on
+                    owner?.let(::watchAnswer)
+                    nearby.refresh()
+                }
+            }
+    }
 
     private fun endPairing(token: String) {
         if (pairingNow.value?.token != token) return
@@ -978,6 +1016,8 @@ class OwnerEngine(
         events: List<SignedEvent>,
         overBluetooth: Boolean = true,
     ) {
+        // *Pair nearby*'s 10 minutes: their timers stand still while the phone sleeps, a reading wakes it
+        if (answerEnds != null || pairingNow.value != null) nearby.refresh()
         if (events.isEmpty()) return
         events.forEach { send(it, overBluetooth) }
         _sent.update { it.plus(events) }
@@ -996,6 +1036,7 @@ class OwnerEngine(
 
     private fun render() {
         val s = owner ?: return
+        watchAnswer(s)
         nearby.refresh()
         val relays = transport.status.value
         _state.value = s.conflict?.let {
