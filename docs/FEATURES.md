@@ -1045,39 +1045,41 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   goes on, with its alerts, *No data*, history, widgets, watch and followers, until the other person allows this device,
   maybe hours later. Then the link takes its place once, by itself, and whose glucose and what happens to the history,
   asked before, take effect at that moment. Declined, the invite used by another device or expired, cancelled, codes
-  that differ: nothing changed. The request is kept in the follow's own record, so a
-  restart sends it again and reads its answer. An answer given in time counts whenever it is heard, days later too: the
-  relays are read before a request is called unanswered, from when it was asked, and it is listened for and asked about
-  again until the person closes it (either phone may have been off). Closing one that expired, or asking with a new link,
-  tells the other person, who may have allowed it: neither phone goes on believing in a follow that the other doesn't
-  know. While the key of the follow can't be read (the Keystore or the Keychain refuses for a moment) nothing is asked,
-  left or replaced; it is read again. The change is one write of the source: before it the old source reads, with its alerts, after it the link; a
+  that differ: nothing changed. The request is kept in the follow's own record, so a restart sends it again and reads
+  its answer. An answer given in time counts whenever it is heard, days later too: the relays are read before a request
+  is called unanswered, from when it was asked, and it is listened for and asked about again until the person closes it
+  (either phone may have been off). Closing one that expired, or asking with a new link, tells the other person, who may
+  have allowed it: neither phone goes on believing in a follow that the other doesn't know. While the key of the follow
+  can't be read (the Keystore or the Keychain refuses for a moment) nothing is asked, left or replaced; it is read
+  again. The change is one write of the source: before it the old source reads, with its alerts, after it the link; a
   change that Android cut is finished at the next start, before anything is read or shown, and once they allowed it a
   request can no longer be cancelled (*Stop following* is the way out). Android `AskedFollow`, `AppSources.follow`,
-  `AskedFollowTest` (cut at every step), `AskedFollowAlertsTest` (your low and *No data* ring while it waits, theirs right
-  after by their rules), `FollowerEngineTest`; Mac `AppModel.takeAllowed`, `AppModelLinkTests`. Only their
-  answer comes through until then: no reading, alert, setting or pump of theirs. Android asks first: your own glucose to
+  `AskedFollowTest` (cut at every step), `AskedFollowAlertsTest` (your low and *No data* ring while it waits, theirs
+  right after by their rules), `FollowerEngineTest`; Mac `AppModel.takeAllowed`, `AppModelLinkTests`. Only their answer
+  comes through until then: no reading, alert, setting or pump of theirs. Android asks first: your own glucose to
   someone else's *Delete the earlier history?* · *Nothing changes until they allow this phone. Then what it keeps from
   before is deleted…* (*Delete when allowed*); someone else's to a Sukrara *Is it the same person?*; your other phone
   *Switch to…?*, the history stays, fenced. That answer is of two people: with another person's link, or once someone
-  else shows here, it is asked again before *Follow*, and a history that isn't said to be theirs goes when they allow
-  it (Settings › Source says so while it waits). **Whose the history is decides, never whose link the source is**: the same
+  else shows here, it is asked again before *Follow*, and a history that isn't said to be theirs goes when they allow it
+  (Settings › Source says so while it waits). **Whose the history is decides, never whose link the source is**: the same
   holds when the source is a link whose follow is over (`SetupViewModel.waitsFor`). A new invite of the same person asks
-  nothing and keeps the history; anyone else's asks *Is it the same person?* and the history stays until they allow it, never under the name of the
-  one who is only asked (home: *No longer following*, and whose answer it waits for). No request deletes a history by itself, sent, declined, cancelled or with codes that differ (`AppFollowerSharingTest`).
-  A history kept after *Stop following* asks the same before another someone's source continues it. A question can stay open while a follow is allowed or an account
-  reads someone else, so any answer to one of a source change counts only for what was so when it was asked (who shows
-  here, the source, the invite), else it is asked anew (Android `AskedAbout`; Windows `StillSo`). With the history
-  that stays, a dose or meal that both phones have under two ids (a pen read on both, an import) counts once: theirs
-  takes its place, by the import's rule (`HistoryImport.pairs`), and what this phone logged before the link stays its
-  own when the link is left. When it changes, the notification *You follow Ana now* · *This phone's glucose and alerts
-  now come from Ana's Sukrara.* The Mac keeps each source's history apart, so it asks nothing: what an ended
-  follow received is set aside under its wearer's name when somebody is asked next, and what was kept of somebody comes
-  back once they allow this Mac, never before (`FollowerRuntimeTests`). With no source
-  that reads (signed out, no sensor) the link is the source at once, as before: there is nothing to go on. When the source
-  in use loses what it read while the request waits, home, Settings › Source and the Mac's panel say that nothing is read
-  until then instead, and on Android, where no service runs then, the 15-minute check stays awake until the relays
-  answered (`FollowerEngine.hearAnswer`).
+  nothing and keeps the history; anyone else's asks *Is it the same person?* and the history stays until they allow it,
+  never under the name of the one who is only asked (home: *No longer following*, and whose answer it waits for). No
+  request deletes a history by itself, sent, declined, cancelled or with codes that differ (`AppFollowerSharingTest`). A
+  history kept after *Stop following* asks the same before another someone's source continues it. A question can stay
+  open while a follow is allowed or an account reads someone else, so any answer to one of a source change counts only
+  for what was so when it was asked (who shows here, the source, the invite), else it is asked anew (Android
+  `AskedAbout`; Windows `StillSo`). With the history that stays, a dose or meal that both phones have under two ids (a
+  pen read on both, an import) counts once: theirs takes its place, by the import's rule (`HistoryImport.pairs`), and
+  what this phone logged before the link stays its own when the link is left. When it changes, the notification *You
+  follow Ana now* · *This phone's glucose and alerts now come from Ana's Sukrara.* The Mac keeps each source's history
+  apart, so it asks nothing: what an ended follow received is set aside under its wearer's name when somebody is asked
+  next, and what was kept of somebody comes back once they allow this Mac, never before (`FollowerRuntimeTests`). With
+  no source that reads (signed out, no sensor) the link is the source at once, as before: there is nothing to go on.
+  (Android, with another person's history here: it stays until they allow it all the same.) When the source in use loses
+  what it read while the request waits, home, Settings › Source and the Mac's panel say that nothing is read until then
+  instead, and on Android, where no service runs then, the 15-minute check stays awake until the relays answered
+  (`FollowerEngine.hearAnswer`).
 - **Settings › Source, the sensor and the pump as one thing** (#315, docs/44 "The model"; Android `SourcePageContent` from
   `SourceNow`, the hubs' own answers, `SourceNowTest`; the start page's row right after Alerts). *Whose glucose*; then
   *Sensor and pump*: the map of how both arrive and one row per service with what it brings and its age (*Glucose and
