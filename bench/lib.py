@@ -55,7 +55,7 @@ class Log(threading.Thread):
                 t = ts(l)
                 if not t or t < last - 0.001: continue
                 f.write(l)
-                if not re.search(r'[Ss]ukrara|RingtonePlayer|notification_|wm_|FATAL|user_|viewroot_draw_event.*Alarm', l): continue
+                if not re.search(r'[Ss]ukrara|RingtonePlayer|notification_|wm_|FATAL|user_|viewroot_draw_event.*Alarm|input_focus|setMode', l): continue
                 with self.cv: self.lines.append((t, l.rstrip())); self.cv.notify_all()
             f.flush(); time.sleep(1)
 
@@ -163,6 +163,7 @@ def user_state(): return (re.search(r'State: (RUNNING_\w+)', sh('dumpsys user'))
 def unlock():
     for _ in range(4):
         sh('input keyevent 224; wm dismiss-keyguard'); time.sleep(1.5)
+        if 'mDreamingLockscreen=true' not in sh('dumpsys window | grep mDreamingLockscreen') and user_state() == 'RUNNING_UNLOCKED': return True
         sh('input text %s; input keyevent 66' % PIN); time.sleep(2.5)
         if 'mDreamingLockscreen=true' not in sh('dumpsys window | grep mDreamingLockscreen') and user_state() == 'RUNNING_UNLOCKED': return True
     return False
@@ -297,6 +298,14 @@ def power(af, since, until=1e12, loud=-60.0, gap=0.7):
                 if cur is None: cur = [at, 0, -99.0]; seg.append(cur)
                 cur[1] += 1; cur[2] = max(cur[2], float(v)); quiet = 0
     return sorted((round(a, 2), round(n * 0.05, 2), v) for a, n, v in seg if n >= 4)
+
+
+def gains(af, since, pkg=None):
+    """[(when, add or remove, dB)]: how loud the player of the app (or of Android's own sounds) was set, not what else sounds beside it."""
+    uid = re.search(r'%s uid:(\d+)' % (pkg or APP), sh('pm list packages -U'))[1]; out = []
+    for m in re.finditer(r'(\d\d-\d\d \S+) AT::(\w+)\s+\(\S+\)\s+(?:[A-Z]\s+)?\d+\s+\w+\s+\d+/\s*(\d+) [^\n]*? 0x\S+ \S+ \S+\s+\d+\s+\w+\s+\w+\s+\w+\s+(\S+)\s+(\S+)\s', af):
+        if m[3] == uid and ts(m[1]) >= since: out.append((round(ts(m[1]) - since, 1), m[2], float(m[5])))
+    return out
 
 
 def said(p, t0): return ', '.join('%+.1f s: %.1f s at %.0f dB' % (a - t0, n, v) for a, n, v in p) or 'nothing'

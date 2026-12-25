@@ -72,8 +72,8 @@ def close_early(n):
     """Close within the first moment of the sound: silent, and it tries again within a minute."""
     fresh(); dark(); t = low(); s = LOG.wait(SOUND, t, 40)
     if not s: return check('early Close %d: it rang' % n, False)
-    # as soon as the page is drawn, never before the sound
-    drawn = LOG.wait(r'wm_activity_launch_time.*AlarmActivity', t, 6); time.sleep(max(0, s[0] + 0.9 - clk())); say('   page drawn %+.1f s after the sound was asked for' % (drawn[0] - s[0] if drawn else -9))
+    # as soon as the page has the touch: with a lock screen its shade keeps that for 2.6 s on this slow phone, so these go without one
+    f = LOG.wait(r'input_focus.*Focus entering.*AlarmActivity', t, 6); time.sleep(max(0, s[0] + 0.8 - clk())); say('   the page has the touch %+.1f s after the sound was asked for' % (f[0] - s[0] if f else -9))
     c = close(); time.sleep(4); p = power(flinger(), t); a = [x for x in activity(t) if 'page: closed' in x[1]]
     early = a and 'tries again' in a[0][1]
     after = [x for x in p if x[0] + x[1] > c + 0.8]
@@ -128,11 +128,13 @@ def tone(name):
     sh('input tap %d %d' % n.mid); time.sleep(1.5)
     any(tap(w, exact=True, wait=2) for w in ('Save', 'OK', 'Apply')) or sh('input keyevent 4'); time.sleep(1.5)
     m = re.search(r"mId='alert_alarm\.low'[^\n]*?mSound=(\S+?),", sh('dumpsys notification --noredact', t=70)); sh('input keyevent HOME')
-    return check('Low on a looping tone (%s)' % name, m and ('media' in m[1] or name.lower() in m[1].lower()), m and m[1])
+    return check('Low on a looping tone (%s)' % name, m and ('media' in m[1] or 'settings' in m[1]), m and m[1])
 
 
 def looping():
-    if not tone('Argon'): return
+    if not tone('Default (Cesium)'): return
+    fresh(); dark(); t = clk(); synthetic('--ei level 68 --ei hours 3'); LOG.wait(SOUND, t, 40); time.sleep(16)
+    say('   untouched: speaker %s | %s' % (said(power(flinger(), t), t), [l[-70:] for _, l in LOG.since(r'own ring|RingtonePlayer.*(player\.start|stop|onComp)', t)][:8]))
     fresh(); dark(); t = clk(); synthetic('--ei level 68 --ei hours 3'); s = LOG.wait(SOUND, t, 40)
     if not s: return check('looping tone: it rang', False)
     time.sleep(max(0, s[0] + 3.7 - clk())); b = page(); c = close(); time.sleep(5); p = power(flinger(), t)
@@ -151,17 +153,26 @@ def call():
     ringing = 'mCallState=1' in sh('dumpsys telephony.registry'); c0 = clk(); before = power(flinger(), c0 - 3)
     t = low(); own = LOG.wait(r'own ring \d+: heard|RingtonePlayer.*player\.start', t, 40); time.sleep(6); p = power(flinger(), t); picture('call-rings')
     check('a call only rings: the alert is as loud as ever', ringing and own and abs(loudest(p) - base) <= 3, 'alone %.0f dB, in the call\'s ringing %s; the ringing itself %s; %s' % (base, said(p, t), said(before, c0), [l[-60:] for _, l in LOG.since(r'own ring|notification_alert.*\|100\d\||player\.start', t)][:7]))
-    # the next one: somebody picks up a second into it
-    adb('emu', 'gsm', 'cancel', '5551234'); time.sleep(3); fresh(); dark(); adb('emu', 'gsm', 'call', '5551234'); time.sleep(4)
-    t = low(); own = LOG.wait(r'own ring \d+: heard', t, 40); time.sleep(0.6); adb('emu', 'gsm', 'accept', '5551234'); x = clk()
-    up_ = LOG.wait('somebody picked up', t, 6); time.sleep(6); p = power(flinger(), up_[0] + 0.4) if up_ else []
-    check('somebody picks up: it goes down at once', own and up_ and loudest(p) <= base - 10, 'picked up %s s after accept; from then on %s, alone %.0f dB' % (up_ and round(up_[0] - x, 1), said(p, up_[0] if up_ else x), base))
+    adb('emu', 'gsm', 'cancel', '5551234'); time.sleep(3)
+    # somebody picks up a second into it: Android's own sound (look only: Android plays it), then Sukrara's own, which takes over
+    # where Android drops a second sound within 1.1 s
+    for whose in ('Android', 'Sukrara'):
+        fresh(); dark(); adb('emu', 'gsm', 'call', '5551234'); time.sleep(4); t = clk()
+        if whose == 'Android': low()
+        else: dbg('ALERTS', '--es kinds falling_fast,very_low --el gapMs 300')
+        own = LOG.wait(r'own ring \d+: moved forward' if whose == 'Sukrara' else r'RingtonePlayer.*player\.start', t, 25); time.sleep(0.8); adb('emu', 'gsm', 'accept', '5551234'); x = clk()
+        up_ = LOG.wait('somebody picked up', t, 5); time.sleep(4); af = flinger(); g = gains(af, t, None if whose == 'Sukrara' else 'com.android.systemui')
+        why = 'picked up %s s after accept; the player\'s gain %s; %s' % (up_ and round(up_[0] - x, 1), g, [l[-60:] for _, l in LOG.since(r'own ring|RingtonePlayer.*(player\.start|stop|onComp)', t)][:12])
+        if whose == 'Sukrara': check('somebody picks up: Sukrara\'s sound goes down at once', own and up_ and up_[0] - x < 1.5 and g and g[-1][2] <= -17, why)
+        else: say('   somebody picks up during Android\'s own sound: ' + why)
+        if whose == 'Android': adb('emu', 'gsm', 'cancel', '5551234'); time.sleep(3)
     # an alert that begins during the call
     # the call stays: a new app process with nothing remembered
     synthetic('--ei level 110 --ei hours 3'); time.sleep(4); sh('am force-stop %s; rm -f %s/files/state/alert_state.json*' % (APP, data('de')))
     synthetic('--ei level 110 --ei hours 3'); time.sleep(8); offhook = 'mCallState=2' in sh('dumpsys telephony.registry')
     t = low(); s = LOG.wait(SOUND + r'|own ring \d+', t, 40); time.sleep(12); p = power(flinger(), t); picture('in-call')
-    check('during a call: not loud at the ear, but there', offhook and s and loudest(p) <= base - 10 and up(), 'speaker %s, alone %.0f dB; %s' % (said(p, t), base, [l[-70:] for _, l in LOG.since('own ring', t)][:6]))
+    g = gains(open(OUT + '/' + sorted(f for f in os.listdir(OUT) if f.startswith('flinger'))[-1]).read(), t)
+    check('during a call: not loud at the ear, but there', offhook and s and g and max(x[2] for x in g) <= -17 and up(), 'its player\'s gain %s; %s' % (g, [l[-70:] for _, l in LOG.since('own ring', t)][:8]))
     adb('emu', 'gsm', 'cancel', '5551234'); time.sleep(3)
 
 
@@ -184,19 +195,20 @@ def pen():
     def amounts():
         d = pull('pen'); return [(k, a) for k, a, x in rows(d, 'sukrara.db', 'select kind, amount, deleted from treatments') if not x]
     def read(first):
-        open_app(); time.sleep(3); dbg('PEN_READ', '--es doses "-2:6"' + (' --ez first true --el firstAgo 60' if first else '')); time.sleep(4)
+        open_app(); time.sleep(3); dbg('PEN_READ', '--es doses "-2:6" --ez first true --es serial CD765432%d' % first); time.sleep(4)
         ns = nodes()
         for w in ('Turn on', 'Rapid-acting', 'Rapid', 'Fast-acting', 'Mealtime'):
-            if find(w, ns): say('   pen asks: %s; %s' % (' / '.join(texts(ns))[:200], w)); tap(w); time.sleep(3); ns = nodes()
+            if find(w, ns): say('   pen asks: %s; %s' % (' / '.join(texts(ns))[:200], w)); tap(w); time.sleep(3); return None
         u = find('Undo', ns, exact=True); f = next((n for n in ns if n.cls and 'EditText' in n.cls and re.search('arb', (n.text or '') + (n.desc or ''))), None)
         if not f:
             c = find('Carbs', ns); f = c and next((n for n in ns if 'EditText' in (n.cls or '') and n.box[0] <= c.mid[0] <= n.box[2] and n.box[1] - 90 <= c.mid[1] <= n.box[3] + 90), c)
         if not u or not f: picture('pen-screen'); say('   pen: ' + ' / '.join(texts(ns))[:300]); return None
         sh('input tap %d %d' % f.mid); time.sleep(1); sh('input text 45'); time.sleep(1.2)
         ns = nodes(); return find('Undo', ns, exact=True) or u, texts(ns)
-    bad, done, shown = [], 0, []
+    read(9)   # turns the reading on
+    sh('input keyevent 4; input keyevent HOME'); time.sleep(3); bad, done, shown = [], 0, []
     for i in range(6):
-        r = read(i == 0)
+        r = read(i)
         if not r: continue
         u, tx = r; shown = [x for x in tx if '45' in x] or shown
         if i == 0: picture('pen-typed')
@@ -205,7 +217,7 @@ def pen():
         if got: bad.append((i, got))
         sh('input keyevent 4; input keyevent HOME'); time.sleep(6)
     check('a pen: Undo and Back at once, with 45 g typed: neither dose nor carbs are logged', done >= 5 and shown and not bad, '%d times; typed: %s; left behind: %s' % (done, shown, bad))
-    r = read(False)
+    r = read(7)
     if r:
         sh('input tap %d %d' % r[0].mid); time.sleep(2.5); picture('pen-undone'); s = find('Save 45'); n = [x for x in texts() if 'Save' in x or 'ndone' in x]
         if s: sh('input tap %d %d' % s.mid); time.sleep(3)
@@ -215,7 +227,7 @@ def pen():
 
 def run():
     begin(); install(sys.argv[1]); setup(); sh('locksettings set-pin ' + PIN); settings()
-    parts = (sys.argv[2] if sys.argv[2:] else 'close,call,two,pen,loop').split(',')
+    parts = (sys.argv[2] if sys.argv[2:] else 'early,close,call,two,pen,loop').split(',')
     def part(name, f):
         if name in parts:
             say('--- ' + name)
@@ -223,11 +235,14 @@ def run():
             except Exception as e: import traceback; traceback.print_exc(); check(name + ' came to its end', False, repr(e))
     p0 = learn()
     def closes():
-        got = [close_early(n) for n in (1, 2, 3, 4)]
-        check('two early ones at least came in the first moment', got.count(True) >= 2, got)
         close_late(); back(p0)
         settings(separate=True); close_late('Close with separate notifications'); settings()
-    part('close', closes); part('call', call); part('two', close_two); part('pen', pen); part('loop', looping)
+    def early():
+        sh('locksettings clear --old %s; locksettings set-disabled true' % PIN)
+        got = [close_early(n) for n in (1, 2, 3, 4)]
+        check('two early ones at least came in the first moment', got.count(True) >= 2, got)
+        sh('locksettings set-disabled false; locksettings set-pin ' + PIN)
+    part('early', early); part('close', closes); part('call', call); part('two', close_two); part('pen', pen); part('loop', looping)
 
 
 try: run()

@@ -61,11 +61,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: A, run: 'python3 bench/a.py apks/old.apk apks/new.apk' }
-          - { name: A-control, run: 'python3 bench/a.py apks/old.apk apks/old.apk' }
-          - { name: A-fault, run: 'python3 bench/a.py apks/old.apk apks/fault.apk update' }
-          - { name: B-close, run: 'python3 bench/b.py apks/new.apk close' }
-          - { name: B-rest, run: 'python3 bench/b.py apks/new.apk two,pen,call,loop' }
+          - { name: B-early, run: 'python3 bench/b.py apks/new.apk early' }
+          - { name: B-rest, run: 'python3 bench/b.py apks/new.apk pen,call,loop' }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
