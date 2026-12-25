@@ -23,6 +23,7 @@ import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.librelinkup.LluUploader
+import app.mauri.sukrara.integrations.upload.Span
 import app.mauri.sukrara.integrations.upload.UploadStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1229,6 +1230,36 @@ class LibreViewUploaderTest {
                     .sensors
                     .count { it.sent.isNotEmpty() },
             )
+        }
+
+    /** The version before (0.28.1) kept no start: the day of the update is the only one it can matter. */
+    @Test
+    fun `a sensor that ended before the update still sends what waited, though the next one is heard first`() =
+        runBlocking {
+            signedInAndOn()
+            clock.advance(Duration.ofHours(5))
+            val began = clock.now().epochSecond - 60L * 20_160
+            val waits = listOf(20_100, 20_105).map { LvGlucose(it, 118, began + 60L * (it + 1)) }
+            store.update {
+                it.copy(sensors = listOf(LvSensorState("3MH000ABCD", listOf(Span(19_000, 20_095)), registered = true, startSent = true)))
+            }
+            unsent.update { LvUnsent("3MH000ABCD", waits) }
+            uploader = newUploader()
+            uploader.load()
+
+            clock.advance(Duration.ofMinutes(80))
+            sensor.value = CurrentSensor("3MH000EFGH", clock.now() - Duration.ofMinutes(80), clock.now() + Duration.ofDays(14))
+            uploader.hear(LvReadings("3MH000EFGH", null, listOf(LvGlucose(60, 99, clock.now().epochSecond - 1000))))
+            assertEquals(
+                began,
+                unsent.data
+                    .first()
+                    .before
+                    ?.start,
+            )
+            repeat(3) { uploader.cycle() }
+            val old = LibreViewPayload.histor("3MH000ABCD")
+            assertEquals(listOf(old or 20_100L, old or 20_105L, LibreViewPayload.histor("3MH000EFGH") or 60L), glucoseRecords())
         }
 
     /** A phone whose battery died can start months back until it has the network: what waits for the person's word still does. */

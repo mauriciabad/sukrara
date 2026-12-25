@@ -358,6 +358,7 @@ a real account). After a scan, and without one too: two apps of one account both
 | A phone away or off for up to 24 hours | the sensor's kept values go up: no new scan, and LibreView names no other device |
 | A phone away or off for longer | what is older than the sensor's last 24 hours is missing, as before: Android asks the sensor for no more, so Sukrara's own graph lacks it too |
 | Updated in the middle of a sensor | nothing: what went up is remembered; a sensor scanned before the update goes by LibreView's word alone |
+| Updated between two sensors, with values of the first one waiting | they go: its start, which the version before didn't keep, is told by a value's time and minute |
 | The same phone scans its sensor again (out of reach, forgotten and set up again) | the same: its first scan counts |
 | The account signed out and in again | nothing is lost: what was read meanwhile waits |
 | Another device signed in to LibreView and never read the sensor | at *Take over* all goes up that this phone read since its last silence of 5 minutes; what is older is offered on the same page |

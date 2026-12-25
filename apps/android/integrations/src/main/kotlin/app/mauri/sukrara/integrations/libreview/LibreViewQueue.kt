@@ -463,8 +463,8 @@ object LibreViewQueue {
 
     /**
      * What to keep now that [now] is what the sensor in use has unsent and [kept] what was kept so far: of the sensors
-     * before it, what LibreView still lacks of its time here stays too, once its start is known, for as long as a new entry
-     * would go up ([WINDOW_S]).
+     * before it, what LibreView still lacks of its time here stays too, for as long as a new entry would go up ([WINDOW_S]).
+     * A start that isn't known (kept by a version that didn't write it, up to 0.28.1) is told by a value's time and minute.
      */
     fun keep(
         kept: LvUnsent,
@@ -479,8 +479,9 @@ object LibreViewQueue {
                 .mapNotNull { l ->
                     val first = state.sensors.firstOrNull { it.serial == l.serial }?.scannedS ?: 0
                     val here = l.history.filter { it.epochSec + LvOwn.TOLD_S > first && it.epochSec > nowS - WINDOW_S }
+                    val start = l.start.takeIf { it > 0 } ?: l.history.lastOrNull()?.let { it.epochSec - 60L * (it.lifeCount + 1) }
                     unsent(l.serial, here, state)
-                        .copy(start = l.start, wearMin = l.wearMin)
+                        .copy(start = start ?: 0, wearMin = l.wearMin)
                         .takeIf { it.history.isNotEmpty() && it.start > 0 }
                 }
         return now.copy(before = rests.take(SENSORS - 1).foldRight(null as LvUnsent?) { l, older -> l.copy(before = older) })
