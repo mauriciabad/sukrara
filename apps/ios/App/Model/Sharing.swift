@@ -1,0 +1,119 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+
+// Sharing your own glucose, as the screens know it: plain values, like the other facts. Android's owner engine fills it.
+
+/// `sharing`: who follows you, who asks to, and how it goes out.
+nonisolated struct SharingFacts: Equatable, Sendable {
+    enum State: Equatable, Sendable {
+        /// Not known yet: what was kept is being read.
+        case starting
+        /// This iPhone reads no sensor or account of yours now. Nothing goes out; whoever follows stays allowed.
+        case notYours
+        /// Nobody was ever invited. The first invite makes the identity.
+        case never
+        /// What this iPhone kept of it can't be read, so nobody gets anything. `passes`: iOS keeps it locked until the first
+        /// unlock after a start, and it is tried again by itself. Never treated as `never`: that would cut everyone off.
+        case unreadable(passes: Bool)
+        case sharing
+        /// Another phone shares as you. Followers and requests wait until `goOn()`; `reaches` = readings still arrive.
+        case elsewhere(reaches: Bool)
+    }
+
+    /// The way to the followers. Nothing here says that a follower has read something.
+    enum Reach: Equatable, Sendable { case off, connecting, connected }
+
+    var state = State.starting
+    /// How your followers see you; nil = never said.
+    var name: String?
+    /// The switch. Off: nothing leaves this iPhone, and everyone stays allowed.
+    var isOn = true
+    var reach = Reach.off
+    /// Allowed now, the first one first.
+    var followers: [Follower] = []
+    /// Waiting for your answer, the oldest first.
+    var requests: [FollowRequest] = []
+    /// Sent, not used and not expired.
+    var invites: [SentInvite] = []
+    /// Somebody with a newer Sukrara tried to join, or follows: this iPhone is the one to update.
+    var updateHere = false
+
+    /// Entries, readings and alerts go out now, or as soon as there is internet.
+    var shares: Bool {
+        switch state {
+        case .sharing, .elsewhere: isOn && !followers.isEmpty
+        case .starting, .notYours, .never, .unreadable: false
+        }
+    }
+}
+
+nonisolated struct Follower: Equatable, Identifiable, Sendable {
+    /// Never shown: a key.
+    var id: String
+    var name: String
+    var since: Date
+    var canAdd: Bool
+    /// Their Sukrara speaks another version: true = they update, false = this iPhone does; nil = the same.
+    var updatesThere: Bool?
+}
+
+/// Someone opened an invite and asks to follow you.
+nonisolated struct FollowRequest: Equatable, Identifiable, Sendable {
+    var id: String
+    /// As they call themselves.
+    var name: String
+    /// What you called the invite they used; empty = nothing.
+    var label: String
+    var asked: Date
+    var invited: Date?
+    /// As you chose on the invite: where the switch starts.
+    var canAdd: Bool
+    /// Four digits; their phone shows the same.
+    var code: String
+    /// Other phones tried this invite too: the link got around. `allow` then needs the code, typed from their phone.
+    var needsCode: Bool
+}
+
+nonisolated struct SentInvite: Equatable, Identifiable, Sendable {
+    var id: String
+    var label: String
+    var sent: Date
+    var ends: Date
+    var canAdd: Bool
+}
+
+/// THE seam for sharing your own glucose, beside `Logic` (`Logic.sharing`); its state comes as `Fact.sharing(SharingFacts)`,
+/// told before the answer of what changed it.
+/// Refusals: `.notStored` the disk or the keychain refused; `.notAllowed` the state doesn't let you (`starting`, `notYours`,
+/// `unreadable`, `elsewhere`); `.offline` the switch is off and it has to go over the internet.
+protocol Sharing: AnyObject {
+    /// A link for one person, good for a day and for one phone. The first one ever makes the identity and needs `name`
+    /// (`set(name:)` before, or `.notAllowed`). It works without internet: it goes out once there is some.
+    func invite(label: String, canAdd: Bool) async -> Result<SentInvite.Link, Refusal>
+    /// Success = they get your glucose from now on, and the last day. `.used` = the request is gone or expired: a new invite.
+    /// `.otherCode` = it needs the code of their phone, and `code` isn't it.
+    func allow(_ request: FollowRequest.ID, canAdd: Bool, code: String?) async -> Answer
+    /// They hear it. The invite is used up.
+    func deny(_ request: FollowRequest.ID) async -> Answer
+    /// They hear it, and get nothing more from now on: what goes out next has a new key.
+    func remove(_ follower: Follower.ID) async -> Answer
+    func set(canAdd: Bool, for follower: Follower.ID) async -> Answer
+    /// How your followers see you; they hear it at once.
+    func set(name: String) async -> Answer
+    /// The switch: a pause. Nobody is told; on their side it looks like no data.
+    func set(on: Bool) async -> Answer
+    /// Ends it for everyone: each follower hears it and is removed, each request is denied, invites no longer work.
+    /// Afterwards the state is `sharing` with nobody in it; inviting again starts anew.
+    func stop() async -> Answer
+    /// `elsewhere`: the other phone doesn't share any more, so this one goes on.
+    func goOn() async -> Answer
+}
+
+extension SentInvite {
+    nonisolated struct Link: Equatable, Sendable {
+        var invite: SentInvite
+        var url: URL
+    }
+}

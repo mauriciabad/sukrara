@@ -39,6 +39,8 @@ nonisolated enum Refusal: Error, Equatable, Sendable {
     case noNfc, noAnswer, timedOut, libre2, notASensor, sensorEnded, otherAccount
     /// LibreView: new terms to accept in its app, too many tries, down for maintenance.
     case terms, tooManyTries, maintenance
+    /// Allowing somebody whose invite got around: the code isn't the one on their phone.
+    case otherCode
     /// This build can't do it yet.
     case noLogic
 }
