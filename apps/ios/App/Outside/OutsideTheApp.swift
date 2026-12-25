@@ -89,13 +89,12 @@ final class OutsideTheApp: Outside {
         }
         // from then on the value is no longer now's: the widget draws it struck through, with its time
         let stale = facts.card?.latest.map { Date(timeIntervalSince1970: $0.t + ($0.stale ?? 300)) }
-        let app = UIApplication.shared
-        let id = app.beginBackgroundTask(withName: "live activity")
+        let release = PhoneAlerts.awake("live activity")
         let before = line
         line = Task {
             await before?.value
             await bring(state, stale: stale, inFront: inFront)
-            app.endBackgroundTask(id)
+            release()
         }
     }
 

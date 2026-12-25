@@ -14,20 +14,37 @@ final class IPhoneRings: SystemRings {
 
     /// Reads again what the person allows, for the next ring.
     func refresh() async {
-        timeSensitiveAllowed = await center.notificationSettings().timeSensitiveSetting == .enabled
+        let center = center
+        guard let setting = await atMost(3, { await center.notificationSettings().timeSensitiveSetting }) else {
+            return
+        }
+        timeSensitiveAllowed = setting == .enabled
     }
 
     func add(_ request: UNNotificationRequest) async -> (any Error)? {
-        do {
-            try await center.add(request)
-            return nil
-        } catch {
+        let center = center
+        let answer: Result<Void, any Error>? = await atMost(Self.patience) {
+            do { return .success(try await center.add(request)) } catch { return .failure(error) }
+        }
+        switch answer {
+        case .success: return nil
+        case .failure(let error):
             AppLog.alerts.error("notification not taken: \(error.localizedDescription, privacy: .public)")
             return error
+        case nil:
+            AppLog.alerts.error("notification: no answer from iOS")
+            return NoAnswer()
         }
     }
 
-    func waiting() async -> [UNNotificationRequest] { await center.pendingNotificationRequests() }
+    /// How long iOS may take to answer before the next thing is asked.
+    private static let patience = 4.0
+    private struct NoAnswer: Error {}
+
+    func waiting() async -> [UNNotificationRequest] {
+        let center = center
+        return await atMost(Self.patience) { await center.pendingNotificationRequests() } ?? []
+    }
     func removeWaiting(_ ids: [String]) { center.removePendingNotificationRequests(withIdentifiers: ids) }
     func removeDelivered(_ ids: [String]) { center.removeDeliveredNotifications(withIdentifiers: ids) }
 
@@ -36,7 +53,8 @@ final class IPhoneRings: SystemRings {
     func alarms() -> [UUID: Bool]? {
         guard let alarms = try? AlarmManager.shared.alarms else { return nil }
         return Dictionary(
-            alarms.filter { $0.id != PhoneAlerts.tryID }.map { ($0.id, $0.state == .alerting) }) { $1 }
+            alarms.filter { $0.id != PhoneAlerts.tryID }.map { ($0.id, $0.state == .alerting) }
+        ) { $1 }
     }
 
     func setAlarm(_ alarm: AlarmToSet) async throws {
@@ -49,7 +67,14 @@ final class IPhoneRings: SystemRings {
         let configuration = AlarmManager.AlarmConfiguration<GlucoseAlarm>.alarm(
             schedule: .fixed(alarm.at), attributes: attributes, stopIntent: StopAlarm(id: alarm.id),
             secondaryIntent: OpenFromAlarm(id: alarm.id), sound: alarm.sound.map { .named($0) } ?? .default)
-        do { _ = try await AlarmManager.shared.schedule(id: alarm.id, configuration: configuration) } catch {
+        let id = alarm.id
+        let failure: (any Error)?? = await atMost(Self.patience) {
+            do {
+                _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration)
+                return nil
+            } catch { return error }
+        }
+        if let error = failure ?? NoAnswer() {
             AppLog.alerts.error("alarm not taken: \(String(describing: error), privacy: .public)")
             throw error
         }
