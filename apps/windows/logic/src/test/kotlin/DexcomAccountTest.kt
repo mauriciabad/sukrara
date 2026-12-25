@@ -281,8 +281,7 @@ class DexcomAccountTest {
                 assertNull(p.pick(waits.id, same = false))
                 assertTrue(p.history!! > history)
                 assertEquals(emptyList<Double>(), p.amounts())
-                p.shows(205)
-                assertEquals(setOf(205), p.values())
+                p.showsOnly(205)
                 assertEquals("other", p.account().account)
                 assertNull(p.account().waits)
                 assertEquals(KIND, p.last<Sources>().kept.single().kind)
@@ -300,8 +299,7 @@ class DexcomAccountTest {
                     assertNull(p.signIn("made-up"))
                     p.account().waits?.let { assertNull(p.pick(it.id, same = false)) }
                 }
-                p.shows(118)
-                assertEquals(setOf(118), p.values())
+                p.showsOnly(118)
                 assertEquals(listOf(22.0), p.amounts())
                 // the same person's other account: the history goes on
                 val history = p.history
@@ -339,8 +337,7 @@ class DexcomAccountTest {
                 anas = p.last<Sources>().kept.single().id
                 dexcom.does("share=on")
                 assertNull(p.ask { Retry(it, KIND) })
-                p.shows(205)
-                assertEquals(setOf(205), p.values())
+                p.showsOnly(205)
                 p.logs(33)
                 // of the one that is read nobody was asked: never done when nothing was
                 assertEquals("unknown", p.pick(p.account().reads, same = false))
@@ -357,8 +354,7 @@ class DexcomAccountTest {
                 assertTrue("mixed: ${p.values()}", p.values().all { it == 205 })
                 Thread.sleep(2_000)
                 if (p.account().reads == null) assertNull(p.signIn("made-up"))
-                p.shows(205)
-                assertEquals(setOf(205), p.values())
+                p.showsOnly(205)
                 assertTrue("${p.amounts()}", p.amounts() in listOf(emptyList(), listOf(33.0)))
             }
             LogicProcess.opensNext(dir, anas)

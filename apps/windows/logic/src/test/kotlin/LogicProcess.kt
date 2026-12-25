@@ -4,6 +4,8 @@
 package app.mauri.sukrara.desktop
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
@@ -96,6 +98,17 @@ class LogicProcess(
             check(System.nanoTime() < end) { "${now()} shows, not $mgdl, after $s s; its log: ${log()}" }
             Thread.sleep(50)
         }
+    }
+
+    /** [mgdl] shows, and no other value is among the readings of the history that is here: the value goes first, their line a moment later. */
+    fun showsOnly(mgdl: Int) {
+        shows(mgdl)
+        val end = System.nanoTime() + 20_000_000_000
+
+        fun here() =
+            got.mapNotNull { it.m as? Readings }.let { all -> all.filter { it.history == all.last().history }.flatMap { it.list } }.map { it[1].jsonPrimitive.int }.toSet()
+        while (here().isEmpty() && System.nanoTime() < end) Thread.sleep(50)
+        check(here() == setOf(mgdl)) { "not $mgdl alone: ${here()}" }
     }
 
     fun awaitOrNull(

@@ -239,8 +239,7 @@ class SitesTest {
                 // from the first line on: whoever is shown now is alone
                 assertNull(units(p.last<Pump>()))
                 assertEquals(emptyList<Double>(), p.last<Treatments>().amounts())
-                p.shows(205)
-                assertEquals(setOf(205), p.values())
+                p.showsOnly(205)
                 assertEquals(b.url, p.site().held)
                 assertEquals(listOf(KIND to "a.example"), p.last<Sources>().kept.map { it.kind to it.name })
                 val asked = a.asked.get()
@@ -302,8 +301,7 @@ class SitesTest {
                 // from the first line on: whoever is shown now is alone
                 assertFalse("${p.values()}", 118 in p.values())
                 assertFalse("${p.last<Treatments>().amounts()}", 22.0 in p.last<Treatments>().amounts())
-                p.shows(205)
-                assertEquals(setOf(205), p.values())
+                p.showsOnly(205)
                 p.sees<Treatments>("what the site has") { it.amounts() == listOf(41.0) }
                 anas = p.last<Sources>().kept.single().id
                 p.logs(33)
@@ -321,8 +319,7 @@ class SitesTest {
                 assertTrue("mixed: ${p.values()}", p.values().all { it == 205 })
                 // the change that was cut off may be done only now, behind `ready`: then the window asks anew
                 assertTrue("still changing", within(20) { p.connect(site).also { assertTrue(it, it == null || it == "changed") } == null })
-                p.shows(205)
-                assertEquals(setOf(205), p.values())
+                p.showsOnly(205)
                 p.sees<Treatments>("what the site has") { it.amounts() == listOf(33.0, 41.0) }
             }
             LogicProcess.opensNext(dir, anas)
