@@ -4104,12 +4104,12 @@
         }
       }
     },
-    "A site of your own, about 2 min late" : {
+    "A personal site, about 2 min late" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un sitio propio, unos 2 min tarde"
+            "value" : "Un sitio personal, unos 2 min tarde"
           }
         }
       }

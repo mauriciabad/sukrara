@@ -28,14 +28,13 @@ struct ChangeSourceFlow: View {
                 .navigationTitle("Whose glucose?")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { close }
-                .navigationDestination(for: StartStep.self) { step in
-                    page(step).toolbar { close }
-                }
+                .navigationDestination(for: StartStep.self) { page($0) }
         }
         // asked: the request waits on home, or beside the source in use
         .onChange(of: model.link.state) { if case .requested = model.link.state { dismiss() } }
     }
 
+    /// On the first page only: the others have iOS's way back, and the sheet goes away with a swipe down.
     private var close: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
     }

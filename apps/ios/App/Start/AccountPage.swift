@@ -14,7 +14,7 @@ struct AccountRows<Value: Hashable>: View {
         row(.dexcomShare, "The Dexcom app sends it there")
         ChoiceLabel(title: "MiniMed CareLink", line: "From an insulin pump") { ServiceLogo(kind: .careLink) }
             .greyedRow(.notYet, says: Greyed.notYet.reason)
-        row(.nightscout, "A site of your own, about 2 min late")
+        row(.nightscout, "A personal site, about 2 min late")
     }
 
     private func row(_ kind: SourceKind, _ line: LocalizedStringKey) -> some View {
@@ -119,6 +119,8 @@ struct AccountPage: View {
             Text(verbatim: Words.text($0, kind, now: .now))
         }
         .problemAlert($problem)
+        // back here, the account just used is offered
+        .onDisappear { isAnother = false }
         .confirmationDialog(
             "Stop following \(Words.person(model.followed))?",
             isPresented: Binding(get: { leaves != nil }, set: { if !$0 { leaves = nil } }), titleVisibility: .visible,
@@ -239,6 +241,8 @@ struct AccountPage: View {
 
     private func signIn() {
         guard isFilled else { return }
+        // the account is known the moment it answers: the form stays until the next page covers it
+        isAnother = true
         let login: SourceLogin =
             switch kind {
             case .dexcomShare: .dexcomShare(region: region, name: self.login, password: secret)
