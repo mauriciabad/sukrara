@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 
 /** When CareLink's sign-in says the browser won't ask the phone's password manager (#315). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class BrowserAutofillTest {
     private val other = ComponentName("org.example.passwords", "org.example.passwords.Fill")
     private val google = ComponentName("com.google.android.gms", "com.google.android.gms.autofill.service.AutofillService")

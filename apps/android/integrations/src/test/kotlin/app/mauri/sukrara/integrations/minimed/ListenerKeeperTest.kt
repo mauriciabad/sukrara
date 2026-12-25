@@ -26,6 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /**
  * #315: whenever a source wants the notification listener and the access is on, it ends up bound, in whatever order
@@ -34,6 +35,7 @@ import org.robolectric.Shadows.shadowOf
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33, 36])
 class ListenerKeeperTest {
     private class System {
         var access = true

@@ -27,25 +27,29 @@ public enum NightscoutEntries {
     /// Below this an `sgv` is a sensor's error code (Nightscout's `errorcodes`: 1 to 12) or nothing, never a LO.
     static let firstGlucose = 13
 
-    /// `body` (the decoded JSON array) → entries oldest first, one per time (the first in the body stays).
-    public static func parse(_ body: Any, device: String?) -> [Entry] {
-        guard let list = body as? [[String: Any]] else { return [] }
+    /// `body` (the decoded JSON array) → entries oldest first, one per time (the first in the body stays). nil = it can't be
+    /// read (no list, or no entry in it has a time and a number): never that the site has none.
+    public static func parse(_ body: Any, device: String?) -> [Entry]? {
+        guard let list = body as? [Any] else { return nil }
         var seen = Set<TimeInterval>()
         var out: [Entry] = []
-        for e in list {
-            let type = e["type"] as? String
-            guard type == "sgv" || (type == nil && e["sgv"] != nil) else { continue }
-            if let device, let d = e["device"] as? String, d == device || d.hasPrefix(device + " · ") { continue }
-            guard let t = time(e), let mgdl = number(e["sgv"]).map({ Int($0.rounded(.toNearestOrAwayFromZero)) }),
-                mgdl >= firstGlucose
-            else { continue }
-            guard seen.insert(t).inserted else { continue }
-            let rate = (e["delta"] as? NSNumber).flatMap { n -> Double? in
-                CFGetTypeID(n) == CFBooleanGetTypeID() ? nil : n.doubleValue / 5
+        var unread = false
+        var read = false
+        for any in list {
+            let e = any as? [String: Any] ?? [:]
+            // a finger stick or a calibration
+            if let type = e["type"] as? String, type != "sgv" { continue }
+            guard let t = time(e), let sgv = number(e["sgv"]) else {
+                unread = true
+                continue
             }
-            out.append(Entry(t: t, mgdl: mgdl, rate: rate))
+            read = true
+            if let device, let d = e["device"] as? String, d == device || d.hasPrefix(device + " · ") { continue }
+            let mgdl = Int(sgv.rounded(.toNearestOrAwayFromZero))
+            guard mgdl >= firstGlucose, seen.insert(t).inserted else { continue }
+            out.append(Entry(t: t, mgdl: mgdl, rate: AnswerNumber.of(e["delta"]).map { $0 / 5 }))
         }
-        return out.sorted { $0.t < $1.t }
+        return unread && !read ? nil : out.sorted { $0.t < $1.t }
     }
 
     /// An entry's or treatment's time in epoch s: `date` (ms), else `mills` (ms), else `dateString` (ISO 8601).
@@ -58,12 +62,8 @@ public enum NightscoutEntries {
 
     /// A JSON number, or a numeric string ("142.6"); nil for anything else (a Bool too).
     static func number(_ v: Any?) -> Double? {
-        if let n = v as? NSNumber {
-            guard CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite else { return nil }
-            return n.doubleValue
-        }
-        if let s = v as? String, let d = Double(s.trimmingCharacters(in: .whitespaces)), d.isFinite { return d }
-        return nil
+        guard let s = v as? String else { return AnswerNumber.of(v) }
+        return Double(s.trimmingCharacters(in: .whitespaces)).flatMap(AnswerNumber.sane)
     }
 }
 

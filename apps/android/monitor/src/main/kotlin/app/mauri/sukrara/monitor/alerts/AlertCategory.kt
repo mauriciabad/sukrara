@@ -36,6 +36,8 @@ object AlertCategory {
         val filter: Int,
         val allowsAlarms: Boolean,
         val allowsReminders: Boolean,
+        /** What overrides Do Not Disturb gets through: from Android 15 a mode can say no to that too (*Apps*: none). */
+        val allowsOverrides: Boolean = true,
     ) {
         companion object {
             /** Null when Android can't say (the notification service unreachable). */
@@ -50,11 +52,14 @@ object AlertCategory {
                 ) {
                     return Dnd(filter, allowsAlarms = false, allowsReminders = false)
                 }
-                val categories = nm.consolidatedNotificationPolicy.priorityCategories
+                val policy = nm.consolidatedNotificationPolicy
+                val categories = policy.priorityCategories
                 return Dnd(
                     filter,
                     allowsAlarms = categories and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS != 0,
                     allowsReminders = categories and NotificationManager.Policy.PRIORITY_CATEGORY_REMINDERS != 0,
+                    // `Policy.allowPriorityChannels` is hidden from apps, the text isn't; where that says nothing, they get through
+                    allowsOverrides = "allowPriorityChannels=false" !in policy.toString(),
                 )
             }
         }

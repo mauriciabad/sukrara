@@ -74,6 +74,13 @@ class SettingsPagesTest {
             "pump.line.place",
             // Settings › Lock screen
             "lock.treatmentTime",
+            // Settings › Android Auto (#366)
+            "car.on",
+            "car.look",
+            "car.size",
+            "car.axisLabels",
+            "car.metrics",
+            "car.ownCard",
             // Settings › Advanced › Root
             "root.use",
             "alerts.on",

@@ -36,6 +36,8 @@ data class AlertRecord(
     val monitoring: Boolean = false,
     /** The followed person's name for a follower's notifications. */
     val who: String? = null,
+    /** The settings of theirs that a follower's rules last ran with ([AlertSettingsCodec]); null = this phone's own (#390). */
+    val theirs: String? = null,
     /** The sensor's life (no `no_data` while it is warming up or has ended), also for the receiver. */
     val sensor: SavedSensor? = null,
     /** The alerts' recent history, oldest first ([AlertNotes.MAX] lines). */
@@ -52,6 +54,8 @@ data class AlertRecord(
      * record says that they rang; they ring again until one is heard, answered or over, or no longer news.
      */
     val unheardSince: Map<String, Long> = emptyMap(),
+    /** How often a ring of an alert that is up has only vibrated (#372), by its firing's id. */
+    val vibrated: Map<String, Int> = emptyMap(),
     /** A follower's pump alarms up (SPEC §8): the same alarm never rings twice, a swiped one stays away. */
     val pump: PumpAlertsState? = null,
     /** The unexplained-high checklist (SPEC §9): asked in this high, up, swiped, and its recent readings. */
@@ -60,6 +64,8 @@ data class AlertRecord(
     val sensorEnded: SavedSensorEnded? = null,
     /** Since when its source's readings get their 15 min to come after a start (epoch s); null = none waited for. */
     val sensorWaits: Long? = null,
+    /** Until when [sensor] holds after a start without a word of its source (epoch s); null = it has said something. */
+    val sensorKept: Long? = null,
     /** The last reading that came here while it was new, and of which sensor; null = none yet. */
     val sensorRead: SavedSensorRead? = null,
     /** The end of the last sensor known, for a source that later says *ended* without its date; null = none. */

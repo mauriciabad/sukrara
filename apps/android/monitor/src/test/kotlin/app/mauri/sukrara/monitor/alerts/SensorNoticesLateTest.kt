@@ -24,10 +24,12 @@ import app.mauri.sukrara.core.testing.InMemoryReadingsRepository
 import app.mauri.sukrara.core.testing.InMemorySettingsRepository
 import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.TestDispatchers
+import app.mauri.sukrara.monitor.LiveNotification
 import app.mauri.sukrara.monitor.hub.GlucoseHubImpl
 import app.mauri.sukrara.monitor.hub.MonitorRecord
 import app.mauri.sukrara.monitor.notify.Channels
 import app.mauri.sukrara.monitor.notify.NotificationIds
+import app.mauri.sukrara.monitor.notify.SoundGap
 import app.mauri.sukrara.monitor.sensorend.SensorEndMemory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,7 +48,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 import java.time.Instant
 
 /**
@@ -55,7 +59,7 @@ import java.time.Instant
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class SensorNoticesLateTest {
     private class Hub : GlucoseHub {
         override val state = MutableStateFlow(GlucoseState.Initial)
@@ -107,22 +111,25 @@ class SensorNoticesLateTest {
         begun: Instant? = null,
     ) = hub.state.update { it.copy(spec = spec, source = status, sensor = sensor, sensorOf = spec, monitoringStartedAt = begun) }
 
-    private fun TestScope.service(hub: GlucoseHub = this@SensorNoticesLateTest.hub) {
+    private fun TestScope.service(hub: GlucoseHub = this@SensorNoticesLateTest.hub): AlertsModule {
         Channels.create(ctx)
-        AlertsModule(
-            context = ctx,
-            hub = hub,
-            alertSettings = InMemorySettingsRepository(),
-            alertRecord = InMemoryStateStore(AlertRecord()),
-            sensorEndRecord = plan,
-            treatments = flowOf(emptyList()),
-            restarter = {},
-            clock = clock,
-            scope = backgroundScope,
-            dispatchers = TestDispatchers(StandardTestDispatcher(testScheduler)),
-            needsBluetooth = flowOf(false),
-        ).attach(backgroundScope)
+        val module =
+            AlertsModule(
+                context = ctx,
+                hub = hub,
+                alertSettings = InMemorySettingsRepository(),
+                alertRecord = InMemoryStateStore(AlertRecord()),
+                sensorEndRecord = plan,
+                treatments = flowOf(emptyList()),
+                restarter = {},
+                clock = clock,
+                scope = backgroundScope,
+                dispatchers = TestDispatchers(StandardTestDispatcher(testScheduler)),
+                needsBluetooth = flowOf(false),
+            )
+        module.attach(backgroundScope)
         runCurrent()
+        return module
     }
 
     private fun countdowns(id: Int = NotificationIds.SENSOR_WARMUP) =
@@ -188,6 +195,29 @@ class SensorNoticesLateTest {
             reads(SourceSpec.YourSensor, SourceStatus.Connecting)
             runCurrent()
             assertEquals(1, countdowns())
+        }
+
+    /** #370: what Android calls an unlock may be an alarm that lights the screen, and the reminder's sound would end the alarm's. */
+    @Test
+    fun `a reminder that an unlock brings forward waits until no alert sounds`() =
+        runTest {
+            plan.answers.value = true
+            clock.instant = Instant.parse("2026-01-16T06:50:00Z")
+            reads(SourceSpec.YourSensor, SourceStatus.Connecting, SensorState.Active(Instant.parse("2026-01-17T14:30:00Z"), "worn"))
+            val module = service()
+            // the day before the end, two hours before the reminder's own time
+            clock.instant = Instant.parse("2026-01-16T07:00:00Z")
+
+            fun reminders(): Int {
+                shadowOf(ctx.mainLooper).idleFor(Duration.ofSeconds(3))
+                return countdowns(NotificationIds.SENSOR)
+            }
+            SoundGap.shared.alertRang()
+            module.sensorEnd.unlocked()
+            assertEquals("it sounds", 0, reminders())
+            shadowOf(ctx.mainLooper).idleFor(Duration.ofMillis(LiveNotification.RING_WINDOW_MS))
+            module.sensorEnd.unlocked()
+            assertEquals("it is over", 1, reminders())
         }
 
     /** The real hub: the source before runs on for a moment after the change, and the next one gives no dates. */

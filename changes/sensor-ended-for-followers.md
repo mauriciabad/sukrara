@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: feature
 ---
 - **Followers hear that the sensor ended**: a phone that shows someone else's glucose, and every Mac, now say *Sensor ended* when the

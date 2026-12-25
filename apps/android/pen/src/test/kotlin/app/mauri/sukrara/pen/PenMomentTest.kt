@@ -275,6 +275,8 @@ class PenMomentTest {
         val (kind, n) = p.posted.single()
         assertEquals(PenNotificationPorts.Kind.Read, kind)
         assertEquals("8.5u logged", n.extras.getString(Notification.EXTRA_TITLE))
+        val drop = app.mauri.sukrara.core.designsystem.R.drawable.ds_ic_status_sukrara
+        assertEquals("Sukrara's drop, also on the lock screen", listOf(drop, drop), listOf(n, n.publicVersion).map { it.smallIcon.resId })
         notices.sync(dosesQuestion, emptyList())
         assertEquals(PenNotificationPorts.Kind.Check, p.posted.last().first)
         assertEquals(

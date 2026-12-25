@@ -535,8 +535,9 @@ public actor NightscoutSource: NightscoutSourcing {
             NightscoutApi.entries(root, sinceMs: Int64(since.timeIntervalSince1970 * 1000), count: min(2000, minutes)),
             config: config)
         let s = log(for: config)
-        guard let json = try? JSONSerialization.jsonObject(with: body) else { throw Failure(outcome: .server) }
-        let entries = NightscoutEntries.parse(json, device: s.device)
+        guard let json = try? JSONSerialization.jsonObject(with: body),
+            let entries = NightscoutEntries.parse(json, device: s.device)
+        else { throw Failure(outcome: .server) }
         let readings = entries.compactMap { e -> Reading? in
             // a clock ahead of this Mac's: dropped (no reading from the future); LO / HI as the flags
             guard e.mgdl >= 1, e.mgdl <= 1000, e.t <= now.timeIntervalSince1970 + 60 else { return nil }
@@ -703,7 +704,7 @@ public actor NightscoutSource: NightscoutSourcing {
         // the log as it is now, with no wait from here to its save: an entry written here while this round asked the site is
         // never overwritten by an older copy
         var s = log(for: config)
-        if s.moved == true { s.arrive(site, window: window, at: ms) }
+        s.arrive(site, window: window, at: ms)
         var plan = s.plan(site, window: window)
         if docs.count >= NightscoutApi.treatmentsCount, let oldest = docs.compactMap(NightscoutPump.time).min() {
             plan.delete.removeAll { s.ledger.pulled.contains($0) && (s.entries[$0]?.t ?? .min) <= oldest }
@@ -974,7 +975,8 @@ public actor NightscoutSource: NightscoutSourcing {
             guard
                 let body = try? await call(
                     NightscoutApi.entries(root, sinceMs: sinceMs, count: Self.page, untilMs: upper), config: config),
-                let json = try? JSONSerialization.jsonObject(with: body), let raw = json as? [Any]
+                let json = try? JSONSerialization.jsonObject(with: body), let raw = json as? [Any],
+                let entries = NightscoutEntries.parse(json, device: s.device)
             else {
                 outcome = gen != generation || Task.isCancelled ? "interrupted" : "failed"
                 break
@@ -984,7 +986,7 @@ public actor NightscoutSource: NightscoutSourcing {
                 break
             }
             pages += 1
-            let readings = NightscoutEntries.parse(json, device: s.device).compactMap { e -> Reading? in
+            let readings = entries.compactMap { e -> Reading? in
                 guard e.mgdl >= 1, e.mgdl <= 1000, e.t <= now.timeIntervalSince1970 + 60 else { return nil }
                 return GlucoseRange.normalised(e.reading)
             }
@@ -992,7 +994,7 @@ public actor NightscoutSource: NightscoutSourcing {
             // a full page of this Mac's own uploads (left out) still leads further back
             guard
                 let oldest = readings.map(\.t).min()
-                    ?? NightscoutEntries.parse(json, device: nil).first.map({ Date(timeIntervalSince1970: $0.t) })
+                    ?? NightscoutEntries.parse(json, device: nil)?.first.map({ Date(timeIntervalSince1970: $0.t) })
             else { break }
             if pending.count >= Self.mergeEvery {
                 try? await history.readings.merge(pending)

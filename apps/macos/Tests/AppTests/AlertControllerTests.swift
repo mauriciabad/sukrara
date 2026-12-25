@@ -315,6 +315,7 @@ final class RecordingWake: WakeScheduling {
         c.perform(.mute(.low, minutes: 30))
         #expect(notifier.calls.contains(.muted(.low)))
         #expect(!c.ui.isAlerting)
+        notifier.calls = []
         c.perform(.unmute(.low))
         #expect(notifier.calls.contains(.unmuted(.low)))
     }

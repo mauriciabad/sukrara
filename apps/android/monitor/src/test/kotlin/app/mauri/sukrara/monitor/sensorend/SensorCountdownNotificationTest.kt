@@ -36,7 +36,6 @@ class SensorCountdownNotificationTest {
     private val now = 1_800_000_000L
 
     @Before fun setUp() {
-        ctx.applicationInfo.icon = android.R.drawable.star_on
         val main = ComponentName(ctx.packageName, "app.mauri.sukrara.MainActivity")
         val pm = shadowOf(ctx.packageManager)
         pm.addActivityIfNotPresent(main)

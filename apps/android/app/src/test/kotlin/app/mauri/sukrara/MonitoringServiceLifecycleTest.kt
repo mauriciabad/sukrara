@@ -47,7 +47,7 @@ import java.time.Instant
  * the background), it says so and stops instead of running unseen.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = MonitoringServiceLifecycleTest.Host::class)
+@Config(sdk = [33, 36], application = MonitoringServiceLifecycleTest.Host::class)
 class MonitoringServiceLifecycleTest {
     /** The app's MonitorHost on the real graph, whose storage never becomes ready. */
     class Host :

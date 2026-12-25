@@ -29,6 +29,7 @@ import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.Survived
 import app.mauri.sukrara.designsystem.alerts.AlertWords
+import app.mauri.sukrara.designsystem.platform.PhoneVersion
 import app.mauri.sukrara.graph.BarParts
 import app.mauri.sukrara.graph.CardSurface
 import app.mauri.sukrara.graph.CardWords
@@ -74,6 +75,8 @@ import app.mauri.sukrara.monitor.notify.SharingLine
 import app.mauri.sukrara.monitor.notify.UiText
 import app.mauri.sukrara.monitor.notify.WarmupCarrier
 import app.mauri.sukrara.monitor.notify.WarmupCountdown
+import app.mauri.sukrara.monitor.notify.chipText
+import app.mauri.sukrara.monitor.notify.progress
 import app.mauri.sukrara.monitor.sensorend.SensorEndPlan
 import app.mauri.sukrara.monitor.systemui.LockHide
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -397,7 +400,7 @@ class LiveNotification(
         val warmup = content.warmup.takeIf { alert == null }
         val ringing = alert != null && (mode != Mode.UPDATE || SystemClock.elapsedRealtime() < ringUntil)
         val channel = if (ringing) alert.channel else Channels.GLUCOSE
-        val promoted = content.layout == Layout.LIVE_UPDATE && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1
+        val promoted = content.layout == Layout.LIVE_UPDATE && PhoneVersion.hasLiveUpdates
         // the card's pictures first: without them (screen off, a drawing failure) it is a text notification and says so
         val bg = if (content.layout == Layout.CARD) cardColor(content, frame) else null
         // a ring draws even with the screen off: it turns the screen on, and its heads-up must be the card from the start
@@ -419,7 +422,7 @@ class LiveNotification(
                 .setCategory(if (ringing) alert.category else Notification.CATEGORY_STATUS)
                 .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                 .setContentIntent(pending(tapOf(content, alert)))
-                // Android 14+ lets the person swipe a foreground notification away: with an alert that is its answer
+                // Android 14+ lets the person swipe an ongoing notification away (before, it stays): with an alert that is its answer
                 // and hides it until the next ring; without, the receiver puts the notification back
                 .setDeleteIntent(
                     when {
@@ -495,12 +498,7 @@ class LiveNotification(
     ): Boolean {
         b
             .setCategory(Notification.CATEGORY_PROGRESS)
-            .setStyle(
-                Notification
-                    .ProgressStyle()
-                    .setProgressSegments(listOf(Notification.ProgressStyle.Segment(1000)))
-                    .setProgress(warmup.perMille),
-            )
+            .progress(warmup.perMille)
         warmup.until?.takeIf { warmup.timed }?.let {
             b
                 .setWhen(it.toEpochMilli())
@@ -511,7 +509,7 @@ class LiveNotification(
         if (warmup.until != null &&
             !warmup.timed
         ) {
-            b.setShortCriticalText(CardWords.of(context.resources).shortDuration(SensorEndPlan.UNTIMED))
+            b.chipText(CardWords.of(context.resources).shortDuration(SensorEndPlan.UNTIMED))
         }
         return promotionAllowed() && runCatching { b.setRequestPromotedOngoing(true) }.isSuccess
     }
@@ -654,7 +652,7 @@ class LiveNotification(
         alert: GlucoseAlert?,
     ): Boolean {
         val face = content.chip ?: return false
-        if (Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.BAKLAVA_1) return false
+        if (!PhoneVersion.hasLiveUpdates) return false
         val chip = face.fit(context, now.epochSecond)
         // promoted ongoing is missing on some 36 images (NoSuchMethodError): then it stays a plain notification
         runCatching { b.setRequestPromotedOngoing(true).setShortCriticalText(chip.orEmpty()) }.onFailure { return false }
@@ -1082,7 +1080,7 @@ class LiveNotification(
 
     /** Whether Android lets the app post Live Updates now (the person can turn them off per app). */
     fun promotionAllowed(): Boolean =
-        Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1 &&
+        PhoneVersion.hasLiveUpdates &&
             runCatching { nm.canPostPromotedNotifications() }.getOrDefault(false)
 
     private fun resolve(

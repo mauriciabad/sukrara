@@ -38,6 +38,8 @@ final class LiveLogic: Logic {
     /// The person's own settings; the rules run `inUse`.
     private var own: AlertSettings
     private var wearer: FollowerSnapshot?
+    /// Readings of someone followed that came before their settings: judged by those, not by what stands in for them.
+    private var early: [Reading] = []
     /// When the source last answered, and when this run began to read it.
     private var answered: Date?
     private var readsSince: Date?
@@ -159,6 +161,9 @@ final class LiveLogic: Logic {
             wearer = now
             applySettings()
             applySensor()
+            let waited = early
+            early = []
+            await add(waited)
         case .wearerAlert(let theirs): alerts.wearerAlert(theirs)
         }
         tellAlerts()
@@ -190,6 +195,7 @@ final class LiveLogic: Logic {
         history = nil
         readings = Readings()
         (sensor, why, pump, wearer, answered, readsSince) = (nil, WhyFacts(), .none, nil, nil, nil)
+        early = []
         state.history = id
         try? await kept.save(state)
         if let id { await open(id) }
@@ -211,11 +217,12 @@ final class LiveLogic: Logic {
         readings.delay = kind?.delay ?? 60
         readings.every = kind == .dexcomShare || kind == .careLink ? 300 : nil
         _ = readings.add(stored, now: now)
+        // whose it is, their settings and their log come before anything that may ring (#395)
         applyPerson()
+        applyLog()
         applySettings()
         alerts.sourceStarted(id)
         applySensor()
-        applyLog()
         // from before the app was opened: no data counts from it, nothing rings about it
         if let newest = readings.newest {
             alerts.reading(newest, stale: readings.graph.last?.stale, answered: false)
@@ -224,6 +231,7 @@ final class LiveLogic: Logic {
 
     private func add(_ new: [Reading]) async {
         guard let history else { return }
+        if state.source.isLinked, wearer == nil { return early += new }
         let before = readings.newest
         let changed = readings.add(new, now: clock.now)
         guard !changed.isEmpty else { return }
@@ -255,7 +263,8 @@ final class LiveLogic: Logic {
         let linked = state.source.isLinked
         let theirs = wearer?.wearerSettings.flatMap { WearerSettings(json: $0.json, wearer: nil) }
         alerts.settings(own.inUse(from: linked && own.source == .wearer ? .wearer : .custom, wearer: theirs))
-        alerts.setMirroring(linked && history != nil && own.source == .wearer)
+        // what a mute held back may ring as soon as this phone mirrors: not before their settings are here
+        alerts.setMirroring(linked && history != nil && wearer != nil && own.source == .wearer)
     }
 
     /// Whoever reads the sensor says when it ends; of any other source only an answer after the end does.
@@ -476,7 +485,7 @@ final class LiveLogic: Logic {
     private func tellAlerts() {
         let now = clock.now
         let facts = AlertFacts(
-            alerts, marks: CardAlertsMapping.marks(live), newest: readings.newest, shown: look.config.lastShown,
+            alerts, marks: CardAlertsMapping.marks(live), recent: readings.all.suffix(20), shown: look.config.lastShown,
             now: now)
         guard facts != toldAlerts else { return }
         toldAlerts = facts

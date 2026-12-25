@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.data.settings
 
+import android.os.Build
 import app.mauri.sukrara.core.model.NotificationIcon
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.core.model.storage.SettingsRepository
@@ -22,8 +23,24 @@ object NotificationStyleSettings {
     ): Flow<NotificationStyle> =
         combine(settings.flow(SurfaceSettings.StatusShow), RootSettings.allowed(settings)) { key, root ->
             // with Use root off the text can't show: the glucose is where it is for everyone, and the choice is kept
-            NotificationStyle.of(key).takeIf { root || it != NotificationStyle.Text } ?: NotificationStyle.DEFAULT
+            onAndroid(NotificationStyle.of(key).takeIf { root || it != NotificationStyle.Text } ?: NotificationStyle.DEFAULT)
         }.distinctUntilChanged()
+
+    /**
+     * [style] as this Android can show it: before 16 there are no Live Updates, so instead of the chip the notification's
+     * icon shows the glucose, and the card its graph; the same instead of the root text before 14, where root can do nothing (settings
+     * brought from another phone) (#371). The stored choice stays. ([sdk] is 0 in a test without Android.)
+     */
+    internal fun onAndroid(
+        style: NotificationStyle,
+        sdk: Int = Build.VERSION.SDK_INT,
+    ): NotificationStyle =
+        when {
+            sdk < 1 -> style
+            style == NotificationStyle.Chip && sdk < Build.VERSION_CODES.BAKLAVA -> NotificationStyle.Icon
+            style == NotificationStyle.Text && sdk < Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> NotificationStyle.Icon
+            else -> style
+        }
 
     /** The icon the notification shows for [style] (one the style offers; the stored one when it does). */
     fun icon(

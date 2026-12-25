@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
  * real app and graph: the wearer's phone with a (synthetic) sensor, the system's broadcast to BootReceiver.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = App::class)
+@Config(sdk = [33, 36], application = App::class)
 class PackageReplacedTest {
     private val app: App = ApplicationProvider.getApplicationContext()
 

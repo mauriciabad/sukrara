@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.designsystem.notification
 
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import app.mauri.sukrara.core.designsystem.R
 import app.mauri.sukrara.core.model.NotificationStyle
 import app.mauri.sukrara.designsystem.motion.LocalReducedMotion
 import app.mauri.sukrara.designsystem.motion.Motion
+import app.mauri.sukrara.designsystem.platform.NeedsAndroid
 import app.mauri.sukrara.designsystem.rows.Greyed
 import app.mauri.sukrara.designsystem.rows.RadioRow
 import app.mauri.sukrara.designsystem.rows.RowTag
@@ -80,11 +82,20 @@ fun GlucoseNotificationRows(
                 { onChoose(option) },
                 summary = stringResource(summaryOf(option)),
                 tag = if (option == NotificationStyle.Text) stringResource(R.string.ds_tag_root) else null,
-                greyed = textNeeds.takeIf { option == NotificationStyle.Text },
+                greyed = androidNeeds(option) ?: textNeeds.takeIf { option == NotificationStyle.Text },
             )
         }
     }
 }
+
+/** Why this phone's Android can't show [option], in setup too: the chip is a Live Update, the text is root's. */
+@Composable
+private fun androidNeeds(option: NotificationStyle): Greyed? =
+    when (option) {
+        NotificationStyle.Chip -> NeedsAndroid.greyed(Build.VERSION_CODES.BAKLAVA, "16")
+        NotificationStyle.Text -> NeedsAndroid.root()
+        else -> null
+    }
 
 /** A choice's name: what the status bar shows. */
 fun titleOf(style: NotificationStyle): Int =

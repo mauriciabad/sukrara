@@ -97,30 +97,26 @@ class RecentReadings(
     suspend fun mergeInto(history: ReadingsRepository): Int {
         val waiting = lockedReadings()
         waiting.chunked(MERGE_BATCH).forEach { history.upsert(it) }
-        withContext(io) {
-            mutex.withLock {
-                if (lockedFile.exists() &&
-                    !lockedFile.delete()
-                ) {
-                    throw IOException("can't delete ${lockedFile.name}")
-                }
-            }
-        }
+        mutex.withLock { deleteLocked() }
         return waiting.size
     }
 
-    /** A person change: every reading goes, here and in the readings waiting for the unlock. */
+    /**
+     * A person change: every reading goes, here and in the readings waiting for the unlock. The files are deleted, not written
+     * empty, which a full phone may refuse. Throws while one of them stays: calling it again tries both, whatever memory holds.
+     */
     suspend fun deleteAll() {
         mutex.withLock {
-            if (loaded().isNotEmpty()) {
-                current.value = emptyList()
-                recent.save(emptyList())
-            }
-            withContext(io) {
-                if (readLocked().isNotEmpty()) FileStore.writeAtomically(lockedFile, encodeLocked(emptyList()))
-            }
+            current.value = emptyList()
+            val failure = runCatchingIo { recent.delete() }
+            (runCatchingIo { deleteLocked() } ?: failure)?.let { throw it }
         }
     }
+
+    private suspend fun deleteLocked() =
+        withContext(io) {
+            if (lockedFile.exists() && !lockedFile.delete()) throw IOException("can't delete ${lockedFile.name}")
+        }
 
     private suspend fun loaded(): List<Reading> {
         current.value?.let { return it }
@@ -157,9 +153,6 @@ class RecentReadings(
             .distinctBy { it.t to it.source }
             .sortedBy { it.t }
     }
-
-    private fun encodeLocked(readings: List<Reading>): ByteArray =
-        (listOf(LOCKED_HEADER) + readings.map(::row)).joinToString("\n", postfix = "\n").encodeToByteArray()
 
     private suspend fun runCatchingIo(block: suspend () -> Unit): IOException? =
         try {

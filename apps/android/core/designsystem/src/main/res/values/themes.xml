@@ -7,7 +7,7 @@
       Every Sukrara window's theme: what Android draws before and around Compose (window background, system bar icons,
       the text toolbar, platform dialogs) follows the phone's dark theme like the Compose theme (SukraraTheme) does.
       DayNight, never a dark-only or light-only parent: WindowThemesTest checks every activity in light and dark.
-      Edge to edge is Android's own from API 35 (minSdk 36): no activity calls androidx's enableEdgeToEdge(), whose
+      Edge to edge is Android's own from API 35; before it, the app's EdgeToEdge does it for every activity: none calls androidx's enableEdgeToEdge(), whose
       Window.setStatusBarColor / setNavigationBarColor / cutout mode calls Play flags as deprecated (#222).
     -->
     <style name="Theme.Sukrara.Window" parent="android:Theme.DeviceDefault.DayNight">

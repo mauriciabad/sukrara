@@ -7,6 +7,7 @@ import app.mauri.sukrara.core.model.SensorTiming
 import app.mauri.sukrara.core.model.TrendPoint
 import app.mauri.sukrara.core.model.TrendRate
 import kotlinx.serialization.Serializable
+import kotlin.math.ceil
 
 /**
  * A glucose reading as the rules see it: [t] epoch seconds, [mgdl], [rate] THE trend's rate in mg/dL/min (contracts/trend;
@@ -169,6 +170,24 @@ object Rules {
     }
 
     /**
+     * Until when the pill says a high is paused while its fall keeps it quiet ([fallingBackIntoRange], SPEC §2 "The pill under the
+     * value"): the newest reading's time and the whole minutes it still needs to the high threshold; null = no such quiet.
+     * It counts from the reading, not from [now], so it changes only with the readings.
+     */
+    fun fallingBackUntil(
+        kind: AlertKind,
+        recent: List<AlertReading>,
+        s: AlertSettings,
+        now: Long,
+    ): Long? {
+        if (!fallingBackIntoRange(kind, recent, s, now)) return null
+        val slope = TrendRate.clear(recent, now, up = false) ?: return null
+        val newest = recent.last()
+        val minutes = ceil((s.rule(AlertKind.HIGH).threshold - newest.mgdl) / slope).toLong()
+        return newest.t + minutes.coerceAtLeast(1) * 60
+    }
+
+    /**
      * [kind] is a low that the readings' clear rise brings back into range within the rising-low window (SPEC §2
      * `muteRisingLow`, #193): `newest + slope × min` matches no enabled low kind (at least the low threshold, or above
      * very low's when low is off). Low on every device that runs the rules; very low only on the wearer's own phone,
@@ -226,6 +245,32 @@ object Rules {
                 true
             }
         }
+
+    /**
+     * What the wearer's phone said with [f] still holds at [r], a newer reading: its side is out of range by the rules here ([s], in
+     * force) or by the threshold it rang at (0 = its event didn't say), as the wearer's settings may have changed on their way here
+     * (SPEC §4). Null = [r] can't tell: a fast change without a held trend.
+     */
+    fun lasts(f: Firing, r: AlertReading, s: AlertSettings): Boolean? {
+        val side = f.kind.side
+        val byRules = backBy(side, r, s, margin = 0) == false
+        val th = f.threshold.takeIf { it > 0 }
+        return when (side) {
+            Side.LOW, Side.HIGH -> byRules || (th != null && f.kind.reaches(r.mgdl.toDouble(), th))
+            Side.FALLING_FAST -> r.held?.let { byRules || (th != null && it <= -th) }
+            Side.RISING_FAST -> r.held?.let { byRules || (th != null && it >= th) }
+            Side.NO_DATA -> null
+        }
+    }
+
+    /**
+     * A treatment logged after [since] quiets [kind] at [now] (SPEC §2: a treatment quiets the followers alike), or did until a minute
+     * ago: the wearer's phone rings when that is over, and its ring is on its way, so it doesn't come second.
+     */
+    fun treated(kind: AlertKind, s: AlertSettings, d: Doses, since: Long, now: Long): Boolean {
+        val by = s.mutedBy(kind) ?: return false
+        return d.of(by).any { it in since + 1..now && now - it < s.quietSeconds(by) + WearerMirror.ON_ITS_WAY_S }
+    }
 
     /**
      * [r] keeps a level episode of [side] out of range (SPEC §1 "Back by the margin", #37): fresh, and not yet

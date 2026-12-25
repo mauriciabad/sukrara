@@ -162,6 +162,19 @@ struct StoreTests {
         #expect(await store.issue == nil)
     }
 
+    /// #385: a crash just before the line end: the last reading is whole, and the next one doesn't join it.
+    @Test func aLastLineWithoutItsLineEndIsKeptApartFromTheNext() async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try "t_ms,mgdl,rate\n1800000000000,120,\n1800000060000,121,0.5".write(
+            to: csv, atomically: true, encoding: .utf8)
+        let store = ReadingsFileStore(directory: directory, clock: clock)
+        #expect(try await store.load(since: .distantPast).map(\.mgdl) == [120, 121])
+        try await store.merge([Reading(t: Date(timeIntervalSince1970: 1_800_000_120), mgdl: 122)])
+        let reopened = ReadingsFileStore(directory: directory, clock: clock)
+        #expect(try await reopened.load(since: .distantPast).map(\.mgdl) == [120, 121, 122])
+        #expect(await reopened.issue == nil)
+    }
+
     @Test func corruptLinesQuarantineTheFileAndKeepTheGoodOnes() async throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try "t_ms,mgdl,rate\n1799999940000,118,\ngarbage\n1800000000000,120,0.1\n".write(

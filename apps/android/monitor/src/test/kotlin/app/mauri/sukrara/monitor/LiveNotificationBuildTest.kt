@@ -47,7 +47,7 @@ import java.time.Instant
  * colour only with a value and *Coloured background*), and the content's actions as notification actions.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [33, 36])
 class LiveNotificationBuildTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val now = Instant.parse("2026-01-15T12:00:00Z")
@@ -246,8 +246,10 @@ class LiveNotificationBuildTest {
         }
     }
 
-    /** #344: one notification for the warm-up: the service's own, with the countdown's bar, timer and swipe. */
-    @Test fun `the warm-up is a bar with a timer that a swipe keeps away, without a timer once it is over`() {
+    /** #344: one notification for the warm-up: the service's own, with the countdown's bar, timer and swipe (before 16: OlderAndroidTest). */
+    @Config(sdk = [36])
+    @Test
+    fun `the warm-up is a bar with a timer that a swipe keeps away, without a timer once it is over`() {
         fun at(inS: Long): Notification {
             val warming = state(mgdl = null, sensor = SensorState.WarmingUp(now.plusSeconds(inS)))
             return build(warming, card.copy(warmup = WarmupCountdown(now.epochSecond + inS, 460)))

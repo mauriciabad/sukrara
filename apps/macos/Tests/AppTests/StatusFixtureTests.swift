@@ -30,7 +30,7 @@ nonisolated struct StatusCase: @unchecked Sendable, CustomTestStringConvertible 
 /// `contracts/graph/status.json` through the Mac's decision (Android: `GraphFixtureTest.status`): every case runs the
 /// alert engine over its reading, treatments, notification mutes and Mute all, then `CardAlertsMapping` turns the
 /// engine's state into the card's status, badge and last-treatment slot. The mirroring follower's path (the same
-/// rules over the latest reading, `mirroredStatus`) must decide the same.
+/// rules over the readings, `mirroredStatus`) must decide the same.
 @Suite struct StatusFixtureTests {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
     var now: Date { Self.now }
@@ -40,7 +40,7 @@ nonisolated struct StatusCase: @unchecked Sendable, CustomTestStringConvertible 
 
     func number(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
 
-    /// The case's settings: the schema defaults, with its `muteAfterInsulin` / `muteAfterCarbs`.
+    /// The case's settings: the schema defaults, with its quiet rules.
     func settings(_ c: StatusCase) -> AlertSettings {
         var s = AlertSettings()
         let o = c.object["settings"] as? [String: Any] ?? [:]
@@ -51,6 +51,7 @@ nonisolated struct StatusCase: @unchecked Sendable, CustomTestStringConvertible 
         }
         rule("muteAfterInsulin", &s.muteAfterInsulin)
         rule("muteAfterCarbs", &s.muteAfterCarbs)
+        rule("muteFallingHigh", &s.muteFallingHigh)
         return s
     }
 
@@ -62,9 +63,12 @@ nonisolated struct StatusCase: @unchecked Sendable, CustomTestStringConvertible 
         }.sorted { $0.t < $1.t }
     }
 
-    func reading(_ c: StatusCase) -> GlucoseSample? {
-        guard let r = c.object["reading"] as? [String: Any], let sgv = number(r["sgv"]) else { return nil }
-        return GlucoseSample(at: now.addingTimeInterval(number(r["t"]) ?? 0), mgdl: sgv)
+    /// The case's readings, oldest first: those `before`, then its `reading`.
+    func readings(_ c: StatusCase) -> [GlucoseSample] {
+        let before = c.object["before"] as? [[String: Any]] ?? []
+        return (before + [c.object["reading"] as? [String: Any] ?? [:]]).compactMap { r in
+            number(r["sgv"]).map { GlucoseSample(at: now.addingTimeInterval(number(r["t"]) ?? 0), mgdl: $0) }
+        }
     }
 
     /// When a mute given as seconds from now (or "never") ends.
@@ -92,7 +96,7 @@ nonisolated struct StatusCase: @unchecked Sendable, CustomTestStringConvertible 
         }
         // the log as it grew: each entry comes at its own time (one dated ahead would have no age, SPEC §1)
         for i in treatments.indices { inputs.append((treatments[i].at, .treatments(Array(treatments[...i])))) }
-        if let r = reading(c) { inputs.append((r.at, .reading(r))) }
+        for r in readings(c) { inputs.append((r.at, .reading(r))) }
         for (side, minutes, at) in sideMutes(c) { inputs.append((at, .mute(side, minutes: minutes))) }
         if let all = end(c.object["allMuted"]) { inputs.append((now, .muteAll(until: all))) }
         for (at, input) in inputs.sorted(by: { $0.0 < $1.0 }) { _ = e.handle(input, at: at) }
@@ -185,8 +189,8 @@ nonisolated struct StatusCase: @unchecked Sendable, CustomTestStringConvertible 
             if until > now { mutes[side] = until }
         }
         let card = CardAlertsMapping.mirrored(
-            latest: reading(c), settings: s, marks: marks, sideMutes: mutes, muteAll: end(c.object["allMuted"]),
+            recent: readings(c), settings: s, marks: marks, sideMutes: mutes, muteAll: end(c.object["allMuted"]),
             now: now)
-        check(card, kind: AlertEngine.level(of: reading(c), s, at: now), c, path: "mirrored")
+        check(card, kind: AlertEngine.level(of: readings(c).last, s, at: now), c, path: "mirrored")
     }
 }

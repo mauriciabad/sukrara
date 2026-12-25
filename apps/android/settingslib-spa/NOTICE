@@ -12,7 +12,7 @@ was first vendored; the sources are the same.
 Changes against the AOSP sources (each is also marked "Sukrara:" in the code where code changed):
 - build.gradle.kts: rewritten for this project (AGP's built-in Kotlin, the app's version catalog: its
   Compose BOM and material3 1.5.0-rc01 instead of 1.5.0-alpha15, Material Components 1.13.0,
-  minSdk/compileSdk 36/37, JDK 21, no jacoco or androidTest).
+  minSdk/compileSdk 33/37, JDK 21, no jacoco or androidTest).
 - Removed widget/chart (needs MPAndroidChart from JitPack), widget/ui/Lottie*.kt and
   widget/illustration (need Lottie and SettingsLib/Color); Sukrara uses none of them.
 - Kept res/values plus res/values-es and res/values-es-rUS (Sukrara ships English and Spanish).

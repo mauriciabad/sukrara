@@ -7,8 +7,9 @@ import SukraraCore
 import SukraraGraph
 
 extension AlertFacts {
-    /// What the rules decided, as the screens know it. `marks`: the live log.
-    init(_ alerts: AlertController, marks: [GraphMark], newest: Reading?, shown: LastShown, now: Date) {
+    /// What the rules decided, as the screens know it. `marks`: the live log; `recent`: the last readings,
+    /// more than any source sends in the 5 min a fall is judged by.
+    init(_ alerts: AlertController, marks: [GraphMark], recent: [Reading], shown: LastShown, now: Date) {
         self.init()
         let ui = alerts.ui
         rules = alerts.settings
@@ -41,7 +42,7 @@ extension AlertFacts {
         card =
             mirroring
             ? CardAlertsMapping.mirrored(
-                latest: newest.map(GlucoseSample.init), settings: alerts.settings, marks: marks,
+                recent: recent.map(GlucoseSample.init), settings: alerts.settings, marks: marks,
                 sideMutes: alerts.mirroredSideMutes(at: now), muteAll: ui.muteAllUntil, now: now, shown: shown)
             : CardAlertsMapping.of(ui, settings: alerts.settings, marks: marks, now: now, shown: shown)
     }
