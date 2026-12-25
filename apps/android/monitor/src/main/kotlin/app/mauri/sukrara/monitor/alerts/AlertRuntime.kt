@@ -726,7 +726,7 @@ class AlertRuntime(
         sensorId = id
         // what an alert up shows is the newest reading, also for what this input posts before the reading's turn
         state.latest?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
-        state.staleS?.let { staleS = it }
+        if (state.latest != null) staleS = state.staleS
         val reading = state.latest?.let { AlertInput.Reading(it, delivered = state.delivered && newest != before) }
         holding = holding || (reading != null && newest != fedReading)
         // before no data turns on: it counts from the source's start, never from an older source's last reading
