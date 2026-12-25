@@ -11,6 +11,7 @@ change the concept in `brand.py` and re-export.
 | `macos/dmg/Volume.icns`, `macos/dmg/DiskImage.icns` | the Mac disk image's own icons (`apps/macos/Bundle/dmg.sh`): the volume (a Sukrara drive, `.VolumeIcon.icns`) and the `.dmg` file (a disk image page with that drive); `*-512.png` previews. Not from `brand.py`: drawn by `swift assets/brand/sukrara/macos/dmg/icons.swift` (from the repo root) from `macos/AppIcon.svg`'s glyph; re-run after the app icon changes |
 | `macos/MenubarGlyph*.png` | template image (black + alpha, set `isTemplate`) for menus / "no data yet" |
 | `macos/Brand.swift` | name, URL, range colours as `NSColor` |
+| `windows/Sukrara.ico` | the icon of Sukrara's programs, windows and installer on Windows, 16 to 256 px: the Mac's master without macOS' margin. Not from `brand.py`: `python3 -I tools/brand/windows_icon.py` |
 | `android/res/` | adaptive launcher icon with a monochrome layer (themed icons): copy into `app/src/main/res`, then `android:icon="@mipmap/ic_launcher"`; `drawable/ic_stat_sukrara.xml` is the notification small icon |
 | `android/Brand.kt` | name, URL, brand + range colours for Compose |
 | `android/play-store-512.png` | store / about-screen icon: full bleed, cropped to the 72 units launchers show. Not from `brand.py` (it renders the whole 108 canvas, glyph at 2/3 size): `python3 -I tools/brand/store_icons.py` renders it and `web/apple-touch-icon.png` from `brand.py`'s shapes |

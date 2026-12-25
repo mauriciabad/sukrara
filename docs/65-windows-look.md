@@ -113,6 +113,8 @@ A2 and C2 are **one thing in two places**: dragged off the taskbar, A2 becomes C
 Windows breaks the taskbar place, it floats above the clock instead.
 
 - **Little room:** first the mini graph goes, then the arrow, never the number. At a side taskbar the arrow goes under it.
+  Windows 11 has the apps in the middle, so there are two gaps: with many apps the glucose stands before Start, if more of it fits there.
+  Found by the owner on 2026-12-25: 13 apps left 74 pixels beside the clock, enough for the number alone, and 236 before Start.
 - **Full screen:** it hides, and comes back when the full screen ends. Windows
   [sends no message for it](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shqueryusernotificationstate),
   so the state is asked again before every showing, or Sugar Sense's bug comes back.
