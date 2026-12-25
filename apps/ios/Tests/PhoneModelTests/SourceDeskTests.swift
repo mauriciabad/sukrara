@@ -133,7 +133,8 @@ import Testing
         }
         #expect(await told.until { !$0.readings.isEmpty })
         #expect(told.source.kind == .libreLinkUp && told.histories == [history])
-        #expect(asked == [history])
+        // beside it only what is left of this iPhone's own sensors, for the list of what is kept
+        #expect(asked.filter { $0 != "sensor-own" } == [history])
         #expect(told.accounts[.libreLinkUp]?.login == "alex@example.org")
         await desk.end()
     }
