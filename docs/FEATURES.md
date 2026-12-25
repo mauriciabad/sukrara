@@ -617,6 +617,30 @@ Sparkle's alert → *OK*; a scheduled check that fails stays quiet and tries aga
 reachable without a notification (the right-click menu, the panel, Settings › General) and read by VoiceOver (Sparkle's
 windows are standard AppKit; the row's *Install…* has the hint *Shows what's new and installs it*).
 
+## Updates (Windows, GitHub version)
+
+- **Why**: as on the Mac, a PC is often somebody's alarm on a desk. The installer from the website keeps itself current; how it is
+  packed, signed and put in place, and what happens when one goes wrong, is in [docs/66](66-windows-distribution.md).
+- **The feed**: `https://sukrara.mauri.app/appcast-windows.xml`, once a day while *Check for updates automatically* is on, and on every *Check
+  for updates…* (the icon's menu, Settings › General › Updates). A package that isn't signed with Sukrara's key, or isn't the version it
+  should be, installs nothing.
+- **Never over what the person is doing**: what a check by itself finds is a row in the panel, *Sukrara 0.2.0 is available* (*… is ready to
+  install*), with **Install…** and **Later**. *Download updates automatically* (off by default) only downloads: Sukrara never restarts by itself.
+- **The restart is the person's**: *Restart now*, not while an alert is up (the window says so, and when it can). A few seconds without
+  alerts; if the new version doesn't watch again within five minutes, Windows says so with **Go back** (docs/66 "The notice").
+- **One that matters** (a version cures something that keeps the ones before from alerting; the feed marks it): one Windows notification besides,
+  *This version of Sukrara may not alert you* · *Sukrara 0.2.0 cures it. Update it now.* Once a version, with Windows' ordinary sound, held back by *Do not
+  disturb*, also for a version that was skipped, which the panel offers again. A PC whose Sukrara can't alert anyway isn't told.
+- **Each version keeps its own history**: one that stores it another way begins a new one and leaves the other's in its place, and *Go back* finds the
+  history as it was before the update. The panel says which: *This version begins a new history* or *Your history is as it was before the update*.
+
+**States and exits**: *Turned off* (automatic checks off): nothing by itself; *Check for updates…* still works. *Checking*, *Downloading*: progress →
+*Cancel*. *Up to date* → *OK*. *Available* → *Install update*, *Later*, *Skip this version* (only *Check for updates…* offers it again, unless it
+matters). *Ready* → *Restart now* or *Later* (it stays ready). *Ready, with an alert up* → it waits, or *Later*. *Failed* (no answer, a cut
+download, a wrong signature, a full disk) → what went wrong, that this version goes on alerting, *Try again* or *Close*. *Not in place* after the
+restart → *OK*. *An update matters* (the notification) → a click opens the panel with its row, or its ×; it goes by itself once the new version
+runs. *A history of its own* → *OK*. Everything but Windows' own notifications is in the panel or Settings too, and read by Narrator.
+
 ## Updates (Android, GitHub version)
 
 - **Why** (#188): the phone is the wearer's alarm and the followers' source, and with no backwards compatibility on the

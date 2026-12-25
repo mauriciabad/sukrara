@@ -12,9 +12,10 @@ namespace Sukrara.Desktop;
 /// <param name="Installing">The version Sukrara quit for, until a version watches again.</param>
 /// <param name="Failed">A version that isn't in place although Sukrara quit for it: not offered by itself again
 /// either.</param>
+/// <param name="Told">The last version that matters (<see cref="FeedItem.Matters"/>) that Windows said: once each.</param>
 sealed record UpdateMemory(
     bool AutomaticChecks = true, bool AutomaticInstall = false, DateTimeOffset? LastCheck = null, string? Skipped = null,
-    string? Installing = null, string? Failed = null);
+    string? Installing = null, string? Failed = null, string? Told = null);
 
 /// <summary>What the updater works with. The app's window gives it the real ones, tests their own. It is made before the
 /// model, so what it asks of the model it asks when it needs it.</summary>
@@ -291,6 +292,11 @@ sealed class FeedUpdater : UpdaterEngine, IDisposable
         await world.Sleep(First, stop);
         while (true)
         {
+            if (Version.TryParse(memory.Told, out var told) && told <= world.Version && world.Notice() is { } notice)
+            {
+                notice.Cured();
+                Remember(memory with { Told = null });
+            }
             // a window with something in it comes first
             if (memory.AutomaticChecks && IsDue && Step is UpdateStep.Idle or UpdateStep.Ready)
             {
@@ -314,7 +320,14 @@ sealed class FeedUpdater : UpdaterEngine, IDisposable
             // the person may have opened the window meanwhile
             if (Step is not (UpdateStep.Idle or UpdateStep.Ready)) return;
             var version = update?.Version.ToString();
-            if (update == null || version == memory.Skipped || version == memory.Failed
+            var matters = update is { Matters: true };
+            // the panel may stay closed for weeks, and the version that runs may not alert
+            if (matters && version != memory.Told && world.Notice() is { } notice)
+            {
+                notice.Matters(version!);
+                Remember(memory with { Told = version });
+            }
+            if (update == null || !matters && (version == memory.Skipped || version == memory.Failed)
                 || Step is UpdateStep.Ready { Version: var ready } && ready >= update.Version)
             {
                 // one that waits since yesterday is said again
