@@ -63,6 +63,7 @@ private struct Block<Mark: View, Buttons: View>: View {
     @ViewBuilder let mark: Mark
     @ViewBuilder let buttons: Buttons
     @Environment(\.ignoresTouches) private var ignoresTouches
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -70,17 +71,25 @@ private struct Block<Mark: View, Buttons: View>: View {
                 mark.font(.title3).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     title.font(.headline).accessibilityAddTraits(.isHeader)
+                    // the largest text leaves no room on the first screen for what comes after the paragraph
+                    if isFirst, size.isAccessibilitySize { noLowsYet.padding(.vertical, 8) }
                     if let line { line.font(.subheadline).foregroundStyle(.secondary) }
                 }
             }
-            if isFirst {
-                // whatever holds the first reading up, and never in passing at the end of a paragraph
-                Label("Until the first reading, nothing here warns you of a low.", systemImage: "bell.slash.fill")
-                    .font(.subheadline).fontWeight(.semibold)
-            }
+            if isFirst, !size.isAccessibilitySize { noLowsYet }
             buttons.allowsHitTesting(!ignoresTouches)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Whatever holds the first reading up, and never in passing at the end of a paragraph.
+    private var noLowsYet: some View {
+        Label {
+            Text("Until the first reading, nothing here warns you of a low.")
+        } icon: {
+            Image(systemName: "bell.slash.fill").foregroundStyle(Color.primary)
+        }
+        .font(.subheadline).fontWeight(.semibold)
     }
 }
 
