@@ -17,6 +17,7 @@ each minute, a treatment and its roster. Change it while it runs, `curl 'http://
   value      a fixed mg/dL instead of the curve; `curve` = back
   alert      very_low | low | high | … : fires now; `clear` = it is over
   carbs      grams, logged by them now
+  invite     new = another invite of theirs; old = one that is over; 4, 2, … = one of that version of the format
 Python 3.9+ standard library, with the protocol's reference (poc/spec/reference, as tools/protocol).
 """
 from __future__ import annotations
@@ -51,9 +52,8 @@ RELAYS = ["wss://nos.lol", "wss://relay.primal.net"]  # named in the events only
 class Wearer:
     def __init__(self, name: str, writes: bool, ask: bool, port: int):
         self.I, self.D, self.G = Keys.generate(), Keys.generate(), Keys.generate()
-        self.sid, self.secret = secrets.token_hex(32), secrets.token_bytes(16)
-        self.link = "https://sukrara.mauri.app/join#" + m.invite_payload(self.I.pub, self.secret)
-        self.token = m.parse_invite(self.link).token
+        self.sid = secrets.token_hex(32)
+        self.new_link()
         self.profile = {"name": name, "avatar": None}
         self.writes, self.ask, self.port = writes, ask, port
         self.followers: dict[str, str] = {}  # key -> asked | allowed
@@ -92,7 +92,7 @@ class Wearer:
                            f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
         await reader.readuntil(b"\r\n\r\n")
         await self.frame(json.dumps(["REQ", "mine", {"kinds": [m.KIND_WRAP], "#p": [self.I.pub]}]).encode())
-        await self.send(E.invite(self.I, self.secret, expiry=int(time.time()) + 86400, relays=RELAYS, profile=self.profile))
+        await self.invite()
         while True:
             b0, b1 = await reader.readexactly(2)
             n = b1 & 0x7F
@@ -124,6 +124,18 @@ class Wearer:
             self.followers.pop(who, None)
 
     # the wearer
+
+    def new_link(self):
+        self.secret = secrets.token_bytes(16)
+        self.link = "https://sukrara.mauri.app/join#" + m.invite_payload(self.I.pub, self.secret)
+        self.token = m.parse_invite(self.link).token
+
+    async def invite(self, kind: str = "new"):
+        ours = m.INVITE_V
+        m.INVITE_V = int(kind) if kind.isdigit() else ours
+        expiry = int(time.time()) + (-60 if kind == "old" else 86400)
+        await self.send(E.invite(self.I, self.secret, expiry=expiry, relays=RELAYS, profile=self.profile))
+        m.INVITE_V = ours
 
     def roster(self) -> dict:
         allowed = [k for k, v in self.followers.items() if v == "allowed"]
@@ -196,6 +208,9 @@ class Wearer:
                 await self.alert(value)
             elif key == "carbs":
                 await self.log("carbs", float(value), int(time.time()))
+            elif key == "invite":
+                self.new_link()
+                await self.invite(value)
         body = json.dumps({"invite": self.link, "followers": self.followers, "stopped": self.stopped}).encode()
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n"
                      + f"Content-Length: {len(body)}\r\n\r\n".encode() + body)
