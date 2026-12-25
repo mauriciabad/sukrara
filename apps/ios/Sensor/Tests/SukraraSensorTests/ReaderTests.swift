@@ -21,7 +21,10 @@ import Testing
         var readings: [Reading] = []
         var facts: SensorFacts?
 
-        init() { launch() }
+        init() {
+            time.settle = { [sensor] in sensor.run() }
+            launch()
+        }
         deinit { try? FileManager.default.removeItem(at: folder) }
 
         func launch() {
@@ -80,7 +83,8 @@ import Testing
         #expect(p.states.last == .live)
         #expect(p.readings == [Reading(t: Date(timeIntervalSince1970: p.time.now), mgdl: 121, sensorRate: 0.5)])
         #expect(p.facts?.start.timeIntervalSince1970 == p.time.now - 60 * 1001)
-        #expect(p.facts.map { $0.end.timeIntervalSince($0.start) } == 21_600 * 60)
+        let life: TimeInterval = 21_600 * 60
+        #expect(p.facts?.end == p.facts?.start.addingTimeInterval(life))
         // the same minute again is no second reading
         p.sensor.glucose(1000, 121)
         #expect(p.readings.count == 1)
@@ -181,20 +185,22 @@ import Testing
         let p = Phone()
         p.scan()
         p.live(1000...1000)
+        // what the sensor had of before is asked for and told: nothing is missing up to here
+        p.time.pass(10)
         p.sensor.isNear = false
         p.sensor.leave()
         p.sensor.run()
         #expect(p.states.last == .searching(isFirst: false))
         #expect(p.sensor.isPending, "iOS must have a connect to wake the app for")
-        p.time.sleep(40 * 60)
+        p.time.sleep(40 * 60 - 10)
         p.sensor.isNear = true
         p.sensor.near()
         p.sensor.run()
         p.sensor.status(1040)
         p.sensor.glucose(1040, 130)
-        p.time.pass(3)
+        p.sensor.run()
         // from the first missing minute on
-        #expect(p.sensor.asked.first == Data([1, 0, 1, 0xe9, 0x03, 0, 0]))
+        #expect(p.sensor.asked.last == Data([1, 0, 1, 0xe9, 0x03, 0, 0]))
         p.sensor.history(1005, [101, 102, 103, 104])
         p.time.pass(3)
         #expect(p.sensor.asked.last?.prefix(2) == Data([1, 1]))

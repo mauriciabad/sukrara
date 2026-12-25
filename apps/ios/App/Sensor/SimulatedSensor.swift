@@ -13,7 +13,7 @@
         static var isThere: Bool { address != nil }
 
         /// Its maker's keys, asked for at launch as the real ones are read from the disk.
-        static var maker: SimulatedMaker? {
+        @MainActor static var maker: SimulatedMaker? {
             guard let address,
                 let credential = try? Data(contentsOf: address.appending(path: "app-credentials")),
                 let key = try? Data(contentsOf: address.appending(path: "patch-signing-key"))

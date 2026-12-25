@@ -107,7 +107,7 @@ final class OutsideTheApp: Outside {
             if started.object(forKey: Self.sweptKey) == nil { started.set(Date.now, forKey: Self.sweptKey) }
         }
         guard let state else {
-            for a in all { await a.end(nil, dismissalPolicy: .immediate) }
+            for a in all { await Self.end(a) }
             return
         }
         let age = Date.now.timeIntervalSince(started.object(forKey: Self.startedKey) as? Date ?? .distantPast)
@@ -118,20 +118,27 @@ final class OutsideTheApp: Outside {
             if let new = try? Activity.request(attributes: GlucoseActivity(), content: content) {
                 started.set(Date.now, forKey: Self.startedKey)
                 started.removeObject(forKey: Self.sweptKey)
-                for a in all where a.id != new.id { await a.end(nil, dismissalPolicy: .immediate) }
+                for a in all where a.id != new.id { await Self.end(a) }
                 return
             }
         }
         // never two
-        for a in running.dropFirst() { await a.end(nil, dismissalPolicy: .immediate) }
+        for a in running.dropFirst() { await Self.end(a) }
         running = Array(running.prefix(1))
-        guard let a = running.first else { return }
+        guard let first = running.first else { return }
+        // ActivityKit's own, which any thread may ask
+        nonisolated(unsafe) let a = first
         if age > Self.ends {
             let over = GlucoseActivity.ContentState(card: nil, at: state.at)
             await a.end(ActivityContent(state: over, staleDate: nil), dismissalPolicy: .default)
         } else {
             await a.update(content)
         }
+    }
+
+    private static func end(_ activity: Activity<GlucoseActivity>) async {
+        nonisolated(unsafe) let activity = activity
+        await activity.end(nil, dismissalPolicy: .immediate)
     }
 
     private var maySweepAgain: Bool {
