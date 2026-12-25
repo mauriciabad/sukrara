@@ -563,7 +563,7 @@ class AppGraph(
                 medtrum = easyView,
                 heard = read.status != null || read.withheld.isNotEmpty(),
                 sets = sets,
-            ).takeIf { chosen.isEmpty() && s?.owner == true && it.any }
+            ).takeIf { it.counts(chosen, s) }
         }.distinctUntilChanged()
     }
 
@@ -579,10 +579,8 @@ class AppGraph(
             spec,
             monitor.pumpHub.state,
             data.treatments.since(clock.now().minusSeconds(SetCare.RECENT_S)),
-        ) { used, signs, s, read, log ->
-            val theirs = s?.owner == false && (read.withheld.isNotEmpty() || PumpCard.siteEntries(log).any { !it.deleted })
-            (read.source == null || read.status == null) && (used != null || signs != null || theirs)
-        }.distinctUntilChanged()
+            PumpUnheard::of,
+        ).distinctUntilChanged()
     }
 
     /**
