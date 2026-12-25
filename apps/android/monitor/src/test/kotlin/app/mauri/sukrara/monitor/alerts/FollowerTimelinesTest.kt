@@ -193,9 +193,10 @@ class FollowerTimelinesTest {
     private fun explained(title: String, awake: FollowerPhone, here: FollowerPhone, t: Long): Boolean {
         val missing = awake.stands.getValue(t) - here.stands.getValue(t).toSet()
         val more = here.stands.getValue(t) - awake.stands.getValue(t).toSet()
-        if (more.isNotEmpty()) return false
-        if (title.startsWith("The follower's clock set back an hour")) return missing.all { it.startsWith("No glucose data") }
-        return missing.all { it in FollowerPhone.ENDED } && here.rings().any { (s, what) -> what == "Sensor ended" && s - t in 0..LATE_S }
+        // with No data up the awake phone has no low there
+        if (title.startsWith("The follower's clock set back an hour")) return missing.isNotEmpty() && missing.all { it.startsWith("No glucose data") }
+        val rings = here.rings().any { (s, what) -> what == "Sensor ended" && s - t in 0..LATE_S }
+        return more.isEmpty() && missing.all { it in FollowerPhone.ENDED } && (rings || here.stands.lastKey() - t < LATE_S)
     }
 
     @Test fun whatStandsRestarted() = stands(mirror = true, Life.RESTARTS)

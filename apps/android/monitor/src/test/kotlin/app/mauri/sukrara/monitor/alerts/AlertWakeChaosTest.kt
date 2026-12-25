@@ -177,7 +177,8 @@ class AlertWakeChaosTest {
         } else {
             // a ring that comes with the next look moves the repeats after it, so: from each ring of the phone that is never off to its
             // next one, one more is heard here too, by its place on the screen
-            for (x in awake.rang) {
+            a.removeAll { b.remove(it) }
+            for (x in a.toList()) {
                 val before = awake.rang.lastOrNull { kind(it).group == kind(x).group && it.s < x.s }?.s ?: (x.s - REPEAT_S)
                 val y = b.filter { kind(it).group == kind(x).group && it.s in before + 1..x.s + REPEAT_S }.minByOrNull { it.s } ?: continue
                 a -= x
