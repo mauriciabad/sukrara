@@ -51,6 +51,9 @@ import sys
 ANDROID_IN_WINDOWS = ["apps/android/" + m for m in (
     "core/", "share/", "monitor/", "integrations/", "sensor/", "feature/settings/", "feature/treatments/", "app/src/main/",
     "gradle/")]
+# whom the walk of the sources asks (LogicSourceWalkTests), and the logic's own tests
+MADE_UP_SERVERS = ["tools/" + d + "/" for d in ("librelinkup-probe", "dexcom-share-fake", "nightscout-fake", "carelink-probe",
+                                                "easyview-fake", "juggluco-fake", "relay")]
 WINDOWS_TEXTS = ["apps/windows/" + f for f in ("CHANGELOG.md", "README.md", "PORTING.md", "PARITY.md", "RELEASE.md", "twins.json")]
 GROUPS = {
     "android": (["apps/android/", "contracts/", "tools/", "assets/", "website/src/assets/android/",
@@ -61,7 +64,7 @@ GROUPS = {
     "windows": (["apps/windows/", "contracts/", "apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings",
                  "apps/macos/Sources/SukraraApp/Resources/", "tools/windows/test.sh"],
                 WINDOWS_TEXTS + ["apps/windows/logic/", "contracts/apps/apps.json"]),
-    "windows-logic": (["apps/windows/", "contracts/", ".github/actions/gradle/"] + ANDROID_IN_WINDOWS,
+    "windows-logic": (["apps/windows/", "contracts/", ".github/actions/gradle/"] + ANDROID_IN_WINDOWS + MADE_UP_SERVERS,
                       WINDOWS_TEXTS + ["apps/windows/package/", "contracts/apps/apps.json"]),
     "windows-release": (["apps/windows/VERSION"], []),
     "website": (["website/", "docs/", "assets/", "contracts/", "apps/", "tools/release/android-cert.sha256",

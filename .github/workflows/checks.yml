@@ -338,7 +338,7 @@ jobs:
           global-json-file: apps/windows/global.json
       - name: The logic compiles, with its tests; its folder says what it is
         run: |
-          (cd apps/windows/logic && ./gradlew testClasses kit)
+          (cd apps/windows/logic && ./gradlew testClasses kit phone)
           python tools/release/windows-release.py logic apps/windows/logic/build/logic
       # a test build, for a dev run on a PC (docs/DEVELOPMENT.md "Over the real logic")
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -351,6 +351,13 @@ jobs:
         run: |
           export SUKRARA_TEST_LOGIC="$(cygpath -w "$PWD/logic/build")"
           dotnet test --project tests/Sukrara.App.Tests --filter-class '*LogicTimeline*'
+      # as a person walks them: connect, another person, away and back, opened again, signed out; following by invite and by Bluetooth
+      - name: Every source and both ways of following, the app over the real logic and the made-up servers of tools/
+        if: success() || failure()
+        working-directory: apps/windows
+        run: |
+          export SUKRARA_TEST_LOGIC="$(cygpath -w "$PWD/logic/build")"
+          dotnet test --project tests/Sukrara.App.Tests --filter-class '*LogicSourceWalkTests'
 
   # its own tests and Android's own over it, on three machines at once: each waits for processes most of the time
   windows-logic-tests:

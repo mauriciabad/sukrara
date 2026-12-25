@@ -49,6 +49,8 @@ class Groups(unittest.TestCase):
         self.assertEqual(changes.groups(["apps/android/monitor/src/main/kotlin/A.kt"]),
                          dict(none, android=True, website=True, **logic))
         self.assertEqual(changes.groups(["apps/android/feature/home/src/main/kotlin/A.kt"]), dict(none, android=True, website=True))
+        # whom its walk of the sources asks (Android's group has all of tools/)
+        self.assertEqual(changes.groups(["tools/dexcom-share-fake/fake.py"]), dict(none, android=True, **logic))
         # a new version of it is built by the release commit's own run
         self.assertEqual(changes.groups(["apps/windows/VERSION", "apps/windows/CHANGELOG.md"]),
                          dict(none, windows=True, **{"windows-release": True}, **logic))
