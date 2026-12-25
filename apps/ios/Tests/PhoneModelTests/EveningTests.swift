@@ -23,6 +23,8 @@ private final class Evening {
     let clock = FakeClock(Evening.nine, steady: true)
     /// Where the person is.
     var zone = Evening.utc
+    /// Where iOS says that the clock or the time zone was changed.
+    let changes = NotificationCenter()
     let ios: MadeUpIOS
     let home = URL.temporaryDirectory.appending(path: "evening-" + UUID().uuidString, directoryHint: .isDirectory)
     private(set) var logic: LiveLogic!
@@ -61,7 +63,7 @@ private final class Evening {
         seen = Seen()
         logic = LiveLogic(
             desk: desk, files: files, notifier: notifier, outside: nil, clock: clock, wake: HandWake(),
-            zone: { [unowned self] in zone })
+            zone: { [unowned self] in zone }, changes: changes)
         made = logic
         logic.alerts.plansAhead = true
         let seen = seen
@@ -255,19 +257,48 @@ private final class Evening {
         let before = rings()
         await world.launch()
         #expect(rings() == before)
-        // two hours further east the same night comes two hours sooner
+        // two hours further east the same night comes two hours sooner, as soon as iOS says so
         world.zone = TimeZone(secondsFromGMT: 2 * 3600)!
-        world.logic.alerts.tick()
+        world.changes.post(name: .NSSystemTimeZoneDidChange, object: nil)
         await world.settled()
         quiet(90..<420)
         // the clock put back an hour: the minutes that pass until the first ring are the same, the night's an hour later
         world.zone = Evening.utc
         world.clock.set(forward: -3600)
-        world.logic.alerts.tick()
+        world.changes.post(name: .NSSystemClockDidChange, object: nil)
         await world.settled()
         let back = Set(world.planned("No data") + world.alarms("No data")).sorted()
         #expect(back.first == 20, "\(back)")
         #expect(back.allSatisfy { !(270..<600).contains($0) } && back.contains { $0 >= 600 }, "\(back)")
+    }
+
+    /// Sukrara slept through the change of the time zone: iOS says it as soon as it runs again, for whatever it runs, and
+    /// without a word of it the next look or the person's own puts it right.
+    @Test(arguments: 0..<3) func aNewTimeZoneMovesTheNight(way: Int) async {
+        let world = await Evening()
+        await world.set {
+            $0[.noData] = AlertRule(on: true, threshold: 20, repeatMin: 30, alarm: true)
+            $0.night.on = true
+            ($0.night.from, $0.night.to) = (22 * 60, 7 * 60)
+            $0.night[.noData] = AlertRule(on: true, threshold: 20, repeatMin: 60)
+        }
+        await world.read(110)
+        // from 21:20 until 22:00 it rings like an alarm; asleep nobody hears a notification
+        func before(_ minutes: Int) -> [Int] { world.alarms("No data").filter { $0 < minutes } }
+        #expect(before(600) == [20, 50])
+        world.pass(minutes: 1)
+        // six hours further west it is three in the afternoon: awake for hours, and it goes on ringing like one
+        world.zone = TimeZone(secondsFromGMT: -6 * 3600)!
+        #expect(before(599) == [19, 49])
+        switch way {
+        case 0: world.changes.post(name: .NSSystemTimeZoneDidChange, object: nil)
+        case 1: await world.logic.wake(atMost: 0.05)
+        default: world.logic.cameToFront()
+        }
+        await world.settled()
+        #expect(before(420) == Array(stride(from: 19, to: 420, by: 30)))
+        // back at night there: from 22:00 on, seven hours later, a notification again
+        #expect(world.alarms("No data") == before(420))
     }
 
     /// The first night by the two ways, as the owner's table has it: the iPhone's begins as the day, the other apps' with the
