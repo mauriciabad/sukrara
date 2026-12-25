@@ -60,6 +60,13 @@ every source the Mac reads, and be woken by it.
       the seconds from a ring to its sound, with laptop speakers, over Bluetooth and after ten frozen minutes; Sukrara muted in the volume mixer or
       sent to another output; a muted PC with a high for 20 min (count the banners); the speakers unplugged and back during an alarm; ended from
       the Task Manager, *may have stopped* comes with its sound, also in *Do not disturb*.
+      2026-12-25, over the real logic with a made-up phone, what leaves the speakers measured: a low sounds 0.8 s after its reading, once, for 2 s; a very low
+      0.4 s after, again and again for 2 min, until the glucose is back; its notification stays with the value, *Tratamiento*, *Repetir menos* and *Silenciar* with
+      a length, and *Silenciar* clicked there ends the sound within the second and Home says *Bajas silenciadas · quedan 29 min*. In *Do not disturb* the low waits in the list without a sound
+      and the very low comes and rings. The test alert is titled *Prueba* and has *Parar*.
+      Sukrara ended from outside: 22 min after its last reading Windows itself showed *Puede que Sukrara se haya detenido* with *Abrir Sukrara* and rang for 5 s, in
+      *Do not disturb* too. Left: Java killed three times while readings come, Sukrara muted in the mixer, the PC muted or at zero (count the banners over
+      20 min), another output, the start of a sound over Bluetooth.
 - [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
       off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
       own clocks over a real sleep: the log of that PC's first one will.)
@@ -88,8 +95,12 @@ every source the Mac reads, and be woken by it.
 - [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
       Walked on 2026-12-25, without the logic: installed for one person, no administrator; the first start crashed twice on Windows' own lock of a
       file, cured, then one start that stayed; a `sukrara:` link opens the page in the one that runs; uninstalled, only the person's own data stays
-      (the website says where). *Start with Windows* writes its entry and takes it away again, also with the uninstall. Left: with the logic in
-      it, an invite link, the warning on a downloaded file.
+      (the website says where). *Start with Windows* writes its entry and takes it away again, also with the uninstall. Walked again with the logic in it (ed6b55d72,
+      Setup of 152 MB built on that PC): installed and open in 4 s, the logic monitoring beside it (416 MB on the disk; 230 + 90 MB of memory), the first page
+      asks what it should. A link that is no invite opens the follow step and says so, with Sukrara open and closed. The logic ended → back in 1.2 s.
+      A crash → back in 1.4 s, a second one → 10 s; ended as the Task Manager does, it stays closed. Uninstalled: only the person's data is left. The warning
+      on a downloaded file is word for word the one the website describes, in Spanish: *Más información*, the file's name, *Ejecutar de todas formas*. Left: a
+      good invite link into the installed app, which asks the real relays (with the *Owner's* phone).
 - [ ] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. *W, Owner.*
 - [ ] **An update** from one version to the next, and one that is broken and is only told. *W, with a key for tests until there is the real one.*
       Walked on 2026-12-25 with real installs, a feed on that PC and a key made for it: one with a wrong signature was refused, in words, and left
@@ -121,8 +132,10 @@ every source the Mac reads, and be woken by it.
 - [ ] Narrator, contrast themes, text at 200 %, only the keyboard, light and dark, English and Spanish, two screens, on every page. *W.*
       2026-12-25, with made-up data: on 39 pages, the panel and the taskbar every button, field, list and picture has a name in words, in English and
       Spanish, and the keyboard reaches all of them (the − and + beside a number are the arrow keys there). *Minimize*, *Maximize* and *Close* are
-      English for a screen reader on a Spanish PC too: they are Microsoft's own, which has no other. Left: Narrator itself, a contrast theme and
-      200 % (Windows' own settings, for the whole PC: ask first), a second screen.
+      English for a screen reader on a Spanish PC too: they are Microsoft's own, which has no other.
+      Text at 200 % and *Negro en alto contraste* on that PC (the owner's OK), and back: Home, Treatments, Report, Alerts and one of them, Add treatment, the panel.
+      Cured: cut words in the menu and in settings rows, the unit beside a dose, and dark digits on the black taskbar and graph. Left: Narrator itself, a light
+      contrast theme, a second screen.
 - [ ] `docs/QA.md` Q39 walked from start to end. *W.* 2026-12-25, in Spanish on a real keyboard with made-up data: the doses, all but an accent by its
       dead key, Windows' emoji panel and two pens at once. Each gave what was typed, once; Enter held for 2 s, on *Cancel* and on the question about the
       pump's own dose logged nothing more.

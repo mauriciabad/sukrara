@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Sukrara.App;
 using Windows.Foundation;
+using Windows.UI.ViewManagement;
 
 namespace Sukrara.Desktop;
 
@@ -17,6 +18,12 @@ static class Kit
 {
     /// <summary>How strong what can't be used is drawn: its words, its picture, its value. Never its reason.</summary>
     const double Dim = 0.45;
+
+    static readonly UISettings windows = new();
+
+    /// <summary>A width that holds words, in Windows' text size (Settings › Accessibility › Text size, 100 to 225 %):
+    /// <paramref name="fix"/> of it is what doesn't grow with them.</summary>
+    public static double Wide(double width, double fix) => fix + (width - fix) * windows.TextScaleFactor;
 
     public static Style Look(string name) => (Style)Application.Current.Resources[name];
 
@@ -103,14 +110,27 @@ public sealed partial class WrapRow : Panel
     Size Lay(double width, Action<UIElement, Rect>? put)
     {
         double x = 0, y = 0, line = 0, widest = 0;
+        List<(UIElement Child, double X)> along = [];
+        // each in the middle of its line: a text beside its buttons
+        void End()
+        {
+            foreach (var (child, at) in along)
+                put?.Invoke(child, new Rect(at, y + (line - child.DesiredSize.Height) / 2, child.DesiredSize.Width, child.DesiredSize.Height));
+            along.Clear();
+        }
         foreach (var child in Children)
         {
             if (child.Visibility == Visibility.Collapsed) continue;
             var size = child.DesiredSize;
-            if (x > 0 && x + size.Width > width + Rounding) (x, y, line) = (0, y + line + Gap, 0);
-            put?.Invoke(child, new Rect(x, y, size.Width, size.Height));
+            if (x > 0 && x + size.Width > width + Rounding)
+            {
+                End();
+                (x, y, line) = (0, y + line + Gap, 0);
+            }
+            along.Add((child, x));
             (widest, x, line) = (Math.Max(widest, x + size.Width), x + size.Width + Gap, Math.Max(line, size.Height));
         }
+        End();
         return new Size(widest, y + line);
     }
 }

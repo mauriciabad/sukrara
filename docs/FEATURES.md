@@ -798,6 +798,10 @@ docs/65. The Mac's panel, windows and settings, in the shape Windows apps have: 
 - **Uninstalled**, Sukrara asks *Delete your data too?* (`InstallHooks`): *Yes* deletes the readings, treatments, settings and passwords of this
   PC; *No*, closing the box, or no answer in 45 s keep them for the next time. An uninstall by a script (`--silent`) keeps them without asking.
 - **An installer that closes programs**: Sukrara saves, ends, and Windows opens it again when the installer is done.
+- **Large letters and contrast themes** (Windows' *Text size* up to 225 % and *Contrast themes*): the menu, the search and the dose window grow
+  with the text; in a settings row the control goes under its words where they would keep less than 40 % of it (`SideOrUnder`), and buttons go
+  on in the next line, so no word is cut. In a contrast theme the glucose on the taskbar, the graph and every drawing take their light
+  or dark ink from the theme's own ground (`Contrast`), not from the light or dark chosen before it.
 - **Back by itself after a crash**: as on the Mac ([next section](#when-sukrara-for-mac-stops)), by `Sukrara.Restart.exe`, which ends with
   *Quit*. Ended in Task Manager it stays closed. Signing out or shutting down is a quit. Settings damaged on the disk come back from
   the copy before the last change, and the panel says so.
@@ -897,8 +901,8 @@ off* → *Undo*. *Also saved* → *Sign out…*, *Forget…*, *Delete…*, each 
 
 ## Alerts on this PC (Windows)
 
-How the alerts of [Alerts](#alerts) reach the person on Windows (`Notifier`, `AlertController`, `LastWord`). Written and tested over every
-timeline of `contracts/alerts/scenarios`, a second time with a crash after every instant; **not connected yet: this version alerts nobody**.
+How the alerts of [Alerts](#alerts) reach the person on Windows (`Notifier`, `AlertController`, `LastWord`). Tested over every
+timeline of `contracts/alerts/scenarios`, a second time with a crash after every instant.
 
 - **A notification with Sukrara's own sound**, played by Sukrara: it repeats like an alarm where the kind says so, and stops with the
   answer, the alert's end or the notification's ×, whatever the logic says then. Its buttons are the Mac's: *Treatment*, *Repeat less*,
@@ -921,8 +925,7 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
   except *No data*, which first asks the source ([SPEC](../contracts/alerts/SPEC.md) §1).
 - **Night is where the PC is now**: a change of time zone counts at once. The muted notes and the maintenance's heads-up say their hours anew.
 - **LibreView's maintenance** has one quiet heads-up an hour before, by Windows itself; it goes when LibreLinkUp isn't read any more or says no more of it.
-- **The part that decides runs in a process of its own** ([docs/67](67-windows-logic.md); `LogicModel`), once there is one: until then nothing of
-  this shows. While it starts, stops or hangs **nobody alerts, and that is all Sukrara says**: *Starting…*, after 20 s *Sukrara is still
+- **The part that decides runs in a process of its own** ([docs/67](67-windows-logic.md); `LogicModel`). While it starts, stops or hangs **nobody alerts, and that is all Sukrara says**: *Starting…*, after 20 s *Sukrara is still
   starting*, or *Sukrara stopped monitoring*, in the value's place on the taskbar, in the panel and on Home; never the last value. It is
   started again by itself after 1 s, 10 s, 1 min and then every 5 min. An alert that rings goes on until it is answered; one that is
   over by the time it is back goes away. **What is answered meanwhile counts**, also with the click that starts Sukrara: the sound stops at
