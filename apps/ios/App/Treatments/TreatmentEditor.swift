@@ -32,6 +32,8 @@ struct TreatmentEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
+    /// The fields as the form opened with them.
+    private let opened: TreatmentForm.Fields
     @State private var fields: TreatmentForm.Fields
     @State private var moment: Moment
     @State private var date: Date
@@ -46,25 +48,28 @@ struct TreatmentEditor: View {
         self.job = job
         switch job {
         case .add:
-            fields = TreatmentForm.Fields()
+            opened = TreatmentForm.Fields()
             moment = .now
             date = .now
         case .edit(let entry):
-            fields = TreatmentForm.Fields(entry, locale: AppLanguage.current.locale)
+            opened = TreatmentForm.Fields(entry, locale: AppLanguage.current.locale)
             moment = .custom
             date = Date(timeIntervalSince1970: TimeInterval(entry.t))
         }
+        fields = opened
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    ForEach(kinds, id: \.self) { kind in
-                        if kind != .note { AmountRow(kind: kind, text: amount(kind), focus: $focus) }
+                if !amounts.isEmpty {
+                    Section {
+                        ForEach(amounts, id: \.self) { kind in
+                            AmountRow(kind: kind, text: amount(kind), focus: $focus)
+                        }
+                    } footer: {
+                        if let missing { Text(missing).foregroundStyle(.low) }
                     }
-                } footer: {
-                    if let missing { Text(missing).foregroundStyle(.low) }
                 }
                 Section {
                     WhenRows(moment: $moment, date: $date)
@@ -76,12 +81,16 @@ struct TreatmentEditor: View {
                             .onSubmit(save)
                     }
                 } footer: {
-                    if let mutes { Text(verbatim: mutes) }
+                    if amounts.isEmpty, let missing {
+                        Text(missing).foregroundStyle(.low)
+                    } else if let mutes {
+                        Text(verbatim: mutes)
+                    }
                 }
             }
             .listSectionSpacing(14)
             .contentMargins(.top, 8, for: .scrollContent)
-            .navigationTitle(isEditing ? "Edit Treatment" : "Add Treatment")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
@@ -95,7 +104,7 @@ struct TreatmentEditor: View {
         // not the system's glass: a dose is typed here, and the graph behind it would show between the numbers
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         // a swipe down doesn't throw away what was typed; ✕ does
-        .interactiveDismissDisabled(!isEditing && fields != TreatmentForm.Fields())
+        .interactiveDismissDisabled(fields != opened || hasOtherTime)
         .sensoryFeedback(.success, trigger: saved)
         .sensoryFeedback(.selection, trigger: moment)
         .problemAlert($problem)
@@ -105,20 +114,36 @@ struct TreatmentEditor: View {
 
     private var isEditing: Bool { if case .edit = job { true } else { false } }
 
-    private var kinds: [Treatment.Kind] {
-        if case .edit(let entry) = job { [entry.k] } else { [.rapid, .long, .carbs] }
+    private var title: LocalizedStringKey {
+        switch job {
+        case .add: "Add Treatment"
+        case .edit(let entry): entry.k == .site ? "Set Change" : "Edit Treatment"
+        }
+    }
+
+    /// The rows for an amount: a note and a set change have none.
+    private var amounts: [Treatment.Kind] {
+        guard case .edit(let entry) = job else { return [.rapid, .long, .carbs] }
+        return entry.k == .note || entry.k == .site ? [] : [entry.k]
     }
 
     private var first: Treatment.Kind? {
         switch job {
         case .add(let focus): focus ?? .rapid
-        case .edit(let entry): entry.k
+        // of a set change it is the time that gets corrected: no keyboard over it
+        case .edit(let entry): entry.k == .site ? nil : entry.k
         }
+    }
+
+    /// Whether an edit has moved its entry; a new one's moment is quickly picked again.
+    private var hasOtherTime: Bool {
+        guard case .edit(let entry) = job else { return false }
+        return when.resolve(now: Int64(model.now.timeIntervalSince1970)) != entry.t
     }
 
     /// The rows, their gaps and the bar at the ordinary text sizes.
     private var height: CGFloat {
-        let rows = kinds.filter { $0 != .note }.count + (moment == .custom ? 3 : 2)
+        let rows = amounts.count + (moment == .custom ? 3 : 2)
         return 140 + CGFloat(rows) * 52
     }
 
@@ -155,7 +180,13 @@ struct TreatmentEditor: View {
     /// Why ✓ can't save, once it was pressed.
     private var missing: LocalizedStringKey? {
         if fields.hasInvalidAmount { return "Up to 100u of insulin and 500g of carbs" }
-        return wantsMore ? "Type an amount or a note" : nil
+        guard wantsMore else { return nil }
+        guard case .edit(let entry) = job else { return "Type an amount or a note" }
+        return switch entry.k {
+        case .rapid, .long, .carbs: "Type an amount"
+        case .note: "Type a note"
+        case .site: nil
+        }
     }
 
     private var mutes: String? {
@@ -169,23 +200,13 @@ struct TreatmentEditor: View {
 
     private func save() {
         guard !isSaving else { return }
-        guard let entries = fields.entries, !entries.isEmpty, isEditing ? hasOwnAmount(entries) : true,
-            let at = when.resolve(now: Int64(model.now.timeIntervalSince1970))
-        else {
+        guard let ask = saving() else {
             wantsMore = true
             return
         }
         isSaving = true
         Task {
-            switch job {
-            case .add: problem = await model.add(entries, at: at)
-            case .edit(let old):
-                var new = old
-                new.t = at
-                new.n = Treatment.truncated(fields.note.trimmingCharacters(in: .whitespacesAndNewlines))
-                if let amount = entries.first(where: { $0.kind == old.k })?.amount { new.a = amount }
-                problem = await model.edit(old, to: new)
-            }
+            problem = await ask()
             isSaving = false
             guard problem == nil else { return }
             saved += 1
@@ -193,22 +214,17 @@ struct TreatmentEditor: View {
         }
     }
 
-    /// An edited dose without its amount isn't a change, and a note alone doesn't stand for it.
-    private func hasOwnAmount(_ entries: [(kind: Treatment.Kind, amount: Double, note: String)]) -> Bool {
-        guard case .edit(let old) = job else { return true }
-        return old.k == .site || entries.contains { $0.kind == old.k }
-    }
-}
-
-extension TreatmentForm.Fields {
-    /// `entry` as it is typed in the form.
-    init(_ entry: Treatment, locale: Locale) {
-        self.init(note: entry.n)
-        switch entry.k {
-        case .rapid: rapid = AmountText.of(entry.a, locale: locale)
-        case .long: long = AmountText.of(entry.a, locale: locale)
-        case .carbs: carbs = AmountText.grams(entry.a)
-        case .note, .site: break
+    /// What ✓ stores; nil = something is missing.
+    private func saving() -> (() async -> Problem?)? {
+        guard let at = when.resolve(now: Int64(model.now.timeIntervalSince1970)) else { return nil }
+        let model = model
+        switch job {
+        case .add:
+            guard let entries = fields.entries, !entries.isEmpty else { return nil }
+            return { await model.add(entries, at: at) }
+        case .edit(let old):
+            guard let new = fields.changed(old, at: at) else { return nil }
+            return { await model.edit(old, to: new) }
         }
     }
 }
@@ -228,7 +244,7 @@ private struct AmountRow: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.primary)
                     .focused(focus, equals: kind)
-                    .accessibilityLabel(name)
+                    .accessibilityLabel(spoken)
                 Text(verbatim: kind == .carbs ? "g" : "u").accessibilityHidden(true)
             }
         } label: {
@@ -240,6 +256,15 @@ private struct AmountRow: View {
         }
         .contentShape(.rect)
         .onTapGesture { focus.wrappedValue = kind }
+    }
+
+    /// With the unit, which is only drawn.
+    private var spoken: LocalizedStringKey {
+        switch kind {
+        case .long: "Long-acting insulin, units"
+        case .carbs: "Carbs, grams"
+        case .rapid, .note, .site: "Rapid insulin, units"
+        }
     }
 
     private var name: LocalizedStringKey {

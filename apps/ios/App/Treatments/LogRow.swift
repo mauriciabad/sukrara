@@ -16,7 +16,7 @@ struct LogRow: View {
     @State private var problem: Problem?
 
     var body: some View {
-        let canChange = model.canChange(entry)
+        let why = Greyed(model.lock(entry))
         let layout =
             size.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
@@ -40,13 +40,14 @@ struct LogRow: View {
         }
         .accessibilityElement(children: .combine)
         .swipeActions(edge: .trailing) {
-            if canChange {
+            // touched and held, it says why there are none
+            if why == nil {
                 Button("Delete", systemImage: "trash", role: .destructive, action: delete)
                 Button("Edit", systemImage: "pencil", action: edit).tint(.gray)
             }
         }
         .contextMenu {
-            if canChange {
+            GreyedItems(why: why) {
                 Button("Edit", systemImage: "pencil", action: edit)
                 Button("Delete", systemImage: "trash", role: .destructive, action: delete)
             }
