@@ -19,8 +19,9 @@ fun serversOf(args: Array<String>): Servers = TestServers(args).also { it.onlyTh
 
 /**
  * The test build's servers: made-up ones on this PC, named by its arguments (`--relay ws://127.0.0.1:7447`, `--llu http://127.0.0.1:8080`,
- * `--easyview http://127.0.0.1:8768`, which is tools/easyview-fake, `--juggluco 192.168.1.23=http://127.0.0.1:8768,192.168.1.77=http://127.0.0.1:8769`:
- * the phones of its home network).
+ * `--easyview http://127.0.0.1:8768`, which is tools/easyview-fake, `--carelink http://127.0.0.1:8767`, which is tools/carelink-probe/fake.py: by
+ * its rule only scheme, host and port of an address change, `--juggluco 192.168.1.23=http://127.0.0.1:8769,192.168.1.77=http://127.0.0.1:8770`:
+ * the phones of its home network, tools/juggluco-fake).
  * **It reaches nothing else**: an address of another machine is refused, a service without an address has none (never the real one), and
  * whatever asks for another host all the same is sent to a port of this PC where nothing answers. The release build has none of this.
  */
@@ -32,6 +33,7 @@ class TestServers(args: Array<String>) : Servers {
     /** Scheme and host with its port. */
     override val libreLinkUp: Pair<String, String> = web("--llu")
     override val easyView: Pair<String, String> = web("--easyview")
+    override val careLink: Pair<String, String> = web("--carelink")
 
     private fun web(name: String) = (given[name]?.let { here(it, "http") } ?: NOWHERE).let { it.substringBefore("://") to it.substringAfter("://") }
 
@@ -75,7 +77,7 @@ class TestServers(args: Array<String>) : Servers {
     }
 
     companion object {
-        val NAMES = setOf("--relay", "--llu", "--easyview", "--juggluco")
+        val NAMES = setOf("--relay", "--llu", "--easyview", "--carelink", "--juggluco")
 
         /** The addresses of a /24. */
         private const val NETWORK = 256L

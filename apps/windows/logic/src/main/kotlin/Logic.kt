@@ -37,6 +37,7 @@ import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.feature.treatments.SetCare
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.PumpCard
@@ -124,6 +125,8 @@ class Setup(
     val relays: RelayAccess = RelayAccess.Public,
     /** Tests: a LibreLinkUp of this machine instead of Abbott's (scheme, host). */
     val lluServer: Pair<String, String>? = null,
+    /** The same for CareLink, instead of Medtronic's. */
+    val careLinkServer: Pair<String, String>? = null,
     /** The same for EasyView, instead of Medtrum's. */
     val easyViewServer: Pair<String, String>? = null,
     /** Where the phones with Juggluco are; tests: made-up ones on this machine. */
@@ -290,7 +293,7 @@ class Logic(
     val pairing by lazy { PairNearby({ follower.engine }, following.free) }
 
     /** Nobody's glucose is watched any more: what is up goes, and a reading still on its way arms nothing. */
-    private suspend fun endMonitoring() {
+    suspend fun endMonitoring() {
         alerts.reset()
         hub.resetMonitoring(fence = true)
     }
@@ -447,6 +450,10 @@ class Logic(
                     juggluco.sensorLife.map { l -> l?.let { SensorDates(it.serial.ifEmpty { null }, it.startEpoch, it.endEpoch, it.warmupEndEpoch) } }
                 }
 
+                SourceKind.MiniMed -> {
+                    miniMed.sensorLife.map { l -> l?.let { SensorDates(it) } }
+                }
+
                 else -> {
                     flowOf(null)
                 }
@@ -469,6 +476,22 @@ class Logic(
     ): String? {
         withTimeoutOrNull(SENT_MS) { changing.first { it == 0 } } ?: return "changed"
         return still.withLock { if (changing.value > 0 || about != null && about != sentHistory()) "changed" else block() }
+    }
+
+    /** MiniMed, through CareLink: its account, whom it reads, and their glucose, boluses, meals and pump. */
+    val miniMed: MiniMed by lazy { MiniMed(this, start.careLinkServer) }
+
+    /** [change] is what MiniMed reads from now on: [another] person's, [same] as in [choose]. */
+    suspend fun readMiniMed(
+        another: Boolean,
+        same: Boolean?,
+        change: suspend () -> Unit,
+    ) {
+        if (source.data.first().spec?.kind != SourceKind.MiniMed) return change()
+        asked {
+            if (another) people.update { it.changed().copy(said = SaidOf(SourceKind.MiniMed.id, same)) }
+            change()
+        }
     }
 
     val presenter =
@@ -508,6 +531,7 @@ class Logic(
             when (s?.kind) {
                 SourceKind.LibreLinkUp -> libreLinkUp.uploader.map { it?.answeredAt?.epochSecond }
                 SourceKind.PhoneApp -> juggluco.answeredAt
+                SourceKind.MiniMed -> miniMed.answeredAt
                 SourceKind.Sukrara -> combine(hub.state.map { it.link?.source }, quietS) { w, quiet -> w?.saidAt(quiet)?.epochSecond }
                 else -> flowOf(null)
             }
@@ -614,6 +638,7 @@ class Logic(
         source.heal()
         // `sources` says who is signed in, before `ready`
         libreLinkUp.account.load()
+        miniMed.load()
         easyView.open()
         juggluco.load()
         follower.engine.load()
@@ -639,6 +664,7 @@ class Logic(
         following.start()
         pairing.start(scope)
         scope.keep("leaves") { follower.leaves?.resume() }
+        miniMed.start()
         easyView.start(scope)
         // the name LibreLinkUp gives the person it reads: the hub shows it only while LibreLinkUp is the source
         scope.keep("source name") { libreLinkUp.personName.collect { hub.setName(SourceKind.LibreLinkUp, it) } }
@@ -655,6 +681,7 @@ class Logic(
                 theirs.value = false
                 heard.value = false
                 here.value = null
+                if (spec?.kind != SourceKind.MiniMed) miniMed.leave()
                 withContext(NonCancellable) { settle(spec, whom) }
                 settled.value = n
                 // more is asked already: it begins again right away
@@ -683,11 +710,12 @@ class Logic(
             SourceKind.Nightscout -> r.nightscoutUrl
             SourceKind.DexcomShare -> r.dexcomShareAccount
             SourceKind.PhoneApp -> juggluco.who.value
+            SourceKind.MiniMed -> miniMed.who.value.orEmpty()
             else -> ""
         }.ifEmpty { null }?.let { Whom(kind!!, it) }
 
     private val reading: Flow<Pair<SourceSpec?, Whom?>> by lazy {
-        combine(source.data, following.whom, juggluco.who) { r, link, _ -> readsNow(r, link) }
+        combine(source.data, following.whom, juggluco.who, miniMed.who) { r, link, _, _ -> readsNow(r, link) }
             .distinctUntilChanged { a, b -> a.first == b.first && a.second?.key == b.second?.key }
     }
 
@@ -779,6 +807,7 @@ class Logic(
         when (w.kind) {
             SourceKind.LibreLinkUp -> lluState.data.first().let { s -> s.people.firstOrNull { it.id == w.id }?.name ?: s.name }
             SourceKind.Nightscout -> w.id.substringAfter("://")
+            SourceKind.MiniMed -> miniMed.nameOf(w.id)
             else -> null
         }?.ifEmpty { null }
 
@@ -787,6 +816,7 @@ class Logic(
      * store and rule; a change that can't be ended once it is on the disk ends the process, whose next start opens the new one.
      */
     private suspend fun open(to: HistoryIndex) {
+        miniMed.leave()
         val before = people.now().now
         val empty = readings.span().count == 0 && data.treatments.recent(Instant.EPOCH, 1).isEmpty() && data.pumpStore.attached().isEmpty()
         changing.update { it + 1 }
@@ -876,6 +906,7 @@ class Logic(
             SourceKind.Nightscout -> nightscout
             SourceKind.DexcomShare -> dexcom
             SourceKind.PhoneApp -> juggluco
+            SourceKind.MiniMed -> miniMed.reads(here.value)
             else -> null
         }
 
@@ -941,6 +972,7 @@ class Logic(
         // the next account's person is no longer compared with them
         lluState.update { s -> if (Whom(SourceKind.LibreLinkUp, s.held).key in gone.people) s.copy(held = "") else s }
         juggluco.forget(phonesOf(gone.people))
+        miniMed.forgetBut(people.now().all.flatMap { it.people }.toSet())
         return true
     }
 
@@ -957,7 +989,7 @@ class Logic(
             }
         val patient = source.data.first().libreLinkUpPatient
         val state = lluState.data.first()
-        val index = people.now()
+        val histories = historiesAsIs(SourceKind.LibreLinkUp)
         return {
             when {
                 secret != null -> data.secureStore.write(LluAccount.NAME, secret)
@@ -966,24 +998,56 @@ class Logic(
             libreLinkUp.account.load()
             libreLinkUp.keepPerson()
             lluState.update { state }
-            val here = people.now().current
-            val was = index.all.firstOrNull { it.id == here.id }
-            if (source.data.first().spec?.kind == SourceKind.LibreLinkUp && (here.id != index.now || here.people != was?.people)) {
-                // it had read somebody already: what was here before is here again, and what began with them goes
-                asked {
-                    people.update { i ->
-                        // what is about to go is nobody's from here on: the same person signed in again begins anew
-                        val gone = if (was?.people.isNullOrEmpty()) i.with(i.current.copy(people = emptySet())) else i
-                        gone.copy(said = SaidOf(back = if (here.id == index.now) SaidOf.NEW else index.now))
-                    }
-                    source.update { it.copy(libreLinkUpPatient = patient) }
-                }
-                if (was?.people.isNullOrEmpty()) scope.keep("a history nobody read") { deleteKept(here.id) }
-            } else {
-                source.update { it.copy(libreLinkUpPatient = patient) }
-            }
+            val before: suspend () -> Unit = { source.update { it.copy(libreLinkUpPatient = patient) } }
+            if (!histories(before)) before()
             libreLinkUp.kick()
         }
+    }
+
+    /**
+     * The histories as they are now. What it gives puts them back, with the account that `before` puts back, after a sign-in of [kind] that
+     * had read somebody already; false = it hadn't, and nothing was done. **What the person logged by hand is never deleted by it**: what
+     * they logged while nobody was read goes on in the history that is here then.
+     */
+    suspend fun historiesAsIs(kind: SourceKind): suspend (before: suspend () -> Unit) -> Boolean {
+        val index = people.now()
+        // of nobody known, and yet somebody's: they are no sign-in's to take away
+        val holds = index.current.people.isEmpty() && readings.span().count > 0
+        return { before ->
+            val here = people.now().current
+            val was = index.all.firstOrNull { it.id == here.id }
+            val read = source.data.first().spec?.kind == kind && (here.id != index.now || here.people != was?.people)
+            if (read) {
+                // the one that was here, with nobody read into it yet
+                val nobodys = was != null && was.people.isEmpty()
+                var logged = emptyList<TreatmentRecord>()
+                // what was here before is here again, and what began with them goes
+                asked {
+                    // none is on its way any more: another history is refused what was meant for this one
+                    logged = still.withLock { data.treatments.changedSince(Instant.EPOCH) }.filter { !it.fromPump && !it.treatment.deleted }
+                    people.update { i ->
+                        // what is about to go is nobody's from here on: the same person signed in again begins anew
+                        val gone = if (nobodys || was == null && logged.isEmpty()) i.with(i.current.copy(people = emptySet())) else i
+                        gone.copy(said = SaidOf(back = if (here.id == index.now) SaidOf.NEW else index.now))
+                    }
+                    before()
+                }
+                val left = if (nobodys) logsHere(logged) else logged.isEmpty()
+                if (left && (was == null || nobodys && !holds)) scope.keep("a history nobody read") { deleteKept(here.id) }
+            }
+            read
+        }
+    }
+
+    /** [entries] of another history are in the one that is here now too; false = they aren't. */
+    private suspend fun logsHere(entries: List<TreatmentRecord>): Boolean {
+        if (entries.isEmpty()) return true
+        val why =
+            overThis(null) {
+                entries.forEach { data.treatments.replace(it) }
+                null
+            }
+        return why == null
     }
 
     companion object {
@@ -996,6 +1060,6 @@ class Logic(
         const val BUILD = "0.1.0"
 
         /** The sources the window can choose now; the others come with their sign-ins (part 2). */
-        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp, SourceKind.PhoneApp)
+        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp, SourceKind.PhoneApp, SourceKind.MiniMed)
     }
 }

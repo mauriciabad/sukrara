@@ -71,26 +71,42 @@ class Answers(
             send(Failed(m.q, "error"))
         }
 
+    /** Whose account [m] signs in to; null = it doesn't, or there is no such account. */
+    private fun signsIn(m: Question): String? =
+        when {
+            MiniMed.isOf(m) -> SourceKind.MiniMed.id.takeIf { m is SignIn || m is SignInPage }
+            m is SignIn && (m.kind == SourceKind.LibreLinkUp.id || EasyViewAccount.isOf(m)) -> m.kind
+            else -> null
+        }
+
     private suspend fun take(m: Question) {
-        if (m is SignIn && (m.kind == SourceKind.LibreLinkUp.id || EasyViewAccount.isOf(m))) {
+        val signsIn = signsIn(m)
+        if (signsIn != null) {
             // a second try takes the place of the first, whose account before is still the one to go back to
-            val was = signingIn.remove(m.kind)?.takeIf { it.job.isActive }
+            val was = signingIn.remove(signsIn)?.takeIf { it.job.isActive }
             was?.job?.cancelAndJoin()
-            val before = was?.before ?: if (EasyViewAccount.isOf(m)) logic.easyView.asIs() else logic.libreLinkUpAsIs()
+            val before =
+                was?.before ?: when (signsIn) {
+                    SourceKind.MiniMed.id -> logic.miniMed.asIs()
+                    EasyViewAccount.KIND -> logic.easyView.asIs()
+                    else -> logic.libreLinkUpAsIs()
+                }
             was?.before?.invoke()
-            signingIn[m.kind] = SigningIn(logic.scope.launch { answered(m) }, before)
+            signingIn[signsIn] = SigningIn(logic.scope.launch { answered(m) }, before)
             return
         }
         if (m is CancelSignIn) {
             signingIn.remove(m.kind)?.let {
                 it.job.cancelAndJoin()
                 it.before()
+                tell()
             }
             return send(Ok(m.q))
         }
         // what the person does with the account next stands on the sign-in: there is no way back behind it
         if (m is Choose || m is Patient || m is SignOut || m is Retry || m is PumpIs) signingIn.values.removeAll { !it.job.isActive }
-        if (m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite || OnThisNetwork.takesTime(m)) logic.scope.launch { answered(m) } else answered(m)
+        val aside = m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite || OnThisNetwork.takesTime(m) || m is SignOut && MiniMed.isOf(m)
+        if (aside) logic.scope.launch { answered(m) } else answered(m)
     }
 
     private suspend fun answered(m: Question) {
@@ -119,6 +135,7 @@ class Answers(
             logic.alerts.process(input)
             return null
         }
+        if (MiniMed.isOf(m)) return logic.miniMed.answer(m, says)
         if (EasyViewAccount.isOf(m)) return logic.easyView.answer(m)
         when (m) {
             is PumpIs -> return logic.overThis(null) { logic.pumpWhose.answer(m.asked, m.same) }
@@ -191,6 +208,7 @@ class Answers(
             is ClockChanged -> {
                 lookAgain()
                 logic.scope.launch { logic.wakes.rang() }
+                logic.scope.launch { logic.miniMed.clockSet() }
             }
 
             is LogTreatment -> return logic.logbook.take(m.entry, m.history)

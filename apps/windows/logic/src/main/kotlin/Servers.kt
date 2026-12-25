@@ -18,6 +18,9 @@ interface Servers {
     /** Scheme and host of LibreLinkUp; null = Abbott's own. */
     val libreLinkUp: Pair<String, String>?
 
+    /** The same of CareLink; null = Medtronic's own. */
+    val careLink: Pair<String, String>?
+
     /** The same of EasyView; null = Medtrum's own. */
     val easyView: Pair<String, String>?
 
@@ -43,6 +46,7 @@ interface Stage {
 object RealServers : Servers {
     override val relays = RelayAccess.Public
     override val libreLinkUp: Pair<String, String>? = null
+    override val careLink: Pair<String, String>? = null
     override val easyView: Pair<String, String>? = null
     override val home = HomeNetwork.Real
 }
