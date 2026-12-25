@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.protocol.event.AlertPayload
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.invite.InviteLink
 import app.mauri.sukrara.share.OwnerFixtures
@@ -118,6 +119,14 @@ class Wearer(
                 spec = SourceSpec.YourSensor, latest = all.last(), recent = all, monitoringStartedAt = all.first().t,
                 source = SourceStatus.Live(all.last().t),
             )
+    }
+
+    /** Her phone rings for a low of [mgdl], and tells whoever follows her: the alert's id. */
+    fun rings(mgdl: Int): String {
+        val id = "%016x".format(System.nanoTime())
+        val low = AlertPayload(id, "low", fire = true, at = now(), t = now() / 60 * 60, sgv = mgdl, rate = null, threshold = 70.0, n = 1, tr = 0)
+        runBlocking { engine.publishAlert(low) }
+        return id
     }
 
     fun invite(): String = runBlocking { checkNotNull(engine.createInvite("a PC")) }

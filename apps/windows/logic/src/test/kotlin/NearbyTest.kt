@@ -54,7 +54,8 @@ class NearbyTest {
         last<Glucose>().reading?.mgdl == mgdl
     }
 
-    private fun LogicProcess.lows() = got.count { g -> (g.m as? Ring)?.let { it.kind == "low" && it.sound } == true }
+    /** How often the alert [id] of hers has rung here. */
+    private fun LogicProcess.rang(id: String) = got.count { g -> (g.m as? Ring)?.let { it.id == id && it.sound } == true }
 
     private fun LogicProcess.path(path: String) = until("path $path") { last<Link>().path == path }
 
@@ -110,6 +111,8 @@ class NearbyTest {
                 p.path("nearby")
                 p.shows(HERS)
                 p.until("her whole day, without a hole") { p.times().size >= DAY }
+                val low = ana.rings(60)
+                p.until("a ring") { p.rang(low) == 1 }
                 assertEquals("Ana", p.last<Link>().name)
                 assertEquals(2, ana.followers())
                 // out of reach, and back with what came meanwhile
@@ -153,9 +156,11 @@ class NearbyTest {
                     radio.blocked = null
                     p.path("nearby")
                     p.shows(ana, 60)
-                    p.until("a ring") { p.lows() > 0 }
-                    Thread.sleep(12_000)
-                    assertEquals("the same low twice", 1, p.lows())
+                    // her own alert, over both
+                    val low = ana.rings(60)
+                    p.until("a ring") { p.rang(low) > 0 }
+                    Thread.sleep(5_000)
+                    assertEquals("the same low twice", 1, p.rang(low))
                     var value = HERS
                     for (why in listOf("off", "refused", "missing")) {
                         radio.blocked = why
