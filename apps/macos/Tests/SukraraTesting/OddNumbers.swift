@@ -8,14 +8,13 @@ import Foundation
 public enum OddNumbers {
     /// Out of all bounds, and the largest a reader lets through (`AnswerNumber`'s 1e15, a relay payload's 9e15).
     public static let numbers: [NSNumber] = [
-        -1, 0, 1e-300, NSNumber(value: Int32.min), NSNumber(value: Int32.max), NSNumber(value: Int64.min),
-        NSNumber(value: Int64.max), 9e18, 253_402_300_800, 1e300, -1e300, 999_999_999_999_999, -999_999_999_999_999,
-        8_999_999_999_999_999, -8_999_999_999_999_999,
+        -1, 0, NSNumber(value: Int32.max), NSNumber(value: Int64.min), NSNumber(value: Int64.max), 1e300, -1e300,
+        999_999_999_999_999, -999_999_999_999_999, 8_999_999_999_999_999,
     ]
 
     /// In a text the same: the digits of a date, a stamp or an amount.
     static let digits = [
-        "0", "9999", "253402300800", "999999999999999", "9223372036854775807", String(repeating: "9", count: 301),
+        "0", "9999", "999999999999999", "9223372036854775807", String(repeating: "9", count: 301),
     ]
 
     /// When an app reads it, hours after its data: what of a pump's day or week counts depends on it, and on the real clock

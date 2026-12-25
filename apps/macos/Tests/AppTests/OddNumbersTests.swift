@@ -20,6 +20,9 @@ import Testing
             ?? "")
             .split(separator: "\n").map(String.init))
 
+    /// Every number of every message (hours): without `ODD_ALL`, each place of a message once at each moment.
+    static let all = ProcessInfo.processInfo.environment["ODD_ALL"] != nil
+
     nonisolated static func json(_ path: String) -> [String: Any] {
         try! JSONSerialization.jsonObject(with: Data(contentsOf: Contracts.url(path))) as! [String: Any]
     }
@@ -125,13 +128,18 @@ import Testing
     func each(_ source: String, _ messages: [(name: String, now: Double, message: Any)], read: (Any, Double) -> Heard?)
     {
         var n = 0, slow: [String] = []
-        for hours in OddNumbers.hours {
-            for m in messages {
+        for (i, hours) in OddNumbers.hours.enumerated() {
+            var seen: Set<String> = []
+            // each moment begins with another of them: a number that several have is odd in another one each time
+            for k in messages.indices {
+                let m = messages[(k + i * (messages.count / OddNumbers.hours.count)) % messages.count]
                 let now = m.now + hours * 3600
                 let rig = Rig(now)
                 for v in OddNumbers.variants(m.message) {
                     let what = "\(source), \(m.name), \(hours) h: \(v.what)"
-                    if Self.skip.contains(what) { continue }
+                    guard Self.all || seen.insert(v.what.replacing(/\[[0-9]+\]/, with: "[]")).inserted,
+                        !Self.skip.contains(what)
+                    else { continue }
                     OddNumbers.running(what)
                     let t = ContinuousClock.now
                     if let h = read(v.message, now) { rig.hear(h) }
