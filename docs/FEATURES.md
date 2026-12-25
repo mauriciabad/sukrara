@@ -1586,17 +1586,23 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   (they carry a Libre 3's reading). Someone else's site: nothing is shared or uploaded. A Mac on its own uploads nothing.
 - **Everything comes back by itself, once** (#299, both apps; `HistoryFill.plan`, contracts/history/fill.json `plan`):
   your own site's first read (at setup, a new site, a first connect after an update) is followed by a read-back of
-  everything the site has, newest first, a page of 1000 every second at most, back to its first reading. It goes on
-  where it got to after the app ended (30 minutes after its start at the soonest: never a restart loop; Android keeps
-  its place a page behind what was handed on, the Mac at each 10,000 readings stored), after a failure (the back-off
-  below) or a *Stop* (sticks; the person's ask continues it). A full page of this install's own uploads still leads further
+  everything the site has, newest first, a page of 1000 every second at most, back to its first reading, in the waits
+  between the live reads. They are asked for exactly as without one (#404): a page still on its way when one is due,
+  when the alarm wakes a sleeping phone or when *Try again*, the network coming back or a logged treatment asks for
+  one is left there and asked for again after it, for half as many readings (down to one; twice as many after a page
+  that came), so a site too slow for a whole page between two live reads gets to its end too. It goes on where it got
+  to after the app ended (30 minutes after its start at the soonest: never a restart loop; Android keeps its place at
+  each page stored, the Mac at each 10,000 readings, or each page of a slow site), after a failure (the back-off
+  below; forgotten once it got further) or a *Stop* (at once, also with a page on its way; sticks; the person's ask
+  continues it). What the disk refused (full) is asked for again later, as after a failure; so is everything after
+  *too many requests*, said to a page or to a live read. A full page of this install's own uploads still leads further
   back. Once it reached the first reading, only missing days come back by themselves; the person's *Bring back your
   history* reads everything again. The Mac: a new round (Try Again, a treatment written, the network back) lets it go
   on at once, never as a stop.
 - **Missing days come back by themselves** (#299, both apps; THE rule `HistoryFill`, contracts/history/fill.json):
   after each read that worked, the days of the last 90 (the fill's look-back: it never asks for older ones by itself)
   whose part older than the live 24 hours holds under 80 % of its 5-minute stretches are read back from the site, only
-  those days, a page at a time after the live read (glucose never waits on it, and its failure never fails the read). A day read
+  those days, a page at a time between the live reads as above (its failure never fails the read). A day read
   back at least 2 hours after it ended is never asked again while the device still holds what it held then. At setup,
   after a reinstall, after the phone or Mac was off longer than a day. *Stop* sticks (nothing by itself until the person
   asks again); a failure tries again by itself after 1 hour, 4 hours, then daily; two starts by itself are 30 minutes

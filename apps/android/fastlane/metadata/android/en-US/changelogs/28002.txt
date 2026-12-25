@@ -1,0 +1,6 @@
+• Nightscout as your source: new readings and alerts keep coming while your old history loads.
+• Close on an alarm stops its sound at once. If nobody answers, it rings again at its repeat.
+• Alerts stay loud while a call is still ringing.
+• Night alerts: No data no longer rings when Sukrara reads nobody.
+• Following someone: an alert that is over no longer rings when Mute all ends.
+Coming from before 0.26? Update every phone and Mac that shares glucose, or followers get no alerts.

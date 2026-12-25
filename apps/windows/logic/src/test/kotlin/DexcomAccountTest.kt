@@ -72,7 +72,7 @@ class DexcomAccountTest {
     /** The last line of Dexcom Share in `sources` is [so], now or in [s] s. */
     private fun LogicProcess.sees(
         what: String,
-        s: Long = 40,
+        s: Long = PATIENCE_S,
         so: (SourceSetUp) -> Boolean,
     ): SourceSetUp {
         val end = System.nanoTime() + s * 1_000_000_000
@@ -87,7 +87,7 @@ class DexcomAccountTest {
         seconds: Long,
         so: () -> Boolean,
     ): Boolean {
-        val end = System.nanoTime() + seconds * 1_000_000_000
+        val end = System.nanoTime() + maxOf(seconds, PATIENCE_S) * 1_000_000_000
         while (!so() && System.nanoTime() < end) Thread.sleep(100)
         return so()
     }

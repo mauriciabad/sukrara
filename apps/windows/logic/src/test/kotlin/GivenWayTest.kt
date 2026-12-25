@@ -72,7 +72,7 @@ class GivenWayTest {
     }
 
     private fun within(seconds: Long, so: () -> Boolean): Boolean {
-        val end = System.nanoTime() + seconds * 1_000_000_000
+        val end = System.nanoTime() + maxOf(seconds, PATIENCE_S) * 1_000_000_000
         while (!so() && System.nanoTime() < end) Thread.sleep(100)
         return so()
     }

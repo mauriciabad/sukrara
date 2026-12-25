@@ -64,7 +64,7 @@ writing a Windows **twin** of a Mac file, and for changing one later.
 ```sh
 cd apps/windows
 dotnet build                                  # everything; warnings are errors
-dotnet test                                   # over contracts/ (SUKRARA_CONTRACTS overrides the folder)
+../../tools/windows/test.sh --no-build        # every test over contracts/ (SUKRARA_CONTRACTS overrides the folder), the suites at once
 artifacts/bin/Sukrara.Graph.Tests/debug/Sukrara.Graph.Tests.exe -class "*LayoutTests"    # one class, without dotnet
 ```
 

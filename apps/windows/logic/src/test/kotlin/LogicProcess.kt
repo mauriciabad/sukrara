@@ -13,6 +13,9 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
+/** When a test gives up waiting (s). It says nothing of how fast the logic is: GitHub's machines are at times several times slower than at others. */
+const val PATIENCE_S = 180L
+
 /** The logic as it ships (the folder `logic`), started as Sukrara.exe starts it (`LogicCommand.Installed`), and this side of its pipe. */
 class LogicProcess(
     private val dir: File,
@@ -80,7 +83,7 @@ class LogicProcess(
     /** The next message that is [which], [s] s at most; those before it are gone. */
     fun await(
         what: String,
-        s: Long = 30,
+        s: Long = PATIENCE_S,
         which: (ToWindow) -> Boolean,
     ): Got = awaitOrNull(s, which) ?: error("no $what in $s s; last: ${got.map { it.m }.filter { it !is Beat }.takeLast(6)}; its log: ${log()}")
 
@@ -90,7 +93,7 @@ class LogicProcess(
     /** The value that shows is [mgdl] now or in [s] s; it may have come before an answer, which [ask] reads past. */
     fun shows(
         mgdl: Int,
-        s: Long = 60,
+        s: Long = PATIENCE_S,
     ) {
         val end = System.nanoTime() + s * 1_000_000_000
 
@@ -127,7 +130,7 @@ class LogicProcess(
     /** The source has answered, or hasn't yet, now or in [s] s. */
     fun answered(
         so: Boolean,
-        s: Long = 40,
+        s: Long = PATIENCE_S,
     ) {
         val end = System.nanoTime() + s * 1_000_000_000
 
@@ -141,11 +144,11 @@ class LogicProcess(
     /** The number of the last readings, as the window sends it with an answer about them. */
     val history: Int? get() = got.mapNotNull { (it.m as? Readings)?.history }.lastOrNull()
 
-    fun ready(s: Long = 60) = await("ready", s) { it == Ready }
+    fun ready(s: Long = PATIENCE_S) = await("ready", s) { it == Ready }
 
     /** A question, and its answer: null = ok, else why not. */
     fun ask(
-        s: Long = 30,
+        s: Long = PATIENCE_S,
         question: (Int) -> Question,
     ): String? {
         val asked = ++q

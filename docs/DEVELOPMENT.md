@@ -807,8 +807,8 @@ and Python 3 (for `tools/check/run.sh`); no Visual Studio. On a PC without admin
 `python.exe` to `python3.exe` beside it). The clone is LF on Windows too (`.gitattributes`).
 
 ```sh
+tools/windows/test.sh          # builds, and runs every test, the suites at once; one that hangs is named
 cd apps/windows
-dotnet build && dotnet test
 SUKRARA_DEV=1 SUKRARA_FIXTURE=1 artifacts/bin/Sukrara/debug/Sukrara.exe   # the tray app with made-up readings, offline
 ```
 

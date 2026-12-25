@@ -535,9 +535,9 @@ class ProcessTest {
 
     private fun LogicProcess.rows() = got.mapNotNull { it.m as? Readings }.let { all -> all.filter { it.history == all.last().history }.sumOf { it.list.size } }
 
-    /** Waits until no more readings come, 60 s at most: ms since the start. */
+    /** Waits until there are so many readings: ms since the start. */
     private fun LogicProcess.all(least: Int): Long {
-        val end = System.nanoTime() + 90_000_000_000
+        val end = System.nanoTime() + PATIENCE_S * 1_000_000_000
         while (rows() < least && System.nanoTime() < end) Thread.sleep(100)
         return (System.nanoTime() - began) / 1_000_000
     }

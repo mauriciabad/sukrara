@@ -27,8 +27,8 @@ every source the Mac reads, and be woken by it.
   - *GitHub's Windows machine walks each of them at every push* (job `walk`, `LogicSourceWalkTests`), also both ways of following, with Android's own
         sharing at the other end: the app's model asks what its pages ask, over the real logic and the servers of `tools/*-fake`. All six sources,
         the invite and *Pair nearby* passed on 2026-12-25 (run 51762336691; for Bluetooth the radio itself is a stand-in). Left for each: once in its windows on this PC.
-  - [ ] Nightscout. Not before [#404](https://github.com/mauriciabad/sukrara/issues/404) is on `next` and in the logic: until then years of history that
-        come back hold up the live glucose
+  - [ ] Nightscout. [#404](https://github.com/mauriciabad/sukrara/issues/404) is on `next` and in the logic since 2026-12-25: live glucose first, the years
+        of history between. Walked over it at GitHub, with its own tests and Android's (run 51767138861)
   - [ ] Dexcom Share
   - [ ] MiniMed CareLink, with its pump
   - [ ] Medtrum EasyView's pump
@@ -61,7 +61,7 @@ every source the Mac reads, and be woken by it.
       stays on its own device (the owner, 2026-10-21: "if someone wants to mute, it shouldn't mute the other"; until 2026-12-25 this line said the
       opposite, by mistake). *W with the made-up relay, the owner once for real.*
       Walked at GitHub at every push (`FollowingByInvite`, `FollowingNearby`): her phone's alert rings here and ends with hers, a meal logged here is in
-      her log, one of hers is here (run 51765462838); and one she logs while the PC sleeps. Left: that last one's first green run.
+      her log, one of hers is here, and so is one she logs while the PC sleeps (run 51766972680, job `walk`). Left: the *Owner's* once for real.
 - [ ] **An hour or two with real glucose**: the installed app opens, gets data and shows it; memory, handles and the log's size at the start and at the
       end. *Owner and W.* (Instead of a whole night: the owner to the iOS session, 2026-12-25, "not needed to run for the entire night, just check it
       opens and gets data, it can take some time but not the entire night".)

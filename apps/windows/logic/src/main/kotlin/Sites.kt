@@ -110,6 +110,7 @@ class Sites(
             wakes = logic.wakes,
             movePump = { from, to -> logic.pumpHub.moved(from, to) },
             settled = { logic.histories.value != null },
+            stores = { logic.data.storage.trouble.first() == null },
         )
 
     /** Its token can only read: what is logged here stays here. */

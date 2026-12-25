@@ -305,7 +305,7 @@ jobs:
         run: dotnet format whitespace --verify-no-changes
       - name: Contract tests over contracts/
         timeout-minutes: 15
-        run: dotnet test
+        run: ../../tools/windows/test.sh
       # what people run: a release build of each architecture, warnings are errors
       - name: Release build (x64, arm64)
         run: |

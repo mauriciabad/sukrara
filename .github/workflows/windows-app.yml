@@ -38,15 +38,7 @@ jobs:
       - name: Contract tests over contracts/
         if: success() || failure()
         timeout-minutes: 15
-        # what failed, as an annotation too (why: below, at the website's)
-        run: |
-          if dotnet test > out.txt 2>&1; then tail -8 out.txt; exit 0; fi
-          cat out.txt
-          text=$(sed 's/\x1b\[[0-9;]*m//g' out.txt | grep -E -A14 '^ *failed |\[FAIL\]|: error ' | head -c 5000 || true)
-          [ -n "$text" ] || text=$(tail -c 3000 out.txt)
-          text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
-          echo "::error title=tests::$text"
-          exit 1
+        run: ../../tools/windows/test.sh
       # what people run: a release build of each architecture, warnings are errors
       - name: Release build (x64, arm64)
         if: success() || failure()

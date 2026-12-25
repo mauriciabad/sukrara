@@ -130,7 +130,7 @@ public protocol NightscoutSourcing: HistoryKeeping {
     /// *Bring Back Your History* (the person's ask): the next read reads back every reading the site has, or goes on
     /// where a stopped read-back got to; a stop of theirs is lifted (#299, #302).
     func bringBack() async
-    /// *Stop* on a running read-back: it ends after its page and sticks.
+    /// *Stop* on a running read-back: it ends at once, without the page under way, and sticks.
     func stopBringingBack() async
     /// The site's pump updates (docs/54 I1): the newest at once, then each read's; ends when the source is switched off.
     func pumpUpdates() async -> AsyncStream<PumpUpdate>
@@ -163,7 +163,7 @@ public actor NightscoutSource: NightscoutSourcing {
     /// Between two pages of a read-back (s): a site is often someone's small server, and years of readings are hundreds
     /// of pages.
     public static let pagePause: TimeInterval = 1
-    /// A read-back's pages go into the store this many readings at a time (a few pages: never years in memory, and the
+    /// A read-back's full pages go into the store this many readings at a time (a few pages: never years in memory, and the
     /// store rewrites a file per batch, not per page).
     static let mergeEvery = 10_000
     /// The JWT is refreshed this long before it expires.
@@ -187,8 +187,43 @@ public actor NightscoutSource: NightscoutSourcing {
     private var sensorChecked: Date?
     /// How often the newest Sensor Start / Sensor Change is asked for (the 24-hour window is read more often).
     static let sensorEvery: TimeInterval = 1800
-    /// *Stop* on a running read-back.
-    private var stopAsked = false
+    /// How many readings the next page of a read-back asks for (at most `page`): half as many after one that didn't come (cut
+    /// short, failed), twice as many after one that did. So one always fits between two live reads in the end, however slow
+    /// the site, and the read-back gets to its first reading.
+    private var pageSize = NightscoutSource.page
+
+    /// A history read-back under way (`begin`): a page at a time in the wait between two live reads (`goOn`), and glucose
+    /// never waits for one (#404). A new round goes on with it; its place outlives the app in `FillMemory.wholeTo`.
+    private final class ReadBack {
+        /// The site's root, and its log's device: another one is a new log, the earlier one deleted.
+        let site: String
+        let device: String?
+        /// Everything the site has, else only missing days.
+        let whole: Bool
+        let from: Date
+        let until: Date
+        /// Everything from here on was read (ms): the next page is what comes before.
+        var upper: Int64
+        /// Read and not stored yet.
+        var pending: [Reading] = []
+        /// How far back what is stored reaches: where a read-back of everything goes on.
+        var storedTo: Date
+        var pages = 0
+        /// Its end is being saved.
+        var over = false
+
+        init(site: String, device: String?, whole: Bool, from: Date, until: Date) {
+            self.site = site
+            self.device = device
+            self.whole = whole
+            self.from = from
+            self.until = until
+            upper = Int64(until.timeIntervalSince1970 * 1000)
+            storedTo = until
+        }
+    }
+
+    private var readBack: ReadBack?
 
     /// What the pump read remembers between calls (in memory: the pump hub keeps the history).
     private struct PumpMemory {
@@ -273,6 +308,7 @@ public actor NightscoutSource: NightscoutSourcing {
             pumpSubscribers = [:]
             lastPump = nil
         }
+        if config.map(Self.root) != readBack?.site { readBack = nil }
         self.config = config
         task?.cancel()
         task = nil
@@ -330,6 +366,7 @@ public actor NightscoutSource: NightscoutSourcing {
             task?.cancel()
             task = nil
             generation += 1
+            readBack = nil
         }
         for key in keys {
             histories.setLog(NightscoutState(site: key), of: key)
@@ -457,6 +494,7 @@ public actor NightscoutSource: NightscoutSourcing {
         task = nil
         generation += 1
         config = nil
+        readBack = nil
         let (oldID, newID) = (KeptHistory.id(.nightscout, old), KeptHistory.id(.nightscout, new))
         if FileManager.default.fileExists(atPath: KeptHistory.folder(oldID, in: kept).path) {
             let was = await opened(old)
@@ -496,8 +534,7 @@ public actor NightscoutSource: NightscoutSourcing {
             do {
                 try await pull(root, config: config, gen: gen)
                 failures = 0
-                // the history read-back after the live read: glucose never waits on it, it never fails the read
-                await bringBack(root, config: config, gen: gen)
+                await begin(config, gen: gen)
             } catch let f as Failure {
                 guard !Task.isCancelled, gen == generation else { return }
                 failures += 1
@@ -506,6 +543,8 @@ public actor NightscoutSource: NightscoutSourcing {
                 if f.offline { online = false }
                 Self.log.info("nightscout: \(f.outcome.rawValue, privacy: .public)")
                 publish(outcome: f.outcome, gen: gen)
+                // it asks for fewer calls: the history waits as after a page it refused so
+                if f.outcome == .rateLimited, let b = readBack { await end(b, .failed) }
             } catch {
                 return
             }
@@ -514,7 +553,13 @@ public actor NightscoutSource: NightscoutSourcing {
                 now: clock.now.timeIntervalSince1970, newest: readings.last?.t.timeIntervalSince1970,
                 previous: readings.dropLast().last?.t.timeIntervalSince1970, failures: failures,
                 retryAfter: retryAfter, refused: refused)
-            do { try await sleep(wait) } catch { return }
+            let answered = failures == 0
+            do {
+                // the history comes back in the wait for the next reading, never while the site fails; what ends the wait
+                // (the reading is due, a new round) cancels the page under way: leaving this scope does
+                async let _ = answered ? goOn(root, config: config, gen: gen) : ()
+                try await sleep(wait)
+            } catch { return }
         }
     }
 
@@ -887,6 +932,8 @@ public actor NightscoutSource: NightscoutSourcing {
     }
 
     public func bringBack() async {
+        // missing days only: everything is read now, those too
+        if readBack?.whole == false { readBack = nil }
         if let config, histories[Self.root(config)] != nil {
             var s = log(for: config)
             s.fill = HistoryFill.ask(HistoryFill.memory(s.fill, for: s.site), now: clock.now)
@@ -895,30 +942,35 @@ public actor NightscoutSource: NightscoutSourcing {
         await retry()
     }
 
-    public func stopBringingBack() async { stopAsked = true }
+    public func stopBringingBack() async {
+        if let b = readBack { await end(b, .stopped) }
+    }
 
-    /// The history read-back (#299, `HistoryFill.plan`): everything the site has, once (at the site's first read, or
-    /// the person's *Bring Back Your History*, #302), going on where it got to after the app ended, a failure or a stop
-    /// (`FillMemory.wholeTo`, kept as each batch is stored); then the missing days of the last `fillDays` (due, older than
-    /// the live window, never a settled day; never older ones by itself). Newest page first, `pagePause` between pages,
-    /// into the store `mergeEvery` readings at a time. Only the days of the last `fillDays` settle when it ends (never a
-    /// list of years); *Stop* keeps what came and sticks; a failure counts for the back-off and leaves the live read
-    /// alone; a new round (Try Again, a treatment written, the network back) lets the next one go on at once.
-    private func bringBack(_ root: URL, config: NightscoutConfig, gen: Int) async {
+    /// After a live read that worked, the history read-back (#299, `HistoryFill.plan`) when none is under way and one is
+    /// due: everything the site has, once (at the site's first read, or the person's *Bring Back Your History*, #302), going
+    /// on where it got to after the app ended, a failure or a stop (`FillMemory.wholeTo`, kept as each batch is stored); then
+    /// the missing days of the last `fillDays` (due, older than the live window, never a settled day; never older ones by
+    /// itself). `goOn` reads it.
+    private func begin(_ config: NightscoutConfig, gen: Int) async {
         let now = clock.now
         let zone = TimeZone.current
         let s = log(for: config)
-        guard let history = histories[s.site] else { return }
+        guard gen == generation, let history = histories[s.site] else { return }
+        if let b = readBack {
+            // a new round, the snapshot's too when the token changed
+            if current.bringingBackTo == nil, !b.over {
+                publish(bringingBackTo: Date(timeIntervalSince1970: Double(b.upper) / 1000))
+            }
+            return
+        }
         let memory = HistoryFill.memory(s.fill, for: s.site)
         let status = FillStatus.of(online: current.monitoring, running: false, memory: memory)
-        if gen == generation, current.fill != status {
+        if current.fill != status {
             var snap = current
             snap.fill = status
             publish(snap)
         }
         let liveFrom = now.addingTimeInterval(-Self.backfill)
-        // the first day the fill looks after: nothing before it is asked by itself or settled
-        let lookBack = HistoryFill.shift(HistoryFill.day(of: now, zone), by: -(Self.fillDays - 1), zone)
         let from: Date
         let until: Date
         var m = memory
@@ -935,108 +987,146 @@ public actor NightscoutSource: NightscoutSourcing {
                 await Self.readings(history, since: now.addingTimeInterval(-Double(Self.fillDays + 1) * 86_400)))
             let days = HistoryFill.missing(
                 now: now, zone: zone, slots: held, settled: memory.settled, days: Self.fillDays, asked: memory.asked)
-            guard let first = days.first, let last = days.last else { return }
+            guard gen == generation, let first = days.first, let last = days.last else { return }
             from = HistoryFill.start(first, zone)
             until = min(HistoryFill.start(HistoryFill.shift(last, by: 1, zone), zone), liveFrom)
+            let lookBack = Self.lookBack(now, zone)
             for d in days { m.asked[d] = now.timeIntervalSince1970 }
             m.asked = m.asked.filter { $0.key >= lookBack }
         }
         let whole = from.timeIntervalSince1970 <= 0
+        let b = ReadBack(site: s.site, device: s.device, whole: whole, from: from, until: until)
+        readBack = b
         // the log as it is now, with no wait before the save (a treatment written meanwhile stays)
         var start = log(for: config)
         start.fill = m
         await save(start)
-        stopAsked = false
+        guard gen == generation, readBack === b else { return }
         let span =
             whole
             ? "everything before \(HistoryFill.day(of: until, zone))" : "\(Int(until.timeIntervalSince(from) / 3600)) h"
         Self.log.info("nightscout: bringing back \(span, privacy: .public)")
+        publish(bringingBackTo: until)
+    }
+
+    /// The first day the fill looks after: nothing before it is asked by itself or settled.
+    private static func lookBack(_ now: Date, _ zone: TimeZone) -> String {
+        HistoryFill.shift(HistoryFill.day(of: now, zone), by: -(fillDays - 1), zone)
+    }
+
+    private func publish(bringingBackTo t: Date) {
         var snap = current
-        snap.bringingBackTo = until
+        snap.bringingBackTo = t
         snap.fill = .running
         publish(snap)
-        var outcome = "ok"
-        var upper = Int64(until.timeIntervalSince1970 * 1000)
-        let sinceMs = Int64(from.timeIntervalSince1970 * 1000)
-        var pending: [Reading] = []
-        // how far back what is stored reaches: where a read-back of everything goes on
-        var storedTo = until
-        var pages = 0
-        while upper > sinceMs {
-            if pages > 0 { try? await pause(Self.pagePause) }
-            if stopAsked {
-                outcome = "stopped"
-                break
-            }
-            if gen != generation || Task.isCancelled {
-                outcome = "interrupted"
-                break
-            }
-            guard
-                let body = try? await call(
-                    NightscoutApi.entries(root, sinceMs: sinceMs, count: Self.page, untilMs: upper), config: config),
-                let json = try? JSONSerialization.jsonObject(with: body), let raw = json as? [Any],
-                let entries = NightscoutEntries.parse(json, device: s.device)
-            else {
-                outcome = gen != generation || Task.isCancelled ? "interrupted" : "failed"
-                break
-            }
-            if gen != generation || Task.isCancelled {
-                outcome = "interrupted"
-                break
-            }
-            pages += 1
-            let readings = entries.compactMap { e -> Reading? in
-                guard e.mgdl >= 1, e.mgdl <= 1000, e.t <= now.timeIntervalSince1970 + 60 else { return nil }
-                return GlucoseRange.normalised(e.reading)
-            }
-            pending += readings
-            // a full page of this Mac's own uploads (left out) still leads further back
-            guard
-                let oldest = readings.map(\.t).min()
-                    ?? NightscoutEntries.parse(json, device: nil)?.first.map({ Date(timeIntervalSince1970: $0.t) })
-            else { break }
-            if pending.count >= Self.mergeEvery {
-                try? await history.readings.merge(pending)
-                pending = []
-                storedTo = oldest
-                if whole { await keep(reached: storedTo, config: config) }
-            }
-            if gen == generation {
-                var progress = current
-                progress.bringingBackTo = oldest
-                publish(progress)
-            }
-            let next = Int64(oldest.timeIntervalSince1970 * 1000)
-            guard raw.count >= Self.page, next < upper else { break }
-            upper = next
+    }
+
+    /// The read-back's pages, newest first, `pagePause` between two, for as long as the wait between two live reads lasts:
+    /// its end cancels this.
+    private func goOn(_ root: URL, config: NightscoutConfig, gen: Int) async {
+        while let b = readBack, !b.over {
+            if b.pages > 0 { try? await pause(Self.pagePause) }
+            guard goesOn(b, gen: gen) else { return }
+            await page(b, root, config: config, gen: gen)
         }
-        // another site meanwhile: what this one read isn't the new site's, and its memory is kept aside with it; or a new log,
-        // the earlier one deleted: it has none of what this read-back had stored
-        guard reads(s.site), log(for: config).device == s.device else { return }
-        // what came stays, also after *Stop*, a failure or a new round
-        if !pending.isEmpty {
-            try? await history.readings.merge(pending)
-            storedTo = Date(timeIntervalSince1970: Double(upper) / 1000)
+    }
+
+    /// Whether `b`'s next page is still wanted: not once the live read is due or a new round began (it goes on in the next
+    /// wait), it was stopped, or another site or a new log is read.
+    private func goesOn(_ b: ReadBack, gen: Int) -> Bool {
+        gen == generation && !Task.isCancelled && readBack === b && !b.over
+    }
+
+    /// `b`'s next page.
+    private func page(_ b: ReadBack, _ root: URL, config: NightscoutConfig, gen: Int) async {
+        let sinceMs = Int64(b.from.timeIntervalSince1970 * 1000)
+        guard b.upper > sinceMs else { return await end(b, .done) }
+        let count = pageSize
+        pageSize = max(1, count / 2)
+        let body = try? await call(
+            NightscoutApi.entries(root, sinceMs: sinceMs, count: count, untilMs: b.upper), config: config)
+        // no longer wanted: not a failure, and its place stays before it
+        guard goesOn(b, gen: gen) else { return }
+        guard let body, let json = try? JSONSerialization.jsonObject(with: body), let raw = json as? [Any]
+        else { return await end(b, .failed) }
+        // nil: not one of them has a number. That is the site failing, unless the page leads further back
+        let entries = NightscoutEntries.parse(json, device: b.device)
+        let dates = raw.compactMap { (($0 as? [String: Any])?["date"] as? NSNumber)?.int64Value }
+        guard entries != nil || raw.count >= count && !dates.isEmpty else { return await end(b, .failed) }
+        pageSize = min(Self.page, count * 2)
+        b.pages += 1
+        let latest = clock.now.timeIntervalSince1970 + 60
+        let readings = (entries ?? []).compactMap { e -> Reading? in
+            guard e.mgdl >= 1, e.mgdl <= 1000, e.t <= latest else { return nil }
+            return GlucoseRange.normalised(e.reading)
         }
+        b.pending += readings
+        // a full page with no glucose left (this Mac's own uploads, a sensor's error codes) still leads further back
+        guard let next = readings.map({ Int64($0.t.timeIntervalSince1970 * 1000) }).min() ?? dates.min(),
+            raw.count >= count, next < b.upper
+        else { return await end(b, .done) }
+        b.upper = next
+        publish(bringingBackTo: Date(timeIntervalSince1970: Double(next) / 1000))
+        // a small page is a slow site's: at once, or the app would end before there is enough to store, time after time
+        if b.pending.count >= Self.mergeEvery || count < Self.page {
+            guard await store(b) else { return await end(b, .failed) }
+            if b.whole, readBack === b { await keep(reached: b.storedTo, config: config) }
+        }
+    }
+
+    /// What `b` has read goes into its site's store; false = the disk refused it: its place stays before it, and it is asked
+    /// for again.
+    private func store(_ b: ReadBack) async -> Bool {
+        let reached = Date(timeIntervalSince1970: Double(b.upper) / 1000)
+        let batch = b.pending
+        if !batch.isEmpty {
+            guard let store = histories[b.site]?.readings, (try? await store.merge(batch)) != nil else { return false }
+            // a new round may have read a page meanwhile
+            b.pending.removeFirst(batch.count)
+        }
+        b.storedTo = min(b.storedTo, reached)
+        return true
+    }
+
+    private enum End { case done, stopped, failed }
+
+    /// `b` ended: at its last page, by the person's *Stop* (what came stays, the page under way is dropped, and it sticks), or
+    /// with a page that failed or that the disk refused, which counts for the back-off and leaves the live reads alone. Only
+    /// the days of the last `fillDays` settle (never a list of years).
+    private func end(_ b: ReadBack, _ ended: End) async {
+        guard readBack === b, !b.over, let config, let history = histories[b.site] else { return }
+        b.over = true
+        let zone = TimeZone.current
+        let now = clock.now
+        let stored = await store(b)
+        let how: End = stored || ended == .stopped ? ended : .failed
         // what is held of the days the fill looks after, before the log is read: no wait between reading and saving it
-        let settleFrom = max(from, HistoryFill.start(lookBack, zone))
+        let settleFrom = max(b.from, HistoryFill.start(Self.lookBack(now, zone), zone))
         let held =
-            outcome == "ok"
+            how == .done
             ? HistoryFill.slots(await Self.readings(history, since: settleFrom.addingTimeInterval(-3_600))) : [:]
+        // another site meanwhile, or a new log, the earlier one deleted: it has none of what this read-back stored
+        guard readBack === b else { return }
+        guard log(for: config).device == b.device else {
+            readBack = nil
+            return
+        }
         // the log as it is now (a treatment written meanwhile stays)
         var after = log(for: config)
-        m = HistoryFill.memory(after.fill, for: after.site)
-        if whole && outcome != "ok" { m = HistoryFill.reached(m, storedTo) }
-        switch outcome {
-        case "stopped": m.off = true
-        case "interrupted": m.triedAt = 0  // not a failure: the next round goes on at once
-        case "ok":
+        var m = HistoryFill.memory(after.fill, for: after.site)
+        if b.whole && how != .done { m = HistoryFill.reached(m, b.storedTo) }
+        switch how {
+        case .stopped: m.off = true
+        case .failed:
+            m.failures += 1
+            m.triedAt = now.timeIntervalSince1970
+            Self.log.info("nightscout: bringing back failed")
+        case .done:
             // only the days the fill looks after settle (a read-back of years settles its last `fillDays`)
             var asked: [String] = []
-            if settleFrom < until {
+            if settleFrom < b.until {
                 var d = HistoryFill.day(of: settleFrom, zone)
-                let lastDay = HistoryFill.day(of: until.addingTimeInterval(-1), zone)
+                let lastDay = HistoryFill.day(of: b.until.addingTimeInterval(-1), zone)
                 while d <= lastDay {
                     asked.append(d)
                     d = HistoryFill.shift(d, by: 1, zone)
@@ -1044,20 +1134,16 @@ public actor NightscoutSource: NightscoutSourcing {
             }
             m = HistoryFill.settle(m, asked: asked, now: now, zone: zone, slots: held, days: Self.fillDays)
             m.failures = 0
-            if whole { m = HistoryFill.wholeDone(m) }
-        default:
-            m.failures += 1
-            m.triedAt = now.timeIntervalSince1970
-            Self.log.info("nightscout: bringing back failed")
+            if b.whole { m = HistoryFill.wholeDone(m) }
         }
         after.fill = m
         await save(after)
-        let day = await day(s.site)
-        guard gen == generation else { return }
+        guard readBack === b else { return }
+        readBack = nil
+        // the last day isn't touched: a page never reaches into it, and a live read may be on its way
         var done = current
         done.bringingBackTo = nil
-        done.readings = day
-        fill(&done, after)
+        fill(&done, log(for: config))
         publish(done)
     }
 

@@ -45,7 +45,7 @@ class SitesTest {
     /** The last [T] is [so], now or in [s] s. */
     private inline fun <reified T> LogicProcess.sees(
         what: String,
-        s: Long = 40,
+        s: Long = PATIENCE_S,
         so: (T) -> Boolean,
     ): T {
         val end = System.nanoTime() + s * 1_000_000_000
@@ -61,7 +61,7 @@ class SitesTest {
         seconds: Long,
         so: () -> Boolean,
     ): Boolean {
-        val end = System.nanoTime() + seconds * 1_000_000_000
+        val end = System.nanoTime() + maxOf(seconds, PATIENCE_S) * 1_000_000_000
         while (!so() && System.nanoTime() < end) Thread.sleep(100)
         return so()
     }

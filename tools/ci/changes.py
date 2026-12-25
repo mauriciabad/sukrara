@@ -59,7 +59,7 @@ GROUPS = {
     "mac": (["apps/macos/", "contracts/", "assets/"], ["apps/macos/AppStore/whats-new/", "apps/macos/VERSION",
                                                         "apps/macos/CHANGELOG.md", "contracts/apps/apps.json"]),
     "windows": (["apps/windows/", "contracts/", "apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings",
-                 "apps/macos/Sources/SukraraApp/Resources/"],
+                 "apps/macos/Sources/SukraraApp/Resources/", "tools/windows/test.sh"],
                 WINDOWS_TEXTS + ["apps/windows/logic/", "contracts/apps/apps.json"]),
     "windows-logic": (["apps/windows/", "contracts/", ".github/actions/gradle/"] + ANDROID_IN_WINDOWS,
                       WINDOWS_TEXTS + ["apps/windows/package/", "contracts/apps/apps.json"]),

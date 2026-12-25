@@ -72,20 +72,20 @@ class LogicHere(
     /** The answer to the question [asked]: null = ok, else why not. */
     fun answer(
         asked: Int,
-        s: Long = 30,
+        s: Long = PATIENCE_S,
     ): String? {
         until("an answer", s) { said.any { it is Ok && it.q == asked || it is Failed && it.q == asked } }
         return said.filterIsInstance<Failed>().firstOrNull { it.q == asked }?.why
     }
 
     fun ask(
-        s: Long = 30,
+        s: Long = PATIENCE_S,
         question: (Int) -> Question,
     ): String? = answer(send(question), s)
 
     fun until(
         what: String,
-        s: Long = 30,
+        s: Long = PATIENCE_S,
         so: () -> Boolean,
     ) {
         val end = System.nanoTime() + s * 1_000_000_000

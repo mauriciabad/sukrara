@@ -112,7 +112,7 @@ private class OverCareLink(
 
     fun until(
         what: String,
-        s: Long = 40,
+        s: Long = PATIENCE_S,
         so: () -> Boolean,
     ) {
         val end = System.nanoTime() + s * 1_000_000_000

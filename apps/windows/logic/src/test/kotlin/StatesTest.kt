@@ -224,7 +224,7 @@ class StatesTest {
     /** The last [T] is [so], now or in [s] s. */
     private inline fun <reified T> LogicProcess.sees(
         what: String,
-        s: Long = 40,
+        s: Long = PATIENCE_S,
         so: (T) -> Boolean,
     ): T {
         val end = System.nanoTime() + s * 1_000_000_000
