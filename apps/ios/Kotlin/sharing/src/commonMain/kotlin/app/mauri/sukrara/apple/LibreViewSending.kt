@@ -168,7 +168,7 @@ class LibreViewSending internal constructor(
     }
 
     /**
-     * The sensor this iPhone reads for its own person. [since]: when it was scanned here last (epoch s). What it had told before
+     * The sensor this iPhone reads for its own person. [since]: when it was scanned here last (epoch s; 0 = not known). What it had told before
      * its first scan here is of whoever read it then, and never goes up from here: LibreView would count it twice ([LvOwn]).
      */
     fun sensor(serial: String, start: Long, end: Long, wearMinutes: Int, warmupMinutes: Int, since: Long) =
@@ -178,7 +178,7 @@ class LibreViewSending internal constructor(
                 asked = null
             }
             sensor.value =
-                CurrentSensor(serial, Instant.ofEpochSecond(start), Instant.ofEpochSecond(end), wearMin = wearMinutes, scanned = Instant.ofEpochSecond(since))
+                CurrentSensor(serial, Instant.ofEpochSecond(start), Instant.ofEpochSecond(end), wearMin = wearMinutes, scanned = since.takeIf { it > 0 }?.let(Instant::ofEpochSecond))
             worn.value = Worn(sensor.value!!, warmupMinutes)
             role.value = SourceSpec(Person.Yours, SourceKind.Sensor)
         }
@@ -298,7 +298,7 @@ class LibreViewSending internal constructor(
     fun every(minutes: Double) = next { uploader.setInterval(minutes) }
 
     /**
-     * *Send earlier glucose*: all the sensor told since its first scan here, and what waits of the one before. Another phone can
+     * *Send earlier glucose*: all the sensor told since its first scan here, and what waits of the ones before. Another phone can
      * have sent some of it only if the sensor went there and back.
      */
     fun sendEarlier(answer: (UploadAnswer) -> Unit) =
@@ -317,9 +317,9 @@ class LibreViewSending internal constructor(
         return if (first > 0) first - LvOwn.TOLD_S + 1 else 0
     }
 
-    /** Since when something of the sensor before this one waits for the person's word. */
+    /** Since when something of the sensors before this one waits for the person's word. */
     private fun before(st: LvState, kept: LvUnsent): Long? =
-        kept.before?.let { b -> LvOwn.of(st, b.serial).let { own -> b.history.filter { it !in own }.minOfOrNull { it.epochSec } } }
+        kept.rests.mapNotNull { b -> LvOwn.of(st, b.serial).let { own -> b.history.filter { it !in own }.minOfOrNull { it.epochSec } } }.minOrNull()
 
     /** [LibreViewNow.earlier]: since when LibreView lacks what only a person's word sends, 0 = nothing. */
     private fun earlier(st: LvState, kept: LvUnsent, none: Set<Long>, w: Worn): Long {

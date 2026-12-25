@@ -14,9 +14,7 @@ import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.integrations.CurrentSensor
 import app.mauri.sukrara.integrations.librelinkup.LluUploader
-import app.mauri.sukrara.integrations.net.Http
-import app.mauri.sukrara.integrations.net.HttpAnswer
-import app.mauri.sukrara.integrations.net.HttpAsk
+import app.mauri.sukrara.integrations.net.OkHttpCalls
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -28,6 +26,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -116,12 +120,12 @@ class LibreViewTwoPhonesTest {
         }
 
     @Test
-    fun `a phone that was away or off for most of a day sends what the sensor kept for it`() =
+    fun `a phone that was away or off for a day sends what the sensor kept for it`() =
         runBlocking {
             android.on()
             android.scan()
             pass(300, android)
-            pass(20 * 60)
+            pass(DAY)
             android.restart()
             pass(60, android)
             assertWhole(android.firstScan)
@@ -175,7 +179,7 @@ class LibreViewTwoPhonesTest {
             pass(30)
             android.restart()
             assertEquals(from, android.earlier()?.epochSecond)
-            android.uploader.sendEarlier()
+            android.sendEarlier()
             pass(30)
             assertEquals(emptyMap<Long, Int>(), twice())
             assertEquals(emptySet<Long>(), missing(android.firstScan).filterTo(HashSet()) { start + 60 * (it + 1) < last - 26 * 60 })
@@ -292,9 +296,12 @@ class LibreViewTwoPhonesTest {
             pass(30, android)
             assertTrue("${missing(android.firstScan).size}", missing(android.firstScan).size in 57..61)
             assertNotNull(android.earlier())
-            android.uploader.sendEarlier()
+            // the page: *Glucose* is since after all that waits
+            assertEquals(start + 60 * (missing(android.firstScan).max() + 1) + 300, android.goesUpFrom())
+            android.sendEarlier()
             pass(30, android)
             assertWhole(android.firstScan)
+            assertTrue(android.goesUpFrom() <= android.firstScan)
             // what is left is from before this phone's first scan
             assertTrue(checkNotNull(android.earlier()).epochSecond < android.firstScan - LvOwn.TOLD_S)
 
@@ -328,6 +335,160 @@ class LibreViewTwoPhonesTest {
             assertNotNull(again.earlier())
         }
 
+    /**
+     * 25 December 2026: the sensor on an iPhone, which sent nothing yet, for an hour and a half, and back on Android, whose Sukrara
+     * is updated only then. What the iPhone read goes up from Android, once, and a later scan to mend the link costs nothing.
+     */
+    @Test
+    fun `an hour and a half on an iPhone that doesn't send, and Android is updated only afterwards`() =
+        runBlocking {
+            android.on()
+            android.scan(isKept = false)
+            pass(600, android)
+            pass(90)
+            android.scan(isKept = false)
+            pass(120, android)
+            android.restart()
+            pass(120, android)
+            pass(30)
+            android.scan()
+            pass(60, android)
+            assertWhole(android.firstScan)
+        }
+
+    /** The same day with an iPhone that sends: Android's update comes before it is told, or between the scan and *Take over*. */
+    @Test
+    fun `an hour and a half on another phone that sends, and Android is updated only afterwards`() =
+        runBlocking {
+            android.on()
+            android.scan(isKept = false)
+            pass(600, android)
+            other.on()
+            other.scan()
+            pass(90, other)
+            lost = missing(android.firstScan)
+            assertTrue("$lost", lost.size in 3..5)
+            android.scan(isKept = false)
+            pass(10, android)
+            android.restart()
+            pass(10, android)
+            assertEquals(LvTakeOver.Done, android.uploader.takeOver())
+            pass(60, android)
+            // ten minutes before the update: the other phone could have been on the sensor since. It is offered
+            val before = missing(android.firstScan) - lost
+            assertTrue("$before", before.size in 1..3)
+            assertWhole(android.firstScan, but = lost + before)
+            assertNotNull(android.earlier())
+        }
+
+    @Test
+    fun `updated in the middle of a sensor, and scanned again before anything of it went up - nothing is lost`() =
+        runBlocking {
+            android.uploader.change { it.copy(on = true) }
+            android.scan(isKept = false)
+            pass(300, android)
+            android.restart()
+            pass(300, android)
+            android.scan()
+            pass(30, android)
+            android.login.save("me@example.com", "secret")
+            pass(60, android)
+            assertWhole(android.firstScan)
+        }
+
+    @Test
+    fun `given back to the Libre app for five hours, and taken again`() =
+        runBlocking {
+            android.on()
+            android.scan()
+            pass(300, android)
+            android.uploader.handBack()
+            doctor.takenBy("the Libre app")
+            repeat(300) {
+                pass(1)
+                // what Abbott's app sends again of its own accord is its own
+                told().takeIf { n -> doctor.rows.none { it.second == n } }?.let { doctor.rows += ("the Libre app" to it) }
+            }
+            android.scan()
+            pass(60, android)
+            assertWhole(android.firstScan)
+        }
+
+    /** The next sensor fails, and the one before is worn again: what it had to send for longer than the sensor's last day is still there. */
+    @Test
+    fun `back to the sensor before, far from the internet`() =
+        runBlocking {
+            android.on()
+            android.scan()
+            pass(60, android)
+            doctor.isThere = false
+            pass(30 * 60, android)
+            android.nextSensor()
+            pass(30)
+            android.scan()
+            pass(30, android)
+            doctor.isThere = true
+            pass(60, android)
+            assertWhole(android.firstScan)
+        }
+
+    /** What the second tap would find offered by then is from before this phone had the sensor: the person wasn't asked about that. */
+    @Test
+    fun `Send tapped twice sends once, and only what was shown`() =
+        runBlocking {
+            android.on()
+            android.scan()
+            pass(300, android)
+            doctor.takenBy("another")
+            pass(60, android)
+            android.restart()
+            assertEquals(LvTakeOver.Done, android.uploader.takeOver())
+            pass(10, android)
+            val shown = checkNotNull(android.earlier()).epochSecond
+            repeat(2) { android.uploader.sendEarlier(shown) }
+            pass(30, android)
+            assertWhole(android.firstScan)
+            val toldBefore = (android.firstScan - LvOwn.TOLD_S - start) / 60 - 1
+            assertEquals(emptyList<Long>(), doctor.rows.map { it.second and 0xFFFF }.filter { it < toldBefore })
+            assertNotNull(android.earlier())
+        }
+
+    @Test
+    fun `what waits for the person's word is said on home once this phone uploads, and again only when more of it comes`() =
+        runBlocking {
+            thereAndAway()
+            android.scan()
+            pass(20, android)
+            assertNull("another device uploads: the page asks that first", android.waits())
+            assertEquals(LvTakeOver.Done, android.uploader.takeOver())
+            pass(10, android)
+            val said = checkNotNull(android.waits())
+            android.restart()
+            pass(60, android)
+            assertEquals("the same hours", said, android.waits())
+            android.sendEarlier()
+            pass(60, android)
+            assertTrue("${android.waits()} after $said", android.waits()?.isAfter(said) != true)
+        }
+
+    @Test
+    fun `glucose switched off says no moment since when it goes up, whatever waits`() =
+        runBlocking {
+            thereAndAway()
+            android.scan()
+            pass(20, android)
+            assertEquals(LvTakeOver.Done, android.uploader.takeOver())
+            pass(10, android)
+            assertNotNull(android.earlier())
+            android.uploader.change { it.copy(glucose = false) }
+            assertNull(
+                android.uploader.page
+                    .first()
+                    .glucoseFrom,
+            )
+            assertNull(android.waits())
+        }
+
     /** Measured in the quarter of an hour before the other phone's upload was switched on: it sends from that moment on. */
     private var lost = emptySet<Long>()
 
@@ -353,7 +514,7 @@ class LibreViewTwoPhonesTest {
     ) = repeat(minutes) {
         clock.advance(Duration.ofMinutes(1))
         phones.forEach { if (it === by) it.minute() else it.isConnected = false }
-        phones.forEach { it.uploader.upload() }
+        phones.forEach { it.upload() }
     }
 
     private fun minuteNow() = ((clock.now().epochSecond - start) / 60 - 1).toInt()
@@ -410,25 +571,38 @@ class LibreViewTwoPhonesTest {
                 sensor,
                 login,
                 role,
-                LibreViewClient(doctor),
+                LibreViewClient(OkHttpCalls(doctor.http)),
                 clock,
                 Dispatchers.Unconfined,
                 officialApp = officialApp,
             )
 
+        /** The loop's cycles: one that signs in or has more to send asks for the next. */
+        suspend fun upload() = repeat(2) { uploader.cycle() }
+
         suspend fun on() {
             login.save("me@example.com", "secret")
             uploader.change { it.copy(on = true) }
-            uploader.upload()
+            upload()
             if (store.data.first().otherDevice) assertEquals(LvTakeOver.Done, uploader.takeOver())
         }
 
-        fun scan(clockAhead: Duration = Duration.ZERO) {
+        /** [isKept] = false: a version that didn't keep the scan's time. */
+        fun scan(
+            clockAhead: Duration = Duration.ZERO,
+            isKept: Boolean = true,
+        ) {
             val now = clock.now()
             if (firstScan == 0L) firstScan = now.epochSecond
             isConnected = false
             sensor.value =
-                CurrentSensor(SERIAL, Instant.ofEpochSecond(start), now + Duration.ofDays(9), wearMin = 20_160, scanned = now + clockAhead)
+                CurrentSensor(
+                    SERIAL,
+                    Instant.ofEpochSecond(start),
+                    now + Duration.ofDays(9),
+                    wearMin = 20_160,
+                    scanned = (now + clockAhead).takeIf { isKept },
+                )
         }
 
         /** `Libre3Driver`: the last day of the sensor's memory at a new connection, then a live value a minute with the newest kept one. */
@@ -453,9 +627,18 @@ class LibreViewTwoPhonesTest {
         }
 
         suspend fun earlier() = uploader.page.first().earlierFrom
+
+        suspend fun waits() = uploader.glucoseWaits.first()
+
+        suspend fun goesUpFrom() = checkNotNull(uploader.page.first().glucoseFrom).epochSecond
+
+        /** The person says *Send* to what the page shows. */
+        suspend fun sendEarlier() = uploader.sendEarlier(checkNotNull(earlier()).epochSecond)
     }
 
-    private class MadeUpLibreView : Http {
+    /** It answers in this process: nothing reaches a network. */
+    private class MadeUpLibreView : Interceptor {
+        val http = OkHttpClient.Builder().addInterceptor(this).build()
         var isThere = true
 
         /** Device and record number: a row each. */
@@ -469,20 +652,28 @@ class LibreViewTwoPhonesTest {
             token = "theirs"
         }
 
-        override suspend fun ask(ask: HttpAsk): HttpAnswer {
+        override fun intercept(chain: Interceptor.Chain): Response {
             if (!isThere) throw IOException()
-            val o = ask.body?.let { Json.parseToJsonElement(it).jsonObject }
-            return HttpAnswer(
-                200,
+            val ask = chain.request()
+            val url = ask.url.toString()
+            val o = ask.body?.let { Json.parseToJsonElement(Buffer().apply(it::writeTo).readUtf8()).jsonObject }
+            val answer =
                 when {
-                    ask.url == LibreViewClient.ASSETS -> """{"Configuration":"https://made.up/config"}"""
-                    ask.url.endsWith("/config") -> """{"newYuUrl":"https://made.up/lv","newYuApiKey":"key"}"""
-                    ask.url.endsWith("/getauthentication") -> signIn(o!!)
+                    url == LibreViewClient.ASSETS -> """{"Configuration":"https://made.up/config"}"""
+                    url.endsWith("/config") -> """{"newYuUrl":"https://made.up/lv","newYuApiKey":"key"}"""
+                    url.endsWith("/getauthentication") -> signIn(o!!)
                     o!!.text("UserToken") != token -> """{"status":20,"reason":"wrongDeviceInToken"}"""
-                    ask.url.endsWith("/measurements") -> keep(o)
+                    url.endsWith("/measurements") -> keep(o)
                     else -> """{"status":0}"""
-                },
-            )
+                }
+            return Response
+                .Builder()
+                .request(ask)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(answer.toResponseBody())
+                .build()
         }
 
         private fun JsonObject.text(k: String) = getValue(k).jsonPrimitive.content

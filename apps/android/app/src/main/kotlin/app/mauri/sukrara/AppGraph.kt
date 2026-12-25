@@ -2025,6 +2025,7 @@ class AppGraph(
             penReadOf = { pens.lastRead.map { r -> r?.let { PenRead(it.first, it.second) } } },
             clinicUploadSet = { integrations.clinicUploadSet },
             clinicBehind = { integrations.libreView.glucoseBehind },
+            earlierWaits = { integrations.libreView.glucoseWaits },
             libreAppStopped = { integrations.libreView.libreAppStopped },
             changeUnfinished = { changeUnfinished },
             updateChecksOff = { updateSuggestion?.checksOff ?: emptyFlow() },

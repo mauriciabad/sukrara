@@ -11,7 +11,9 @@ import app.mauri.sukrara.core.model.storage.UploadHold
 import app.mauri.sukrara.designsystem.errors.Trouble
 import app.mauri.sukrara.integrations.upload.SentRanges
 import app.mauri.sukrara.integrations.upload.Span
+import app.mauri.sukrara.integrations.upload.UploadBackoff
 import kotlinx.serialization.Serializable
+import kotlin.random.Random
 
 /** The version of an entry LibreView has ([v] = its `modifiedAt` ms) and when the entry happened ([t], epoch s). */
 @Serializable
@@ -56,6 +58,12 @@ data class LvSensorState(
     val registerAfterMs: Long = 0,
     /** This phone's first scan of it (epoch s; 0 = not known): a later one of the same phone changes nothing ([LvOwn]). */
     val scannedS: Long = 0,
+    /**
+     * Uploads of what it left when the next sensor began that LibreView refused in a row: that alone waits until [restAfterMs],
+     * ever longer ([LibreViewQueue.restRefused]), and never holds up the sensor in use.
+     */
+    val refusals: Int = 0,
+    val restAfterMs: Long = 0,
 )
 
 /**
@@ -153,9 +161,15 @@ data class LvUnsent(
     /** The sensor's start (epoch s; 0 = not known) and the wear length it reports: its last values may go up after it is gone. */
     val start: Long = 0,
     val wearMin: Int = 0,
-    /** What was still to go of the sensor before this one: a change of sensors far from the internet leaves no hole. */
+    /**
+     * What was still to go of the sensor before this one, with what was of the one before that: changes of sensors far from
+     * the internet leave no hole.
+     */
     val before: LvUnsent? = null,
-)
+) {
+    /** What the sensors before this one left ([before]), the newest first. */
+    val rests: List<LvUnsent> get() = generateSequence(before) { it.before }.toList()
+}
 
 /**
  * Which glucose of one sensor this phone sends by itself, so that no value is twice in the doctor's history when a sensor
@@ -221,6 +235,9 @@ object LibreViewQueue {
      * (*Send earlier glucose*, a long stall) is still there, and nothing goes up twice.
      */
     const val HISTORY_MIN = 15 * 24 * 60
+
+    /** So many sensors are remembered: the one in use and what is left of the ones before it. */
+    const val SENSORS = 4
 
     /** A current reading older than this isn't sent as current (it arrives as history). */
     const val CURRENT_MAX_AGE_S = 5 * 60L
@@ -396,15 +413,32 @@ object LibreViewQueue {
         state: LvState,
         scanned: Long,
     ): Long? {
-        fun waits(
-            u: LvUnsent,
-            scan: Long,
-        ) = LvOwn.of(state, u.serial, scan).let { own -> u.history.filter { it !in own } }
-        val current = waits(kept, scanned)
+        val current = waits(kept, state, scanned)
         val first = state.sensors.firstOrNull { it.serial == kept.serial }?.scannedS ?: scanned
-        val here = current.filter { it.epochSec + LvOwn.TOLD_S > first } + kept.before?.let { waits(it, 0) }.orEmpty()
+        val here = current.filter { it.epochSec + LvOwn.TOLD_S > first } + kept.rests.flatMap { waits(it, state, 0) }
         return here.ifEmpty { current }.minOfOrNull { it.epochSec }
     }
+
+    /**
+     * Since when (epoch s) all glucose goes up by itself: the switch-on, or after the newest that waits for the person's word if
+     * that is later (another phone had the sensor meanwhile). 0 = glucose is off.
+     */
+    fun goesUpFrom(
+        kept: LvUnsent,
+        state: LvState,
+        scanned: Long,
+    ): Long {
+        if (state.glucoseFrom <= 0) return 0
+        val waiting = waits(kept, state, scanned) + kept.rests.flatMap { waits(it, state, 0) }
+        val newest = waiting.maxOfOrNull { it.epochSec }?.takeIf { it >= state.glucoseFrom } ?: return state.glucoseFrom
+        return newest + SLOT_MIN * 60
+    }
+
+    private fun waits(
+        kept: LvUnsent,
+        state: LvState,
+        scanned: Long,
+    ) = LvOwn.of(state, kept.serial, scanned).let { own -> kept.history.filter { it !in own } }
 
     /**
      * The first 5-minute value of a sensor that started at [start], of its [own] and between its minutes [first] and [newest],
@@ -427,8 +461,10 @@ object LibreViewQueue {
     }
 
     /**
-     * [state] with this phone's scan of the sensor in use ([scanned], 0 = not known) noted at [nowS]: its first scan stays the
-     * one that counts ([LvOwn]). A moment later than now is of a clock that was wrong then: now.
+     * [state] with this phone's scan of the sensor in use ([scanned]) noted at [nowS]: its first scan stays the one that counts
+     * ([LvOwn]). Not known (0: scanned with a version that didn't keep it) is noted too: a later scan isn't the first then
+     * either. A moment later than now is of a clock that was wrong then: now. Unless LibreView took something later than now:
+     * then it is wrong now (a phone that starts months back), and to move a moment would send what another phone sent.
      */
     fun noted(
         state: LvState,
@@ -436,37 +472,42 @@ object LibreViewQueue {
         scanned: Long,
         nowS: Long,
     ): LvState {
-        val known = state.sensors.map { if (it.scannedS > nowS) it.copy(scannedS = nowS) else it }
-        val isNew = serial != null && scanned > 0 && known.none { it.serial == serial }
+        val latest = if (nowS * 1000 < state.lastOkMs) Long.MAX_VALUE else nowS
+        val known = state.sensors.map { it.copy(scannedS = minOf(it.scannedS, latest)) }
+        val isNew = serial != null && known.none { it.serial == serial }
         return state.copy(
-            aloneFrom = minOf(state.aloneFrom, nowS),
-            sensors = if (isNew) (listOf(LvSensorState(serial, scannedS = minOf(scanned, nowS))) + known).take(2) else known,
+            aloneFrom = minOf(state.aloneFrom, latest),
+            sensors = if (isNew) (listOf(LvSensorState(serial, scannedS = minOf(scanned, nowS))) + known).take(SENSORS) else known,
         )
     }
 
     /**
-     * What to keep now that [now] is what the sensor in use has unsent and [kept] what was kept so far: of the sensor
-     * before it, what LibreView still lacks of its time here stays too, once its start is known.
+     * What to keep now that [now] is what the sensor in use has unsent and [kept] what was kept so far: of the sensors
+     * before it, what LibreView still lacks of its time here stays too, for as long as a new entry would go up ([WINDOW_S]).
+     * A start that isn't known (kept by a version that didn't write it, up to 0.28.1) is told by a value's time and minute.
      */
     fun keep(
         kept: LvUnsent,
         serial: String?,
         now: LvUnsent,
         state: LvState,
+        nowS: Long,
     ): LvUnsent {
-        val last = if (kept.serial.isNotEmpty() && kept.serial != serial) kept else kept.before
-        val first = state.sensors.firstOrNull { it.serial == last?.serial }?.scannedS ?: 0
-        return now.copy(
-            before =
-                last
-                    ?.let { l ->
-                        val here = l.history.filter { it.epochSec + LvOwn.TOLD_S > first }
-                        unsent(l.serial, here, state).copy(start = l.start, wearMin = l.wearMin)
-                    }?.takeIf { it.history.isNotEmpty() && it.start > 0 },
-        )
+        val rests =
+            (listOf(kept) + kept.rests)
+                .filter { it.serial.isNotEmpty() && it.serial != serial }
+                .mapNotNull { l ->
+                    val first = state.sensors.firstOrNull { it.serial == l.serial }?.scannedS ?: 0
+                    val here = l.history.filter { it.epochSec + LvOwn.TOLD_S > first && it.epochSec > nowS - WINDOW_S }
+                    val start = l.start.takeIf { it > 0 } ?: l.history.lastOrNull()?.let { it.epochSec - 60L * (it.lifeCount + 1) }
+                    unsent(l.serial, here, state)
+                        .copy(start = start ?: 0, wearMin = l.wearMin)
+                        .takeIf { it.history.isNotEmpty() && it.start > 0 }
+                }
+        return now.copy(before = rests.take(SENSORS - 1).foldRight(null as LvUnsent?) { l, older -> l.copy(before = older) })
     }
 
-    /** The sensors' state after LibreView accepted [s]: the last two sensors, 3 days of life counts each. */
+    /** The sensors' state after LibreView accepted [s]: the last [SENSORS], each one's life counts of [HISTORY_MIN]. */
     fun sentSensor(
         sensors: List<LvSensorState>,
         s: LvSensor,
@@ -480,8 +521,10 @@ object LibreViewQueue {
                 sent = SentRanges.ranges(kept),
                 lastCurrent = maxOf(old.lastCurrent, s.current?.lifeCount ?: -1),
                 startSent = old.startSent || s.sendStart,
+                refusals = 0,
+                restAfterMs = 0,
             )
-        return (listOf(updated) + sensors.filter { it.serial != s.serial }).take(2)
+        return (listOf(updated) + sensors.filter { it.serial != s.serial }).take(SENSORS)
     }
 
     /** [serial]'s registration failed again: tried again at [retryAtMs] of the new count (the caller's backoff). */
@@ -492,7 +535,23 @@ object LibreViewQueue {
     ): List<LvSensorState> {
         val old = sensors.firstOrNull { it.serial == serial } ?: LvSensorState(serial)
         val n = old.registerFailures + 1
-        return (listOf(old.copy(registerFailures = n, registerAfterMs = retryAtMs(n))) + sensors.filter { it.serial != serial }).take(2)
+        val failed = old.copy(registerFailures = n, registerAfterMs = retryAtMs(n))
+        return (listOf(failed) + sensors.filter { it.serial != serial }).take(SENSORS)
+    }
+
+    /**
+     * LibreView refused what [serial], a sensor before the one in use, had left: tried again after a quarter of an hour, then
+     * ever more seldom, down to once a day (each try registers it, and then the one in use, again).
+     */
+    fun restRefused(
+        sensors: List<LvSensorState>,
+        serial: String,
+        nowMs: Long,
+    ): List<LvSensorState> {
+        val old = sensors.firstOrNull { it.serial == serial } ?: LvSensorState(serial)
+        val n = old.refusals + 1
+        val again = nowMs + UploadBackoff.ms(n, 15 * 60_000L, 24 * 3600_000L, Random)
+        return (listOf(old.copy(refusals = n, restAfterMs = again)) + sensors.filter { it.serial != serial }).take(SENSORS)
     }
 
     /**
@@ -527,6 +586,6 @@ object LibreViewQueue {
     ): List<LvSensorState> {
         val old = sensors.firstOrNull { it.serial == serial } ?: LvSensorState(serial)
         val others = sensors.filter { it.serial != serial }.map { it.copy(registered = false) }
-        return (listOf(old.copy(registered = true, registerFailures = 0, registerAfterMs = 0)) + others).take(2)
+        return (listOf(old.copy(registered = true, registerFailures = 0, registerAfterMs = 0)) + others).take(SENSORS)
     }
 }

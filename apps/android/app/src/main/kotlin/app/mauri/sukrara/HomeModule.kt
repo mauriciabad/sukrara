@@ -126,6 +126,8 @@ class HomeModule(
     private val clinicUploadSet: () -> Flow<Boolean?> = { emptyFlow() },
     /** Since when LibreView lacks the wearer's glucose while its upload has stalled (null: it hasn't, or a follower). */
     private val clinicBehind: () -> Flow<Instant?> = { emptyFlow() },
+    /** Until when this phone holds glucose that goes to LibreView only when asked for (null: none, or a follower). */
+    private val earlierWaits: () -> Flow<Instant?> = { emptyFlow() },
     /** The sign-in after which the Libre app stopped uploading, so the LibreView upload stopped (null: it didn't). */
     private val libreAppStopped: () -> Flow<Instant?> = { emptyFlow() },
     /** The history of the person before a change of whose glucose couldn't be deleted yet. */
@@ -255,6 +257,7 @@ class HomeModule(
         }
         scope.keep("home") { clinicUploadSet().collect { set -> env.update { it.copy(clinicUploadSet = set) } } }
         scope.keep("home") { clinicBehind().collect { at -> env.update { it.copy(clinicBehind = at) } } }
+        scope.keep("home") { earlierWaits().collect { at -> env.update { it.copy(earlierWaits = at) } } }
         scope.keep("home") { libreAppStopped().collect { at -> env.update { it.copy(libreAppStopped = at) } } }
         scope.keep("home") { updateChecksOff().collect { off -> env.update { it.copy(updateChecksOff = off) } } }
         scope.keep("home") { featureChecks.blocked.collect { b -> env.update { it.copy(blocked = b) } } }
