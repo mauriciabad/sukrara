@@ -44,6 +44,8 @@ nonisolated struct AlarmToSet: Equatable, Sendable {
 /// - One alarm at a time: a new one takes the place of the one ringing, unless that one is of a worse alert; then its
 ///   notification sounds.
 /// - No permission for alarms, or iOS refuses one: the notification sounds, Time Sensitive where that is allowed.
+/// - iOS may not answer at all: nothing waits for it longer than `patience`, and a newer plan takes over from the one
+///   being set.
 final class PhoneCenter: NotificationPosting {
     /// AlarmKit never rings a time that is past when it gets there.
     static let lead: TimeInterval = 2
@@ -55,8 +57,15 @@ final class PhoneCenter: NotificationPosting {
     /// A notification that sounded this recently isn't touched: taking it away would cut its sound.
     static let sounding: TimeInterval = 30
 
+    /// How long iOS may take to answer before the next thing is asked.
+    static let patience: TimeInterval = 3
+    /// Alarms are left alone this long after one had no answer: the notifications beside them sound.
+    static let alarmsRest: TimeInterval = 60
+
     private let system: any SystemRings
     private let clock: any TimeSource
+    private let patience: TimeInterval
+    private var noAlarmsUntil = Date.distantPast
     private let store: any BookStoring
     /// Holds the app awake while something is on its way to iOS.
     var hold: (() -> () -> Void)?
@@ -89,7 +98,10 @@ final class PhoneCenter: NotificationPosting {
         }
     }
 
-    init(system: any SystemRings, clock: any TimeSource, store: any BookStoring) {
+    init(
+        system: any SystemRings, clock: any TimeSource, store: any BookStoring, patience: TimeInterval = patience
+    ) {
+        self.patience = patience
         self.system = system
         self.clock = clock
         self.store = store
@@ -111,6 +123,37 @@ final class PhoneCenter: NotificationPosting {
         }
     }
 
+    // MARK: asking iOS, which may not answer
+
+    /// iOS didn't answer in time. It may still do what it was asked.
+    struct NoAnswer: Error {}
+
+    private func hand(_ request: UNNotificationRequest) async -> (any Error)? {
+        let answer = await atMost(patience) { [system] in await system.add(request) }
+        guard let answer else {
+            AppLog.alerts.error("notification: no answer from iOS")
+            return NoAnswer()
+        }
+        return answer
+    }
+
+    private func waiting() async -> [UNNotificationRequest]? {
+        await atMost(patience) { [system] in await system.waiting() }
+    }
+
+    private func set(_ alarm: AlarmToSet) async throws {
+        guard clock.now >= noAlarmsUntil else { throw NoAnswer() }
+        let answer: Result<Void, any Error>? = await atMost(patience) { [system] in
+            do { return .success(try await system.setAlarm(alarm)) } catch { return .failure(error) }
+        }
+        guard let answer else {
+            AppLog.alerts.error("alarm: no answer from iOS")
+            noAlarmsUntil = clock.now.addingTimeInterval(Self.alarmsRest)
+            throw NoAnswer()
+        }
+        try answer.get()
+    }
+
     // MARK: now
 
     func add(_ request: UNNotificationRequest, done: @escaping @MainActor ((any Error)?) -> Void) {
@@ -130,7 +173,7 @@ final class PhoneCenter: NotificationPosting {
         let place = request.identifier
         guard content.interruptionLevel != .passive else {
             // the same alert's value, or shown again: in the place of what iOS showed for it meanwhile
-            let error = await system.add(request)
+            let error = await hand(request)
             if error == nil { takeAwayShown(place) }
             return error
         }
@@ -145,7 +188,7 @@ final class PhoneCenter: NotificationPosting {
                 system.removeDelivered([place])
                 return nil
             }
-            let error = await system.add(Self.silent(request))
+            let error = await hand(Self.silent(request))
             if error == nil { takeAwayShown(place) }
             return error
         }
@@ -156,7 +199,7 @@ final class PhoneCenter: NotificationPosting {
             book.planned[id] = nil
         }
         let alarmed = await ringAlarm(content, place)
-        let error = await system.add(alarmed ? Self.quietBeside(request) : request)
+        let error = await hand(alarmed ? Self.quietBeside(request) : request)
         if error == nil { takeAwayShown(place) }
         save()
         return error
@@ -164,6 +207,13 @@ final class PhoneCenter: NotificationPosting {
 
     /// Rings the system's alarm for `content`, if the alert rings like one here: false = its notification must sound.
     private func ringAlarm(_ content: UNNotificationContent, _ place: String) async -> Bool {
+        // the notifier's plain words, because iOS took no notification for this alert (they aren't allowed): its alarm
+        // rings all the same
+        if content.userInfo[Notifier.firingKey] == nil, let alarm = book.alarm, alarm.place == place,
+            system.alarms()?[alarm.id] != nil
+        {
+            return true
+        }
         // without a sound of its own it can't ring like one: an alarm always sounds
         guard let kind = content.userInfo[Notifier.alarmKey] as? String, content.sound != nil else {
             // the same alert, by a rule that no longer rings like an alarm
@@ -178,8 +228,13 @@ final class PhoneCenter: NotificationPosting {
         let alarm = AlarmToSet(
             id: UUID(), at: clock.now.addingTimeInterval(Self.lead), title: content.title,
             sound: content.userInfo[Notifier.soundKey] as? String)
-        do { try await system.setAlarm(alarm) } catch { return false }
-        book.alarm = .init(id: alarm.id, place: place, kind: kind, at: alarm.at)
+        let rung = Book.Rung(id: alarm.id, place: place, kind: kind, at: alarm.at)
+        do { try await set(alarm) } catch {
+            // it may still come: then it ends with its alert
+            if error is NoAnswer { book.alarm = rung }
+            return false
+        }
+        book.alarm = rung
         return true
     }
 
@@ -240,7 +295,9 @@ final class PhoneCenter: NotificationPosting {
 
     private func rang(_ id: String, _ p: Book.Planned) async -> Bool {
         if p.alarm, let alarms = system.alarms() { return alarms[Self.alarmID(id)] != false }
-        return !(await system.waiting()).contains { $0.identifier == id }
+        // no answer: better twice than not at all
+        guard let waiting = await waiting() else { return false }
+        return !waiting.contains { $0.identifier == id }
     }
 
     func plan(_ notes: [PlannedNote]) {
@@ -250,7 +307,7 @@ final class PhoneCenter: NotificationPosting {
         then { [self] in
             // several inputs at once: only the last one's plan counts
             guard mine == newestPlan else { return }
-            await arrange(notes, made: made)
+            await arrange(notes, made: made) { [self] in mine == newestPlan }
         }
     }
 
@@ -259,11 +316,16 @@ final class PhoneCenter: NotificationPosting {
     ///
     /// `made`: the rules knew nothing due up to then that isn't in `notes`. Whatever falls due while iOS is given the plan
     /// and isn't in it goes too, with its sound: this is the one place that ends a planned ring nobody wants any more.
-    private func arrange(_ notes: [PlannedNote], made: Date) async {
-        let waiting = Set(await system.waiting().map(\.identifier))
+    ///
+    /// `isNewest`: once it is no longer, the next plan does the rest, and what must ring now goes first. The same when iOS
+    /// doesn't answer.
+    private func arrange(_ notes: [PlannedNote], made: Date, isNewest: () -> Bool) async {
+        defer { save() }
+        let waiting = Set(await waiting()?.map(\.identifier) ?? Array(book.planned.keys))
         let alarms = system.alarmsAllowed ? system.alarms() ?? [:] : [:]
         let wanted = Set(notes.map(\.id))
         var roomMade = false
+        var hasAnswer = true
         var lastAlarm = book.alarm.flatMap { alarms[$0.id] != nil ? $0.at : nil }
         func leave(until end: Date = .distantFuture) {
             for (id, p) in book.planned where !wanted.contains(id) && p.at > made && p.at < end {
@@ -275,6 +337,7 @@ final class PhoneCenter: NotificationPosting {
         }
         leave(until: made.addingTimeInterval(Self.aboutToRing))
         for note in notes where note.at > clock.now {
+            guard isNewest() else { return }
             let kind = note.content.sound == nil ? nil : note.content.userInfo[Notifier.alarmKey] as? String
             let far = lastAlarm.map { note.at.timeIntervalSince($0) >= Self.alarmsApart } ?? true
             var alarm = kind != nil && system.alarmsAllowed && far
@@ -283,18 +346,20 @@ final class PhoneCenter: NotificationPosting {
             // the alarm shows no value: a new one in the notification doesn't touch it
             let sounds = [note.content.title, note.content.userInfo[Notifier.soundKey] as? String ?? ""]
             if alarm, had?.alarm != true || had?.sounds != sounds || alarms[Self.alarmID(note.id)] == nil {
-                func set() -> AlarmToSet {
+                func toSet() -> AlarmToSet {
                     AlarmToSet(
                         id: Self.alarmID(note.id), at: max(note.at, clock.now.addingTimeInterval(Self.lead)),
                         title: note.content.title, sound: note.content.userInfo[Notifier.soundKey] as? String)
                 }
                 if had?.alarm == true { system.endAlarm(Self.alarmID(note.id)) }
-                do { try await system.setAlarm(set()) } catch {
+                do { try await set(toSet()) } catch {
                     // too many of them: those that no longer hold make room, once
-                    if !roomMade {
+                    if error is NoAnswer {
+                        alarm = false
+                    } else if !roomMade {
                         roomMade = true
                         leave()
-                        alarm = (try? await system.setAlarm(set())) != nil
+                        alarm = (try? await set(toSet())) != nil
                     } else {
                         alarm = false
                     }
@@ -306,7 +371,9 @@ final class PhoneCenter: NotificationPosting {
                     identifier: note.id, content: note.content,
                     trigger: UNTimeIntervalNotificationTrigger(
                         timeInterval: max(1, note.at.timeIntervalSince(clock.now)), repeats: false))
-                let error = await system.add(alarm ? Self.plannedBeside(request) : request)
+                let error = await hand(alarm ? Self.plannedBeside(request) : request)
+                hasAnswer = !(error is NoAnswer)
+                if !hasAnswer, !alarm { return }
                 if error != nil && !alarm {
                     book.planned[note.id] = nil
                     continue
@@ -316,6 +383,7 @@ final class PhoneCenter: NotificationPosting {
             book.planned[note.id] = .init(
                 at: note.at, place: Self.place(of: note.content), kind: kind ?? "", look: look, sounds: sounds,
                 alarm: alarm)
+            if !hasAnswer { return }
         }
         leave()
         // whatever waits under our name without being in the book (a stop between the two)
@@ -323,7 +391,6 @@ final class PhoneCenter: NotificationPosting {
         if !strays.isEmpty { system.removeWaiting(Array(strays)) }
         let known = Set(book.planned.keys.map(Self.alarmID) + [book.alarm?.id].compactMap { $0 })
         for id in (system.alarms() ?? alarms).keys where !known.contains(id) { system.endAlarm(id) }
-        save()
     }
 
     // MARK: parts

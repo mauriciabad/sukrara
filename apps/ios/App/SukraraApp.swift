@@ -7,6 +7,9 @@ import SwiftUI
 struct SukraraApp: App {
     #if DEBUG
         @State private var stage = DebugStage.asked
+        #if targetEnvironment(simulator)
+            @UIApplicationDelegateAdaptor private var wake: ExampleWake
+        #endif
     #endif
     private let live: Live?
 
@@ -75,7 +78,7 @@ private struct Life: ViewModifier {
     /// iOS gives some seconds more to put everything away.
     private func leave() {
         BackgroundLook.ask()
-        let release = PhoneAlerts.awake("leave")
+        let release = ThisApp.time.take("leave")
         Task {
             await logic.wentAway()
             await PhoneAlerts.shared.settled()

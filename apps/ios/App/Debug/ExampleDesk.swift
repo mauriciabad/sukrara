@@ -12,14 +12,13 @@
     /// it is.
     ///
     /// `-value 50`: always that. `-values 50,50,110,-`: one a reading, the last for ever; `-` = nothing comes. `-kind
-    /// libreLinkUp`: as if from there, so asked and not heard. `-awake 1`: goes on for iOS's half minute after the app was
-    /// left, as when a sensor wakes it.
+    /// libreLinkUp`: as if from there, so asked and not heard. On a simulator a push brings a reading too
+    /// (`ExampleWake`), also with the app asleep, as a sensor would.
     final class ExampleDesk: Desk {
         private var tell: (SourceNews) -> Void = { _ in }
         private var source: SourceFacts
         private let every: Double
         private var sending: Task<Void, Never>?
-        private let began = Date.now
         private var values = (UserDefaults.standard.string(forKey: "values") ?? "").split(separator: ",").map(
             String.init)
 
@@ -27,7 +26,10 @@
             let kind = UserDefaults.standard.string(forKey: "kind").flatMap(SourceKind.init(rawValue:)) ?? .sensor
             source = SourceFacts(person: .yours, kind: kind, pairing: kind == .sensor ? .paired : .none)
             self.every = every
+            Self.current = self
         }
+        /// The one that `ExampleWake` tells.
+        private(set) static weak var current: ExampleDesk?
 
         func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void) {
             self.tell = tell
@@ -66,6 +68,10 @@
                 guard let value = Int(next) else { return }
                 now = Reading(t: now.t, mgdl: value)
             }
+            send(now)
+        }
+
+        func send(_ now: Reading) {
             tell(.why(WhyFacts()))
             tell(.answered(.now))
             tell(.readings([now]))
@@ -84,16 +90,7 @@
 
         func look() {}
         func refresh(within seconds: Double) async {}
-        func rest() async {
-            #if os(iOS)
-                guard UserDefaults.standard.bool(forKey: "awake") else { return }
-                let release = PhoneAlerts.awake("example")
-                Task {
-                    try? await Task.sleep(for: .seconds(24))
-                    release()
-                }
-            #endif
-        }
+        func rest() async {}
         let accounts: any Accounts = NoAccounts()
 
         func choose(_ person: Whose, _ kind: SourceKind) async -> Answer {
