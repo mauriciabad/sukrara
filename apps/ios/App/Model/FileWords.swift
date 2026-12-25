@@ -26,8 +26,11 @@ nonisolated enum FileWords {
     /// "3 Jan 2024 – 10 Dec 2026".
     static func days(_ one: KeptImport) -> String? {
         guard let from = one.from, let to = one.to else { return nil }
-        return (from..<max(to, from.addingTimeInterval(1))).formatted(.interval.day().month(.abbreviated).year())
+        // each day as `Clock.dateTime` has it: iOS writes an interval in another order (seen in English with Spain's formats)
+        let (first, last) = (day(from), day(to))
+        return first == last ? first : "\(first) – \(last)"
     }
+    private static func day(_ at: Date) -> String { at.formatted(date: .abbreviated, time: .omitted) }
 
     /// "212,345 readings · 1,204 treatments".
     static func amounts(_ one: KeptImport) -> String {
@@ -36,6 +39,10 @@ nonisolated enum FileWords {
             one.entries > 0 ? String(localized: "\(one.entries) treatments") : nil,
         ].compactMap { $0 }.joined(separator: " · ")
     }
+
+    /// A number alone, as iOS writes it inside a text: with the separators chosen in Settings. `formatted()` doesn't ask for those,
+    /// so with a point for decimals it wrote 69984 readings as "69.984" (seen).
+    static func count(_ number: Int) -> String { String(format: "%lld", locale: .current, number) }
 
     static func refusal(_ why: ImportRefusal) -> (title: String, text: String) {
         switch why {

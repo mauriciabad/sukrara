@@ -102,8 +102,8 @@ struct ImportAmounts: View {
 
     var body: some View {
         if let days = FileWords.days(one) { LabeledContent("Days", value: days) }
-        LabeledContent("New Readings", value: one.readings.formatted())
-        LabeledContent("New Treatments", value: one.entries.formatted())
+        LabeledContent("New Readings", value: FileWords.count(one.readings))
+        LabeledContent("New Treatments", value: FileWords.count(one.entries))
     }
 }
 
@@ -114,9 +114,11 @@ struct ImportLeftOut: View {
     var body: some View {
         if one.alreadyHere + one.skipped + one.tooNew > 0 {
             Section("Left Out") {
-                if one.alreadyHere > 0 { LabeledContent("Here Already", value: one.alreadyHere.formatted()) }
-                if one.tooNew > 0 { LabeledContent("From the Last 15 Minutes or Later", value: one.tooNew.formatted()) }
-                if one.skipped > 0 { LabeledContent("Fingersticks and Others", value: one.skipped.formatted()) }
+                if one.alreadyHere > 0 { LabeledContent("Here Already", value: FileWords.count(one.alreadyHere)) }
+                if one.tooNew > 0 {
+                    LabeledContent("From the Last 15 Minutes or Later", value: FileWords.count(one.tooNew))
+                }
+                if one.skipped > 0 { LabeledContent("Fingersticks and Others", value: FileWords.count(one.skipped)) }
             }
         }
     }
@@ -220,8 +222,8 @@ private struct ImportPage: View {
                 }
             }
             Section {
-                LabeledContent("Settings for This iPhone", value: found.count.formatted())
-                if found.unused > 0 { LabeledContent("Settings It Doesn't Have", value: found.unused.formatted()) }
+                LabeledContent("Settings for This iPhone", value: FileWords.count(found.count))
+                if found.unused > 0 { LabeledContent("Settings It Doesn't Have", value: FileWords.count(found.unused)) }
             } footer: {
                 if found.count == 0 { Text("Nothing in this file is for this iPhone.") }
             }

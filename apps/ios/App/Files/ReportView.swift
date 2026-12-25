@@ -133,9 +133,10 @@ private struct ReportNumbers: View {
         _ name: String, _ range: String?, _ value: String, _ goal: String?, _ met: Bool?, isStrong: Bool = true
     ) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // close enough for "Por encima del rango" beside its goal on the narrowest iPhone
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 title(name, range, isStrong)
-                Spacer(minLength: 4)
+                Spacer(minLength: 0)
                 figure(value, goal, met, isStrong)
             }
             // under each other, the numbers still in their column

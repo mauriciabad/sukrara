@@ -95,7 +95,7 @@ struct FilesView: View {
         return [
             String(
                 localized:
-                    "Alerts, ranges, the graph and the sensor's reminders are again as on \(Clock.dateTime(before.at)). What you changed since goes."
+                    "Alerts, ranges, the graph and the sensor's reminders are again as on \(Clock.dateTime(before.at)), and what you changed since goes."
             ),
             quieter.asked.map { Words.file($0) }.map { "\($0.title) \($0.text)" },
             names.isEmpty
@@ -261,8 +261,8 @@ struct ExportView: View {
             }
             Section("In the File") {
                 if let made {
-                    LabeledContent("Readings", value: made.readings.formatted())
-                    LabeledContent("Treatments", value: made.treatments.formatted())
+                    LabeledContent("Readings", value: FileWords.count(made.readings))
+                    LabeledContent("Treatments", value: FileWords.count(made.treatments))
                 } else if hasNone {
                     Text("No readings yet")
                 } else if hasFailed {

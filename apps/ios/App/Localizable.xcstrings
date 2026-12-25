@@ -10057,12 +10057,12 @@
         }
       }
     },
-    "Alerts, ranges, the graph and the sensor's reminders are again as on %@. What you changed since goes." : {
+    "Alerts, ranges, the graph and the sensor's reminders are again as on %@, and what you changed since goes." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las alertas, los rangos, la gráfica y los recordatorios del sensor vuelven a estar como el %@. Se pierde lo que cambiaste después."
+            "value" : "Las alertas, los rangos, la gráfica y los recordatorios del sensor vuelven a estar como el %@, y se pierde lo que cambiaste después."
           }
         }
       }

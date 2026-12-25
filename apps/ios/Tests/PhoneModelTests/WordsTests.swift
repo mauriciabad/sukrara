@@ -132,4 +132,18 @@ struct WordsTests {
         let ready = Date(timeIntervalSince1970: 1_800_000_000)
         #expect(Words.line(FirstLink(tookOver: false, ready: ready)).contains(Clock.time(ready)))
     }
+
+    /// An import's numbers are the same alone and in a text, whatever separators are chosen; its days as every other date.
+    @Test func whatAnImportBrought() {
+        for number in [7, 999, 1_204, 69_984, 350_306] {
+            #expect(String(localized: "\(number) readings") == "\(FileWords.count(number)) readings")
+        }
+        var one = KeptImport(source: .libreView, at: now, readings: 69_984, entries: 3)
+        #expect(FileWords.amounts(one) == "\(FileWords.count(69_984)) readings · 3 treatments")
+        #expect(FileWords.days(one) == nil)
+        (one.from, one.to) = (now, now)
+        #expect(FileWords.days(one) == now.formatted(date: .abbreviated, time: .omitted))
+        one.from = now.addingTimeInterval(-400 * 86_400)
+        #expect(FileWords.days(one)?.hasSuffix(" – \(now.formatted(date: .abbreviated, time: .omitted))") == true)
+    }
 }
