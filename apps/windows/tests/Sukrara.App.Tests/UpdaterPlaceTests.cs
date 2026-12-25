@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Diagnostics;
 using Sukrara.Core;
 using Sukrara.Desktop;
 using Velopack.Locators;
@@ -23,6 +24,8 @@ public sealed class UpdaterPlaceTests : IDisposable
     {
         Directory.CreateDirectory(Packages);
         File.WriteAllBytes(Path.Combine(root, "Update.exe"), []);
+        Directory.CreateDirectory(Path.Combine(root, "current"));
+        File.WriteAllText(Path.Combine(root, "current", "sq.version"), "0.1.0");
         // the installer leaves the running version's package
         File.WriteAllBytes(Running, UpdateMaker.Package("0.1.0"));
         installed = new Installed(root, Packages);
@@ -100,13 +103,73 @@ public sealed class UpdaterPlaceTests : IDisposable
         var before = Path.Combine(root, "before", "0.1.0.nupkg");
         Assert.True(File.Exists(before));
         Assert.Equal(
-            $"\"{Path.Combine(root, "Update.exe")}\" --silent apply --package \"{before}\" --rootDir \"{root}\" "
-            + $"--packageDir \"{Packages}\"",
+            $"\"{Path.Combine(Environment.SystemDirectory, "cmd.exe")}\" /d /c \"\"{Path.Combine(root, "before", "back.cmd")}\"\"",
             link.Command);
         // the new version watches: neither is needed
         place.ForgetBefore();
         Assert.False(place.CanGoBack || Directory.Exists(Path.Combine(root, "before")));
         Assert.Null(link.Command);
+    }
+
+    /// <summary>Velopack broke between putting the old version aside and the new one in its place: there is no version, nor
+    /// what Velopack knows the app by. The link's own command is run, with a program in Update.exe's place that writes down
+    /// what it is asked.</summary>
+    [Theory, InlineData("Sukrara"), InlineData("Ana & Ñoño (50 %) ^!")]
+    public void TheWayBackWorksWithoutAnyVersionInPlace(string folder)
+    {
+        var home = Path.Combine(root, folder);
+        var before = new VersionBefore(home, link);
+        Directory.CreateDirectory(Path.Combine(home, "current"));
+        File.WriteAllText(Path.Combine(home, "current", "sq.version"), "0.1.0");
+        File.WriteAllBytes(Path.Combine(home, "running.nupkg"), UpdateMaker.Package("0.1.0"));
+        before.Take(new Version(0, 1, 0), Path.Combine(home, "running.nupkg"));
+        before.Offer();
+        Directory.Delete(Path.Combine(home, "current"), recursive: true);
+        var script = Path.Combine(home, "before", "back.cmd");
+        var updater = @"""%HOME_OF%\Update.exe""";
+        Assert.Contains($"start \"\" {updater}", File.ReadAllText(script), StringComparison.Ordinal);
+        File.WriteAllText(script, File.ReadAllText(script).Replace(
+            $"\"\" {updater}", $"\"\" /b \"{LogicRig.Program}\"", StringComparison.Ordinal));
+        var said = Path.Combine(home, "said.txt");
+        var end = link.Command!.IndexOf('"', 1);
+        var start = new ProcessStartInfo(link.Command[1..end], link.Command[(end + 2)..]) { CreateNoWindow = true, UseShellExecute = false };
+        start.Environment["SUKRARA_SAID_TO"] = said;
+        using (var run = Process.Start(start)!)
+            if (!run.WaitForExit(20_000)) { run.Kill(entireProcessTree: true); Assert.Fail("the way back never ended"); }
+        Assert.True(SpinWait.SpinUntil(() => File.Exists(said), 20_000));
+        Assert.Equal("0.1.0", File.ReadAllText(Path.Combine(home, "current", "sq.version")));
+        Assert.Equal(
+            ["--silent", "apply", "--package", Path.Combine(home, "before", "0.1.0.nupkg"), "--rootDir", home, "--packageDir",
+                Path.Combine(home, "packages")],
+            File.ReadAllLines(said));
+    }
+
+    /// <summary>Velopack's own errors are plain ones, which nobody catches: as they were, they ended Sukrara, and its alerts.
+    /// </summary>
+    [Fact]
+    public async Task WhatVelopackThrowsIsAnUpdateThatFailed()
+    {
+        // it can't lock its folder: another Update.exe has it
+        using (new FileStream(Path.Combine(Packages, ".velopack_lock"), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        {
+            var e = await Assert.ThrowsAsync<UpdateException>(
+                () => place.Keep(new Version(0, 2, 0), UpdateMaker.Package("0.2.0"), Test));
+            Assert.Equal(UpdateFailure.Disk, e.Why);
+        }
+        // it can't write into it
+        Directory.Delete(Packages, recursive: true);
+        File.WriteAllText(Packages, "a file where the folder should be");
+        Assert.Equal(UpdateFailure.Disk, (await Assert.ThrowsAsync<UpdateException>(
+            () => place.Keep(new Version(0, 2, 0), UpdateMaker.Package("0.2.0"), Test))).Why);
+        Assert.Null(place.Ready);
+        Assert.False(place.RestartsAfterThis());
+        File.Delete(Packages);
+        Directory.CreateDirectory(Packages);
+        // called off is no failure
+        using var off = new CancellationTokenSource();
+        await off.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => place.Keep(new Version(0, 2, 0), UpdateMaker.Package("0.2.0"), off.Token));
     }
 
     [Fact]

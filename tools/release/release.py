@@ -38,7 +38,7 @@ failure with what's done and what's left (resume with --from <step>; every step 
                  green commit with the same Mac sources: apps/macos/VERSION reaches only the bundle, which this gate
                  builds and smokes).
   github         the release commit's Checks run green (its push or one started by hand, any branch; the one wait for
-                 CI); main fast-forwarded once; per app a tag <tag><version> and a normal GitHub release titled
+                 CI; a release without windows doesn't wait for the Windows jobs, nor mind a red one); main fast-forwarded once; per app a tag <tag><version> and a normal GitHub release titled
                  "<name> <version>" with only its files, its CHANGELOG entry as notes; Android's is GitHub's Latest
                  (the updater, Obtainium, IzzyOnDroid), every other one --latest=false. windows: first the files that run
                  built are fetched and signed here (windows-release.py sign, which writes
@@ -531,6 +531,30 @@ def pick_run(runs):
     return "failure"
 
 
+WINDOWS_JOBS = ("windows", "windows-logic", "windows-release")  # checks.yml's
+
+
+def gate_needs(workflow):
+    """The jobs that checks.yml's `gate` waits for, by their names."""
+    m = re.search(r"^  gate:\n.*?^    needs: \[([^\]]+)\]", workflow, re.S | re.M)
+    if not m:
+        raise ValueError("checks.yml has no gate with its jobs in needs: [...]")
+    return [n.strip() for n in m.group(1).split(",")]
+
+
+def other_jobs(jobs, names):
+    """A run's jobs (gh run view --json jobs) but for the Windows ones and the gate, which waits for those too: ('success' |
+    'pending' | 'failure', the Windows jobs that aren't green). A job that GitHub hasn't listed yet is pending: it lists one
+    only once those it needs have ended."""
+    state = {j["name"]: j.get("conclusion") if j.get("status") == "completed" else None for j in jobs}
+    others = [n for n in names if n not in WINDOWS_JOBS]
+    left = ["%s (%s)" % (n, state.get(n) or "not finished") for n in WINDOWS_JOBS if n in names
+            and state.get(n) not in ("success", "skipped")]
+    if any(state.get(n) not in (None, "success", "skipped") for n in others):
+        return "failure", left
+    return ("success" if all(state.get(n) for n in others) and state.get("changes") == "success" else "pending"), left
+
+
 # --- running ---------------------------------------------------------------------------------------------------------
 
 class Stop(Exception):
@@ -626,11 +650,26 @@ class Release:
         pushed), or on `branch` only (Pages deploys from main)."""
         where = ["--branch", branch] if branch else []
         runs = commit_runs(self.gh_json(["run", "list", "-R", REPO, "--workflow", workflow, "--commit", sha] + where
-                                        + ["--json", "event,status,conclusion,url", "-L", "20"]) or [])
+                                        + ["--json", "event,status,conclusion,url,databaseId", "-L", "20"]) or [])
         state = pick_run(runs)  # one green run is enough: a stuck or failed-to-start one beside it doesn't count
+        if state != "success" and workflow == "checks.yml" and not self.has("windows"):
+            state = self.without_windows(runs, state)
         if state == "failure":
             return "failure (%s)" % ", ".join(r.get("url", "") for r in runs)
         return state
+
+    def without_windows(self, runs, state):
+        """The commit's runs for a release without Windows: its jobs are the slowest and say nothing of the other apps, so what is
+        red or still running of them holds up nobody else. On next they count as every other does (the job `gate`)."""
+        names = gate_needs(self.read(".github/workflows/checks.yml"))
+        mine = [other_jobs(self.gh_json(["run", "view", str(r["databaseId"]), "-R", REPO, "--json", "jobs"])["jobs"], names)
+                for r in runs if r.get("databaseId")]
+        good = next((left for s, left in mine if s == "success"), None)
+        if good is not None:
+            print("  going on without the Windows jobs, which this release doesn't have: %s" % ", ".join(good))
+            return "success"
+        # red for another reason than Windows: a run that goes on elsewhere may still be good
+        return state if not mine or all(s == "failure" for s, _ in mine) else "pending"
 
     def git_ok(self, args):
         return subprocess.run(["git"] + args, cwd=ROOT, capture_output=True).returncode == 0
@@ -886,10 +925,8 @@ class Release:
         built = json.loads(self.read(folder + "/release.json"))
         self.ok(built["version"] == version and built["commit"] in commits,
                 "%s has %s of %s" % (folder, built["version"], built["commit"][:8]))
-        # signed once: a feed that has these very files stays as it is
-        have = {os.path.basename(i["url"]): i["length"] for i in feed_items(self.read(WINDOWS_APPCAST), version)}
-        want = {f["name"]: f["size"] for f in built["files"] if f["kind"] == "nupkg"}
-        if have != want:
+        # signed once: a feed that has these very files, each with its own signature, stays as it is
+        if not self.did(["python3", "tools/release/windows-release.py", "signed", self.path(folder)]):
             self.sh(["python3", "tools/release/windows-release.py", "sign", self.path(folder)], capture=False)
 
     def did(self, cmd):
@@ -947,24 +984,29 @@ class Release:
             self.sh(["git", "push", "origin", "refs/tags/" + t])
         files = self.files(i)
         exists = subprocess.run(["gh", "release", "view", t, "-R", REPO], capture_output=True).returncode == 0
+        latest = "--latest" if app.get("latest") else "--latest=false"
         if not exists:
             notes = github_notes(app, self.changelog(i), self.v[i], cert, self.garmin(i))
             if self.dry:
                 print("  %s's notes:\n%s" % (t, "\n".join("    " + line for line in notes.splitlines())))
             with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
                 f.write(notes)
-            latest = "--latest" if app.get("latest") else "--latest=false"
             self.sh(["gh", "release", "create", t, "-R", REPO, "--verify-tag", "--title", self.name(i),
                      "--notes-file", f.name, latest] + [self.path(p) for p in files.values()])
             os.unlink(f.name)
         if not self.dry:
-            assets = {a["name"]: a for a in self.gh_json(["release", "view", t, "-R", REPO, "--json", "assets"])["assets"]}
+            there = self.gh_json(["release", "view", t, "-R", REPO, "--json", "assets,isDraft"])
+            assets = {a["name"]: a for a in there["assets"]}
             for rel in files.values():
                 name, want = os.path.basename(rel), "sha256:" + sha256(self.path(rel))
                 if name not in assets:
                     self.sh(["gh", "release", "upload", t, "-R", REPO, self.path(rel)])
                 elif assets[name].get("digest") and assets[name]["digest"] != want:
                     raise Stop("%s's %s isn't the local file (%s)" % (t, name, assets[name]["digest"]))
+            # gh makes a draft, uploads and then publishes: cut off in between it stays one, which only the owner sees
+            if there["isDraft"]:
+                print("  %s was left as a draft: publishing it" % t)
+                self.sh(["gh", "release", "edit", t, "-R", REPO, "--draft=false", latest])
 
     def sparkle(self):
         """The update feeds: each committed once the files its items name can be downloaded (#91), then served."""
@@ -990,8 +1032,10 @@ class Release:
                 continue
             # the download an item names must be there first (#91)
             if not self.dry:
-                there = {a["name"]: a.get("digest") for a in self.gh_json(
-                    ["release", "view", self.tag(i), "-R", REPO, "--json", "assets"])["assets"]}
+                out = self.gh_json(["release", "view", self.tag(i), "-R", REPO, "--json", "assets,isDraft"])
+                self.ok(not out["isDraft"], "the release %s is a draft: nobody could download what the feed names "
+                                            "(--from github publishes it)" % self.tag(i))
+                there = {a["name"]: a.get("digest") for a in out["assets"]}
                 here = {os.path.basename(p): p for p in self.files(i).values()}
                 for item in items[i]:
                     name = os.path.basename(item["url"])

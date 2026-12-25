@@ -4,6 +4,13 @@
 #if DEBUG
 using Sukrara.LogicStandIn;
 
+// in Update.exe's place: it only writes down what it was started with (UpdaterPlaceTests)
+if (Environment.GetEnvironmentVariable("SUKRARA_SAID_TO") is { } said)
+{
+    File.WriteAllLines(said + ".tmp", args);
+    File.Move(said + ".tmp", said);
+    return 0;
+}
 var pipe = new Pipe();
 switch (args)
 {

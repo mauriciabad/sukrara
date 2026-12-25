@@ -8,7 +8,8 @@ out (Connect IQ approves in up to 3 days: the phone waits rather than ask for an
 
 tools/release/release.py runs it as one of its RELEASE_CHECKS: problems(root, {app id: version}) → [problem].
 Each app's last release is its newest tag (contracts/apps/apps.json 'tag' + version; before the per-app tags, the
-shared v<version> ones); a release from before formats.json existed speaks the registry's first versions.
+shared v<version> ones); a release from before formats.json existed speaks the registry's first versions. An app that was
+never released (its CHANGELOG has no version) speaks nothing yet: nobody has it, so it is never left behind.
 """
 import json
 import re
@@ -20,7 +21,7 @@ SEMVER = r"(\d+)\.(\d+)\.(\d+)"
 
 
 def git(root, *args):
-    r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+    r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8")
     return r.stdout if r.returncode == 0 else None
 
 
@@ -65,10 +66,19 @@ def check(formats, spoken, releases):
     return out
 
 
+def released(root, app):
+    """Whether the app ever was: release.py writes the version's entry into its CHANGELOG."""
+    try:
+        with open("%s/%s" % (root, app["changelog"]), encoding="utf-8") as f:
+            return re.search(r"^## %s" % SEMVER, f.read(), re.M) is not None
+    except FileNotFoundError:
+        return False
+
+
 def problems(root, releases):
     """RELEASE_CHECKS entry: the shared formats against each speaker's last release."""
-    now = json.loads(open("%s/%s" % (root, FORMATS)).read())
-    apps = {a["id"]: a for a in json.loads(open("%s/%s" % (root, APPS)).read())["apps"]}
+    now = json.loads(open("%s/%s" % (root, FORMATS), encoding="utf-8").read())
+    apps = {a["id"]: a for a in json.loads(open("%s/%s" % (root, APPS), encoding="utf-8").read())["apps"]}
     tags = (git(root, "tag", "-l") or "").split()
     first_added = (git(root, "log", "--diff-filter=A", "--format=%H", "--", FORMATS) or "").split()
     baseline = git(root, "show", "%s:%s" % (first_added[-1], FORMATS)) if first_added else None
@@ -76,6 +86,9 @@ def problems(root, releases):
     for f in now["formats"]:
         for a in f["apps"]:
             if a in spoken or a not in apps:
+                continue
+            if not released(root, apps[a]):
+                spoken[a] = {}
                 continue
             tag = last_tag(tags, apps[a]["tag"])
             text = git(root, "show", "%s:%s" % (tag, FORMATS)) if tag else None

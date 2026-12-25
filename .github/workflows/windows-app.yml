@@ -63,7 +63,7 @@ jobs:
       - name: The release scripts, the plan of a run, the twins
         run: |
           failed=0
-          for t in tools/release/test_release.py tools/release/test_windows_release.py tools/ci/test_changes.py tools/windows/test_twins.py; do
+          for t in tools/release/test_release.py tools/release/test_windows_release.py tools/ci/test_changes.py tools/formats/test_release_check.py tools/windows/test_twins.py; do
             if python3 "$t" > out.txt 2>&1; then echo "$t: $(tail -3 out.txt | tr '\n' ' ')"; continue; fi
             cat out.txt; failed=1
             text=$(grep -E -A25 '^(ERROR|FAIL):' out.txt | tail -c 6000)

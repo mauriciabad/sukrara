@@ -106,7 +106,8 @@ def plan(event, head, green, ancestors, diff, pr_base="", full=False, main_befor
     if full:
         return everything
     if event == "pull_request":
-        return dict(groups(diff(pr_base)), rules=True, base=pr_base, range="%s..%s" % (pr_base, head))
+        # never a release's files: a fork's run would leave some that look like ours
+        return dict(groups(diff(pr_base)), rules=True, base=pr_base, range="%s..%s" % (pr_base, head), **{"windows-release": False})
     if head in green:
         android = bool(main_before) and groups(diff(main_before))["android"]
         return dict({name: False for name in GROUPS}, android=android, rules=False, base=head, range="")

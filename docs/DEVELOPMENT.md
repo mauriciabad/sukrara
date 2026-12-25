@@ -215,8 +215,10 @@ that's its next version, released with a change file):
    compiled out, every `.iq` verified); `face-sdk`: `garmin-release.sh sdk` (the barrel). `./gradlew check` and `swift
    test` aren't run again: the release commit's green Checks run ran them (the Mac job ran on the newest green commit
    with the same Mac sources: `apps/macos/VERSION` reaches only the bundle, which this gate builds, notarizes and
-   smokes).
-4. `github`: the release commit's Checks run green, `main` fast-forwarded once, then per app a tag `<tag><version>` and
+   smokes). `windows`: nothing here, no Mac builds it: the release commit's own Checks run does
+   ([docs/66](66-windows-distribution.md#a-release)).
+4. `github`: the release commit's Checks run green (a release without `windows` neither waits for the Windows jobs nor minds a red one);
+   `windows`: that run's files fetched and signed; `main` fast-forwarded once, then per app a tag `<tag><version>` and
    a normal GitHub release named after the app (*Sukrara for Mac 0.17.2*) with only its files (their sha256 checked
    against the release's), notes from its CHANGELOG entry with the disclaimer and the files. Android's is GitHub's **Latest** (`--latest`: Obtainium
    and IzzyOnDroid take its APK); every other one `--latest=false`. `main`'s own run isn't awaited: it finds the
