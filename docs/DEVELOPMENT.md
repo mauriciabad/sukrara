@@ -284,7 +284,9 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
   `tools/check/parity.json`, `build` in `contracts/apps/apps.json` and `MAC_IN_IPHONE` in `tools/ci/changes.py` (checks `paths` and
   `test_changes.py` say so when one is forgotten).
 - **Launch arguments of a debug build**: `-example live`, `-scene <name>`, `-page <name>` (all under *Example data*), `-fakeServers
-  127.0.0.1` (below, [Debug and test code](#debug-and-test-code)).
+  127.0.0.1` (below, [Debug and test code](#debug-and-test-code)). After an install over a Sukrara with a Live Activity iOS starts it by
+  itself, without them, to tell it that the activity ended; `simctl launch` then only brings that one to the front: the real app without a
+  source, so no Live Activity, and widgets that say *Open Sukrara*. Use `simctl launch --terminate-running-process`.
 - **On an iPhone**: with the owner's Apple account and the bundle id `app.mauri.sukrara`, from Xcode, Release. It needs the capabilities of
   `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
 - **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
