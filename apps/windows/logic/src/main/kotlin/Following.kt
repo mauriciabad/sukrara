@@ -22,6 +22,7 @@ import app.mauri.sukrara.share.FollowerModule
 import app.mauri.sukrara.share.follower.FollowState
 import app.mauri.sukrara.share.follower.InviteLookup
 import app.mauri.sukrara.share.follower.JoinResult
+import app.mauri.sukrara.share.follower.NearbyOffer
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -123,6 +124,12 @@ class Following(
             null -> if (f is FollowState.Unreadable) Phase.Follows else Phase.None
         }
 
+    /** Somebody is followed or asked, or it can't be told now: nobody else is asked. */
+    private fun taken(f: FollowState) =
+        f is FollowState.Loading || f is FollowState.Unreadable || phase(f) == Phase.Waits || (f as? FollowState.Following)?.status == FollowStatus.Active
+
+    val free: Flow<Boolean> by lazy { engine.state.map { !taken(it) }.distinctUntilChanged() }
+
     fun start() {
         scope.keep("link", vital = true) {
             engine.state.map { f -> phase(f) to whomOf(f) }
@@ -183,39 +190,62 @@ class Following(
 
     suspend fun join(me: Profile, same: Boolean?): String? {
         val invite = found ?: return "noInvite"
-        return turn.withLock {
+        return asks(same) { engine.join(invite, me).also { if (it == JoinResult.Joined) found = null } }
+    }
+
+    /** Asks whoever's phone nearby made [offer]. */
+    suspend fun joinNearby(offer: NearbyOffer, me: Profile, same: Boolean?): String? = asks(same) { engine.joinNearby(offer, me) }
+
+    private suspend fun asks(same: Boolean?, join: suspend () -> JoinResult): String? =
+        turn.withLock {
             val i = people.now()
-            val now = engine.state.first { it != FollowState.Loading }
-            if (now is FollowState.Unreadable || phase(now) == Phase.Waits || (now as? FollowState.Following)?.status == FollowStatus.Active) return@withLock "following"
+            if (taken(engine.state.first { it != FollowState.Loading })) return@withLock "following"
             val spec = source()
             // written first: a yes that comes at once finds what was said
             val ask = AskedFollow(same, i.now, spec?.person?.id, spec?.kind?.id)
             people.update { it.copy(follow = ask) }
-            val r = engine.join(invite, me)
+            val r = join()
             if (r != JoinResult.Joined) {
                 people.update { it.copy(follow = i.follow) }
                 return@withLock why(r)
             }
-            found = null
             // with nothing chosen nobody goes without glucose for it
             if (spec == null) chosen()
             null
         }
-    }
+
+    /**
+     * Whether the wearer's phone shows [code] too, the one the person saw here. If not, the join ends as if it had never been, and nobody is
+     * told: the phone that answered isn't the wearer's.
+     */
+    suspend fun sameCode(code: String, same: Boolean): String? =
+        turn.withLock {
+            val now = (engine.state.value as? FollowState.Following)?.pairing
+            if (now == null || now.code != code) return@withLock "changed"
+            if (same) return@withLock if (now.confirmed || engine.confirmNearby(same = true)) null else "changed"
+            if (!engine.unfollow(keepHistory = true, tell = false)) return@withLock "key"
+            neverAsked()
+            null
+        }
 
     /** Nobody is followed after it. An answer of theirs that crosses it is told as a leave, and what was read before is read again. */
     suspend fun cancel(): String? {
         stopLooking()
         return turn.withLock {
-            val asked = people.now().follow
             val now = phase(engine.state.first { it != FollowState.Loading })
             if (now == Phase.None) return@withLock null
             if (!engine.unfollow(keepHistory = true)) return@withLock "key"
-            people.update { it.copy(follow = null) }
-            // it had become the source on its way
-            if (asked?.done == true || (asked != null && asked.kind == null)) giveBack(asked)
+            neverAsked()
             null
         }
+    }
+
+    /** What was read before the follow that has just ended is read again, if it isn't still. */
+    private suspend fun neverAsked() {
+        val asked = people.now().follow
+        people.update { it.copy(follow = null) }
+        // it had become the source on its way
+        if (asked?.done == true || (asked != null && asked.kind == null)) giveBack(asked)
     }
 
     // endregion

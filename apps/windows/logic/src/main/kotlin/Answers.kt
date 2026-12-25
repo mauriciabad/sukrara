@@ -131,7 +131,11 @@ class Answers(
 
             is SignIn -> return libreLinkUp(m.kind) { connect(m.account.orEmpty(), m.password.orEmpty()).problem().also { logic.settled() } }
 
-            is Retry -> return if (m.kind == SourceKind.Sukrara.id) logic.follower.engine.reconnectNow().let { null } else libreLinkUp(m.kind) { recheck().problem().also { logic.settled() } }
+            is Retry -> {
+                if (m.kind != SourceKind.Sukrara.id) return libreLinkUp(m.kind) { recheck().problem().also { logic.settled() } }
+                logic.follower.engine.reconnectNow()
+                logic.radio.again()
+            }
 
             is Patient -> {
                 val id = m.id ?: return libreLinkUp(m.kind) { keepPerson().let { null } }
@@ -158,6 +162,15 @@ class Answers(
             }
 
             is Join -> return logic.following.join(logic.called(m.name, m.avatar), m.same)
+
+            is SearchNearby -> logic.pairing.search(m.on)
+
+            is JoinNearby -> {
+                val offer = logic.pairing.offer(m.id) ?: return "noInvite"
+                return logic.following.joinNearby(offer, logic.called(m.name, m.avatar), m.same)
+            }
+
+            is SameCode -> return logic.following.sameCode(m.code, m.same)
 
             is CancelJoin -> return logic.following.cancel()
 

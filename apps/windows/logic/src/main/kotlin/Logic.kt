@@ -229,10 +229,13 @@ class Logic(
         ) { log("easyview", it) }
     }
 
+    /** The phone nearby: the window's radio, by Android's rules. */
+    val radio = WindowRadio(scope, send, moment::elapsedMs, { log("nearby", it) })
+
     val follower: FollowerModule by lazy {
         FollowerModule(
             network = network,
-            nearby = null,
+            nearby = radio,
             secure = data.secureStore,
             http = data.http,
             readings = TheirReadings(data.readings),
@@ -282,6 +285,9 @@ class Logic(
             },
         )
     }
+
+    /** *Pair nearby*: the phones that offer to be followed. */
+    val pairing by lazy { PairNearby({ follower.engine }, following.free) }
 
     /** Nobody's glucose is watched any more: what is up goes, and a reading still on its way arms nothing. */
     private suspend fun endMonitoring() {
@@ -631,6 +637,7 @@ class Logic(
     /** The source, as it is now and as it changes: the history of whom it reads opens before a reading of theirs can come. */
     fun follow() {
         following.start()
+        pairing.start(scope)
         scope.keep("leaves") { follower.leaves?.resume() }
         easyView.start(scope)
         // the name LibreLinkUp gives the person it reads: the hub shows it only while LibreLinkUp is the source
