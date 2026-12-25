@@ -18,6 +18,7 @@ class LogicHere(
     dir: File,
     llu: FakeLibreLinkUp,
     easyView: FakeEasyView,
+    relays: RelayAccess = RelayAccess.Off,
 ) : AutoCloseable {
     /** Every message, as the window would get it. */
     val said: MutableList<ToWindow> = CopyOnWriteArrayList()
@@ -35,7 +36,7 @@ class LogicHere(
             Setup(
                 dir = dir,
                 lock = if ("windows" in System.getProperty("os.name").lowercase()) KeyLock.Dpapi else KeyLock.None,
-                relays = RelayAccess.Off,
+                relays = relays,
                 lluServer = "http" to llu.url.substringAfter("://"),
                 easyViewServer = "http" to easyView.url.substringAfter("://"),
                 restart = { error(it) },

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.desktop
 
 import app.mauri.sukrara.integrations.medtrum.EasyViewPump
+import app.mauri.sukrara.share.transport.RelayAccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -169,6 +170,38 @@ class EasyViewTest {
                 // of the same minute the first one stays
                 p.until("the other glucose", 200) { p.shows(FakeLibreLinkUp.BEAS) }
                 assertEquals(LUCIAS, p.units)
+            }
+        }
+
+    /**
+     * Beside a followed phone: the source in use keeps its pump while the follow waits; then what was said of it counts no more, not even for
+     * the same person, for a phone names its own wearer. Nobody followed any more: nothing shows.
+     */
+    @Test fun besideAFollowedPhone() =
+        with { llu, ev ->
+            LocalRelay().use { relay ->
+                Wearer("Ana", relay).use { ana ->
+                    ana.reads(143)
+                    LogicHere(dir, llu, ev, RelayAccess.Local(listOf(relay.url))).use { p ->
+                        p.lucias()
+                        assertNull(p.ask(60) { Invite(it, ana.invite()) })
+                        assertNull(p.ask { Join(it, "A PC", same = true, history = p.history) })
+                        ana.request()
+                        assertEquals(LUCIAS, p.units)
+                        ana.allow()
+                        p.until("following", 60) { p.last<Link>().state == "following" }
+                        p.until("off the card") { p.units == null }
+                        Thread.sleep(1_000)
+                        assertNull(p.units)
+                        val q = p.question()!!
+                        assertEquals("Ana" to null, q.text("shownName") to q.text("said"))
+                        assertNull(p.itIs(true))
+                        p.until("her insulin") { p.units == LUCIAS }
+                        assertNull(p.ask { LeaveThem(it, keep = true) })
+                        p.until("off the card again") { p.units == null }
+                        assertNull(p.question()!!.text("shown"))
+                    }
+                }
             }
         }
 
