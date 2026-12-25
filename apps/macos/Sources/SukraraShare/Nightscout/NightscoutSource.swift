@@ -1047,26 +1047,26 @@ public actor NightscoutSource: NightscoutSourcing {
             NightscoutApi.entries(root, sinceMs: sinceMs, count: count, untilMs: b.upper), config: config)
         // no longer wanted: not a failure, and its place stays before it
         guard goesOn(b, gen: gen) else { return }
-        guard let body, let json = try? JSONSerialization.jsonObject(with: body), let raw = json as? [Any],
-            let entries = NightscoutEntries.parse(json, device: b.device)
+        guard let body, let json = try? JSONSerialization.jsonObject(with: body), let raw = json as? [Any]
         else { return await end(b, .failed) }
+        // nil: not one of them has a number. That is the site failing, unless the page leads further back
+        let entries = NightscoutEntries.parse(json, device: b.device)
+        let dates = raw.compactMap { (($0 as? [String: Any])?["date"] as? NSNumber)?.int64Value }
+        guard entries != nil || raw.count >= count && !dates.isEmpty else { return await end(b, .failed) }
         pageSize = min(Self.page, count * 2)
         b.pages += 1
         let latest = clock.now.timeIntervalSince1970 + 60
-        let readings = entries.compactMap { e -> Reading? in
+        let readings = (entries ?? []).compactMap { e -> Reading? in
             guard e.mgdl >= 1, e.mgdl <= 1000, e.t <= latest else { return nil }
             return GlucoseRange.normalised(e.reading)
         }
         b.pending += readings
-        // a full page of this Mac's own uploads (left out) still leads further back
-        guard
-            let oldest = readings.map(\.t).min()
-                ?? NightscoutEntries.parse(json, device: nil)?.first.map({ Date(timeIntervalSince1970: $0.t) })
+        // a full page with no glucose left (this Mac's own uploads, a sensor's error codes) still leads further back
+        guard let next = readings.map({ Int64($0.t.timeIntervalSince1970 * 1000) }).min() ?? dates.min(),
+            raw.count >= count, next < b.upper
         else { return await end(b, .done) }
-        let next = Int64(oldest.timeIntervalSince1970 * 1000)
-        guard raw.count >= count, next < b.upper else { return await end(b, .done) }
         b.upper = next
-        publish(bringingBackTo: oldest)
+        publish(bringingBackTo: Date(timeIntervalSince1970: Double(next) / 1000))
         // a small page is a slow site's: at once, or the app would end before there is enough to store, time after time
         if b.pending.count >= Self.mergeEvery || count < Self.page {
             guard await store(b) else { return await end(b, .failed) }
@@ -1077,10 +1077,13 @@ public actor NightscoutSource: NightscoutSourcing {
     /// What `b` has read goes into its site's store; false = the disk refused it: its place stays before it, and it is asked
     /// for again.
     private func store(_ b: ReadBack) async -> Bool {
-        guard !b.pending.isEmpty else { return true }
         let reached = Date(timeIntervalSince1970: Double(b.upper) / 1000)
-        guard let store = histories[b.site]?.readings, (try? await store.merge(b.pending)) != nil else { return false }
-        b.pending = []
+        let batch = b.pending
+        if !batch.isEmpty {
+            guard let store = histories[b.site]?.readings, (try? await store.merge(batch)) != nil else { return false }
+            // a new round may have read a page meanwhile
+            b.pending.removeFirst(batch.count)
+        }
         b.storedTo = min(b.storedTo, reached)
         return true
     }

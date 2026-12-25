@@ -36,6 +36,8 @@ private let start = 1_800_000_000
         let asked = Mutex<[Asked]>([])
         /// The minutes since the start with a low.
         let low = Mutex<ClosedRange<Int>?>(nil)
+        /// The documents of these times (epoch s) have this as their `sgv`: a sensor's error code, or no number.
+        let hole = Mutex<(times: ClosedRange<Int>, sgv: String)?>(nil)
         let liveStatus = Mutex(200)
         let pageStatus = Mutex(200)
         /// The pages (the first one asked is 1) that fail, each once.
@@ -89,12 +91,14 @@ private let start = 1_800_000_000
             let have = newest < oldest ? 0 : (newest - oldest) / step + 1
             let count = min(have, Int(r.query("count") ?? "") ?? 10)
             let lows = low.withLock { $0 }
+            let hole = hole.withLock { $0 }
             let docs = (0..<count).map { i -> String in
                 if until != nil, !full, i != 0, i != count - 1 { return #"{"type":"cal"}"# }
                 let t = newest - i * step
                 let isLow = t >= start && lows?.contains((t - start) / 60) == true
                 let mgdl = isLow ? 52 : Self.mgdl(r.url.host())
-                return #"{"type":"sgv","sgv":\#(mgdl),"date":\#(t * 1000)}"#
+                let sgv = hole.flatMap { $0.times.contains(t) ? $0.sgv : nil } ?? "\(mgdl)"
+                return #"{"type":"sgv","sgv":\#(sgv),"date":\#(t * 1000)}"#
             }
             return FakeNightscoutHTTP.json("[\(docs.joined(separator: ","))]")
         }
@@ -319,6 +323,23 @@ private let start = 1_800_000_000
         #expect(try world.fill()?.whole == true)
         await world.expectAllCame()
         await alone.close()
+        await world.close()
+    }
+
+    /// Old Dexcom histories hold a sensor's error codes in a row, some sites documents without a number. A slow site is read
+    /// in small pages, and one that holds nothing else is neither the site's end nor a failure.
+    @Test(arguments: ["10", "null"]) func aSmallPageWithoutGlucoseLeadsFurtherBack(sgv: String) async throws {
+        let world = World(pages: 1, full: true)
+        let first = world.server.first
+        world.server.hole.withLock { $0 = (first + 300 * 60...first + 400 * 60, sgv) }
+        world.server.pageSeconds.withLock { $0 = 3600 }
+        await world.read(Self.site)
+        for _ in 0..<20 where try world.fill()?.whole != true { try await world.later(4 * 3600) }
+        #expect(try world.fill()?.whole == true)
+        #expect(try world.fill()?.failures == 0)
+        let all = await world.source.readings(since: .distantPast).map { Int($0.t.timeIntervalSince1970) }
+        #expect(all.first == first, "what is before the hole never came")
+        #expect(zip(all, all.dropFirst()).filter { $1 - $0 > 60 }.map { ($1 - $0) / 60 } == [102])
         await world.close()
     }
 

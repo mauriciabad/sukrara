@@ -667,20 +667,19 @@ class NightscoutSource(
         val r = read(path)
         val o = outcomeOf(r.code)
         if (o != CallOutcome.Ok) return Page(o, r.retryAfterS)
+        val raw = runCatching { Json.parseToJsonElement(r.body) as JsonArray }.getOrNull().orEmpty()
+        val isFull = raw.size >= count
+        val oldestOfAll = raw.mapNotNull { it.dateMs() }.minOrNull()
         val readings =
             try {
                 NsEntries.parse(r.body, ownDevice)
             } catch (e: Exception) {
-                return Page(CallOutcome.Server)
+                // not one of them has a number: the site failing, unless it is an older page that leads further back
+                if (upper == null || !isFull || oldestOfAll == null) return Page(CallOutcome.Server)
+                emptyList()
             }
-        val raw = runCatching { Json.parseToJsonElement(r.body) as JsonArray }.getOrNull().orEmpty()
-        val oldest =
-            when {
-                raw.size < count -> null
-
-                // a full page of this install's own uploads (left out) still leads further back
-                else -> readings.firstOrNull()?.t?.toEpochMilli() ?: raw.mapNotNull { it.dateMs() }.minOrNull()
-            }
+        // a full page with no glucose left (this install's own uploads, a sensor's error codes) still leads further back
+        val oldest = if (isFull) readings.firstOrNull()?.t?.toEpochMilli() ?: oldestOfAll else null
         // no step back: never a loop
         return Page(o, readings = readings, next = oldest?.takeIf { upper == null || it < upper })
     }

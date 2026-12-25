@@ -122,10 +122,14 @@ class NightscoutReadBackTest {
                 override val zone: ZoneId = ZoneOffset.UTC
             }
         private val nowS get() = Duration.between(start, clock.now()).seconds
-        private val first = start.toEpochMilli() - (DAY_MIN + pages * 1000L - 1) * MINUTE
+        val first = start.toEpochMilli() - (DAY_MIN + pages * 1000L - 1) * MINUTE
 
         /** A low from this minute on (since the start), as long as it says. */
         var low: LongRange = LongRange.EMPTY
+
+        /** The documents of these times (epoch ms) have [holeSgv] as their `sgv`: a sensor's error code, or no number. */
+        var hole: LongRange = LongRange.EMPTY
+        var holeSgv = "10"
 
         /** What the live reads and the pages of a read-back are answered with. */
         var liveStatus = 200
@@ -269,7 +273,8 @@ class NightscoutReadBackTest {
             val docs =
                 (0 until count).joinToString(",", "[", "]") { i ->
                     val t = newest - i * MINUTE
-                    if (page && !full && i != 0L && i != count - 1) CAL else """{"type":"sgv","sgv":${mgdl(r, t)},"date":$t}"""
+                    val sgv = if (t in hole) holeSgv else "${mgdl(r, t)}"
+                    if (page && !full && i != 0L && i != count - 1) CAL else """{"type":"sgv","sgv":$sgv,"date":$t}"""
                 }
             return reply(r, docs)
         }
@@ -374,6 +379,28 @@ class NightscoutReadBackTest {
                 while (!fill().whole && hours++ < 80) later(HOUR)
                 assertTrue("$seconds: never at its end", fill().whole)
                 assertAllCame()
+            }
+        }
+    }
+
+    /**
+     * Old Dexcom histories hold a sensor's error codes in a row, some sites documents without a number. A slow site is read in small
+     * pages, and one that holds nothing else is neither the site's end nor a failure.
+     */
+    @Test
+    fun `a small page without glucose leads further back`() {
+        for (sgv in listOf("10", "null")) {
+            phone(pages = 1, full = true) {
+                hole = first + 300 * MINUTE..first + 400 * MINUTE
+                holeSgv = sgv
+                pageS = 3600
+                var hours = 0
+                while (!fill().whole && hours++ < 80) later(HOUR)
+                assertTrue("$sgv: never at its end", fill().whole)
+                assertEquals("$sgv: a failure", 0, fill().failures)
+                val all = got.map { it.t.toEpochMilli() }.distinct().sorted()
+                assertEquals("$sgv: what is before the hole never came", first, all.first())
+                assertEquals(listOf(102L), all.zipWithNext { a, b -> (b - a) / MINUTE }.filter { it > 1 })
             }
         }
     }
