@@ -206,6 +206,7 @@ final class HubDevice: ScenarioDevice {
             await tell([.pumpAlarms(alarms)])
         case .pumpSet: post.wrong("an iPhone knows no infusion set")
         case .swiped(let what): swipe(what, logic)
+        case .closed: break
         case .restart: await restart()
         }
         return saw()

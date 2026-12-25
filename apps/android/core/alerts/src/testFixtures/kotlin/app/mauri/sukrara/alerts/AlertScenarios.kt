@@ -674,7 +674,10 @@ object AlertScenarios {
             disproved = now
         }
 
-        fun wearer(input: AlertInput) = wearer.handle(input, wall(), t)
+        // `closed`: the wearer's app has no process until `restart`, so it hears nothing and nobody hears of it
+        var closed = false
+
+        fun wearer(input: AlertInput) = if (closed) emptyList() else wearer.handle(input, wall(), t)
 
         // `sound`: how the wearer's own phone rings it (SPEC §2 "Alert sources")
         fun ringWord(e: AlertEffect.Fire): String =
@@ -1183,8 +1186,14 @@ object AlertScenarios {
                         pumpEvaluate()
                     }
 
+                    "closed" -> {
+                        closed = true
+                        timer = null
+                    }
+
                     // the process restarts: the device resumes from its saved state and last reading
                     "restart" -> {
+                        closed = false
                         wearerDid(wearer.restart(s, doses(), sensor, wall(), t))
                         highCheck = HighCheck(HighCheck.decode(HighCheck.encode(highCheck.snapshot())))
                         highSaw(highCheck.resume())
@@ -1201,7 +1210,9 @@ object AlertScenarios {
                 pumpEvaluate()
             }
             val due = nextReading
-            if (sensorOn && due != null && due <= t) {
+            if (closed && sensorOn && due != null && due <= t) {
+                nextReading = t + every * 60L // nobody heard it
+            } else if (sensorOn && due != null && due <= t) {
                 // stamped by the wearer's clock; the follower gets it with the wearer's own time
                 val mgdl = floor(glucose + moving * (t - movingFrom) / 60.0 + 0.5).toInt()
                 delivered += Reading(Instant.ofEpochSecond(t - age * 60L), mgdl, rate, SourceId.Libre3)
@@ -1232,7 +1243,7 @@ object AlertScenarios {
             if (sc.asks && wakesAt == null && timer.let { it != null && it <= t }) wearerDid(wearer(AlertInput.Tick))
             sendImports()
             if (muteAll in 1..wall()) muteAll = 0
-            highEvaluate()
+            if (!closed) highEvaluate()
             endedEvaluate()
             tellWrist()
             t =

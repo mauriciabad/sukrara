@@ -110,8 +110,37 @@ import Testing
         var settings = AlertSettings()
         settings.on = false
         #expect(clears(off.handle(.settings(settings), at: minute(3))))
-        var (late, resumed) = lowReopened(after: 20)
-        #expect(seen(resumed).isEmpty && seen(late.handle(.tick, at: minute(20))).isEmpty)
+        // too old as Sukrara opens: its notification goes then, as nothing after it would take it away (#406)
+        var (late, over) = lowReopened(after: 20)
+        #expect(clears(over) && seen(late.handle(.tick, at: minute(20))).isEmpty)
+    }
+
+    /// A No data that was up is up again, however long Sukrara was closed and however short its repeat, until a reading comes.
+    @Test(arguments: [0, 60]) func aNoDataThatWasUpStaysUntilAReading(_ repeatMin: Int) {
+        var s = AlertSettings()
+        s[.noData].repeatMin = repeatMin
+        var before = AlertEngine(context: AlertContext(settings: s))
+        _ = before.handle(.reading(GlucoseSample(at: minute(0), mgdl: 110, rate: 0)), at: minute(0))
+        #expect(fired(before.handle(.tick, at: minute(20))).map(\.kind) == [.noData])
+        var (e, effects) = AlertEngine.restore(before.snapshot, context: AlertContext(settings: s), at: minute(200))
+        #expect(seen(effects).count == 1 && e.showing(.noData) != nil)
+        guard case .resume? = effects.first else {
+            Issue.record("\(effects)")
+            return
+        }
+        effects = e.handle(.reading(GlucoseSample(at: minute(201), mgdl: 112, rate: 0)), at: minute(201))
+        #expect(fired(effects).isEmpty && e.showing(.noData) == nil)
+    }
+
+    /// A clock put right by some seconds while Sukrara was closed is no other day: the low goes on, without a second ring.
+    @Test func aClockPutRightByAFewSecondsRingsNothingAgain() {
+        var before = AlertEngine(context: AlertContext())
+        _ = before.handle(.reading(GlucoseSample(at: minute(1), mgdl: 62, rate: 0)), at: minute(1))
+        let t = minute(1).addingTimeInterval(-20)
+        var (e, effects) = AlertEngine.restore(before.snapshot, context: AlertContext(), at: t)
+        #expect(e.showing(.level)?.kind == .low && !effects.contains { if case .clear = $0 { true } else { false } })
+        effects = e.handle(.reading(GlucoseSample(at: t, mgdl: 61, rate: 0)), at: t)
+        #expect(seen(effects).isEmpty)
     }
 
     @Test func episodesThatEndedWhileDownAreDropped() {
@@ -119,7 +148,11 @@ import Testing
         _ = highs(&ended, 1)
         let (late, effects) = AlertEngine.restore(ended.snapshot, context: ended.context, at: minute(60))
         #expect(late.uiState(at: minute(60)).active.isEmpty)
-        #expect(effects.count == 1)
+        guard case .clear(let f)? = effects.first, effects.count == 2 else {
+            Issue.record("\(effects)")
+            return
+        }
+        #expect(f.kind == .high)
     }
 
     @Test func corruptOrForeignSnapshotStartsFresh() {

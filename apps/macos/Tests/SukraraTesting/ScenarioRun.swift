@@ -123,7 +123,10 @@ import SukraraCore
     let wearer = try device(.wearer, s, clock)
     // also without `mirror`: whoever follows her hears of her pump and her sensor's end (SPEC §8, §10)
     let follower = try device(sc.own ? .ownRules : .mirroring, s, real)
+    // `closed`: her app has no process until `restart`, so it hears nothing and nobody hears of it
+    var closed = false
     func wearerHears(_ input: ScenarioInput) async throws {
+        if closed { return }
         note(try await wearer.hear(input, now: clock, monotonic: mono), "")
     }
     // `follower offline|online`: nothing of the wearer's comes; `follower asleep|awake`: nor does it wake for anything
@@ -156,6 +159,7 @@ import SukraraCore
     /// What the wearer's device and the rules it shares both hear (`rules`); a follower's own rules get the sensor and the
     /// treatments as the wearer's phone sends them.
     func both(_ input: ScenarioInput, _ rules: AlertInput) async throws {
+        if closed { return }
         try await wearerHears(input)
         guard sc.mirror else { return }
         switch input {
@@ -446,18 +450,24 @@ import SukraraCore
                 for kv in w.dropFirst() where try !setTrend(kv) { try applySetting(&s, kv) }
                 try await followerHears(.settings(mine(s)))
                 try await both(.settings(s), .settings(s))
+            case "closed":
+                try await wearerHears(.closed)
+                closed = true
             case "restart":
+                closed = false
                 try await wearerHears(.restart)
-                // the followers' alerts stay as they are
-                shared =
-                    AlertEngine.restore(
-                        AlertEngine.Snapshot.decode(shared.snapshot.encoded()), context: shared.context, at: clock
-                    ).0
+                // the followers' alerts stay as they are, but for what is over
+                let (restarted, effects) = AlertEngine.restore(
+                    AlertEngine.Snapshot.decode(shared.snapshot.encoded()), context: shared.context, at: clock)
+                shared = restarted
+                try await share(effects, answer: false)
             default: throw ScenarioError.bad("unknown event: \(ev)")
             }
         }
         if let p = nextPumpEvent, p <= t { try await pumpSend(t) }
-        if sensorOn, let r = nextReading, r <= t {
+        if closed, sensorOn, let r = nextReading, r <= t {
+            nextReading = t + every * 60  // nobody heard it
+        } else if sensorOn, let r = nextReading, r <= t {
             // stamped by the wearer's clock; the follower gets it with the wearer's own time
             // ⌊mg/dL + moving × minutes since + 0.5⌋ (SPEC §7)
             let mgdl = moving.map { (glucose + $0 * Double(t - movingFrom) / 60 + 0.5).rounded(.down) } ?? glucose
@@ -495,18 +505,21 @@ import SukraraCore
             try await followerHears(.sensorEnd(sensorNow))
             sensorSaid = sensorNow
         }
-        note(try await wearer.settle(now: clock, monotonic: mono), "")
+        if !closed { note(try await wearer.settle(now: clock, monotonic: mono), "") }
         if !asleep { note(try await follower.settle(now: followerClock, monotonic: mono), "follower ") }
         tellWrist()
         func onScenarioTime(_ d: Date?, _ offset: TimeInterval) -> Int? {
             d.map { Int(($0.timeIntervalSince1970 - offset).rounded(.up)) }
         }
-        timer = onScenarioTime(
-            [
-                wearer.nextCheck(after: clock), sc.mirror && !sc.own ? shared.nextCheck(after: clock) : nil,
-                sc.mirror ? watch.due(s.escalation).flatMap { $0 > clock ? $0 : nil } : nil,
-            ]
-            .compactMap { $0 }.min(), offset)
+        timer =
+            closed
+            ? nil
+            : onScenarioTime(
+                [
+                    wearer.nextCheck(after: clock), sc.mirror && !sc.own ? shared.nextCheck(after: clock) : nil,
+                    sc.mirror ? watch.due(s.escalation).flatMap { $0 > clock ? $0 : nil } : nil,
+                ]
+                .compactMap { $0 }.min(), offset)
         followerTimer = onScenarioTime(follower.nextCheck(after: followerClock), followerOffset)
         guard
             let next = [

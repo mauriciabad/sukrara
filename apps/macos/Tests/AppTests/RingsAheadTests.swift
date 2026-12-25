@@ -152,6 +152,47 @@ import Testing
         #expect(plan.first == "no_data 20")
     }
 
+    /// Dead as a Mute all ended (#406): iOS rang the low it held back, so the new run only shows it.
+    @Test func aMuteAllThatEndedMeanwhileRingsOnce() {
+        var s = AlertSettings()
+        s[.low].repeatMin = 30
+        let c = controller(s)
+        read(c, 65)
+        c.perform(.muteAll(until: clock.now.addingTimeInterval(600)))
+        #expect(plan.first == "low 10")
+        notifier.calls = []
+        for _ in 0..<3 {
+            clock.advance(by: 240)
+            let back = controller(s)
+            clock.advance(by: 5)
+            read(back, 64)
+        }
+        // 4 min: muted still; 8 min: too; 12 min: iOS has rung it
+        #expect(rung.isEmpty)
+        #expect(plan.contains("low 28"))
+    }
+
+    /// The same, but its glucose was over 15 min old as the Mute all ended, and iOS rang nothing: a low that lasts rings with the
+    /// first glucose that says so, once.
+    @Test(arguments: [64, 110]) func aMuteAllThatEndedWithAnOldGlucoseWaitsForTheNext(_ next: Int) {
+        var s = AlertSettings()
+        s[.low].repeatMin = 60
+        s[.noData].on = false
+        let c = controller(s)
+        read(c, 65)
+        c.perform(.muteAll(until: clock.now.addingTimeInterval(1200)))
+        #expect(plan.isEmpty)
+        clock.advance(by: 1500)
+        notifier.calls = []
+        for _ in 0..<2 {
+            let back = controller(s)
+            back.tick()
+            #expect(rung.isEmpty)
+        }
+        for _ in 0..<2 { read(controller(s), next) }
+        #expect(rung == (next < 70 ? ["low"] : []))
+    }
+
     @Test func aRelaunchBeforeTheRingKeepsItsMinute() {
         read(controller(), 110)
         clock.advance(by: 600)

@@ -44,6 +44,8 @@ public enum ScenarioInput {
     /// Her pump's set (SPEC §9).
     case pumpSet(PumpSetNow)
     case swiped(ScenarioSwipe)
+    /// The app's process ends, without a word: until `restart` it hears nothing.
+    case closed
     /// The app ends and starts again: it knows what it saved, and hears the rest anew.
     case restart
 
@@ -165,6 +167,8 @@ final class WristShade {
     private var sensorEnded = SensorEndedNotice()
     private var sensorEnd: SensorEndNow?
     private var hearsEnd = false
+    /// Its process has ended: nothing here sees the clock go on.
+    private var closed = false
     private var disproved = false
 
     public init(_ role: ScenarioRole, _ settings: AlertSettings, at now: Date) {
@@ -202,7 +206,8 @@ final class WristShade {
     }
 
     private func did(_ input: ScenarioInput, now: Date, monotonic: TimeInterval) throws -> [ScenarioSaw] {
-        let back = engine.observeClock(now, monotonic: monotonic)
+        if case .closed = input { closed = true }
+        let back = closed ? 0 : engine.observeClock(now, monotonic: monotonic)
         if back > 0 {
             mirror.shiftBack(back)
             highCheck.shiftBack(back)
@@ -276,7 +281,10 @@ final class WristShade {
             case .setCheck: highCheck.seen()
             }
             return []
-        case .restart: return try restart(now)
+        case .closed: return []
+        case .restart:
+            closed = false
+            return try restart(now)
         }
     }
 
