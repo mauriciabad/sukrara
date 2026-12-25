@@ -48,8 +48,9 @@ class FakePhones(
         @Volatile var until: Long? = null
         private val extra = ConcurrentSkipListMap<Long, Int>()
 
-        /** The newest sensor reads [mgdl] now. */
+        /** The newest sensor reads [mgdl] now; no phone has two readings of one second. */
         fun reads(mgdl: Int) {
+            while ((latest()?.second ?: 0) >= now()) Thread.sleep(50)
             extra[now()] = mgdl
         }
 

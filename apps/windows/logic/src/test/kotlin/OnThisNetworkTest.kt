@@ -374,13 +374,15 @@ class OnThisNetworkTest {
                     assertNull(p.ask { SignIn(it, "libreLinkUp", "leo@example.com", "right") })
                     assertNull(p.ask { Choose(it, "yours", "libreLinkUp", history = p.history) })
                     p.until("Leo's from the cloud") { shown() == 207 }
-                    val anas = p.sources().kept.single().id
+                    // hers has its phone still: it comes back by choosing Juggluco
+                    assertEquals(emptyList<KeptHistory>(), p.sources().kept)
                     assertNull(p.site("192.168.1.77"))
                     assertEquals("192.168.1.77", p.lan().waits?.id)
                     assertNull(p.patient("192.168.1.77", true))
                     assertNull(p.choose())
                     p.until("Leo's phone") { lan().reads == "LEO1" && shown() in leo.values() }
-                    assertEquals("only hers is apart", listOf(anas), p.sources().kept.map { it.id })
+                    // only hers is apart
+                    val anas = p.sources().kept.single().id
                     assertTrue("${p.values()}", p.values().all { it in leo.values() || it == 207 })
                     // and her phone is still hers alone
                     assertNull(p.site("192.168.1.23"))
@@ -388,6 +390,7 @@ class OnThisNetworkTest {
                     assertNull(p.patient("192.168.1.23", false))
                     p.until("Ana's") { shown() in ana.values() }
                     p.until("only Ana's") { values() == ana.values() }
+                    assertTrue("not her own history", p.sources().kept.none { it.id == anas })
                 }
             }
         }
@@ -406,11 +409,11 @@ class OnThisNetworkTest {
                 p.until("a value") { shown() in ana.values() }
                 assertNull(p.site("192.168.1.77", HIS))
                 assertEquals("192.168.1.77", p.lan().waits?.id)
-                assertNowhere(HIS)
                 assertNull(p.ask(20) { Awake(it, online = true) })
                 p.reads(100, ana)
                 assertEquals("live", p.lan().state)
             }
+            assertNowhere(HIS)
             process(phones).use { p ->
                 p.ready()
                 assertNull(p.patient("192.168.1.77", true))
