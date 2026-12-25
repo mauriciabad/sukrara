@@ -38,6 +38,7 @@ class LogicHere(
                 lock = if ("windows" in System.getProperty("os.name").lowercase()) KeyLock.Dpapi else KeyLock.None,
                 relays = relays,
                 lluServer = "http" to llu.url.substringAfter("://"),
+                careLinkServer = "http" to "127.0.0.1:9",
                 easyViewServer = "http" to easyView.url.substringAfter("://"),
                 restart = { error(it) },
             ),

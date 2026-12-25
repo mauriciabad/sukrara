@@ -36,6 +36,7 @@ import app.mauri.sukrara.core.model.keptReading
 import app.mauri.sukrara.core.model.pump.PumpSourcing
 import app.mauri.sukrara.core.model.pump.PumpSystem
 import app.mauri.sukrara.core.model.storage.ReadingsRepository
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.feature.treatments.SetCare
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.PumpCard
@@ -893,7 +894,7 @@ class Logic(
         people.update { it.changed() }
         // the next account's person is no longer compared with them
         lluState.update { s -> if (Whom(SourceKind.LibreLinkUp, s.held).key in gone.people) s.copy(held = "") else s }
-        miniMed.forget(gone.people)
+        miniMed.forgetBut(people.now().all.flatMap { it.people }.toSet())
         return true
     }
 
@@ -927,28 +928,48 @@ class Logic(
 
     /**
      * The histories as they are now. What it gives puts them back, with the account that `before` puts back, after a sign-in of [kind] that
-     * had read somebody already; false = it hadn't, and nothing was done.
+     * had read somebody already; false = it hadn't, and nothing was done. **What the person logged by hand is never deleted by it**: what
+     * they logged while nobody was read goes on in the history that is here then.
      */
     suspend fun historiesAsIs(kind: SourceKind): suspend (before: suspend () -> Unit) -> Boolean {
         val index = people.now()
+        // of nobody known, and yet somebody's: they are no sign-in's to take away
+        val holds = index.current.people.isEmpty() && readings.span().count > 0
         return { before ->
             val here = people.now().current
             val was = index.all.firstOrNull { it.id == here.id }
             val read = source.data.first().spec?.kind == kind && (here.id != index.now || here.people != was?.people)
             if (read) {
+                // the one that was here, with nobody read into it yet
+                val nobodys = was != null && was.people.isEmpty()
+                var logged = emptyList<TreatmentRecord>()
                 // what was here before is here again, and what began with them goes
                 asked {
+                    // none is on its way any more: another history is refused what was meant for this one
+                    logged = still.withLock { data.treatments.changedSince(Instant.EPOCH) }.filter { !it.fromPump && !it.treatment.deleted }
                     people.update { i ->
                         // what is about to go is nobody's from here on: the same person signed in again begins anew
-                        val gone = if (was?.people.isNullOrEmpty()) i.with(i.current.copy(people = emptySet())) else i
+                        val gone = if (nobodys || was == null && logged.isEmpty()) i.with(i.current.copy(people = emptySet())) else i
                         gone.copy(said = SaidOf(back = if (here.id == index.now) SaidOf.NEW else index.now))
                     }
                     before()
                 }
-                if (was?.people.isNullOrEmpty()) scope.keep("a history nobody read") { deleteKept(here.id) }
+                val left = if (nobodys) logsHere(logged) else logged.isEmpty()
+                if (left && (was == null || nobodys && !holds)) scope.keep("a history nobody read") { deleteKept(here.id) }
             }
             read
         }
+    }
+
+    /** [entries] of another history are in the one that is here now too; false = they aren't. */
+    private suspend fun logsHere(entries: List<TreatmentRecord>): Boolean {
+        if (entries.isEmpty()) return true
+        val why =
+            overThis(null) {
+                entries.forEach { data.treatments.replace(it) }
+                null
+            }
+        return why == null
     }
 
     companion object {

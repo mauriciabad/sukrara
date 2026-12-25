@@ -5,9 +5,13 @@ package app.mauri.sukrara.desktop
 
 import app.mauri.sukrara.SourceRecord
 import app.mauri.sukrara.core.data.carelink.CareLink
+import app.mauri.sukrara.core.data.carelink.CareLinkParse
 import app.mauri.sukrara.core.data.carelink.CareLinkPatient
 import app.mauri.sukrara.core.data.carelink.CareLinkPoll
+import app.mauri.sukrara.core.data.carelink.CareLinkPumpMap
+import app.mauri.sukrara.core.data.carelink.CareLinkPumpMemory
 import app.mauri.sukrara.core.data.carelink.CareLinkRole
+import app.mauri.sukrara.core.data.carelink.CareLinkSeen
 import app.mauri.sukrara.core.model.DefaultDispatchers
 import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.ReadingSource
@@ -65,6 +69,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import okhttp3.Dispatcher
@@ -73,7 +78,21 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.IOException
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
+
+/**
+ * What is kept of CareLink: whose glucose it reads or read last ([held], [CareLinkState.whose]), whom the account follows, and what the
+ * channel remembers of each person it read here, as the Mac keeps it. One person's is never taken for another's, nor lost by reading one.
+ */
+@Serializable
+data class CareLinkKept(
+    val held: String = "",
+    val patients: List<CareLinkPatient> = emptyList(),
+    /** By [CareLinkState.whose]; [CareLinkState.patients] is empty there. */
+    val of: Map<String, CareLinkState> = emptyMap(),
+)
 
 /**
  * MiniMed through CareLink (docs/67 "The sources", "Medtronic's own page"): Android's [CareLinkChannel], [CareLinkSource],
@@ -92,10 +111,39 @@ class MiniMed(
     private val data = logic.data
     private val clock = logic.moment.clock
     private val io = DefaultDispatchers.io
-    private val state: StateStore<CareLinkState> =
-        data.typedStore("carelink-source", CareLinkState.serializer(), CareLinkState(), CareLinkState())
+    private val state: StateStore<CareLinkKept> =
+        data.typedStore("carelink-source", CareLinkKept.serializer(), CareLinkKept(), CareLinkKept())
     private val http = client { addInterceptor { chain -> heard(chain) } }
-    private val account = CareLinkAccount(data.secureStore, CareLink(http, server), clock)
+
+    /** The account's file. */
+    private val secure: SecureStore =
+        object : SecureStore by data.secureStore {
+            override suspend fun write(
+                name: String,
+                bytes: ByteArray,
+            ) {
+                noteReplaced()
+                data.secureStore.write(name, bytes)
+            }
+
+            override suspend fun delete(name: String) {
+                noteReplaced()
+                data.secureStore.delete(name)
+            }
+        }
+    private val account = CareLinkAccount(secure, CareLink(http, server), clock)
+
+    /** In the context of what puts an account in another's place: the one that was there as its turn came, with the token it had by then. */
+    private class Replaced : AbstractCoroutineContextElement(Replaced) {
+        @Volatile var account: CareLinkAccount.Stored? = null
+
+        companion object Key : CoroutineContext.Key<Replaced>
+    }
+
+    /** In the turn of the account's own writes: a token that was being renewed has been written. */
+    private suspend fun noteReplaced() {
+        currentCoroutineContext()[Replaced]?.let { it.account = account.current() }
+    }
 
     /** One change of the account at a time. */
     private val turn = Mutex()
@@ -117,10 +165,9 @@ class MiniMed(
 
     /** What is wrong with what this PC keeps of the account. */
     private val trouble = MutableStateFlow<String?>(null)
-    private val answered = MutableStateFlow<Long?>(null)
 
-    /** When CareLink last answered whoever is read, in this run (epoch s). */
-    val answeredAt: Flow<Long?> get() = answered
+    /** When CareLink last answered about the glucose of whoever is read, in this run (epoch s). */
+    val answeredAt: Flow<Long?> = now.flatMapLatest { it?.answered ?: flowOf(null) }
 
     /** CareLink asked to wait: until then by the clock (epoch s), and by the one that never jumps. */
     private val until = MutableStateFlow<Long?>(null)
@@ -139,8 +186,21 @@ class MiniMed(
     private fun client(more: OkHttpClient.Builder.() -> Unit = {}): OkHttpClient =
         data.http.newBuilder().dispatcher(Dispatcher()).apply(more).build()
 
+    @Volatile private var ending = false
+
+    /**
+     * The process ends: nothing more is asked, and a token that was being renewed is on the disk once this returns. One that is lost signs
+     * the person out: CareLink takes the one before only once.
+     */
+    suspend fun ends() {
+        ending = true
+        // it waits for the renewal that is on its way; one of its own isn't asked for any more
+        runCatching { account.session() }
+    }
+
     /** What an answer of CareLink's says beside what is in it: that it came, or how long to wait. */
     private fun heard(chain: Interceptor.Chain): Response {
+        if (ending) throw IOException("the process ends")
         val reader = now.value
         val answer = chain.proceed(chain.request())
         val at = clock.now().epochSecond
@@ -149,11 +209,15 @@ class MiniMed(
             val next = CareLinkPoll.after(CareLinkPoll.Outcome.RateLimited, at, null, false, CareLinkPoll.MARGIN_S, 1, asks).atS ?: at
             heldMs = logic.moment.elapsedMs() + (next - at) * 1_000
             until.value = next
-        } else if (answer.isSuccessful && chain.request().url.encodedPath.endsWith(DISPLAY) && reader === now.value) {
-            answered.value = at
+        } else if (answer.isSuccessful && chain.request().url.encodedPath.endsWith(DISPLAY) && isTheirs(answer)) {
+            reader?.answered?.value = at
         }
         return answer
     }
+
+    /** It is about somebody's glucose, as the channel reads it: not an empty answer, nor a page that says something else. */
+    private fun isTheirs(answer: Response): Boolean =
+        runCatching { CareLinkParse.display(answer.peekBody(Long.MAX_VALUE).string()) }.getOrNull() != null
 
     // region whom it reads
 
@@ -167,15 +231,16 @@ class MiniMed(
     private inner class Theirs(private val whom: String?) : StateStore<CareLinkState> {
         @Volatile var over = false
 
-        private fun of(s: CareLinkState) = if (s.held == whom) s else CareLinkState(patients = s.patients)
+        private fun of(s: CareLinkKept) = (whom?.let { s.of[it] } ?: CareLinkState()).copy(patients = s.patients)
 
-        override val data: Flow<CareLinkState> = state.data.map(::of)
+        override val data: Flow<CareLinkState> = state.data.map(::of).distinctUntilChanged()
 
         override suspend fun update(transform: (CareLinkState) -> CareLinkState) =
             state.update { was ->
                 val next = transform(of(was))
                 check(!over && (next.held.isEmpty() || next.held == whom)) { "somebody else's" }
-                if (next.held.isEmpty()) was.copy(patients = next.patients) else next
+                val kept = was.copy(patients = next.patients)
+                if (next.held.isEmpty()) kept else kept.copy(of = was.of + (next.held to next.copy(patients = emptyList())))
             }
     }
 
@@ -203,6 +268,9 @@ class MiniMed(
         private val theirs = Theirs(whom)
         val channel = CareLinkChannel(account, config, theirs, logic.network, clock, io, log = { log(it) }, wakes = logic.wakes)
         val over get() = theirs.over
+
+        /** When CareLink last answered about their glucose (epoch s). */
+        val answered = MutableStateFlow<Long?>(null)
 
         val health: Flow<OnlineHealth?> =
             combine(channel.health, until) { h, _ -> if (h == OnlineHealth.Connecting && held) OnlineHealth.RateLimited else h }.distinctUntilChanged()
@@ -271,7 +339,14 @@ class MiniMed(
     suspend fun reads(w: Whom?): ReadingSource {
         now.value?.let { if (it.whom == w?.id && !it.over) return it.source }
         leave()
-        if (w != null) state.update { if (it.held == w.id) it else CareLinkState(held = w.id, patients = it.patients) }
+        if (w != null) {
+            val open = stillOpen()
+            state.update { s ->
+                val theirs = s.of[w.id] ?: CareLinkState(held = w.id)
+                val memory = open?.copy(battery = theirs.pumpMemory.battery) ?: theirs.pumpMemory
+                s.copy(held = w.id, of = s.of + (w.id to theirs.copy(pumpMemory = memory)))
+            }
+        }
         val last = if (w == null) null else data.readings.spanOf(setOf(SourceId.CareLink)).last
         val next = Reader(w?.id, last?.epochSecond ?: 0)
         logic.hub.setName(SourceKind.MiniMed, nameIn(state.data.first(), w?.id))
@@ -280,12 +355,32 @@ class MiniMed(
         return next.source
     }
 
+    /**
+     * What the pump's rows in the history that is here leave open, as its mapping remembers it; null = they can't be read. It says the end
+     * only of what it knows of: a pause it had forgotten would last for good, and *Take insulin* show on top of the pump's own corrections.
+     * What is on the disk of the pump counts, whichever account read it last and wherever the process was as it ended.
+     */
+    private suspend fun stillOpen(): CareLinkPumpMemory? =
+        try {
+            val rows = data.pumpStore.replay(CareLinkPumpMap.INFO.id, clock.now().epochSecond)
+            CareLinkPumpMemory(
+                modes =
+                    rows?.modes.orEmpty().filter { it.end == null }
+                        .associate { it.kind.id to CareLinkSeen(it.start, it.name, it.target, it.expectedEnd, it.by.id) },
+                alarms = rows?.alarms.orEmpty().filter { it.cleared == null }.associate { it.kind.id to CareLinkSeen(it.t) },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("the pump's rows: ${e.javaClass.simpleName}")
+            null
+        }
+
     /** Whoever is read isn't from here on: another source is chosen, or another history is about to open. */
     suspend fun leave() {
         val was = now.value ?: return
         was.leave()
         now.compareAndSet(was, null)
-        answered.value = null
         logic.hub.setName(SourceKind.MiniMed, null)
     }
 
@@ -346,15 +441,18 @@ class MiniMed(
             if (now.value != null) logic.readMiniMed(another = false, same = null) { leave() }
         }
 
-    /** Their histories are deleted ([gone]: whose, by [Whom.key]): nobody is compared with them any more. */
-    suspend fun forget(gone: Set<String>) =
-        state.update { if (Whom(SourceKind.MiniMed, it.held).key in gone) CareLinkState(patients = it.patients) else it }
+    /** Nothing is kept of whom no history is of any more ([there]: whose there are, by [Whom.key]), and nobody is compared with them. */
+    suspend fun forgetBut(there: Set<String>) =
+        state.update { s ->
+            fun stays(whose: String) = Whom(SourceKind.MiniMed, whose).key in there
+            s.copy(held = s.held.takeIf(::stays).orEmpty(), of = s.of.filterKeys(::stays))
+        }
 
     /** [id]'s name as CareLink gives it to whoever follows them; null = it gives none. */
     suspend fun nameOf(id: String): String? = nameIn(state.data.first(), id)
 
     private fun nameIn(
-        s: CareLinkState,
+        s: CareLinkKept,
         whom: String?,
     ) = whom?.takeIf { follows(it) }?.let { w -> s.patients.firstOrNull { it.username == person(w) }?.name?.ifEmpty { null } }
 
@@ -596,11 +694,12 @@ class MiniMed(
     ) {
         settle()
         taken++
-        val old = account.current()
         val was = logic.source.data.first()
         val kept = state.data.first()
         val histories = logic.historiesAsIs(SourceKind.MiniMed)
-        logic.readMiniMed(another, same) { become(new, new.country, patient) { it.copy(patients = people) } }
+        val replaced = Replaced()
+        logic.readMiniMed(another, same) { become(new, new.country, patient, replaced) { it.copy(patients = people) } }
+        val old = replaced.account
         when {
             old != null && !old.signedOut && sameLogin(old, new) -> end(old)
 
@@ -616,9 +715,13 @@ class MiniMed(
                     }
                 undo =
                     Undo(late, ends) {
-                        val before: suspend () -> Unit = { become(old, was.careLinkCountry, was.careLinkPatient) { kept } }
+                        val last = Replaced()
+                        val before: suspend () -> Unit = {
+                            // what was remembered of each person meanwhile stands: it goes with what is on the disk of them
+                            become(old, was.careLinkCountry, was.careLinkPatient, last) { it.copy(held = kept.held, patients = kept.patients) }
+                        }
                         if (!histories(before)) logic.readMiniMed(another = false, same = null, change = before)
-                        end(new)
+                        end(last.account ?: new)
                     }
             }
         }
@@ -629,11 +732,12 @@ class MiniMed(
         a: CareLinkAccount.Stored?,
         country: String,
         patient: String,
-        knows: (CareLinkState) -> CareLinkState,
+        replaced: Replaced = Replaced(),
+        knows: (CareLinkKept) -> CareLinkKept,
     ) {
         leave()
         logic.source.update { it.copy(careLinkPatient = "") }
-        if (a == null) account.forget() else account.save(a)
+        withContext(replaced) { if (a == null) account.forget() else account.save(a) }
         state.update(knows)
         logic.source.update { it.copy(careLinkCountry = country, careLinkPatient = patient) }
         trouble.value = null
@@ -776,7 +880,7 @@ class MiniMed(
         saved: CareLinkAccount.Saved,
         wrong: String?,
         whom: String?,
-        s: CareLinkState,
+        s: CareLinkKept,
         country: String,
         health: OnlineHealth?,
         wait: Long?,
@@ -790,7 +894,7 @@ class MiniMed(
             account = name,
             state = health?.name?.replaceFirstChar(Char::lowercase),
             people = if (partner) s.patients.map { Someone(it.username, it.name) } else emptyList(),
-            last = s.newestS.takeIf { it > 0 && whom != null && s.held == whom },
+            last = whom?.let { s.of[it] }?.newestS?.takeIf { it > 0 },
             reads = whom?.let(::person),
             waits = found?.let { Waits(it.id, it.name, glucose = true, other = true) },
             held = s.held.ifEmpty { null }?.let(::person),

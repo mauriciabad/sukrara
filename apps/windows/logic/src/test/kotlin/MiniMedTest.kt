@@ -69,6 +69,7 @@ private class OverCareLink(
                 lock = if ("windows" in System.getProperty("os.name").lowercase()) KeyLock.Dpapi else KeyLock.None,
                 lluServer = "http" to "127.0.0.1:9",
                 careLinkServer = "http" to fake.url.substringAfter("://"),
+                easyViewServer = "http" to "127.0.0.1:9",
                 restart = { error(it) },
             ),
             pipe::send,
@@ -321,7 +322,7 @@ class MiniMedTest {
                 assertNull(p.account.account)
                 assertFalse(secret.exists())
                 p.until("its session's end") { cl.alive("ana") == listOf(false) }
-                p.until("nothing of it") { p.day.isEmpty() }
+                p.until("nothing of it, here or kept") { p.day.isEmpty() && p.last<Sources>().kept.isEmpty() }
                 p.asksNothing()
                 assertNull(p.signIn("ana"))
                 p.live("ana")

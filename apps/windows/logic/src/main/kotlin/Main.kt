@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -114,14 +115,19 @@ fun main(args: Array<String>) {
     }
 }
 
-/** Everything is saved with each input: only the one under way is waited for. */
+/** Everything is saved with each input: only the one under way is waited for, and a token of CareLink's that is being renewed. */
 private fun end(
     logic: Logic,
     pipe: Pipe,
     q: Int?,
     ms: Long,
 ): Nothing {
-    runBlocking { withTimeoutOrNull(ms) { logic.alerts.refreshUi() } }
+    runBlocking {
+        withTimeoutOrNull(ms) {
+            launch(start = CoroutineStart.UNDISPATCHED) { logic.miniMed.ends() }
+            logic.alerts.refreshUi()
+        }
+    }
     q?.let { pipe.send(Ok(it)) }
     pipe.flush(100)
     exitProcess(0)

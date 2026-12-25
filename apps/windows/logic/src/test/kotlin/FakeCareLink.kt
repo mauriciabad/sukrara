@@ -6,6 +6,7 @@ package app.mauri.sukrara.desktop
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -77,6 +78,9 @@ class FakeCareLink : AutoCloseable {
 
     /** How often the last session of [who] was renewed. */
     fun renewed(who: String) = sessions(who).last().getValue("rotatedOut").jsonPrimitive.content.toInt()
+
+    /** How often a token's renewal was asked for, those that wait for their answer (its knob `slow`) included. */
+    val renewals get() = set("").getValue("renewals").jsonPrimitive.int
 
     /** [who] signs in on the [page]: the address it ends at. */
     fun signsIn(
