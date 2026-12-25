@@ -21,12 +21,16 @@ let package = Package(
             name: "PhoneModel",
             dependencies: [
                 .product(name: "SukraraAlerts", package: "macos"), .product(name: "SukraraCore", package: "macos"),
-                .product(name: "SukraraGraph", package: "macos"),
+                .product(name: "SukraraGraph", package: "macos"), .product(name: "SukraraShare", package: "macos"),
             ],
-            path: "App", sources: ["Model", "Debug/DebugScene.swift", "Debug/ScriptedLogic.swift"],
+            path: "App", sources: ["Model", "Live", "Mac", "Debug/DebugScene.swift", "Debug/ScriptedLogic.swift", "Debug/ExampleDesk.swift"],
             swiftSettings: mainActorByDefault),
         .testTarget(
-            name: "PhoneModelTests", dependencies: ["PhoneModel"], path: "Tests/PhoneModelTests",
+            name: "PhoneModelTests",
+            dependencies: [
+                "PhoneModel", .product(name: "SukraraShare", package: "macos"),
+                .product(name: "SukraraTesting", package: "macos"),
+            ], path: "Tests/PhoneModelTests",
             swiftSettings: mainActorByDefault),
     ],
     swiftLanguageModes: [.v6]

@@ -39,14 +39,30 @@
         /// Another number is another model: everything on screen starts anew.
         private(set) var run = 0
         private var began = Date.now
+        /// `-example live`: the real hub, with made-up glucose.
+        private let throughHub: Bool
 
-        init(_ scene: DebugScene = .atLaunch) {
+        /// The stage of a launch that asked for made-up data (`-scene`, `-page`, `-example`); nil = the real app.
+        static let asked: DebugStage? = {
+            let arguments = UserDefaults.standard
+            let example = arguments.string(forKey: "example") != nil
+            guard example || ["scene", "page"].contains(where: { arguments.string(forKey: $0) != nil }) else { return nil }
+            return DebugStage(.atLaunch, throughHub: example)
+        }()
+
+        init(_ scene: DebugScene, throughHub: Bool = false) {
             self.scene = scene
-            model = scene.model()
+            self.throughHub = throughHub
+            model = throughHub ? Self.hubModel() : scene.model()
+        }
+
+        private static func hubModel() -> AppModel {
+            let every = UserDefaults.standard.double(forKey: "every")
+            return Live.example(every: every > 0 ? every : 60)
         }
 
         func renew() {
-            model = scene.model()
+            model = throughHub ? Self.hubModel() : scene.model()
             run += 1
             began = .now
         }
@@ -54,7 +70,7 @@
         /// A scene's readings are made once: after five minutes away it begins again, with new ones. Not in the first
         /// start, which the person leaves for Settings in its middle.
         func comeBack() {
-            if model.page == .home, Date.now.timeIntervalSince(began) > 5 * 60 { renew() }
+            if !throughHub, model.page == .home, Date.now.timeIntervalSince(began) > 5 * 60 { renew() }
         }
     }
 
