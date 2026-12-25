@@ -48,7 +48,10 @@ class FakePhones(
         @Volatile var until: Long? = null
         private val extra = ConcurrentSkipListMap<Long, Int>()
 
-        /** The newest sensor reads [mgdl] now; no phone has two readings of one second. */
+        /**
+         * The newest sensor reads [mgdl] now; no phone has two readings of one second. It is its newest for [STANDS_S]: given at the end of
+         * a minute, the regular value of the next one took its place before the phone had sent it, and a test waited for it in vain.
+         */
         fun reads(mgdl: Int) {
             while ((latest()?.second ?: 0) >= now()) Thread.sleep(50)
             extra[now()] = mgdl
@@ -65,8 +68,9 @@ class FakePhones(
             val first = (s.start + 3_600 + 59) / 60 * 60 + s.second
             val last = minOf(now(), until ?: Long.MAX_VALUE, s.end)
             val each = generateSequence(first + Math.floorDiv(last - first, 60L) * 60) { it - 60 }.takeWhile { it >= first }.map { it to s.flat + (it / 60 % 7).toInt() }.toList()
+            val own = if (i == sensors.lastIndex) each.filter { (t, _) -> extra.lowerKey(t).let { it == null || t - it > STANDS_S } } else each
             val more = if (i == sensors.lastIndex) extra.entries.filter { it.key <= last }.map { it.key to it.value } + listOfNotNull(ahead) else emptyList()
-            return if (more.isEmpty()) each else (more + each).distinctBy { it.first }.sortedByDescending { it.first }
+            return if (more.isEmpty()) each else (more + own).distinctBy { it.first }.sortedByDescending { it.first }
         }
 
         /** The sensor that read last, and its reading. */
@@ -219,6 +223,7 @@ class FakePhones(
 
     companion object {
         const val DAY = 86_400L
+        private const val STANDS_S = 20
         private val START: DateTimeFormatter = DateTimeFormatter.ofPattern("dd-MM-yy HH:mm")
 
         fun now() = System.currentTimeMillis() / 1000
