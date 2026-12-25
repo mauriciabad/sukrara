@@ -1,6 +1,6 @@
 #include "Shared.xcconfig"
 PRODUCT_BUNDLE_IDENTIFIER = app.mauri.sukrara
-CODE_SIGN_ENTITLEMENTS = Config/Sukrara.entitlements
+CODE_SIGN_ENTITLEMENTS = Config/App.entitlements
 INFOPLIST_KEY_CFBundleDisplayName = Sukrara
 INFOPLIST_KEY_NSCameraUsageDescription = Sukrara uses the camera to scan the QR code of an invite.
 INFOPLIST_KEY_NSSupportsLiveActivities = YES
