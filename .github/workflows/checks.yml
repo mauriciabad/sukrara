@@ -52,6 +52,8 @@ jobs:
       android: ${{ steps.plan.outputs.android }}
       mac: ${{ steps.plan.outputs.mac }}
       windows: ${{ steps.plan.outputs.windows }}
+      windows-logic: ${{ steps.plan.outputs.windows-logic }}
+      windows-release: ${{ steps.plan.outputs.windows-release }}
       website: ${{ steps.plan.outputs.website }}
       garmin: ${{ steps.plan.outputs.garmin }}
       garmin-upload: ${{ steps.plan.outputs.garmin-upload }}
@@ -312,6 +314,92 @@ jobs:
             dotnet build src/Sukrara -c Release -p:Platform=$platform -p:ArtifactsPath="$PWD/artifacts/$platform"
           done
 
+  # The Windows app's other half (docs/67): Android's Kotlin as a process of its own, with its own tests, and then every
+  # alert timeline of contracts/alerts/scenarios over the two of them together, played by the app's own driver.
+  windows-logic:
+    needs: changes
+    if: needs.changes.outputs.windows-logic == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: windows-logic
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/windows/global.json
+      - name: The logic compiles, with its tests; its folder says what it is
+        run: |
+          (cd apps/windows/logic && ./gradlew testClasses kit)
+          python tools/release/windows-release.py logic apps/windows/logic/build/logic
+      # a test build, for a dev run on a PC (docs/DEVELOPMENT.md "Over the real logic")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: logic-windows-x64
+          path: apps/windows/logic/build/logic
+          retention-days: 30
+      - name: Every alert timeline, the app over the real logic
+        working-directory: apps/windows
+        run: |
+          export SUKRARA_TEST_LOGIC="$(cygpath -w "$PWD/logic/build")"
+          dotnet test --project tests/Sukrara.App.Tests --filter-class '*LogicTimeline*'
+      - name: The logic's own tests
+        if: success() || failure()
+        working-directory: apps/windows/logic
+        run: ./gradlew --continue test
+
+  # A new version of the Windows app: the files people download, built from the release commit by its own run, because no
+  # Mac can build them. Nothing is signed here: release.py fetches them, signs them on the owner's Mac and publishes them.
+  windows-release:
+    needs: [changes, windows, windows-logic]
+    if: needs.changes.outputs.windows-release == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # windows-release.py asks which commit is the version's
+          filter: blob:none
+      - name: Is this commit a release's?
+        id: ready
+        run: python tools/release/windows-release.py ready
+      - uses: ./.github/actions/gradle
+        if: steps.ready.outputs.release == 'true'
+        with:
+          cache: windows-logic
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.ready.outputs.release == 'true'
+        with:
+          global-json-file: apps/windows/global.json
+      - name: The logic with the real servers and nothing made up, started once
+        if: steps.ready.outputs.release == 'true'
+        run: |
+          (cd apps/windows/logic && ./gradlew kit -Prelease)
+          python tools/release/windows-release.py logic apps/windows/logic/build/logic
+          python tools/windows/logic_start.py apps/windows/logic/build/logic contracts/windows/logic.json
+      - name: The installers and the updates, for x64 and arm64
+        if: steps.ready.outputs.release == 'true'
+        run: python tools/release/windows-release.py build --logic apps/windows/logic/build/logic --out "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.ready.outputs.release == 'true'
+        with:
+          name: windows-release # release.py's WINDOWS_ARTIFACT
+          path: ${{ runner.temp }}/release
+          retention-days: 90
+
   # The website (website/, published by website.yml from main): built without the GitHub API (SUKRARA_RELEASE=offline:
   # a pull request never depends on it), then every internal link and anchor, every site URL an app opens, App Links,
   # universal links and the update feed checked (website/scripts/check.mjs), and the site's unit tests (npm test).
@@ -482,7 +570,8 @@ jobs:
     # The only required check. Passes only when every job either succeeded, or was skipped because `changes` said
     # it wasn't needed; a failed, cancelled or unexpectedly skipped job fails it.
     if: always()
-    needs: [changes, rules, android, android-lint, android-release, android-play, mac, windows, website, garmin, garmin-upload]
+    needs: [changes, rules, android, android-lint, android-release, android-play, mac, windows, windows-logic, windows-release, website,
+            garmin, garmin-upload]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that should have run passed
@@ -496,7 +585,9 @@ jobs:
           android = out.get("android") == "true"
           wanted = {"changes": True, "rules": out.get("rules") == "true", "android": android,
                     "android-lint": android, "android-release": android, "android-play": android,
-                    "mac": out.get("mac") == "true", "windows": out.get("windows") == "true", "website": out.get("website") == "true",
+                    "mac": out.get("mac") == "true", "windows": out.get("windows") == "true",
+                    "windows-logic": out.get("windows-logic") == "true",
+                    "windows-release": out.get("windows-release") == "true", "website": out.get("website") == "true",
                     "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true"}
           bad = []
           for job, should in wanted.items():

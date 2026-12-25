@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # ONLY for the branch windows-app, until it is merged: then this file goes, with the line in checks.yml that leaves the
 # branch out. The branch also changes contracts/, for which checks.yml would start the Android and Mac jobs at every push,
-# and the one Mac runner is needed for releases. The jobs are checks.yml's `windows` and `website`, step for step, and the
+# and the one Mac runner is needed for releases. The jobs are checks.yml's `windows` and `website`, step for step, its tools' tests, and the
 # website once more as it will be on the day Windows is out.
 name: Windows (branch)
 on:
@@ -53,6 +53,24 @@ jobs:
           for platform in x64 ARM64; do
             dotnet build src/Sukrara -c Release -p:Platform=$platform -p:ArtifactsPath="$PWD/artifacts/$platform"
           done
+
+  # what checks.yml's `rules` runs of what this branch changes: some of these tests need sh and openssl, and can't run on Windows
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The release scripts, the plan of a run, the twins
+        run: |
+          failed=0
+          for t in tools/release/test_release.py tools/release/test_windows_release.py tools/ci/test_changes.py tools/windows/test_twins.py; do
+            if python3 "$t" > out.txt 2>&1; then echo "$t: $(tail -3 out.txt | tr '\n' ' ')"; continue; fi
+            cat out.txt; failed=1
+            text=$(grep -E -A25 '^(ERROR|FAIL):' out.txt | tail -c 6000)
+            text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
+            echo "::error title=$t::$text"
+          done
+          exit $failed
 
   website:
     runs-on: ubuntu-latest

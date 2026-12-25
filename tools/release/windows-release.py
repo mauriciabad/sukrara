@@ -6,6 +6,7 @@
     python tools/release/windows-release.py build --logic ZIP [--logic ZIP] [--out DIR]
                                                                    on Windows: builds, packs, checks; signs nothing
     python3 tools/release/windows-release.py sign DIR [--key-file FILE]    on the owner's Mac: signs, writes the feed
+    python3 tools/release/windows-release.py key [--key-file FILE]         there: is this Mac's key the one the app has?
     python tools/release/windows-release.py build --dry-run        the first step from any tree, to try it: nothing in
                                                                    it can be released
 
@@ -46,6 +47,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import urllib.parse
 import zipfile
 
@@ -69,14 +71,6 @@ PROGRAMS = (MAIN_EXE, "Sukrara.Restart.exe")
 # what vpk calls a processor, .NET, and a program's own header
 ARCHS = {"x64": ("x64", 0x8664), "arm64": ("ARM64", 0xAA64)}
 ANY_PROCESSOR = 0x14C  # a .NET library that isn't for one in particular says it is for a 32-bit PC
-# the app's entry in contracts/apps/apps.json, until it is there (docs/66 › What this needs from others)
-APP = {
-    "id": "windows", "version": WINDOWS + "VERSION", "tag": "windows-v", "changelog": WINDOWS + "CHANGELOG.md",
-    "paths": [WINDOWS],
-    "exclude": [WINDOWS + f for f in ("VERSION", "CHANGELOG.md", "README.md", "PORTING.md", "PARITY.md")],
-    "build": ["contracts/alerts/sounds/mac/", "assets/brand/sukrara/macos/",
-              "apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings", "apps/macos/Sources/SukraraApp/Resources/"],
-}
 
 
 class Refused(Exception):
@@ -94,9 +88,8 @@ def git(root, *args):
 
 
 def windows_app(root):
-    """The registry's entry once it has one."""
-    apps = versions.by_id(versions.load_apps(read(root, versions.REGISTRY)))
-    return apps.get("windows", APP)
+    """The registry's entry of the app."""
+    return versions.by_id(versions.load_apps(read(root, versions.REGISTRY)))["windows"]
 
 
 # MARK: may it be released
@@ -114,6 +107,10 @@ def release_problems(root, app):
     base = git(root, "log", "-1", "--format=%H", "--", app["version"])[1]
     if not base:
         return out + ["no commit changed %s" % app["version"]]
+    version = read(root, app["version"]).strip()
+    changelog = os.path.join(root, app["changelog"])
+    if not os.path.exists(changelog) or not versions.changelog_entry(read(root, app["changelog"]), version):
+        out.append("%s has no entry for %s: release.py writes both" % (app["changelog"], version))
     changed = git(root, "diff", "--name-only", base, "--", *versions.built_from(app))[1].splitlines()
     if changed:
         out.append("what it is built from differs from its release commit %s: %s" % (base[:8], ", ".join(changed[:3])))
@@ -768,6 +765,54 @@ def signed(key, data, signature):
     return (left[0] * right[2] - right[0] * left[2]) % p == 0 and (left[1] * right[2] - right[1] * left[2]) % p == 0
 
 
+def signer(root, key_file):
+    """What signs a file with the app's update key and hands back the signature, checked with the key that is in the app:
+    another key's, or none, is refused before anything is published."""
+    key = public_key(root)
+    if key is None:
+        raise Refused("the app has no update key (%s)" % KEY_SOURCE)
+    if key_file and os.path.realpath(key_file).startswith(os.path.realpath(root) + os.sep):
+        raise Refused("the key is inside the repository: it is kept outside, and never committed")
+    tool = os.path.join(root, "apps/macos/.build/artifacts/sparkle/Sparkle/bin/sign_update")
+    if not os.path.exists(tool):
+        raise Refused("no sign_update here (%s). Signing is the owner's step, on the Mac that has the key; there, `swift build` "
+                      "in apps/macos once brings Sparkle's tools" % tool)
+    whose = ["--ed-key-file", key_file] if key_file else ["--account", ACCOUNT]
+
+    def one_file(path):
+        p = subprocess.run([tool] + whose + ["-p", path], capture_output=True, text=True)
+        signature = p.stdout.strip()
+        if p.returncode != 0:
+            raise Refused("sign_update failed: is the key %s in the keychain? %s" % (ACCOUNT, p.stderr.strip()))
+        with open(path, "rb") as data:
+            if not signed(key, data.read(), base64.b64decode(signature)):
+                raise Refused("%s was signed with another key than the app's (%s)" % (os.path.basename(path), KEY_SOURCE))
+        return signature
+    return one_file
+
+
+def ready(root):
+    """Whether this commit is a release's, as a step's output `release` for GitHub (GITHUB_OUTPUT): its job runs also over
+    commits that aren't, such as the ones after a release whose run was red, and builds nothing for those."""
+    problems = release_problems(root, windows_app(root))
+    for p in problems:
+        print("not a release: %s" % p)
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            f.write("release=%s\n" % ("false" if problems else "true"))
+    return not problems
+
+
+def check_key(root, key_file):
+    """Signs a file made for it: a release whose updates no Sukrara would take never starts."""
+    sign_one = signer(root, key_file)
+    with tempfile.TemporaryDirectory() as home:
+        path = os.path.join(home, "a file to sign")
+        write(path, "Sukrara")
+        sign_one(path)
+    print("this Mac's update key is the one Sukrara for Windows has")
+
+
 def sign(root, folder, key_file, feed):
     release = json.loads(read(folder, "release.json"))
     if release["dryRun"]:
@@ -776,32 +821,9 @@ def sign(root, folder, key_file, feed):
         path = os.path.join(folder, f["name"])
         if not os.path.exists(path) or sha256(path) != f["sha256"]:
             raise Refused("%s isn't the file that was built" % f["name"])
-    key = public_key(root)
-    if key is None:
-        raise Refused("the app has no update key (%s)" % KEY_SOURCE)
-    if key_file and os.path.realpath(key_file).startswith(os.path.realpath(root) + os.sep):
-        raise Refused("the key is inside the repository: it is kept outside, and never committed")
-    tool = os.path.join(root, "apps/macos/.build/artifacts/sparkle/Sparkle/bin/sign_update")
-    if not os.path.exists(tool):
-        raise Refused(
-            "no sign_update here (%s). Signing is the owner's step, on the Mac that has the key:\n"
-            "  1. copy %s to it\n"
-            "  2. there: swift build in apps/macos once, for Sparkle's tools\n"
-            "  3. there: python3 tools/release/windows-release.py sign <the folder>" % (tool, folder))
-    signatures = {}
-    for f in release["files"]:
-        if f["kind"] != "nupkg":
-            continue  # people compare its checksum; only what the app installs by itself is signed
-        path = os.path.join(folder, f["name"])
-        whose = ["--ed-key-file", key_file] if key_file else ["--account", ACCOUNT]
-        p = subprocess.run([tool] + whose + ["-p", path], capture_output=True, text=True)
-        signature = p.stdout.strip()
-        if p.returncode != 0:
-            raise Refused("sign_update failed: is the key %s in the keychain? %s" % (ACCOUNT, p.stderr.strip()))
-        with open(path, "rb") as data:
-            if not signed(key, data.read(), base64.b64decode(signature)):
-                raise Refused("%s was signed with another key than the app's (%s)" % (f["name"], KEY_SOURCE))
-        signatures[f["name"]] = signature
+    sign_one = signer(root, key_file)
+    # people compare an installer's checksum; only what the app installs by itself is signed
+    signatures = {f["name"]: sign_one(os.path.join(folder, f["name"])) for f in release["files"] if f["kind"] == "nupkg"}
     write_items(root, os.path.join(root, feed), release, signatures)
     print("%s has %s. Next: the GitHub release %s with every file of %s, then commit the feed." % (
         feed, release["version"], windows_app(root)["tag"] + release["version"], folder))
@@ -896,6 +918,9 @@ def main(argv):
     s.add_argument("folder", help="what `build` left")
     s.add_argument("--key-file", help="Sparkle's private key file, outside the repository (default: the keychain)")
     s.add_argument("--feed", default=FEED)
+    steps.add_parser("ready", help="on GitHub: is this commit a release's? The step's output `release` says it")
+    k = steps.add_parser("key", help="on that Mac: is its update key the one the app has?")
+    k.add_argument("--key-file", help="as for `sign`")
     a = p.parse_args(argv)
     try:
         if a.step == "build":
@@ -904,6 +929,10 @@ def main(argv):
             package(ROOT, a.out, a.dry_run, a.logic)
         elif a.step == "logic":
             print(json.dumps(describe_logic(os.path.abspath(a.root), a.folder)))
+        elif a.step == "ready":
+            print("this commit is a release's" if ready(ROOT) else "nothing to build here")
+        elif a.step == "key":
+            check_key(ROOT, a.key_file)
         else:
             sign(ROOT, a.folder, a.key_file, a.feed)
     except (Refused, ValueError) as e:

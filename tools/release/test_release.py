@@ -110,7 +110,7 @@ class RegistryTest(unittest.TestCase):
     """contracts/apps/apps.json against the repository: every file it names, tags, Latest, the Garmin entries."""
 
     def test_every_app_and_its_files(self):
-        self.assertEqual([a["id"] for a in APPS], ["android", "mac", "aura", "garmin-app", "garmin-field", "face-sdk"])
+        self.assertEqual([a["id"] for a in APPS], ["android", "mac", "windows", "aura", "garmin-app", "garmin-field", "face-sdk"])
         garmin = release.garmin_apps(REGISTRY)
         for a in APPS:
             versions.read_version(a, read(a["version"]))  # a version every source has
@@ -841,6 +841,11 @@ class StepsTest(unittest.TestCase):
                                    "tools/release/mac-appstore.sh"])
         self.assertNotIn("tools/release/android-release.sh", ran)
 
+    def test_windows(self):
+        """Nothing of it is built on the release Mac: the release commit's own Checks run does."""
+        ran, _ = self.dry({"windows": "0.1.0"})
+        self.assertEqual([c for c in ran if "release" in c and not c.startswith("git")], [])
+
     def test_github_marks_only_android_latest(self):
         ran = []
 
@@ -899,11 +904,12 @@ class CheckoutTest(unittest.TestCase):
         self.assertEqual(release.start_problems(a, a, ["CHANGELOG.md"]), ["the tree isn't clean: CHANGELOG.md"])
         self.assertEqual(len(release.start_problems(a, b, ["apps/android/VERSION"])), 2)
 
-    def test_resume_allows_only_the_appcast(self):
+    def test_resume_allows_only_the_feeds(self):
         self.assertEqual(release.resume_problems([]), [])
-        self.assertEqual(release.resume_problems(["website/public/appcast.xml"]), [])
+        self.assertEqual(release.resume_problems(["website/public/appcast.xml", "website/public/appcast-windows.xml"]), [])
         self.assertEqual(release.resume_problems(["website/public/appcast.xml", "apps/macos/VERSION"]),
-                         ["the tree has changes besides website/public/appcast.xml: apps/macos/VERSION"])
+                         ["the tree has changes besides website/public/appcast.xml and website/public/appcast-windows.xml: "
+                          "apps/macos/VERSION"])
 
     def test_dry_run_counts_what_would_stop(self):
         r = release.Release({"android": "0.14.0"}, True, apps=APPS)
@@ -912,6 +918,88 @@ class CheckoutTest(unittest.TestCase):
         self.assertEqual(r.would_stop, ["no Play notes"])
         with self.assertRaises(release.Stop):
             release.Release({"android": "0.14.0"}, False, apps=APPS).ok(False, "no Play notes")
+
+
+class WindowsFilesTest(unittest.TestCase):
+    """What the github step publishes for Windows: the files of the release commit's Checks run, signed on this Mac."""
+    HEAD, BUMP, OTHER = "a" * 40, "b" * 40, "c" * 40
+    NAMES = {"Sukrara-0.1.0-x64.nupkg": 10, "Sukrara-0.1.0-arm64.nupkg": 11}
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home)
+        self.addCleanup(setattr, release, "ROOT", release.ROOT)
+        release.ROOT = self.home
+        os.makedirs(os.path.join(self.home, "website", "public"))
+        self.feed("")
+
+    def feed(self, text):
+        with open(os.path.join(self.home, *release.WINDOWS_APPCAST.split("/")), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def built(self, commit, version="0.1.0"):
+        folder = os.path.join(self.home, *(release.WINDOWS_DIST % "0.1.0").split("/"))
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "release.json"), "w", encoding="utf-8") as f:
+            json.dump({"version": version, "commit": commit, "files": [
+                {"name": n, "kind": "nupkg", "size": size} for n, size in self.NAMES.items()] + [
+                {"name": "Sukrara-0.1.0-x64-Setup.exe", "kind": "Setup.exe", "size": 12}]}, f)
+
+    def files(self, runs, has=()):
+        """Runs the step; `runs`: {commit: [the run list's rows]}, `has`: the runs that kept the files."""
+        test, did, signed = self, [], []
+
+        class Fake(release.Release):
+            def sh(self, cmd, mutate=True, capture=True, cwd=None, check=True, env=None):
+                if cmd[:2] == ["git", "log"]:
+                    return test.BUMP
+                signed.append(cmd[1:3])
+                return ""
+
+            def gh_json(self, args):
+                return runs.get(args[args.index("--commit") + 1], [])
+
+            def did(self, cmd):
+                did.append(cmd[3])
+                if cmd[3] in has:
+                    test.built(has[cmd[3]])
+                return cmd[3] in has
+        Fake({"windows": "0.1.0"}, False, apps=APPS).windows_files(self.HEAD)
+        return did, signed
+
+    @staticmethod
+    def run_of(number, conclusion="success", event="push"):
+        return {"databaseId": number, "conclusion": conclusion, "event": event}
+
+    def test_from_the_green_run_of_the_release_commit(self):
+        runs = {self.BUMP: [self.run_of(1, "failure"), self.run_of(2, event="pull_request"), self.run_of(3), self.run_of(4)]}
+        # the newer run found the commit green already and built nothing
+        did, signed = self.files(runs, {"4": self.BUMP})
+        self.assertEqual(did, ["3", "4"])
+        self.assertEqual(signed, [["tools/release/windows-release.py", "sign"]])
+
+    def test_none_that_is_another_commits(self):
+        with self.assertRaisesRegex(release.Stop, "no green Checks run"):
+            self.files({self.BUMP: [self.run_of(1, "failure")]})
+        with self.assertRaisesRegex(release.Stop, "0.1.0 of cccccccc"):
+            self.files({self.HEAD: [self.run_of(5)]}, {"5": self.OTHER})
+        # an older try's files that are still there go first
+        self.built(self.OTHER)
+        self.assertEqual(self.files({self.HEAD: [self.run_of(5)]}, {"5": self.HEAD})[0], ["5"])
+
+    def test_signed_once(self):
+        self.built(self.BUMP)
+        item = ('<item>\n <title>Sukrara 0.1.0 (%s)</title>\n <enclosure url="https://x/%s" length="%d" type="t"\n'
+                ' sparkle:os="windows-%s" sparkle:edSignature="AA=="/>\n </item>\n')
+        items = [item % (n.split("-")[2][:-6], n, size, "x") for n, size in self.NAMES.items()]
+        self.feed("".join(items))
+        self.assertEqual(self.files({}), ([], []))
+        self.assertEqual([i["length"] for i in release.feed_items("".join(items), "0.1.0")], [10, 11])
+        self.assertEqual(release.feed_items("".join(items), "0.1.1"), [])
+        # one of the two is missing, or is of another build
+        for text in (items[0], "".join(items).replace('length="11"', 'length="9"')):
+            self.feed(text)
+            self.assertEqual(self.files({})[1], [["tools/release/windows-release.py", "sign"]])
 
 
 class GitRepo(unittest.TestCase):
@@ -1158,10 +1246,24 @@ class BuildInfoTest(unittest.TestCase):
         found["mac"].update(re.findall(r'\$REPO/((?:contracts|assets)/[^"\s)]+)', bundle))
         dmg = open(os.path.join(release.ROOT, "apps/macos/Bundle/dmg.sh")).read()
         found["mac"].update(re.findall(r'\)/((?:contracts|assets)/[^"\s)]+)', dmg))
+        project = os.path.join(release.ROOT, "apps/windows/src/Sukrara.App")
+        with open(os.path.join(project, "Sukrara.App.csproj"), encoding="utf-8") as f:
+            for include in re.findall(r'Include="((?:\.\./)+(?:macos|assets|contracts)/[^*"]+)', f.read()):
+                path = os.path.normpath(os.path.join(project, include))
+                found.setdefault("windows", set()).add(os.path.relpath(path, release.ROOT).replace(os.sep, "/"))
+        # its logic is Android's own files, compiled again
+        logic = os.path.join(release.ROOT, "apps/windows/logic/build.gradle.kts")
+        if os.path.exists(logic):
+            with open(logic, encoding="utf-8") as f:
+                text = f.read()
+            whole = re.search(r'kotlin\.srcDirs\(listOf\(([^)]*)\)\.map\(::module\)\)', text).group(1)
+            picked = text[text.index("val picked ="):text.index("val picks =")]
+            found["windows"].update("apps/android/%s/src/main" % m for m in re.findall(r'"([^"]+)"', whole)
+                                    + re.findall(r'^        "([a-z/]+)" to', picked, re.M))
         for app_id, paths in found.items():
             self.assertTrue(paths, app_id)  # the patterns still find them
             for p in paths:
-                self.assertTrue(any((p + "/").startswith(b) for b in apps[app_id]["build"]),
+                self.assertTrue(any((p + "/").startswith(b) or p == b for b in apps[app_id]["build"]),
                                 "%s's build reads %s: add it to its apps.json 'build'" % (app_id, p))
 
 

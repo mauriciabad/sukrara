@@ -31,7 +31,8 @@ DIFFS = {
 
 class Groups(unittest.TestCase):
     def test_groups(self):
-        none = {"android": False, "mac": False, "windows": False, "website": False, "garmin": False, "garmin-upload": False}
+        none = {name: False for name in changes.GROUPS}
+        logic = {"windows-logic": True}
         self.assertEqual(changes.groups(["CHANGELOG.md", "README.md"]), none)
         self.assertEqual(changes.groups(DIFFS["docs"]), dict(none, website=True))  # the site publishes docs/
         self.assertEqual(changes.groups(DIFFS["notes"]), none)  # the Play / App Store notes: no build reads them
@@ -40,9 +41,17 @@ class Groups(unittest.TestCase):
         self.assertEqual(changes.groups(["tools/check/check.py"]), dict(none, android=True))
         self.assertEqual(changes.groups(DIFFS["android"]), dict(none, android=True, website=True))
         self.assertEqual(changes.groups(DIFFS["contracts"]),
-                         dict(none, android=True, mac=True, windows=True, website=True, garmin=True))
+                         dict(none, android=True, mac=True, windows=True, website=True, garmin=True, **logic))
         self.assertEqual(changes.groups(DIFFS["mac"]), dict(none, mac=True, website=True))
-        self.assertEqual(changes.groups(DIFFS["windows"]), dict(none, windows=True, website=True))
+        self.assertEqual(changes.groups(DIFFS["windows"]), dict(none, windows=True, website=True, **logic))
+        # its logic is Android's own files; what only Android's screens have isn't in it
+        self.assertEqual(changes.groups(["apps/windows/logic/src/main/kotlin/Logic.kt"]), dict(none, website=True, **logic))
+        self.assertEqual(changes.groups(["apps/android/monitor/src/main/kotlin/A.kt"]),
+                         dict(none, android=True, website=True, **logic))
+        self.assertEqual(changes.groups(["apps/android/feature/home/src/main/kotlin/A.kt"]), dict(none, android=True, website=True))
+        # a new version of it is built by the release commit's own run
+        self.assertEqual(changes.groups(["apps/windows/VERSION", "apps/windows/CHANGELOG.md"]),
+                         dict(none, windows=True, **{"windows-release": True}, **logic))
         self.assertEqual(changes.groups(["apps/windows/twins.json"]), dict(none, website=True))  # the rules job reads it
         # the Mac's texts are the Windows app's too
         self.assertEqual(changes.groups(["apps/macos/Sources/SukraraApp/Windows/Localizable.xcstrings"]),
@@ -60,7 +69,7 @@ class Groups(unittest.TestCase):
         # the reference renderer: the face's tests and the site's playground draw with it
         self.assertEqual(changes.groups(["tools/watchface/aura.js"]), dict(none, android=True, website=True, garmin=True))
         self.assertEqual(changes.groups([".github/actions/garmin/action.yml"]), dict(none, garmin=True))
-        self.assertEqual(changes.groups([".github/actions/gradle/save/action.yml"]), dict(none, android=True))
+        self.assertEqual(changes.groups([".github/actions/gradle/save/action.yml"]), dict(none, android=True, **logic))
         self.assertEqual(changes.groups(["VERSIONS.md", ""]), none)  # a file prefix matches only itself
         # the Connect IQ upload's test: its script, what that uses, its job's recipe; not the rest of the release tools
         self.assertEqual(changes.groups(["tools/release/garmin-upload.py.lock"]),
@@ -112,7 +121,7 @@ class Plan(unittest.TestCase):
         d, seen = self.diff(DIFFS["android"])
         p = changes.plan("push", "c3", {"c3"}, ["c2"], d)  # main fast-forwarded to next's green commit
         self.assertEqual(seen, [])
-        self.assertEqual([p[k] for k in ["rules"] + list(changes.GROUPS)], [False] * 7)
+        self.assertEqual([p[k] for k in ["rules"] + list(changes.GROUPS)], [False] * (1 + len(changes.GROUPS)))
 
     def test_main_moved_to_a_green_commit_runs_android_for_its_caches(self):
         for files, android in [(DIFFS["android"], True), (DIFFS["docs"], False)]:
@@ -125,7 +134,7 @@ class Plan(unittest.TestCase):
         d, _ = self.diff(DIFFS["docs"])
         for p in [changes.plan("push", "c3", set(), ["c2", "c1"], d),
                   changes.plan("workflow_dispatch", "c3", {"c3"}, ["c2"], d, full=True)]:
-            self.assertEqual([p[k] for k in ["rules"] + list(changes.GROUPS)], [True] * 7)
+            self.assertEqual([p[k] for k in ["rules"] + list(changes.GROUPS)], [True] * (1 + len(changes.GROUPS)))
             self.assertEqual(p["range"], "origin/main..c3")
 
     def test_pull_request_against_its_base(self):

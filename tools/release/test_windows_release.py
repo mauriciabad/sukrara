@@ -368,7 +368,7 @@ class Feed(unittest.TestCase):
         self.assertTrue(items[0].find("enclosure").get(SPARKLE + "edSignature").startswith("T"))
 
     def test_the_notes_are_the_macs_code_with_windows_links(self):
-        notes = wr.notes_of(wr.APP, "## 0.2.0 — 2026-12-24\n\n- **New**: see [how](PORTING.md).\n", "0.2.0")
+        notes = wr.notes_of(wr.windows_app(wr.ROOT), "## 0.2.0 — 2026-12-24\n\n- **New**: see [how](PORTING.md).\n", "0.2.0")
         self.assertIn("<li><b>New</b>", notes)
         # appcast.py joins paths as the computer does; `sign`, which writes the real feed, runs on the Mac
         self.assertIn("/blob/windows-v0.2.0/apps/windows/PORTING.md", notes.replace("\\", "/"))
@@ -385,9 +385,14 @@ class Refusals(unittest.TestCase):
         self.put(wr.KEY_SOURCE, 'public static string? Public => "%s";' % base64.b64encode(bytes(32)).decode())
         self.put("tools/check/strict", "")
         self.put("apps/windows/src/App.cs", "1")
-        self.put("apps/windows/VERSION", "0.1.0")
         self.git("init", "-q")
-        self.commit("0.1.0")
+        self.version("0.1.0")
+
+    def version(self, version):
+        """What release.py's version step writes, in one commit."""
+        self.put("apps/windows/VERSION", version)
+        self.put("apps/windows/CHANGELOG.md", "# Changes\n\n## %s — 2026-12-24\n\n- **New**\n" % version)
+        self.commit(version)
 
     def put(self, path, text):
         full = os.path.join(self.root, path)
@@ -403,14 +408,37 @@ class Refusals(unittest.TestCase):
         self.git("commit", "-q", "-m", message)
 
     def problems(self):
-        return " / ".join(wr.release_problems(self.root, wr.APP))
+        return " / ".join(wr.release_problems(self.root, wr.windows_app(wr.ROOT)))
 
     def test_the_release_commit_may_be_built(self):
         self.assertEqual(self.problems(), "")
         # another app moved on since: this one is still what it was
-        self.put("apps/android/a.kt", "2")
+        self.put("apps/android/feature/home/a.kt", "2")
         self.commit("android")
         self.assertEqual(self.problems(), "")
+        # but the alert rules of Android are its own rules
+        self.put("apps/android/core/alerts/a.kt", "2")
+        self.commit("android's rules")
+        self.assertIn("differs from its release commit", self.problems())
+
+    def test_a_version_that_nobody_released_is_not_a_release(self):
+        """The branch that brings the app, and every commit until its first release."""
+        self.put("apps/windows/VERSION", "0.2.0")
+        self.commit("by hand")
+        self.assertIn("no entry for 0.2.0", self.problems())
+
+    def test_github_is_told_whether_to_build(self):
+        said = os.path.join(self.root, "..", os.path.basename(self.root) + "-output")
+        self.addCleanup(lambda: os.path.exists(said) and os.remove(said))
+        self.put(wr.versions.REGISTRY, wr.read(wr.ROOT, wr.versions.REGISTRY))
+        self.commit("the registry")
+        os.environ["GITHUB_OUTPUT"] = said
+        self.addCleanup(os.environ.pop, "GITHUB_OUTPUT", None)
+        self.assertTrue(wr.ready(self.root))
+        self.put("apps/windows/src/App.cs", "2")
+        self.commit("later")
+        self.assertFalse(wr.ready(self.root))
+        self.assertEqual(wr.read("", said), "release=true\nrelease=false\n")
 
     def test_a_dirty_tree_is_refused(self):
         self.put("docs/a.md", "x")
@@ -424,8 +452,7 @@ class Refusals(unittest.TestCase):
 
     def test_without_a_key_nothing_is_released(self):
         self.put(wr.KEY_SOURCE, "public static string? Public => null;")
-        self.put("apps/windows/VERSION", "0.2.0")
-        self.commit("0.2.0")
+        self.version("0.2.0")
         self.assertIn("no update key", self.problems())
 
     def sign(self, release, key_file=None):

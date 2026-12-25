@@ -99,6 +99,8 @@ every source the Mac reads, and be woken by it.
 - [ ] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
       alert files' moves, the rules for a computer that sleeps. `windows-app` can't be there before them. *L and R.*
 - [ ] `contracts/apps/apps.json` and `release.py` know the app; `windows-app` is on `next` with every check green, its own workflow gone. *R and W.*
+      The first half is written (2026-12-25): the release commit's own run on GitHub builds the files, the owner's Mac fetches, signs and publishes them
+      (docs/66 › A release). Left: *R* reads it, a trial of the job with the logic in it, and the merge.
 - [ ] **The release session's look** at what was tested. *R.*
 - [ ] **Published**: the GitHub release `windows-v…` and its feed. *R and W.*
 - [ ] **Downloaded again as anyone would**, from the website, on a PC: it installs, starts, reads a source and finds no newer version. *W.*

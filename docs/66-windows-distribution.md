@@ -108,24 +108,24 @@ updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back
 
 ## A release
 
-1. **The logic**, built on GitHub from the release commit: a zip a processor (`logic-windows-x64`), with GitHub's own record of the run.
-2. **On Windows**, from the same commit: `python tools/release/windows-release.py build --logic <zip>`. It refuses a changed tree and an app
-   without a key, builds x64 and arm64, puts the logic in, packs them, and checks every file: no symbols, no made-up data, the version, the
-   processor. Of the logic it takes only what `logic\build.json` calls a **release build, clean, of this very commit and of the page's
-   version** (docs/67); a test build, which takes made-up readings, never gets in. Its zip's SHA-256 is in `release.json`, to compare with
-   GitHub's. Until there is one for arm64, Windows on ARM runs the x64 one, emulated, in its own process.
-3. **On the owner's Mac**, with the key: `python3 tools/release/windows-release.py sign <folder>`. It signs with Sparkle's
-   `sign_update`, checks the signature with the key the app has, and writes `website/public/appcast-windows.xml`.
-4. The GitHub release `windows-v<version>` with every file, then the feed is committed. `build --dry-run` tries step 2 from any tree, also without a logic.
+`tools/release/release.py windows` on the owner's Mac, as for every other app (docs/DEVELOPMENT.md › Release). A Mac can't build it, so
+**the release commit's own run on GitHub does**, and the Mac fetches the files of that very run. Nobody's PC takes part.
 
-**What this needs from others** (nothing of theirs was touched):
+1. **The version**: `release.py` writes `VERSION` and the CHANGELOG entry from the change files, one commit on `next`.
+2. **On GitHub**, in that commit's Checks run, once its tests are green (job `windows-release`): the logic with the real servers
+   (`./gradlew kit -Prelease`), described by `windows-release.py logic` and started once (`tools/windows/logic_start.py`); then
+   `windows-release.py build --logic …`. It refuses a changed tree and an app without a key, builds x64 and arm64, puts the logic in, packs
+   them, and checks every file: no symbols, no made-up data, the version, the processor. Of the logic it takes only a **release build, clean,
+   of this very commit and of the page's version** (docs/67). The kind is read from the code in it, so a test build, which takes made-up
+   readings, never gets in. Until there is one for arm64, Windows on ARM runs the x64 one, emulated, in its own process. A commit that isn't a
+   release's builds nothing (`windows-release.py ready`).
+3. **On the owner's Mac**, with the key (`release.py`'s step `github`): the files are fetched, compared with what was built, and signed with
+   Sparkle's `sign_update` (`windows-release.py sign`). The signature is checked with the key the app has; that this Mac's key is that one is
+   asked before anything starts (`windows-release.py key`).
+4. The GitHub release `windows-v<version>` with every file, and then (step `sparkle`) `website/public/appcast-windows.xml`, so no item names a
+   download that isn't there yet.
 
-- `tools/release/appcast.py`: `notes()` and `inline()` take the tag and the app's folder as arguments (today's as defaults), and
-  join paths with `/` on every computer. Until then the script sets the two constants while it calls them.
-- `contracts/apps/apps.json`: the entry `windows` (`APP` in the script, word for word), and then `release.py`: its steps, `build` and `sign`.
-- The website: written on the branch `windows-app` (`/windows/` with its part `#back`, and the empty feed: the app opens all three). It says
-  *Coming to Windows* until a release has an installer, and then changes by itself; what the app reads is switched on in
-  `website/src/lib/windows.ts` as each source works.
+`windows-release.py build --dry-run` tries step 2 on a Windows PC from any tree, also without a logic.
 
 ## The package, and the Widgets board
 
