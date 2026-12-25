@@ -290,6 +290,9 @@ public sealed partial class LogicSourceWalkTests
             Assert.True(tries < 60, "the meal isn't in her log");
             await Task.Delay(500);
         }
+        // and what she logs is here
+        await ana.Does("logs 22");
+        await w.Until("her meal here", () => w.Model.TreatmentLog.Entries.Any(t => t.K == Treatment.Kind.Carbs && t.A == 22));
     }
 
     /// <summary>What the pages ask besides a source: one of them had no answer until it was asked for real.</summary>

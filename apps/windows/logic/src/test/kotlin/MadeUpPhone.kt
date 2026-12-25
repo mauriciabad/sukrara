@@ -3,14 +3,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.TreatmentKind
+import app.mauri.sukrara.core.model.TreatmentOrigin
+import java.time.Instant
 import java.util.Base64
+import java.util.UUID
 import kotlin.system.exitProcess
 
 /**
  * A made-up wearer's phone ([Wearer]) that a person talks to, to walk following on the app: Android's own sharing over a relay of this
  * machine, never another. In the finished folder's Java: `bin/java -cp lib/logic.jar;phone.jar app.mauri.sukrara.desktop.MadeUpPhoneKt
  * --relay ws://127.0.0.1:7447 --name Ana`. A line in, a line out: `reads 120 [minutes]`, `invite`, `waiting`, `allow`, `deny`,
- * `followers`, `alert very_low 52`, `clear very_low 75`, `writers on`, `treatments`; the end of the input ends it.
+ * `followers`, `alert very_low 52`, `clear very_low 75`, `writers on`, `treatments`, `logs 22` (g of carbs); the end of the input ends it.
  *
  * With `--nearby` a PC meets it by Bluetooth too (alone without `--relay`), and whoever runs it is that PC's radio: `near connects`,
  * `near writes <base64>`, `near hangs`; `pairs` opens *Pair nearby*, `code` is what it shows, `range off` takes it away. What comes by itself
@@ -40,6 +45,7 @@ fun main(args: Array<String>) {
                         "clear" -> phone.alert(words[1], words[2].toInt(), fire = false)
                         "writers" -> phone.writers(words[1] == "on")
                         "treatments" -> phone.treatments()
+                        "logs" -> phone.logs(meal(words[1].toDouble()))
                         "pairs" -> phone.pairs()
                         "code" -> phone.request().code
                         "range" -> nearby!!.inRange = words[1] == "on"
@@ -52,6 +58,9 @@ fun main(args: Array<String>) {
     }
     exitProcess(0)
 }
+
+private fun meal(grams: Double) =
+    Instant.now().let { Treatment(UUID.randomUUID().toString(), TreatmentKind.Carbs, grams, it, modifiedAt = it, origin = TreatmentOrigin.Phone) }
 
 private fun near(phone: PhoneNearby, does: String, frame: String?): String {
     val done =

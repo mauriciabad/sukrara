@@ -57,8 +57,11 @@ every source the Mac reads, and be woken by it.
 - [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
       off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
       own clocks over a real sleep: the log of that PC's first one will.)
-- [ ] **Two devices of one person**: the phone and the PC ring for the same alert; a mute or a dose on one reaches the other, also when the PC was
-      asleep. *W with the made-up relay, the owner once for real.*
+- [ ] **Two devices of one person**: the phone and the PC ring for the same alert; a dose on one reaches the other, also when the PC was asleep; a mute
+      stays on its own device (the owner, 2026-10-21: "if someone wants to mute, it shouldn't mute the other"; until 2026-12-25 this line said the
+      opposite, by mistake). *W with the made-up relay, the owner once for real.*
+      Walked at GitHub at every push (`FollowingByInvite`, `FollowingNearby`): her phone's alert rings here and ends with hers, a meal logged here is in
+      her log, one of hers is here. Left: a dose while the PC is asleep.
 - [ ] **An hour or two with real glucose**: the installed app opens, gets data and shows it; memory, handles and the log's size at the start and at the
       end. *Owner and W.* (Instead of a whole night: the owner to the iOS session, 2026-12-25, "not needed to run for the entire night, just check it
       opens and gets data, it can take some time but not the entire night".)
@@ -95,7 +98,7 @@ every source the Mac reads, and be woken by it.
       Looked at again at 08:30: still offline, not a word more on their site or status page. Apart from that: Java's hole CVE-2026-114938 ("java4shell") is
       cured in 21.0.13.1, which the kit has; the release script refuses any older one (`JAVA_LEAST`).
       And the copy that goes into a release is Adoptium's own of 2026-11-20, a month before the incident: GitHub compares it file by file with their
-      published zip at every push (run 51762452028: the same), and the script takes no other (`JDKS`). At 10:45 their server answered again, without a
+      published zip at every push (run 51762452028: the same), and the script takes no other (`JDKS`). At 10:40 their server answered again, without a
       word on what happened (their status page, news and support, and Eclipse's security page say nothing). Left: that word, or the *Owner's* that a
       copy from before the incident is enough.
 
