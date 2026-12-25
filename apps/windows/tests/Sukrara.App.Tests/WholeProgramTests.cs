@@ -49,10 +49,15 @@ public sealed class WholeProgramTests : IDisposable
     }
 
     /// <summary>Whether <paramref name="p"/> runs <paramref name="file"/>; not yet, while Windows is still starting it, and no
-    /// more once it has ended.</summary>
+    /// more once it has ended. It has its network then, and before that its console: without one yet it would end with
+    /// <c>cmd</c> by itself (20 times of 20).</summary>
     static bool Is(Process p, string file)
     {
-        try { return string.Equals(p.MainModule?.FileName, file, StringComparison.OrdinalIgnoreCase); }
+        try
+        {
+            return string.Equals(p.MainModule?.FileName, file, StringComparison.OrdinalIgnoreCase)
+                && p.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.Equals("mswsock.dll", StringComparison.OrdinalIgnoreCase));
+        }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException) { return false; }
     }
 

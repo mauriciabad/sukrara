@@ -10,6 +10,15 @@ windows (never the rest of the screen). Offline, with settings of its own that g
 tools\windows\ui.ps1 -Out C:\temp\look -Do 'pic home','press Tratamientos','pic treatments'
 .EXAMPLE
 tools\windows\ui.ps1 -Out C:\temp\look -Open add -Theme dark -Do 'focus Rápida','keys 45{ENTER}','wait 1','tree Sukrara'
+.EXAMPLE
+tools\windows\ui.ps1 -Out C:\temp\look -Logic C:\temp\build -LibreLinkUp http://127.0.0.1:8766 -Open settings/source -Do 'pic source'
+
+.PARAMETER Logic
+The folder that has a test build's `logic` in it: the app runs over it, without made-up readings (docs/DEVELOPMENT.md "Over the real logic").
+-LibreLinkUp and -Relay are its servers, on this PC only.
+
+.PARAMETER Data
+A folder for the app's data that stays, so that the next run goes on with it; else a new one that goes at the end.
 
 .PARAMETER Do
 The steps, in order:
@@ -17,6 +26,8 @@ The steps, in order:
   tree [<title>] lists the elements of its windows, as a screen reader finds them, and what the fields hold
   press <name>   presses, selects or opens the element of that name
   focus <name>   puts the keyboard in it
+  set <name>=<text>  writes into that field, without the keyboard
+  ask <url>      asks a made-up server of this PC (its `/_fake?…` changes what it answers) and prints the answer's first line
   keys <keys>    types on the keyboard (SendKeys' names: {ENTER}, {TAB}, {ESC}, ^v); only while a window of the app is in front
   open           starts Sukrara a second time
   wait <s>       waits
@@ -26,6 +37,7 @@ param(
     [string[]]$Do = @('pic look'),
     [string]$Open = '',
     [ValidateSet('', 'light', 'dark')][string]$Theme = '',
+    [string]$Logic = '', [string]$LibreLinkUp = '', [string]$Relay = '', [string]$Data = '',
     [string]$Exe = (Join-Path $PSScriptRoot '..\..\apps\windows\artifacts\bin\Sukrara\debug_win-x64\Sukrara.exe')
 )
 $ErrorActionPreference = 'Stop'
@@ -34,7 +46,12 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 $own = Join-Path ([IO.Path]::GetTempPath()) ('sukrara-ui-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $own | Out-Null
-$env:SUKRARA_DEV = '1'; $env:SUKRARA_FIXTURE = '1'; $env:SUKRARA_DEV_HOME = Join-Path $own 'home'
+$env:SUKRARA_DEV = '1'; $env:SUKRARA_DEV_HOME = if ($Data) { $Data } else { Join-Path $own 'home' }
+if ($Logic) {
+    $env:SUKRARA_FIXTURE = ''; $env:SUKRARA_LOGIC = (Resolve-Path $Logic).Path
+    $env:SUKRARA_DEV_LIBRELINKUP = $LibreLinkUp; $env:SUKRARA_DEV_RELAY = $Relay
+}
+else { $env:SUKRARA_FIXTURE = '1' }
 $env:SUKRARA_OPEN = $Open; $env:SUKRARA_THEME = $Theme
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
@@ -114,6 +131,16 @@ try {
             }
             'press' { Invoke-Element (Find-Element $with); Start-Sleep -Milliseconds 900 }
             'focus' { (Find-Element $with).SetFocus(); Start-Sleep -Milliseconds 300 }
+            'set' {
+                $field, $text = $with -split '=', 2
+                $p = $null
+                if (!(Find-Element $field).TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$p)) { throw "'$field' takes no text" }
+                $p.SetValue($text); Start-Sleep -Milliseconds 300
+            }
+            'ask' {
+                if (([Uri]$with).Host -ne '127.0.0.1') { throw 'only a server of this PC is asked' }
+                "$with -> " + ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 $with).Content -split "`n")[0]
+            }
             'keys' {
                 # never into another program
                 if (![SukraraWindows]::InFront($app.Id)) { throw 'no window of Sukrara is in front: nothing was typed' }
@@ -128,6 +155,6 @@ try {
 finally {
     if (!$app.HasExited) { Stop-Process -Id $app.Id; $app.WaitForExit(5000) | Out-Null }
     $lines = @(Get-Content $said -Encoding UTF8 | Where-Object { $_ -notmatch 'app: launched' })
-    if ($lines) { '--- Sukrara said:'; $lines | Select-Object -Last 20 }
+    if ($lines) { '--- Sukrara said:'; $lines | Select-Object -Last 60 }
     Remove-Item -Recurse -Force $own -ErrorAction SilentlyContinue
 }

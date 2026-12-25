@@ -41,7 +41,7 @@
     "SukraraApp/Launch/AppMain.swift": {"twin": ["Sukrara/Program.cs", "Sukrara.App/System/Message.cs", "Sukrara.App/System/SingleInstance.cs"], "todo": "the build's commit and date in the launch log", "feature": "Development and release builds"},
     "SukraraApp/Launch/AppServices.swift": {"twin": "Sukrara.App/Launch/AppServices.cs", "todo": "the sources and the stores, which are the logic's (docs/67)", "feature": "Foundation"},
     "SukraraApp/Launch/BrandIcon.swift": {"none": "the Dock icon of an unbundled run: a Windows .exe carries its icon"},
-    "SukraraApp/Launch/DevOnline.swift": {"pending": "Development and release builds"},
+    "SukraraApp/Launch/DevOnline.swift": "Sukrara.App/Launch/DevOnline.cs",
     "SukraraApp/Launch/FixtureFollower.swift": "Sukrara.App/Launch/FixtureModel.cs",
     "SukraraApp/Launch/KeptSecret.swift": {"pending": "Development and release builds"},
     "SukraraApp/Launch/LaunchMode.swift": "Sukrara.App/Launch/LaunchMode.cs",

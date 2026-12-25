@@ -73,6 +73,8 @@
   ],
   "strings_warn_only": [],
   "cleartext_ok": [
+    {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "var relay = Here(", "reason": "debug builds only: the made-up relay of a dev run, 127.0.0.1 or localhost, any other host is replaced (LogicWiringTests)"},
+    {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "var libreLinkUp = Here(", "reason": "debug builds only: the made-up LibreLinkUp of a dev run, 127.0.0.1 or localhost, any other host is replaced (LogicWiringTests)"},
     {"path": "apps/windows/src/Sukrara/Updater/UpdateFeed.cs", "contains": "XNamespace sparkle = \"http://", "reason": "the name of the feed's XML namespace, never opened: the feed itself is https only (UpdateFeedTests)"},
     {"path": "apps/windows/src/Sukrara.Core/Nightscout/NightscoutSite.cs", "contains": "scheme == \"http\" && !IsLoopback(host)", "reason": "NightscoutSite.swift's twin: reads the address typed and refuses http:// except to this PC (localhost or a real loopback address, never a name); opens nothing"},
     {

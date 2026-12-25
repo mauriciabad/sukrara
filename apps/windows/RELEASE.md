@@ -37,17 +37,28 @@ every source the Mac reads, and be woken by it.
 - [ ] **Every timeline** of `contracts/alerts/scenarios` gives the alerts it says, over the app and the logic of the same commits. *L and W.* Last
       whole run: 360 of 365.
 - [ ] **An independent review** of the night's rules, the loop and the presenter, its findings fixed. *L arranges it.*
-- [ ] **On a real Windows**: sound, repeats, buttons, *Do not disturb*, the volume at zero, sleep and waking, sign-out, the logic killed, the app
-      killed, the PC restarted. *W*, the sounds not at night.
-- [ ] **One whole night** with the owner's own Sukrara, its alerts heard. *Owner.*
+- [ ] **On a real Windows**: sound, repeats, buttons, *Do not disturb*, the volume at zero, the logic killed, the app killed, and what *Start with
+      Windows* runs, run by hand. *W*, the sounds when the house allows it.
+- [ ] **Asleep and awake again**: app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
+      off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
+      own clocks over a real sleep: the log of that PC's first one will.)
+- [ ] **Two devices of one person**: the phone and the PC ring for the same alert; a mute or a dose on one reaches the other, also when the PC was
+      asleep. *W with the made-up relay, the owner once for real.*
+- [ ] **An hour or two with real glucose**: the installed app opens, gets data and shows it; memory, handles and the log's size at the start and at the
+      end. *Owner and W.* (Instead of a whole night: the owner to the iOS session, 2026-12-25, "not needed to run for the entire night, just check it
+      opens and gets data, it can take some time but not the entire night".)
 
 ## 3. It installs and updates
 
-- [ ] **The logic's release build** for x64 (and arm64, or x64 emulated there): clean, of the release's commit, with `build.json` and its licences. *L.*
+- [ ] **The logic's release build** for x64 (and arm64, or x64 emulated there): clean, of the release's commit, with `build.json` and its licences, and
+      proven free of the test's doors. *L.*
+- [ ] **What is stored, and who can read it**: passwords and keys only encrypted for this Windows account (DPAPI); nothing of them in the log, a crash
+      file or exported settings; uninstalling leaves the history only if the person wants it kept. *W, L for the logic's half.*
 - [ ] **The installer** on a Windows that never had it: install, first start, start with Windows, an invite link, uninstall with nothing left. *W.*
-- [ ] **The update key**, made on the owner's Mac; its public half in the app. *Owner.*
+- [ ] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. *W, Owner.*
 - [ ] **An update** from one version to the next, and one that is broken and is only told. *W, with a key for tests until there is the real one.*
-- [ ] **The licence's permission** for Microsoft's WinUI parts. *Owner.*
+- [ ] **The licence's permission** for Microsoft's WinUI parts, in the GNU project's own words, and nobody else's work in the app that it can't cover:
+      Juggluco's launcher icon gives way to a sign of our own. *W, Owner.*
 
 ## 4. Everyone can use it
 
@@ -59,6 +70,8 @@ every source the Mac reads, and be woken by it.
 - [ ] **The website**, English and Spanish: `/windows/`, Features, the guides, the privacy policy, *Get Sukrara*, and pictures of the app that is
       released. No page says *Coming to Windows*. *W.*
 - [ ] README, FEATURES, GLOSSARY, DEVELOPMENT, the change files and the CHANGELOG. *W.*
+- [ ] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
+      alert files' moves, the rules for a computer that sleeps. `windows-app` can't be there before them. *L and R.*
 - [ ] `contracts/apps/apps.json` and `release.py` know the app; `windows-app` is on `next` with every check green, its own workflow gone. *R and W.*
 - [ ] **The release session's look** at what was tested. *R.*
 - [ ] **Published**: the GitHub release `windows-v…` and its feed. *R and W.*
@@ -67,4 +80,4 @@ every source the Mac reads, and be woken by it.
 ## Only the owner
 
 None of these holds up the rest. In the order they become useful: the update key · the licence's permission · the Store account · real accounts,
-a phone and the camera · the night.
+a phone and the camera · the hour or two with real glucose.

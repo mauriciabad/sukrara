@@ -40,6 +40,67 @@ public sealed class LogicWiringTests
         Assert.Equal(LogicRig.Program, told?.Program);
     }
 
+    /// <summary>A dev run may use the real logic, but whatever it is told, it asks only servers of this PC.</summary>
+    [Theory]
+    [InlineData(null, null, "ws://127.0.0.1:9", "http://127.0.0.1:9")]
+    [InlineData("ws://127.0.0.1:7447", "http://localhost:8766", "ws://127.0.0.1:7447", "http://localhost:8766")]
+    [InlineData("wss://relay.example", "https://api.example", "ws://127.0.0.1:9", "http://127.0.0.1:9")]
+    [InlineData("ws://127.0.0.1.example:7447", "http://127.0.0.1@api.example", "ws://127.0.0.1:9", "http://127.0.0.1:9")]
+    [InlineData("7447", "", "ws://127.0.0.1:9", "http://127.0.0.1:9")]
+    public void ADevRunsLogicAsksOnlyThisPC(string? relay, string? libreLinkUp, string asksRelay, string asksLibreLinkUp) =>
+        WithLogic(null, folder => Assert.EndsWith(
+            $" --relay {asksRelay} --llu {asksLibreLinkUp}", DevLogic(folder, relay, libreLinkUp)?.Arguments));
+
+    /// <summary>A release build takes no addresses: it would ask the real services.</summary>
+    [Theory, InlineData("release", false), InlineData("another", false), InlineData("test", true)]
+    public void ADevRunTakesOnlyATestBuild(string kind, bool takes) => WithLogic($$"""{"kind":"{{kind}}"}""", folder =>
+    {
+        if (takes) Assert.NotNull(DevLogic(folder));
+        else Assert.Throws<InvalidOperationException>(() => DevLogic(folder));
+    });
+
+    static LogicCommand? DevLogic(string folder, string? relay = null, string? libreLinkUp = null) =>
+        new AppServices(Plan(ServicesPlan.None)).Logic(name => name switch
+        {
+            "SUKRARA_LOGIC" => folder,
+            "SUKRARA_DEV_RELAY" => relay,
+            "SUKRARA_DEV_LIBRELINKUP" => libreLinkUp,
+            _ => null,
+        });
+
+    static void WithLogic(string? build, Action<string> body)
+    {
+        var folder = Directory.CreateTempSubdirectory("sukrara-dev-logic-").FullName;
+        try
+        {
+            var logic = Directory.CreateDirectory(Path.Combine(folder, "logic")).FullName;
+            if (build != null) File.WriteAllText(Path.Combine(logic, "build.json"), build);
+            body(folder);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    sealed class Asked : Exception;
+
+    /// <summary>Its glucose is made up: nobody near that PC hears or sees an alert of it, now or later.</summary>
+    [Theory, InlineData(null, false), InlineData("0", false), InlineData("1", true)]
+    public Task ADevRunsAlertsStayInIt(string? told, bool goOut) => MainThread.Run(() =>
+    {
+        var services = new AppServices(Plan(ServicesPlan.None), activation: () => throw new Asked());
+        AppModel Model() => services.Model(new InMemorySettingsStore(), name => name switch
+        {
+            "SUKRARA_LOGIC" => LogicRig.Program,
+            "SUKRARA_DEV_ALERTS" => told,
+            _ => null,
+        });
+        if (goOut) Assert.Throws<Asked>(Model);
+        else
+        {
+            Assert.IsType<LogicModel>(Model());
+            Assert.IsType<DevAlerts.Notifications>(services.Notifications);
+        }
+    });
+
     /// <summary>What the coordinator opens, counted.</summary>
     sealed class Windows : WindowOpening
     {

@@ -82,9 +82,7 @@ sealed class AppServices(
                 Icon = icon,
             };
         Answers = new NotificationResponder();
-        Notifications = new SystemNotificationCenter(activation(), plan.Data.Paths, Answers.Respond);
-        var delivery = new AlertDelivery(
-            Notifications, new AlertPlayer(new SystemSoundOutput(plan.Mode)), () => PcSound.State);
+        var delivery = Delivery(activation, Answers, env);
         var model = new LogicModel(plan, settings, logic, delivery)
         {
             Stops = Stops,
@@ -99,12 +97,27 @@ sealed class AppServices(
         return model;
     }
 
+    /// <summary>What an alert goes out through: this PC's speakers and Windows' notifications.</summary>
+    AlertDelivery Delivery(
+        Func<NotificationActivation> activation, NotificationResponder answers, Func<string, string?> env)
+    {
+#if DEBUG
+        if (DevAlerts.Silent(plan, env))
+        {
+            Notifications = new DevAlerts.Notifications();
+            return new(Notifications, new AlertPlayer(new DevAlerts.Sounds()), () => PcSoundState.On);
+        }
+#endif
+        Notifications = new SystemNotificationCenter(activation(), plan.Data.Paths, answers.Respond);
+        return new(Notifications, new AlertPlayer(new SystemSoundOutput(plan.Mode)), () => PcSound.State);
+    }
+
     /// <summary>What starts the logic; null = there is none, or this run must not alert.</summary>
     internal LogicCommand? Logic(Func<string, string?> env)
     {
 #if DEBUG
-        // a stand-in's program (tests/Sukrara.LogicStandIn), over this dev run's own data
-        if (env("SUKRARA_LOGIC") is { Length: > 0 } program) return LogicCommand.Of(Path.GetFullPath(program));
+        // over this dev run's own data
+        if (DevOnline.Logic(env) is { } told) return told;
 #endif
         return plan.Services.Allows(Service.Notifications | Service.Alerts)
             ? LogicCommand.Installed(AppContext.BaseDirectory) : null;

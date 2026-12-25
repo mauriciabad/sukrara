@@ -805,6 +805,13 @@ dotnet build && dotnet test
 SUKRARA_DEV=1 SUKRARA_FIXTURE=1 artifacts/bin/Sukrara/debug/Sukrara.exe   # the tray app with made-up readings, offline
 ```
 
+**Over the real logic** (docs/67), its sources read from servers on this PC only: `SUKRARA_LOGIC` = the folder that has a test build's `logic` in it
+(GitHub's `logic-windows-x64`), `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8766` for `tools/librelinkup-probe/fake.py`,
+`SUKRARA_DEV_RELAY=ws://127.0.0.1:7447` for `tools/relay/relay.py`, and `SUKRARA_DEV=1` with a `SUKRARA_DEV_HOME` of its own, without
+`SUKRARA_FIXTURE` (`DevOnline`). An address of another machine is not used, and a release build of the logic is refused.
+Its alerts are only written to the terminal (`DevAlerts`): no sound, no notification, no notice left with Windows. `SUKRARA_DEV_ALERTS=1` lets them
+out, to try Windows' own; end such a run with *Quit*, or its *Sukrara may have stopped* still comes.
+
 **Driving the VM from Claude Code** (what the docs/46 study used):
 
 | Need | How | Worked |
