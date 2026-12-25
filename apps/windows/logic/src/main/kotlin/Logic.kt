@@ -41,11 +41,7 @@ import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.librelinkup.LluSourceConfig
 import app.mauri.sukrara.integrations.librelinkup.LluSourceSettings
 import app.mauri.sukrara.integrations.librelinkup.LluSourceState
-import app.mauri.sukrara.integrations.nightscout.site.NightscoutAccount
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSource
-import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
-import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
-import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
 import app.mauri.sukrara.monitor.alerts.AlertEventSink
 import app.mauri.sukrara.monitor.alerts.AlertRecord
 import app.mauri.sukrara.monitor.alerts.AlertRuntime
@@ -68,6 +64,7 @@ import java.io.File
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.onEach
@@ -109,6 +106,8 @@ class Setup(
     val relays: RelayAccess = RelayAccess.Public,
     /** Tests: a LibreLinkUp of this machine instead of Abbott's (scheme, host). */
     val lluServer: Pair<String, String>? = null,
+    /** Tests: where every Nightscout site is asked, on this machine. */
+    val nightscoutServer: String? = null,
     val restart: (String) -> Unit,
 )
 
@@ -189,7 +188,7 @@ class Logic(
         )
     }
     val pumpHub: PumpHubImpl by lazy {
-        PumpHubImpl(scope, dispatchers, clock, combine(spec, source.data) { s, r -> s?.let { r.pumpGlucose(it, null) } }, log = { log("pump", it) })
+        PumpHubImpl(scope, dispatchers, clock, combine(spec, source.data) { s, r -> s?.let { r.pumpGlucose(it, r.sitePump()) } }, log = { log("pump", it) })
     }
 
     val follower: FollowerModule by lazy {
@@ -285,31 +284,9 @@ class Logic(
         )
     }
 
-    private val nightscoutConfig =
-        object : NsSourceConfig {
-            override val data = source.data.map { NsSourceSettings(it.nightscoutUrl, it.nightscoutTreatments) }.distinctUntilChanged()
-
-            override suspend fun set(settings: NsSourceSettings) =
-                source.update { it.copy(nightscoutUrl = settings.url, nightscoutTreatments = settings.treatments) }
-        }
-    val nightscout: NightscoutSource by lazy {
-        NightscoutSource(
-            nightscoutConfig,
-            NightscoutAccount(data.secureStore, data.http, clock, dispatchers.io, network::online),
-            data.typedStore("nightscout-source", NsSourceState.serializer(), NsSourceState(), NsSourceState()),
-            data.treatments,
-            { null },
-            network,
-            data.http,
-            clock,
-            dispatchers.io,
-            combine(spec, source.data) { s, r -> r.lifeOf(SourceKind.Nightscout, s) },
-            { log("nightscout", it) },
-            own = spec.map { it?.owner == true },
-            slots = data.historyImport::slotsPerHour,
-            wakes = wakes,
-        )
-    }
+    /** Nightscout: its site, and what the window asks of it. */
+    val sites: Sites by lazy { Sites(this, start.nightscoutServer) }
+    val nightscout: NightscoutSource get() = sites.source
     private val dexcomConfig =
         object : DexcomShareConfig {
             override val account = source.data.map { it.dexcomShareAccount }.distinctUntilChanged()
@@ -359,6 +336,9 @@ class Logic(
             }
         }
     }
+
+    /** The lines of the sources that make their own ([States.sourcesOf]). */
+    val setUps: Flow<List<SourceSetUp>> by lazy { sites.setUp.map { listOf(it) } }
 
     /** The treatments: the followed person's log, or this PC's own. */
     val logbook: Logbook by lazy { Logbook(this) }
@@ -410,6 +390,7 @@ class Logic(
         spec.flatMapLatest { s ->
             when (s?.kind) {
                 SourceKind.LibreLinkUp -> libreLinkUp.uploader.map { it?.answeredAt?.epochSecond }
+                SourceKind.Nightscout -> sites.answeredAt
                 SourceKind.Sukrara -> combine(hub.state.map { it.link?.source }, quietS) { w, quiet -> w?.saidAt(quiet)?.epochSecond }
                 else -> flowOf(null)
             }
@@ -516,6 +497,7 @@ class Logic(
         source.heal()
         // `sources` says who is signed in, before `ready`
         libreLinkUp.account.load()
+        sites.load()
         follower.engine.load()
         step("readings")
         hub.start()
@@ -594,7 +576,7 @@ class Logic(
     private val settled = MutableStateFlow(0)
 
     /** Runs [change], and waits until the source that reads by it does, over the history of whom it reads. */
-    private suspend fun asked(change: suspend () -> Unit) {
+    suspend fun asked(change: suspend () -> Unit) {
         changing.update { it + 1 }
         val n = asking.updateAndGet { it + 1 }
         try {
@@ -675,6 +657,7 @@ class Logic(
             if (empty) {
                 scope.keep("an empty history") {
                     closing?.join()
+                    sites.forget(before)
                     people.delete(before)
                 }
             }
@@ -728,6 +711,7 @@ class Logic(
                     heard.value = true
                 }
             }
+            if (kind == SourceKind.Nightscout) launch(start = CoroutineStart.UNDISPATCHED) { sites.calls.whileReading() }
             (s as? PumpSourcing)?.let { p -> keep("source pump") { p.pumps.collectLatest { it?.let { pump -> pumpHub.attach(pump) } } } }
             hub.attach(
                 object : ReadingSource by s {
@@ -740,7 +724,8 @@ class Logic(
         when (s.kind) {
             SourceKind.Sukrara -> follower.engine
             SourceKind.LibreLinkUp -> libreLinkUp
-            SourceKind.Nightscout -> nightscout
+            // without a site there is nothing to wait for
+            SourceKind.Nightscout -> nightscout.takeIf { here.value != null }
             SourceKind.DexcomShare -> dexcom
             else -> null
         }
@@ -776,6 +761,7 @@ class Logic(
     suspend fun deleteKept(id: String): Boolean {
         val gone = people.now().others.firstOrNull { it.id == id } ?: return false
         closing?.join()
+        sites.forget(id)
         if (!people.delete(id)) return false
         people.update { it.changed() }
         // the next account's person is no longer compared with them
@@ -783,25 +769,33 @@ class Logic(
         return true
     }
 
-    /** LibreLinkUp's account as it is now: what it gives puts it back, whatever a sign-in did meanwhile. */
-    suspend fun libreLinkUpAsIs(): suspend () -> Unit {
-        val file = File(storage.files, "secure/${LluAccount.NAME}.bin")
+    /** The secret [name] as it is now: what it gives puts it back, whatever was written meanwhile. */
+    suspend fun secretAsIs(name: String): suspend () -> Unit {
+        val file = File(storage.files, "secure/$name.bin")
         // one that can't be read is left as it is, for signing in is the only way out of it; what a sign-in put in its place goes
         val lost = runCatching { file.readBytes() }.getOrNull()
         val (secret, readable) =
             try {
-                data.secureStore.read(LluAccount.NAME) to true
+                data.secureStore.read(name) to true
             } catch (e: SecretUnreadableException) {
                 null to false
             }
+        return {
+            when {
+                secret != null -> data.secureStore.write(name, secret)
+                readable || !file.exists() || !file.readBytes().contentEquals(lost) -> data.secureStore.delete(name)
+            }
+        }
+    }
+
+    /** LibreLinkUp's account as it is now: what it gives puts it back, whatever a sign-in did meanwhile. */
+    suspend fun libreLinkUpAsIs(): suspend () -> Unit {
+        val secret = secretAsIs(LluAccount.NAME)
         val patient = source.data.first().libreLinkUpPatient
         val state = lluState.data.first()
         val index = people.now()
         return {
-            when {
-                secret != null -> data.secureStore.write(LluAccount.NAME, secret)
-                readable || !file.exists() || !file.readBytes().contentEquals(lost) -> data.secureStore.delete(LluAccount.NAME)
-            }
+            secret()
             libreLinkUp.account.load()
             libreLinkUp.keepPerson()
             lluState.update { state }
@@ -832,6 +826,6 @@ class Logic(
         const val BUILD = "0.1.0"
 
         /** The sources the window can choose now; the others come with their sign-ins (part 2). */
-        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp)
+        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp, SourceKind.Nightscout)
     }
 }

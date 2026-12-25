@@ -65,7 +65,7 @@ class Answers(
         }
         // what the person does with the account next stands on the sign-in: there is no way back behind it
         if (m is Choose || m is Patient || m is SignOut || m is Retry) signingIn.values.removeAll { !it.job.isActive }
-        if (m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite) logic.scope.launch { answered(m) } else answered(m)
+        if (m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite || Sites.isOf(m)) logic.scope.launch { answered(m) } else answered(m)
     }
 
     private suspend fun answered(m: Question) {
@@ -93,6 +93,7 @@ class Answers(
             logic.alerts.process(input)
             return null
         }
+        if (Sites.isOf(m)) return logic.sites.act(m) { !answersAnother(m) }
         when (m) {
             is Seen -> logic.seen(m.slot, m.id)
 

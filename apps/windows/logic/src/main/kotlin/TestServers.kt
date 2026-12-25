@@ -12,7 +12,8 @@ import java.net.SocketAddress
 import java.net.URI
 
 /**
- * The test build's servers: made-up ones on this PC, named by its arguments (`--relay ws://127.0.0.1:7447`, `--llu http://127.0.0.1:8080`).
+ * The test build's servers: made-up ones on this PC, named by its arguments (`--relay ws://127.0.0.1:7447`, `--llu http://127.0.0.1:8080`,
+ * `--nightscout http://127.0.0.1:8773`: tools/nightscout-fake, where every site is asked, whatever https address was typed).
  * **It reaches nothing else**: an address of another machine is refused, a service without an address has none (never the real one), and
  * whatever asks for another host all the same is sent to a port of this PC where nothing answers. The release build has none of this.
  */
@@ -23,6 +24,9 @@ class TestServers(args: Array<String>) {
 
     /** Scheme and host with its port. */
     val libreLinkUp: Pair<String, String> = (given["--llu"]?.let { here(it, "http") } ?: NOWHERE).let { it.substringBefore("://") to it.substringAfter("://") }
+
+    /** Where every Nightscout site is asked. */
+    val nightscout: String = given["--nightscout"]?.let { here(it, "http") } ?: NOWHERE
 
     fun onlyThisPc() = ProxySelector.setDefault(OnlyThisPc)
 
@@ -44,7 +48,7 @@ class TestServers(args: Array<String>) {
     }
 
     companion object {
-        val NAMES = setOf("--relay", "--llu")
+        val NAMES = setOf("--relay", "--llu", "--nightscout")
 
         /** Discard: nothing listens there. */
         private const val NOWHERE = "http://127.0.0.1:9"
