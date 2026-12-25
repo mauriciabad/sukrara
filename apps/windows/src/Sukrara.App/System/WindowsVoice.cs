@@ -34,7 +34,7 @@ sealed class WindowsVoice : Voice, IDisposable
                 if (speech == mine) Play(sound, mine);
             }
             // a PC without voices, or without a sound output: nothing can be read, and that must not end the app
-            catch (Exception e) when (e is COMException or FileNotFoundException or UnauthorizedAccessException)
+            catch (Exception e)
             {
                 log.Error("glucose not read aloud", e);
                 if (speech == mine) Stop();

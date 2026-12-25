@@ -26,7 +26,8 @@ static class TaskbarList
     /// logged.</summary>
     /// <param name="program">What an entry starts.</param>
     /// <param name="app">Whose button.</param>
-    public static void Set(string program, string app = SukraraIDs.AppID)
+    /// <returns>False = it isn't there: Windows holds its file for a moment right after an install.</returns>
+    public static bool Set(string program, string app = SukraraIDs.AppID)
     {
         try
         {
@@ -38,10 +39,13 @@ static class TaskbarList
             foreach (var (title, link) in Entries) tasks.AddObject(Entry(program, title, link));
             list.AddUserTasks((IObjectArray)tasks);
             list.CommitList();
+            return true;
         }
-        catch (Exception e) when (e is COMException or UnauthorizedAccessException or InvalidCastException)
+        // any kind: .NET makes an error of files, of memory or of arguments of what Windows answers. Never the app's end
+        catch (Exception e)
         {
             log.Error("the taskbar button's list wasn't set", e);
+            return false;
         }
     }
 

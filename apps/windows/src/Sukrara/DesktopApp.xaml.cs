@@ -111,7 +111,7 @@ public sealed partial class DesktopApp : Application
         app.DidFinishLaunching();
         windows.Welcome();
         foreach (var link in links.Launched()) windows.Coordinator.Open(link);
-        if (model.Plan.Services.Allows(Service.Links)) TaskbarList.Set(Environment.ProcessPath!);
+        if (model.Plan.Services.Allows(Service.Links)) SetTaskbarList(queue, tries: 5);
 #if DEBUG
         if (Environment.GetEnvironmentVariable("SUKRARA_OPEN") is { Length: > 0 } open) windows.Try(open);
 #endif
@@ -124,16 +124,34 @@ public sealed partial class DesktopApp : Application
         else foreach (var ours in links.Receive(link)) windows.Coordinator.Open(ours);
     }
 
-    /// <summary>What Windows tells the model: sleep, waking and the way out to the internet.</summary>
+    /// <summary>The taskbar button's own entries; once more a little later while Windows doesn't take them.</summary>
+    void SetTaskbarList(DispatcherQueue queue, int tries)
+    {
+        if (TaskbarList.Set(Environment.ProcessPath!) || tries == 1) return;
+        var again = queue.CreateTimer();
+        (again.Interval, again.IsRepeating) = (TimeSpan.FromSeconds(20), false);
+        again.Tick += (_, _) => SetTaskbarList(queue, tries - 1);
+        again.Start();
+    }
+
+    /// <summary>What Windows tells the model: sleep, waking and the way out to the internet; then the keys and the voice. Each
+    /// on its own: Sukrara starts and alerts without any of them.</summary>
     void Watch(AppModel model)
     {
-        var power = new PowerWatch();
-        power.WillSleep += model.WillSleep;
-        power.DidWake += model.DidWake;
-        watches.Add(power);
-        watches.Add(new NetworkWatch(model.NetworkChanged));
+        AppDelegate.Attempt("sleep and waking aren't heard", () =>
+        {
+            var power = new PowerWatch();
+            power.WillSleep += model.WillSleep;
+            power.DidWake += model.DidWake;
+            watches.Add(power);
+        });
+        AppDelegate.Attempt("the network isn't watched", () => watches.Add(new NetworkWatch(model.NetworkChanged)));
         // only the installed app takes the system-wide keys: a dev run may have the person's own copy beside it
-        if (model.Plan.IsOffline) return;
+        if (!model.Plan.IsOffline) AppDelegate.Attempt("no shortcut, no voice", () => KeysAndVoice(model));
+    }
+
+    void KeysAndVoice(AppModel model)
+    {
         var (keys, voice) = (new HotKey(), new WindowsVoice());
         var aloud = new ReadAloud(voice);
         readAloud = () => aloud.Toggle(model.MenubarTitle.AccessibilityLabel);

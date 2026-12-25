@@ -48,6 +48,6 @@ sealed class NotificationActivator(SukraraPaths paths) : NotificationActivation,
     {
         try { AppNotificationManager.Default.Unregister(); }
         // Windows' notification service may be gone at the end of a session: nothing is left to do then
-        catch (COMException e) { log.Error("notifications not unregistered", e); }
+        catch (Exception e) { log.Error("notifications not unregistered", e); }
     }
 }

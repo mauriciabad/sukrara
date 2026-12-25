@@ -103,7 +103,8 @@ static partial class PcSound
                 mixer.GetMasterVolume(out var mixerLevel);
                 return Of(muted != 0, level, mixerMuted != 0, mixerLevel);
             }
-            catch (COMException e)
+            // any kind of error: it is asked as an alert rings, which must never fail for it
+            catch (Exception e)
             {
                 log.Error("Windows doesn't say whether its sound is on", e);
                 return PcSoundState.On;
