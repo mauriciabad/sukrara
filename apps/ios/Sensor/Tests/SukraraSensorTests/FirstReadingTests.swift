@@ -11,10 +11,11 @@ import Testing
     typealias Phone = ReaderTests.Phone
 
     /// `start`: nil = it is in minute 1000.
-    private func scan(_ p: Phone, tookOver: Bool = true, start: TimeInterval? = nil) {
+    /// `really`: when it isn't what the scan says.
+    private func scan(_ p: Phone, tookOver: Bool = true, start: TimeInterval? = nil, really: TimeInterval? = nil) {
         var pairing = p.sensor.pairing
         pairing.start = start ?? p.time.now - 60_000
-        p.sensor.started = pairing.start > 0 ? pairing.start : nil
+        p.sensor.started = really ?? (pairing.start > 0 ? pairing.start : nil)
         pairing.wait = FirstWait(since: p.time.now, tookOver: tookOver)
         #expect(p.reader.take(pairing))
         p.sensor.run()
@@ -211,9 +212,9 @@ import Testing
         #expect(p.sensor.askedOnes.count == 1 && p.readings.isEmpty)
     }
 
-    /// A room with other people's sensors, none of which says its name: each is tried until it has refused three times, one
-    /// after the other, and not again after iOS ended the app; none is kept, shown or taken for ours, and ours is found
-    /// among them.
+    /// A room with other people's sensors, none of which says its name: each is tried until it has refused three full pairings,
+    /// one after the other, and then once an hour at most, also after iOS ended the app; none is kept, shown or taken for ours,
+    /// and ours is found among them.
     @Test func aRoomFullOfSensors() {
         let p = Phone()
         let others = [UUID(), UUID(), UUID()]
@@ -223,23 +224,22 @@ import Testing
         p.sensor.neighbours = others.map { ($0, nil) }
         scan(p)
         p.time.pass(120)
-        #expect(p.sensor.connects == 9 && p.sensor.connectsToOurs == 0)
-        #expect(p.reader.pairing?.others == Set(others))
+        #expect(p.sensor.connects == 18 && p.sensor.fullPairings == 9 && p.sensor.connectsToOurs == 0)
+        #expect(Set(p.reader.pairing?.doubted?.keys.map { $0 } ?? []) == Set(others))
         #expect(p.reader.pairing?.peripheral == nil && p.reader.pairing?.key == nil)
-        #expect(p.reader.pairing?.unproven?.isEmpty != false)
         p.time.pass(120)
         #expect(stage(p) == "looking, late" && p.readings.isEmpty)
         #expect(!p.states.contains(.taken) && !p.states.contains(.live))
-        let asked = p.sensor.askedOnes.count
         p.sensor.appEnded()
         p.launch()
         p.time.pass(120)
-        #expect(p.sensor.connects == 9 && p.sensor.askedOnes.count == asked)
+        #expect(p.sensor.connects == 18)
         p.sensor.letGo()
         p.sensor.run()
         p.time.pass(LinkKeeper.nameTakes)
-        #expect(p.sensor.connects == 10 && stage(p) == "connected")
-        #expect(p.reader.pairing?.peripheral == p.sensor.id && p.reader.pairing?.others == nil)
+        #expect(p.sensor.connects == 19 && stage(p) == "connected")
+        #expect(p.reader.pairing?.peripheral == p.sensor.id && p.reader.pairing?.doubted == nil)
+        #expect(p.reader.pairing?.unproven == nil)
     }
 
     /// A stranger's sensor beside ours costs ours no turn: it stays asked while the other one is tried.
@@ -395,6 +395,19 @@ import Testing
         #expect(p.sensor.askedOnes.isEmpty && stage(p) == "connected")
     }
 
+    /// Heard, and before its name could follow Sukrara looks anew: the wait for that name must not end in asking one that iOS has
+    /// let go of meanwhile, or the sensor would be passed by at each later call.
+    @Test func heardJustBeforeANewLook() {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.sensor.secondPacket = 5000
+        scan(p)
+        p.time.pass(41)  // it called a second ago
+        p.reader.look()
+        p.time.pass(180)
+        #expect(stage(p) == "connected" && p.reader.pairing?.peripheral == p.sensor.id)
+    }
+
     /// Locked just after the sensor was first heard: no name follows any more, so it is asked before iOS lets the app sleep.
     @Test func lockedBeforeTheNameFollowed() {
         let p = Phone()
@@ -449,11 +462,168 @@ import Testing
         let p = Phone()
         p.sensor.isDark = true
         p.sensor.saysItIs = nil
-        p.sensor.refusesOnce = true
+        p.sensor.goodbyes = 1
         scan(p)
         p.time.pass(60)
         #expect(stage(p) == "connected" && p.reader.pairing?.peripheral == p.sensor.id)
         #expect(p.sensor.connects == 3 && p.sensor.fullPairings == 2)
+    }
+
+    /// Two goodbyes too: the short way with a key that it never took is refused in between, and says nothing of whose it is.
+    @Test func twoGoodbyesAreStillGlitches() {
+        let p = Phone()
+        p.sensor.isDark = true
+        p.sensor.saysItIs = nil
+        p.sensor.goodbyes = 2
+        scan(p)
+        p.time.pass(60)
+        #expect(stage(p) == "connected" && p.sensor.fullPairings == 3)
+        #expect(p.reader.pairing?.others == nil && p.reader.pairing?.doubted == nil)
+    }
+
+    /// Ours after a bad quarter of an hour: by all signs another person's, and still asked again, with the iPhone never
+    /// unlocked meanwhile. Only a name that says so writes a sensor off for good.
+    @Test(arguments: [false, true]) func oursIsNeverPassedByForGood(restarts: Bool) {
+        let p = Phone()
+        p.sensor.isDark = true
+        p.sensor.saysItIs = nil
+        p.sensor.goodbyes = LinkKeeper.refusalsToLeave
+        scan(p)
+        p.time.pass(120)
+        let tries = p.sensor.connects
+        #expect(p.reader.pairing?.doubted?.keys.first == p.sensor.id && p.reader.pairing?.isProven == false)
+        p.time.pass(LinkKeeper.longRest / 2)
+        #expect(p.sensor.connects == tries)
+        // iOS ends the app and starts it: what is left of the hour stays
+        if restarts {
+            p.sensor.appEnded()
+            p.launch()
+        }
+        p.time.pass(LinkKeeper.longRest / 2)
+        #expect(stage(p) == "connected, late" || stage(p) == "connected")
+        #expect(p.reader.pairing?.peripheral == p.sensor.id && p.reader.pairing?.doubted == nil)
+    }
+
+    /// Its yes got lost, and then the key it took is refused once by a glitch: it may take no second full pairing, so that key
+    /// has its turn again, and isn't lost for the one of a pairing that failed.
+    @Test(arguments: [FakeSensor.Once.hangsUpAtTheStart, .refusesThePIN], [1, 2])
+    func aGoodKeyOutlivesGoodbyes(once: FakeSensor.Once, goodbyes: Int) {
+        let p = Phone()
+        p.sensor.isDark = true
+        p.sensor.saysItIs = nil
+        (p.sensor.dropsAfterYes, p.sensor.isWeak) = (true, true)
+        (p.sensor.pairsOnce, p.sensor.shortGoodbyes) = (once, goodbyes)
+        scan(p)
+        p.time.pass(1800)
+        #expect(stage(p)?.hasPrefix("connected") == true && p.reader.pairing?.key == p.sensor.kept)
+        #expect(p.reader.pairing?.unproven == nil)
+    }
+
+    /// The same with the screen on, where its name says that it is ours.
+    @Test(arguments: [FakeSensor.Once.hangsUpAtTheStart, .refusesThePIN])
+    func aGoodKeyOutlivesGoodbyesInTheOpenApp(once: FakeSensor.Once) {
+        let p = Phone()
+        (p.sensor.dropsAfterYes, p.sensor.isWeak) = (true, true)
+        (p.sensor.pairsOnce, p.sensor.shortGoodbyes) = (once, 2)
+        scan(p)
+        p.time.pass(1800)
+        #expect(!p.states.contains(.taken) && p.reader.pairing?.key == p.sensor.kept && p.sensor.kept != nil)
+    }
+
+    /// The app ends before the right key had its turn: it is in the Keychain beside the later one.
+    @Test func bothKeysOutliveTheApp() throws {
+        let p = Phone()
+        p.sensor.isDark = true
+        p.sensor.saysItIs = nil
+        (p.sensor.dropsAfterYes, p.sensor.isWeak) = (true, true)
+        (p.sensor.pairsOnce, p.sensor.shortGoodbyes) = (.refusesThePIN, 1)
+        scan(p)
+        while p.reader.pairing?.unproven?[p.sensor.id]?.count != 2 { p.time.pass(1) }
+        let key = try #require(p.sensor.kept)
+        #expect(p.reader.pairing?.unproven?[p.sensor.id]?.first == key)
+        p.sensor.appEnded()
+        p.launch()
+        p.time.pass(60)
+        #expect(stage(p) == "connected" && p.reader.pairing?.key == key)
+    }
+
+    /// The phone that started it was an hour wrong. In the dark it isn't believed, and nothing of it is told; its name still
+    /// finds it, with the key it took: a second full pairing it may refuse.
+    @Test func startedByAPhoneWithAWrongClock() {
+        let p = Phone()
+        p.sensor.isDark = true
+        p.sensor.saysItIs = nil
+        p.sensor.pairsOnce = .hangsUpAtTheStart
+        scan(p, start: p.time.now - 60_000 + 3600, really: p.time.now - 60_000)
+        p.time.pass(60)
+        #expect(p.readings.isEmpty && p.reader.pairing?.others == nil && p.reader.pairing?.peripheral == nil)
+        #expect(p.sensor.connects == 1)
+        p.sensor.appEnded()
+        p.launch()
+        p.sensor.isDark = false
+        p.reader.look()
+        p.sensor.run()
+        p.time.pass(60)
+        #expect(p.reader.pairing?.isProven == true && p.sensor.fullPairings == 1)
+        // and from then on its own minutes say when it started
+        p.live(1002...1002)
+        #expect(p.states.last == .live && abs(p.reader.pairing!.start - (p.time.now - 60 * 1003)) < 120)
+    }
+
+    /// The rest after tries that broke is a wish that iOS may forget: whoever wakes Sukrara asks anew.
+    @Test func aRestThatIOSForgot() {
+        let p = Phone()
+        p.sensor.isDark = true
+        p.sensor.saysItIs = nil
+        (p.sensor.isWeak, p.sensor.dropsAt, p.sensor.losesDelays) = (true, 0x09, true)
+        scan(p)
+        p.time.pass(300)
+        #expect(p.sensor.connects == LinkKeeper.breaksToRest)
+        p.sensor.dropsAt = nil
+        // iOS wakes it too early: the rest goes on
+        p.reader.look()
+        p.sensor.run()
+        p.time.pass(60)
+        #expect(p.sensor.connects == LinkKeeper.breaksToRest)
+        p.time.pass(LinkKeeper.rest)
+        p.reader.look()
+        p.sensor.run()
+        p.time.pass(60)
+        #expect(stage(p)?.hasPrefix("connected") == true)
+    }
+
+    /// The same of the sensor that was read for days: the pause after links that broke. iOS tells of it without its name, and its
+    /// id is enough.
+    @Test func aPauseThatIOSForgot() {
+        let p = Phone()
+        scan(p)
+        p.live(1000...1001)
+        (p.sensor.isDark, p.sensor.isWeak, p.sensor.losesDelays) = (true, true, true)
+        p.sensor.dropsAt = 0x11
+        p.sensor.leave(itself: false)
+        p.sensor.run()
+        p.time.pass(100)
+        p.sensor.dropsAt = nil
+        let before = p.sensor.connects
+        #expect(p.states.last == .searching(isFirst: false))
+        p.reader.look()
+        p.sensor.run()
+        #expect(p.sensor.connects == before + 1 && p.states.last == .connecting(isFirst: false))
+    }
+
+    /// iOS doesn't know our sensor any more, and it is away: another person's is tried with our key, and left in peace too.
+    @Test func aStrangerWhileOursIsKnownAndAway() {
+        let p = Phone()
+        scan(p)
+        p.live(1000...1001)
+        p.sensor.appEnded()
+        (p.sensor.isDark, p.sensor.isNear, p.sensor.isKnown) = (true, false, false)
+        p.sensor.neighbours = [(UUID(), nil)]
+        let before = p.sensor.connects
+        p.launch()
+        p.time.pass(LinkKeeper.longRest / 2)
+        #expect(p.sensor.connects == before + LinkKeeper.refusalsToLeave)
+        #expect(p.reader.pairing?.isProven == true && p.reader.pairing?.refused == nil)
     }
 
     /// Its yes was lost with a goodbye: the key of then is still the one it takes.
@@ -520,7 +690,7 @@ import Testing
         p.sensor.dropsAt = 0x08
         p.reader.look()
         p.time.pass(300)
-        #expect(p.sensor.connects > 2 && p.reader.pairing?.unproven?[p.sensor.id] == key)
+        #expect(p.sensor.connects > 2 && p.reader.pairing?.unproven?[p.sensor.id] == [key])
         p.sensor.dropsAt = nil
         p.sensor.letGo()
         p.time.pass(1200)

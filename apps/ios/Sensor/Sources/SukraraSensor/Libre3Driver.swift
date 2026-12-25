@@ -16,8 +16,8 @@ struct SensorEvents {
     var started: (TimeInterval) -> Void
     /// The key that ours said yes to.
     var key: (Data) -> Void
-    /// The key a sensor gets now: it may say yes and not be heard. By iOS's id of that sensor.
-    var unproven: (UUID, Data) -> Void
+    /// The keys that a sensor may have taken: it may say yes and not be heard. By iOS's id of that sensor, all that it has.
+    var unproven: (UUID, [Data]) -> Void
     /// It said yes before, and turns this iPhone away now.
     var refused: () -> Void
     var ended: () -> Void
@@ -51,6 +51,8 @@ final class Libre3Driver: SensorDriver {
 
     /// Refusals in a row that mean the sensor is someone else's now. A clear no counts more than a lost link.
     static let refusalsToStop = 6
+    /// A key that a sensor may have taken goes once that sensor itself said no to it so often: once or twice is a glitch.
+    static let refusalsToForget = 3
     static let glucoseWait: TimeInterval = 120
     static let handshakeWait: TimeInterval = 40
     /// For one that may be somebody else's: a real one took 5 s.
@@ -76,13 +78,17 @@ final class Libre3Driver: SensorDriver {
     private var key: Data?
     /// The one ours said yes to.
     private var proven: Data?
-    /// Those that got no answer, each with the sensor it was made with: another person's never costs ours its key.
-    private var unproven: [UUID: Unproven]
+    /// Those that got no answer, the newest last, each with the sensor it was made with: another person's never costs ours its
+    /// key.
+    private var unproven: [UUID: [Unproven]]
     private struct Unproven {
         var key: Data
-        /// The sensor didn't take it since: the full pairing is next.
-        var isRefused = false
+        /// Its turn comes before the next full pairing.
+        var isDue = true
+        var refusals = 0
     }
+    /// What this connection tries, until it is known how that went. No key: the full pairing.
+    private var turn: (sensor: UUID, key: Data?)?
     /// Who is at the other end, by iOS's id.
     private var sensor: UUID?
     /// It said yes, and hasn't shown yet that it is the scanned one.
@@ -131,7 +137,7 @@ final class Libre3Driver: SensorDriver {
         self.log = log
         fill = GapFill(progress)
         proven = pairing.key
-        unproven = (pairing.unproven ?? [:]).mapValues { Unproven(key: $0) }
+        unproven = (pairing.unproven ?? [:]).mapValues { $0.map { Unproven(key: $0) } }
         hasEnded = pairing.ended != nil
         start = SensorStart(saved: pairing.start, clock: clock, moved: events.started)
     }
@@ -154,15 +160,19 @@ final class Libre3Driver: SensorDriver {
         link.wait(wait, .handshake) { [weak self] in
             guard let self, step != .done else { return }
             // a link that is there and a sensor that doesn't answer. Of one that may be somebody else's it says nothing
-            if step == .answer, !isTrial { refuse(by: 1) }
+            if step == .answer, !isTrial {
+                // silence, or a wait that iOS let come late: no word against the key
+                turnIsOver(.unanswered)
+                refuse(by: 1)
+            }
             fail("no end of the handshake in \(Int(wait)) s, \(step.rawValue)")
         }
         sensor = link.sensor
-        let last = sensor.flatMap { unproven[$0] }
-        key = proven ?? (last?.isRefused == false ? last?.key : nil)
+        key = proven ?? sensor.flatMap { unproven[$0]?.last(where: \.isDue)?.key }
         isFull = key == nil
+        turn = proven == nil ? sensor.map { ($0, key) } : nil
         if !isFull {
-            log("handshake: with the key of \(proven != nil ? "before" : "the last try")")
+            log("handshake: with the key of \(proven != nil ? "before" : "an earlier try")")
             startChallenge()
         } else {
             ephemeral = EphemeralKeyPair()
@@ -185,11 +195,12 @@ final class Libre3Driver: SensorDriver {
         } else if was != .idle {
             log("link lost, \(was.rawValue)")
         }
-        takeTurns(bySensor: bySensor)
-        reset()
         // Core Bluetooth connects whatever is there: only the sensor's answer proves that it still knows us. A weak signal
         // breaks links too, and never means that
-        if was == .answer, bySensor { refuse(by: 1) }
+        let isRefusal = was == .answer && bySensor
+        turnIsOver(isRefusal ? .refused : bySensor ? .unanswered : .broken)
+        reset()
+        if isRefusal { refuse(by: 1) }
     }
 
     func refused(_ channel: SensorChannel) -> Bool {
@@ -215,32 +226,60 @@ final class Libre3Driver: SensorDriver {
 
     private func fail(_ why: String) {
         log("dropping the link: \(why)")
-        takeTurns(bySensor: true)
+        turnIsOver(.unanswered)
         reset()
         link?.reconnect()
     }
 
-    /// Until a sensor has said yes, a key it may have kept and the full pairing take turns. The key goes only once that sensor
-    /// itself didn't take it: a link that the radio broke says nothing, and a sensor may do the full pairing only once.
-    private func takeTurns(bySensor: Bool) {
-        guard proven == nil, !isFull, bySensor, step != .done, step != .idle, let sensor else { return }
-        unproven[sensor]?.isRefused = true
+    private enum TurnEnd {
+        /// The sensor said no.
+        case refused
+        /// It fell silent, went away or spoke out of turn: that says nothing of the key, but another way may do better.
+        case unanswered
+        /// The radio lost it.
+        case broken
+    }
+
+    /// Until ours has said yes, the full pairing takes turns with all the keys that it may have taken unheard, the newest first:
+    /// it says yes to a key once, and a sensor may do the full pairing only once in its life (a Libre 3 Plus). So no key goes
+    /// for the one of a later pairing, but only once that sensor itself said no to it again and again.
+    private func turnIsOver(_ end: TurnEnd) {
+        guard let turn else { return }
+        self.turn = nil
+        guard var keys = unproven[turn.sensor] else { return }
+        if let key = turn.key {
+            guard end != .broken, let tried = keys.firstIndex(where: { $0.key == key }) else { return }
+            keys[tried].isDue = false
+            if end == .refused { keys[tried].refusals += 1 }
+            keys.removeAll { $0.refusals >= Self.refusalsToForget }
+        } else {
+            for i in keys.indices { keys[i].isDue = true }
+        }
+        keep(keys, of: turn.sensor)
+    }
+
+    private func keep(_ keys: [Unproven], of sensor: UUID) {
+        let isNew = keys.map(\.key) != unproven[sensor]?.map(\.key)
+        unproven[sensor] = keys
+        if isNew { events.unproven(sensor, keys.map(\.key)) }
     }
 
     /// The sensor said no, or left when it had to say yes.
     private func refuse(by count: Int) {
-        if link?.refusedUs() == true {
-            takeTurns(bySensor: true)
-            return reset()
-        }
+        turnIsOver(.refused)
+        // with a key of a try it may be ours all the same, which never took that one
+        if link?.refusedUs(counts: isFull || proven != nil) == true { return reset() }
         refusals += count
         log("not recognised by the sensor (\(refusals) of \(Self.refusalsToStop))")
         if proven != nil { events.refused() }
         guard refusals >= Self.refusalsToStop else { return }
-        log("another phone or app has the sensor: not connecting until it is scanned again")
+        log("another phone or app has the sensor: asking it once an hour until it is scanned again")
+        // of one that never said yes each key has its turn again; else one more no is enough
+        if proven == nil { refusals = 0 }
         reset()
         events.state(.taken)
-        link?.close()
+        // not for ever: with the iPhone locked nobody would ask again, and six goodbyes may be a bad quarter of an hour
+        link?.retreat()
     }
 
     /// One without a name that said yes may be another person's all the same: the minute it is in has to fit the start that the
@@ -253,7 +292,7 @@ final class Libre3Driver: SensorDriver {
             guard let start = start.time,
                 abs(clock.now() - TimeInterval(60 * (minute + 1)) - start) <= Self.startOff
             else {
-                log("its minutes don't fit the scan: another person's, let go")
+                log("its minutes don't fit the scan: let go")
                 link?.disown()
                 return false
             }
@@ -385,10 +424,7 @@ final class Libre3Driver: SensorDriver {
         r1 = Data(bytes.prefix(16))
         r2 = random()
         // kept before it is sent: if the link breaks now the sensor may have said yes already, and it says it once
-        if isFull, let sensor {
-            unproven[sensor] = Unproven(key: key)
-            events.unproven(sensor, key)
-        }
+        if isFull, let sensor { keep((unproven[sensor] ?? []) + [Unproven(key: key)], of: sensor) }
         let sealed = try Phase5Challenge.encrypt(
             plaintext: r1 + r2 + pairing.pin, sessionKey: key, nonce: Data(bytes.suffix(7)))
         go(.answer)
@@ -412,6 +448,7 @@ final class Libre3Driver: SensorDriver {
         cipher = try DataPlaneCrypto(sessionMaterial: secrets)
         authorizedAt = clock.now()
         step = .done
+        turn = nil
         log("authorized")
         link?.cancel(.handshake)
         if link?.isTrial == true { isUnsure = true } else { isKnown() }

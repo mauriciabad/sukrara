@@ -285,13 +285,19 @@ public final class Libre3Reader {
         log.add("reading sensor \(pairing.shortSerial)" + (pairing.key == nil ? ", for the first time" : ""))
         keeper.keep(
             name: pairing.address, id: pairing.peripheral, driver: driver, isAwaited: pairing.wait != nil,
-            others: pairing.others ?? [], knowsStart: pairing.start > 0,
-            identified: { [weak self] id in self?.save { ($0.peripheral, $0.others) = (id, nil) } },
+            others: pairing.others ?? [], doubted: pairing.doubted ?? [:], knowsStart: pairing.start > 0,
+            identified: { [weak self] id in
+                self?.save { ($0.peripheral, $0.others, $0.doubted) = (id, nil, nil) }
+            },
             isOther: { [weak self] id in
                 self?.save {
                     $0.others = ($0.others ?? []).union([id])
                     $0.unproven?[id] = nil
+                    $0.doubted?[id] = nil
                 }
+            },
+            isDoubted: { [weak self] id, until in
+                self?.save { $0.doubted = ($0.doubted ?? [:]).merging([id: until]) { $1 } }
             },
             changed: { [weak self] in self?.link($0) })
         link(keeper.phase)
@@ -331,9 +337,10 @@ public final class Libre3Reader {
     }
 
     private func link(_ phase: LinkKeeper.Phase) {
-        // the end and a taken sensor stay said when the link closes
+        // the end stays said when the link closes, and a taken sensor until it says yes
         switch state {
-        case .ended, .taken: if phase == .off || phase == .waiting { return }
+        case .ended: if phase == .off || phase == .waiting { return }
+        case .taken: if phase != .blocked { return }
         default: break
         }
         switch phase {
@@ -377,8 +384,8 @@ public final class Libre3Reader {
                     $0.wait?.yes = self.clock.now()
                 }
             },
-            unproven: { [weak self] sensor, key in
-                self?.save { $0.unproven = ($0.unproven ?? [:]).merging([sensor: key]) { $1 } }
+            unproven: { [weak self] sensor, keys in
+                self?.save { $0.unproven = ($0.unproven ?? [:]).merging([sensor: keys]) { $1 } }
             },
             refused: { [weak self] in
                 guard let self else { return }
@@ -394,7 +401,7 @@ public final class Libre3Reader {
     private func driver(_ said: SensorDriverState) {
         let now = Date(timeIntervalSince1970: clock.now())
         switch said {
-        case .handshake: if !isOver { set(.connecting(isFirst: isFirst)) }
+        case .handshake: if !isOver, state != .taken { set(.connecting(isFirst: isFirst)) }
         case .authorized:
             save { $0.refused = nil }
             tell(.heard(now))

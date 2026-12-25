@@ -170,7 +170,7 @@ import Testing
         p.sensor.leave()
         p.sensor.run()
         #expect(p.states.last == .taken)
-        #expect(!p.sensor.isPending)
+        #expect(p.sensor.delays.last == LinkKeeper.longRest)
         #expect(p.sensor.connects == 1 + Libre3Driver.refusalsToStop)
         // it isn't tried again and again
         p.reader.look()
@@ -181,6 +181,32 @@ import Testing
         p.sensor.pin = Data([1, 2, 3, 4])
         p.scan()
         p.live(1001...1001)
+        #expect(p.states.last == .live)
+    }
+
+    /// Six goodbyes in a row may be a bad quarter of an hour at the edge of reach: it is asked once an hour, for with the iPhone
+    /// locked nobody else would ever ask again. What home and No Readings say stays until it says yes.
+    @Test func takenIsNotForEver() {
+        let p = Phone()
+        p.sensor.callsEvery = 60
+        p.scan()
+        p.time.pass(60)
+        p.live(1000...1000)
+        p.sensor.isTaken = true
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.pass(600)
+        #expect(p.states.last == .taken)
+        let (tries, said) = (p.sensor.connects, p.states.count)
+        p.time.pass(LinkKeeper.longRest / 2)
+        #expect(p.sensor.connects == tries)
+        p.time.pass(LinkKeeper.longRest * 2)
+        #expect(p.sensor.connects == tries + 2 && p.states.count == said && p.states.last == .taken)
+        p.sensor.isTaken = false
+        for _ in 0..<61 where p.states.last == .taken { p.time.pass(60) }
+        #expect(p.states.last == .connecting(isFirst: false) && p.reader.refusedSince == nil)
+        let minute = Int((p.time.now - p.facts!.start.timeIntervalSince1970) / 60)
+        p.live(minute...minute)
         #expect(p.states.last == .live)
     }
 
@@ -269,7 +295,7 @@ import Testing
     @Test func aHalfPairingThatTheSensorForgot() {
         let p = Phone()
         var half = p.sensor.pairing
-        half.unproven = [p.sensor.id: Data(count: 16)]
+        half.unproven = [p.sensor.id: [Data(count: 16)]]
         #expect(p.reader.take(half))
         p.sensor.dropsAt = 0x11
         for _ in 0..<100 where p.sensor.connects < 2 { p.sensor.run(once: true) }

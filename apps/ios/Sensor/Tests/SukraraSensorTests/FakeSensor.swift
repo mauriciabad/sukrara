@@ -38,8 +38,15 @@ final class FakeSensor: SensorRadio {
     private(set) var kept: Data?
     /// The link breaks just after it said yes.
     var dropsAfterYes = false
-    /// It hangs up once where it should answer: a glitch.
-    var refusesOnce = false
+    /// So often it hangs up where it should answer a full pairing: glitches.
+    var goodbyes = 0
+    /// The same with the key of before.
+    var shortGoodbyes = 0
+    enum Once { case hangsUpAtTheStart, refusesThePIN }
+    /// It takes one full pairing in its life, as a Libre 3 Plus may: this is what it does at the next.
+    var pairsOnce: Once?
+    /// iOS forgets what it was asked to do later.
+    var losesDelays = false
     /// The ones beside it take any PIN.
     var neighboursSayYes = false
 
@@ -141,8 +148,14 @@ final class FakeSensor: SensorRadio {
             delegate?.connected()
             delegate?.ready(missing: [])
         }
-        // one that was asked is connected already
-        if isAsked { work.append((false, connect)) } else { atCall(of: at, connect) }
+        if losesDelays, delays.last ?? 0 > 0 { return }
+        // one that was asked is connected already. The short pauses are skipped
+        let pause = delays.last ?? 0
+        if isAsked {
+            work.append((false, connect))
+        } else {
+            atCall(of: at, after: pause < LinkKeeper.rest ? 0 : pause, connect)
+        }
     }
 
     /// The screen is dark: iOS tells of a sensor and not its name.
@@ -159,6 +172,8 @@ final class FakeSensor: SensorRadio {
 
     /// What iOS is asked to connect to, and what it has connected to, only to hear its name.
     private var asks: Set<UUID> = []
+    /// Heard in this search: iOS keeps nobody else to connect to.
+    private var seen: Set<UUID> = []
     private var met: Set<UUID> = []
 
     var hearsNames: Bool { !isDark }
@@ -167,7 +182,9 @@ final class FakeSensor: SensorRadio {
 
     func ask(_ id: UUID, delay: TimeInterval) {
         askedOnes.append(id)
+        guard seen.contains(id) else { return }
         asks.insert(id)
+        if delay > 0, losesDelays { return }
         hearAsked(id, after: delay)
     }
 
@@ -205,11 +222,13 @@ final class FakeSensor: SensorRadio {
     func search(for name: String) {
         isSearching = true
         searches += 1
+        seen = []
         if isHeld { return delegate!.saw(id, name: address) }
         let search = searches
         for other in neighbours {
             atCall(of: other.id) { [self] in
                 guard isSearching, searches == search else { return }
+                seen.insert(other.id)
                 delegate?.saw(other.id, name: nil)
                 // its second packet
                 if !isDark, let name = other.name { delegate?.saw(other.id, name: name) }
@@ -219,6 +238,7 @@ final class FakeSensor: SensorRadio {
         atCall(of: id) { [self] in
             guard isSearching, searches == search, isNear else { return }
             isKnown = true
+            seen.insert(id)
             guard let secondPacket else {
                 delegate?.saw(id, name: isDark ? nil : address)
                 return
@@ -312,6 +332,7 @@ final class FakeSensor: SensorRadio {
         case 0x02: certificateIn = Data()
         case 0x03:
             fullPairings += 1
+            if pairsOnce == .hangsUpAtTheStart, kept != nil { return leave() }
             if let refusesWith { return say(refusesWith) }
             if certificateIn == credential.certificate.raw { say(0x04) } else { leave() }
         case 0x09:
@@ -337,10 +358,15 @@ final class FakeSensor: SensorRadio {
             challengeIn = Data()
             say(0x08, r1 + nonce, on: .challenge)
         case 0x08:
-            if refusesOnce {
-                refusesOnce = false
+            if !phonePoint.isEmpty, goodbyes > 0 {
+                goodbyes -= 1
                 return leave()
             }
+            if phonePoint.isEmpty, shortGoodbyes > 0 {
+                shortGoodbyes -= 1
+                return leave()
+            }
+            if pairsOnce == .refusesThePIN, !phonePoint.isEmpty, kept != nil { return leave() }
             let aes = AESCCM.commonCryptoBlockEncrypt(key: trying)
             guard !isTaken, !isAtNeighbour || neighboursSayYes,
                 let plain = try? AESCCM.decrypt(
