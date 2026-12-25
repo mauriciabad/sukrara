@@ -344,7 +344,6 @@ class AlertMachine(
             is AlertInput.Slept -> {
                 shared?.slept(input.seconds, settings, now)
                 local.slept(input.seconds, localSettings(now), now)
-                out += reevaluate(now)
             }
 
             is AlertInput.Treatments -> {
