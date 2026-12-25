@@ -62,6 +62,10 @@ data class Ends(override val q: Int) : Question
 @Serializable @SerialName("rang")
 data class RangSo(val q: Int, val id: String, val heard: Heard, val why: String? = null) : ToLogic
 
+/** The PC sounds again: nothing in its settings keeps a ring silent any more. */
+@Serializable @SerialName("audible")
+data object Audible : ToLogic
+
 @Serializable
 enum class Heard {
     @SerialName("sukrara") SUKRARA,
@@ -353,7 +357,11 @@ data class PageToSignIn(val url: String, val redirect: String)
 data class Failed(val q: Int, val why: String) : ToWindow
 
 @Serializable @SerialName("damaged")
-data class Damaged(val what: String) : ToWindow
+data class Damaged(
+    val what: String,
+    /** Not damaged but another version's, and kept: `anew` = this version begins a new one, `back` = the one it had left is here again. */
+    val by: String? = null,
+) : ToWindow
 
 @Serializable @SerialName("glucose")
 data class Glucose(

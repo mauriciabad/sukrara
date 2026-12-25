@@ -72,6 +72,7 @@ window → {"m":"quit","q":9}   logic → {"m":"ok","q":9}   and it ends
 | The window dies | The job object ends the logic; `Sukrara.Restart` opens Sukrara again |
 | Both, or the PC's files are broken | The notice left with Windows shows: *Sukrara may have stopped* |
 | A saved file of the logic is damaged | It sets the file aside, sends `{"m":"damaged","what":"treatments"}` and goes on; the window tells the person |
+| A database is of another version of Sukrara | Each version keeps its own file: the other's is put aside under its version (`sukrara.db.seen-v4`), and the one this version had left comes back. `damaged` with `by`: `anew` (there was none: a new history begins) or `back`. The window says it. Nothing is converted |
 
 **A ring counts as rung only once it was heard**, and only then goes to the disk. Saved before, a crash in between would lose the
 alarm. So after a start of either side a `ring` with a sound may come again, **only when the logic never got `rang` for it**: nobody can
@@ -120,16 +121,19 @@ window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
   `rang` overtakes everything: it never waits behind an answer, and the logic takes it at once, for a `mute` may wait for the ring.
   `heard` = `sukrara` (its own sound), `windows` (Windows' instead), or `nobody`,
   which alone has a `why` (`notifications_off`, `no_device`, `muted`, `error`). No answer counts as `nobody`. What the rules do then is theirs:
-  they try again every minute for up to 15, until it is heard or a person has `opened` Sukrara. `high_check` is answered like the
-  others, but the logic doesn't wait for it or try it again. Heard by nobody because of how the PC is set (`notifications_off`, `no_device`,
-  `muted`), its tries end 15 min after the first, however long the alert lasts: each is one more banner.
+  after an `error` they try again every minute for up to 15, until it is heard or a person has `opened` Sukrara. `high_check` is answered
+  like the others, but the logic doesn't wait for it or try it again.
+- **A PC that is silent as it is set** (`notifications_off`, `no_device`, `muted`): a try would be one more banner and nothing else, so there
+  is none. The alert shows once and stays in the panel and on the taskbar; its own repeats come as everywhere else, each with its banner.
+  The window looks every 10 s whether the PC sounds again and says `{"m":"audible"}`: what still holds rings then, once, also hours
+  later. (Measured before, 2026-12-25, with a high on a muted PC: a try with each minute and each reading, 27 banners in 13 minutes.)
 - **Heard after all**: a sound that starts later than the answer may wait (speakers over Bluetooth, a PC that just woke) is told by a second
   `rang` with the same `q` and `id`, `heard: sukrara` or `windows`, and the alert isn't due again.
 - **Several at once** sound one after the other, the more serious first: very low before anything, then one like an alarm before one that
   sounds once, then low, *No data* (and what takes its place), the rest. One that waits behind a sound that is heard is answered
   `sukrara` at once, for its turn is certain. **Should it not come after all** (the speakers go, it can't be played, and Windows
   isn't heard instead), `rang` goes out again with the same `q` and `id`, `heard: nobody` and why: the alert is due again, within
-  a minute. Answered or muted before its turn: nothing more is
+  a minute, or once there are speakers. Answered or muted before its turn: nothing more is
   sent, that is no failure.
 - A ring the person answers before it sounds is `heard: windows`: they have seen it.
 - A ring that crosses a `mute` or `muteAll` sounds until its `ok`, and is silent then.

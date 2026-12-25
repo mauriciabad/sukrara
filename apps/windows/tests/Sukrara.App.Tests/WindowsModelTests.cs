@@ -324,6 +324,12 @@ public class SetupFlowTests
             Assert.Equal(step is SetupFlow.Step.Phone or SetupFlow.Step.Source, page.Skip is null);
             Assert.Equal(step == SetupFlow.Step.Welcome, page.Back is null);
         }
+        // and the last page says when this PC doesn't alert, with the way to Windows' own setting
+        while (model.Flow.Current is { } left) model.Skip(left);
+        var last = model.Page(host, close: () => { });
+        var sleep = Assert.IsType<NoticeRow>(Assert.Single(Assert.Single(last.Form!.Sections).Rows)).Content;
+        Assert.Equal("This PC gives no alerts while it sleeps", sleep.Title);
+        Assert.Equal("Power settings…", Assert.Single(sleep.Buttons).Title);
     }
 }
 

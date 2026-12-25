@@ -72,6 +72,13 @@ class DesktopStorage(
         val noted = noted(name)
         if (file.exists() && (noted.exists() || !whole(file))) damaged.opener()(file)
         noted.delete()
+        val own = if (type == PumpDatabase::class) PumpDatabase.VERSION else SukraraDatabase.VERSION
+        versionOf(file)?.takeIf { it != own }?.let { other ->
+            // another program may have it open for a moment
+            val parted = (1..TRIES).any { n -> damaged.exchange(file, other, own).also { if (!it && n < TRIES) Thread.sleep(AGAIN_MS) } }
+            // Room would empty it. Started again it may go; and if it never does, that is said, and nothing of theirs is gone
+            check(parted) { "$name of version $other can't be put aside" }
+        }
         val builder =
             when (type) {
                 SukraraDatabase::class -> Room.databaseBuilder<SukraraDatabase>(file.path)
@@ -101,6 +108,12 @@ class DesktopStorage(
         } catch (e: SQLiteException) {
             !e.damage
         }
+
+    /** The version of Sukrara's that [file] is of; null = there is none, or nothing is in it yet. */
+    private fun versionOf(file: File): Int? {
+        if (!file.exists()) return null
+        return sqlite.open(file.path).use { c -> c.prepare("PRAGMA user_version").use { if (it.step()) it.getLong(0).toInt() else 0 } }.takeIf { it != 0 }
+    }
 
     private fun read(file: File) {
         val buffer = ByteArray(1 shl 20)
@@ -208,6 +221,10 @@ class DesktopStorage(
         const val FIRST = "1"
         private const val ROWID = "salvage_rowid"
         private const val BATCH = 200
+
+        /** Two seconds for a program that has a database open. */
+        private const val TRIES = 20
+        private const val AGAIN_MS = 100L
         private const val STEP = 32L
         private const val MOST_STEP = 1L shl 24
     }

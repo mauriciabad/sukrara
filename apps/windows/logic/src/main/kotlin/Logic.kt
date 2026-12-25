@@ -9,6 +9,7 @@ import app.mauri.sukrara.PumpUnheard
 import app.mauri.sukrara.SourceRecord
 import app.mauri.sukrara.SourceStore
 import app.mauri.sukrara.alerts.AlertEvent
+import app.mauri.sukrara.alerts.AlertInput
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.PumpAlertKind
@@ -584,6 +585,12 @@ class Logic(
     }
 
     fun rang(so: RangSo) = presenter.rang(so)
+
+    /** What this PC kept silent rings now, once, if it still holds. */
+    fun audible() {
+        presenter.audible()
+        scope.launch { alerts.process(AlertInput.Tick) }
+    }
 
     /** The person clicked or swiped what [slot] shows away. */
     suspend fun seen(

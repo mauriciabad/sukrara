@@ -76,10 +76,12 @@ people accept them. Whether GPL-3.0 needs an added permission for that is questi
 | The PC is switched off in the middle | Between the two renames, milliseconds, there is no version to start | **Nothing: a PC that is off drops the notice.** The one hole left |
 | It works, and is wrong later (a bad alert rule) | – | Nothing: the scenarios and the owner's own use are for that |
 
-**Going back can lose what is stored here.** Formats aren't migrated, so an older Sukrara over a newer one's files (tested, with
-the files there are): settings stay, but one the newer version stores another way is its default again, *without a word*; a
-treatment list of a newer format is set aside and starts empty, and the panel says so; mutes are gone; keys stay unless the newer
-version locks them another way, and then it asks to sign in or follow again. Nothing is written over: the files are still there.
+**Going back finds the history as it was.** Formats aren't migrated: each version keeps its own database. One whose history is stored another
+way puts the other's aside under its version (`sukrara.db.seen-v3`, the pump's the same) and begins its own, and *Go back* puts that one
+aside and finds the first again, as it was before the update (`DamagedDatabase.exchange`, `OtherVersionTest`). The panel says which of the two
+happened, and the sources that keep a history fill in the days between. They go with the rest when somebody deletes their history.
+What a newer version stores another way otherwise: settings stay, but one of those is its default again, *without a word*; mutes are gone; keys
+stay unless the newer version locks them another way, and then it asks to sign in or follow again.
 
 ## The notice
 
@@ -128,6 +130,33 @@ updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back
    signed`); that this Mac's key is that one is asked before anything starts (`windows-release.py key`).
 4. The GitHub release `windows-v<version>` with every file, and then (step `sparkle`) `website/public/appcast-windows.xml`, so no item names a
    download that isn't there yet.
+
+### An update that matters
+
+What a check by itself finds shows only in the panel, which may stay closed for weeks. When a version cures something that keeps the ones
+before from alerting, its items in the feed get Sparkle's mark, `<sparkle:criticalUpdate/>`:
+
+```
+python3 tools/release/windows-release.py matters 0.1.1
+```
+
+after `sign`, or any day later; then the feed goes to `main` as with a release. Every Sukrara from 0.1.0 on that has an older version then shows one
+ordinary Windows notification, *This version of Sukrara may not alert you*, once a version, also where it was skipped, and also when plain versions came after
+it. A PC learns of it with its daily check; one with *Check for updates automatically* off doesn't. Only for that: a mark on anything else would teach people to
+pass over it.
+
+### Taking a release back
+
+A version that harms (it doesn't alert, it doesn't open) is taken back in this order. No PC that has it goes back by itself: only a higher
+version reaches it.
+
+1. **Out of the feed**: delete its `<item>`s (one a processor) from `website/public/appcast-windows.xml`, commit, and bring that to `main`: the website is
+   published from there, and from then on no Sukrara is offered it.
+2. **Off the download button**: make its GitHub release a draft or delete it, and start the website's build by hand (`gh workflow run website.yml --ref
+   main`): the button's address is written when the site is built, and taking a release away doesn't build it. Until then the button answers 404. With no
+   other release of Windows the page says again that it is coming.
+3. **A cured version with a higher number**, also if it is the old code again, and `matters` if the bad one didn't alert. The number that was
+   taken back is never used again: a PC that has it would not take another file under the same one.
 
 The releases of the other apps don't wait for the Windows jobs, which are the slowest and say nothing of them: `release.py` goes on, and
 says so, when those are all that is red or still runs. A release with `windows` in it needs every job, and so does whatever lands on `next`.

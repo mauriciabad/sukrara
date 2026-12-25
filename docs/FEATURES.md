@@ -617,6 +617,30 @@ Sparkle's alert → *OK*; a scheduled check that fails stays quiet and tries aga
 reachable without a notification (the right-click menu, the panel, Settings › General) and read by VoiceOver (Sparkle's
 windows are standard AppKit; the row's *Install…* has the hint *Shows what's new and installs it*).
 
+## Updates (Windows, GitHub version)
+
+- **Why**: as on the Mac, a PC is often somebody's alarm on a desk. The installer from the website keeps itself current; how it is
+  packed, signed and put in place, and what happens when one goes wrong, is in [docs/66](66-windows-distribution.md).
+- **The feed**: `https://sukrara.mauri.app/appcast-windows.xml`, once a day while *Check for updates automatically* is on, and on every *Check
+  for updates…* (the icon's menu, Settings › General › Updates). A package that isn't signed with Sukrara's key, or isn't the version it
+  should be, installs nothing.
+- **Never over what the person is doing**: what a check by itself finds is a row in the panel, *Sukrara 0.2.0 is available* (*… is ready to
+  install*), with **Install…** and **Later**. *Download updates automatically* (off by default) only downloads: Sukrara never restarts by itself.
+- **The restart is the person's**: *Restart now*, not while an alert is up (the window says so, and when it can). A few seconds without
+  alerts; if the new version doesn't watch again within five minutes, Windows says so with **Go back** (docs/66 "The notice").
+- **One that matters** (a version cures something that keeps the ones before from alerting; the feed marks it): one Windows notification besides,
+  *This version of Sukrara may not alert you* · *Sukrara 0.2.0 cures it. Update it now.* Once a version, with Windows' ordinary sound, held back by *Do not
+  disturb*, also for a version that was skipped, which the panel offers again. A PC whose Sukrara can't alert anyway isn't told.
+- **Each version keeps its own history**: one that stores it another way begins a new one and leaves the other's in its place, and *Go back* finds the
+  history as it was before the update. The panel says which: *This version begins a new history* or *Your history is as it was before the update*.
+
+**States and exits**: *Turned off* (automatic checks off): nothing by itself; *Check for updates…* still works. *Checking*, *Downloading*: progress →
+*Cancel*. *Up to date* → *OK*. *Available* → *Install update*, *Later*, *Skip this version* (only *Check for updates…* offers it again, unless it
+matters). *Ready* → *Restart now* or *Later* (it stays ready). *Ready, with an alert up* → it waits, or *Later*. *Failed* (no answer, a cut
+download, a wrong signature, a full disk) → what went wrong, that this version goes on alerting, *Try again* or *Close*. *Not in place* after the
+restart → *OK*. *An update matters* (the notification) → a click opens the panel with its row, or its ×; it goes by itself once the new version
+runs. *A history of its own* → *OK*. Everything but Windows' own notifications is in the panel or Settings too, and read by Narrator.
+
 ## Updates (Android, GitHub version)
 
 - **Why** (#188): the phone is the wearer's alarm and the followers' source, and with no backwards compatibility on the
@@ -861,7 +885,8 @@ version can't read glucose yet*, and doesn't open the setup by itself.
 - **The first run** opens by itself once, only where glucose can be read. An answer never stops a source in use: *Yes* reads it until somebody
   is followed, and another source takes its place once it has connected, never by a sign-in that was cancelled. A step whose answer isn't true any
   more (going back and choosing another way) is open again. An invite that opens Sukrara for the first time shows after the
-  first page, which says what Sukrara isn't.
+  first page, which says what Sukrara isn't. Its last page says that the PC gives no alerts while it sleeps, with *Power settings…*. Removed
+  and installed again over the data that stayed, it asks for *Start with Windows* anew: that entry goes with the installation.
 - **The icon behind the ^** (`HiddenIcon`): with *Only the icon* chosen and Windows 11 keeping it behind the ^, the panel says so once, with
   *Taskbar settings…*. Windows 10 doesn't tell, so there is no tip there. Windows' own list is only read.
 
@@ -928,6 +953,10 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **By day and at night each rings by its own rules**, *like an alarm* included.
 - **Do not disturb**: alerts like an alarm pass it; the others only with *Sukrara alerts during Do not disturb*. Settings › Alerts › *Send
   test alert* says what would hold one back: notifications off, Do not disturb, the PC's or Sukrara's volume, no speakers.
+- **A silent PC says an alert once**: muted, without speakers, or with Sukrara's notifications or their sound off, each new try would be one
+  more banner, so there is none; the alert stays in the panel and on the taskbar, and its own repeats come as set. Once the PC sounds again (looked at
+  every 10 s) what still holds rings, once, also hours later; an alert of someone followed only while it is news (15 minutes). A sound that failed for
+  another reason is tried again every minute.
 - **Sukrara may have stopped** (`LastWord`, Windows only): one notification always waits in Windows for 2 minutes after *No data* would
   ring, moved on by every reading. If Sukrara dies, hangs or can't start, nobody moves it, and Windows shows it by itself with an
   alarm's sound, once, or until it is answered where *No data* rings like an alarm, and *Open Sukrara*. Taken away on *Quit*, before the
@@ -951,7 +980,7 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
 - **A broken installation** (*A part of Sukrara doesn't start*, *Sukrara isn't installed right*) is said the same way.
 
 **States and exits**: *An alert up* → *Treatment*, *Repeat less*, *Mute*, a click (the panel), its × (it repeats as set), or glucose back in
-range. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
+range. *Up on a silent PC* → the same, or the PC's sound on again. *Muted* → *Unmute* on the note that says so, in the panel or on Home. *Sukrara may have stopped* → *Open Sukrara*, or it goes by
 itself when Sukrara opens. *Notifications off, Do not disturb* → the notice in the panel and in Settings › Alerts opens Windows' page. *Sukrara stopped monitoring* → it comes
 back by itself, or *Quit*; its notification: *Open Sukrara*, its × or *Mute all*, which end its sound. *Something was damaged* → *OK*. *That didn't work* after a button → the
 alert is there again, as it was.
