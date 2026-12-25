@@ -144,7 +144,13 @@ class NightOfAnAlertTest {
     @Test
     fun `night alerts off - nothing is said of the night`() {
         show(day) { ui, edit -> AlertKindContent(AlertKind.VERY_LOW, ui, FakeClock(), AlertKindActions(edit)) {} }
-        for (line in listOf("At night too", "At night too: a notification", "At night: like an alarm", "At night: a notification", "At night: off")) {
+        for (line in listOf(
+            "At night too",
+            "At night too: a notification",
+            "At night: like an alarm",
+            "At night: a notification",
+            "At night: off",
+        )) {
             compose.onNodeWithText(line).assertDoesNotExist()
         }
     }
