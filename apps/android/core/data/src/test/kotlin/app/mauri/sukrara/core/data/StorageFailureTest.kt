@@ -207,6 +207,30 @@ class StorageFailureTest {
             }
         }
 
+    /** What waits is of the person whose history is here: another's never opens before it is saved. */
+    @Test
+    fun `another person's history waits until this one took the readings that wait`() =
+        runTest {
+            val room = InMemoryReadingsRepository()
+            var full = true
+            val refusing =
+                object : ReadingsRepository by room {
+                    override suspend fun upsert(readings: List<Reading>) {
+                        if (full) throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)")
+                        room.upsert(readings)
+                    }
+                }
+            val hub = HubReadings({ refusing }, recent(), MutableStateFlow(true)) { }
+            hub.upsert(listOf(reading(5, 91)))
+            var changed = 0
+            assertTrue(runCatching { hub.another { changed++ } }.exceptionOrNull() is IOException)
+            assertEquals(0, changed)
+            assertEquals("still there to be saved", listOf(91), hub.window(Instant.EPOCH).first().map { it.mgdl })
+            full = false
+            hub.another { changed++ }
+            assertEquals(1 to listOf(91), changed to room.all.map { it.mgdl })
+        }
+
     /** The start on a full phone: the database can't even be opened, and no reading has come yet. */
     @Test
     fun `a history that can't be opened leaves this phone's last hours on the card`() =
