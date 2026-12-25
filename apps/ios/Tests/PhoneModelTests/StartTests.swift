@@ -21,7 +21,7 @@ struct StartTests {
         isReady: Bool = true
     ) -> AppPage {
         AppPage.of(
-            knowsPhone: true, isReady: isReady, why: why, source: source, link: LinkFacts(state: link), phone: phone)
+            isReady: isReady, why: why, source: source, link: LinkFacts(state: link), phone: phone)
     }
 
     @Test func withoutASourceItIsTheFirstStart() {
@@ -33,12 +33,13 @@ struct StartTests {
 
     @Test func howARequestEndedIsSaidFirst() { #expect(page(SourceFacts(), setUp, link: .declined) == .home) }
 
-    @Test func nothingFlashesBeforeTheFactsAreThere() {
+    /// iOS may take minutes to answer anything, and the files some time: a page shows all the same.
+    @Test func aPageShowsBeforeAnythingIsKnown() {
         #expect(page(SourceFacts(), setUp, isReady: false) == .home)
         #expect(page(SourceFacts(), setUp, why: .noLogic) == .home)
-        let unknown = AppPage.of(
-            knowsPhone: false, isReady: true, why: .live, source: paired, link: LinkFacts(), phone: new)
-        #expect(unknown == .blank)
+        #expect(page(SourceFacts(), new, isReady: false) == .start)
+        // set up, and iOS hasn't said what it allows
+        #expect(page(paired, PhoneFacts(setUp: true)) == .home)
     }
 
     /// Set up as a follower before, now with a sensor: home comes when there is one.

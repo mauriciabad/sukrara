@@ -43,7 +43,12 @@ struct SilentLowPage: View {
                 }
                 Toggle(isOn: $noReadings) {
                     Text(verbatim: Words.alert(.noData))
-                    Text("When they stop for \(Durations.text(Int(rules[.noData].threshold)))")
+                    let time = Durations.text(Int(rules[.noData].threshold))
+                    if model.source.mustBeAsked {
+                        Text("When they stop for \(time) with Sukrara open")
+                    } else {
+                        Text("When they stop for \(time)")
+                    }
                 }
             } header: {
                 Text("Also Ring in Silent Mode")

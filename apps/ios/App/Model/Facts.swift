@@ -180,6 +180,10 @@ nonisolated struct SourceFacts: Codable, Equatable, Sendable {
     /// This phone reads the sensor itself, so it needs Bluetooth and scans.
     var readsSensor: Bool { person == .yours && kind == .sensor }
 
+    /// Nothing wakes this iPhone for it (an account, a site, another Sukrara): it is asked while the app may run, and
+    /// *No data* can't ring without it.
+    var mustBeAsked: Bool { kind != nil && kind != .sensor }
+
     /// The glucose comes from another Sukrara: someone else's, or your own other phone.
     var isLinked: Bool { kind == .sukrara }
 }

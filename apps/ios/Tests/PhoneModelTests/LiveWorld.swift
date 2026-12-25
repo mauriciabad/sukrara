@@ -41,6 +41,7 @@ final class LiveWorld {
         let seen = seen
         logic.start { seen.take($0) }
         await logic.settled()
+        logic.cameToFront()
         if let source { await tell(.source(source)) }
         await tell(.history(history))
     }
@@ -152,6 +153,12 @@ final class HandWake: WakeScheduling {
 final class Rings: AlertNotifying {
     /// One line a call: the kind when it rang, `(kind)` when it is only shown, `-group` when it goes.
     private(set) var lines: [String] = []
+    /// What iOS would ring by itself, by the newest plan.
+    private(set) var ahead: [RingAhead] = []
+    var aheadKinds: Set<String> {
+        Set(ahead.map { if case .alert(let firing, _) = $0.what { firing.kind.rawValue } else { "sensor ended" } })
+    }
+    func plan(_ rings: [RingAhead]) { ahead = rings }
     var rang: [String] { lines.filter { !$0.hasPrefix("(") && !$0.hasPrefix("-") } }
     var heard: ((AlertFiring, _ sound: Bool) -> Void)?
     var gone: ((AlertGroup) -> Void)?

@@ -93,12 +93,14 @@ final class OutsideTheApp: Outside {
         let before = line
         line = Task {
             await before?.value
-            await bring(state, stale: stale, inFront: inFront)
+            await bring(state, stale: stale, inFront: inFront, alertsGoOn: facts.ownSensor)
             release()
         }
     }
 
-    private func bring(_ state: GlucoseActivity.ContentState?, stale: Date?, inFront: Bool) async {
+    private func bring(
+        _ state: GlucoseActivity.ContentState?, stale: Date?, inFront: Bool, alertsGoOn: Bool
+    ) async {
         let all = Activity<GlucoseActivity>.activities
         var running = all.filter { $0.activityState == .active || $0.activityState == .stale }
         if running.isEmpty, all.contains(where: { $0.activityState == .dismissed }) {
@@ -128,7 +130,7 @@ final class OutsideTheApp: Outside {
         // ActivityKit's own, which any thread may ask
         nonisolated(unsafe) let a = first
         if age > Self.ends {
-            let over = GlucoseActivity.ContentState(card: nil, at: state.at)
+            let over = GlucoseActivity.ContentState(card: nil, at: state.at, alertsGoOn: alertsGoOn)
             await a.end(ActivityContent(state: over, staleDate: nil), dismissalPolicy: .default)
         } else {
             await a.update(content)

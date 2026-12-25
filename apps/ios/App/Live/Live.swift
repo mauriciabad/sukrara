@@ -53,6 +53,9 @@ final class Live {
     }
 
     #if DEBUG
+        /// The hub of `example`.
+        private(set) static var exampleLogic: LiveLogic?
+
         /// `-example live`: made-up glucose through the real hub, in files of its own.
         static func example(every seconds: Double) -> AppModel {
             let home = URL.temporaryDirectory.appending(path: "example", directoryHint: .isDirectory)
@@ -62,6 +65,7 @@ final class Live {
                     let logic = ringing(
                         desk: ExampleDesk(every: seconds), files: LiveFiles(paths: SukraraPaths(home: home)),
                         outside: OutsideTheApp.shared)
+                    exampleLogic = logic
                     let model = AppModel(logic: logic, phone: ThisPhone())
                     connect(logic, model)
                     return model
@@ -70,6 +74,7 @@ final class Live {
             let logic = LiveLogic(
                 desk: ExampleDesk(every: seconds), files: LiveFiles(paths: SukraraPaths(home: home)),
                 notifier: SilentNotifier(), outside: nil)
+            exampleLogic = logic
             return AppModel(logic: logic, phone: UnconnectedPhone())
         }
     #endif

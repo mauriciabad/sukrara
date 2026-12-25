@@ -14,6 +14,8 @@ nonisolated struct GlucoseActivity: ActivityAttributes {
         var card: Data?
         /// The reading's time.
         var at: Date
+        /// The alerts don't need Sukrara open: said when it has ended. An account or a followed phone can't promise it.
+        var alertsGoOn = false
 
         var snapshot: WidgetSnapshot? {
             card.flatMap { try? ($0 as NSData).decompressed(using: .lzfse) as Data }.flatMap(WidgetSnapshot.decode)

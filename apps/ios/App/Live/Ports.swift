@@ -83,4 +83,6 @@ nonisolated struct OutsideFacts: Sendable {
     var alerts = AlertFacts()
     var glucose = GlucoseFacts()
     var look = LookFacts()
+    /// This iPhone reads the sensor itself: its alerts ring whether Sukrara is open or not.
+    var ownSensor = false
 }

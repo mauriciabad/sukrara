@@ -318,14 +318,13 @@ struct AccountPage: View {
     }
 }
 
-/// Said where a source from the internet or another phone is chosen, and nowhere else: iOS decides when a sleeping app may ask.
+/// Said where a source is chosen that must be asked (an account, a site, another phone) and in Alert Reliability: iOS decides
+/// when a sleeping app may ask, and *No data* can't ring for it ahead (SPEC §1).
 struct LateNote: View {
     var body: some View {
         Section {
         } footer: {
-            Text(
-                "While the iPhone is locked or shows another app, iOS lets Sukrara ask only now and then, about every 20 minutes or more. Alerts can come late: keep your other alarm on."
-            )
+            Text("Alerts come only while Sukrara is open. Locked, iPhone lets it look now and then.")
             // `.primary` would be the footer's own grey
             .foregroundStyle(Color.primary)
         }
