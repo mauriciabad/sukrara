@@ -40,13 +40,73 @@ struct AppModelTests {
         #expect(await model.logCarbs(15) == Problem(doing: .log, why: .noLogic))
     }
 
-    @Test func aFollowerChangesOnlyItsOwn() throws {
+    /// Which entries are whose the logic says: another follower's look like this phone's (`o`).
+    @Test func aFollowerChangesOnlyItsOwn() async throws {
         let model = DebugScene.following.model()
-        let theirs = try #require(model.treatments.first)
-        #expect(!model.canChange(theirs))
-        var mine = theirs
-        mine.o = .follower
-        #expect(model.canChange(mine))
+        var theirs = try #require(model.treatments.first)
+        #expect(model.lock(theirs) == .entry(.others))
+        theirs.o = .follower
+        #expect(model.lock(theirs) == .entry(.others))
+        #expect(await model.add([(.carbs, 20, "")], at: Int64(Date.now.timeIntervalSince1970)) == nil)
+        let mine = try #require(model.treatments.first)
+        #expect(mine.o == .follower)
+        #expect(model.lock(mine) == nil)
+    }
+
+    @Test func whatThePumpGaveIsLocked() throws {
+        let model = DebugScene.setChange.model()
+        #expect(model.treatments.filter { model.lock($0) == .entry(.pump) }.count == 1)
+        let change = try #require(model.treatments.first)
+        #expect(change.k == .site)
+        #expect(model.lock(change) == nil)
+    }
+
+    @Test func aFollowerWhoMayNotAddIsToldWhy() {
+        let model = DebugScene.followingReadOnly.model()
+        #expect(model.logLock == .notAllowed(Followed(whose: .theirs, name: "Ana")))
+        #expect(!model.logsInOneTap)
+    }
+
+    /// Your own glucose from your other phone: yours, so with carbs in one tap, and written as a follower's.
+    @Test func yourOtherPhoneIsStillYou() async {
+        let model = DebugScene.otherPhone.model()
+        #expect(model.logsInOneTap)
+        #expect(await model.logCarbs(15) == nil)
+        #expect(model.treatments.first?.o == .follower)
+    }
+
+    @Test func deletedInTheLogTheOneTapCarbsHaveNoUndoLeft() async throws {
+        let model = DebugScene.low.model()
+        #expect(await model.logCarbs(15) == nil)
+        let entry = try #require(model.treatments.first)
+        #expect(await model.delete(entry) == nil)
+        #expect(model.oneTap == nil)
+        #expect(model.lastChange?.kind == .deleted)
+    }
+
+    /// Insulin quiets a high, and taking it back rings for a high again, not for a low.
+    @Test func aHighGoesBackToAHigh() async throws {
+        let model = DebugScene.high.model()
+        #expect(await model.add([(.rapid, 2, "")], at: Int64(Date.now.timeIntervalSince1970)) == nil)
+        #expect(model.alerts.quiets.first?.kind == .high)
+        let change = try #require(model.change)
+        #expect(await model.undo(change) == nil)
+        #expect(model.alerts.card.status == .needed(.high))
+    }
+
+    /// Whatever ended it, without a source there is the first start, and nothing set up before is asked again.
+    @Test(arguments: [DebugScene.following, .waiting, .declined]) func stoppingLeadsToTheFirstStart(
+        scene: DebugScene
+    ) async {
+        let model = scene.model()
+        await model.readPhone()
+        #expect(model.page == .home)
+        #expect(await model.stopFollowing() == nil)
+        #expect(model.page == .start)
+        #expect(StartStep.resumed(model.source, model.phone) == [])
+        let invite = InviteFacts(link: "https://sukrara.mauri.app/join#example", by: "Ana")
+        #expect(await model.join(invite, whose: .theirs, as: "") == nil)
+        #expect(model.page == .home)
     }
 
     @Test func theGlucoseThenIsTheNearestReading() throws {

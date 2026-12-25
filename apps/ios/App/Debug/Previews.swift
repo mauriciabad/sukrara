@@ -12,6 +12,11 @@
     #Preview("Low", traits: .scene(.low)) { HomeView() }
     #Preview("Very low", traits: .scene(.veryLow)) { HomeView() }
     #Preview("Low, after 15g", traits: .scene(.afterCarbs)) { HomeView() }
+    #Preview("Low, after 15g, not muted", traits: .scene(.carbsAndStillLow)) { HomeView() }
+    #Preview("A set change", traits: .scene(.setChange)) { HomeView() }
+    #Preview("Bluetooth refused", traits: .scene(.bluetoothRefused)) { HomeView() }
+    #Preview("Following, may not add", traits: .scene(.followingReadOnly)) { HomeView() }
+    #Preview("Your other phone", traits: .scene(.otherPhone)) { HomeView() }
     #Preview("Lows muted by hand", traits: .scene(.lowsMuted)) { HomeView() }
     #Preview("All muted", traits: .scene(.muted)) { HomeView() }
     #Preview("High", traits: .scene(.high)) { HomeView() }

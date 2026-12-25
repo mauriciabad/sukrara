@@ -55,10 +55,49 @@ struct WordsTests {
     }
 
     @Test func levels() {
-        #expect(Words.level(.low, 70, .mgdl) == "Below 70")
-        #expect(Words.level(.veryLow, 55, .mgdl) == "55 or less")
-        #expect(Words.level(.high, 180, .mmol) == "10.0 or more")
+        #expect(Words.level(.low, 70, .mgdl) == "Below 70 mg/dL")
+        #expect(Words.level(.veryLow, 55, .mgdl) == "55 mg/dL or less")
+        #expect(Words.level(.high, 180, .mmol) == "10.0 mmol/L or more")
         #expect(Words.level(.noData, 20, .mgdl) == "After 20 min")
+    }
+
+    @Test func theSameRefusalMeansAnotherThingByWhatWasAsked() {
+        func text(_ doing: Doing, _ why: Refusal) -> String { Words.text(Problem(doing: doing, why: why)) }
+        #expect(text(.signIn, .refused) == "The email or the password isn't right.")
+        #expect(text(.follow, .refused) == "Something went wrong. Try again.")
+        #expect(text(.log, .notAllowed) == "This phone can't add or change treatments here.")
+        #expect(text(.mute, .notAllowed) == "Something went wrong. Try again.")
+        #expect(text(.picture, .notAnInvite) == "Choose a picture that shows the whole code.")
+        #expect(text(.mute, .offline) == "No internet. Connect and try again.")
+    }
+
+    @Test func shakingSaysWhatItTakesBack() {
+        let carbs = entry(.carbs, 20)
+        #expect(Words.undoName(LogChange(.added, [carbs])) == "20g carbs")
+        #expect(Words.undoName(LogChange(.deleted, [carbs])) == "Deleting 20g carbs")
+    }
+
+    @Test func whatIsOffIsNamed() {
+        func off(
+            _ notifications: PhoneFacts.Permission, _ alarms: PhoneFacts.Permission, _ bluetooth: PhoneFacts.Permission
+        )
+            -> String
+        {
+            Words.off(
+                PhoneFacts(notifications: notifications, alarms: alarms, bluetooth: bluetooth), readsSensor: true)
+        }
+        #expect(off(.denied, .allowed, .allowed) == "Notifications are off")
+        #expect(off(.allowed, .denied, .allowed) == "Alarms are off")
+        #expect(off(.allowed, .allowed, .denied) == "Bluetooth is off for Sukrara")
+        #expect(off(.denied, .denied, .denied) == "Some permissions are off")
+    }
+
+    @Test func whoIsFollowed() {
+        let unnamed = Followed(whose: .theirs, name: nil)
+        #expect(Words.pageTitle(unnamed) == "Following")
+        #expect(Words.sentence(unnamed) == "The person you follow")
+        #expect(Words.pageTitle(Followed(whose: .yours, name: nil)) == "Your Other Phone")
+        #expect(Words.noReadings(.wearerQuiet, Followed(whose: .theirs, name: "Ana")) == "No readings from Ana")
     }
 
     @Test func undoneVersionsWinOverWhatTheyReplace() {

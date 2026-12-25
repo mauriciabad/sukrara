@@ -13,7 +13,6 @@
         private let scene: DebugScene
         private var facts: DebugFacts
         private var tell: (Fact) -> Void = { _ in }
-        private var hasScanned = false
 
         init(_ scene: DebugScene) {
             self.scene = scene
@@ -31,11 +30,11 @@
             tell(.why(facts.why))
             tell(.readings(facts.readings))
             tell(.sensor(facts.sensor))
-            tell(.treatments(facts.treatments))
+            tell(.treatments(LogFacts(entries: facts.treatments, locks: facts.locks)))
             tell(.alerts(facts.alerts))
             tell(.link(facts.link))
             tell(.source(facts.source))
-            tell(.look(LookFacts()))
+            tell(.look(facts.look))
         }
 
         private func done() -> Answer {
@@ -44,24 +43,30 @@
         }
 
         /// As long as a real answer may take, so that spinners are seen.
-        private func wait() async { try? await Task.sleep(for: .milliseconds(700)) }
+        private func wait(_ seconds: Double = 0.7) async { try? await Task.sleep(for: .seconds(seconds)) }
 
         func log(_ entries: [Treatment]) async -> Answer {
             for entry in entries {
                 facts.treatments.removeAll { $0.id == entry.id }
                 facts.treatments.append(entry)
             }
-            let isLow = facts.alerts.active.contains { $0.kind.isLowSide }
-            if isLow, let carbs = entries.first(where: { $0.k == .carbs }) {
-                if carbs.del { ringAgain() } else { facts.quietLow(by: carbs, .now) }
+            // carbs quiet a low, insulin a high
+            for (kind, rule, side) in [
+                (Treatment.Kind.carbs, facts.alerts.rules.muteAfterCarbs, AlertSide.low),
+                (.rapid, facts.alerts.rules.muteAfterInsulin, .high),
+            ] {
+                guard rule.on, facts.alerts.active.contains(where: { $0.kind.side == side }),
+                    let entry = entries.first(where: { $0.k == kind })
+                else { continue }
+                if entry.del { ringAgain() } else { facts.quiet(side, by: entry, minutes: rule.min) }
             }
             return done()
         }
 
         private func ringAgain() {
             facts.alerts.quiets = []
-            facts.alerts.card = CardAlerts(
-                status: facts.alerts.active.contains { $0.kind != .noData } ? .needed(.low) : .none)
+            let side = facts.alerts.active.first { $0.kind.side == .low || $0.kind.side == .high }?.kind.side
+            facts.alerts.card = CardAlerts(status: side.map { .needed($0 == .low ? .low : .high) } ?? .none)
         }
 
         func mute(_ side: AlertSide, minutes: Int) async -> Answer {
@@ -108,6 +113,11 @@
             return done()
         }
 
+        func set(look: LookFacts) async -> Answer {
+            facts.look = look
+            return done()
+        }
+
         func choose(_ person: Whose, _ kind: SourceKind) async -> Answer {
             facts.source = SourceFacts(person: person, kind: kind)
             return done()
@@ -119,53 +129,75 @@
                 ? .success(InviteFacts(link: invite, by: "Ana")) : .failure(.notAnInvite)
         }
 
-        func join(_ invite: InviteFacts, as name: String) async -> Answer {
+        func forgetInvite() async {
+            facts.link.opened = nil
+            tell(.link(facts.link))
+        }
+
+        func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer {
             await wait()
-            facts.follow(as: .requested(code: "4821"), .now)
-            facts.link.me = name
+            facts.follow(as: .requested(code: "4821"), whose: whose, .now)
+            facts.link.me = name.isEmpty ? nil : name
             return done()
         }
 
         func stopFollowing() async -> Answer {
+            let look = facts.look
             facts = DebugFacts(.firstStart, now: .now)
+            facts.look = look
             return done()
         }
 
-        /// The first scan finds a sensor the Libre app has, the second one takes it.
+        /// The first scan finds a sensor the Libre app has, the second one takes it. In *First start, a new sensor* and
+        /// from home there is no Libre app.
         func scanSensor() async -> Result<ScanOutcome, Refusal> {
-            await wait()
-            guard hasScanned else {
-                hasScanned = true
+            await wait(2)
+            if scene == .firstStart || scene == .invited, facts.source.pairing == .none {
+                facts.source.pairing = .libreAppHasIt
+                tell(.source(facts.source))
                 return .success(.libreAppHasIt)
             }
+            let (rules, look) = (facts.alerts.rules, facts.look)
             facts = DebugFacts(.warmUp, now: .now)
+            (facts.alerts.rules, facts.look) = (rules, look)
             tellAll()
             return .success(.paired)
         }
 
+        /// Any address with an @: nothing is sent, so a real password has no place here.
         func signInToLibreView(email: String, password: String) async -> Answer {
             await wait()
-            return email.contains("@") ? .success(()) : .failure(.refused)
+            guard email.contains("@") else { return .failure(.refused) }
+            facts.source.pairing = .signedIn
+            tell(.source(facts.source))
+            return .success(())
         }
     }
 
     /// What iOS would say, without its questions: a debug scene never leaves a permission behind.
     final class ScriptedPhone: Phone {
         private var state: PhoneFacts
+        private var asked = Date.distantFuture
 
         init(_ scene: DebugScene) {
-            let isFirst = scene == .firstStart || scene == .invited
+            let isFirst = scene.isFirstStart
             state =
                 isFirst
                 ? PhoneFacts()
                 : PhoneFacts(notifications: .allowed, alarms: .allowed, bluetooth: .allowed, setUp: true)
             if scene == .notificationsOff { state.notifications = .denied }
+            if scene == .bluetoothRefused { state.bluetooth = .denied }
         }
 
-        func facts() async -> PhoneFacts { state }
+        /// Refused, notifications are on when the app comes back: as if the person had turned them on in Settings.
+        func facts() async -> PhoneFacts {
+            if asked.addingTimeInterval(2) < .now { state.notifications = .allowed }
+            return state
+        }
 
         /// Notifications are refused, so that the page about it is seen too.
         func askToAlert(bluetooth: Bool) async {
+            asked = .now
             state.notifications = .denied
             state.alarms = .allowed
             if bluetooth { state.bluetooth = .allowed }

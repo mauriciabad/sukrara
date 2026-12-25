@@ -66,6 +66,31 @@ nonisolated enum Words {
         }
     }
 
+    /// What iOS puts after "Undo" when the phone is shaken: "Undo 2u rapid insulin", "Undo Deleting 20g carbs".
+    static func undoName(_ change: LogChange) -> String {
+        let what = change.entries.map(treatment).joined(separator: ", ")
+        return switch change.kind {
+        case .added: what
+        case .edited: String(localized: "Changing \(what)")
+        case .deleted: String(localized: "Deleting \(what)")
+        }
+    }
+
+    /// Why the log, or an entry of it, can't be changed here.
+    static func lock(_ why: LogLock) -> String {
+        switch why {
+        case .noLogic: String(localized: "This version can't add treatments yet")
+        case .notAllowed(let who):
+            switch who.whose {
+            case .theirs: String(localized: "\(sentence(who)) doesn't let this phone add treatments")
+            case .yours: String(localized: "Your other phone doesn't let this one add treatments")
+            }
+        case .entry(.others): String(localized: "Someone else logged it")
+        case .entry(.pump): String(localized: "It comes from the pump")
+        case .entry(.nightscout): String(localized: "It comes from Nightscout: change it there")
+        }
+    }
+
     /// What Save would mute, under the form: "Mutes highs for 1 h, lows for 15 min". nil = nothing, or not this phone's
     /// to say. The minutes are the settings' that are left at `now` for entries at `at`.
     static func mutes(rapid: Bool, carbs: Bool, at: Int64, now: Int64, rules: AlertSettings, mirroring: Bool)
@@ -128,21 +153,43 @@ nonisolated enum Words {
             ? String(localized: "Repeats every \(Durations.text(minutes))") : String(localized: "Doesn't repeat")
     }
 
-    /// An alert's level as its row says it: "Below 70", "55 or less", "180 or more", "After 20 min".
+    /// An alert's level as its row says it: "Below 70 mg/dL", "55 mg/dL or less", "180 mg/dL or more", "After 20 min".
     static func level(_ kind: AlertKind, _ threshold: Double, _ unit: GlucoseUnit) -> String {
-        let text = localNumber(AlertLimits.threshold(kind).text(threshold, unit))
+        let text = levelValue(kind, threshold, unit)
         return switch kind {
         case .low: String(localized: "Below \(text)")
         case .veryLow: String(localized: "\(text) or less")
-        case .high, .veryHigh, .extremelyHigh: String(localized: "\(text) or more")
-        case .fallingFast, .risingFast: String(localized: "\(text) \(unit.rateSymbol) or more")
-        case .noData: String(localized: "After \(Durations.text(Int(threshold)))")
+        case .high, .veryHigh, .extremelyHigh, .fallingFast, .risingFast: String(localized: "\(text) or more")
+        case .noData: String(localized: "After \(text)")
+        }
+    }
+
+    /// A level with its unit: "70 mg/dL", "2.0 mg/dL/min", "20 min".
+    static func levelValue(_ kind: AlertKind, _ threshold: Double, _ unit: GlucoseUnit) -> String {
+        let number = localNumber(AlertLimits.threshold(kind).text(threshold, unit))
+        return switch kind {
+        case .noData: Durations.text(Int(threshold))
+        case .fallingFast, .risingFast: "\(number) \(unit.rateSymbol)"
+        case .veryLow, .low, .high, .veryHigh, .extremelyHigh: "\(number) \(unit.symbol)"
         }
     }
 
     /// A number written with a point, with the decimal separator of the person's language.
     static func localNumber(_ text: String) -> String {
         text.replacingOccurrences(of: ".", with: AppLanguage.current.locale.decimalSeparator ?? ".")
+    }
+
+    /// Why there are no readings, as a block's title.
+    static func noReadings(_ state: WhyFacts.State, _ who: Followed) -> String {
+        switch state {
+        case .bluetoothOff: String(localized: "Bluetooth is off")
+        case .bluetoothRefused: String(localized: "Bluetooth is off for Sukrara")
+        case .sensorEnded: String(localized: "The sensor has ended")
+        case .wearerQuiet: String(localized: "No readings from \(person(who))")
+        case .offline: String(localized: "No internet")
+        case .maintenance: String(localized: "LibreView maintenance")
+        case .live, .sensorQuiet, .warmUp, .noLogic: String(localized: "No readings from the sensor")
+        }
     }
 
     // MARK: Following
@@ -156,8 +203,42 @@ nonisolated enum Words {
             : String(localized: "Last heard \(Durations.compact(minutes, .current)) ago")
     }
 
-    /// The person followed: their name, or "the person you follow".
-    static func person(_ name: String?) -> String { name ?? String(localized: "the person you follow") }
+    /// Who is followed, inside a sentence: their name, "the person you follow", "your other phone".
+    static func person(_ who: Followed) -> String {
+        switch who.whose {
+        case .yours: String(localized: "your other phone")
+        case .theirs: who.name ?? String(localized: "the person you follow")
+        }
+    }
+
+    /// The same where a sentence begins with it.
+    static func sentence(_ who: Followed) -> String {
+        let text = person(who)
+        return text.prefix(1).localizedUppercase + text.dropFirst()
+    }
+
+    /// The same as a page's title.
+    static func pageTitle(_ who: Followed) -> String {
+        switch who.whose {
+        case .yours: String(localized: "Your Other Phone")
+        case .theirs: who.name ?? String(localized: "Following")
+        }
+    }
+
+    // MARK: What iOS doesn't let through
+
+    /// "Alarms are off": what is off by its name, while it is one thing or the two that ring.
+    static func off(_ phone: PhoneFacts, readsSensor: Bool) -> String {
+        switch (
+            phone.notifications == .denied, phone.alarms == .denied, readsSensor && phone.bluetooth == .denied
+        ) {
+        case (true, false, false): String(localized: "Notifications are off")
+        case (false, true, false): String(localized: "Alarms are off")
+        case (false, false, true): String(localized: "Bluetooth is off for Sukrara")
+        case (true, true, false): String(localized: "Notifications and alarms are off")
+        default: String(localized: "Some permissions are off")
+        }
+    }
 
     // MARK: What didn't work
 
@@ -169,6 +250,7 @@ nonisolated enum Words {
         case .unmute: String(localized: "Still Muted")
         case .repeating, .settings, .choose: String(localized: "Not Changed")
         case .invite: String(localized: "This Invite Can't Be Used")
+        case .picture: String(localized: "No QR Code Found")
         case .follow: String(localized: "Not Following Yet")
         case .stopFollowing: String(localized: "Still Following")
         case .scan: String(localized: "The Sensor Wasn't Read")
@@ -176,17 +258,24 @@ nonisolated enum Words {
         }
     }
 
+    /// The same refusal means another thing by what was asked.
     static func text(_ problem: Problem) -> String {
-        switch problem.why {
-        case .noLogic: String(localized: "This version of Sukrara can't do it yet.")
-        case .offline: String(localized: "No internet. Connect and try again.")
-        case .notAllowed: String(localized: "They don't let this phone add treatments.")
-        case .refused: String(localized: "The email or the password isn't right.")
-        case .used: String(localized: "Another device used it. Ask for a new one.")
-        case .expired: String(localized: "It's too old. Ask for a new one.")
-        case .version: String(localized: "It comes from another version of Sukrara. Update both apps.")
-        case .notAnInvite: String(localized: "It isn't an invite to follow someone in Sukrara.")
-        case .notStored, .cancelled: String(localized: "Something went wrong. Try again.")
+        switch (problem.doing, problem.why) {
+        case (_, .noLogic): String(localized: "This version of Sukrara can't do it yet.")
+        case (_, .offline): String(localized: "No internet. Connect and try again.")
+        case (.picture, _): String(localized: "Choose a picture that shows the whole code.")
+        case (.log, .notAllowed), (.undo, .notAllowed):
+            String(localized: "This phone can't add or change treatments here.")
+        case (.signIn, .refused): String(localized: "The email or the password isn't right.")
+        case (.invite, .following), (.follow, .following):
+            String(localized: "You already follow someone, or asked to. Stop that first.")
+        case (.invite, .used), (.follow, .used): String(localized: "Another device used it. Ask for a new one.")
+        case (.invite, .expired), (.follow, .expired): String(localized: "It's too old. Ask for a new one.")
+        case (.invite, .version), (.follow, .version):
+            String(localized: "It comes from another version of Sukrara. Update both apps.")
+        case (.invite, .notAnInvite), (.follow, .notAnInvite):
+            String(localized: "It isn't an invite to follow someone in Sukrara.")
+        default: String(localized: "Something went wrong. Try again.")
         }
     }
 }

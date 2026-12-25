@@ -1,0 +1,89 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+
+/// What fills the app's window.
+nonisolated enum AppPage: Equatable, Sendable {
+    /// iOS hasn't told yet what it allows.
+    case blank
+    case start
+    case home
+
+    static func of(
+        knowsPhone: Bool, isReady: Bool, why: WhyFacts.State, source: SourceFacts, link: LinkFacts, phone: PhoneFacts
+    ) -> AppPage {
+        guard knowsPhone else { return .blank }
+        // home says *Starting…*, and what a build without logic is
+        if !isReady || why == .noLogic { return .home }
+        guard phone.setUp else { return .start }
+        // no source: the first start, whatever was set up before. How a request ended is said first, by home.
+        if source.person == nil { return link.state == .none ? .start : .home }
+        return source.readsSensor && source.pairing != .paired ? .start : .home
+    }
+}
+
+/// The steps that pair a sensor: in the first start, and from home for a new one.
+nonisolated enum SensorStep: Hashable, Sendable {
+    /// `atOnce`: iOS's scan sheet opens with the page, for the person just asked for it.
+    case scan(atOnce: Bool)
+    case libreAppHasIt
+    case stopLibreApp
+}
+
+/// What a step of the pairing led to.
+nonisolated enum SensorAnswer: Hashable, Sendable {
+    case next(SensorStep)
+    case paired
+    /// *Keep It in the Libre App*.
+    case left
+}
+
+/// The steps of the first start. Someone who follows: invite, silent mode, permissions, home. Someone with a sensor:
+/// where from, silent mode, permissions, the scan (and the Libre app, if it has the sensor), levels, home. What was
+/// answered in an earlier first start isn't asked again.
+nonisolated enum StartStep: Hashable, Sendable {
+    case whereFrom
+    /// Someone else, or your own other phone.
+    case followSomeone(Whose)
+    case scanCode(Whose)
+    case follow(InviteFacts, Whose)
+    case silentLow
+    case permissions
+    case permissionsOff
+    case sensor(SensorStep)
+    case levels
+
+    /// What comes once the source is chosen; nil = home.
+    static func afterSource(_ source: SourceFacts, _ phone: PhoneFacts) -> StartStep? {
+        if !phone.setUp { return .silentLow }
+        if source.readsSensor, phone.bluetooth == .notAsked { return .permissions }
+        return afterPermissions(source)
+    }
+
+    /// What comes when the permissions are settled; nil = home, for someone who follows is done.
+    static func afterPermissions(_ source: SourceFacts) -> StartStep? {
+        source.readsSensor ? .sensor(.scan(atOnce: true)) : nil
+    }
+
+    /// Where a first start that iOS ended goes on: at the step the facts say. Empty = its first page; nil = nothing is
+    /// left to ask.
+    static func resumed(_ source: SourceFacts, _ phone: PhoneFacts) -> [StartStep]? {
+        guard source.person != nil else { return [] }
+        if source.readsSensor {
+            switch source.pairing {
+            case .none: break
+            case .libreAppHasIt: return [.sensor(.scan(atOnce: false)), .sensor(.libreAppHasIt)]
+            case .signedIn: return [.sensor(.scan(atOnce: false)), .sensor(.stopLibreApp)]
+            case .paired: return phone.setUp ? nil : [.levels]
+            }
+        }
+        guard phone.setUp || (phone.notifications != .notAsked && phone.alarms != .notAsked) else {
+            return [.silentLow]
+        }
+        if source.readsSensor {
+            return phone.bluetooth == .notAsked ? [.permissions] : [.sensor(.scan(atOnce: false))]
+        }
+        return phone.setUp || phone.canAlert(readsSensor: false) ? nil : [.permissionsOff]
+    }
+}

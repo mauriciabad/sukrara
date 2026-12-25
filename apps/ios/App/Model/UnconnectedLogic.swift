@@ -22,9 +22,11 @@ final class UnconnectedLogic: Logic {
     func muteAll(_ mute: MuteAll) async -> Answer { no }
     func unmuteAll() async -> Answer { no }
     func set(alerts: AlertSettings) async -> Answer { no }
+    func set(look: LookFacts) async -> Answer { no }
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer { no }
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { .failure(.noLogic) }
-    func join(_ invite: InviteFacts, as name: String) async -> Answer { no }
+    func forgetInvite() async {}
+    func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { no }
     func stopFollowing() async -> Answer { no }
     func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.noLogic) }
     func signInToLibreView(email: String, password: String) async -> Answer { no }

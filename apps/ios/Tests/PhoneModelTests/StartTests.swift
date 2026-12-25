@@ -1,0 +1,90 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import Testing
+
+@testable import PhoneModel
+
+/// Which page the app opens on, and where the first start goes on, for which facts.
+struct StartTests {
+    private let sensor = SourceFacts(person: .yours, kind: .sensor)
+    private let paired = SourceFacts(person: .yours, kind: .sensor, pairing: .paired)
+    private let theirs = SourceFacts(person: .theirs, kind: .sukrara)
+    private let ownPhone = SourceFacts(person: .yours, kind: .sukrara)
+    private let new = PhoneFacts()
+    private let answered = PhoneFacts(notifications: .allowed, alarms: .allowed, bluetooth: .allowed)
+    private let setUp = PhoneFacts(notifications: .allowed, alarms: .allowed, bluetooth: .allowed, setUp: true)
+
+    private func page(
+        _ source: SourceFacts, _ phone: PhoneFacts, link: LinkFacts.State = .none, why: WhyFacts.State = .live,
+        isReady: Bool = true
+    ) -> AppPage {
+        AppPage.of(
+            knowsPhone: true, isReady: isReady, why: why, source: source, link: LinkFacts(state: link), phone: phone)
+    }
+
+    @Test func withoutASourceItIsTheFirstStart() {
+        #expect(page(SourceFacts(), new) == .start)
+        #expect(page(SourceFacts(), setUp) == .start)
+        #expect(page(theirs, setUp, link: .following) == .home)
+        #expect(page(paired, setUp) == .home)
+    }
+
+    @Test func howARequestEndedIsSaidFirst() { #expect(page(SourceFacts(), setUp, link: .declined) == .home) }
+
+    @Test func nothingFlashesBeforeTheFactsAreThere() {
+        #expect(page(SourceFacts(), setUp, isReady: false) == .home)
+        #expect(page(SourceFacts(), setUp, why: .noLogic) == .home)
+        let unknown = AppPage.of(
+            knowsPhone: false, isReady: true, why: .live, source: paired, link: LinkFacts(), phone: new)
+        #expect(unknown == .blank)
+    }
+
+    /// Set up as a follower before, now with a sensor: home comes when there is one.
+    @Test func aSensorHasToBePairedBeforeHome() { #expect(page(sensor, setUp) == .start) }
+
+    @Test func aFirstStartThatEndedGoesOnWhereItWas() {
+        #expect(StartStep.resumed(SourceFacts(), new) == [])
+        #expect(StartStep.resumed(theirs, new) == [.silentLow])
+        #expect(StartStep.resumed(theirs, answered) == nil)
+        var refused = answered
+        refused.notifications = .denied
+        #expect(StartStep.resumed(theirs, refused) == [.permissionsOff])
+        #expect(StartStep.resumed(sensor, new) == [.silentLow])
+        // iOS's scan sheet never opens by itself with the app
+        #expect(StartStep.resumed(sensor, answered) == [.sensor(.scan(atOnce: false))])
+        #expect(StartStep.resumed(paired, answered) == [.levels])
+        #expect(StartStep.resumed(paired, setUp) == nil)
+    }
+
+    /// The person was in Settings, turning off the Libre app's Bluetooth, when iOS ended Sukrara.
+    @Test func theLibreAppsPagesAreFoundAgain() {
+        var source = sensor
+        source.pairing = .signedIn
+        #expect(StartStep.resumed(source, answered)?.last == .sensor(.stopLibreApp))
+        source.pairing = .libreAppHasIt
+        #expect(StartStep.resumed(source, answered)?.last == .sensor(.libreAppHasIt))
+    }
+
+    @Test func whatWasAnsweredIsntAskedAgain() {
+        #expect(StartStep.afterSource(theirs, new) == .silentLow)
+        #expect(StartStep.afterSource(theirs, setUp) == nil)
+        #expect(StartStep.afterSource(ownPhone, setUp) == nil)
+        #expect(StartStep.afterSource(sensor, setUp) == .sensor(.scan(atOnce: true)))
+        // someone who followed was never asked for Bluetooth
+        var follower = setUp
+        follower.bluetooth = .notAsked
+        #expect(StartStep.afterSource(sensor, follower) == .permissions)
+    }
+
+    @Test func onlyASensorNeedsBluetooth() {
+        var phone = answered
+        phone.bluetooth = .denied
+        #expect(phone.canAlert(readsSensor: false))
+        #expect(!phone.canAlert(readsSensor: true))
+        phone.bluetooth = .notAsked
+        #expect(phone.canAlert(readsSensor: true))
+        #expect(!phone.hasEverything(readsSensor: true))
+    }
+}

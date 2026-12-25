@@ -28,19 +28,40 @@ nonisolated struct WhyFacts: Equatable, Sendable {
         /// Nothing comes from the sensor.
         case sensorQuiet
         case bluetoothOff
+        /// The person didn't let Sukrara use Bluetooth: turning it on in Control Center doesn't help.
+        case bluetoothRefused
         case warmUp
         case sensorEnded
         /// Following: their phone, or what it reads, is quiet.
         case wearerQuiet
         case offline
+        /// LibreView is down for maintenance, `until` its end (nil: not known).
+        case maintenance
         /// This build has nothing that could read or follow (`UnconnectedLogic`).
         case noLogic
     }
 
     var state = State.live
     var since: Date?
-    /// The warm-up's end.
+    /// The end of the warm-up or of the maintenance.
     var until: Date?
+}
+
+/// `treatments`: the log, and which of its entries this phone can't change.
+nonisolated struct LogFacts: Equatable, Sendable {
+    enum Lock: Equatable, Sendable {
+        /// Someone else logged it: only they and the wearer may change it (PROTOCOL-v2 "Writer scope").
+        case others
+        /// The pump gave it.
+        case pump
+        /// It came from a Nightscout site and is changed there.
+        case nightscout
+    }
+
+    /// Changed and deleted ones too, as they are kept.
+    var entries: [Treatment] = []
+    /// By the entry's id; one that isn't here can be changed.
+    var locks: [String: Lock] = [:]
 }
 
 /// A mute of everything.
@@ -108,6 +129,9 @@ nonisolated struct LinkFacts: Equatable, Sendable {
     var canWrite = false
     var path = Path.internet
     var heard: Date?
+    /// The invite whose link was opened and that nobody answered yet, already looked up. The logic keeps it, so it is
+    /// still there when iOS ended the app meanwhile.
+    var opened: InviteFacts?
 }
 
 /// An invite that was looked up: its own words, not proven.
@@ -123,8 +147,25 @@ nonisolated enum SourceKind: String, Hashable, CaseIterable, Sendable {
 
 /// `sources`: what was chosen; nil = not answered.
 nonisolated struct SourceFacts: Equatable, Sendable {
+    /// How far the pairing of the first sensor is. Once `paired` it stays so: a later scan only answers.
+    enum Pairing: Equatable, Sendable {
+        case none
+        /// The Libre app has the sensor, and its account is still to be given.
+        case libreAppHasIt
+        /// The account is known; the Libre app has to let go before the next scan.
+        case signedIn
+        case paired
+    }
+
     var person: Whose?
     var kind: SourceKind?
+    var pairing = Pairing.none
+
+    /// This phone reads the sensor itself, so it needs Bluetooth and scans.
+    var readsSensor: Bool { person == .yours && kind == .sensor }
+
+    /// The glucose comes from another Sukrara: someone else's, or your own other phone.
+    var isLinked: Bool { kind == .sukrara }
 }
 
 /// How the values are shown: settings this phone keeps.
@@ -140,7 +181,18 @@ nonisolated struct PhoneFacts: Equatable, Sendable {
     var notifications = Permission.notAsked
     var alarms = Permission.notAsked
     var bluetooth = Permission.notAsked
+    /// The first start was over once: its levels and permissions aren't asked again.
     var setUp = false
+
+    /// Nothing the alerts need was refused.
+    func canAlert(readsSensor: Bool) -> Bool {
+        notifications != .denied && alarms != .denied && (!readsSensor || bluetooth != .denied)
+    }
+
+    /// Everything the alerts need was allowed.
+    func hasEverything(readsSensor: Bool) -> Bool {
+        notifications == .allowed && alarms == .allowed && (!readsSensor || bluetooth == .allowed)
+    }
 }
 
 /// What happened when the phone was held to a sensor.

@@ -19,25 +19,27 @@ struct HomeBlockTests {
         change(&facts)
         var phone = PhoneFacts(notifications: .allowed, alarms: .allowed, bluetooth: .allowed, setUp: true)
         if scene == .notificationsOff { phone.notifications = .denied }
+        if scene == .bluetoothRefused { phone.bluetooth = .denied }
         return HomeBlock.of(
-            why: facts.why, alerts: facts.alerts, phone: phone, treatments: facts.treatments.filter { !$0.del },
-            oneTap: oneTap, logsInOneTap: facts.glucose.whose == .yours, now: now)
+            why: facts.why, alerts: facts.alerts, phone: phone, source: facts.source,
+            treatments: facts.treatments.filter { !$0.del }, oneTap: oneTap,
+            logsInOneTap: facts.glucose.whose == .yours, now: now)
     }
 
     @Test func nothingToAnswerShowsNoBlock() { #expect(blocks(.ordinary).isEmpty) }
 
     @Test func aLowOffersCarbsInOneTapOnlyToTheWearer() {
-        #expect(blocks(.low) == [.alert(.low, everyMin: 5, relaxed: false, quickCarbs: true)])
-        #expect(blocks(.followingLow) == [.alert(.low, everyMin: 5, relaxed: false, quickCarbs: false)])
+        #expect(blocks(.low) == [.alert(.low, everyMin: 5, relaxed: false, quickCarbs: .offered)])
+        #expect(blocks(.followingLow) == [.alert(.low, everyMin: 5, relaxed: false, quickCarbs: .none)])
     }
 
     @Test func aHighOffersNoCarbs() {
-        #expect(blocks(.high) == [.alert(.high, everyMin: 15, relaxed: false, quickCarbs: false)])
+        #expect(blocks(.high) == [.alert(.high, everyMin: 15, relaxed: false, quickCarbs: .none)])
     }
 
     @Test func repeatingLessShowsItsOwnMinutes() {
         let shown = blocks(.low, change: { $0.alerts.relaxed[.low] = 30 })
-        #expect(shown == [.alert(.low, everyMin: 30, relaxed: true, quickCarbs: true)])
+        #expect(shown == [.alert(.low, everyMin: 30, relaxed: true, quickCarbs: .offered)])
     }
 
     @Test func afterCarbsOnlyWhatWasLoggedHereCanBeUndone() throws {
@@ -50,15 +52,69 @@ struct HomeBlockTests {
         #expect(shown == [.treated(.low, carbs, until: until, undo: tap)])
     }
 
+    /// With *mute lows after carbs* off the alert goes on: the carbs stand in the buttons' place, with their *Undo*.
+    @Test func theSameCarbsArentOfferedAgainWhileTheyWork() {
+        let tap = LogChange(.added, [DebugFacts.entry(.carbs, 15, minutesAgo: 0, now)])
+        #expect(
+            blocks(.carbsAndStillLow, oneTap: tap)
+                == [.alert(.low, everyMin: 5, relaxed: false, quickCarbs: .logged(tap))])
+        let old = LogChange(.added, [DebugFacts.entry(.carbs, 15, minutesAgo: 15, now)])
+        #expect(
+            blocks(.carbsAndStillLow, oneTap: old) == [.alert(.low, everyMin: 5, relaxed: false, quickCarbs: .offered)])
+        // quiet for 10 min only: the alert that comes back asks for more
+        let shorter = blocks(
+            .low, change: { $0.alerts.rules.muteAfterCarbs.min = 10 },
+            oneTap: LogChange(.added, [DebugFacts.entry(.carbs, 15, minutesAgo: 11, now)]))
+        #expect(shorter == [.alert(.low, everyMin: 5, relaxed: false, quickCarbs: .offered)])
+    }
+
+    /// Where no block has the *Undo*, the line under the log's title does.
+    @Test func aBlockSaysWhetherItHasTheUndo() {
+        let tap = LogChange(.added, [DebugFacts.entry(.carbs, 15, minutesAgo: 1, now)])
+        #expect(blocks(.low, oneTap: tap).compactMap(\.undo) == [tap])
+        #expect(blocks(.ordinary, oneTap: tap).compactMap(\.undo).isEmpty)
+        #expect(blocks(.high, oneTap: tap).compactMap(\.undo).isEmpty)
+        #expect(
+            blocks(.low, change: { $0.alerts.muteAll = .untilTurnedOff }, oneTap: tap).compactMap(\.undo).isEmpty)
+    }
+
+    /// What decides whether a second tap is ignored: other buttons, never only another minute.
+    @Test func otherButtonsAreToldFromAnotherMinute() throws {
+        let offered = try #require(blocks(.low).first)
+        let tap = LogChange(.added, [DebugFacts.entry(.carbs, 15, minutesAgo: 0, now)])
+        let logged = try #require(blocks(.low, oneTap: tap).first)
+        let less = try #require(blocks(.low, change: { $0.alerts.relaxed[.low] = 30 }).first)
+        #expect(Set([offered, logged, less].map(\.buttons)).count == 3)
+        #expect(
+            HomeBlock.sideMuted(.low, until: now).buttons
+                == HomeBlock.sideMuted(.low, until: now.addingTimeInterval(60)).buttons)
+    }
+
+    @Test func refusedBluetoothIsSaidInsteadOfOffOrQuiet() {
+        #expect(blocks(.bluetoothRefused) == [.noReadings(.bluetoothRefused, canMute: true)])
+        var phone = PhoneFacts(notifications: .allowed, alarms: .allowed, bluetooth: .denied, setUp: true)
+        func shown(_ source: SourceFacts) -> [HomeBlock] {
+            HomeBlock.of(
+                why: WhyFacts(), alerts: AlertFacts(), phone: phone, source: source, treatments: [], oneTap: nil,
+                logsInOneTap: true, now: now)
+        }
+        // also before the readings stop; nobody else needs it
+        let sensor = SourceFacts(person: .yours, kind: .sensor, pairing: .paired)
+        #expect(shown(sensor).first == .noReadings(.bluetoothRefused, canMute: AlertFacts().rules[.noData].on))
+        #expect(shown(SourceFacts(person: .theirs, kind: .sukrara)).isEmpty)
+        phone.bluetooth = .allowed
+        #expect(shown(sensor).isEmpty)
+    }
+
     @Test func aVeryLowRingsBesideAQuietLow() {
         let shown = blocks(.afterCarbs, change: { $0.alerts.active = [.init(kind: .veryLow, firedAt: now)] })
-        #expect(shown == [.alert(.veryLow, everyMin: 5, relaxed: false, quickCarbs: true)])
+        #expect(shown == [.alert(.veryLow, everyMin: 5, relaxed: false, quickCarbs: .offered)])
     }
 
     @Test func aMuteThatRanOutQuietsNothing() {
         let shown = blocks(
             .lowsMuted, change: { $0.alerts.quiets = [.init(kind: .low, reason: .muted(until: now))] })
-        #expect(shown == [.alert(.low, everyMin: 5, relaxed: false, quickCarbs: true)])
+        #expect(shown == [.alert(.low, everyMin: 5, relaxed: false, quickCarbs: .offered)])
     }
 
     @Test func aMutedSideShowsAlsoWhenNothingRings() {
@@ -89,8 +145,8 @@ struct HomeBlockTests {
 
     @Test func aBuildWithoutLogicSaysOnlyThat() {
         let shown = HomeBlock.of(
-            why: WhyFacts(state: .noLogic), alerts: AlertFacts(), phone: PhoneFacts(), treatments: [], oneTap: nil,
-            logsInOneTap: true, now: now)
+            why: WhyFacts(state: .noLogic), alerts: AlertFacts(), phone: PhoneFacts(), source: SourceFacts(),
+            treatments: [], oneTap: nil, logsInOneTap: true, now: now)
         #expect(shown == [.noLogic])
     }
 

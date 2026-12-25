@@ -12,7 +12,9 @@ nonisolated enum Fact: Sendable {
     case why(WhyFacts)
     case readings([GraphReading])
     case sensor(SensorInfo?)
-    case treatments([Treatment])
+    /// The pump as the shared code keeps it; `.none` = no pump.
+    case pump(PumpState)
+    case treatments(LogFacts)
     case alerts(AlertFacts)
     case link(LinkFacts)
     case source(SourceFacts)
@@ -24,6 +26,8 @@ nonisolated enum Fact: Sendable {
 /// Why something asked for wasn't done: the words of docs/67's `failed`.
 nonisolated enum Refusal: Error, Equatable, Sendable {
     case notStored, notAllowed, offline, refused, used, expired, version, notAnInvite, cancelled
+    /// Someone is followed already, or was asked.
+    case following
     /// This build can't do it yet.
     case noLogic
 }
@@ -47,10 +51,18 @@ protocol Logic: AnyObject {
     func muteAll(_ mute: MuteAll) async -> Answer
     func unmuteAll() async -> Answer
     func set(alerts: AlertSettings) async -> Answer
+    func set(look: LookFacts) async -> Answer
 
+    /// Also asked while a source is in use: that one goes on, with its alerts, until the new one is there.
     func choose(_ person: Whose, _ kind: SourceKind) async -> Answer
+    /// Only reads the invite: nobody hears of it.
     func lookUp(invite: String) async -> Result<InviteFacts, Refusal>
-    func join(_ invite: InviteFacts, as name: String) async -> Answer
+    /// The opened invite isn't wanted: `LinkFacts.opened` goes.
+    func forgetInvite() async
+    /// `whose` = theirs, or your own on your other phone. Success = asked, and `link` said so before.
+    func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer
+    /// Also takes back a request and forgets one that ended without a yes. Afterwards no source is chosen, unless
+    /// another one was in use.
     func stopFollowing() async -> Answer
 
     /// Opens iOS's scan sheet and pairs the sensor held to it.

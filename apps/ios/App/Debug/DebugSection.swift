@@ -11,6 +11,11 @@
         var body: some View {
             if let stage {
                 Section {
+                    Button {
+                        stage.renew()
+                    } label: {
+                        Text(verbatim: "Begin This Scene Again")
+                    }
                     Picker(selection: Bindable(stage).scene) {
                         ForEach(DebugScene.allCases) { Text(verbatim: $0.name).tag($0) }
                     } label: {
@@ -29,12 +34,27 @@
     /// Which scene the app shows; a new one starts the screens anew.
     @Observable
     final class DebugStage {
-        var scene: DebugScene { didSet { model = scene.model() } }
+        var scene: DebugScene { didSet { renew() } }
         private(set) var model: AppModel
+        /// Another number is another model: everything on screen starts anew.
+        private(set) var run = 0
+        private var began = Date.now
 
         init(_ scene: DebugScene = .atLaunch) {
             self.scene = scene
             model = scene.model()
+        }
+
+        func renew() {
+            model = scene.model()
+            run += 1
+            began = .now
+        }
+
+        /// A scene's readings are made once: after five minutes away it begins again, with new ones. Not in the first
+        /// start, which the person leaves for Settings in its middle.
+        func comeBack() {
+            if model.page == .home, Date.now.timeIntervalSince(began) > 5 * 60 { renew() }
         }
     }
 

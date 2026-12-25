@@ -24,11 +24,20 @@ nonisolated enum HomePage: Equatable, Sendable {
     }
 }
 
+/// *15g carbs* and *20g carbs* of a low's block.
+nonisolated enum QuickCarbs: Equatable, Sendable {
+    /// Not a low, or not the wearer's phone.
+    case none
+    case offered
+    /// Just logged with one of them, and the alert goes on: the same carbs aren't offered as if nothing had happened.
+    case logged(LogChange)
+}
+
 /// The blocks between the card and the log, each with its way out. Only a choice of what to show: the alert rules
 /// decided before what is active and what is quiet.
 nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
     /// An alert rings: what helps, *Repeat Less*, *Mute*. `everyMin` = 0: it doesn't repeat.
-    case alert(AlertKind, everyMin: Int, relaxed: Bool, quickCarbs: Bool)
+    case alert(AlertKind, everyMin: Int, relaxed: Bool, quickCarbs: QuickCarbs)
     /// It is quiet because of what was logged.
     case treated(AlertKind, Treatment, until: Date, undo: LogChange?)
     /// This side is muted: by hand, or while glucose is on its way back (nil: no end of its own). Also while nothing of it
@@ -42,6 +51,33 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
     /// This build has no glucose.
     case noLogic
 
+    /// What its buttons do. When it changes, others take their place under the finger (`IgnoresSecondTap`).
+    var buttons: String {
+        switch self {
+        case .alert(let kind, _, let relaxed, let carbs):
+            let quick =
+                switch carbs {
+                case .none: "none"
+                case .offered: "offered"
+                case .logged(let change): change.id.uuidString
+                }
+            return "alert \(kind.side.rawValue) \(relaxed) \(quick)"
+        case .treated(let kind, _, _, let undo): return "treated \(kind.side.rawValue) \(undo?.id.uuidString ?? "")"
+        case .noReadings(let state, let canMute): return "readings \(state) \(canMute)"
+        case .cantRing(let notifications, _): return "phone \(notifications)"
+        case .sideMuted, .muted, .warmUp, .noLogic: return id
+        }
+    }
+
+    /// The one-tap carbs whose *Undo* this block has.
+    var undo: LogChange? {
+        switch self {
+        case .treated(_, _, _, let undo): undo
+        case .alert(_, _, _, .logged(let change)): change
+        case .alert, .sideMuted, .muted, .noReadings, .warmUp, .cantRing, .noLogic: nil
+        }
+    }
+
     /// One block of a sort at a time: a low that gets treated turns its block into the other.
     var id: String {
         switch self {
@@ -54,8 +90,8 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
     }
 
     static func of(
-        why: WhyFacts, alerts: AlertFacts, phone: PhoneFacts, treatments: [Treatment], oneTap: LogChange?,
-        logsInOneTap: Bool, now: Date
+        why: WhyFacts, alerts: AlertFacts, phone: PhoneFacts, source: SourceFacts, treatments: [Treatment],
+        oneTap: LogChange?, logsInOneTap: Bool, now: Date
     ) -> [HomeBlock] {
         if why.state == .noLogic { return [.noLogic] }
         var blocks: [HomeBlock] = []
@@ -75,14 +111,18 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
             }
         }
 
-        switch why.state {
+        // refused, nothing else about the readings helps: not that Bluetooth is off, nor *No Readings*
+        let refused = source.readsSensor && phone.bluetooth == .denied
+        switch refused ? .bluetoothRefused : why.state {
         case .live:
             if alerts.active.contains(where: { $0.kind == .noData }) {
                 blocks.append(.noReadings(.live, canMute: canMuteNoReadings(alerts, muteAll, now)))
             }
         case .warmUp: blocks.append(.warmUp(until: why.until))
         case .noLogic: break
-        case .sensorQuiet, .bluetoothOff, .sensorEnded, .wearerQuiet, .offline:
+        case .bluetoothRefused:
+            blocks.append(.noReadings(.bluetoothRefused, canMute: canMuteNoReadings(alerts, muteAll, now)))
+        case .sensorQuiet, .bluetoothOff, .sensorEnded, .wearerQuiet, .offline, .maintenance:
             blocks.append(.noReadings(why.state, canMute: canMuteNoReadings(alerts, muteAll, now)))
         }
 
@@ -110,8 +150,16 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
             let less = alerts.relaxed[kind.side]
             return .alert(
                 kind, everyMin: less ?? alerts.rules[kind].repeatMin, relaxed: less != nil,
-                quickCarbs: kind.isLowSide && logsInOneTap)
+                quickCarbs: kind.isLowSide && logsInOneTap ? quickCarbs(oneTap, alerts.rules, now) : .none)
         }
+    }
+
+    /// Carbs need a quarter of an hour to work: until then what was just logged stands in the buttons' place. Sooner when
+    /// the person has lows quiet for less, for then the alert is back for more.
+    private static func quickCarbs(_ oneTap: LogChange?, _ rules: AlertSettings, _ now: Date) -> QuickCarbs {
+        guard let oneTap, let at = oneTap.entries.map(\.t).max() else { return .offered }
+        let minutes = min(15, rules.muteAfterCarbs.min)
+        return now.timeIntervalSince1970 - TimeInterval(at) < minutes * 60 ? .logged(oneTap) : .offered
     }
 
     private static func canMuteNoReadings(_ alerts: AlertFacts, _ muteAll: MuteAll?, _ now: Date) -> Bool {

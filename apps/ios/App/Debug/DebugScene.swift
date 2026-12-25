@@ -10,10 +10,10 @@
     /// Every state of the approved drawings, made up. Debug builds only: a release build has no value that isn't real.
     /// Picked in Settings › Debug, or at the start with `-scene low`.
     enum DebugScene: String, CaseIterable, Identifiable {
-        case ordinary, saved, low, veryLow, afterCarbs, lowsMuted, muted, high
-        case noReadings, bluetoothOff, sensorEnded, notificationsOff, warmUp
-        case following, followingLow, followingQuiet, waiting, declined
-        case firstStart, invited, starting, notConnected
+        case ordinary, saved, setChange, low, veryLow, afterCarbs, carbsAndStillLow, lowsMuted, muted, high
+        case noReadings, bluetoothOff, bluetoothRefused, sensorEnded, notificationsOff, warmUp, maintenance
+        case following, followingLow, followingQuiet, followingReadOnly, otherPhone, waiting, declined
+        case firstStart, newSensor, invited, starting, notConnected
 
         var id: Self { self }
 
@@ -21,23 +21,30 @@
             switch self {
             case .ordinary: "Ordinary"
             case .saved: "A treatment just saved"
+            case .setChange: "A set change, and what the pump gave"
             case .low: "Low"
             case .veryLow: "Very low"
             case .afterCarbs: "Low, after 15g"
+            case .carbsAndStillLow: "Low, after 15g, lows not muted"
             case .lowsMuted: "Lows muted by hand"
             case .muted: "All muted"
             case .high: "High"
             case .noReadings: "No readings"
             case .bluetoothOff: "Bluetooth off"
+            case .bluetoothRefused: "Bluetooth refused"
             case .sensorEnded: "Sensor ended"
             case .notificationsOff: "Notifications off"
             case .warmUp: "Warm-up"
+            case .maintenance: "LibreView maintenance"
             case .following: "Following"
             case .followingLow: "Following, low"
             case .followingQuiet: "Following, quiet"
+            case .followingReadOnly: "Following, may not add"
+            case .otherPhone: "Your own, from your other phone"
             case .waiting: "Waiting to be allowed"
             case .declined: "Declined"
             case .firstStart: "First start"
+            case .newSensor: "First start, a new sensor"
             case .invited: "First start with an invite"
             case .starting: "Starting"
             case .notConnected: "As a release build"
@@ -48,20 +55,19 @@
             UserDefaults.standard.string(forKey: "scene").flatMap(DebugScene.init) ?? .ordinary
         }
 
+        var isFirstStart: Bool { self == .firstStart || self == .newSensor || self == .invited }
+
         /// The model showing it.
         func model() -> AppModel {
             if self == .notConnected { return AppModel(logic: UnconnectedLogic(), phone: UnconnectedPhone()) }
             let model = AppModel(logic: ScriptedLogic(self == .afterCarbs ? .low : self), phone: ScriptedPhone(self))
             // done as a person does it, so that *Undo* is there
-            if self == .afterCarbs { Task { _ = await model.logCarbs(15) } }
+            if self == .afterCarbs || self == .carbsAndStillLow { Task { _ = await model.logCarbs(15) } }
             if self == .saved {
                 let entries: [(kind: Treatment.Kind, amount: Double, note: String)] = [
                     (.rapid, 2, ""), (.carbs, 20, ""),
                 ]
                 Task { _ = await model.add(entries, at: Int64(Date.now.timeIntervalSince1970)) }
-            }
-            if self == .invited {
-                model.opened = InviteFacts(link: "https://sukrara.mauri.app/join#example", by: "Ana")
             }
             return model
         }
@@ -74,9 +80,11 @@
         var readings: [GraphReading] = []
         var sensor: SensorInfo?
         var treatments: [Treatment] = []
+        var locks: [String: LogFacts.Lock] = [:]
         var alerts = AlertFacts()
         var link = LinkFacts(me: "Alex")
-        var source = SourceFacts(person: .yours, kind: .sensor)
+        var source = SourceFacts(person: .yours, kind: .sensor, pairing: .paired)
+        var look = LookFacts()
 
         init(_ scene: DebugScene, now: Date) {
             let t = now.timeIntervalSince1970
@@ -86,9 +94,15 @@
             case .ordinary, .saved, .notificationsOff, .starting, .notConnected:
                 readings = Self.readings(until: now, last: 108)
                 treatments = Self.day(before: now)
-            case .low, .veryLow:
-                let kind: AlertKind = scene == .low ? .low : .veryLow
-                readings = Self.readings(until: now, last: scene == .low ? 69 : 52)
+            case .setChange:
+                readings = Self.readings(until: now, last: 108)
+                let given = Self.entry(.rapid, 2, minutesAgo: 95, now)
+                treatments = [Self.entry(.site, 0, minutesAgo: 3, now), given] + Self.day(before: now)
+                locks[given.id] = .pump
+            case .low, .veryLow, .carbsAndStillLow:
+                let kind: AlertKind = scene == .veryLow ? .veryLow : .low
+                if scene == .carbsAndStillLow { alerts.rules.muteAfterCarbs.on = false }
+                readings = Self.readings(until: now, last: scene == .veryLow ? 52 : 69)
                 treatments = Self.night(before: now)
                 alerts.active = [.init(kind: kind, firedAt: now)]
                 alerts.card.status = .needed(.low)
@@ -96,7 +110,8 @@
                 readings = Self.readings(until: now, last: 69)
                 let carbs = Self.entry(.carbs, 15, minutesAgo: 0, now)
                 treatments = [carbs] + Self.night(before: now)
-                quietLow(by: carbs, now)
+                alerts.active = [.init(kind: .low, firedAt: now)]
+                quiet(.low, by: carbs, minutes: 15)
             case .lowsMuted:
                 readings = Self.readings(until: now, last: 69)
                 treatments = Self.night(before: now)
@@ -115,14 +130,19 @@
                 treatments = Self.night(before: now)
                 alerts.active = [.init(kind: .high, firedAt: now)]
                 alerts.card.status = .needed(.high)
-            case .noReadings, .bluetoothOff, .sensorEnded:
+            case .noReadings, .bluetoothOff, .bluetoothRefused, .sensorEnded:
                 let last = now.addingTimeInterval(-25 * 60)
                 readings = Self.readings(until: last, last: 138)
                 treatments = Self.night(before: now)
                 alerts.active = [.init(kind: .noData, firedAt: now)]
-                why = WhyFacts(
-                    state: scene == .noReadings
-                        ? .sensorQuiet : scene == .bluetoothOff ? .bluetoothOff : .sensorEnded, since: last)
+                let state: WhyFacts.State =
+                    switch scene {
+                    case .bluetoothOff: .bluetoothOff
+                    case .bluetoothRefused: .bluetoothRefused
+                    case .sensorEnded: .sensorEnded
+                    default: .sensorQuiet
+                    }
+                why = WhyFacts(state: state, since: last)
                 if scene == .sensorEnded {
                     sensor = SensorInfo(
                         start: t - 14 * 86400, end: t - 25 * 60, warmupEnd: t - 13 * 86400, renew: .here,
@@ -133,12 +153,27 @@
                 sensor = SensorInfo(
                     start: t - 18 * 60, end: t + 14 * 86400, warmupEnd: end.timeIntervalSince1970)
                 why = WhyFacts(state: .warmUp, until: end)
-            case .following, .followingLow, .followingQuiet:
+            case .maintenance:
+                readings = Self.readings(until: now.addingTimeInterval(-12 * 60), last: 118)
+                treatments = Self.day(before: now)
+                source = SourceFacts(person: .yours, kind: .libreLinkUp)
+                sensor = nil
+                why = WhyFacts(
+                    state: .maintenance, since: now.addingTimeInterval(-12 * 60), until: now.addingTimeInterval(48 * 60)
+                )
+            case .otherPhone:
+                follow(as: .following, whose: .yours, now)
+                readings = Self.readings(until: now, last: 112)
+                treatments = Self.day(before: now)
+                lockAll()
+            case .following, .followingLow, .followingQuiet, .followingReadOnly:
                 follow(as: .following, now)
+                link.canWrite = scene != .followingReadOnly
                 readings = Self.readings(
                     until: scene == .followingQuiet ? now.addingTimeInterval(-34 * 60) : now,
                     last: scene == .followingLow ? 69 : 142)
                 treatments = Self.night(before: now)
+                lockAll()
                 if scene == .followingLow {
                     alerts.active = [.init(kind: .low, firedAt: now)]
                     alerts.card.status = .needed(.low)
@@ -151,32 +186,41 @@
                 }
             case .waiting: follow(as: .requested(code: "4821"), now)
             case .declined: follow(as: .declined, now)
-            case .firstStart, .invited: source = SourceFacts()
+            case .firstStart, .newSensor, .invited:
+                source = SourceFacts()
+                sensor = nil
+                if scene == .invited {
+                    link.opened = InviteFacts(link: "https://sukrara.mauri.app/join#example", by: "Ana")
+                }
             }
         }
 
-        mutating func follow(as state: LinkFacts.State, _ now: Date) {
-            glucose = GlucoseFacts(whose: .theirs, name: "Ana")
+        mutating func follow(as state: LinkFacts.State, whose: Whose = .theirs, _ now: Date) {
+            glucose = GlucoseFacts(whose: whose, name: whose == .theirs ? "Ana" : nil)
             sensor = nil
-            source = SourceFacts(person: .theirs, kind: .sukrara)
-            link = LinkFacts(state: state, name: "Ana", me: "Marc", canWrite: true, heard: now)
+            source = SourceFacts(person: whose, kind: .sukrara)
+            link = LinkFacts(
+                state: state, name: whose == .theirs ? "Ana" : nil, me: "Marc", canWrite: true, heard: now)
             alerts.mirroring = true
         }
 
-        /// What the logic will do by its rules, written down for one case: carbs quiet a low for 15 min.
-        mutating func quietLow(by carbs: Treatment, _ now: Date) {
-            let until = now.addingTimeInterval(15 * 60)
-            alerts.active = [.init(kind: .low, firedAt: now)]
-            alerts.quiets = [
+        /// None of the entries was logged on this phone.
+        mutating func lockAll() { for entry in treatments { locks[entry.id] = .others } }
+
+        /// What the logic will do by its rules, written down for one case: `entry` quiets what rings on `side`.
+        mutating func quiet(_ side: AlertSide, by entry: Treatment, minutes: Double) {
+            let at = TimeInterval(entry.t)
+            let until = at + minutes * 60
+            alerts.quiets = alerts.active.filter { $0.kind.side == side }.map {
                 .init(
-                    kind: .low,
-                    reason: .treatment(.carbs, at: Date(timeIntervalSince1970: TimeInterval(carbs.t)), until: until))
-            ]
-            let mark = GraphMark(t: TimeInterval(carbs.t), k: "carbs", a: carbs.a, id: carbs.id)
+                    kind: $0.kind,
+                    reason: .treatment(
+                        entry.k, at: Date(timeIntervalSince1970: at), until: Date(timeIntervalSince1970: until)))
+            }
+            let mark = GraphMark(t: at, k: entry.k.rawValue, a: entry.a, id: entry.id)
             alerts.card = CardAlerts(
-                status: .taken(.low, treatment: mark, until: until.timeIntervalSince1970),
-                last: LastTreatment.Info(tr: mark, until: until.timeIntervalSince1970),
-                muteEnds: [carbs.id: until.timeIntervalSince1970])
+                status: .taken(side == .low ? .low : .high, treatment: mark, until: until),
+                last: LastTreatment.Info(tr: mark, until: until), muteEnds: [entry.id: until])
         }
 
         // MARK: Made up

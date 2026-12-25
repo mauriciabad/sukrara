@@ -9,7 +9,7 @@ import SukraraGraph
 
 /// What was being done when something failed.
 nonisolated enum Doing: Equatable, Sendable {
-    case log, undo, mute, unmute, repeating, settings, choose, invite, follow, stopFollowing, scan, signIn
+    case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn
 }
 
 /// Something asked for that wasn't done: a page shows it as an alert.
@@ -23,12 +23,15 @@ nonisolated struct LogChange: Equatable, Identifiable, Sendable {
     enum Kind: Equatable, Sendable { case added, edited, deleted }
 
     let id: UUID
+    /// When it was made.
+    let at: Date
     var kind: Kind
     /// The entries as they were before (edited, deleted) or as they were added.
     var entries: [Treatment]
 
     init(_ kind: Kind, _ entries: [Treatment]) {
         id = UUID()
+        at = .now
         self.kind = kind
         self.entries = entries
     }
@@ -53,8 +56,10 @@ final class AppModel {
     private(set) var why = WhyFacts()
     private(set) var readings: [GraphReading] = []
     private(set) var sensor: SensorInfo?
+    private(set) var pump = PumpState.none
     /// Newest first, without the deleted ones.
     private(set) var treatments: [Treatment] = []
+    private(set) var locks: [String: LogFacts.Lock] = [:]
     private(set) var alerts = AlertFacts()
     private(set) var link = LinkFacts()
     private(set) var source = SourceFacts()
@@ -64,10 +69,9 @@ final class AppModel {
     private(set) var knowsPhone = false
     /// What *Undo* under the log's title takes back; it leaves by itself.
     private(set) var change: LogChange?
-    /// The carbs logged in one tap during a low: that block has its own *Undo*, for as long as it shows.
+    /// The carbs logged in one tap during a low: that block has their *Undo*, for as long as it shows; afterwards it is
+    /// under the log's title too.
     private(set) var oneTap: LogChange?
-    /// The invite whose link was opened.
-    var opened: InviteFacts?
 
     @ObservationIgnored private let logic: any Logic
     @ObservationIgnored private let device: any Phone
@@ -88,7 +92,12 @@ final class AppModel {
         case .why(let it): why = it
         case .readings(let it): readings = it
         case .sensor(let it): sensor = it
-        case .treatments(let it): treatments = it.filter { !$0.del }.sorted { ($0.t, $0.u) > ($1.t, $1.u) }
+        case .pump(let it): pump = it
+        case .treatments(let it):
+            treatments = it.entries.filter { !$0.del }.sorted { ($0.t, $0.u) > ($1.t, $1.u) }
+            locks = it.locks
+            // deleted or changed since, here or on another device: there is nothing left to take back
+            if let tap = oneTap, !tap.entries.allSatisfy(isInLog) { oneTap = nil }
         case .alerts(let it): alerts = it
         case .link(let it): link = it
         case .source(let it): source = it
@@ -97,18 +106,39 @@ final class AppModel {
         }
     }
 
+    private func isInLog(_ entry: Treatment) -> Bool {
+        treatments.contains { $0.id == entry.id && $0.a == entry.a }
+    }
+
     // MARK: What the screens put together
 
+    var page: AppPage {
+        .of(
+            knowsPhone: knowsPhone, isReady: isReady, why: why.state, source: source, link: link, phone: phone)
+    }
+
+    /// Someone else's glucose. Your own from your other phone isn't.
     var isFollowing: Bool { glucose.whose == .theirs }
 
-    /// Whether this phone may write in the log it shows.
-    var canLog: Bool { why.state != .noLogic && (!isFollowing || link.canWrite) }
+    /// Whom this phone follows, in the words of `Words.person`.
+    var followed: Followed { Followed(whose: glucose.whose, name: glucose.name) }
 
-    /// Carbs in one tap: only the wearer's phone. On a follower's they would log for someone else.
-    var logsInOneTap: Bool { !isFollowing }
+    /// Why this phone can't write in the log it shows; nil = it can.
+    var logLock: LogLock? {
+        if why.state == .noLogic { return .noLogic }
+        return source.isLinked && !link.canWrite ? .notAllowed(followed) : nil
+    }
 
-    /// A treatment this phone may change: a follower only its own.
-    func canChange(_ entry: Treatment) -> Bool { !isFollowing || (link.canWrite && entry.o == .follower) }
+    var canLog: Bool { logLock == nil }
+
+    /// What a shake takes back: the newer one of the two.
+    var lastChange: LogChange? { [change, oneTap].compactMap(\.self).max { $0.at < $1.at } }
+
+    /// Carbs in one tap: only where they are your own. On a follower's phone they would log for someone else.
+    var logsInOneTap: Bool { !isFollowing && canLog }
+
+    /// Why this phone can't change `entry`; nil = it can.
+    func lock(_ entry: Treatment) -> LogLock? { logLock ?? locks[entry.id].map(LogLock.entry) }
 
     /// The card's whole input at `now`.
     func card(at now: Date) -> CardData {
@@ -117,7 +147,9 @@ final class AppModel {
             marks: treatments.map {
                 GraphMark(t: TimeInterval($0.t), k: $0.k.rawValue, a: $0.a, n: $0.n, id: $0.id)
             },
-            sensor: sensor, alerts: alerts.card, now: now.timeIntervalSince1970)
+            sensor: sensor, alerts: alerts.card, now: now.timeIntervalSince1970,
+            pause: why.state == .maintenance ? CardPause(until: why.until?.timeIntervalSince1970) : nil,
+            pump: PumpCard.of(pump, now: Int64(now.timeIntervalSince1970)))
     }
 
     /// The reading nearest to `entry`, at most 15 min away.
@@ -137,7 +169,7 @@ final class AppModel {
     // MARK: The log
 
     private var stamp: Int64 { Int64(now.timeIntervalSince1970 * 1000) }
-    private var origin: Treatment.Origin { isFollowing ? .follower : .phone }
+    private var origin: Treatment.Origin { source.isLinked ? .follower : .phone }
 
     /// New entries, all at `t` (epoch s).
     func add(_ entries: [(kind: Treatment.Kind, amount: Double, note: String)], at t: Int64) async -> Problem? {
@@ -196,6 +228,7 @@ final class AppModel {
     func muteAll(_ mute: MuteAll) async -> Problem? { problem(.mute, await logic.muteAll(mute)) }
     func unmuteAll() async -> Problem? { problem(.unmute, await logic.unmuteAll()) }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
+    func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
 
     // MARK: Whose glucose, and from where
 
@@ -205,8 +238,9 @@ final class AppModel {
     func lookUp(invite: String) async -> Result<InviteFacts, Problem.Error> {
         await logic.lookUp(invite: invite).mapError { Problem.Error(problem: Problem(doing: .invite, why: $0)) }
     }
-    func join(_ invite: InviteFacts, as name: String) async -> Problem? {
-        problem(.follow, await logic.join(invite, as: name))
+    func forgetInvite() async { await logic.forgetInvite() }
+    func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Problem? {
+        problem(.follow, await logic.join(invite, whose: whose, as: name))
     }
     func stopFollowing() async -> Problem? { problem(.stopFollowing, await logic.stopFollowing()) }
     func scanSensor() async -> Result<ScanOutcome, Problem.Error> {
@@ -237,6 +271,20 @@ final class AppModel {
     private func problem(_ doing: Doing, _ answer: Answer) -> Problem? {
         if case .failure(let why) = answer { Problem(doing: doing, why: why) } else { nil }
     }
+}
+
+/// Whom this phone follows: someone, or you on your other phone.
+nonisolated struct Followed: Hashable, Sendable {
+    var whose: Whose
+    /// Theirs; nil = not known yet.
+    var name: String?
+}
+
+/// Why this phone can't write in the log, or change one entry of it.
+nonisolated enum LogLock: Equatable, Sendable {
+    case noLogic
+    case notAllowed(Followed)
+    case entry(LogFacts.Lock)
 }
 
 extension Problem {
