@@ -56,16 +56,20 @@ import Testing
     }
 
     @Test func anAbsurdNumberInItNeverEndsTheApp() throws {
-        let encoder = JSONEncoder(), decoder = JSONDecoder()
+        let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        decoder.dateDecodingStrategy = .secondsSince1970
+        #expect(StoreFiles.makesSense(try encoder.encode(Self.full())))
         let good = try JSONSerialization.jsonObject(with: encoder.encode(Self.full()))
         var n = 0
+        let home = FileManager.default.temporaryDirectory.appending(path: "odd-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = AlertStateFile(paths: SukraraPaths(home: home))
+        try FileManager.default.createDirectory(
+            at: file.url.deletingLastPathComponent(), withIntermediateDirectories: true)
         for v in OddNumbers.variants(good, texts: false) {
-            guard
-                let state = try? decoder.decode(
-                    AlertState.self, from: JSONSerialization.data(withJSONObject: v.message))
-            else { continue }
+            try JSONSerialization.data(withJSONObject: v.message).write(to: file.url)
+            // one that can't be true isn't taken: alerts on, nothing muted
+            let state = file.load(now: Self.start)
             for hours in OddNumbers.hours {
                 let what = "alert state, \(hours) h: \(v.what)"
                 if OddNumbersTests.skips("alert state", v.what) { continue }

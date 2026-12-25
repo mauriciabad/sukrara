@@ -134,7 +134,7 @@ import Testing
     {
         var n = 0, slow: [String] = []
         for (i, hours) in OddNumbers.hours.enumerated() {
-            var seen: Set<String> = []
+            var seen: Set<String> = [], shown: Set<String> = []
             // each moment begins with another of them: a number that several have is odd in another one each time
             for k in messages.indices {
                 let m = messages[(k + i * (messages.count / OddNumbers.hours.count)) % messages.count]
@@ -146,7 +146,8 @@ import Testing
                     guard Self.all || seen.insert(number).inserted, !Self.skips(source, v.what) else { continue }
                     OddNumbers.running(what)
                     let t = ContinuousClock.now
-                    if let h = read(v.message, now) { rig.hear(h) }
+                    // one that a reader refuses leaves what the message says without it, seen once
+                    if let h = read(v.message, now), shown.insert("\(m.name)\(h)").inserted { rig.hear(h) }
                     if ContinuousClock.now - t > .seconds(2) { slow.append(what) }
                     n += 1
                 }
