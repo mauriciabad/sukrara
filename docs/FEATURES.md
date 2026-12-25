@@ -175,7 +175,7 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   Sensitive, through its own Mute, Remind less and Mute all, once (its own quiet states apply to the escalated repeats
   after it). An answer on the wearer's phone: tapping or swiping the alert, opening the app (a person does: by an icon or a
   notification, else by the first touch in it; a screen that lights up by itself with Sukrara in front is nobody,
-  `OpenedByPersonActivity`, #372), any of its buttons
+  `OpenedByPersonActivity`, #372; while [Android Auto](#android-auto) is connected only the touch, or a tap on something of Sukrara's), any of its buttons
   (*Mute*, *Remind less*, *Unmute*, *Treatment*), *Mute all* or carbs logged after it fired; a Mute or Mute all set before it is no
   answer (nobody heard it). A swipe or the app's start that brings back a process Android had stopped is an answer too
   (Android: the runtime reads its saved alerts first, `AlertAnswerAfterRestartTest`). Answered after the escalation: the followers' alert turns plain again without sound. It
@@ -1306,8 +1306,9 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   behind *Keep following?*. Android **Also saved on this phone** (Appendix G finding 12): what the phone keeps for a
   source it doesn't read now, each removable without reconnecting it: *Sign out of LibreLinkUp* (the account's email;
   *Sign out of LibreLinkUp?* · the account and whom it follows stay in LibreLinkUp), *Sign out of Dexcom Share* (the account's
-  name; the same) and *Forget Nightscout site* (its
-  address; the address and token go, the site stays); hidden when there is none; the settings search finds each. Mac
+  name; the same), *Forget Nightscout site* (its
+  address; the address and token go, the site stays) and *Notification access* (*Turn off*; only while nothing uses it: MiniMed Mobile, Omnipod 5 and
+  *Glucose in the car* do, `AccessReader.idle`); hidden when there is none; the settings search finds each. Mac
   **Also saved on this Mac** (Settings › Source's last group, `AlsoSavedRows`): the LibreLinkUp account (its email,
   *Sign Out…*: *Sukrara forgets this account's sign-in on this Mac…*, the person it read kept as a kept history), the
   Dexcom Share account (its name, *Sign Out…*, the same), the Nightscout site (its host, *Forget…*: the
@@ -2193,7 +2194,7 @@ and `carelink` (ranked *online*: CareLink fills gaps and never replaces a stored
   as home's *Sukrara can't read notifications* · *Allow* does), *Checked with* (*Check again*; failed: *Send report*, *Check for updates*, *Check again*), *Open
   MiniMed Mobile* and *Its notifications* while it isn't posting, *Turn off developer options* while they are on; then
   *Sensor* and the *MiniMed CareLink* section (below). Another source in use, or the notification not read: *Also saved
-  on this phone › Notification access · Turn off*. The listener unbinds itself while MiniMed
+  on this phone › Notification access · Turn off*, unless Omnipod 5 or *Glucose in the car* uses it. The listener unbinds itself while MiniMed
   isn't the source nor Omnipod 5 the pump, and is rebound as soon as one is, after a restart or an update too
   (`ListenerKeeper`: `requestRebind`, again until it is bound, then the component toggle). Its system pages (notification access, App info, Developer options, MiniMed's notifications) open in a task of their
   own: Back returns to Sukrara.
@@ -2307,7 +2308,8 @@ reason and Settings), clears with a post. Pump out of range (*Pump out of range 
 / `---`, MiniMed's own message (quoted), warm-up → clear by themselves. Access off or revoked → *Allow* (home, Settings,
 the checklist). Not recognised (two posts refused) / check failed → *Send report*, *Check again*. Developer options on
 → *Turn off* (the system's page); leaves when off. Before the first unlock: the existing notice. Leaving MiniMed:
-*Where it comes from* → another source; *Also saved on this phone › Notification access* → its page (*Turn off*),
+*Where it comes from* → another source; *Also saved on this phone › Notification access* → its page (*Turn off*; the row isn't there while Omnipod 5
+or *Glucose in the car* uses it),
 *Sign out of CareLink* (confirmed).
 Sensor ended → *Open MiniMed Mobile* (under the card, the card's pill, *Replace sensor* on the notifications and the
 widgets: its front page, since it lets no other app open its pairing page; not on this phone: Settings › Source), clears with the new sensor's warm-up.
@@ -3232,7 +3234,7 @@ row is the setting's name and value, its switch a switch; Back (Android; ⌘[ or
 
 ## One card on every surface
 
-- Every place that shows the card or its value is registered once (`contracts/graph/surfaces/surfaces.json`; Android `CardSurface`, Mac `CardSurface`): Android home widgets (value, graph, combined; their settings preview is the widget's own picture), app panel, glucose notification (chart and slots; its text, icons, chip and Live Update), the new-sensor flow's *Sensor ready* page (the first reading, value only), an alarm's page over the lock screen (value and chart, #368), SystemUI hook text, root status-bar icons, Quick Settings tile, the widgets' and lock screen's screen-reader words, Read glucose aloud's words; Mac menubar dropdown and title, widgets of every kind and family.
+- Every place that shows the card or its value is registered once (`contracts/graph/surfaces/surfaces.json`; Android `CardSurface`, Mac `CardSurface`): Android home widgets (value, graph, combined; their settings preview is the widget's own picture), app panel, glucose notification (chart and slots; its text, icons, chip and Live Update), the new-sensor flow's *Sensor ready* page (the first reading, value only), an alarm's page over the lock screen (value and chart, #368), the song's cover in the car (#366), SystemUI hook text, root status-bar icons, Quick Settings tile, the widgets' and lock screen's screen-reader words, Read glucose aloud's words; Mac menubar dropdown and title, widgets of every kind and family.
 - Card pixels come only from `GlucoseCard` (Android) / `GlucoseCard` in the `SukraraGraph` library (Mac, `apps/macos/Sources/SukraraGraph`): a surface chooses its size, its place's settings and the part (`CardPart`: whole card, value + slots, value, slots, chart), nothing else. The app panel is drawn by the card too (header + chart); its motion is paint only (the number rolls digit by digit, the arrow turns, the colour fades). Text and icon places take the value, the trend mark and the freshness steps from `GlucoseCard.face` (the card's `Freshness.look` with the sensor's state), so a warming-up sensor shows its time left in the SystemUI text (`42m`), *Warming up* on the Quick Settings tile and in the screen-reader words, and no root status-bar icons until the first reading (they exist only as numbers). The trend as text is one mapping per platform: the glucose notification's title and the Mac menu bar write the face's `arrowText` (the ring when the value is struck, as the card), the alert notification text (Android) and alert titles (Mac) write `TrendAngle.text` of the reading the alert fired on (`TrendAngle.symbol`: Nightscout's ±1 / 2 / 3 mg/dL/min bands; `○` without a trend), pinned with the drawn arrow's angle by `contracts/graph/trend` (Android `TrendFixtureTest` + `LiveNotificationContentTest`, Mac `TrendFixtureTests` + `MenubarTitleTests`; the Android alert text calls `TrendAngle.text` directly and has no test of its own). The drawn arrow still turns continuously, so between about −1 and −0.3 it already tilts down while the text says →.
 - Guards: `tools/check` (card-surface, card-api, card-text) and the cross-surface tests (Android `CardLayoutTest` + `FreshnessFixtureTest`, Mac `GraphTests` in `apps/macos`: `LayoutTests` + the fixture suites, `swift test`) render every registered surface through its real code with the scenes of `contracts/graph/layout` and fail when two surfaces lay out the same input differently, or Android and the Mac disagree (`layout/expect.json`). Both platforms draw every registered card surface with its entry path's style (Android `widgetCardStyle`, `notificationCardStyle`, `sensorReadyCardStyle`, `alarmCardStyle`, `GraphConfig.appPanelStyle`; Mac `CardSurface.style`) at its sizes and parts, check that each draws its value (or says why not: `no_value`) and that every time it draws follows the phone's / Mac's 24-hour setting, and ask every glyph surface's value from `GlucoseCard.face` as the surface does (#83). `expect.json` is exactly Android's shared answers: `CardLayoutTest` fails on an answer that changed, is new or that no surface renders any more (`-Dlayout.write=true` rewrites it for review), and the Mac fails on any answer of its own that differs or isn't there. A card without a chart colours its value and counts its slots in the user's ranges and unit: `CardStyle.bands` (and on Android `unit`) have no default, so every place passes its own.
 
@@ -4054,7 +4056,7 @@ TalkBack reads the renderer's value sentence plus, with a chart, its summary.
   and dark redraws them and the notification's card at once: `App.onConfigurationChanged` → `onThemeChanged`; a
   widget whose app process is gone keeps its palette until its next redraw, at the latest its next freshness step) or
   the follower's name, or the sensor's own steps without a new reading (#226: each minute of a warm-up's figure,
-  *Almost ready*, the badge's days / hours / minutes, the end: `sensorNextChangeAt`, every source alike). Nothing is drawn while the screen is off; one redraw catches up when it comes on. Pictures are sized to the
+  *Almost ready*, the badge's days / hours / minutes, the end: `sensorNextChangeAt`, every source alike). Nothing is drawn while the screen is off (except in a car, below); one redraw catches up when it comes on. Pictures are sized to the
   cell and capped at 1400 px on the long side (RemoteViews memory).
 - **Never fresh-looking with the app gone** (#98): the launcher keeps a widget's picture after the app's process dies,
   and the monitor's ticker is armed only while its service posts, so a value could look current for up to the 15-min
@@ -4064,6 +4066,16 @@ TalkBack reads the renderer's value sentence plus, with a chart, its summary.
   private receiver (`WidgetRedrawReceiver`) starts the process if needed and redraws from the reading's age at that
   moment, also with the screen off (the process may be gone again by the time it comes on). A sleeping phone delivers
   it as it wakes. `WidgetUpdaterTest`, `WidgetManifestTest`.
+- **In a car** (#366, docs/12 "In a car"; `WidgetScreen.kt`, `CarWidgetTest`, `WidgetShotsTest.car`): Google has announced that Android
+  Auto will show the phone's widgets on the car's screen, on Android 17 and later; it isn't out, and nobody has seen ours there. A widget
+  whose host says it is on another display than the phone's (`OPTION_APPWIDGET_DISPLAY_ID`), while the phone is connected to Android Auto
+  (`:car`'s `CarState.connected`), is a car's: **the car picks the day's or the night's picture** by its own setting (both are sent), drawn at 2 px per
+  dp (Android Auto lets no app see its displays, so their density can't be asked); **a tap does nothing** (what it opens is on the
+  phone, and Android Auto would tell the driver to try there); it is never blanked to measure it. **It follows every reading with the
+  phone's screen off**: while the phone is connected each change is drawn at once, and the redraw alarm wakes the phone, so an old value is
+  struck through on time also there. Not connected, or before Android 17: nothing of this, and no cost. On a monitor the widget is
+  drawn at the monitor's density, else as on the phone. Its settings are the placement's, as anywhere: without them it follows
+  Settings › Graph and Metrics as every widget does. A widget only in the car also hides home's *Add a Sukrara widget*.
 - **In the picker** (#315): *Glucose and graph*, the main one, comes first. Android 17's picker lists an app's widgets in
   the manifest's order (`WidgetManifestTest`), as Android registered them: a phone that updates Sukrara sees the
   new order after its next restart. Android 16's picker
@@ -4087,7 +4099,9 @@ TalkBack reads the renderer's value sentence plus, with a chart, its summary.
 it was, *Reset* puts every row back to *Default*) or *Remove* (its settings are forgotten). *Just placed* (from the
 launcher's picker or home's *Add widget*) → *Widget settings* opens; back keeps the app's settings. *Stale* (5 min+, struck through; the graph widget dimmed with
 the reading's time), *no readings* (20 min+), *sensor ended* (the graph widget's pill: the flag and *Sensor ended*)
-and *warming up* (the graph widget's pill: the disc and *Warming up · 40m*) show on the widget itself; the tap opens the app where the reason and its fix are. *Follower* → the same exits.
+and *warming up* (the graph widget's pill: the disc and *Warming up · 40m*) show on the widget itself; the tap opens the app where the reason and its fix are. *Follower* → the same exits. *In a car* → added, moved and removed in Android
+Auto's own *Car widgets* on the phone, never from Sukrara; the same states show on it, without the tap: the reason and its fix are in
+the app, on the phone, once parked; unplugging the phone ends it, and the phone's own widgets never changed.
 
 ## Keep-Sukrara-up-to-date banner
 
@@ -4178,7 +4192,7 @@ text and each button.
 
 Android, both roles (`:feature:home` `banners/HomeBanners.kt` `BannerMemory`, typed state `home-banners`; tests
 `BannerSlotTest`). Home's info tips (*Keep Sukrara up to date*, *Your watch gets no glucose*, *Bring back 90 days from CareLink* (LibreView, Nightscout), *Graph and metrics*, *Back up your account*, *Add a Sukrara widget*, *Share your data
-with your clinic*, *Finish setup*'s *Later*) and the Settings start page's *Keep Sukrara up to date* and *Share your data
+with your clinic*, *Glucose in your car*, *Finish setup*'s *Later*) and the Settings start page's *Keep Sukrara up to date* and *Share your data
 with your clinic* banners close into one memory (turning the update check off in About closes its tip too). Every close shows a snackbar *Tip closed. Settings › Show closed tips brings it back.* with *Undo* (es
 *Consejo cerrado…*, *Deshacer*), over home or the settings start page wherever it was closed; *Undo* puts the tip back at
 once. The Settings start page (wearer and follower, above *About*) shows *Show closed tips* with *2 tips closed* while any
@@ -4633,7 +4647,7 @@ button and system Back (TalkBack's *Back* action, three-button navigation) do th
 - **Where settings live (Android, `:core:data`)**: one Preferences DataStore file per schema store (`datastore/<store>.preferences_pb`, e.g. `graph`, `alerts`, `sharing`), keys exactly the schema's; settings are declared by schema id (`SchemaSettings.number("graph.hours")`), so store and key are never typed by hand; number values read back snapped to their format; an unknown enum value reads as the default. A damaged settings file is copied aside (`<file>.corrupt-<epochMs>`) and reported on the home screen with *Copy report*; its settings then read as defaults (never silently). Nothing is in cloud backup or device transfer.
 - Every ▶ (sound pack list, an alert's sound list, Play sound) also plays that alert's vibration (AlertHaptics, alarm or notification usage) unless "Play with vibration" is unticked; the check box is a per-phone UI preference, on by default, and only affects previews. When the person chose the alert's sound in its channel's Android settings, the alert (and every ▶ of its sound dialog) plays that sound whatever the pack, so the dialog says *Android plays the sound chosen in its settings* (es *Android reproduce el sonido elegido en sus ajustes*; #131, `SoundDialogTest`).
 
-- **Settings sections (#205, [docs/35](35-settings-organisation.md) §7; the same sections on both apps, the schema's `section`)**: **Alerts** (each alert, Night alerts, *Fine-tuning*) · **Readings** (*Lecturas*: the glucose unit, the six ranges, the Trend arrow; once "Ranges") · **Graph** (the chart only: time shown, lines, beside the graph, treatments on the graph) · **Metrics** (*Métricas*; once "Rings", docs/39: the main, second and third metric, the last treatment and what shows without a recent one, the time-in-range rings' number, rewards and colour order) · **Sensor end** (reminders, THE night, countdowns, the sensor's time left per place, calendar) · the data pages **Sharing**, **Share with apps**, **Backup** and **Import and export** (*Importar y exportar*: Export data, Import history, the settings file, out of Share with apps and Advanced: one-off files aren't live sharing, and the settings file isn't advanced). Android start page, in groups (as AOSP Settings' homepage, `top_level_settings.xml`): [Alerts · Alert reliability] [Settings from (follower) · Readings · Graph · Metrics] [Status bar · Lock screen] [Sensor · Sensor end · Insulin pens] [Sharing · Share with apps · Backup (wearer) · Import and export] [Show closed tips · Advanced · About]; icons: Readings a drop (`ds_ic_water_drop`, the Mac's `drop`), Metrics `ds_ic_speed`, Sensor end a chequered flag (`ds_ic_sports_score`, the finish). Mac panes: General · Following · Alerts · Readings · Graph · Metrics (schema `settings.pane`; an unknown stored pane opens General): General = Settings from, the read-aloud shortcut, open at login, updates, About / Quit; Following = the follow link and *Juggluco on this network* (both answer "where this Mac gets glucose"); Readings = the unit (this Mac's own), the six ranges and the Trend arrow with its live preview; Graph keeps the sensor countdown / time left (the Mac has no sensor page). Setting ids, stores and wire keys are unchanged, except the night (below).
+- **Settings sections (#205, [docs/35](35-settings-organisation.md) §7; the same sections on both apps, the schema's `section`)**: **Alerts** (each alert, Night alerts, *Fine-tuning*) · **Readings** (*Lecturas*: the glucose unit, the six ranges, the Trend arrow; once "Ranges") · **Graph** (the chart only: time shown, lines, beside the graph, treatments on the graph) · **Metrics** (*Métricas*; once "Rings", docs/39: the main, second and third metric, the last treatment and what shows without a recent one, the time-in-range rings' number, rewards and colour order) · **Sensor end** (reminders, THE night, countdowns, the sensor's time left per place, calendar) · the data pages **Sharing**, **Share with apps**, **Backup** and **Import and export** (*Importar y exportar*: Export data, Import history, the settings file, out of Share with apps and Advanced: one-off files aren't live sharing, and the settings file isn't advanced). Android start page, in groups (as AOSP Settings' homepage, `top_level_settings.xml`): [Alerts · Alert reliability] [Settings from (follower) · Readings · Graph · Metrics] [Status bar · Lock screen · Android Auto] [Sensor · Sensor end · Insulin pens] [Sharing · Share with apps · Backup (wearer) · Import and export] [Show closed tips · Advanced · About]; icons: Readings a drop (`ds_ic_water_drop`, the Mac's `drop`), Metrics `ds_ic_speed`, Sensor end a chequered flag (`ds_ic_sports_score`, the finish). Mac panes: General · Following · Alerts · Readings · Graph · Metrics (schema `settings.pane`; an unknown stored pane opens General): General = Settings from, the read-aloud shortcut, open at login, updates, About / Quit; Following = the follow link and *Juggluco on this network* (both answer "where this Mac gets glucose"); Readings = the unit (this Mac's own), the six ranges and the Trend arrow with its live preview; Graph keeps the sensor countdown / time left (the Mac has no sensor page). Setting ids, stores and wire keys are unchanged, except the night (below).
 - **No global advanced mode** (AAPS #5464, xDrip+ #1006): the rarely touched rows are one named subpage at the end of their section, **Alerts › Fine-tuning** (*Ajuste fino*): waiting near an alert level and the margin (`alerts.persistence.*`, mirrored: read-only outside Custom) and the notification buttons' lengths (`alerts.actions.*`, each device's own), with *Reset fine-tuning* (asks first; a follower in Wearer / Default keeps the mirrored waits). Mac: a *Fine-tuning…* sheet (Done or Esc closes it). Search finds every row there.
 - **Second places** (docs/35 §7: a setting editable where people expect it, the same setting and store, never a copy; AOSP shows one preference key on two screens the same way): the **Trend arrow** (`glucose.trend`) in Readings › Trend arrow and on the Falling fast / Rising fast pages (they alert on that trend) as *Trend from* in a *Trend arrow* group (Mac: section) of its own, its footer *The same choice as Readings › Trend arrow: every arrow and spoken trend follow it too.*; **THE night** (`alerts.night.from` / `to`) in Alerts › Night alerts and as *Bedtime* / *Wake-up time* in Sensor end (the sensor reminders' quiet night: the evening reminder and *Sensor ended* again wait for it); **the sensor's time left per place** (`graph.sensorTime.place`) in Sensor end (its home, under *On the graph*) and Graph. **A second place has words for where it is** (the owner, 2026-11-15: Graph's *Sensor time left* row reused in Sensor end under *After the end* read as something about the end): its own title, or a group that says what it is there; *Bedtime* / *Wake-up time* are the night's own words in Sensor end. Android `SameWordsTest` fails when a row title is on two kinds of settings page in the same group (one alert's page and another's are one kind; the night alerts' own threshold, reminder and alert rows are listed as different settings the page names); the Mac's `reused` check (tools/check) fails when a control's label is written in two settings / setup files without an `allow.json` `reused_ok` entry saying the words each place has.
 - **Row icons tell rows apart** (the owner, 2026-11-15: "it is pointless to have the same icon repeated so many times. icons are to make items easy to tell apart and read faster"): no settings page shows a row icon twice; a list of things of one kind (sensor reminders, the relays, pens) has no icons. Alert reliability gives each item its own icon (notifications, full screen, exact alarms, battery, alert sound, Bluetooth …) and says its state in words, a missing item in the error colour. Android `SettingsIndexTest.noPageRepeatsARowIcon` and the settings / integrations / Tidepool / pens galleries fail on a repeated icon (Metrics too: the three metrics show where each sits, docs/39). Mac settings rows have no row icons (macOS forms). A *Ranges* row atop Graph (the target range in use, *in Readings*) opens Readings (Mac: *Edit in Readings…*).
@@ -5034,13 +5048,14 @@ there is greyed with the Android it needs (`NeedsAndroid`), never hidden:
 | 15: *Vibrate only when unlocked* | *Sound while the phone is unlocked* isn't on the checklist: there is nothing to test |
 | 16: the Live Update chip | *Chip* is greyed, *Needs Android 16 or newer*; the value is the notification's icon and the notification the card with its graph. A choice brought in a settings file shows as that too, and stays stored |
 | 16: the countdowns' progress card | the plain progress bar |
+| 17: the phone's widgets on the car's screen | none there. The glucose on the music's cover ([Android Auto](#android-auto)) needs nothing newer than 13 |
 | colours by role, haptics, the NFC spot, edge to edge | the nearest older form |
 
 The notification's icon is the only place in the status bar that every Android from 13 on gives an app, and a phone's maker may put the
 app's logo there instead of the icon an app draws (reported of Xiaomi's MIUI; not seen with Sukrara yet). So nothing promises the number
 in the status bar before 16: the card in the shade and the home screen widgets always have it.
 
-Tests: `OlderAndroidTest`, `SwipeTextsTest`; the alert, notification, monitoring, MiniMed, widget and quick dialog tests run on 13 and 16.
+Tests: `OlderAndroidTest`, `SwipeTextsTest`; the alert, notification, monitoring, MiniMed, widget, quick dialog and Android Auto tests run on 13 and 16.
 
 **States and exits**: *greyed for the Android version* → its reason, written or on a tap; it ends with the phone's update.
 *A sensor countdown cleared by accident* → *Show countdown* on home.
@@ -5230,6 +5245,131 @@ before the lock screen unfolds. *Shade pulled over the lock screen* → still hi
 unlocked → the shade shows it. *Widget gone* (turned off, no room, the module off or failing, no picture yet) → the
 notification is back on the lock screen at once. Turn it off: Settings › Lock screen › the switch (the module removes it at once), or
 disable the module in LSPosed (gone after the next System UI restart), or the kill switch.
+
+## Android Auto
+
+#366. The design, its reasons and what is left out: [docs/58](58-android-auto.md); **what is proven, and by what, fact by fact:** its table
+[*What it does and doesn't*](58-android-auto.md#what-it-does-and-doesnt), which changes with this section. Android, both builds; wearer and
+follower, with or without a pump; no root. Off by default: a passenger sees that screen too.
+
+- **In the car**: while Android Auto is connected and something plays or is paused, the glucose stands on the song's cover, on a card that
+  says what the music's says: its title, its artist, its buttons. A *music app* is whatever plays from the phone: music, a podcast, a radio app.
+  On the phone nothing is added: no notification, no second player.
+- **How** (`:car`): a media session of Sukrara's that says what the music app's says, right after it and never more, without any sound.
+  Android Auto puts the card that started last in front, so music that starts brings the glucose with it. It says less in one case:
+  "paused" for the first 3 s of a card that replaces one out of sight (below).
+- **The cover** (`GlucoseCover`, surface `music-cover`, [One card on every surface](#one-card-on-every-surface)): the value, its arrow, its
+  freshness and the metrics as on every card, and the reading's time at every age. Left out, because it can't be read or acted on while
+  driving: treatments, lines, the pills, the range in words, the sensor's time left, the insulin rate. Drawn again at each reading and
+  song, when a setting changes and when the value gets old. Sukrara loads no cover from the internet: where the music app gives only an
+  address, the ground is dark.
+- **Settings › Android Auto** (start page, after *Lock screen*; greyed with *Needs Android Auto* on a phone without it, and it still opens;
+  the choices are this phone's own, never mirrored):
+  - *Glucose in the car*: the main switch, off. Everything below is greyed until it is on.
+  - *Notification access* (below) and *In the car now*: *Android Auto isn't connected*, *On Spotify's cover*, *Sukrara's card*, *Connected. Play
+    music to see your glucose*, or only *Connected* while the switch or the access is missing, or for the seconds until the next card may begin
+    (below).
+  - The cover as Android Auto's older or its new design shows it (a line says which), with the choices made: *Example* or *Yours*.
+  - *Size on the cover*: *Fits wide screens* (the default: smaller, in the middle, where Android Auto's older design neither cuts it nor writes over
+    it on a wide screen, a small one too; that design greys the cover, so the colours of very low, low, very high and extremely high are lighter
+    there, as easy to read as in range) or *Whole cover* (larger, for a car that shows covers whole and bright). The number, the arrow and the play button have the range's
+    colour in both. Sukrara can't find out which one a car needs, and **on the older design, today's usual one, *Whole cover* loses the first
+    digit: 163 reads 63**. So it asks first, with that example in the person's unit (*Use Whole cover* / *Cancel*, which keeps *Fits wide
+    screens*), and its row says the same before and after. Nothing else turns it on, a settings file neither (`CarSettings.FROM_FILE`): the phone
+    keeps its size, and the import counts one setting that couldn't be used.
+  - **A tall screen** (seen at 720 × 1280): the older design's card is a low strip there, with the title over the middle of the cover, so **no
+    number can be seen**. *Whole cover* has it at the top too and wasn't tried there. The page says so under the two sizes, also before
+    the switch is on. Sukrara can't tell which screen a car has.
+  - *Look*: *Mini graph* (recommended: the number, its arrow and the last 3 hours), *Big number*, *Graph* (the app's, with its own
+    *Time shown*), *Lower half* (the cover's upper half stays), *Corner* (the number, its arrow and the time). The last two need
+    *Whole cover* and are greyed with *Fits wide screens*; one chosen before stays ticked, the car shows *Mini graph*, and a line under the size
+    says so, with *Use Whole cover*, which asks as above. Two pictures side by side, three to five with the phone turned or on a tablet, so that
+    each is seen whole; a screen reader is given what each one shows (`PreviewTiles`).
+  - *Axis labels*, off: the range and how long ago. Only with *Whole cover*: this switch for *Mini graph*; *Graph* always has them there.
+  - *Metrics shown*: *Same as the app*, *None*, *Only 1*, *Up to 2*. *Lower half* has room for one, *Corner* for none.
+  - *Sukrara's card*, off: the same picture on a card of its own when no music app is open.
+- **Notification access**: Android lets only an app that has it see what plays, so without it nothing shows in the car, *Sukrara's card*
+  neither. Turning the switch on asks, with the reason, what Android's own warning will say and what Android calls it: *Continue* turns it on
+  and opens Android's page, *Not now* leaves it off. For the music, Sukrara reads no notification; with MiniMed Mobile or Omnipod 5 as a
+  source the same access reads theirs. On without the access, the switch says *On. Shows once you allow Notification access* and
+  the row says *Off* in the error colour. In an install from a file Android refuses it the first time: the question and the row say so, with
+  the button of this phone's refusal (*Close*; *OK* on Android 13 and 14, `RefusalTexts`). Back without the access, the row leads to App info and says
+  that *Allow restricted settings* is there *if* Android refused it (Android tells no app whether it did), and back from there Android's page opens
+  again. Whoever had the access and turned it off reads *Off*, and the row opens Android's page (`CarAccess`). **With MiniMed Mobile as the source, or
+  Omnipod 5 as the pump,** the row says that your glucose, or your pump's data, needs the access too: turned off, that stops as well
+  (`AccessReader`).
+- **Sukrara's card** never says that it plays, so it can't take the wheel's keys from the music and doesn't come to the front by itself: it
+  is one swipe away. It takes the music's place 3 s after the music app ends. **What it costs**, as its row says: after an alert,
+  headphones may not start music until its app is opened, because Android gives that button to the app that sounded last and has
+  a card. So it is off by default, and it stands only while Sukrara knows which app to give the button back to. Until music has played
+  from an app that headphones can start (its media button receiver is open to other apps), the row says that it waits; music from another app
+  doesn't end that. In a call without music it waits too.
+- **Buttons and keys**: play, pause, next, previous, forward, back and the position go to the music app, from the card, the wheel and the
+  headphones. **The music app's own buttons** (like, shuffle, repeat…) pass only from apps that say what a button's picture means, those built
+  on Android's media3; the others' are missing on Sukrara's card, Spotify's like button among them (`MusicButtons`). The card changes when the
+  music does, not when a button is pressed.
+- **Never an old value that looks current**: struck through and grey, then *no readings since*, by the [freshness
+  steps](#freshness-every-glucose-surface). A picture that is due and can't be drawn within 30 s closes the card. Android Auto opens one
+  that is drawn within 2.5 s while the card is in front (on the emulator), and shows it then; a very busy phone took up to 7 s more.
+- **Swiped to another card**: that one stays in front until music starts, and the glucose is one swipe away. Behind Android Auto's page *For
+  you* no covers are loaded, so a driver who swipes back may see the number they left for a moment, with its time, before the current one. A number
+  that the rest of Sukrara has struck through doesn't stay there: once the reading on that picture is 5 minutes old, or at its source's own
+  [step](#freshness-every-glucose-surface) (`valueOldAt`), and the car hasn't loaded a newer one, Sukrara's card is replaced by a new one that holds none
+  (docs/58 *A card that was swiped away*); the old one is gone 15 to 20 s after that. At that moment Android Auto goes from *For you* to the music's
+  own card, and Sukrara's is one swipe away. Another person's or source's glucose never gets the 5 minutes: 10 s after the change.
+- **How a card ends** (`CardLife`, docs/58 *How a card ends*): with the switch, the access, the monitoring, the car or the music gone, the card says
+  "paused" and gets the song's own cover at once, and ends 2 s after the car has opened that, 10 s later at the most. Its buttons work until then. If
+  what ended it comes back meanwhile, the same card goes on. After an end the next card waits 10 s, because Android Auto keeps an ended one for some
+  seconds and would give its picture to the new one; the music's own card is there meanwhile.
+- **Behind the wheel**: a screen that the car draws itself gets the song's own cover (without one, a dark picture), never the glucose, because
+  Sukrara can't take a picture back from there. Every song goes out with two pictures: Android Auto's card opens the one with the glucose by its
+  address, the car's own screens are sent the other (`CarFacts.way` = `PictureWay.Apart`, `CarDecisionsTest`). The page has nothing for it
+  until the parked check exists that could allow it for a car (docs/58).
+- **Home's tip** *Glucose in your car* ([Closed tips](#closed-tips)): the last one, once a car was connected and while none is, only with the
+  switch off, and never for who had it on. Never in the car, never a notification.
+- **Kept on the phone**: that a car was connected once, and in the diagnostic log when Android Auto connected and left. What plays is never
+  stored or written to the log. Any app with notification access
+  sees Sukrara's card as it sees the music's: the song's words, its own cover and the range's colour, never the value.
+- **Both builds are the same**: neither manifest says anything about cars (`ManifestTest`), so there is nothing to turn on in Android Auto's
+  developer settings.
+- **What it doesn't do**:
+  - It is no alert. Nothing rings from here, nothing pops up over the map, and no button or key in the car answers or mutes an alert
+    ([SPEC §4](../contracts/alerts/SPEC.md)). What rings is up to the phone's [alerts](#alerts) alone.
+  - **A tap on the card does nothing to an alert that rings**, though it opens Sukrara on the phone: the sound ends at its own time, its
+    repeats go on, a very low that nobody answers reaches the followers, and *Mute* is on the phone. So while Android Auto is connected, and
+    for 30 s after it, opening Sukrara doesn't answer an alert, from the phone's icon neither (Android gives both the same): the first
+    touch in it does, or a key, or a click of TalkBack. A tap on Sukrara's notification, widget, tile or a button answers as always
+    (`OpenedByPersonActivity`, `CarPort.carMayTap`). Without a car opening it answers at once, as ever; where opening it also
+    starts its process, once Android Auto has said that no car is there, if Sukrara is still in front and no alert has begun meanwhile.
+  - Browsing, searching, the queue and voice stay in the music app, which is in the car's app list as always. Sukrara isn't in that list,
+    and a tap on the card opens Sukrara on the phone, never the music app: Android Auto opens the app whose card it is.
+  - The value is never in the title, the artist or the album.
+  - Music that is cast to a speaker, or that has no title, keeps its own card.
+- **Not proven yet** (all of it, with the check that answers it: docs/58 *What it does and doesn't*; a line goes once it is seen, or the
+  behaviour above changes):
+  - Any real car: first of all that the screens it draws itself take the song's own cover, as Android Auto's test head unit did.
+  - Real music apps. The emulator had a test player: every press obeyed, and a second one that started took the card. Not seen: going back from
+    one app to another, and *play* on *Sukrara's card* starting the last one.
+  - What stands on the card that is swiped back to on a very busy phone after more than 5 minutes (on a quiet one: the current number at once), that
+    a second absence moves nothing, and the music's buttons and keys in the seconds between the two cards (check 13).
+  - That the card the driver chose stays in front when another app's player or a call comes and goes, and that Sukrara's comes to the front when a
+    car connects with the music paused (check 13).
+  - A value older than 11 minutes, the colour of a high, very wide screens, on the car's screen.
+  - A tap on the card while an alert sounds, since it answers none (check 9).
+  - The headphones' *play* after an alert with *Sukrara's card* on, or after the phone has started again. With it off the music starts.
+
+**States and exits**: *Off* (the page's switch) → the switch; the question → *Continue* or *Not now*, which leaves it off. *On, no access* (the
+switch's line and the access row, marked; nothing in the car) → the row, or the switch. *On, back without the access* (an install from a file; the same
+row says what to do if Android refused it) → App info, then Android's page, which opens by itself. *On, no car* (the page and its preview) → connect, or the switch. *On the music's cover* → swipe to
+another card, or the switch: the song's own cover and the music's own card are back within a few seconds. *Off and on again* → the same card goes
+on, or, once it has ended, the next one within 10 s (*Connected* until then). *A look that waits for Whole cover* (the
+line under the size) → *Use Whole cover*, or another look. *The question before Whole cover* → *Cancel*, or *Use Whole cover*; back with *Fits wide
+screens*. *Sukrara's card* → its switch, or music that starts; *waiting* (its row) → music from an app that headphones can start, or its switch.
+*Swiped away* → swipe back, music that starts (once the card was replaced perhaps only the swipe), or the switch. *Late, old, no
+readings, warming up, ended* (on the cover, with the time) → the next reading; what needs doing is on the phone. *Access taken away* → the card
+closes within a minute and the music's is back (given back during the same drive, the glucose returns once the switch goes off and on); the row says it, and with MiniMed Mobile that the glucose needs it too. *Disconnected, or monitoring stopped* → the card ends. *Tip open* → *Set up* or close; *closed* →
+*Undo*, *Show closed tips*. TalkBack reads the page like every settings page, and the preview with the card's own sentence; in the car the
+cover is a picture that nothing reads aloud ([Read glucose aloud](#read-glucose-aloud) is the way without looking).
 
 ## Mac widgets
 
@@ -5937,7 +6077,7 @@ Wearer only (`sensorend/`; rules in `SensorEndPlan`, tests `SensorEndPlanTest`);
   *Start fresh* or leaving the role forgets it). Tests `SensorEndNotifierTest` (a restart, a swipe through a restart,
   a post killed half way).
 - Settings export / import / reset include the reminders, the first-unlock and evening switches, the night window, both countdown switches, the countdown hours and *Remind again*.
-- Debug commands (Android debug builds only, `app/src/debug` `DebugReceiver` / `DebugFakes` / `DebugRelays`, adb only: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.<NAME> …`): `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei lateMin L]` (the synthetic source replaces the sensor: a 3-hour curve between 45 and 215 mg/dL, `cycle` puts now at minute M of it, 135 = the lowest point; a sensor ending in N minutes; a new sensor warming up for W minutes, its first reading L minutes after that), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert runtime), `FAULT --es at start|later|native|none [--ei times N]` (a fault in the app's start: *Help and feedback*), `PEN_READ`, `PEN_TAGS` and `PEN_JUGGLUCO` ([Insulin pens](#insulin-pens-docs29)), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen = no relay: docs/DEVELOPMENT.md), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local test release, `tools/updates/serve.py`, and trusts the debug key: [Updates (Android, GitHub version)](#updates-android-github-version)), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp, the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`, synthetic: [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page, token and pump log go to the local fake `tools/tandem-probe/fake.py`, synthetic: [Import history](#import-history)), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to the local fake `tools/dexcom-share-fake/fake.py`, synthetic, each region at its own path: [Dexcom Share as a source](#dexcom-share-as-a-source-both-apps)), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification, without Medtronic's pinned certificate: [MiniMed as a source](#minimed-as-a-source-android)), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the MiniMed source's CareLink channel reads `tools/carelink-probe/fake.py`, synthetic data, through `adb reverse`; `webview` opens the sign-in in the WebView even where the browser has an Auth Tab), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source signs in to and reads a local fake EasyView through `adb reverse`, synthetic answers, whichever server the sign-in picks), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: asks CareLink's report API — users/me, snapshotTimelinesRange, generateReport, reportStatus, reportCsv — with the MiniMed source's existing session through `CareLinkAccount.session()`, never a sign-in or a refresh of its own, and logs only statuses, content types, sizes and what `CareLinkCsv` reads from the CSV (counts per device) under `Sukrara.CareLinkProbe`; stores nothing), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens `tools/librelinkup-probe/fake.py`'s synthetic download step instead of www.libreview.com, and that page's origin may hand over its download: [Import history](#import-history) "From LibreView"), `HISTORY_BENCH [--ei treatmentsPerDay 10 --ei days 1095]` (times every read of the stored history and logs it under `SukraraBench`, after `SYNTHETIC --ei history 1095` stored three years and, with the extras, as many made-up treatments a day: docs/ARCHITECTURE.md "A history with no time limit"). Nothing else: the reminders, the end countdown and *Sensor ended* follow the synthetic sensor's end. `tools/check` rule `debug-docs` fails on a command or extra in docs/FEATURES.md, docs/QA.md or docs/DEVELOPMENT.md that `DebugFakes` doesn't have. The release app never shows a glucose value, an alert, a treatment or a sensor state that isn't real: the `src/debug` source set isn't in a release build (`tools/check` rule `debug`; `verify-apk.sh` fails an APK whose manifest or R8 mapping names `DebugReceiver`, `DebugFakes`, `DebugRelays` or `Synthetic*`). `PUMP --es state … [--es kind loop] [--ez on false] [--ez dump true]` feeds the pump hub with the synthetic pump (the app panel's active-insulin shape draws it; docs/DEVELOPMENT.md "Debug and test code"); the hub stores what it sends in the pump stores (`pump.db`, contracts/pump/README.md "The stores"), so after a restart it replays the same day until `--ez on false` detaches it. `AAPS …` hands AAPS's own broadcast extras, typed as AAPS puts them (docs/53 §3.2), to its receiver's read without the AAPS-installed check (no AAPS on an emulator; docs/54 I3). `OMNIPOD …` posts Omnipod 5-like notifications from the debug build's own stand-in channel with its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off (no Omnipod 5 on an emulator; docs/54 I4). The Mac's: `sukrara-snap card|windows|shell|pump|showcase|showcase-low <dir>` (`-es` for Spanish; `showcase` = the website's and stores' example day) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` ([Mac menu and windows](#mac-menu-and-windows)).
+- Debug commands (Android debug builds only, `app/src/debug` `DebugReceiver` / `DebugFakes` / `DebugRelays`, adb only: `adb shell am broadcast -n app.mauri.sukrara/.debug.DebugReceiver -a app.mauri.sukrara.debug.<NAME> …`): `SYNTHETIC --ez on true|false [--ez frozen true] [--ei cycle M] [--ei endsInMin N] [--ei warmupMin W] [--ei lateMin L]` (the synthetic source replaces the sensor: a 3-hour curve between 45 and 215 mg/dL, `cycle` puts now at minute M of it, 135 = the lowest point; a sensor ending in N minutes; a new sensor warming up for W minutes, its first reading L minutes after that), `ALERTS [--es kinds low,falling_fast] [--el gapMs 0] [--ez reminder true]` (made-up alerts through the real notifier, outside the alert runtime), `FAULT --es at start|later|native|none [--ei times N]` (a fault in the app's start: *Help and feedback*), `PEN_READ`, `PEN_TAGS` and `PEN_JUGGLUCO` ([Insulin pens](#insulin-pens-docs29)), `RELAYS --es urls ws://10.0.2.2:7447|public|off` (where the debug build's relays go; nothing chosen = no relay: docs/DEVELOPMENT.md), `UPDATES --es server http://10.0.2.2:8765/|off [--es cert <sha256>]` (the updater reads a local test release, `tools/updates/serve.py`, and trusts the debug key: [Updates (Android, GitHub version)](#updates-android-github-version)), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp, the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`, synthetic: [LibreLinkUp as a source](#librelinkup-as-a-source-both-apps)), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page, token and pump log go to the local fake `tools/tandem-probe/fake.py`, synthetic: [Import history](#import-history)), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to the local fake `tools/dexcom-share-fake/fake.py`, synthetic, each region at its own path: [Dexcom Share as a source](#dexcom-share-as-a-source-both-apps)), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification, without Medtronic's pinned certificate: [MiniMed as a source](#minimed-as-a-source-android)), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the MiniMed source's CareLink channel reads `tools/carelink-probe/fake.py`, synthetic data, through `adb reverse`; `webview` opens the sign-in in the WebView even where the browser has an Auth Tab), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source signs in to and reads a local fake EasyView through `adb reverse`, synthetic answers, whichever server the sign-in picks), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: asks CareLink's report API — users/me, snapshotTimelinesRange, generateReport, reportStatus, reportCsv — with the MiniMed source's existing session through `CareLinkAccount.session()`, never a sign-in or a refresh of its own, and logs only statuses, content types, sizes and what `CareLinkCsv` reads from the CSV (counts per device) under `Sukrara.CareLinkProbe`; stores nothing), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens `tools/librelinkup-probe/fake.py`'s synthetic download step instead of www.libreview.com, and that page's origin may hand over its download: [Import history](#import-history) "From LibreView"), `HISTORY_BENCH [--ei treatmentsPerDay 10 --ei days 1095]` (times every read of the stored history and logs it under `SukraraBench`, after `SYNTHETIC --ei history 1095` stored three years and, with the extras, as many made-up treatments a day: docs/ARCHITECTURE.md "A history with no time limit"). Nothing else: the reminders, the end countdown and *Sensor ended* follow the synthetic sensor's end. `tools/check` rule `debug-docs` fails on a command or extra in docs/FEATURES.md, docs/QA.md or docs/DEVELOPMENT.md that `DebugFakes` doesn't have. The release app never shows a glucose value, an alert, a treatment or a sensor state that isn't real: the `src/debug` source set isn't in a release build (`tools/check` rule `debug`; `verify-apk.sh` fails an APK whose manifest or R8 mapping names `DebugReceiver`, `DebugFakes`, `DebugRelays` or `Synthetic*`). `PUMP --es state … [--es kind loop] [--ez on false] [--ez dump true]` feeds the pump hub with the synthetic pump (the app panel's active-insulin shape draws it; docs/DEVELOPMENT.md "Debug and test code"); the hub stores what it sends in the pump stores (`pump.db`, contracts/pump/README.md "The stores"), so after a restart it replays the same day until `--ez on false` detaches it. `AAPS …` hands AAPS's own broadcast extras, typed as AAPS puts them (docs/53 §3.2), to its receiver's read without the AAPS-installed check (no AAPS on an emulator; docs/54 I3). `OMNIPOD …` posts Omnipod 5-like notifications from the debug build's own stand-in channel with its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off (no Omnipod 5 on an emulator; docs/54 I4). `CAR …` says what a release build takes as unknown about Android Auto and the car (docs/58, the bench). The Mac's: `sukrara-snap card|windows|shell|pump|showcase|showcase-low <dir>` (`-es` for Spanish; `showcase` = the website's and stores' example day) and `SUKRARA_DEV=1 SUKRARA_FIXTURE=1` ([Mac menu and windows](#mac-menu-and-windows)).
 
 **States and exits** (of the wearer's phone; every other device has the last one alone): *Reminder shown* (days before, the evening before a
 night-time end, the last day) → tap opens the app, swipe removes it; the next one replaces it; turning its switch off

@@ -31,7 +31,8 @@ public class SensorLookTests
         Assert.Null(Pictures.Find("nowhere", "pod"));
     }
 
-    /// <summary>Every file of the Mac's <c>Resources/</c> can be opened by its folder and name, SVG or PNG.</summary>
+    /// <summary>Every file of the Mac's <c>Resources/</c> can be opened by its folder and name, SVG or PNG; only Juggluco's
+    /// launcher icon isn't there, and a sign of our own is (docs/66 "For the owner").</summary>
     [Fact]
     public void EveryPictureOfTheMacIsInTheApp()
     {
@@ -42,6 +43,11 @@ public class SensorLookTests
         {
             var picture = Pictures.Find(Path.GetFileName(Path.GetDirectoryName(file)!), Path.GetFileNameWithoutExtension(file));
             Assert.True(picture != null, file);
+            if (Path.GetFileName(file) == "juggluco.png")
+            {
+                Assert.True(picture.Svg);
+                continue;
+            }
             using var stream = picture.Open();
             Assert.Equal(new FileInfo(file).Length, stream.Length);
         }

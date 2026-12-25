@@ -6,6 +6,7 @@ package app.mauri.sukrara.feature.home.banners
 import androidx.annotation.StringRes
 import app.mauri.sukrara.core.model.AlertReadiness
 import app.mauri.sukrara.core.model.BlockedFeature
+import app.mauri.sukrara.core.model.CarState
 import app.mauri.sukrara.core.model.HiddenCountdowns
 import app.mauri.sukrara.core.model.LinkPath
 import app.mauri.sukrara.core.model.MaintenanceWindow
@@ -171,10 +172,24 @@ enum class BannerKind(val safety: Boolean) {
     /**
      * #268: your glucose from LibreLinkUp, uploaded by the Libre 3 app, steadily for days ([MoveRules.tipDue]): *Read
      * your sensor in Sukrara*, *Move to Sukrara* (the new-sensor flow's takeover gate; *Cancel* there keeps the tip) or
-     * close (Undo, Settings › *Show closed tips*). The lowest tip: it never stands before one that fixes something.
+     * close (Undo, Settings › *Show closed tips*). It never stands before one that fixes something.
      */
     MoveToSukrara(safety = false),
+
+    /**
+     * #366: a car was connected with Android Auto once, none is now and *Glucose in the car* is off ([carTipDue]): *Set up*
+     * opens Settings › Android Auto and the tip goes for good; close (Undo, Settings › *Show closed tips*). Never for who had
+     * it on and turned it off ([HomeEnvironment.CAR_USED]). It waits while an alert is under way. The lowest tip: it offers
+     * something nice to have, never while driving.
+     */
+    AndroidAuto(safety = false),
 }
+
+/** Home may offer the glucose in the car: this phone has been in one with Android Auto, isn't now, and it isn't [on]. */
+fun carTipDue(
+    car: CarState,
+    on: Boolean,
+): Boolean = car.installed && car.everConnected && !car.connected && !on
 
 /** What the banners depend on besides the alert checklist; null = not known on this build yet (never shown). */
 data class HomeEnvironment(
@@ -239,6 +254,8 @@ data class HomeEnvironment(
     val crash: CrashNews? = null,
     /** When Sukrara was first installed on this phone (the guide tip waits [GUIDE_AFTER]); null = not known. */
     val installedAt: Instant? = null,
+    /** The glucose in the car may be offered ([carTipDue]). */
+    val carTip: Boolean = false,
 ) {
     /** What a closed crash card is remembered under: that kind of crash. */
     val crashKey: String? get() = crash?.let { "${BannerKind.StoppedOnce.name}:${it.kind}" }
@@ -261,6 +278,9 @@ data class HomeEnvironment(
     companion object {
         /** What a closed blocked-feature banner is remembered under: the feature. */
         fun blockedKey(feature: BlockedFeature): String = "${BannerKind.FeatureBlocked.name}:${feature.name}"
+
+        /** *Glucose in the car* was on once: who turns it off knows it. Not a closed tip, so it isn't counted as one. */
+        const val CAR_USED = "CarUsed"
     }
 }
 
@@ -451,7 +471,7 @@ object HomeBanners {
         dataProblems: Int,
         memory: BannerMemory,
         now: Instant,
-        /** An alert episode is under way (the move and history tips wait). */
+        /** An alert episode is under way (the move, history, guide and car tips wait). */
         alerting: Boolean = false,
         zone: ZoneId = ZoneId.systemDefault(),
         /** The card's main metric lacks the readings it needs ([MainMetric.short]). */
@@ -562,6 +582,10 @@ object HomeBanners {
                             alerting = alerting,
                             maintenance = window != null && (window.live || (!now.isBefore(window.start) && now.isBefore(window.end))),
                         )
+                    }
+
+                    BannerKind.AndroidAuto -> {
+                        env.carTip && !memory.dismissedKey(HomeEnvironment.CAR_USED) && !alerting
                     }
                 }
             wanted && (kind.safety || kind in KEYED || !memory.dismissed(kind, now))

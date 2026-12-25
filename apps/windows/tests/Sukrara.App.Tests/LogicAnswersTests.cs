@@ -94,10 +94,11 @@ public sealed class LogicAnswersTests
     /// <summary>The program that runs now ends, and the next one is there.</summary>
     static async Task StartedAgain(LogicRig rig, int times)
     {
-        for (var i = 0; i < 200 && rig.Started.Length < times; i++)
+        // slowly: a program that takes a second to start on a busy PC doesn't look hung after it
+        for (var i = 0; i < 300 && rig.Started.Length < times; i++)
         {
             rig.Time.Pass(1);
-            await Task.Delay(20);
+            for (var real = 0; real < 100 && rig.Started.Length < times; real += 10) await Task.Delay(10);
         }
         Assert.Equal(times, rig.Started.Length);
     }

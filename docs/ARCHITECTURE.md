@@ -166,6 +166,35 @@ alert hold, the notification ports of `:monitor`'s `Channels.UPDATES` / `Notific
 - `AlertHolds` (`:monitor`): what an install waits for, from the alert runtime's saved `AlertState` (episodes whose
   notification is up, a very low that is on, a follower's mirrored alerts) and the hub's live `firingKinds`.
 
+### Android Auto: `:car`
+
+The glucose on the cover of whatever music plays, on the car's screen only ([docs/58](58-android-auto.md), #366). A module of its own
+(the module list's one exception besides vendored code), because it must be able to go without touching anything: Android Auto may stop
+showing undeclared media sessions. It depends on `:core:model` and `:core:graph` alone; `AppGraph` hands it flows (`CarInflow`), the
+state file `car` (a car was seen once) and Sukrara's one notification access (`:app` `CarMusicAccess`, the only file of it that names
+`ListenerAccess`). The manifests of both builds say no word about cars (`ManifestTest`). The widgets take one thing from it, whether the
+phone is connected to Android Auto (`CarState.connected`): should `:car` go, `AndroidCarLink` stays for them.
+- **Life.** `CarModule.start()` (after the unlock) registers one receiver (`AndroidCarLink`: Android Auto's connection broadcast, then its
+  provider with an unstable client; asked again as the phone's screen goes on or off, for a goodbye that never came). With the switch on and a car connected, everything runs in one coroutine on a thread of its own
+  (`drive()`); the car's end, the switch or a failure ends it and takes the card away. No service, no wake lock, no alarm of its own; with
+  the monitoring service gone the card goes too, because nothing would bring the next reading. Whatever throws is reported (`Survived`) and closes the card:
+  the alerts ring in this process.
+- **Decisions, pure:** `CarCard.of` (which card), `PlayPosts` (what it says after the music, in order), `MusicChoice` (which session is the
+  music: the one Android gives the media keys to), `CarFaces` (where a value may go, with `CarFacts`: what the bench has shown of Android Auto,
+  and the strictest of what only a car can show), `PictureAge`, `valueOldAt` (when a cover's number is struck everywhere); and
+  `:core:graph`'s `CarChoices.cover` (the settings' look, form, metrics: the settings page's preview draws the same).
+- `CarController` is when: it posts every state at once, lets a new title wait at most 300 ms for its picture, draws again at the picture's own next
+  step, and closes the card when a picture that is due hasn't come after 30 s. It replaces the card when the car still holds a number
+  that is struck everywhere else, or another person's; the new one says "paused" for its first 3 s, so that Android Auto leaves it behind (docs/58 "A
+  card that was swiped away").
+- `CardLife` is how a card ends and when the next one may begin, one for all drives: the session ends once the car has opened the song's own cover, a
+  goodbye is taken back by whoever opens the card again, and after an end none begins for 10 s (docs/58 "How a card ends").
+- `SessionWatch` hears the other apps' media sessions and passes the car's buttons and raw keys to the one on the card, never to "whoever gets the
+  keys now"; `AndroidCardSession` is Sukrara's own framework `MediaSession` (no sound, no focus, no notification); `GlucosePainter` draws
+  with `GlucoseCover`; `MemoryShelf` + `CarCoverProvider` (`${applicationId}.carcover`, exported) serve the newest two pictures by a random address to
+  Android Auto alone. Our session names the music app's own media button receiver, so that after Sukrara's alarm Android still knows whom the
+  headphones' *play* wakes (docs/58 "What our session must give back").
+
 ### Sharing
 
 **First-run setup and wearer sharing screens: `:feature:sharing`** (package `app.mauri.sukrara.feature.sharing`).
@@ -195,11 +224,12 @@ alert hold, the notification ports of `:monitor`'s `Channels.UPDATES` / `Notific
 **Widgets: `:widgets`** (Glance). `WidgetsModule` (one line in `AppGraph`; the `Application` is its `WidgetsHost`)
 combines the hub's state, treatments, `GraphConfig`, per-placement `WidgetOverrides` and monitor's freshness ticks in
 `WidgetUpdater`, which publishes a `WidgetFrame` and calls `GlanceAppWidget.update` per placed id when the draw key
-changes (screen on only). Each `CardWidget` composes that frame at `LocalSize` through `renderWidget` →
+changes (only while the phone's screen is on or, from Android 17, the phone is connected to Android Auto: `:car`'s `CarState.connected`, handed in by `AppGraph`). Each `CardWidget` composes that frame at `LocalSize` through `renderWidget` →
 `GlucoseCard.draw` with `widgetCardStyle` (in `:core:graph`, shared with `CardLayoutTest`) and `cardModelOf`
 (`GlucoseState` → `CardModel`). The lock-screen widget (`LockWidget`, hosted by System UI's module) composes the same
 frame through `renderLockWidget` (`lockWidgetCardStyle`, `lockWidgetBoxes`), updated by the ids it keeps in
-`WidgetPlacements.lock` (the system doesn't list them).
+`WidgetPlacements.lock` (the system doesn't list them). `WidgetScreen` = the screen one placement is on (the phone's, a monitor's, a
+car's), from its own options: density, day and night, and the tap follow it.
 
 **Settings pages: `:settingslib-spa` + `:core:designsystem` `rows/`.** `:settingslib-spa` is AOSP SettingsLib SPA
 (`frameworks/base/packages/SettingsLib/Spa/spa`, android17-release), the code the stock Settings app draws its Compose

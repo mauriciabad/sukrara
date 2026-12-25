@@ -96,7 +96,14 @@
         "PEAK",
         "lockWidget",
         "LOCK_W",
-        "LOCK_H"
+        "LOCK_H",
+        "cover",
+        "coverAccent"
+      ],
+      "GlucoseCover": [
+        "image",
+        "accent",
+        "WIDTH"
       ],
       "Guide": [
         "draw",
@@ -331,6 +338,26 @@
         ],
         "files": [
           "apps/android/feature/home/src/main/kotlin/app/mauri/sukrara/feature/home/alarm/AlarmCard.kt"
+        ]
+      },
+      {
+        "id": "music-cover",
+        "kind": "card",
+        "entry": "GlucoseCover.image",
+        "parts": [
+          "value",
+          "graph"
+        ],
+        "size": "the song's cover in the car (#366): a square of 140 dp (800 px) shown whole, and its forms for the older side card (tall, 140 x 239) and for a car it knows nothing of; the song's own cover darkened, the value and the arrow (GlucoseCard.face; an old one, or none, as the card's own value part), the reading's time at every age, the mini graph (../mini/mini.json) or the graph without treatments, and up to two metrics, each as its slot. The boxes are GlucoseCover's; the car's file and the settings' preview call it",
+        "sizes": [
+          [
+            140,
+            140
+          ]
+        ],
+        "files": [
+          "apps/android/core/graph/src/main/kotlin/app/mauri/sukrara/graph/GlucoseCover.kt",
+          "apps/android/car/src/main/kotlin/app/mauri/sukrara/car/GlucosePainter.kt"
         ]
       },
       {

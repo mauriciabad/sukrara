@@ -99,6 +99,9 @@ twin of `ShowcaseSnapshots.swift` yet, so they came from a throwaway debug build
 that day, at 19:00, with plain window backgrounds: Windows' see-through ones let the PC's own desktop shine in. `panel` has the
 floating glucose under it. The language is Windows' own; a .NET startup hook that sets the culture gave the other one.
 
+**Android Auto's card** (`src/assets/car/{en,es}`, by day and by night): cut out of the test head unit's screen, made-up glucose, only the card
+([docs/58](../docs/58-android-auto.md#the-websites-pictures) says how).
+
 **The settings gallery** (`/gallery/`, a few of its pages on `/android/#settings` and `/mac/#settings`; names, captions
 and alt texts in `src/lib/settings-screens.ts`): each page of the apps' settings as one picture from top to bottom,
 never cut, synthetic data, in `src/assets/settings/{en,es}` and, the Mac's and Windows' windows,

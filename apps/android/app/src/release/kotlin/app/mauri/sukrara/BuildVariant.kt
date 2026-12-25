@@ -4,8 +4,11 @@
 package app.mauri.sukrara
 
 import android.content.Context
+import app.mauri.sukrara.car.CarFacts
 import app.mauri.sukrara.core.model.ReadingSource
 import app.mauri.sukrara.integrations.garmin.ConnectIqPort
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Release builds: readings only ever come from the real sensor, the relays are the public ones and updates come from the
@@ -66,6 +69,10 @@ internal object BuildVariant {
     /** The Omnipod 5 reader reads Omnipod 5's package only. */
     @Suppress("UNUSED_PARAMETER")
     fun omnipod5Fake(context: Context): String? = null
+
+    /** Of Android Auto and the car only what is known ([CarFacts]' defaults): no glucose where it can't be taken back. */
+    @Suppress("UNUSED_PARAMETER")
+    fun carFacts(context: Context): Flow<CarFacts> = flowOf(CarFacts())
 
     /** No pump is made up: each shows only with its own person's glucose. */
     val madeUpPumps: Set<String> = emptySet()

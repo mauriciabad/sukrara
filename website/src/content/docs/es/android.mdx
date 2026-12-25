@@ -34,6 +34,7 @@ otra persona.
 - Muestra [tu bomba de insulina](/es/pumps/): MiniMed 780G, cualquier bomba que maneje AAPS, Loop o Trio, y
   Omnipod 5 (aún sin probar con uno real).
 - Tu glucosa en widgets, la notificación, la barra de estado y la pantalla de bloqueo.
+- En el coche, en la portada de tu música, con [Android Auto](#android-auto).
 - Alertas con tus umbrales y tus [sonidos](/es/sounds/), calladas cuando ya has actuado.
 - Insulina, hidratos y notas en segundos. Una NovoPen Echo® Plus apunta sus propias dosis.
 - Envía a LibreView, Tidepool, Nightscout y Health Connect, si quieres.
@@ -47,6 +48,46 @@ otra persona.
 - Si tu Sukrara y la suya no leen la misma versión, dice cuál actualizar, con el botón.
 
 <Gallery shots={[['share', 170], ['treatments', 250], ['lockTreatment', 260]]} />
+
+## Android Auto
+
+Tu glucosa, su flecha y una minigráfica, en la portada de la canción o el pódcast que suena. Si sigues a alguien, la suya. El título y los
+botones de reproducir, pausa y siguiente siguen siendo los de la música.
+
+<Gallery shots={[['carCard', 246]]} />
+
+<Steps>
+
+1. Antes de conducir, activa **Glucosa en el coche** en **Ajustes › Android Auto**.
+2. Toca **Continuar** y permite el acceso en la página de Android. Sin él, Android no deja que Sukrara vea qué suena; para la música, Sukrara
+   no lee ninguna notificación. Si Android lo deniega, porque instalaste Sukrara desde un archivo, cierra su mensaje, vuelve atrás y toca
+   **Acceso a las notificaciones**: en la Información de la aplicación que se abre, toca ⋮ › **Permitir ajustes restringidos**. Al volver
+   atrás, la página de Android se abre otra vez.
+3. Elige su **Aspecto**. Deja **Vale para pantallas anchas**, salvo que tu coche muestre las portadas enteras y con su color: si un coche corta
+   los lados, con **Portada entera** 163 se leería 63, así que Sukrara te pregunta antes de usarla. Dos de los cinco aspectos la necesitan.
+4. En el coche, pon música o un pódcast.
+
+</Steps>
+
+<Gallery pages={['setCar']} />
+
+- Está desactivado hasta que lo actives: todos los que van en el coche ven esa pantalla.
+- En una pantalla vertical, la tarjeta del diseño antiguo de Android Auto, aún el habitual, tiene muy poca altura y tu glucosa no se ve.
+- Tu glucosa y su flecha tienen el color de su rango, cada portada dice la hora de su lectura, y una lectura antigua sale tachada.
+- Si deslizas a otra tarjeta, tu glucosa sigue ahí: desliza de vuelta para verla. Justo al volver puede mostrar por un momento una lectura
+  de unos minutos antes, con su hora.
+- Para explorar, buscar o usar la voz, abre tu app de música desde la lista de apps del coche.
+- Algunos botones propios de la app de música, como el de me gusta de Spotify, no salen en esta tarjeta.
+- Con **Tarjeta de Sukrara**, en la misma página, tu glucosa tiene una pequeña tarjeta propia cuando no hay ninguna app de música abierta: desliza
+  hasta ella. Está desactivada porque, tras una alerta en el coche, el botón de reproducir de tus auriculares podría no hacer nada hasta que abras tu app de
+  música.
+- Una pantalla que dibuja el propio coche, como la que algunos tienen detrás del volante, conserva la portada de la canción, porque un coche
+  podría dejar ahí una glucosa antigua.
+- No sustituye a tus alertas. En el coche suenan por el altavoz del móvil, no por los del coche, y No molestar, si está activado, tiene que
+  permitir las alarmas. Antes de contar con oír una, pruébala con el coche aparcado y música puesta: **Ajustes › Alertas**, una alerta,
+  **Enviar una alerta de prueba**. Nada de lo que pulses en el coche responde a una alerta, y tocar la tarjeta solo abre Sukrara en el móvil:
+  para el coche, trátate y respóndela allí con un toque.
+- Nadie lo ha probado aún en un coche real.
 
 ## Ajustes
 
@@ -66,6 +107,7 @@ Las páginas que cambian cómo se ve tu glucosa la muestran arriba, con un ejemp
   mismo móvil, con acceso a notificaciones para Sukrara.
 - Para leer Dexcom Share: la cuenta de la app Dexcom del móvil conectado al sensor, e internet en los dos.
 - Para ver un Omnipod 5: la app de Omnipod 5 en el mismo móvil, con acceso a notificaciones para Sukrara.
+- Para ver tu glucosa en el coche: Sukrara 0.28 o posterior, Android Auto actualizado en una pantalla ancha y acceso a las notificaciones para Sukrara.
 - Widget en la pantalla de bloqueo y texto en la barra de estado: root con LSPosed.
 
 {/* The apps open /android/#versions: the same anchor here, so the Spanish page lands on this section too. */}

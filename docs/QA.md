@@ -29,7 +29,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   Connect IQ simulator instead of Garmin Connect: Q27), `GARMIN_FAKE --es apps aura,app,field|none|off` (a
   made-up Garmin Connect with one connected watch that has those Sukrara apps: home's Garmin tip, setup's Garmin step,
   the store links, #199), `LIBRELINKUP --es server http://127.0.0.1:8766|off` (LibreLinkUp,
-  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source goes to a local fake EasyView through `adb reverse`: Q34), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to `tools/dexcom-share-fake/fake.py` through `adb reverse tcp:8772 tcp:8772`: Q38), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page and download go to `tools/tandem-probe/fake.py` through `adb reverse tcp:8771 tcp:8771`: Q23), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; stored in `pump.db`, so `--ez dump true` after a restart shows the same day; every card surface draws it), `AAPS …` (AAPS's broadcast: its own extras, typed as AAPS puts them, docs/53 §3.2, to the receiver's read without the AAPS-installed check: Q34), `OMNIPOD …` (Omnipod 5-like posts from the debug build's own stand-in channel, its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off: Q34). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
+  the LibreView sign-in and the LibreView upload go to the local fake `tools/librelinkup-probe/fake.py`: Q30), `MINIMED --es package app.mauri.sukrara.fake.minimed|off` (the MiniMed source also reads `tools/minimed-fake`'s notification: Q33), `CARELINK --es server http://127.0.0.1:8767|off [--ez webview true]` (the CareLink channel goes to `tools/carelink-probe/fake.py` through `adb reverse tcp:8767 tcp:8767`; `webview` = the sign-in's WebView fallback: Q33), `MEDTRUM --es server http://127.0.0.1:8768|off` (the Medtrum EasyView pump source goes to a local fake EasyView through `adb reverse`: Q34), `DEXCOMSHARE --es server http://127.0.0.1:8772|off` (Dexcom Share's sign-in and readings go to `tools/dexcom-share-fake/fake.py` through `adb reverse tcp:8772 tcp:8772`: Q38), `TANDEM --es server http://127.0.0.1:8771|off` (Import history's Tandem Source sign-in page and download go to `tools/tandem-probe/fake.py` through `adb reverse tcp:8771 tcp:8771`: Q23), `LIBREVIEW_WEB --es page http://127.0.0.1:8766/web/|off` (Import history's LibreView page opens the synthetic download step of `tools/librelinkup-probe/fake.py` instead of www.libreview.com: Q23), `CARELINK_REPORT --es from 2026-12-10 --es to 2026-12-12` (docs/52 X1: the report API with the MiniMed source's own CareLink session, logs statuses and sizes only under `Sukrara.CareLinkProbe`; run once on the phone the experiment is agreed for), `HISTORY_BENCH --ei treatmentsPerDay 10 --ei days 1095` (after `SYNTHETIC --ei history 1095`: times every read of three years of history under `SukraraBench`; emulator only), `PUMP --es state bolus,set-late [--es kind loop] [--ez on false] [--ez dump true]` (the synthetic pump feeds the pump hub, every state of `contracts/pump/synthetic.json`; the hub's state in logcat `SukraraDebug`; stored in `pump.db`, so `--ez dump true` after a restart shows the same day; every card surface draws it), `AAPS …` (AAPS's broadcast: its own extras, typed as AAPS puts them, docs/53 §3.2, to the receiver's read without the AAPS-installed check: Q34), `OMNIPOD …` (Omnipod 5-like posts from the debug build's own stand-in channel, its own words under Omnipod 5's resource names, read by the Omnipod 5 reader; `--ez reader true|false` turns the reader on or off: Q34), `CAR …` (what a release build takes as unknown about Android Auto and the car, for the bench: docs/58 "Before it ships"). No other commands or extras (`tools/check` rule `debug-docs`). Treatments are added in the app; a
   stage, sensor family or pen model is reached through the app's own flows.
   **These fake commands exist only in the emulator's debug build**: the release app never shows a glucose value, an
   alert, a treatment or a sensor state that isn't real (a release build has no DebugReceiver).
@@ -91,6 +91,7 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
   panel; *Add widget* opens the launcher's dialog with the preview; *Add to home screen* places it and the card is gone
   on return; remove the widget → the card is back; close → gone after a force-stop too (Settings › *Show closed tips*
   brings it back). Spanish wording fits.
+- [ ] In a car (Android 17; once Android Auto shows widgets): the steps in docs/12 "In a car" › *Only a device can say*.
 
 - [ ] *Use root* (Settings › Advanced › Root; also from a search for *root*): after an update it is on on a phone that had the
       text or the module, off on one without root. Off with the text on and the widget showing: the text leaves the status
@@ -2028,7 +2029,8 @@ adb (a sideloaded APK: Developer options stay off, MiniMed's blocker can't fire)
       for updates*, *Check again*; the debug build back: passed, readings again.
 - [ ] Process death (`run-as app.mauri.sukrara kill -9 <pid>`) and a Sukrara update (`adb install -r`): the listener is
       bound again by itself and the next post is read; Developer options on → the warning and *Turn off*.
-- [ ] Another source picked: *Also saved on this phone › Notification access · Turn off*; the listener unbinds (no
+- [ ] MiniMed Mobile still the source: Settings › Android Auto, *Notification access* says that your glucose from MiniMed Mobile needs it too.
+- [ ] Another source picked: *Also saved on this phone › Notification access · Turn off* (no such row while *Glucose in the car* is on); the listener unbinds (no
       reading from the fake). MiniMed picked again: reading at the next post.
 - [ ] *Pair new sensor* (home's no-sensor reason or a shortcut) while MiniMed is the source → *Is this sensor on your
       pump?*; *No, pair it here* opens the source picker, never the scan.
@@ -2503,6 +2505,46 @@ LaunchServices entry (`lsregister -u`).
 - [ ] `crash/crashes.json`: the functions have names; no glucose value, no name.
 - [ ] The App Store version (TestFlight): the first three again, from Activity Monitor (*Force Quit*) and a crash.
 - [ ] Synthetic: `sukrara-snap shell` → `panel-stopped-*.png`, `panel-stopped-missed-*.png`; `shell-es` for Spanish.
+
+## Q40 Android Auto in a real car
+
+FEATURES.md *Android Auto*, [docs/58](58-android-auto.md). First the emulator with Android Auto's Desktop Head Unit: docs/58 *Before it
+ships*, in its order. Then here: **parked**, a second person to hold the phone if there is one, in this order. Write down the car and its
+year, cable or wireless, Android Auto's version, and whether the music's card is the older one (the cover grey under the title) or the
+redesign (the cover whole and bright). No picture goes in the repository. Each answer goes into docs/58's table *What it does and doesn't*;
+*Nobody has tried it in a real car yet* leaves the website, the README and FEATURES.md only once this list has been walked in one.
+
+- [ ] **An alert first.** Connected, *Glucose in the car* off, music at driving volume: Settings › Alerts › Very low › *Send a test alert*,
+      then *Low*. Each is heard from the driver's seat, within a few seconds: from the phone's own speaker, not the car's. Once more with Do
+      Not Disturb on, alarms allowed. Write down where it sounds and what the music does. Not heard: stop here, that is #372 and goes before
+      everything below.
+- [ ] The car as it is without Sukrara: does the screen behind the wheel show the song's cover? Keep a photo to compare.
+- [ ] Set up on the phone: the switch → the question → *Not now*: the switch stays off. Again → *Continue* → Android's page → back: on, and
+      *Allowed*. Music on: within seconds the card has the phone's value, arrow and time; the title, the artist, play, pause and next are the
+      music's. The music app's own buttons are there from some apps; Spotify's like isn't.
+- [ ] **Behind the wheel**: the song's own cover, or none. Never a number or a graph. Else switch it off and report it.
+- [ ] Three readings within one song: the card follows each one, and its time is the phone's. The car announces and scrolls nothing.
+- [ ] The card's buttons and the wheel's keys: pause, play, next, previous, next twice quickly; during a new song; after changing to
+      another music app. The music obeys every one, and the card says what the music does.
+- [ ] Swipe on to Android Auto's own page (*For you*) and back within 4 minutes: the number you left for a moment at most, with its time, then the
+      current one. Again for 7 minutes: once, Android Auto goes to the music's own card by itself; swipe to the glucose: the current value at once,
+      never an old one, and the wheel's keys worked all the time. Does the screen go to the glucose by itself after that, with a call or another app's
+      player? Write down how long an old number stood. Once more with the car's own screen
+      (its radio, the camera) in front of Android Auto for 7 minutes: which card is there afterwards?
+- [ ] A test alert while the glucose is on the card: next, pause and a tap on the card don't stop it. The tap opens Sukrara on the phone, and the
+      first touch there stops it. So does a tap on its notification. Out of the car for a minute, opening Sukrara by its icon stops one.
+- [ ] A call and a spoken direction: the call has the screen; afterwards the music's card with the glucose, playing or paused as the music is.
+- [ ] No music app open: no card of Sukrara's. With *Sukrara's card* on: one swipe away, still there after a minute (or its row says that it
+      waits for music from an app that headphones can start). *Play* on it: write down what starts.
+- [ ] **The headphones after an alert** (docs/58, check 12): music paused, a test alert, the phone out of the car, *play* on the headphones: the
+      music app starts. Once more with no music app open and *Sukrara's card* on: write down what happens.
+- [ ] Each *Look* in both sizes, by day and at night: what is cut, what the car writes over, what is read at one look from the driver's seat.
+- [ ] Readings stopped (by cable, with the phone's Bluetooth off if it reads the sensor; the no-data alert will ring): from 5 minutes struck
+      through and grey, from 20 *no readings since*. Never a value that looks current.
+- [ ] **Taking it away.** The switch off: the song's cover, then the music's own card, within a few seconds: write down after how many the glucose was
+      gone. On again at once: the glucose is back, the buttons work. Off for 5 s and on: back within 10 s. Then the access removed on Android's page: the music's card within a
+      minute. The cable out, or the phone carried away: no glucose on any screen, and none when the car is started again without it.
+- [ ] Sukrara ended (App info › *Force stop*; open it right after, until then nothing alerts): the music's card is back and its keys work.
 
 ## Q29 Website
 

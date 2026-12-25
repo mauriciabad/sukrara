@@ -1,13 +1,92 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Text.Json;
+using Sukrara.Testing;
+
 namespace Sukrara.Graph.Tests;
 
 /// <summary>The sparkline (#219): Sukrara Aura's rules (contracts/watchface/aura/SPEC.md §6.5) at the menu bar's size:
-/// the logarithmic axis, the fixed scale, the framed / panned window, the squeeze and fade, the gaps.</summary>
+/// the logarithmic axis, the fixed scale, the framed / panned window, the squeeze and fade, the gaps. The rules themselves
+/// are contracts/graph/mini/mini.json, the file the Mac's and Android's tests run too.</summary>
 public class SparklineTests
 {
     const double Now = 1_800_000_000;
+    /// <summary>How near the file's numbers are.</summary>
+    const double Near = 0.0002;
+
+    static readonly Json file = GraphFixtures.Object("mini/mini.json");
+
+    static List<double[]> Rows(Json o, string key) =>
+        [.. o[key]!.Value.EnumerateArray().Select(r => r.EnumerateArray().Select(n => n.GetDouble()).ToArray())];
+
+    /// <summary><paramref name="y"/> (in the box's shares, 0 = its top) squeezed, and the strength there.</summary>
+    static (double Y, double Strength) Squeezed(double y)
+    {
+        var (at, alpha) = Spark.Squeeze(Spark.Top + y * Spark.H);
+        return ((at - Spark.Top) / Spark.H, alpha);
+    }
+
+    [Fact]
+    public void TheBoxIsTheContracts()
+    {
+        var box = file.Child("box");
+        Assert.Equal(Spark.Span, box.Number("span")!.Value, 1e-9);
+        Assert.Equal(Spark.MaxAge, box.Number("maxAge"));
+        Assert.Equal(Spark.Step, box.Number("step"));
+        Assert.Equal(Spark.Tolerance, box.Number("tolerance"));
+        Assert.Equal([Spark.Band, Spark.H], PumpFixture.Numbers(box["band"])!);
+    }
+
+    [Fact]
+    public void TheAxisAndTheSqueezeAreTheContracts()
+    {
+        var (axis, squeeze) = (Rows(file, "axis"), Rows(file, "squeeze"));
+        Assert.True(axis.Count >= 6 && squeeze.Count >= 9);
+        foreach (var r in axis) Assert.Equal(r[1], Spark.X(r[0]) / Spark.W, Near);
+        foreach (var r in squeeze)
+        {
+            var (y, strength) = Squeezed(r[0]);
+            Assert.Equal(r[1], y, Near);
+            Assert.Equal(r[2], strength, Near);
+        }
+    }
+
+    [Fact]
+    public void TheCasesAreTheContracts() => GraphFixtures.Each("mini/mini.json", c =>
+    {
+        var (age, every) = (c.Number("age")!.Value, c.Number("every") ?? 5);
+        List<GraphReading> readings =
+        [
+            .. c["values"]!.Value.EnumerateArray()
+                .Select((v, i) => (V: v, T: Now - (age + i * every) * 60))
+                .Where(x => x.V.ValueKind == JsonValueKind.Number)
+                .Select(x => new GraphReading(x.T, x.V.GetDouble())),
+        ];
+        var series = Spark.Series(readings, Now);
+        var mid = Spark.Mid(series, c.Number("low") ?? 70, c.Number("high") ?? 180);
+        if (c["expect"] is not { ValueKind: JsonValueKind.Object })
+        {
+            Assert.Null(mid);
+            return;
+        }
+        Assert.Equal(c.Expect.Number("steps"), series.Count);
+        var oldest = (Now - readings.Min(r => r.T)) / 60;
+        Assert.Equal(
+            PumpFixture.Numbers(c.Expect["missed"])!, series.Where(p => p.V == null && p.Age <= oldest).Select(p => p.Age));
+        Assert.NotNull(mid);
+        Assert.Equal(c.Expect.Number("mid")!.Value, mid.Value, Near);
+        var points = Rows(c.Expect, "points");
+        Assert.NotEmpty(points);
+        foreach (var p in points)
+        {
+            Assert.Equal(p[1], series.First(s => s.Age == p[0]).V);
+            Assert.Equal(p[2], Spark.X(p[0]) / Spark.W, Near);
+            var (y, strength) = Squeezed((Spark.Y0(p[1], mid.Value) - Spark.Top) / Spark.H);
+            Assert.Equal(p[3], y, Near);
+            Assert.Equal(p[4], strength, Near);
+        }
+    });
 
     static List<GraphReading> Readings(IEnumerable<double?> values, double ageOfNewest = 1) =>
         [.. values.Select((v, i) => v is { } x ? new GraphReading(Now - (ageOfNewest + 5 * i) * 60, x) : null)
