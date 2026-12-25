@@ -6169,7 +6169,7 @@ the bottom. *Starting…* until what is kept was read.
     stands in their place for 15 min while the alert goes on.
   - *Quiet after a treatment*: what was logged and the time left, *Alert Me Anyway*, *Undo* for one logged with one tap.
   - *A side muted*, or *all alerts muted*: the time left, *Unmute*, *Change Time*; also while nothing rings.
-  - *No readings*, with its reason, *Mute*, and the button that helps where there is one: *Scan Again*, *Scan New Sensor*, *Go
+  - *No readings*, with its reason, *Mute*, and the button that helps where there is one: *What to Do*, *Scan Again*, *Scan New Sensor*, *Go
     to Source*, *Open Settings*. *Nothing to do until 7:22 AM* in the warm-up; *No sensor on this iPhone* once it was forgotten,
     under the card and the treatments it left.
   - *Alerts are off*, turned off for good in Settings: *Turn On Alerts*. Without a sensor or a source that is said instead.
@@ -6264,8 +6264,9 @@ too. *Another version* → home says which side has to update; the notification'
 
 ## Reading a Libre 3 (iPhone)
 
-FreeStyle Libre 3 and 3 Plus, read by the iPhone itself (`apps/ios/Sensor`, `Libre3Source`). **Seen only with a made-up sensor on
-the simulator, never with a real sensor or on an iPhone.**
+FreeStyle Libre 3 and 3 Plus, read by the iPhone itself (`apps/ios/Sensor`, `Libre3Source`). A real one was taken over from an
+Android phone and read for the first time on 2026-12-25; its first reading took some minutes. All else was **seen only with a
+made-up sensor on the simulator**.
 
 - **Scan**: iOS's own NFC sheet; a touch that breaks off goes on with the next. Without a LibreView account Sukrara only reads
   what the sensor is and asks for the account: a sensor belongs for life to the one that starts it. Email and password go to
@@ -6278,6 +6279,19 @@ the simulator, never with a real sensor or on an iPhone.**
 - **The internet once, before the first takeover**: the certificate a Libre 3 wants from an app isn't in Sukrara; the iPhone
   fetches it from a public address (arweave.net, else turbo-gateway.com), checks its known hash and keeps it. Without it the
   sensor isn't touched.
+- **From the scan to the first reading** (`FirstReading`, `FirstLink`; kept with the sensor's keys, so a restart doesn't begin anew)
+  home says how it stands, each time with *Until the first reading, nothing here warns you of a low*:
+  - *Looking for the sensor*: not found, or it hasn't let Sukrara in. **It needs Sukrara open**: the sensor's name is in its second
+    radio packet, which iOS doesn't promise to ask for with the app off the screen. So the iPhone doesn't lock itself meanwhile, 10 min
+    at most, and Sukrara opened again looks anew. Later links go by iOS's own id, wherever the app is.
+  - *The sensor isn't answering yet*, after 45 s (Android's; 5 min for a sensor started here): a Libre 3 has one link and says
+    nothing by radio while something has it, so from here *held* and *out of reach* look the same, and just after a takeover it is
+    most likely held. ***What to Do***: how the Libre app here, an Android phone or an iPhone lets go of it, *Scan Again*, back to
+    the other phone, *Sensor Log*. The page goes by itself with the first reading. No Readings can be muted from here on.
+  - *Connected to the sensor*: it let Sukrara in and only the value is missing; *The sensor gives no reading yet* after 3 min.
+  - *Nothing to do until 7:22 AM* in the warm-up only once the sensor was found: from then on it comes back by itself.
+  - The Live Activity starts with the scan, says the same, and becomes the glucose. Nothing new sounds: No Readings rings after 20
+    min as ever. A source that is still in use beside the scanned sensor goes on, and home says nothing of the sensor then.
 - **A value each minute** after the warm-up, judged as on Android (LO, HI, too hot, too cold). One connection is always kept or
   waited for (`LinkKeeper`), and iOS should wake Sukrara for it, locked or in the background: **not seen yet**, the simulator
   froze the app and the values came when it was opened.
@@ -6288,7 +6302,9 @@ the simulator, never with a real sensor or on an iPhone.**
 
 **States and exits**: *Scan sheet open* → close it. *Closed too early* → the sensor is this iPhone's if it had answered; if that
 isn't known, *Scan again now*. *Asked for the account* → *Sign In*, *Don't Take It Over*, or back. *Paired* → *Scan New Sensor*,
-*Forget This Sensor*, *Change Source*. *Read by another phone* → *Scan Again*. *Warming up* → by itself. *Bluetooth off* → turn it
+*Forget This Sensor*, *Change Source*. *Looking for the sensor*, *connected* → by itself. *Not answering*, *no reading yet* →
+*What to Do*: *Scan Again*, *Forget This Sensor*, back, or by itself; Settings › Sensor has them too. *Read by another phone* → *Scan
+Again*. *Warming up* → by itself. *Bluetooth off* → turn it
 on; *refused* → *Open Settings*. *Swiped away in the app switcher*, or *ended while Bluetooth was off* → open Sukrara once; the
 scan page and Alert Reliability say it. *The LibreView account's id kept* → **no page shows or removes it**; it goes when a sensor
 of another account is scanned.
@@ -6427,8 +6443,9 @@ looking**, only an old value on the Live Activity or a widget.
 - **iOS lets it start only with Sukrara open, for 8 hours**: opening Sukrara starts it, or renews one older than an hour. After 7¾
   hours it ends with *Open Sukrara to show your glucose here again* and, with this iPhone's sensor, *Your alerts go on*.
 - **A new sensor doesn't end it** (`ActivityPicture`): it says *Sensor warming up*, when it will be ready and that there is no
-  glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading*. One can start in a warm-up,
-  but not in the wait after it.
+  glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading*. One can start
+  from the scan to the first reading, not in a later wait. A sensor that isn't found yet has *Open Sukrara and keep it open until
+  the sensor is found* there.
 - **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value
   between its arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background;
   between, they age by themselves, the time since a dose too, and strike a value from 5 min on. Nothing to choose on them. They get

@@ -2610,6 +2610,9 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] An alert that begins while yesterday shows: the graph is back at now.
 - [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap
       beside it changes nothing.
+- [ ] A sensor that another phone holds (its Bluetooth on), scanned here: *Looking for the sensor*, after 45 s *What to Do*; the
+  other's Bluetooth off → the first reading by itself, and the page goes. The iPhone doesn't lock itself meanwhile. Locked by hand
+  before it is found: the Lock Screen says to open Sukrara; opened, it is found (Sensor Log: *iOS doesn't say which one* before).
 - [ ] A new sensor: the Live Activity goes on through its warm-up, says when it is ready, and has the first value by itself.
 - [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card and its actions, and goes through the graph's
       readings (up and down), its hours (three fingers) and its audio graph.

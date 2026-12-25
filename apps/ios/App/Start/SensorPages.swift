@@ -263,7 +263,7 @@ private struct NoAnswerPage: View {
         StartPage(
             title: Text("If the sensor doesn't answer"),
             line: Text(
-                "It speaks with one phone or app at a time. Once the one before lets go, the first reading comes here by itself."
+                "A sensor sends to one phone or app at a time. Once the one before lets go, the first reading comes here by itself."
             )
         ) {
             LetsGoSections()
