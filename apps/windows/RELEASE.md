@@ -114,7 +114,9 @@ every source the Mac reads, and be woken by it.
       asks what it should. A link that is no invite opens the follow step and says so, with Sukrara open and closed. The logic ended → back in 1.2 s.
       A crash → back in 1.4 s, a second one → 10 s; ended as the Task Manager does, it stays closed. Uninstalled: only the person's data is left. The warning
       on a downloaded file is word for word the one the website describes, in Spanish: *Más información*, the file's name, *Ejecutar de todas formas*.
-      One thing was left after that uninstall: what a click on a notification starts. The uninstaller takes it away since; to be seen once more. Left: a
+      One thing was left after that uninstall: what a click on a notification starts. Cured, and seen on that PC (53bed2dab, 2026-12-25, 22:10): open 5 s after
+      installing; removed in 6 s, and Windows has no folder, start entry, link, uninstall entry, notification id or click of Sukrara's; the data stayed, and
+      the setup's step for *Start with Windows*, done before, is open again. Left: a
       good invite link into the installed app, which asks the real relays (with the *Owner's* phone).
 - [x] **The update key**: made on the owner's Mac, 2026-12-25; its public half in the app, and confirmed by the owner before the first release. The owner
       keeps a copy of it outside that Mac (their word to the iOS session, 2026-12-25). `windows-release.py key --key-file …` on that Mac, 2026-12-25 (the iOS
