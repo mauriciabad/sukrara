@@ -7,6 +7,7 @@ import SwiftUI
 struct SukraraApp: App {
     #if DEBUG
         @State private var stage = DebugStage()
+        @Environment(\.scenePhase) private var phase
     #else
         @State private var model = AppModel(logic: UnconnectedLogic(), phone: UnconnectedPhone())
     #endif
@@ -14,7 +15,6 @@ struct SukraraApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-                // another scene is another model: everything on screen starts anew
                 Group {
                     if let page = DebugPage.atLaunch {
                         DebugPageView(page: page).task { await stage.model.readPhone() }
@@ -25,7 +25,8 @@ struct SukraraApp: App {
                 .modifier(ExampleMark())
                 .environment(stage.model)
                 .environment(stage)
-                .id(stage.scene)
+                .id(stage.run)
+                .onChange(of: phase) { old, _ in if old == .background { stage.comeBack() } }
             #else
                 RootView().environment(model)
             #endif
@@ -33,19 +34,17 @@ struct SukraraApp: App {
     }
 }
 
-/// The first start until it is over, then home.
+/// The first start until it is over, and again when there is no source; else home.
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
         Group {
-            if !model.knowsPhone {
-                Color(uiColor: .systemBackground)
-            } else if model.phone.setUp {
-                HomeView()
-            } else {
-                StartView()
+            switch model.page {
+            case .blank: Color(uiColor: .systemBackground)
+            case .start: StartView()
+            case .home: HomeView()
             }
         }
         // Settings may have changed what iOS allows while the app was away

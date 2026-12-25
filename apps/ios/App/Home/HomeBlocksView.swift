@@ -10,12 +10,12 @@ import UIKit
 struct HomeBlocks: View {
     let blocks: [HomeBlock]
     let now: Date
-    @Binding var path: NavigationPath
+    let scan: () -> Void
 
     var body: some View {
         ForEach(blocks) { block in
             Section {
-                BlockView(block: block, now: now, path: $path)
+                BlockView(block: block, now: now, scan: scan)
                     .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16))
                     .listRowBackground(Color.group)
             }
@@ -26,17 +26,17 @@ struct HomeBlocks: View {
 private struct BlockView: View {
     let block: HomeBlock
     let now: Date
-    @Binding var path: NavigationPath
+    let scan: () -> Void
 
     var body: some View {
         switch block {
         case .alert(let kind, let minutes, let relaxed, let quickCarbs):
-            AlertBlock(kind: kind, everyMin: minutes, isRelaxed: relaxed, hasQuickCarbs: quickCarbs)
+            AlertBlock(kind: kind, everyMin: minutes, isRelaxed: relaxed, quickCarbs: quickCarbs)
         case .treated(let kind, let entry, let until, let undo):
             TreatedBlock(kind: kind, entry: entry, until: until, undo: undo, now: now)
         case .sideMuted(let kind, let until): SideMutedBlock(kind: kind, until: until, now: now)
         case .muted(let mute): MutedBlock(mute: mute, now: now)
-        case .noReadings(let state, let canMute): NoReadingsBlock(state: state, canMute: canMute, path: $path)
+        case .noReadings(let state, let canMute): NoReadingsBlock(state: state, canMute: canMute, scan: scan)
         case .warmUp(let until): WarmUpBlock(until: until)
         case .cantRing(let notifications, let alarms): CantRingBlock(notifications: notifications, alarms: alarms)
         case .noLogic: NoLogicBlock()
@@ -50,6 +50,7 @@ private struct Block<Mark: View, Buttons: View>: View {
     let line: Text?
     @ViewBuilder let mark: Mark
     @ViewBuilder let buttons: Buttons
+    @Environment(\.ignoresTouches) private var ignoresTouches
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -60,7 +61,7 @@ private struct Block<Mark: View, Buttons: View>: View {
                     if let line { line.font(.subheadline).foregroundStyle(.secondary) }
                 }
             }
-            buttons
+            buttons.allowsHitTesting(!ignoresTouches)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -110,27 +111,32 @@ private struct AlertBlock: View {
     let kind: AlertKind
     let everyMin: Int
     let isRelaxed: Bool
-    let hasQuickCarbs: Bool
+    let quickCarbs: QuickCarbs
     @Environment(AppModel.self) private var model
     @State private var isWorking = false
-    @State private var logged = 0
     @State private var problem: Problem?
 
     var body: some View {
         Block(title: Text(verbatim: Words.alert(kind)), line: Text(verbatim: Words.repeats(everyMin: everyMin))) {
             AlertMark(kind: kind)
         } buttons: {
-            if hasQuickCarbs {
+            switch quickCarbs {
+            case .none: EmptyView()
+            case .offered:
                 ButtonPair {
                     ForEach([15.0, 20.0], id: \.self) { grams in
                         Button {
-                            log(grams)
+                            act { await model.logCarbs(grams) }
                         } label: {
-                            WideLabel(verbatim: Words.carbs(grams), symbol: "circle.fill", colour: .carbsText)
+                            // the + says that it logs: under *Low*, the carbs alone read as advice
+                            WideLabel(verbatim: Words.carbs(grams), symbol: "plus", colour: .carbsText)
                         }
                         .blockButton(.carbs)
+                        .accessibilityLabel("Log \(Int(grams)) grams of carbs")
                     }
                 }
+            case .logged(let change):
+                LoggedCarbs(change: change) { act { await model.undo(change) } }
             }
             ButtonPair {
                 Button {
@@ -142,17 +148,7 @@ private struct AlertBlock: View {
                 MuteSideMenu(side: kind.side, title: "Mute", symbol: "bell.slash", problem: $problem)
             }
         }
-        .sensoryFeedback(.success, trigger: logged)
         .problemAlert($problem)
-    }
-
-    /// One tap, one entry: the block turns into the other once it is stored.
-    private func log(_ grams: Double) {
-        act {
-            let problem = await model.logCarbs(grams)
-            if problem == nil { logged += 1 }
-            return problem
-        }
     }
 
     private func act(_ work: @escaping () async -> Problem?) {
@@ -162,6 +158,40 @@ private struct AlertBlock: View {
             problem = await work()
             isWorking = false
         }
+    }
+}
+
+/// *15g carbs logged*, in the place of the buttons that logged them, while the alert goes on.
+private struct LoggedCarbs: View {
+    let change: LogChange
+    let undo: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                text.lineLimit(1)
+                Spacer(minLength: 0)
+                button.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 12) {
+                text
+                button
+            }
+        }
+    }
+
+    private var text: some View {
+        Label {
+            Text("\(change.entries.map(Words.treatment).joined(separator: ", ")) logged")
+        } icon: {
+            KindMark(kind: .carbs)
+        }
+        .fontWeight(.semibold)
+    }
+
+    private var button: some View {
+        Button(action: undo) { WideLabel("Undo", symbol: "arrow.uturn.backward", colour: .accentColor) }
+            .blockButton(.accentColor)
     }
 }
 
@@ -200,7 +230,6 @@ private struct TreatedBlock: View {
     let undo: LogChange?
     let now: Date
     @Environment(AppModel.self) private var model
-    @State private var takesTouches = false
     @State private var problem: Problem?
 
     var body: some View {
@@ -226,12 +255,6 @@ private struct TreatedBlock: View {
                 }
                 .blockButton()
             }
-            // it takes the place of the buttons just pressed: a second tap of the same finger isn't an answer
-            .allowsHitTesting(takesTouches)
-        }
-        .task {
-            try? await Task.sleep(for: .seconds(1))
-            takesTouches = true
         }
         .problemAlert($problem)
     }
@@ -294,7 +317,7 @@ private struct MutedBlock: View {
                 .blockButton()
             }
         }
-        .sheet(isPresented: $isPicking) { MuteUntilView() }
+        .sheet(isPresented: $isPicking) { MuteUntilView(mute) }
         .problemAlert($problem)
     }
 }
@@ -302,45 +325,49 @@ private struct MutedBlock: View {
 private struct NoReadingsBlock: View {
     let state: WhyFacts.State
     let canMute: Bool
-    @Binding var path: NavigationPath
+    let scan: () -> Void
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
     @State private var problem: Problem?
 
     var body: some View {
-        Block(title: Text(title), line: Text(line)) {
+        Block(title: Text(verbatim: Words.noReadings(state, model.followed)), line: Text(line)) {
             EmptyView()
         } buttons: {
-            ButtonPair {
-                if !model.isFollowing {
-                    Button {
-                        path.append(HomeRoute.sensor)
-                    } label: {
-                        WideLabel("Sensor Details")
+            if canScan || state == .bluetoothRefused || canMute {
+                ButtonPair {
+                    if canScan {
+                        Button(action: scan) { WideLabel("Scan New Sensor", colour: .accentColor) }
+                            .blockButton(.accentColor)
                     }
-                    .blockButton()
+                    if state == .bluetoothRefused {
+                        Button {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        } label: {
+                            WideLabel("Open Settings", colour: .accentColor)
+                        }
+                        .blockButton(.accentColor)
+                    }
+                    if canMute {
+                        MuteSideMenu(side: .noData, title: "Mute", symbol: "bell.slash", problem: $problem)
+                    }
                 }
-                if canMute { MuteSideMenu(side: .noData, title: "Mute", symbol: "bell.slash", problem: $problem) }
             }
         }
         .problemAlert($problem)
     }
 
-    private var title: LocalizedStringKey {
-        switch state {
-        case .bluetoothOff: "Bluetooth is off"
-        case .sensorEnded: "The sensor has ended"
-        case .wearerQuiet: "No readings from \(Words.person(model.glucose.name))"
-        case .offline: "No internet"
-        case .live, .sensorQuiet, .warmUp, .noLogic: "No readings from the sensor"
-        }
-    }
+    private var canScan: Bool { state == .sensorEnded && model.source.readsSensor }
 
     private var line: LocalizedStringKey {
         switch state {
         case .bluetoothOff: "Turn it on in Control Center or Settings, and the sensor reconnects at once."
+        case .bluetoothRefused: "Without it there are no readings from the sensor."
         case .sensorEnded: "No readings until you start a new sensor."
-        case .wearerQuiet: "Their phone may be off, offline or out of battery."
+        case .wearerQuiet where model.isFollowing: "Their phone may be off, offline or out of battery."
+        case .wearerQuiet: "It may be off, offline or out of battery."
         case .offline: "Readings come back by themselves once there is a connection."
+        case .maintenance: "Readings come back by themselves when it is over."
         case .live, .sensorQuiet, .warmUp, .noLogic: "Keep the phone near it. It reconnects by itself."
         }
     }

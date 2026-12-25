@@ -7,12 +7,14 @@ import SwiftUI
 
 /// The pages home pushes.
 enum HomeRoute: Hashable {
-    case log, settings, sensor, following
+    case log, settings, following
+    case sensor(SensorStep)
 }
 
 /// Home, one page: the glucose, what needs an answer, the log; the actions under the thumb.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var path: NavigationPath
     @State private var job: TreatmentJob?
     @Namespace private var plus
@@ -29,108 +31,167 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            HomeContent(page: .of(isReady: model.isReady, link: model.link), path: $path, job: $job)
-                .toolbar { HomeToolbar(model: model, path: $path, job: $job, plus: plus) }
-                .navigationDestination(for: HomeRoute.self) { route in
-                    switch route {
-                    case .log: LogView()
-                    case .settings: SettingsView()
-                    case .sensor: NotYetView(title: "Sensor")
-                    case .following: FollowingView()
+            // ages, times left and what mutes: all of home goes by one clock
+            EveryMinute { now in
+                HomeContent(page: .of(isReady: model.isReady, link: model.link), now: now, path: $path, job: $job)
+                    .toolbar { HomeToolbar(model: model, now: now, path: $path, job: $job, plus: plus) }
+            }
+            .navigationDestination(for: HomeRoute.self) { route in
+                switch route {
+                case .log: LogView()
+                case .settings: SettingsView()
+                case .following: FollowingView()
+                case .sensor(let step):
+                    SensorStepPage(step: step) { answer in
+                        switch answer {
+                        case .next(let next): path.append(HomeRoute.sensor(next))
+                        // home says how it is then
+                        case .paired, .left: path = NavigationPath()
+                        }
                     }
                 }
+            }
         }
+        .modifier(ShakeToUndo())
         .task { if let first { job = first } }
         .sheet(item: $job) { job in
-            TreatmentEditor(job: job).zoomed(from: job, in: plus)
+            TreatmentEditor(job: job).zoomed(from: reduceMotion ? nil : job, in: plus)
         }
     }
 }
 
 extension View {
-    /// The form grows out of the **+**; an entry's own form comes from below, as any sheet.
-    @ViewBuilder fileprivate func zoomed(from job: TreatmentJob, in plus: Namespace.ID) -> some View {
+    /// The form grows out of the **+**; an entry's own form comes from below, as any sheet, and so does everything with
+    /// Reduce Motion (nil).
+    @ViewBuilder fileprivate func zoomed(from job: TreatmentJob?, in plus: Namespace.ID) -> some View {
         if case .add = job { navigationTransition(.zoom(sourceID: HomeToolbar.plusID, in: plus)) } else { self }
     }
 }
 
 private struct HomeContent: View {
     let page: HomePage
+    let now: Date
     @Binding var path: NavigationPath
     @Binding var job: TreatmentJob?
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         switch page {
         case .starting:
             ProgressView("Starting…").frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .waiting(let name, let code): WaitingView(name: name, code: code)
-        case .ended(let state, let name): FollowEndedView(state: state, name: name)
-        case .glucose: GlucosePage(path: $path, job: $job)
+        case .waiting(let name, let code):
+            WaitingView(who: Followed(whose: model.glucose.whose, name: name), code: code)
+        case .ended(let state, let name):
+            FollowEndedView(state: state, who: Followed(whose: model.glucose.whose, name: name))
+        case .glucose: GlucosePage(now: now, path: $path, job: $job)
         }
     }
 }
 
 /// The card, the blocks and the log. A plain page with grey groups, so that the card has the whole width and no panel.
 private struct GlucosePage: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let now: Date
     @Binding var path: NavigationPath
     @Binding var job: TreatmentJob?
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var problem: Problem?
 
     var body: some View {
-        TimelineView(.everyMinute) { _ in
-            let now = model.now
-            let blocks = HomeBlock.of(
-                why: model.why, alerts: model.alerts, phone: model.phone, treatments: model.treatments,
-                oneTap: model.oneTap, logsInOneTap: model.logsInOneTap, now: now)
-            List {
-                Section {
-                    CardView(data: model.card(at: now), look: model.look, answer: answer)
-                        .padding(.horizontal, 12)
-                        .padding(.top, 12)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-                .listSectionMargins(.horizontal, 0)
-                HomeBlocks(blocks: blocks, now: now, path: $path)
-                RecentLog(now: now, path: $path, job: $job)
+        let blocks = HomeBlock.of(
+            why: model.why, alerts: model.alerts, phone: model.phone, source: model.source,
+            treatments: model.treatments, oneTap: model.oneTap, logsInOneTap: model.logsInOneTap, now: now)
+        List {
+            Section {
+                CardView(data: model.card(at: now), look: model.look, actions: mutes(blocks), answer: answer)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 12)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
-            .listStyle(.insetGrouped)
-            .listSectionSpacing(16)
-            .contentMargins(.top, 0, for: .scrollContent)
-            .scrollEdgeEffectStyle(.soft, for: .bottom)
-            .scrollContentBackground(.hidden)
-            .background(.page)
-            .animation(reduceMotion ? nil : .default, value: blocks)
-            .onChange(of: ringing(blocks)) { _, kind in
-                // an open app shows no notification: the block is the alert, so VoiceOver says that it came
-                if let kind { AccessibilityNotification.Announcement(Words.alert(kind)).post() }
+            .listSectionMargins(.horizontal, 0)
+            HomeBlocks(blocks: blocks, now: now, scan: scan)
+            RecentLog(
+                now: now, undoneByABlock: blocks.contains { $0.undo != nil }, path: $path, job: $job)
+        }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(16)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
+        .scrollContentBackground(.hidden)
+        .background(.page)
+        .animation(reduceMotion ? nil : .default, value: blocks)
+        .modifier(IgnoresSecondTap(key: blocks.map(\.buttons)))
+        // here and not in the block, which goes in the same moment
+        .sensoryFeedback(.success, trigger: model.oneTap?.id) { _, new in new != nil }
+        .onChange(of: model.oneTap) { _, tap in
+            guard let tap else { return }
+            let what = tap.entries.map(Words.treatment).joined(separator: ", ")
+            AccessibilityNotification.Announcement(String(localized: "\(what) logged")).post()
+        }
+        .onChange(of: blocks.compactMap(spoken)) { old, new in
+            // an open app shows no notification: the block is the alert, so VoiceOver says that it came
+            for text in new where !old.contains(text) { AccessibilityNotification.Announcement(text).post() }
+        }
+        .problemAlert($problem)
+        .modifier(FollowedTitle(now: now, path: $path))
+    }
+
+    private func spoken(_ block: HomeBlock) -> String? {
+        switch block {
+        case .alert(let kind, _, _, _): Words.alert(kind)
+        case .noReadings(let state, _): Words.noReadings(state, model.followed)
+        case .cantRing: String(localized: "Alerts may not ring")
+        case .treated, .sideMuted, .muted, .warmUp, .noLogic: nil
+        }
+    }
+
+    private func scan() { path.append(HomeRoute.sensor(.scan(atOnce: true))) }
+
+    private func answer(_ pill: CardPill) -> (() -> Void)? {
+        switch pill {
+        case .treatment(let kind): model.canLog ? { job = .add(focus: kind) } : nil
+        case .newSensor: model.source.readsSensor ? scan : nil
+        }
+    }
+
+    /// *Mute* and *Unmute* as VoiceOver's actions on the card: what the blocks and the bell have.
+    private func mutes(_ blocks: [HomeBlock]) -> [CardAction] {
+        blocks.flatMap { block -> [CardAction] in
+            switch block {
+            case .alert(let kind, _, _, _):
+                AlertLimits.mutePresets.map { minutes in
+                    action(String(localized: "Mute for \(Durations.text(minutes))")) {
+                        await model.mute(kind.side, minutes: minutes)
+                    }
+                }
+            case .treated(let kind, _, _, _), .sideMuted(let kind, _):
+                [
+                    action(String(localized: "Unmute: \(Words.alert(kind))")) { await model.unmute(kind.side) }
+                ]
+            case .muted: [action(String(localized: "Unmute")) { await model.unmuteAll() }]
+            case .noReadings, .warmUp, .cantRing, .noLogic: []
             }
         }
-        .modifier(FollowedTitle(path: $path))
     }
 
-    private func ringing(_ blocks: [HomeBlock]) -> AlertKind? {
-        for case .alert(let kind, _, _, _) in blocks { return kind }
-        return nil
-    }
-
-    private var answer: ((Treatment.Kind) -> Void)? {
-        model.canLog ? { job = .add(focus: $0) } : nil
+    private func action(_ title: String, _ work: @escaping () async -> Problem?) -> CardAction {
+        CardAction(title: title) { Task { problem = await work() } }
     }
 }
 
-/// Following: whose glucose it is, and when it was heard, as the page's title. Your own needs none.
+/// Following: whose glucose it is, and when it was heard, as the page's title. What this phone reads itself needs none.
 private struct FollowedTitle: ViewModifier {
-    @Environment(AppModel.self) private var model
+    let now: Date
     @Binding var path: NavigationPath
+    @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
-        if model.isFollowing {
+        if model.source.isLinked {
             content
-                .navigationTitle(Text(verbatim: Words.person(model.glucose.name)))
-                .navigationSubtitle(Text(verbatim: Words.lastHeard(model.link.heard, now: model.now)))
+                .navigationTitle(Text(verbatim: Words.pageTitle(model.followed)))
+                .navigationSubtitle(Text(verbatim: Words.lastHeard(model.link.heard, now: now)))
                 .toolbarTitleDisplayMode(.inlineLarge)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -155,6 +216,7 @@ private struct HomeToolbar: ToolbarContent {
     static let plusID = "plus"
 
     let model: AppModel
+    let now: Date
     @Binding var path: NavigationPath
     @Binding var job: TreatmentJob?
     let plus: Namespace.ID
@@ -162,14 +224,12 @@ private struct HomeToolbar: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .bottomBar) {
             Button("Settings", systemImage: "gearshape") { path.append(HomeRoute.settings) }
-            BellMenu()
+            BellMenu(now: now)
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
-        if model.canLog, HomePage.of(isReady: model.isReady, link: model.link) == .glucose {
+        if HomePage.of(isReady: model.isReady, link: model.link) == .glucose {
             ToolbarItem(placement: .bottomBar) {
-                Button("Add Treatment", systemImage: "plus") { job = .add(focus: nil) }
-                    .buttonStyle(.glassProminent)
-                    .tint(.prominent)
+                AddTreatmentButton(why: Greyed(model.logLock)) { job = .add(focus: nil) }
             }
             .matchedTransitionSource(id: Self.plusID, in: plus)
         }

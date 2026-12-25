@@ -6,18 +6,19 @@ import SwiftUI
 
 /// *Mute Alerts*: a menu out of the bell, which shows by itself whether everything is muted.
 struct BellMenu: View {
+    let now: Date
     @Environment(AppModel.self) private var model
     @State private var isPicking = false
     @State private var problem: Problem?
 
     var body: some View {
-        let mute = model.alerts.muteAll.flatMap { $0.isOver(at: model.now) ? nil : $0 }
+        let mute = model.alerts.muteAll.flatMap { $0.isOver(at: now) ? nil : $0 }
         Menu {
             if let mute {
                 Section {
                     Button("Unmute", systemImage: "bell") { Task { problem = await model.unmuteAll() } }
                 } header: {
-                    Text(verbatim: Words.muted(mute, now: model.now))
+                    Text(verbatim: Words.muted(mute, now: now))
                 }
             }
             MuteLengths(title: mute == nil ? "Mute Alerts" : "Change Time", isPicking: $isPicking) { mute in
@@ -31,7 +32,7 @@ struct BellMenu: View {
         }
         .menuOrder(.fixed)
         .tint(mute == nil ? Color.primary : Color.accentColor)
-        .sheet(isPresented: $isPicking) { MuteUntilView() }
+        .sheet(isPresented: $isPicking) { MuteUntilView(mute) }
         .problemAlert($problem)
     }
 }
@@ -58,12 +59,16 @@ struct MuteLengths: View {
     }
 }
 
-/// *Custom*: until when, with iOS's own date and time.
+/// *Custom*: until when, with iOS's own date and time. It starts at the end of the mute there is, or in 3 h.
 struct MuteUntilView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var end = Date.now.addingTimeInterval(3 * 3600)
+    @State private var end: Date
     @State private var problem: Problem?
+
+    init(_ mute: MuteAll?) {
+        end = if case .until(let end) = mute { max(end, Self.soonest) } else { .now.addingTimeInterval(3 * 3600) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -93,7 +98,9 @@ struct MuteUntilView: View {
         .problemAlert($problem)
     }
 
+    private static var soonest: Date { .now.addingTimeInterval(5 * 60) }
+
     private var range: ClosedRange<Date> {
-        Date.now.addingTimeInterval(5 * 60)...Date.now.addingTimeInterval(AlertLimits.longestMuteAllMin * 60)
+        Self.soonest...Date.now.addingTimeInterval(AlertLimits.longestMuteAllMin * 60)
     }
 }
