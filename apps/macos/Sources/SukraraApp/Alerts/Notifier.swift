@@ -170,9 +170,9 @@ final class Notifier: AlertNotifying {
         self.settings = settings
     }
 
-    /// The settings an alert rings with now: the night's rules in its hours (SPEC §1), then *like an alarm* only where her Alert
+    /// The settings an alert rings with at `t`: the night's rules in its hours (SPEC §1), then *like an alarm* only where her Alert
     /// sources leave it (§2). In this order: the night's rules replace every kind's, and what was softened with them (#385).
-    private var rulesNow: AlertSettings { settings().at(clock.now, in: zone()).ringing() }
+    private func rules(at t: Date) -> AlertSettings { settings().at(t, in: zone()).ringing() }
 
     func post(_ f: AlertFiring, sound: Bool, category: String, escalated: Bool) {
         let content = content(f, sound: sound, category: category, escalated: escalated, at: clock.now)
@@ -196,8 +196,7 @@ final class Notifier: AlertNotifying {
     private func content(
         _ f: AlertFiring, sound: Bool, category: String, escalated: Bool, at now: Date, planned: Bool = false
     ) -> UNMutableNotificationContent {
-        // like an alarm only where her Alert sources leave it (SPEC §2), by the rules in force then (the night's own)
-        let s = settings().at(now, in: zone()).ringing()
+        let s = rules(at: now)
         let content = UNMutableNotificationContent()
         let why = why()
         content.title = text.title(f, escalated: escalated, why: why)
@@ -446,8 +445,7 @@ final class Notifier: AlertNotifying {
         content.body = text.sensorEndedBody(sure: sure)
         content.categoryIdentifier = AlertNotificationIDs.sensorEndedCategory
         content.userInfo = [Self.sensorEndedKey: Self.sensorEndedSide]
-        // the night's own rule for no data holds here too
-        let s = settings().at(now, in: zone()).ringing()
+        let s = rules(at: now)
         let rings = sound && s[.noData].on
         if rings, s[.noData].alarm { content.userInfo[Self.alarmKey] = AlertKind.noData.rawValue }
         content.interruptionLevel = !rings ? .passive : s[.noData].alarm && timeSensitive() ? .timeSensitive : .active

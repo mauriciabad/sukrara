@@ -80,4 +80,10 @@ protocol Phone: AnyObject {
     /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
     func askToAlert(bluetooth: Bool) async
     func finishSetUp()
+    /// Rings an alarm in some seconds, marked as a test, to hear it with the iPhone locked.
+    func tryAlarm() async
+}
+
+extension Phone {
+    func tryAlarm() async {}
 }

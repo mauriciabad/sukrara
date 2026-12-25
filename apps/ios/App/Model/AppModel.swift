@@ -150,14 +150,9 @@ final class AppModel {
 
     /// The card's whole input at `now`.
     func card(at now: Date) -> CardData {
-        CardData(
-            readings: readings,
-            marks: treatments.map {
-                GraphMark(t: TimeInterval($0.t), k: $0.k.rawValue, a: $0.a, n: $0.n, id: $0.id)
-            },
-            sensor: sensor, alerts: alerts.card, now: now.timeIntervalSince1970,
-            pause: why.state == .maintenance ? CardPause(until: why.until?.timeIntervalSince1970) : nil,
-            pump: PumpCard.of(pump, now: Int64(now.timeIntervalSince1970)))
+        CardData.of(
+            readings: readings, treatments: treatments, sensor: sensor, alerts: alerts.card, why: why, pump: pump,
+            now: now)
     }
 
     /// The reading nearest to `entry`, at most 15 min away.
@@ -276,6 +271,8 @@ final class AppModel {
         await device.askToAlert(bluetooth: bluetooth)
         await readPhone()
     }
+
+    func tryAlarm() async { await device.tryAlarm() }
 
     func finishSetUp() async {
         device.finishSetUp()

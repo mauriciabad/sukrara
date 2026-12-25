@@ -52,6 +52,8 @@ final class ThisPhone: NSObject, Phone {
         if bluetooth { await askForBluetooth() }
     }
 
+    func tryAlarm() async { await PhoneAlerts.shared.tryAlarm(in: 10) }
+
     func finishSetUp() { UserDefaults.standard.set(true, forKey: Self.setUpKey) }
 
     /// iOS asks when the first manager is made; its state comes once the person has answered.

@@ -3633,6 +3633,166 @@
           }
         }
       }
+    },
+    "In your iPhone's Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En los Ajustes de tu iPhone"
+          }
+        }
+      }
+    },
+    "Sounds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonidos"
+          }
+        }
+      }
+    },
+    "On: notifications sound" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado: las notificaciones suenan"
+          }
+        }
+      }
+    },
+    "Off: only what rings like an alarm sounds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado: solo suena lo que suena como una alarma"
+          }
+        }
+      }
+    },
+    "Banners" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiras"
+          }
+        }
+      }
+    },
+    "On: alerts show over what you do" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado: las alertas salen sobre lo que haces"
+          }
+        }
+      }
+    },
+    "Off: alerts wait in Notification Center" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado: las alertas esperan en el centro de notificaciones"
+          }
+        }
+      }
+    },
+    "Time Sensitive Notifications" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificaciones urgentes"
+          }
+        }
+      }
+    },
+    "On: a Focus lets through what rings like an alarm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado: un modo de concentración deja pasar lo que suena como una alarma"
+          }
+        }
+      }
+    },
+    "Off: a Focus holds back the notification of what rings like an alarm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado: un modo de concentración retiene la notificación de lo que suena como una alarma"
+          }
+        }
+      }
+    },
+    "Background App Refresh" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualización en segundo plano"
+          }
+        }
+      }
+    },
+    "On: Sukrara looks for readings when iPhone lets it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado: Sukrara busca lecturas cuando el iPhone la deja"
+          }
+        }
+      }
+    },
+    "Low Power Mode is on: readings come only with Sukrara open" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo de bajo consumo está activado: las lecturas solo llegan con Sukrara abierta"
+          }
+        }
+      }
+    },
+    "Off: readings come only with Sukrara open" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado: las lecturas solo llegan con Sukrara abierta"
+          }
+        }
+      }
+    },
+    "Try an Alarm in 10 Seconds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar una alarma en 10 segundos"
+          }
+        }
+      }
+    },
+    "Lock your iPhone and wait. It rings in silent mode too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquea el iPhone y espera. Suena también en silencio."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -37,11 +37,12 @@ private struct LiveRoot: View {
 
     var body: some View {
         RootView()
-            .modifier(OutsideTheApp())
             .environment(live.model)
             .onChange(of: phase, initial: true) {
                 switch phase {
-                case .active: live.logic.cameToFront()
+                case .active:
+                    live.logic.cameToFront()
+                    OutsideTheApp.shared.cameToFront()
                 case .background: leave()
                 default: break
                 }
