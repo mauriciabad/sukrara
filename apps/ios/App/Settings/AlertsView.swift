@@ -167,12 +167,8 @@ struct ReliabilityView: View {
                     }
                 }
             }
-            if model.source.mustBeAsked { LateNote() }
-            Section {
-                Button("Try an Alarm in 10 Seconds") { Task { await model.tryAlarm() } }
-            } footer: {
-                Text("Lock your iPhone and wait. It rings in silent mode too.")
-            }
+            if model.source.mustBeAsked { LateNote() } else if model.source.readsSensor { KeepOpenNote() }
+            TryAlarmSection()
             Section {
                 Button("Open Settings") {
                     // notifications have a page of their own; everything else is one page up
@@ -185,6 +181,40 @@ struct ReliabilityView: View {
         }
         .navigationTitle("Alert Reliability")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// An alarm of nothing, to hear it as it would come at night. Until it rings it can be taken back.
+private struct TryAlarmSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var due: Date?
+
+    var body: some View {
+        Section {
+            if let due {
+                LabeledContent("Rings In") { Text(timerInterval: Date.now...max(due, .now)).monospacedDigit() }
+                Button("Cancel") {
+                    self.due = nil
+                    model.stopTryingAlarm()
+                }
+            } else {
+                Button("Try an Alarm in 10 Seconds") {
+                    due = .now.addingTimeInterval(10)
+                    Task { await model.tryAlarm() }
+                }
+            }
+        } footer: {
+            if model.phone.alarms == .allowed {
+                Text("Turn on silent mode, lock your iPhone and wait: it rings until you stop it.")
+            } else {
+                Text("Without alarms allowed it comes as a notification, which silent mode keeps quiet.")
+            }
+        }
+        .task(id: due) {
+            guard let due else { return }
+            try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow)))
+            if !Task.isCancelled { self.due = nil }
+        }
     }
 }
 

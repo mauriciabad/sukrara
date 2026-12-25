@@ -91,8 +91,11 @@ protocol Phone: AnyObject {
     func finishSetUp()
     /// Rings an alarm in some seconds, marked as a test, to hear it with the iPhone locked.
     func tryAlarm() async
+    /// Takes it back, ringing or not yet.
+    func stopTryingAlarm()
 }
 
 extension Phone {
     func tryAlarm() async {}
+    func stopTryingAlarm() {}
 }
