@@ -15,6 +15,7 @@ import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.SystemClock
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.protocol.event.AlertPayload
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.share.OwnerFixtures
 import app.mauri.sukrara.share.owner.OwnerEngine
@@ -83,6 +84,7 @@ class Wearer(
 
             override fun setLink(link: LinkState?) = Unit
         }
+    private val log = InMemoryTreatmentsRepository()
     private val engine: OwnerEngine
 
     init {
@@ -95,7 +97,7 @@ class Wearer(
                 RelayPool(listOf(relay), { self.identityKey() }, OwnerFixtures.crypto, OkHttpWebSockets(OkHttpClient()), Dispatchers.IO, { now() }, access = access),
                 hub,
                 SeenWraps.None,
-                InMemoryTreatmentsRepository(),
+                log,
                 SystemClock,
                 Dispatchers.Default,
             )
@@ -126,6 +128,30 @@ class Wearer(
     fun allow() = request().let { r -> runBlocking { println("ALLOW: ${engine.approve(r.follower, r.code)}") } }
 
     fun deny() = request().let { r -> runBlocking { engine.deny(r.follower) } }
+
+    private var firing = 0
+
+    /** Her phone rings for [kind], or stops ([fire] false, with the id of the last ring): told to who follows. */
+    fun alert(kind: String, mgdl: Int, fire: Boolean = true) {
+        if (fire) firing++
+        runBlocking {
+            engine.publishAlert(
+                AlertPayload(
+                    id = "made-up-$firing", kind = kind, fire = fire, at = now(), t = now() / 60 * 60, sgv = mgdl, rate = null,
+                    threshold = null, n = 1, tr = 0,
+                ),
+            )
+        }
+    }
+
+    /** Whoever follows her may add treatments, or not. */
+    fun writers(allowed: Boolean) {
+        runBlocking { sharing()?.followers?.forEach { engine.setWriter(it.key, allowed) } }
+    }
+
+    /** What her log has of the last day: hers and what the followers added. */
+    fun treatments(): String =
+        runBlocking { log.since(Instant.now().minusSeconds(86_400)).first().joinToString(" ") { "${it.kind} ${it.amount}" }.ifEmpty { "none" } }
 
     /** How many follow her now. */
     fun followers() = sharing()?.followers?.count { it.active } ?: 0
