@@ -28,7 +28,7 @@ public class GlancePlaceTests
     [InlineData(1417, null)]
     public void WithLittleRoomTheSparklineGoesThenTheArrowNeverTheNumber(double appsEnd, string? room)
     {
-        var s = GlancePlace.OnTaskbar(Bar with { Apps = new Rect(469, 1020, appsEnd - 469, 60) }, SizeOf);
+        var s = GlancePlace.OnTaskbar(Bar with { Apps = new Rect(0, 1020, appsEnd, 60) }, SizeOf);
         Assert.Equal(room, s?.Room.ToString());
         if (s is { } spot) Assert.True(spot.At.MinX >= appsEnd, "it covers no app's button");
     }
@@ -50,6 +50,27 @@ public class GlancePlaceTests
         // centred apps: the widgets are at the far left, out of the way
         var centred = TaskbarInfo.Of(bar, tray, new Rect(469, 1020, 700, 60), new Rect(8, 1020, 190, 60), 1.25, screen);
         Assert.Equal(1484 - 7.5, GlancePlace.OnTaskbar(centred, SizeOf)!.Value.At.MaxX);
+    }
+
+    /// <summary>Windows 11 with many apps: 74 pixels are left beside the clock, and 236 between the widgets' button and Start (measured on
+    /// a laptop, 2026-12-25). It goes where more of it fits, and comes back only when it no longer fits there.</summary>
+    [Fact]
+    public void WithManyAppsItStandsBeforeStart()
+    {
+        TaskbarInfo With(double start, double end) => TaskbarInfo.Of(
+            new Rect(0, 1020, 1920, 60), new Rect(1484, 1020, 436, 60), new Rect(start, 1020, end - start, 60), new Rect(13, 1020, 55, 60),
+            1.25, new Rect(0, 0, 1920, 1080));
+        var few = GlancePlace.OnTaskbar(With(500, 1200), SizeOf)!.Value;
+        Assert.Equal((MenubarRoom.All, 1484 - 7.5), (few.Room, few.At.MaxX));
+        var many = GlancePlace.OnTaskbar(With(304, 1410), SizeOf)!.Value;
+        Assert.Equal((MenubarRoom.All, 68 + 7.5), (many.Room, many.At.MinX));
+        Assert.True(GlancePlace.IsFirst(many, With(304, 1410)));
+        // an app is closed: there is room beside the clock again, and it stays
+        Assert.Equal(many.At, GlancePlace.OnTaskbar(With(500, 1200), SizeOf, first: true)!.Value.At);
+        // Start comes too near for all of it: back to the clock if more fits there
+        Assert.Equal(1484 - 7.5, GlancePlace.OnTaskbar(With(90, 1200), SizeOf, first: true)!.Value.At.MaxX);
+        // the apps at the left: nothing is before them
+        Assert.Equal(1484 - 7.5, GlancePlace.OnTaskbar(With(68, 1410), SizeOf)!.Value.At.MaxX);
     }
 
     [Fact]

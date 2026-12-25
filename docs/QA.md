@@ -2769,6 +2769,10 @@ English, light and dark.
 
 **The window and the panel**
 
+- [ ] Sukrara's own icon (the cube) in the Start menu, on the taskbar and in Alt+Tab with each window open, in the Task Manager, in *Installed apps* and
+      on the downloaded installer; 100 and 200 %, light and dark.
+- [ ] Many apps on the taskbar: open and close some with the glucose there → it stands beside the clock or before Start, never over a button, and doesn't
+      jump back and forth; with the apps at the left; with the widgets' button and its weather on and off.
 - [ ] Icon and glucose: open, close by Esc, a second click (also a slow one) and a click elsewhere, also right after signing in.
 - [ ] Every page once, wide and narrow; a settings page keeps its place and what is typed while a reading comes in (a minute).
 - [ ] The overview: wheel, Ctrl+wheel, drag, double-click, *Now*; touch and touchpad; with *Animation effects* off.

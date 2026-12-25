@@ -14,6 +14,8 @@
     <RuntimeIdentifier Condition="'$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
+    <!-- tools/brand/windows_icon.py; the release script refuses a program without it -->
+    <ApplicationIcon>$(MSBuildThisFileDirectory)../../../../assets/brand/sukrara/windows/Sukrara.ico</ApplicationIcon>
     <!-- the build writes into the program where the Windows App SDK's classes are (beside it): nothing to start for them -->
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <WindowsAppSdkUndockedRegFreeWinRTInitialize>false</WindowsAppSdkUndockedRegFreeWinRTInitialize>

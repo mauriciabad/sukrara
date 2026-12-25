@@ -774,7 +774,9 @@ were watching.
   `MenubarPicture`: the same value, colours, pill, arrow, sparkline and bell).
 - **On the taskbar** it is a small window of ours over it, left of the notification area (and of the widgets' button when that
   stands there), as tall as the bar, lit under the mouse as the bar's own buttons. It never covers an app's button: with
-  little room first the sparkline goes, then the arrow, never the number; with none it floats above the clock. It follows a
+  little room first the sparkline goes, then the arrow, never the number; with none it floats above the clock. Windows 11 has the
+  apps in the middle: when many of them leave too little beside the clock, it stands before Start, after the widgets' button, if
+  more of it fits there, and stays there while it does, so it doesn't jump as apps open and close. It follows a
   taskbar at the top or a side (the arrow under the number) and one that hides by itself.
 - **Floating** it is a small card in three sizes (`taskbar.floatingSize`), always whole on a screen; on a screen that is gone
   it comes back above the clock. Dragging it off the taskbar makes it float; letting go of it over the taskbar puts it back.

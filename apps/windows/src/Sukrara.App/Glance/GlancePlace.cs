@@ -26,7 +26,8 @@ enum FloatingSize { [Raw("small")] Small, [Raw("medium")] Medium, [Raw("large")]
 /// <param name="Apps">The room of the apps' buttons; null = unknown.</param>
 /// <param name="Scale">Pixels per point there.</param>
 /// <param name="Screen">The screen it is on.</param>
-readonly record struct TaskbarInfo(Rect Bar, Rect? Tray, Rect? Apps, double Scale, Rect Screen)
+/// <param name="Widgets">The widgets' button where it stands before the apps (a taskbar with its apps in the middle).</param>
+readonly record struct TaskbarInfo(Rect Bar, Rect? Tray, Rect? Apps, double Scale, Rect Screen, Rect? Widgets = null)
 {
     /// <summary>With the widgets' button counted to the notification area where it stands beside it (a taskbar with its
     /// apps at the left): the glucose goes between it and the apps.</summary>
@@ -34,8 +35,9 @@ readonly record struct TaskbarInfo(Rect Bar, Rect? Tray, Rect? Apps, double Scal
     {
         var vertical = bar.Height > bar.Width;
         if (widgets is { } w && tray is { } t
-            && (vertical ? w.MinY >= (apps?.MaxY ?? bar.MidY) : w.MinX >= (apps?.MaxX ?? bar.MidX))) tray = t.Union(w);
-        return new TaskbarInfo(bar, tray, apps, scale, screen);
+            && (vertical ? w.MinY >= (apps?.MaxY ?? bar.MidY) : w.MinX >= (apps?.MaxX ?? bar.MidX)))
+            return new TaskbarInfo(bar, t.Union(w), apps, scale, screen);
+        return new TaskbarInfo(bar, tray, apps, scale, screen, widgets);
     }
 
     /// <summary>A taskbar at the left or right side.</summary>
@@ -59,10 +61,13 @@ static class GlancePlace
 
     /// <summary>On <paramref name="bar"/>, left of the notification area, as tall as the taskbar (above it at a side
     /// taskbar). With little room first the sparkline goes, then the arrow, never the number: what the apps' buttons leave
-    /// free decides. null = not even the number fits, or the taskbar is hidden.</summary>
+    /// free decides. Windows 11 has the apps in the middle: where more of the glucose fits before Start than beside the clock, it
+    /// stands there. null = not even the number fits, or the taskbar is hidden.</summary>
     /// <param name="bar">The taskbar.</param>
     /// <param name="sizeOf">The size of the glucose, pixels, for each amount of room.</param>
-    public static GlanceSpot? OnTaskbar(TaskbarInfo bar, Func<MenubarRoom, bool, Size> sizeOf)
+    /// <param name="first">It stands before Start now, and stays there while as much of it fits: apps come and go, and it
+    /// shouldn't.</param>
+    public static GlanceSpot? OnTaskbar(TaskbarInfo bar, Func<MenubarRoom, bool, Size> sizeOf, bool first = false)
     {
         if (bar.Hidden) return null;
         var gap = Gap * bar.Scale;
@@ -77,15 +82,25 @@ static class GlancePlace
             }
             return null;
         }
-        var right = (bar.Tray?.MinX ?? bar.Bar.MaxX) - gap;
-        var left = bar.Apps?.MaxX ?? bar.Bar.MinX;
-        foreach (var room in new[] { MenubarRoom.All, MenubarRoom.NoSpark, MenubarRoom.ValueOnly })
+        GlanceSpot? Between(double left, double right, bool atLeft)
         {
-            var w = sizeOf(room, false).Width;
-            if (right - w >= left) return new GlanceSpot(new Rect(right - w, bar.Bar.MinY, w, bar.Bar.Height), room, false);
+            foreach (var room in new[] { MenubarRoom.All, MenubarRoom.NoSpark, MenubarRoom.ValueOnly })
+            {
+                var w = sizeOf(room, false).Width;
+                if (right - w >= left)
+                    return new GlanceSpot(new Rect(atLeft ? left : right - w, bar.Bar.MinY, w, bar.Bar.Height), room, false);
+            }
+            return null;
         }
-        return null;
+        var clock = Between(bar.Apps?.MaxX ?? bar.Bar.MinX, (bar.Tray?.MinX ?? bar.Bar.MaxX) - gap, atLeft: false);
+        var start = bar.Apps is { } apps
+            ? Between((bar.Widgets?.MaxX ?? bar.Bar.MinX) + gap, apps.MinX - gap, atLeft: true) : null;
+        if (clock is not { } last || start is not { } before) return clock ?? start;
+        return before.Room < last.Room || before.Room == last.Room && first ? before : last;
     }
+
+    /// <summary>Whether <paramref name="spot"/> is the one before Start.</summary>
+    public static bool IsFirst(GlanceSpot spot, TaskbarInfo bar) => bar.Apps is { } apps && spot.At.MaxX <= apps.MinX;
 
     /// <summary>Floating with its centre at <paramref name="centre"/>, always whole on a screen's work area: on the screen
     /// that has the centre (also over its taskbar), else (a screen that is gone) above the clock of the main one. null = Windows
