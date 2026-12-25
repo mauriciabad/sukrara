@@ -70,6 +70,46 @@
           }
         }
       }
+    },
+    "Sensor warming up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calentando el sensor"
+          }
+        }
+      }
+    },
+    "Ready at %@. No glucose or alerts until then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo a las %@. Hasta entonces no hay glucosa ni alertas."
+          }
+        }
+      }
+    },
+    "The warm-up ended at %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El calentamiento terminó a las %@."
+          }
+        }
+      }
+    },
+    "Waiting for the first reading" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando la primera lectura"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
