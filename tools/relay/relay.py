@@ -124,14 +124,20 @@ class Store:
     def query(self, filters: list) -> list:
         now = self.now()
         out: dict[str, dict] = {}
+        # of one second, what came last comes first, as from strfry (most public relays run it)
+        came = {i: n for n, i in enumerate(self.events)}
+
+        def newest(e: dict):
+            return e["created_at"], came[e["id"]]
+
         for flt in filters:
             found = sorted((e for e in self.events.values() if not expired(e, now) and matches(flt, e)),
-                           key=lambda e: e["created_at"], reverse=True)
+                           key=newest, reverse=True)
             if "limit" in flt:
                 found = found[: max(0, int(flt["limit"]))]
             for e in found:
                 out[e["id"]] = e
-        return sorted(out.values(), key=lambda e: e["created_at"], reverse=True)
+        return sorted(out.values(), key=newest, reverse=True)
 
 
 class Relay:

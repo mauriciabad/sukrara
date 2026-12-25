@@ -190,6 +190,49 @@ class PublishReadingsTest {
         assertEquals(1, live(out).size)
     }
 
+    private val hub = mutableListOf<Reading>()
+
+    /** An hour that went out: which one (hours after [now]'s), and its `created_at` against the right time. */
+    private data class Sent(val hour: Long, val ahead: Long)
+
+    private fun List<SignedEvent>.hours(at: Long): List<Sent> {
+        val hourOf = (-30L..30L).associateBy { Wire.chunkD(s.sid, Wire.hourOf(now) + it * Wire.HOUR) }
+        return filter { it.kind == Wire.KIND_DATA }.map { Sent(hourOf.getValue(it.tag("d")!!), it.createdAt - at) }
+    }
+
+    /** The [minutes] after [now], a reading in each, with the clock [off] by so much. The hub leaves out what is ahead of it (#355). */
+    private fun goesOn(minutes: IntRange, off: Long = 0): List<Sent> =
+        minutes.flatMap { minute ->
+            val at = now + minute * 60L
+            hub += reading(at + off, 120)
+            publisher.onReadings(s, hub.filter { it.t.epochSecond <= at + off }.sortedBy { it.t }, at + off).hours(at)
+        }
+
+    /** The hour that went out while the clock was ahead says a time no relay takes yet: that one alone, not every hour after it. */
+    @Test fun anHourSentWithAClockAheadTakesNoOtherWithIt() {
+        goesOn(-180..2)
+        val wrong = goesOn(3..12, off = 12 * Wire.HOUR)
+        assertTrue("the hour of now went out with it", wrong.any { it.hour == 0L && it.ahead > 11 * Wire.HOUR })
+        val later = goesOn(13..160) + publisher.republish(s, now + 160 * 60).hours(now + 160 * 60)
+        assertEquals(setOf(0L), later.filter { it.ahead > PublishReadings.FUTURE_SLACK }.map { it.hour }.toSet())
+        assertEquals("each hour after it went out", setOf(1L, 2L, 3L), later.map { it.hour }.filter { it > 0 }.toSet())
+    }
+
+    /** The other way round: hours sent while the clock was behind say an early time, and are the latest again once it is right. */
+    @Test fun aClockThatWasBehindLeavesNothingBehind() {
+        goesOn(-180..2)
+        goesOn(3..12, off = -12 * Wire.HOUR)
+        publisher.republish(s, now + 12 * 60 - 12 * Wire.HOUR)
+        val at = now + 160 * 60
+        val later = goesOn(13..160)
+        assertTrue(later.all { it.ahead <= PublishReadings.FUTURE_SLACK })
+        val again = publisher.republish(s, at).hours(at)
+        assertEquals("the newest first", again.sortedByDescending { it.hour }, again)
+        assertEquals("in time too", again.sortedByDescending { it.ahead }, again)
+        assertEquals("each its own second", again.size, again.map { it.ahead }.toSet().size)
+        assertTrue(again.first().hour == 3L && again.first().ahead in 0..PublishReadings.FUTURE_SLACK)
+    }
+
     @Test fun republishedChunksHaveStrictlyIncreasingCreatedAt() {
         publisher.onReadings(s, listOf(reading(now - 3700, 100)), now)
         val first = publisher.republish(s, now).single()

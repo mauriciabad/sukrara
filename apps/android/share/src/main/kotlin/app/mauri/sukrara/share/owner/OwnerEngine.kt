@@ -905,8 +905,12 @@ class OwnerEngine(
                         val canAdd = writer ?: p.writer
                         ApproveRequest(ctx)(st, follower, now())
                             ?.let { step -> if (canAdd) step + { SetWriter(ctx)(it, follower, true, now()) ?: Step(it) } else step }
-                            ?.also { apply(it) }
-                            ?.state
+                            ?.also {
+                                // they ask for the hours the moment they have the key: the one of now is on the relays by then, where
+                                // the one kept may be as old as the upload interval
+                                if (running) publish(readings.republish(st, now(), since = readings.newestReading))
+                                apply(it)
+                            }?.state
                     }
                 }
             } ?: return refused

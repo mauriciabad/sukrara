@@ -774,7 +774,9 @@ were watching.
   `MenubarPicture`: the same value, colours, pill, arrow, sparkline and bell).
 - **On the taskbar** it is a small window of ours over it, left of the notification area (and of the widgets' button when that
   stands there), as tall as the bar, lit under the mouse as the bar's own buttons. It never covers an app's button: with
-  little room first the sparkline goes, then the arrow, never the number; with none it floats above the clock. It follows a
+  little room first the sparkline goes, then the arrow, never the number; with none it floats above the clock. Windows 11 has the
+  apps in the middle: when many of them leave too little beside the clock, it stands before Start, after the widgets' button, if
+  more of it fits there, and stays there while it does, so it doesn't jump as apps open and close. It follows a
   taskbar at the top or a side (the arrow under the number) and one that hides by itself.
 - **Floating** it is a small card in three sizes (`taskbar.floatingSize`), always whole on a screen; on a screen that is gone
   it comes back above the clock. Dragging it off the taskbar makes it float; letting go of it over the taskbar puts it back.
@@ -973,6 +975,9 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
   over by the time it is back goes away. **What is answered meanwhile counts**, also with the click that starts Sukrara: the sound stops at
   once, the notification stays away, and *Mute*, *Repeat less*, *Unmute*, *Mute all* or its × hold as soon as it monitors, a *Mute* for
   the time from the click.
+- **A window that takes no work any more** (`MainThreadWatch`, Windows only; reported by others after a PC's standby): Sukrara would look alive and alert
+  nobody. A look from outside every 15 s; after two minutes without an answer it ends as a crash does, and is open again within seconds. What rang then is
+  there again without a sound and repeats as set. A PC that slept is no hang: looks are counted, not time.
 - **Sukrara stopped monitoring** as a notification: the third time in 10 minutes, once for a series of failures, as *No data* rings at that
   hour. Nothing while *No data* or every alert is off or nothing is read; without a sound while every alert is muted, also after the PC
   was started again (`LogicLast`). It goes when Sukrara monitors again. **One failure rings once** (Sukrara must not annoy; the owner agreed, 2026-12-25): once it rang,
@@ -6531,7 +6536,7 @@ from the other phone, and the two ways to have it ring again (it follows you, or
 - **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
   off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
 - **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Sharing, Share
-  with Apps, Backup, Import and Export, Advanced, Guides, Help and Feedback. A Nightscout site's or a followed person's pump shows
+  with Apps, Backup, Advanced, Guides, Help and Feedback. A Nightscout site's or a followed person's pump shows
   on the card without it.
 - **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
   with the way to the fix where there is one.
@@ -6544,6 +6549,57 @@ Readings* stays this iPhone's own. *Settings From* shows only for another Sukrar
 answer yet* → beside a sensor or an account of one's own all of it is one's own and can be changed. With nothing else, the levels are
 Sukrara's standard and grey already, *Comes from their phone*, until theirs come; what each iPhone chooses for itself can be set, and
 one's own levels and night are kept: *Settings From* › *This iPhone*, *Cancel Request* or another source brings them back.
+
+## Import, export and report (iPhone)
+
+Settings › *Import and Export* and Settings › *Glucose Report* (`App/Files`, `App/Live/FileDesk`; the rules in `SukraraCore/Import`,
+Android's rewritten: `contracts/history/glucose-files.json`). Nothing of a file leaves the iPhone but where the person sends it.
+
+- **Import History**, or a CSV opened with Sukrara (Files, Mail, AirDrop): LibreView's *Download glucose data* or what a Sukrara
+  exports. It is read with its progress and *Stop*, then says the days, what is new, what was here already and what it leaves out
+  (fingersticks, ketones, servings, what is from the last 15 minutes or later). Nothing is added before *Add*. Only for one's own glucose, read here;
+  with somebody else's, or before a source is chosen, the row is grey and says so.
+- **No import can ring, mute, put off or end an alert, whatever is in the file.** What it brings is kept apart from the source's
+  readings and log (`ImportShelf`), and the alert rules read only those: they don't even hear that something was imported
+  (`FilesTests.neverChangesAnAlert`: an hour and a half of alerts with and without six such files, the app ended in between). The source goes on while
+  a file is read. On the card imported readings show only before the source's newest one, never as the current value.
+- **Followers get nothing of an import**, neither when it is added nor when one of its entries is changed: the sharing format can't say that
+  it is from a file (`FilesTests.followersGetNothingOfIt`).
+- **Never twice**: a reading within 2 minutes of one that is here, or between two at most 5:30 apart, is that one; an entry of the same
+  kind and amount within 2 minutes too, one to one. What comes from the source later wins. The same file again adds nothing.
+- A file that is none says why and adds nothing. Of one that was cut short, what can be read is offered, with its days. More than 3,000,000 readings or 100,000 treatments aren't read: the
+  memory for them could end the app, and its alerts with it; nor is a file over 400 MB. A reading before the year 2000 or an amount of 10,000 and more is left out.
+- **Imported** lists each one with its days and numbers; its page (*Delete Import*) or a swipe takes out all it brought, asked first, today
+  or a year later. The graph goes back to an import's first day at once, and no longer once it is taken out.
+- **A file that comes while something else is up** (`FileDesk.incoming`, `TakesFiles`) shows over it: a half-typed treatment is there again
+  afterwards. iOS's own sheets are closed first. **An alert is never covered**: while one rings the file waits as *A file is waiting* under the
+  alert, and an open one makes room the moment an alert starts, or once something is tapped outside the app: *Treatment* or *Forget This
+  Sensor* on a notification, who asks to follow, an invite's link.
+- **Export Data**: *This Sensor*, 7, 14 or 30 days, or *Everything on This iPhone*, with what was imported, as [everywhere](#data-export).
+  The page says how much is in the file, then *Share* or *Save to Files*. It is written a month at a time, with its progress.
+- **Settings file**, Android's own (`contracts/settings/settings-file.json`): alerts, ranges, unit, graph, metrics and the sensor's
+  reminders, from an iPhone to another or to and from Android. Before *Use* it says how many settings are for this iPhone and
+  lists every alert's level, with how it is now where that differs.
+- **No settings file makes an alert quieter unsaid** (`QuieterFile`). First of all, before *Use*, the sheet names what would leave a very
+  low or no readings unheard, or that all alerts would be off, in the words Settings asks with. Under it is every other alert that gets quieter,
+  by day, at night or between two hours, with how it is now: off, no longer an alarm, no sound, a level reached later, fewer repeats; and longer automatic
+  mutes and fewer reminders of the sensor's end. It compares what would be in force, so it holds on a **follower's** iPhone too: with *Settings From*
+  the followed person their levels, repeats and night go on and the file's wait (*Quieter Later*), but how an alert rings, whether any does and
+  all of *No Readings* are this iPhone's, and the file's from *Use* on. *Put Back* names what gets quieter by it too.
+- **A file's alerts go to your followers too**, as every change does: a phone with *Settings From* you alerts by them from *Use* on, and by the old
+  ones after *Put Back*. Both say so before, while somebody follows and the file changes something of it (`AppModel.reachesFollowers`).
+- **What no file changes**: by whose settings a follower alerts, where a pump's alarms ring, and the settings of the alerts that an iPhone has no page
+  for (the waits before a first alert, a pump's alarms, *Sensor ended* by a source, the lengths on a notification): nobody could see them there, nor turn them back.
+- **What was changed here while a file waited stays**, unless the file has it: it is read over the settings of the moment of *Show* and of *Use*.
+- **Glucose Report**: 1, 7, 14, 30 or 90 days, Android's and the Mac's numbers (`GlucoseReport`), with the imported readings; *Share* makes one A4 page
+  (PDF) to send, save or print, without a name. While nobody's readings are here (a request to follow waits) the report and *Export Data* are
+  grey, *No readings yet*.
+
+**States and exits**: *Reading a file* → *Stop*, or close the sheet: nothing of it stays, also when the app is ended. *What is new shown* →
+*Add*, or *Cancel*. *Added* → *Undo* at once, or later *Imported* › *Delete*. *No room* → it says so and goes on asking. *A file is waiting* (an alert
+rings) → *Show* or *Don't Import*, on home and in *Import and Export*. *Settings from a file in use* → *Undo* at once, or *Put Back
+the Settings from Before* (asked first) for 30 days, the app ended or not. *Writing an export* → another period or leaving the page stops it. *Somebody else is followed* →
+what was imported doesn't show, and is there again with one's own glucose.
 
 ## Night alerts, automatic mute and sounds (iPhone)
 
@@ -6903,7 +6959,9 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   says why in a dialog over the app (*Couldn't give access*: the invite expired or was used — send a new one; or
   sharing is paused while another app shares as you).
 - **Readings**: live event per new reading (< 10 min old), hour chunks of the last 25 h (current hour at most every
-  5 min), all of the last 24 h again on start, approval and rotation. **Alerts** go out at once.
+  5 min), all of the last 24 h again on start, approval and rotation: the newest hour first, also from the relays and over
+  Bluetooth, so somebody just let in sees the glucose of now first and no *No data* rings for an old hour. An hour sent
+  while the phone's clock was wrong delays no other. **Alerts** go out at once.
 - **How readings travel** (Settings › Sharing, a group with *Over the internet*, *Upload interval* and *Over Bluetooth
   nearby*; `RelayPolicy`): **Over the internet** (globe icon, on by default, schema `sharing.nostr`; *Encrypted,
   through Nostr relays*). Off: the relays close and nothing more is published to them (readings, alerts, roster,
@@ -7067,7 +7125,9 @@ past the other app's event; blocks again if it's still running) or *Help*.
 - The wearer's phone (`AndroidNearbyServer`, protocol in `NearbyServerCore`) advertises the Sukrara service connectable
   with **no name** (no scan response), opens a new GATT server after Bluetooth comes back, and stops with a visible state
   when the permission is revoked (never a crash). It pushes every event it publishes except the owner backup and the
-  invite wrap, which stay on the relays; live and alert pushes go ahead of a long backlog. Events a follower device writes
+  invite wrap, which stay on the relays; live and alert pushes go ahead of a long backlog. A backlog brings the settings and
+  the treatments first, then the newest reading, then the hours, the newest first: a follower with its own rules knows of the
+  carbs before it hears of the low. Events a follower device writes
   are trusted only by their signatures: gift wraps to the identity are verified before they count as seen (requests,
   rekeys, history requests), a writer's treatment goes through the writer rules and is forwarded to the other devices.
 - **Follower** (Android, `AndroidNearbyCentral` + `NearbyLink`; Mac `NearbyCentral`): while following, Bluetooth runs

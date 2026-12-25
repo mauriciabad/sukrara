@@ -22,6 +22,8 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- tools/brand/windows_icon.py; the release script refuses a program without it -->
+    <ApplicationIcon>$(MSBuildThisFileDirectory)../../../../assets/brand/sukrara/windows/Sukrara.ico</ApplicationIcon>
     <!-- Program.cs decides the launch before any window exists (LaunchPlan) -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
@@ -33,6 +35,8 @@
     <PackageReference Include="NSec.Cryptography" />
     <PackageReference Include="Velopack" />
     <ProjectReference Include="../Sukrara.App/Sukrara.App.csproj" />
+    <!-- for the windows, which don't take the program's own (Captions.Icon) -->
+    <Content Include="$(ApplicationIcon)" Link="Sukrara.ico" CopyToOutputDirectory="PreserveNewest" />
     <!-- Sukrara.Restart.exe beside Sukrara.exe: it starts the app again after a crash (StopKeeper) -->
     <ProjectReference Include="../Sukrara.Restart/Sukrara.Restart.csproj" />
   </ItemGroup>

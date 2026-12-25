@@ -5,6 +5,7 @@ import Foundation
 import SukraraCore
 import SukraraGraph
 import SukraraShare
+import SukraraTesting
 
 @testable import PhoneModel
 
@@ -74,4 +75,30 @@ final class HandSharing: SharingEngine {
     func goOn() async -> Answer { yes }
     func sawWhoLeft() async {}
     func forgetLost() async {}
+}
+
+/// Such an engine for a `LiveWorld`: made anew with each start of the app, as the real one.
+final class HandEngines {
+    /// The one of the last start.
+    private(set) var engine: HandSharing!
+    private let secrets = InMemorySecretStore()
+
+    var shares: LiveWorld.Shares {
+        { [self] _ in
+            (
+                { [self] log, telling in
+                    let made = HandSharing(log, telling)
+                    engine = made
+                    return made
+                }, secrets
+            )
+        }
+    }
+
+    /// Berta follows.
+    func isFollowed(_ state: SharingFacts.State = .sharing) {
+        engine.facts = SharingFacts(
+            state: state, reach: .connected,
+            followers: [Follower(id: "a", name: "Berta", since: .now, canAdd: false)])
+    }
 }

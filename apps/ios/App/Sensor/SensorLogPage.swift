@@ -61,6 +61,7 @@ struct SensorLogButton: View {
                             }
                         }
                 }
+                .takesFiles()
             }
     }
 }

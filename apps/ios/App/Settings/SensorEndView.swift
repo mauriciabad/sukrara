@@ -199,6 +199,7 @@ private struct ReminderEditor: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .takesFiles()
     }
 
     private var reminder: SensorEndSettings.Reminder {

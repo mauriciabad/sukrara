@@ -153,8 +153,9 @@ struct RootView: View {
             }
         }
         .modifier(StaysLit())
-        // an invite, also the one that started the app; the Live Activity and the widgets too
-        .onOpenURL { model.open($0) }
+        // an invite, also the one that started the app; the Live Activity and the widgets too; a CSV or a settings file
+        .onOpenURL { if $0.isFileURL { model.open(file: $0) } else { model.open($0) } }
+        .takesFiles()
         // Settings may have changed what iOS allows while the app was away
         .onChange(of: phase, initial: true) {
             guard phase == .active else { return }
