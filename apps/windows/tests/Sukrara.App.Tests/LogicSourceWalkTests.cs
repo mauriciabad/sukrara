@@ -4,7 +4,9 @@
 #if DEBUG
 using System.Net;
 using System.Text.RegularExpressions;
+using Sukrara.Alerts;
 using Sukrara.Core;
+using Sukrara.Share;
 
 namespace Sukrara.App.Tests;
 
@@ -181,6 +183,60 @@ public sealed partial class LogicSourceWalkTests
             await w.Does("Someone else's", w.Model.Pick(kind, w.Of(kind)!.Waits!.Id, false));
             await w.Until("Leo's", () => w.Model.NewestReading?.Mgdl == 222);
             Assert.Single(w.Model.Kept);
+        });
+    }
+
+    /// <summary>What the pages ask besides a source: one of them had no answer until it was asked for real.</summary>
+    [Fact(Skip = NoLogic, SkipUnless = nameof(SourceWalk.CanWalk), SkipType = typeof(SourceWalk))]
+    public async Task WhatElseThePagesAsk()
+    {
+        using var server = new MadeUp("dexcom-share-fake/fake.py");
+        await server.Answers();
+        await server.Set("value=60");
+        await SourceWalk.Over(new() { ["DEXCOM"] = server.At() }, async w =>
+        {
+            const SourceKind kind = SourceKind.DexcomShare;
+            await w.Does("Sign in", w.Model.SignIn(kind, new(Ana, "right", "ous")));
+            await w.Does("Choose", w.Model.Choose(kind, null));
+            await w.IsRead(kind);
+
+            // a low rings, and is muted
+            await w.Until("a low that rings", () => w.Player.Rings.Count > 0 && w.Center.Up.Count > 0);
+            Assert.True(await w.Model.Perform(new AlertAction.Mute(AlertSide.Low, 30)));
+            await w.Until("nothing sounding", () => w.Player.Going.Count == 0);
+            await w.Until("a low that is quiet", () => w.Model.Alerts!.Ui.Quiets.Any(q => q.Side == AlertSide.Low && q.Quiet != null));
+            Assert.True(await w.Model.Perform(new AlertAction.MuteAll(DateTimeOffset.UtcNow.AddHours(1))));
+            await w.Until("all muted", () => w.Model.Alerts!.Ui.MuteAllUntil != null);
+            Assert.True(await w.Model.Perform(new AlertAction.UnmuteAll()));
+            await w.Until("not all muted", () => w.Model.Alerts!.Ui.MuteAllUntil == null);
+
+            // a meal is logged, corrected and deleted
+            var now = DateTimeOffset.UtcNow;
+            var meal = new Treatment(Treatment.Kind.Carbs, 15, now.ToUnixTimeSeconds(), now.ToUnixTimeMilliseconds(), Treatment.Origin.Mac,
+                Id: Guid.NewGuid().ToString());
+            Assert.True(await w.Model.Send(meal));
+            await w.Until("it in the log", () => w.Model.TreatmentLog.Entries.Any(t => t.Id == meal.Id && t.A == 15));
+            Assert.True(await w.Model.Send(meal with { A = 20, U = meal.U + 1_000 }));
+            await w.Until("it corrected", () => w.Model.TreatmentLog.Entries.Any(t => t.Id == meal.Id && t.A == 20));
+            Assert.True(await w.Model.Send(meal with { A = 20, U = meal.U + 2_000, Del = true }));
+            await w.Until("it gone", () => w.Model.TreatmentLog.Entries.All(t => t.Id != meal.Id));
+
+            // the export of everything, and how this PC is called
+            var stored = await w.Model.StoredReadings(DateTimeOffset.MinValue);
+            Assert.InRange(stored.Count, 200, 300);
+            Assert.Equal([.. stored.OrderBy(r => r.T)], stored);
+            Assert.True(await w.Model.SetProfile(new Profile("Test PC", Avatar.Random())));
+
+            // a history that is kept apart is deleted for good
+            await w.Does("Sign out", w.Model.SignOut(kind));
+            await w.Does("Sign in", w.Model.SignIn(kind, new(Leo, "right", "ous")));
+            await w.Until("it waits", () => w.Of(kind)!.Waits != null);
+            await w.Does("Someone else's", w.Model.Pick(kind, w.Of(kind)!.Waits!.Id, false));
+            await w.Until("hers kept apart", () => w.Model.Kept.Count == 1);
+            await w.Does("Delete", w.Model.DeleteKept(w.Model.Kept[0].Id));
+            await w.Until("nobody's kept", () => w.Model.Kept.Count == 0);
+            await w.StartsAgain();
+            Assert.Empty(w.Model.Kept);
         });
     }
 

@@ -114,7 +114,7 @@ jobs:
           cd "$RUNNER_TEMP"
           curl -sSfLO "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/$zip"
           echo "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2  $zip" | sha256sum -c
-          mkdir jdk && unzip -q "$zip" -d jdk
+          python -m zipfile -e "$zip" jdk
           published=$(python "$GITHUB_WORKSPACE/tools/release/windows-release.py" jdk jdk/*)
           here=$(python "$GITHUB_WORKSPACE/tools/release/windows-release.py" jdk "$(cat "$GITHUB_WORKSPACE/apps/windows/logic/build/jdk-home.txt")")
           echo "::notice title=the JDK::published $published, here $here"

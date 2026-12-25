@@ -24,6 +24,8 @@ every source the Mac reads, and be woken by it.
   - [ ] Following someone, by invite over the internet: walked on 2026-12-25 (denied, allowed, also with the app closed, used, restart, stop); left are
         only `flow`: their alert rang here and ended with
         their phone's, a mute here stayed here, their phone gone silent rang *No data* after 20 min
+  - *GitHub's Windows machine walks each of them at every push* (job `walk`, `LogicSourceWalkTests`): the app's model asks what its pages ask, over
+        the real logic and the servers of `tools/*-fake`. Left for each: once in its windows on this PC.
   - [ ] Nightscout. Not before [#404](https://github.com/mauriciabad/sukrara/issues/404) is on `next` and in the logic: until then years of history that
         come back hold up the live glucose
   - [ ] Dexcom Share
@@ -39,9 +41,9 @@ every source the Mac reads, and be woken by it.
 
 ## 2. Its alerts can be trusted
 
-- [ ] **Every timeline** of `contracts/alerts/scenarios` gives the alerts it says, over the app and the logic of the same commits. *L and W.* Last
-      whole run (logic 64602a8bd, app 27411d8df, with #395's 22): 403 of 404; the one is the checklist shown without a sound, which a PC never asks. Its
-      cure has not run yet.
+- [x] **Every timeline** of `contracts/alerts/scenarios` gives the alerts it says, over the app and the logic of the same commits. *L and W.*
+      2026-12-25: 404 of 404 over 0a4a25c8a, app and logic in one tree (GitHub run 51752523070, job `logic`). Every push of `windows-app` plays them
+      again, and the release commit's own run does (`windows-logic`).
 - [ ] **An independent review** of the night's rules, the loop and the presenter, its findings fixed. *L arranges it.* Read on 2026-12-25 (app 27411d8df,
       logic 64602a8bd): not yet. Its findings 1 to 4 and 6, 7 and 9 are cured since, for *L* to look at. Left: an alarm from before a sleep may sound for up
       to 5 s on waking (whether the rules look before the source is asked is the owner's open question), and a hung window is noticed only by
@@ -97,7 +99,9 @@ every source the Mac reads, and be woken by it.
       Spanish, and the keyboard reaches all of them (the − and + beside a number are the arrow keys there). *Minimize*, *Maximize* and *Close* are
       English for a screen reader on a Spanish PC too: they are Microsoft's own, which has no other. Left: Narrator itself, a contrast theme and
       200 % (Windows' own settings, for the whole PC: ask first), a second screen.
-- [ ] `docs/QA.md` Q39 walked from start to end. *W.*
+- [ ] `docs/QA.md` Q39 walked from start to end. *W.* 2026-12-25, in Spanish on a real keyboard with made-up data: the doses, all but an accent by its
+      dead key, Windows' emoji panel and two pens at once. Each gave what was typed, once; Enter held for 2 s, on *Cancel* and on the question about the
+      pump's own dose logged nothing more.
 
 ## 5. It is out, and everything says so
 

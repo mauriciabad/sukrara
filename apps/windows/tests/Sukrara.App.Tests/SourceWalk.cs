@@ -87,6 +87,9 @@ sealed class SourceWalk
     readonly Dictionary<string, string> servers;
 
     public LogicModel Model { get; private set; }
+    /// <summary>What a simulated Windows shows and sounds.</summary>
+    public FakeCenter Center { get; } = new(new FakeClock(DateTimeOffset.UtcNow, steady: true));
+    public FakePlayer Player { get; } = new();
 
     /// <param name="servers">Who answers for whom: <c>LIBRELINKUP</c> and the others of <see cref="DevOnline"/>.</param>
     public static Task Over(Dictionary<string, string> servers, Func<SourceWalk, Task> test) => MainThread.Run(async () =>
@@ -116,8 +119,7 @@ sealed class SourceWalk
         new(new LaunchMode.Test(), ServicesPlan.None, DataScope.Isolated(folder)), settings,
         DevOnline.Logic(name => name == "SUKRARA_LOGIC" ? Environment.GetEnvironmentVariable("SUKRARA_TEST_LOGIC")
             : servers.GetValueOrDefault(name.Replace("SUKRARA_DEV_", "")))!,
-        new AlertDelivery(new FakeCenter(new FakeClock(DateTimeOffset.UtcNow, steady: true)), new FakePlayer(), () => PcSoundState.On,
-            new AlertText(AppLanguage.En)));
+        new AlertDelivery(Center, Player, () => PcSoundState.On, new AlertText(AppLanguage.En)));
 
     Task Begins()
     {

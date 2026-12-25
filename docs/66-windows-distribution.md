@@ -28,7 +28,7 @@ owner's: little code of our own.
   ahead. The new version takes it away only once it watches: glucose arrives and alerts can be shown.
 - **With the person there:** an update goes in place when someone presses *Restart now*, never by itself, and never while an
   alert is up or waits to ring again (*No data* doesn't count: an update may be what ends it).
-- **The way back:** the version before stays on the PC (some 90 MB) until the new one watches. The notice's *Go back* installs
+- **The way back:** the version before stays on the PC (some 150 MB) until the new one watches. The notice's *Go back* installs
   it with no network and no Sukrara that opens.
 
 ## The ways compared
@@ -251,7 +251,8 @@ the feed's against a server on the PC itself, and 17 of the script.
 
 **Tried on a PC** (Windows 11, x64), in a folder of its own, offline, installing and registering nothing: an update from 0.1.0 to
 0.2.0 waited while Sukrara ran, went in place when it ended, and opened; *Go back*'s command put 0.1.0 back with 0.2.0 still running.
-The release script's dry run made both processors' files: x64 88 MB to update and 96 MB to install, arm64 86 and 92.
+With the logic and its Java in it (GitHub's trial of 2026-12-25, 3 minutes): x64 144 MB to update and 152 MB to install, arm64 142 and 148;
+487 files, 286 MB on the disk (x64). Without it they were 88 and 96, 86 and 92.
 
 **Tried with real installs** (2026-12-25, a feed on the PC and a key made for the trial): what [RELEASE.md](../apps/windows/RELEASE.md) says of the
 installer and of an update; the way back by its address, from a version that ends as it opens.

@@ -15,7 +15,7 @@ interface BackLink
     void Remove();
 }
 
-/// <summary>The version that ran before an update, kept on this PC until the new one watches: some 90 MB, for a button that
+/// <summary>The version that ran before an update, kept on this PC until the new one watches: some 150 MB, for a button that
 /// brings it back with no network and no Sukrara that opens (<see cref="UpdateNotice"/>). Velopack itself keeps none.
 /// <para>What was stored stays as the newer version left it: Sukrara reads only its own formats, so the older one may set
 /// some of it aside and start without it (<c>UpdaterGoingBackTests</c> says what).</para>
