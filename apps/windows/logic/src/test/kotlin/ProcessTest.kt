@@ -296,6 +296,38 @@ class ProcessTest {
             }
         }
 
+    /** The folder without one of its native libraries: it says so by its end, at once, not by a silence. */
+    @Test fun aLibraryMissing() {
+        val kit = folder.newFolder("kit")
+        LogicProcess.KIT.copyRecursively(kit, overwrite = true)
+        File(kit, "bin/java").setExecutable(true)
+        val gone = File(kit, "native").listFiles().orEmpty().filter { "sqlitejni" in it.name.lowercase() }
+        assertTrue(gone.isNotEmpty() && gone.all { it.delete() })
+        LogicProcess(dir, kit = kit).use { assertEquals(1, it.ended(20)) }
+    }
+
+    /** The test build takes no server but this PC's. */
+    @Test fun noOtherServer() {
+        for (wrong in listOf("https://api.libreview.io", "http://192.168.1.4:80", "http://127.0.0.1.example.com:80", "http://a@127.0.0.1:80", "nonsense")) {
+            LogicProcess(folder.newFolder(), "--llu", wrong).use { assertEquals(wrong, 1, it.ended(20)) }
+        }
+        LogicProcess(folder.newFolder(), "--relay", "wss://relay.example.com").use { assertEquals(1, it.ended(20)) }
+        // none named: the source has nobody to ask, and an invite no relay
+        LogicProcess(dir).use { p ->
+            p.ready()
+            assertNull(p.ask { Choose(it, "yours", "libreLinkUp", history = p.history) })
+            assertEquals("unreachable", p.ask { SignIn(it, "libreLinkUp", "made-up@example.com", "right") })
+            assertEquals("offline", p.ask(120) { Invite(it, "https://sukrara.mauri.app/join#" + "A".repeat(32)) })
+        }
+    }
+
+    @Test fun whateverAsksElsewhere() {
+        for (host in listOf("https://api.libreview.io/", "wss://relay.example.com/", "http://192.168.1.4/")) {
+            assertEquals(java.net.InetSocketAddress("127.0.0.1", 9), TestServers.OnlyThisPc.select(java.net.URI(host)).single().address())
+        }
+        assertEquals(java.net.Proxy.NO_PROXY, TestServers.OnlyThisPc.select(java.net.URI("http://127.0.0.1:8080/")).single())
+    }
+
     @Test fun anotherVersion() =
         LogicProcess(dir, version = VERSION + 1).use { p ->
             assertTrue(p.await("hello", 10) { true }.m is Hello)

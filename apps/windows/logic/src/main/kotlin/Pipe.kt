@@ -26,13 +26,14 @@ class Pipe(
 
     init {
         thread(isDaemon = true, name = "pipe") {
-            // the other side gone: reading ends too, and with it the process
+            // the other side gone, or nothing can be written any more: with nobody to tell, the process ends
             runCatching {
                 while (true) {
                     output.write(waiting.take())
                     if (waiting.isEmpty()) output.flush()
                 }
             }
+            stuck()
         }
     }
 

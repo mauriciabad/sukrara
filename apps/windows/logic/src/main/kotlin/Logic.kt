@@ -621,7 +621,7 @@ class Logic(
             hub.resetMonitoring()
             shown()
             if (empty) {
-                scope.launch {
+                scope.keep("an empty history") {
                     closing?.join()
                     people.delete(before)
                 }
@@ -752,7 +752,7 @@ class Logic(
                     }
                     source.update { it.copy(libreLinkUpPatient = patient) }
                 }
-                if (was?.people.isNullOrEmpty()) scope.launch { deleteKept(here.id) }
+                if (was?.people.isNullOrEmpty()) scope.keep("a history nobody read") { deleteKept(here.id) }
             } else {
                 source.update { it.copy(libreLinkUpPatient = patient) }
             }

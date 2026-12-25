@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
-import app.mauri.sukrara.share.transport.RelayAccess
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -14,18 +13,25 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.system.exitProcess
 
+private const val FAILED = 1
 private const val DAMAGED = 75
 private const val OTHER_VERSION = 77
 
 /**
  * The process behind the windows. It talks over its input and output (Messages.kt) and ends with them: its parent gone, nothing is
- * left behind. `--test`: the messages are its clock and its world ([TestWorld]); `--test disk`: that world outlives the process. `--relay <url>`, `--llu <http://host>`: servers of this
- * machine instead of the real ones.
+ * left behind. `--test`: the messages are its clock and its world ([TestWorld]); `--test disk`: that world outlives the process. Its
+ * servers: [TestServers].
  */
 fun main(args: Array<String>) {
-    fun arg(name: String) = args.indexOf("--$name").takeIf { it >= 0 }?.let { args[it + 1] }
     val pipe = Pipe(System.`in`, System.out)
     System.setOut(System.err) // nothing else may write into the pipe
+    // whatever dies takes the process with it: one that lives on and is deaf would look slow for a while, and nobody would be alerted
+    Thread.setDefaultUncaughtExceptionHandler { _, e ->
+        System.err.println("ended by ${e.javaClass.simpleName}: ${e.stackTrace.firstOrNull()}")
+        pipe.flush(300)
+        exitProcess(FAILED)
+    }
+    val servers = TestServers(args).also { it.onlyThisPc() }
     val start = pipe.next() as? Start ?: exitProcess(0)
     pipe.send(Hello(VERSION, Logic.BUILD))
     if (start.v != VERSION) {
@@ -41,8 +47,8 @@ fun main(args: Array<String>) {
             Setup(
                 dir = dir,
                 lock = if ("windows" in System.getProperty("os.name").lowercase()) KeyLock.Dpapi else KeyLock.None,
-                relays = arg("relay")?.let { RelayAccess.Local(listOf(it)) } ?: RelayAccess.Public,
-                lluServer = arg("llu")?.let { it.substringBefore("://") to it.substringAfter("://") },
+                relays = servers.relays,
+                lluServer = servers.libreLinkUp,
                 // the next start sets it aside and tells the window
                 restart = { why ->
                     System.err.println(why)
@@ -68,10 +74,11 @@ fun main(args: Array<String>) {
             } else {
                 states = begin(logic, pipe)
             }
-        } catch (e: Exception) {
-            System.err.println("the start failed: ${e.javaClass.simpleName}")
+        } catch (e: Throwable) {
+            // an Error too: a native library that isn't there or can't be loaded
+            System.err.println("the start failed: ${e.javaClass.simpleName}${e.cause?.let { ", ${it.javaClass.simpleName}" }.orEmpty()}")
             pipe.flush(500)
-            exitProcess(1)
+            exitProcess(FAILED)
         }
         pipe.send(Ready)
         if (world != null) {

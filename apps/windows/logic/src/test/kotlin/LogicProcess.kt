@@ -19,6 +19,7 @@ class LogicProcess(
     version: Int = VERSION,
     /** Windows' folder for temporary files, for it. */
     temporary: File? = null,
+    kit: File = KIT,
 ) : AutoCloseable {
     class Got(
         val at: Long,
@@ -37,8 +38,8 @@ class LogicProcess(
 
     init {
         process =
-            ProcessBuilder(File(KIT, "bin/java").path, "-jar", File("lib/logic.jar").path, *more)
-                .directory(KIT)
+            ProcessBuilder(File(kit, "bin/java").path, "-jar", File("lib/logic.jar").path, *more)
+                .directory(kit)
                 .apply { temporary?.let { t -> listOf("TMP", "TEMP").forEach { environment()[it] = t.path } } }
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .start()
