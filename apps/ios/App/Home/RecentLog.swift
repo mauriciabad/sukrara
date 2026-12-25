@@ -7,8 +7,10 @@ import SwiftUI
 /// *Last 24 Hours*: the newest treatments, and *Undo* for a change just made.
 struct RecentLog: View {
     let now: Date
-    /// A block above has the *Undo* of the one-tap carbs.
-    let undoneByABlock: Bool
+    /// What *Undo* under the title takes back.
+    let undos: [LogChange]
+    /// Whether the title, and *Undo* with it, is on the screen.
+    @Binding var isTitleInSight: Bool
     @Binding var path: NavigationPath
     @Binding var job: TreatmentJob?
     @Environment(AppModel.self) private var model
@@ -34,11 +36,10 @@ struct RecentLog: View {
                     Spacer()
                     Button("See All") { path.append(HomeRoute.log) }.font(.body)
                 }
-                // the carbs of a low's block, once no block has their *Undo* any more
-                UndoLine(change: undoneByABlock ? nil : model.oneTap, seconds: 10)
-                UndoLine(change: model.change, seconds: 10)
+                ForEach(undos) { UndoLine(change: $0, seconds: 10) }
             }
             .textCase(nil)
+            .onScrollVisibilityChange(threshold: 0.7) { isTitleInSight = $0 }
         }
     }
 }
@@ -48,6 +49,8 @@ struct RecentLog: View {
 struct UndoLine: View {
     let change: LogChange?
     let seconds: Double?
+    /// Over a list that may be anywhere, so on glass, as everything that floats.
+    var floats = false
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
     @State private var problem: Problem?
@@ -56,48 +59,46 @@ struct UndoLine: View {
         // the group stays when the line goes, so an *Undo* that failed can still say so
         Group {
             if let change {
-                Button {
-                    Task { problem = await model.undo(change) }
-                } label: {
-                    Label {
-                        Text(verbatim: Words.undo(change)).lineLimit(2)
-                    } icon: {
-                        Image(systemName: "arrow.uturn.backward")
+                Group {
+                    if floats {
+                        button(change).buttonStyle(.glass).controlSize(.large)
+                    } else {
+                        button(change).buttonStyle(.borderless)
                     }
                 }
                 .font(.subheadline)
-                .buttonStyle(.borderless)
                 .frame(minHeight: 44, alignment: .leading)
                 .task(id: change.id) {
                     guard let seconds, !hasVoiceOver else { return }
                     try? await Task.sleep(for: .seconds(seconds))
-                    if !Task.isCancelled, problem == nil { model.forget(change) }
+                    if !Task.isCancelled, problem == nil { model.fade(change) }
                 }
             }
         }
         .problemAlert($problem)
     }
+
+    private func button(_ change: LogChange) -> some View {
+        Button {
+            Task { problem = await model.undo(change) }
+        } label: {
+            Label {
+                Text(verbatim: Words.undo(change)).lineLimit(2)
+            } icon: {
+                Image(systemName: "arrow.uturn.backward")
+            }
+            .foregroundStyle(.tint)
+        }
+    }
 }
 
-/// Shake and three fingers to the left undo the last change too. Once for home and every page it pushes: registered by
-/// each page, one shake would undo twice.
-struct ShakeToUndo: ViewModifier {
-    @Environment(AppModel.self) private var model
-    @Environment(\.undoManager) private var undoManager
-    @State private var problem: Problem?
-
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: model.lastChange, initial: true) { _, last in
-                guard let undoManager else { return }
-                undoManager.removeAllActions(withTarget: model)
-                guard let last else { return }
-                let problem = $problem
-                undoManager.registerUndo(withTarget: model) { model in
-                    Task { problem.wrappedValue = await model.undo(last) }
-                }
-                undoManager.setActionName(Words.undoName(last))
-            }
-            .problemAlert($problem)
+extension View {
+    /// *Undo* above the toolbar, for a list that may be scrolled away from where the change happened.
+    func undoBar(_ change: LogChange?, seconds: Double?) -> some View {
+        safeAreaBar(edge: .bottom) {
+            UndoLine(change: change, seconds: seconds, floats: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+        }
     }
 }

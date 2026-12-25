@@ -32,6 +32,18 @@ struct AppModelTests {
         #expect(model.treatments.contains { $0.id == entry.id })
     }
 
+    /// Its line has left, and a shake still takes the change back, once.
+    @Test func aShakeTakesBackWhatTheLineNoLongerOffers() async throws {
+        let model = DebugScene.ordinary.model()
+        let entry = try #require(model.treatments.first)
+        #expect(await model.delete(entry) == nil)
+        model.fade(try #require(model.change))
+        #expect(model.change == nil)
+        #expect(await model.undo(try #require(model.lastChange)) == nil)
+        #expect(model.treatments.contains { $0.id == entry.id })
+        #expect(model.lastChange == nil)
+    }
+
     @Test func aBuildWithoutLogicHasNoValueAndSavesNothing() async {
         let model = DebugScene.notConnected.model()
         #expect(model.isReady)

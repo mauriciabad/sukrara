@@ -95,12 +95,15 @@ private struct GlucosePage: View {
     @Binding var job: TreatmentJob?
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isLogTitleInSight = true
     @State private var problem: Problem?
 
     var body: some View {
         let blocks = HomeBlock.of(
             why: model.why, alerts: model.alerts, phone: model.phone, source: model.source,
             treatments: model.treatments, oneTap: model.oneTap, logsInOneTap: model.logsInOneTap, now: now)
+        // the carbs of a low's block too, once no block has their *Undo* any more
+        let undos = [blocks.contains { $0.undo != nil } ? nil : model.oneTap, model.change].compactMap(\.self)
         List {
             Section {
                 CardView(data: model.card(at: now), look: model.look, actions: mutes(blocks), answer: answer)
@@ -112,9 +115,9 @@ private struct GlucosePage: View {
             }
             .listSectionMargins(.horizontal, 0)
             HomeBlocks(blocks: blocks, now: now, scan: scan)
-            RecentLog(
-                now: now, undoneByABlock: blocks.contains { $0.undo != nil }, path: $path, job: $job)
+            RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
         }
+        .undoBar(isLogTitleInSight ? nil : undos.last, seconds: 10)
         .listStyle(.insetGrouped)
         .listSectionSpacing(16)
         .contentMargins(.top, 0, for: .scrollContent)
@@ -151,8 +154,12 @@ private struct GlucosePage: View {
 
     private func answer(_ pill: CardPill) -> (() -> Void)? {
         switch pill {
-        case .treatment(let kind): model.canLog ? { job = .add(focus: kind) } : nil
-        case .newSensor: model.source.readsSensor ? scan : nil
+        case .treatment(let kind):
+            guard model.canLog else { return nil }
+            return { job = .add(focus: kind) }
+        case .newSensor:
+            guard model.source.readsSensor else { return nil }
+            return { scan() }
         }
     }
 

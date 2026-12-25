@@ -47,11 +47,7 @@ struct LogView: View {
             }
         }
         // in sight wherever the list is, and for as long as the page is open
-        .safeAreaBar(edge: .bottom) {
-            UndoLine(change: model.change, seconds: nil)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
-        }
+        .undoBar(model.change, seconds: nil)
         .overlay {
             if days.isEmpty {
                 ContentUnavailableView(

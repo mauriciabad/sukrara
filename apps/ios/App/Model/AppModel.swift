@@ -72,6 +72,8 @@ final class AppModel {
     /// The carbs logged in one tap during a low: that block has their *Undo*, for as long as it shows; afterwards it is
     /// under the log's title too.
     private(set) var oneTap: LogChange?
+    /// The last change whose *Undo* line has left: a shake still takes it back.
+    private(set) var past: LogChange?
 
     @ObservationIgnored private let logic: any Logic
     @ObservationIgnored private let device: any Phone
@@ -98,6 +100,7 @@ final class AppModel {
             locks = it.locks
             // deleted or changed since, here or on another device: there is nothing left to take back
             if let tap = oneTap, !tap.entries.allSatisfy(isInLog) { oneTap = nil }
+            if let past, past.kind == .added, !past.entries.allSatisfy(isInLog) { self.past = nil }
         case .alerts(let it): alerts = it
         case .link(let it): link = it
         case .source(let it): source = it
@@ -131,8 +134,8 @@ final class AppModel {
 
     var canLog: Bool { logLock == nil }
 
-    /// What a shake takes back: the newer one of the two.
-    var lastChange: LogChange? { [change, oneTap].compactMap(\.self).max { $0.at < $1.at } }
+    /// What a shake takes back: the newest one.
+    var lastChange: LogChange? { [change, oneTap, past].compactMap(\.self).max { $0.at < $1.at } }
 
     /// Carbs in one tap: only where they are your own. On a follower's phone they would log for someone else.
     var logsInOneTap: Bool { !isFollowing && canLog }
@@ -208,11 +211,17 @@ final class AppModel {
     func undo(_ change: LogChange) async -> Problem? {
         if let problem = problem(.undo, await logic.log(change.undone(at: stamp))) { return problem }
         forget(change)
+        if past?.id == change.id { past = nil }
         return nil
     }
 
-    /// *Undo*'s time is over.
-    func forget(_ change: LogChange) {
+    /// The time of its *Undo* line is over.
+    func fade(_ change: LogChange) {
+        forget(change)
+        if past.map({ $0.at < change.at }) ?? true { past = change }
+    }
+
+    private func forget(_ change: LogChange) {
         if self.change?.id == change.id { self.change = nil }
         if oneTap?.id == change.id { oneTap = nil }
     }
