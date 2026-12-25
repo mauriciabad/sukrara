@@ -129,7 +129,10 @@ sealed class MadeUpWearer : BluetoothPhones, IDisposable
             StartInfo = new(Path.Combine(logic, "bin", "java.exe"))
             {
                 ArgumentList = { "-cp", $@"lib\logic.jar;{Jar}", "app.mauri.sukrara.desktop.MadeUpPhoneKt", "--name", name },
-                WorkingDirectory = logic, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
+                WorkingDirectory = logic,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
             },
         };
         if (relay != null) foreach (var word in new[] { "--relay", relay }) process.StartInfo.ArgumentList.Add(word);
