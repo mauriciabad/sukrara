@@ -136,6 +136,7 @@ private struct GlucosePage: View {
             }
             .listSectionMargins(.horizontal, 0)
             HomeBlocks(blocks: blocks, now: now, scan: scan) { path.append(HomeRoute.source) }
+            WaitingFile()
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
         }
         .undoBar(isLogTitleInSight ? nil : undos.last, seconds: 10)

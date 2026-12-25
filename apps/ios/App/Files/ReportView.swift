@@ -65,10 +65,16 @@ private struct ReportNumbers: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Time in Ranges").font(.headline)
-                Spacer()
-                Text("Sensor active \(report.coverage) %").font(.caption).foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    heading
+                    Spacer(minLength: 8)
+                    active
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    heading
+                    active
+                }
             }
             if report.note != .none {
                 Label(note, systemImage: "exclamationmark.triangle").font(report.note == .quiet ? .caption : .callout)
@@ -105,6 +111,11 @@ private struct ReportNumbers: View {
         .padding(.vertical, 4)
     }
 
+    private var heading: some View { Text("Time in Ranges").font(.headline) }
+    private var active: some View {
+        Text("Sensor active \(report.coverage) %").font(.caption).foregroundStyle(.secondary)
+    }
+
     private var note: LocalizedStringKey {
         switch report.note {
         case .none, .quiet: "Readings cover \(report.coverage) % of this period"
@@ -122,9 +133,13 @@ private struct ReportNumbers: View {
                 Spacer(minLength: 4)
                 figure(value, goal, met, isStrong)
             }
+            // under each other, the numbers still in their column
             VStack(alignment: .leading, spacing: 2) {
                 title(name, range, isStrong)
-                HStack { figure(value, goal, met, isStrong) }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Spacer(minLength: 0)
+                    figure(value, goal, met, isStrong)
+                }
             }
         }
         .accessibilityElement(children: .combine)

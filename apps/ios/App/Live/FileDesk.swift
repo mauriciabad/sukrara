@@ -19,6 +19,12 @@ final class FileDesk {
     /// The settings a file's took the place of, for as long as they are offered back.
     private(set) var before: SettingsBefore?
     @ObservationIgnored private let beforeFile: JSONFileStore<SettingsBefore>
+    /// The file on its way in: one at a time, and the next one opened takes its place.
+    private(set) var incoming: ImportRun?
+    /// An alert rings: no sheet covers it, and `incoming` waits until it is asked for.
+    private(set) var isAside = false
+    /// The page and the sheets over it that can show the file, the uppermost last (`TakesFiles`).
+    var places: [UUID] = []
     /// Where the files wait for the share sheet: only the last one of each kind, and none after a start.
     private nonisolated let outbox: URL
 
@@ -41,6 +47,28 @@ final class FileDesk {
     }
 
     // MARK: in
+
+    /// A file chosen here, or opened with Sukrara from another app.
+    func open(_ file: URL, aside: Bool = false) {
+        close()
+        let run = ImportRun(file, self)
+        (incoming, isAside) = (run, aside)
+        run.start()
+    }
+
+    /// An alert came.
+    func stepAside() {
+        guard let incoming else { return }
+        if incoming.isDone { close() } else { isAside = true }
+    }
+
+    func show() { isAside = false }
+
+    /// *Done*, *Stop* or the no.
+    func close() {
+        incoming?.stop()
+        (incoming, isAside) = (nil, false)
+    }
 
     /// Why nothing can be imported now, before a file is asked for; nil = it can.
     var refusal: ImportRefusal? {

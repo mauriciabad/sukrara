@@ -7487,16 +7487,6 @@
         }
       }
     },
-    "Imports LibreView's file (Download glucose data) and what Sukrara exports on any device. You see what is new before anything is added." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importa el archivo de LibreView (Descargar datos de glucosa) y lo que exporta Sukrara en cualquier dispositivo. Ves qué hay de nuevo antes de añadir nada."
-          }
-        }
-      }
-    },
     "Alerts, ranges, the graph and the sensor's reminders, for another iPhone or for Sukrara on Android. No account, nobody's name." : {
       "localizations" : {
         "es" : {
@@ -7927,16 +7917,6 @@
         }
       }
     },
-    "They show in the graph, the report and the export, and never set off or stop an alert. You can take them out again, all together." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se ven en la gráfica, el informe y la exportación, y nunca hacen sonar ni paran una alerta. Puedes quitarlos otra vez, todos juntos."
-          }
-        }
-      }
-    },
     "Left Out" : {
       "localizations" : {
         "es" : {
@@ -7973,26 +7953,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Punciones del dedo y otros"
-          }
-        }
-      }
-    },
-    "For This iPhone" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para este iPhone"
-          }
-        }
-      }
-    },
-    "For Things It Doesn't Have" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para cosas que no tiene"
           }
         }
       }
@@ -8503,6 +8463,86 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "A file is waiting" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay un archivo esperando"
+          }
+        }
+      }
+    },
+    "Don't Import" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No importar"
+          }
+        }
+      }
+    },
+    "Settings for This iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes para este iPhone"
+          }
+        }
+      }
+    },
+    "Settings It Doesn't Have" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes que este iPhone no tiene"
+          }
+        }
+      }
+    },
+    "Now: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora: %@"
+          }
+        }
+      }
+    },
+    "Delete Import" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar importación"
+          }
+        }
+      }
+    },
+    "From LibreView: sign in at libreview.com, open Glucose History, tap Download glucose data, then choose that file here. A file that Sukrara exported works too. You see what is new before anything is added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De LibreView: inicia sesión en libreview.com, abre Historial de glucosa, toca Descargar datos de glucosa y elige aquí ese archivo. También sirve un archivo exportado por Sukrara. Ves qué hay de nuevo antes de añadir nada."
+          }
+        }
+      }
+    },
+    "They show in the graph, the report and the export, and never set off or stop an alert. In Settings › Import and Export you can take them out again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ven en la gráfica, el informe y la exportación, y nunca hacen sonar ni paran una alerta. En Ajustes › Importar y exportar puedes quitarlas otra vez."
           }
         }
       }

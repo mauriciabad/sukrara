@@ -5,55 +5,149 @@ import SukraraAlerts
 import SukraraCore
 import SwiftUI
 
-/// One file, chosen here or opened with Sukrara: it is read, says what of it is new, and is added only then.
-struct ImportSheet: View {
-    let file: URL
+/// Shows the file on its way in (`FileDesk.incoming`) over the page or sheet it is on: what is half typed under it
+/// stays. On the app's page and on every sheet of the app; the uppermost shows it.
+struct TakesFiles: ViewModifier {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var run: ImportRun?
+    @State private var place = UUID()
+    @State private var shown: ImportRun?
+
+    private var isUppermost: Bool { model.fileDesk?.places.last == place }
+    private var wanted: ImportRun? { isUppermost ? model.shownFile : nil }
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { model.fileDesk?.places.append(place) }
+            .onDisappear { model.fileDesk?.places.removeAll { $0 == place } }
+            .task(id: wanted?.id) {
+                // SwiftUI forgets a sheet that comes while one of iOS's own is up (to share, to choose a file, a
+                // question)
+                while wanted != nil, Self.sheetsUp >= model.fileDesk?.places.count ?? 0 {
+                    try? await Task.sleep(for: .milliseconds(200))
+                    if Task.isCancelled { return }
+                }
+                shown = wanted
+            }
+            .sheet(
+                item: Binding(
+                    get: { shown },
+                    set: {
+                        // swiped away
+                        if $0 == nil, let shown, shown.id == wanted?.id { model.fileDesk?.close() }
+                        shown = $0
+                    })
+            ) { run in
+                NavigationStack { ImportPage(run: run).navigationBarTitleDisplayMode(.inline) }
+                    .presentationDetents([.medium, .large])
+                    // not the glass of a half sheet: the page under it would show between these words
+                    .presentationBackground(Color(uiColor: .systemGroupedBackground))
+                    .id(run.id)
+            }
+    }
+
+    /// What lies over the app's page, iOS's own too.
+    private static var sheetsUp: Int {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        var top = scenes.compactMap(\.keyWindow).first?.rootViewController
+        var count = 0
+        while let next = top?.presentedViewController { (top, count) = (next, count + 1) }
+        return count
+    }
+}
+
+extension View {
+    func takesFiles() -> some View { modifier(TakesFiles()) }
+}
+
+/// A file that waits because an alert rings: on home under the alerts, and where files are imported.
+struct WaitingFile: View {
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let run { ImportPage(run: run) } else { Color.clear }
+        if let desk = model.fileDesk, let run = desk.incoming, desk.isAside {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "doc").font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("A file is waiting").font(.headline).accessibilityAddTraits(.isHeader)
+                            Text(verbatim: run.name).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    ButtonPair {
+                        Button {
+                            desk.close()
+                        } label: {
+                            WideLabel("Don't Import")
+                        }.blockButton()
+                        Button {
+                            desk.show()
+                        } label: {
+                            WideLabel("Show")
+                        }.blockButton()
+                    }
+                }
+                .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16))
+                .listRowBackground(Color.group)
             }
-            .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium, .large])
-        .onAppear {
-            guard run == nil, let desk = model.fileDesk else { return }
-            run = ImportRun(file, desk)
-            run?.start()
+    }
+}
+
+/// What an import adds, or added.
+struct ImportAmounts: View {
+    let one: KeptImport
+
+    var body: some View {
+        if let days = FileWords.days(one) { LabeledContent("Days", value: days) }
+        LabeledContent("New Readings", value: one.readings.formatted())
+        LabeledContent("New Treatments", value: one.entries.formatted())
+    }
+}
+
+/// What of the file isn't added, and why.
+struct ImportLeftOut: View {
+    let one: KeptImport
+
+    var body: some View {
+        if one.alreadyHere + one.skipped + one.tooNew > 0 {
+            Section("Left Out") {
+                if one.alreadyHere > 0 { LabeledContent("Here Already", value: one.alreadyHere.formatted()) }
+                if one.tooNew > 0 { LabeledContent("From the Last 15 Minutes", value: one.tooNew.formatted()) }
+                if one.skipped > 0 { LabeledContent("Finger-Sticks and Others", value: one.skipped.formatted()) }
+            }
         }
-        .onDisappear { run?.stop() }
-        .onChange(of: run?.stage) { if run?.stage == .over { dismiss() } }
     }
 }
 
 private struct ImportPage: View {
     @Bindable var run: ImportRun
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         content
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     switch run.stage {
-                    case .asks, .asksSettings: Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
+                    case .asks(let one) where !one.isEmpty: cancel
+                    case .asksSettings(let found) where found.count > 0: cancel
                     default: EmptyView()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     switch run.stage {
-                    case .asks(let one) where !one.isEmpty: Button("Add") { Task { await run.add() } }
+                    case .asks(let one) where !one.isEmpty:
+                        Button("Add", role: .confirm) { Task { await run.add() } }.tint(.prominent)
                     case .asksSettings(let found) where found.count > 0:
-                        Button("Use") { Task { await run.takeSettings() } }
-                    case .added, .tookSettings, .refused: Button("Done", systemImage: "checkmark") { dismiss() }
-                    default: EmptyView()
+                        Button("Use", role: .confirm) { Task { await run.takeSettings() } }.tint(.prominent)
+                    case .added, .tookSettings:
+                        Button(role: .confirm) { close() }.tint(.prominent).accessibilityLabel("Done")
+                    case .asks, .asksSettings, .refused: Button(role: .close) { close() }
+                    case .reading, .over: EmptyView()
                     }
                 }
             }
+            .onChange(of: run.stage) { if run.stage == .over { close() } }
             .sensoryFeedback(trigger: run.stage) { _, now in
                 switch now {
                 case .added, .tookSettings: .success
@@ -67,12 +161,16 @@ private struct ImportPage: View {
             }
     }
 
+    private var cancel: some View { Button(role: .cancel) { close() } }
+
+    private func close() { model.fileDesk?.close() }
+
     @ViewBuilder private var content: some View {
         switch run.stage {
         case .reading(let done):
             VStack(spacing: 20) {
                 ProgressView(value: done) { Text("Reading the file…") }
-                Button("Stop", role: .cancel) { dismiss() }.buttonStyle(.bordered)
+                Button("Stop", role: .cancel) { close() }.buttonStyle(.bordered)
             }
             .padding(32)
             .frame(maxHeight: .infinity)
@@ -89,80 +187,94 @@ private struct ImportPage: View {
 
     private func preview(_ one: KeptImport) -> some View {
         List {
-            Section {
-                if one.isEmpty {
-                    Text("Nothing new: everything in it is here already.")
-                } else {
-                    if let days = FileWords.days(one) { LabeledContent("Days", value: days) }
-                    LabeledContent("New Readings", value: one.readings.formatted())
-                    LabeledContent("New Treatments", value: one.entries.formatted())
-                }
-            } footer: {
-                if !one.isEmpty {
+            if one.isEmpty {
+                Section { Text("Nothing new: everything in it is here already.") }
+            } else {
+                Section {
+                    ImportAmounts(one: one)
+                } footer: {
                     Text(
-                        "They show in the graph, the report and the export, and never set off or stop an alert. You can take them out again, all together."
+                        "They show in the graph, the report and the export, and never set off or stop an alert. In Settings › Import and Export you can take them out again."
                     )
                 }
             }
-            if one.alreadyHere + one.skipped + one.tooNew > 0 {
-                Section("Left Out") {
-                    if one.alreadyHere > 0 { LabeledContent("Here Already", value: one.alreadyHere.formatted()) }
-                    if one.tooNew > 0 { LabeledContent("From the Last 15 Minutes", value: one.tooNew.formatted()) }
-                    if one.skipped > 0 { LabeledContent("Finger-Sticks and Others", value: one.skipped.formatted()) }
-                }
-            }
+            ImportLeftOut(one: one)
         }
         .navigationTitle(FileWords.title(one.source))
     }
 
     private func settings(_ found: SettingsFile.Found) -> some View {
         List {
+            // first of all, and not under a list of alerts that a half sheet cuts
+            if let quieter = quieter(found) {
+                Section {
+                    Label {
+                        Text(verbatim: quieter)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.low)
+                    }
+                }
+            }
             Section {
-                LabeledContent("For This iPhone", value: found.count.formatted())
-                if found.unused > 0 { LabeledContent("For Things It Doesn't Have", value: found.unused.formatted()) }
+                LabeledContent("Settings for This iPhone", value: found.count.formatted())
+                if found.unused > 0 { LabeledContent("Settings It Doesn't Have", value: found.unused.formatted()) }
             } footer: {
                 if found.count == 0 { Text("Nothing in this file is for this iPhone.") }
             }
             if found.hasAlerts {
                 Section {
+                    let now = model.fileDesk?.settings ?? found.settings
                     ForEach(AlertKind.asListed, id: \.self) { kind in
-                        LabeledContent(Words.alert(kind), value: level(kind, found.settings))
+                        change(Words.alert(kind), level(kind, now, found.settings), level(kind, found.settings))
                     }
-                    LabeledContent("Night Alerts", value: Words.night(found.settings.alerts.night, until: nil))
+                    change(
+                        String(localized: "Night Alerts"), Words.night(now.alerts.night, until: nil),
+                        Words.night(found.settings.alerts.night, until: nil))
                 } header: {
                     Text("Alerts from the File")
                 } footer: {
-                    alertsFooter(found.settings.alerts)
+                    if model.alerts.mirroring {
+                        Text("While this iPhone alerts by their settings, these wait.")
+                    } else if found.settings.alerts.on {
+                        Text("Look at them before you use them: from then on this iPhone rings by these.")
+                    }
                 }
             }
         }
         .navigationTitle("Settings File")
     }
 
-    /// Whether they count now, and what gets so much quieter that Settings would ask first.
-    @ViewBuilder private func alertsFooter(_ new: AlertSettings) -> some View {
-        if model.alerts.mirroring {
-            Text("While this iPhone alerts by their settings, these wait.")
-        } else if !new.on {
-            Text("In this file the alerts are off: this iPhone won't ring.").foregroundStyle(.low)
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                if let less = model.alerts.rules.quieter(new, alarmsAllowed: model.phone.alarms != .denied) {
-                    Text(verbatim: Words.text(less, new)).foregroundStyle(.low)
-                }
-                Text("Look at them before you use them: from then on this iPhone rings by these.")
-            }
+    /// What gets so much quieter that Settings would ask first. Not while the alerts are by somebody else's settings.
+    private func quieter(_ found: SettingsFile.Found) -> String? {
+        let new = found.settings.alerts
+        guard found.hasAlerts, !model.alerts.mirroring else { return nil }
+        guard new.on else { return String(localized: "In this file the alerts are off: this iPhone won't ring.") }
+        return model.alerts.rules.quieter(new, alarmsAllowed: model.phone.alarms != .denied).map { Words.text($0, new) }
+    }
+
+    /// An alert as in the file, and how it is now where that is something else.
+    private func change(_ name: String, _ now: String, _ new: String) -> some View {
+        LabeledContent {
+            Text(verbatim: new).foregroundStyle(now == new ? .secondary : .primary)
+        } label: {
+            Text(verbatim: name)
+            if now != new { Text("Now: \(now)") }
         }
     }
 
-    private func level(_ kind: AlertKind, _ settings: OwnSettings) -> String {
+    /// In the unit of `shown`: the file's, for what is now too.
+    private func level(_ kind: AlertKind, _ settings: OwnSettings, _ shown: OwnSettings? = nil) -> String {
         guard settings.alerts.on, settings.alerts[kind].on else { return String(localized: "Off") }
-        return Words.level(kind, settings.alerts[kind].threshold, settings.look.unit)
+        return Words.level(kind, settings.alerts[kind].threshold, (shown ?? settings).look.unit)
     }
 
     private func done(_ title: LocalizedStringKey, _ text: String) -> some View {
         ContentUnavailableView {
-            Label(title, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            }
         } description: {
             Text(text)
         } actions: {

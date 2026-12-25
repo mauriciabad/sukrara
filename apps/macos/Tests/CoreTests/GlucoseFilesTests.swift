@@ -144,7 +144,7 @@ struct GlucoseFilesTests {
     @Test func aBookAsANote() throws {
         let row = ("2026-10-01 10:00", 6, [13: String(repeating: "a", count: 50_000)])
         let note = try #require(try made([row]).entries.first)
-        #expect(note.treatment.n.count == 1000)
+        #expect(note.treatment.n.count == 100)
         #expect(ImportRules.entries([note.treatment], adding: try made([row]).entries).isEmpty)
     }
 

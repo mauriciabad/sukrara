@@ -21,12 +21,13 @@ struct FilesTests {
 
     private var now: Date { world.clock.now }
 
-    private static func cell(_ at: Date) -> String {
+    private static let format = {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd HH:mm"
-        return format.string(from: at)
-    }
+        return format
+    }()
+    private static func cell(_ at: Date) -> String { format.string(from: at) }
 
     /// A row of LibreView's file at `minutesAgo` in this Mac's time zone: `kind` 0 = glucose, 4 = rapid insulin, 5 =
     /// carbs.
@@ -142,9 +143,9 @@ struct FilesTests {
         var alerts: AlertFacts
     }
 
-    /// An hour and a half of alerts, minute by minute, with `what` read, added and taken out again on the way; and the
-    /// app ended once with it there.
-    private static func play(_ course: Course, _ what: Import?) async throws -> [Told] {
+    /// An hour and a half of alerts, minute by minute, with `files` read, added and taken out again on the way; and the
+    /// app ended once with them there.
+    private static func play(_ course: Course, _ files: [Import] = []) async throws -> [Told] {
         let test = try FilesTests()
         let world = test.world
         await world.start()
@@ -160,7 +161,7 @@ struct FilesTests {
             }
             told.append(Told(rang: world.notifier.lines, ahead: ahead, alerts: world.seen.alerts))
         }
-        var kept: String?
+        var kept: [String] = []
         for minute in 0..<90 {
             switch course {
             case .high: await world.reading(260 + minute / 10)
@@ -179,16 +180,20 @@ struct FilesTests {
                     _ = await world.logic.log([dose])
                 }
             }
-            if let what {
+            if !files.isEmpty {
                 let desk = try #require(world.logic.fileDesk)
                 if minute == 20 || minute == 60 {
-                    // whatever the file says of itself, a refusal too
-                    if let found = try? await desk.read(try test.file(what), progress: { _ in }) {
+                    for what in files {
+                        // whatever the file says of itself, a refusal too
+                        guard let found = try? await desk.read(try test.file(what), progress: { _ in }) else {
+                            continue
+                        }
+                        if minute == 20 { #expect(!found.about.isEmpty, "\(what)") }
                         _ = await desk.add(found)
-                        kept = found.about.id
+                        kept.append(found.about.id)
                     }
                 }
-                if minute == 75, let kept { try await desk.remove(kept).get() }
+                if minute == 75 { for id in kept { try await desk.remove(id).get() } }
             }
             if minute == 40 {
                 world.endAndMakeAgain()
@@ -204,12 +209,14 @@ struct FilesTests {
     /// An import never rings, mutes, puts off or ends an alert, whatever is in the file: all goes as without
     /// it, to the last word of what iOS would ring by itself.
     @Test(arguments: Course.allCases) func neverChangesAnAlert(_ course: Course) async throws {
-        let without = try await Self.play(course, nil)
-        for what in Import.allCases {
-            let with = try await Self.play(course, what)
+        let without = try await Self.play(course)
+        // two at a time, the smaller first: the other would fill its times. A low and a high never together, they could
+        // make up for each other
+        for files in [[Import.broken, .low], [.endless, .high], [.future, .treated]] {
+            let with = try await Self.play(course, files)
             let other = zip(without, with).enumerated().first { $0.element.0 != $0.element.1 }
             #expect(without.count == with.count)
-            #expect(other == nil, "\(what) at step \(other?.offset ?? 0)")
+            #expect(other == nil, "\(files) at step \(other?.offset ?? 0)")
         }
         // the hours have something to change in them
         #expect(without.last?.rang.isEmpty == (course == .steady))
@@ -237,6 +244,139 @@ struct FilesTests {
         #expect(run.stage == .over)
         let left = try? FileManager.default.contentsOfDirectory(atPath: world.imports.path)
         #expect(left?.isEmpty ?? true)
+    }
+
+    // MARK: the sheet
+
+    /// The app's pages over the same hub.
+    private func pages() async -> AppModel {
+        let model = AppModel(
+            logic: world.logic, phone: UnconnectedPhone(), clock: { [clock = world.clock] in clock.now })
+        await world.logic.settled()
+        world.logic.cameToFront()
+        await world.tell([.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)), .history("me")])
+        return model
+    }
+
+    private func read(_ run: ImportRun?) async throws {
+        for _ in 0..<500 {
+            guard case .reading = run?.stage else { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    /// An alert that rings is never covered: a file opened meanwhile waits for a tap, and one that is being looked at
+    /// makes room.
+    @Test func noSheetOverAnAlert() async throws {
+        let model = await pages()
+        await world.reading(110)
+        model.open(file: try libreView(from: 60, to: 20))
+        try await read(model.shownFile)
+        guard case .asks = model.shownFile?.stage else {
+            Issue.record("\(String(describing: model.shownFile?.stage))")
+            return
+        }
+        await world.pass(minutes: 1)
+        await world.reading(50)
+        #expect(world.notifier.rang.last == "very_low")
+        #expect(model.shownFile == nil)
+        #expect(model.fileDesk?.isAside == true)
+        // asked for, it shows, though the alert goes on; what was read is still there
+        model.fileDesk?.show()
+        guard case .asks(let about) = model.shownFile?.stage else {
+            Issue.record("\(String(describing: model.shownFile?.stage))")
+            return
+        }
+        // the alert's *Treatment*: the form comes, and the file makes room again
+        model.answersAlert = .carbs
+        #expect(model.shownFile == nil)
+        model.fileDesk?.show()
+        await model.shownFile?.add()
+        #expect(model.shownFile?.stage == .added(about))
+        // nothing is left to ask: another alert closes it for good
+        await world.pass(minutes: 1)
+        model.answersAlert = .carbs
+        #expect(model.fileDesk?.incoming == nil)
+        #expect(model.fileDesk?.imports.count == 1)
+        // and one opened while it rings waits from the start, until the no
+        model.open(file: try libreView(from: 600, to: 500))
+        #expect(model.shownFile == nil)
+        try await read(model.fileDesk?.incoming)
+        model.fileDesk?.close()
+        #expect(model.fileDesk?.incoming == nil)
+        await model.fileDesk?.look()
+        #expect(model.fileDesk?.imports.count == 1)
+    }
+
+    /// The app was ended while an alert rang, and a file starts it again: the alert shows first.
+    @Test func aFileStartsTheAppWhileAnAlertRings() async throws {
+        _ = try await start()
+        await world.reading(50)
+        world.endAndMakeAgain()
+        let model = AppModel(
+            logic: world.logic, phone: UnconnectedPhone(), clock: { [clock = world.clock] in clock.now })
+        model.open(file: try libreView(from: 60, to: 20))
+        // whether one rings isn't known yet
+        #expect(model.shownFile == nil)
+        await world.logic.settled()
+        #expect(model.isReady)
+        #expect(model.alerts.active.map(\.kind) == [.veryLow])
+        #expect(model.shownFile == nil)
+        #expect(model.fileDesk?.isAside == true)
+        try await read(model.fileDesk?.incoming)
+        guard case .asks(let about) = model.fileDesk?.incoming?.stage else {
+            Issue.record("\(String(describing: model.fileDesk?.incoming?.stage))")
+            return
+        }
+        #expect(about.readings == 9)
+    }
+
+    /// Before the first setup nobody knows whose glucose it is: it says so. Settings are taken.
+    @Test func openedBeforeTheFirstSetup() async throws {
+        let model = AppModel(
+            logic: world.logic, phone: UnconnectedPhone(), clock: { [clock = world.clock] in clock.now })
+        model.open(file: try libreView(from: 60, to: 20))
+        await world.logic.settled()
+        await world.tell([.source(SourceFacts()), .history(nil)])
+        try await read(model.shownFile)
+        #expect(model.shownFile?.stage == .refused(.noSource))
+        var new = OwnSettings()
+        new.look.unit = .mmol
+        let file = folder.appending(path: "settings.json")
+        try SettingsFile.write(new, app: "x").write(to: file)
+        model.open(file: file)
+        try await read(model.shownFile)
+        await model.shownFile?.takeSettings()
+        #expect(model.look.unit == .mmol)
+    }
+
+    /// Tapped twice: added once, and what *Undo* brings back are the settings from before, not the file's.
+    @Test func twoTaps() async throws {
+        let desk = try await start()
+        await world.reading(100)
+        let run = ImportRun(try libreView(from: 120, to: 20), desk)
+        run.start()
+        try await read(run)
+        async let first: Void = run.add()
+        async let second: Void = run.add()
+        _ = await (first, second)
+        #expect(!run.isNotStored)
+        #expect(desk.imports.count == 1)
+
+        let old = desk.settings
+        var new = old
+        new.look.unit = .mmol
+        let file = folder.appending(path: "settings.json")
+        try SettingsFile.write(new, app: "x").write(to: file)
+        let settings = ImportRun(file, desk)
+        settings.start()
+        try await read(settings)
+        async let one: Void = settings.takeSettings()
+        async let two: Void = settings.takeSettings()
+        _ = await (one, two)
+        #expect(desk.settings == new)
+        await settings.undo()
+        #expect(desk.settings == old)
     }
 
     // MARK: what stays

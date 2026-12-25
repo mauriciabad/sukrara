@@ -28,6 +28,7 @@ struct DayPicker: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .takesFiles()
         .onChange(of: day) {
             choose($1)
             dismiss()

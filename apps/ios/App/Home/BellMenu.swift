@@ -61,6 +61,7 @@ private struct NightSheet: View {
                     ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                 }
         }
+        .takesFiles()
     }
 }
 
@@ -125,6 +126,7 @@ struct MuteUntilView: View {
         // not the glass of a half sheet: what home has under it would show between these words
         .presentationBackground(Color(uiColor: .systemGroupedBackground))
         .problemAlert($problem)
+        .takesFiles()
     }
 
     private static var soonest: Date { .now.addingTimeInterval(5 * 60) }

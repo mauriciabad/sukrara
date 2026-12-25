@@ -5,30 +5,24 @@ import SukraraCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A file to read: its sheet is one per file.
-struct OpenedFile: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
 /// Settings › Import and Export: the history and the settings as files, in and out, and what was imported.
 struct FilesView: View {
     @Environment(AppModel.self) private var model
     @State private var isPicking = false
     @State private var types: [UTType] = []
-    @State private var picked: OpenedFile?
     @State private var goes: KeptImport?
     @State private var asksBack = false
     @State private var problem: Problem?
 
     var body: some View {
         List {
+            WaitingFile()
             if let desk = model.fileDesk {
                 Section {
                     Button("Import History", systemImage: "square.and.arrow.down") {
                         pick([.commaSeparatedText, .plainText])
                     }
-                    .greyed(why(desk.refusal))
+                    .greyed(why(model.importRefusal))
                     NavigationLink {
                         ExportView(desk: desk)
                     } label: {
@@ -38,7 +32,7 @@ struct FilesView: View {
                     Text("History")
                 } footer: {
                     Text(
-                        "Imports LibreView's file (Download glucose data) and what Sukrara exports on any device. You see what is new before anything is added."
+                        "From LibreView: sign in at libreview.com, open Glucose History, tap Download glucose data, then choose that file here. A file that Sukrara exported works too. You see what is new before anything is added."
                     )
                 }
                 Section {
@@ -70,9 +64,13 @@ struct FilesView: View {
                 if !desk.imports.isEmpty {
                     Section("Imported") {
                         ForEach(desk.imports) { one in
-                            ImportRow(one: one)
-                                .swipeActions { delete(one) }
-                                .contextMenu { delete(one) }
+                            NavigationLink {
+                                ImportedView(one: one)
+                            } label: {
+                                ImportRow(one: one)
+                            }
+                            // not `.destructive`: the list would take the row away before the question is answered
+                            .swipeActions { Button("Delete", systemImage: "trash") { goes = one }.tint(.red) }
                         }
                     }
                 }
@@ -81,20 +79,12 @@ struct FilesView: View {
         .navigationTitle("Import and Export")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.fileDesk?.look() }
+        // another one was opened from outside meanwhile
+        .onChange(of: model.fileDesk?.incoming?.id) { isPicking = false }
         .fileImporter(isPresented: $isPicking, allowedContentTypes: types) { result in
-            if case .success(let url) = result { picked = OpenedFile(url: url) }
+            if case .success(let url) = result { model.open(file: url) }
         }
-        .sheet(item: $picked) { ImportSheet(file: $0.url) }
-        .confirmationDialog(
-            "Delete what this import added?",
-            isPresented: Binding(get: { goes != nil }, set: { if !$0 { goes = nil } }), titleVisibility: .visible,
-            presenting: goes
-        ) { one in
-            Button("Delete", role: .destructive) { done { await model.fileDesk?.remove(one.id) ?? .success(()) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("What you changed in its treatments goes too. The file can be imported again.")
-        }
+        .deletesImport($goes)
         .problemAlert($problem)
     }
 
@@ -107,17 +97,71 @@ struct FilesView: View {
         Task { if case .failure(let why) = await work() { problem = Problem(doing: .settings, why: why) } }
     }
 
-    // not `.destructive`: the list would take the row away before the question is answered
-    private func delete(_ one: KeptImport) -> some View {
-        Button("Delete", systemImage: "trash") { goes = one }.tint(.red)
-    }
-
     private func why(_ refusal: ImportRefusal?) -> Greyed? {
         switch refusal {
         case .theirs: .unless(false, "Their history comes from them")
         case .noSource: .unless(false, "Choose where the glucose comes from first")
         default: nil
         }
+    }
+}
+
+/// One import: what it brought, and the way to take it out again.
+private struct ImportedView: View {
+    let one: KeptImport
+    @Environment(\.dismiss) private var dismiss
+    @State private var goes: KeptImport?
+
+    var body: some View {
+        List {
+            Section {
+                LabeledContent("Imported", value: Clock.dateTime(one.at))
+                ImportAmounts(one: one)
+            }
+            ImportLeftOut(one: one)
+            Section {
+                Button("Delete Import", role: .destructive) { goes = one }
+            }
+        }
+        .navigationTitle(FileWords.title(one.source))
+        .navigationBarTitleDisplayMode(.inline)
+        .deletesImport($goes) { dismiss() }
+    }
+}
+
+/// Asks before an import goes.
+private struct DeletesImport: ViewModifier {
+    @Binding var goes: KeptImport?
+    let gone: () -> Void
+    @Environment(AppModel.self) private var model
+    @State private var problem: Problem?
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                "Delete what this import added?",
+                isPresented: Binding(get: { goes != nil }, set: { if !$0 { goes = nil } }), titleVisibility: .visible,
+                presenting: goes
+            ) { one in
+                Button("Delete", role: .destructive) {
+                    Task {
+                        switch await model.fileDesk?.remove(one.id) {
+                        case .failure(let why): problem = Problem(doing: .settings, why: why)
+                        case .success, nil: gone()
+                        }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("What you changed in its treatments goes too. The file can be imported again.")
+            }
+            .problemAlert($problem)
+    }
+}
+
+extension View {
+    fileprivate func deletesImport(_ goes: Binding<KeptImport?>, gone: @escaping () -> Void = {}) -> some View {
+        modifier(DeletesImport(goes: goes, gone: gone))
     }
 }
 
@@ -168,15 +212,23 @@ struct ExportView: View {
     @State private var hasFailed = false
     @State private var isSaving = false
     @State private var isSaved = false
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var periods: some View {
+        Picker("Period", selection: $period) {
+            ForEach(GlucoseCsv.Period.offered(sensor: FileDesk.sensor(model.sensor)), id: \.self) {
+                Text(FileWords.title($0)).tag($0)
+            }
+        }
+    }
 
     var body: some View {
         List {
             Section {
-                Picker("Period", selection: $period) {
-                    ForEach(GlucoseCsv.Period.offered(sensor: FileDesk.sensor(model.sensor)), id: \.self) {
-                        Text(FileWords.title($0)).tag($0)
-                    }
-                }
+                // in a menu's one line the largest text would be cut
+                if size.isAccessibilitySize { periods.pickerStyle(.inline).labelsHidden() } else { periods }
+            } header: {
+                if size.isAccessibilitySize { Text("Period") }
             } footer: {
                 Text(
                     "A spreadsheet file (CSV) in LibreView's format, for your clinic, Tidepool or another Sukrara: a row every 5 minutes, with insulin, carbs and notes. It has no name in it, and whoever gets it can read it."

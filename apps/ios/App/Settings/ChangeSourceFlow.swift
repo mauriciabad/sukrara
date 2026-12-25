@@ -37,6 +37,7 @@ struct ChangeSourceFlow: View {
         }
         .onAppear { model.isChangingSource = true }
         .onDisappear { model.isChangingSource = false }
+        .takesFiles()
         .onChange(of: model.openedInvite, initial: true) { take(model.openedInvite) }
         .onChange(of: path) { old, new in
             if old.contains(.openedInvite), !new.contains(.openedInvite) { model.leaveOpenedInvite() }

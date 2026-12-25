@@ -79,7 +79,7 @@ final class AppModel {
     private(set) var past: LogChange?
 
     /// *Treatment* was chosen on an alert's notification: the form opens at what answers it.
-    var answersAlert: TreatmentKind?
+    var answersAlert: TreatmentKind? { didSet { if answersAlert != nil { fileDesk?.stepAside() } } }
 
     /// A link was opened, and what it leads to isn't known yet or couldn't be used.
     private var opening: OpenedInvite?
@@ -109,6 +109,20 @@ final class AppModel {
     var now: Date { clock() }
     /// The history and the settings as files.
     var fileDesk: FileDesk? { logic.fileDesk }
+    /// A CSV or a settings file, chosen here or opened with Sukrara. While an alert rings it waits: nothing covers that.
+    func open(file: URL) { fileDesk?.open(file, aside: !ringing.isEmpty) }
+    /// Why no history can be imported now; nil = it can. Told anew when the source changes.
+    var importRefusal: ImportRefusal? {
+        _ = (source, glucose)
+        return fileDesk?.refusal
+    }
+    /// What the sheet shows. Not before the page is known: the file may have started the app, and an alert may ring.
+    var shownFile: ImportRun? { isReady && fileDesk?.isAside == false ? fileDesk?.incoming : nil }
+    /// The alerts that ring and that nobody has answered.
+    private var ringing: Set<AlertKind> {
+        let isMuted = alerts.muteAll.map { !$0.isOver(at: now) } ?? false
+        return alerts.rules.on && !isMuted ? Set(alerts.active.map(\.kind)) : []
+    }
 
     private func take(_ fact: Fact) {
         switch fact {
@@ -125,7 +139,10 @@ final class AppModel {
             // deleted or changed since, here or on another device: there is nothing left to take back
             if let tap = oneTap, !tap.entries.allSatisfy(isInLog) { oneTap = nil }
             if let past, past.kind == .added, !past.entries.allSatisfy(isInLog) { self.past = nil }
-        case .alerts(let it): alerts = it
+        case .alerts(let it):
+            let before = ringing
+            alerts = it
+            if !ringing.isSubset(of: before) { fileDesk?.stepAside() }
         case .link(let it): link = it
         case .source(let it): source = it
         case .accounts(let it): accounts = it

@@ -9,11 +9,10 @@
     struct ExampleFiles: View {
         let page: DebugPage
         @Environment(AppModel.self) private var model
-        @State private var file: OpenedFile?
 
         var body: some View {
             NavigationStack { FilesView() }
-                .sheet(item: $file) { ImportSheet(file: $0.url) }
+                .takesFiles()
                 .task { try? await show() }
         }
 
@@ -21,7 +20,7 @@
             while !model.isReady { try await Task.sleep(for: .milliseconds(50)) }
             guard let desk = model.fileDesk else { return }
             switch page {
-            case .importing: file = OpenedFile(url: try Self.libreView())
+            case .importing: desk.open(try Self.libreView())
             case .imported:
                 await desk.look()
                 if desk.imports.isEmpty { _ = await desk.add(try await desk.read(try Self.libreView()) { _ in }) }
@@ -32,11 +31,11 @@
                 (new.alerts[.high].on, new.alerts[.veryLow].alarm, new.alerts.night.on) = (false, false, true)
                 let url = Self.place("sukrara-settings.json")
                 try SettingsFile.write(new, app: "0").write(to: url)
-                file = OpenedFile(url: url)
+                desk.open(url)
             case .importingOther:
                 let url = Self.place("other.csv")
                 try Data("name,amount\nrent,800\n".utf8).write(to: url)
-                file = OpenedFile(url: url)
+                desk.open(url)
             default: break
             }
         }
