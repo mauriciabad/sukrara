@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.protocol
 
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -38,6 +37,6 @@ data class RelayOk(val eventId: String, val accepted: Boolean, val message: Stri
         }
 
         /** The answer in the relay message [text]; null when it isn't one. */
-        fun parse(text: String): RelayOk? = runCatching { Json.parseToJsonElement(text) as? JsonArray }.getOrNull()?.let(::of)
+        fun parse(text: String): RelayOk? = (WireReader.read(text) as? JsonArray)?.let(::of)
     }
 }
