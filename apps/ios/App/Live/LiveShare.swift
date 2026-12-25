@@ -308,6 +308,7 @@ extension WhyFacts.State {
         case .live, .wearerQuiet, .theirSource, .otherVersion, .noLogic: "live"
         // a first reading that is late doesn't pass for fine with whoever follows
         case .connecting(let link): link.isLate ? "noReadings" : "connecting"
+        // another phone may have it: that isn't certain, and only this one's person can find out
         case .sensorQuiet, .sensorSilent, .sensorElsewhere: "noReadings"
         case .sensorTaken: "scanNeeded"
         case .bluetoothOff, .bluetoothRefused: "bluetoothOff"

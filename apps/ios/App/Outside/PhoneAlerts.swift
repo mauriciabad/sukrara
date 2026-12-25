@@ -163,8 +163,8 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         Task { @MainActor in
             if answer.isOpening { opened?() }
             if answer.action == AlertNotificationIDs.forgetAction {
-                // heard, as with every answer: its alarm doesn't ring on behind the question
-                self.center?.alarmAnswered(AlertNotificationIDs.notificationID(.noData))
+                // its alarm doesn't ring on behind the question
+                tell { [self] in self.center?.heard(.noData, by: $0) }
                 await forgetSensor?()
             } else {
                 answered(answer)
