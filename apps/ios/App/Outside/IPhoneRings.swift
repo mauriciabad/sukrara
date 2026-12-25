@@ -63,7 +63,9 @@ final class IPhoneRings: SystemRings {
             secondaryButton: AlarmButton(text: "Open", textColor: .white, systemImageName: "arrow.up.forward"),
             secondaryButtonBehavior: .custom)
         let attributes = AlarmAttributes<GlucoseAlarm>(
-            presentation: AlarmPresentation(alert: alert), metadata: GlucoseAlarm(), tintColor: .accentColor)
+            presentation: AlarmPresentation(alert: alert), metadata: GlucoseAlarm(),
+            // iOS draws it, and doesn't know the app's own accent colour: *Prominent*, by its numbers
+            tintColor: Color(red: 0, green: 0x70 / 255, blue: 0x8A / 255))
         // made here and only handed over
         nonisolated(unsafe) let configuration = AlarmManager.AlarmConfiguration<GlucoseAlarm>.alarm(
             schedule: .fixed(alarm.at), attributes: attributes, stopIntent: StopAlarm(id: alarm.id),
