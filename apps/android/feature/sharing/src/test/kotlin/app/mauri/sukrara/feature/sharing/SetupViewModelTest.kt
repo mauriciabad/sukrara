@@ -827,7 +827,12 @@ class SetupViewModelTest {
                 assertEquals(history, asked.whose)
                 assertTrue("said to go once they allow it, not now", asked.waits)
                 vm.anotherSomeone()
-                vm.chooseSource(vm.ui.first { it?.sourceChange?.another == true }!!.sourceChange!!.spec)
+                vm.chooseSource(
+                    vm.ui
+                        .first { it?.sourceChange?.another == true }!!
+                        .sourceChange!!
+                        .spec,
+                )
                 vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }
                 assertEquals(AskedBeside("theirs", "person-1", same = false), sent())
                 assertEquals("the source changes with the history, when they allow it", yours, roles.role.value)

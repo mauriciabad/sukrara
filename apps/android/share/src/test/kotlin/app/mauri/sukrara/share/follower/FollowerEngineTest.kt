@@ -669,6 +669,13 @@ class FollowerEngineTest {
                 clock.instant = Instant.ofEpochSecond(NOW + days * Wire.DAY)
                 val again = engine(secureStore = phone)
                 attach(again)
+                // the wraps of these tests carry the computer's own time: what a relay would leave out is in the filter
+                val since =
+                    relay.subscriptions
+                        .getValue(FollowerEngine.INBOX)
+                        .single()
+                        .since!!
+                assertTrue("$days days: an answer's time is up to 2 days before it was given", since <= NOW - 2 * Wire.DAY)
                 deliverAll(published)
                 runCurrent()
                 assertEquals("$days days", FollowStatus.Active, following(again).status)
@@ -775,6 +782,7 @@ class FollowerEngineTest {
     @Test fun theHealthCheckWaitsForTheAnswer() =
         runTest {
             val e = engine()
+
             suspend fun check(at: String, done: Boolean, block: suspend () -> Unit) {
                 val job = backgroundScope.launch { e.hearAnswer() }
                 runCurrent()

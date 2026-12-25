@@ -185,6 +185,7 @@ class AppLinkTest {
     fun `a follow found behind another source is asked about while live, left at start when it ended`() =
         runTest {
             val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+
             // live: asked (Keep following?), never left unasked; ended: left; the link itself or no record: nothing
             fun found(status: FollowStatus) = FollowState.Following(status, null, "0420", false, null, emptyMap())
             assertEquals(Link.Behind.KeepFollowing, AppLink.behind(llu, found(FollowStatus.Active)))
