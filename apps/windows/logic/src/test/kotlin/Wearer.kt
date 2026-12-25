@@ -147,6 +147,9 @@ class Wearer(
 
     fun deny() = request().let { r -> runBlocking { engine.deny(r.follower) } }
 
+    /** Nobody follows her any more. */
+    fun remove() = sharing()!!.followers.filter { it.active }.forEach { f -> runBlocking { engine.remove(f.key) } }
+
     private var firing = 0
 
     /** Her phone rings for [kind], or stops ([fire] false, with the id of the last ring): told to who follows. */

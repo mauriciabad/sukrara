@@ -30,12 +30,13 @@ class Damages(
         }
 
     companion object {
-        /** `readings` (with the treatments), `pump`, `passwords`, else the file's own name. */
+        /** `readings` (with the treatments), `pump`, `passwords`, `alerts` (what they remembered), else the file's own name. */
         fun whatIs(file: CorruptFile) =
             when {
                 file.kind == StoreKind.Secret -> "passwords"
                 file.store == SukraraDatabase.FILE -> "readings"
                 file.store == PumpDatabase.FILE -> "pump"
+                file.store.substringBefore('.') == Logic.ALERT_STATE -> "alerts"
                 else -> file.store.substringBefore('.')
             }
     }

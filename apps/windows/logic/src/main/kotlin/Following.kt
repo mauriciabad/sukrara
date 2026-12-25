@@ -107,10 +107,15 @@ class Following(
         }.distinctUntilChanged()
     }
 
+    /** Nothing comes of this follow any more: declined, its invite used or expired, or she stopped sharing. */
+    val ended: Flow<Boolean> by lazy { engine.state.map { phase(it) == Phase.Ended || status(it) == FollowStatus.Revoked }.distinctUntilChanged() }
+
+    private fun status(f: FollowState) = (f as? FollowState.Following)?.status
+
     private enum class Phase { None, Waits, Ended, Follows }
 
     private fun phase(f: FollowState): Phase =
-        when ((f as? FollowState.Following)?.status) {
+        when (status(f)) {
             FollowStatus.New, FollowStatus.Requested -> Phase.Waits
             FollowStatus.Active, FollowStatus.Revoked -> Phase.Follows
             FollowStatus.Declined, FollowStatus.InviteUsed, FollowStatus.Expired -> Phase.Ended

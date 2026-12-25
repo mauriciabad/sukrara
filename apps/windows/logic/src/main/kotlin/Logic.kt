@@ -160,7 +160,7 @@ class Logic(
         )
     }
     private val alertStore: AlertStateStore by lazy {
-        AlertStateStore(settings.settings, data.typedStore("alert_state", AlertRecord.serializer(), AlertRecord(), AlertRecord()))
+        AlertStateStore(settings.settings, data.typedStore(ALERT_STATE, AlertRecord.serializer(), AlertRecord(), AlertRecord()))
     }
 
     /** This PC's own alert settings. */
@@ -238,13 +238,15 @@ class Logic(
                     if (before != null) people.update { it.copy(said = SaidOf(back = before.history)) }
                     if (spec == null) nobodyChosen() else source.update { it.with(spec).anotherShown() }
                 }
-                if (source.data.first().spec == null) {
-                    // nobody's glucose is watched: a reading still on its way arms nothing
-                    alerts.reset()
-                    hub.resetMonitoring(fence = true)
-                }
+                if (source.data.first().spec == null) endMonitoring()
             },
         )
+    }
+
+    /** Nobody's glucose is watched any more: what is up goes, and a reading still on its way arms nothing. */
+    private suspend fun endMonitoring() {
+        alerts.reset()
+        hub.resetMonitoring(fence = true)
     }
 
     /** What this PC is called for those it follows. */
@@ -340,7 +342,10 @@ class Logic(
         return still.withLock { if (changing.value > 0 || about != null && about != sentHistory()) "changed" else block() }
     }
 
-    val presenter = WindowPresenter(send, ::because) { clock.now().epochSecond }
+    val presenter =
+        WindowPresenter(send, ::because, { clock.now().epochSecond }) { ring, heard, how ->
+            scope.launch { if (heard) alerts.heardLate(ring, how) else alerts.lostTurn(ring, how) }
+        }
     private val recent: Flow<List<Treatment>> =
         flow { emitAll(data.treatments.since(clock.now() - Duration.ofDays(2))) }.keptReading("treatments") { emptyList() }
 
@@ -507,6 +512,12 @@ class Logic(
         scope.keep("leaves") { follower.leaves?.resume() }
         // the name LibreLinkUp gives the person it reads: the hub shows it only while LibreLinkUp is the source
         scope.keep("source name") { libreLinkUp.personName.collect { hub.setName(SourceKind.LibreLinkUp, it) } }
+        // a follow that ended (she stopped sharing) arms no "no data" for a stream that won't come
+        scope.keep("follower") {
+            following.ended.collect { ended ->
+                if (ended && source.data.first().spec?.kind == SourceKind.Sukrara) endMonitoring()
+            }
+        }
         scope.keep("source", vital = true) {
             combine(reading, asks) { _, n -> n }.collectLatest { n ->
                 // as they are now: the two flows may bring what was asked before what it changed
@@ -520,6 +531,8 @@ class Logic(
                 if (asking.value != n) return@collectLatest
                 // while the follow waits its own coroutine runs the link
                 if (spec?.kind == SourceKind.Sukrara && whom == null) return@collectLatest
+                // what is set up to read counts for no data; with nobody to read, as after signing out, nothing may ring (MonitorStarter)
+                if (whom == null) spec?.let { hub.expectNothing() } else spec?.let(hub::expectReadings)
                 here.value = whom
                 spec?.let { s ->
                     // the hub drops what comes of another source than the one it knows of
@@ -828,6 +841,9 @@ class Logic(
     }
 
     companion object {
+        /** The file of what the alerts remember. */
+        const val ALERT_STATE = "alert_state"
+
         private const val ASKED_MS = 20_000L
         private const val SENT_MS = 5_000L
         private const val SHOWN_MS = 10_000L
