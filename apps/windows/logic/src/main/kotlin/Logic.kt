@@ -980,7 +980,8 @@ class Logic(
         return {
             when {
                 secret != null -> data.secureStore.write(name, secret)
-                readable || !file.exists() || !file.readBytes().contentEquals(lost) -> data.secureStore.delete(name)
+                // held by another program as it was looked at: nobody can tell whether it is another now, and a good account never goes for that
+                readable || !file.exists() || lost != null && !file.readBytes().contentEquals(lost) -> data.secureStore.delete(name)
             }
         }
     }
