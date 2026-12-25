@@ -702,6 +702,56 @@ class AlertProvenRingTest {
             assertEquals(1 to 1, pumpRings() to endedRings())
         }
 
+    /** Sukrara was opened, and only later is it known that a person did it (SPEC §4, a car): an alert may have begun meanwhile. */
+    @Test fun `whether an alert has begun since a moment is said of every kind, also of one that is quiet here`() =
+        runTest {
+            fun AlertRig.saysSo(
+                runtime: AlertRuntime,
+                what: String,
+            ) {
+                val now = clock.now()
+                assertTrue("$what, its own second too", runtime.begunSince(now))
+                assertFalse("$what is from before", runtime.begunSince(now.plusSeconds(1)))
+            }
+            val runtime = rig.runtime(presenter = phone)
+            runtime.onState(rig.wearerState(rig.reading(120)))
+            rig.after(60)
+            assertFalse("none yet", runtime.begunSince(t0))
+            runtime.onState(rig.wearerState(rig.reading(50)))
+            rig.saysSo(runtime, "a very low")
+            rig.after(60)
+            val restarted = rig.clock.now()
+            val next = rig.runtime(presenter = phone)
+            next.tick()
+            assertEquals("shown again without sound", 1, rig.loud("very_low"))
+            assertFalse(next.begunSince(restarted))
+
+            val muted = AlertRig()
+            val quiet = muted.runtime()
+            quiet.onState(muted.wearerState(muted.reading(120)))
+            quiet.muteAll(30)
+            muted.after(60)
+            assertFalse(quiet.begunSince(t0))
+            quiet.onState(muted.wearerState(muted.reading(50)))
+            muted.saysSo(quiet, "one only the followers hear")
+
+            val theirs = AlertRig()
+            val follower = theirs.runtime()
+            follower.onState(theirs.followerState(theirs.reading(120)))
+            theirs.after(60)
+            assertFalse(follower.begunSince(t0))
+            follower.onPumpAlarms(PumpAlarmsNow(theirs.clock.now().epochSecond, 600, listOf(occlusion)))
+            theirs.saysSo(follower, "a pump alarm")
+
+            val ended = AlertRig()
+            val last = ended.reading(120, t0.minusSeconds(3600))
+            val over = ended.followerState(last).copy(sensor = SensorState.PastEnd(t0.minusSeconds(4000)))
+            ended.runtime().let {
+                it.onState(over.copy(monitoringStartedAt = t0.minusSeconds(7200)))
+                ended.saysSo(it, "Sensor ended")
+            }
+        }
+
     @Test fun `Sensor ended and a pump alarm are proven too, a silent show never`() =
         runTest {
             val runtime = rig.runtime(presenter = phone)

@@ -189,8 +189,14 @@ data class LeaveThem(override val q: Int, val keep: Boolean) : Question
 data class ProfileIs(override val q: Int, val name: String, val avatar: JsonObject? = null) : Question
 
 /** A treatment as contracts/treatments writes it: new, changed or deleted. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable @SerialName("log")
-class LogTreatment(override val q: Int, val entry: JsonObject) : Question
+class LogTreatment(
+    override val q: Int,
+    val entry: JsonObject,
+    /** As in [Choose], not in logic.json yet: whose log it was typed for; null = not said. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val history: Int? = null,
+) : Question
 
 /** The answer to *Is this X's pump?*. */
 @Serializable @SerialName("pumpIs")

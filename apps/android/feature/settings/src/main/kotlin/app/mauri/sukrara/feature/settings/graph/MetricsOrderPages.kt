@@ -23,8 +23,11 @@ import app.mauri.sukrara.feature.settings.HeaderPicture
 import app.mauri.sukrara.feature.settings.OwnPreview
 import app.mauri.sukrara.feature.settings.PreviewNote
 import app.mauri.sukrara.feature.settings.R
+import app.mauri.sukrara.feature.settings.SeeAlso
+import app.mauri.sukrara.feature.settings.SeeAlsoLink
 import app.mauri.sukrara.feature.settings.SettingsPage
 import app.mauri.sukrara.feature.settings.SettingsPreview
+import app.mauri.sukrara.feature.settings.search.Section
 import app.mauri.sukrara.graph.ExampleCard
 import app.mauri.sukrara.graph.GraphConfig
 import app.mauri.sukrara.graph.GraphPlace
@@ -94,6 +97,16 @@ fun MetricsShownContent(
                 icon = placeIcon(p),
             )
         }
+        SeeAlso(
+            listOf(
+                SeeAlsoLink(
+                    stringResource(R.string.st_car_title),
+                    stringResource(R.string.st_car_metrics_see),
+                    Section.AndroidAuto,
+                    actions.openAndroidAuto,
+                ),
+            ),
+        )
     }
     place?.let { p ->
         // inside the sentence the choice starts small: "Same as the app (up to 3)"

@@ -53,8 +53,10 @@ val picked =
                 "integrations/minimed/CareLinkAccount.kt", "integrations/minimed/CareLinkChannel.kt", "integrations/minimed/CareLinkTimer.kt",
                 "integrations/minimed/CareLinkTreatments.kt", "integrations/upload/Uploads.kt", "integrations/CurrentSensor.kt",
             ),
-        "core/designsystem" to listOf("designsystem/alerts/MuteText.kt", "designsystem/errors/UserErrors.kt"),
-        "feature/settings" to listOf("feature/settings/follower/SettingsFromPort.kt"),
+        "core/designsystem" to listOf("designsystem/source/WhosePumpState.kt", "designsystem/alerts/MuteText.kt", "designsystem/errors/UserErrors.kt"),
+        "feature/settings" to listOf("feature/settings/follower/SettingsFromPort.kt", "feature/settings/source/SourceNow.kt"),
+        // who may write what
+        "feature/treatments" to listOf("feature/treatments/TreatmentLog.kt", "feature/treatments/TreatmentSync.kt", "feature/treatments/TreatmentForm.kt"),
         "app" to listOf("SourceRecord.kt", "FollowerSettingsBridge.kt"),
     )
 val picks = picked.map { (m, files) -> module(m) to files.map { Regex(it.replace(".", "\\.").replace("*", "[^/]*")) } }
@@ -83,7 +85,7 @@ val names = tasks.register("names") {
 val notHere =
     listOf(
         // pictures (Roborazzi) and the notification card
-        "**/graph/*ShotsTest.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
+        "**/graph/*ShotsTest.kt", "**/graph/GlucoseCoverTest.kt", "**/graph/CoverScenes.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
         "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
         "**/CareLinkCsvTest.kt", "**/CareLinkImportTest.kt", "**/CareLinkOnlineTest.kt", "**/CareLinkRoutesTest.kt",
         "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt", "**/EasyViewPumpTest.kt",
@@ -215,6 +217,13 @@ tasks.jar {
             all.map { it.name }.filterNot { jar -> withNatives.any { isOf(it, jar) } } + withNatives.map { "$it.jar" }
         }
     doFirst { manifest.attributes("Main-Class" to "app.mauri.sukrara.desktop.MainKt", "Class-Path" to beside.get().joinToString(" ")) }
+}
+
+/** The made-up phone (MadeUpPhone.kt), beside the folder and never in it. */
+tasks.register<Jar>("phone") {
+    archiveFileName = "phone.jar"
+    destinationDirectory = layout.buildDirectory
+    from(sourceSets.test.map { it.output.classesDirs })
 }
 
 /** THE folder that stands beside Sukrara.exe, started in it with `bin/java -jar lib/logic.jar`. No words: facts cross. */

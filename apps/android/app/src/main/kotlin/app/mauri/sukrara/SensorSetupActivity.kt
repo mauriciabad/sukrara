@@ -24,7 +24,7 @@ class SensorSetupActivity : Activity() {
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             val fromTap = intent?.getBooleanExtra(NavTargets.EXTRA_FROM_SENSOR_TAP, false) ?: false
             // a phone that lies against the sensor in bed reads it as an alarm lights the screen: nobody opened Sukrara (#372)
-            if (fromTap) launch.byItself()
+            if (fromTap) launch.byItself() else launch.putExtra(NavTargets.EXTRA_BY_PERSON, true)
             startActivity(SensorSetupGate.sign(launch, fromTap).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }
         finish()

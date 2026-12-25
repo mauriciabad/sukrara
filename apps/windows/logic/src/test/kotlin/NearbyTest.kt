@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.desktop
 
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -54,8 +56,23 @@ class NearbyTest {
         last<Glucose>().reading?.mgdl == mgdl
     }
 
-    /** How often the alert [id] of hers has rung here. */
-    private fun LogicProcess.rang(id: String) = got.count { g -> (g.m as? Ring)?.let { it.id == id && it.sound } == true }
+    private fun LogicProcess.lows() = got.count { g -> (g.m as? Ring)?.let { it.kind == "low" && it.sound } == true }
+
+    private fun id(n: Int) = "2d9be2ad-6d3a-4bd1-a3f1-9df0c5b6a%03d".format(n)
+
+    private fun carbs(
+        n: Int,
+        amount: Double,
+    ) = buildJsonObject {
+        put("id", id(n))
+        put("k", "carbs")
+        put("a", amount)
+        put("t", System.currentTimeMillis() / 1_000 - 60)
+        put("n", "")
+        put("u", System.currentTimeMillis())
+        put("del", false)
+        put("o", "mac")
+    }
 
     private fun LogicProcess.path(path: String) = until("path $path") { last<Link>().path == path }
 
@@ -111,17 +128,27 @@ class NearbyTest {
                 p.path("nearby")
                 p.shows(HERS)
                 p.until("her whole day, without a hole") { p.times().size >= DAY }
-                val low = ana.rings(60)
-                p.until("a ring") { p.rang(low) == 1 }
+                ana.alert("low", 60)
+                p.until("a ring") { p.lows() == 1 }
+                ana.writers(true)
+                p.until("leave to write") { p.last<Treatments>().canWrite }
+                assertNull(p.ask { LogTreatment(it, carbs(1, 12.0)) })
+                p.until("sent") { p.last<Treatments>().deliveries[id(1)] == "sent" }
+                assertEquals(12.0, ana.entry(id(1))?.amount)
                 assertEquals("Ana", p.last<Link>().name)
                 assertEquals(2, ana.followers())
                 // out of reach, and back with what came meanwhile
                 phone.inRange = false
                 p.path("offline")
                 ana.reads(HERS + 5)
+                assertNull(p.ask { LogTreatment(it, carbs(2, 20.0)) })
+                Thread.sleep(1_000)
+                assertNull("she is out of reach", ana.entry(id(2)))
                 phone.inRange = true
                 p.path("nearby")
                 p.shows(ana, HERS + 5)
+                p.until("sent") { p.last<Treatments>().deliveries[id(2)] == "sent" }
+                assertEquals(20.0, ana.entry(id(2))?.amount)
                 // from the start: the phone is found anew
                 val looked = p.got.count { it.m == Radio(true) }
                 assertNull(p.ask { Retry(it, "sukrara") })
@@ -157,10 +184,10 @@ class NearbyTest {
                     p.path("nearby")
                     p.shows(ana, 60)
                     // her own alert, over both
-                    val low = ana.rings(60)
-                    p.until("a ring") { p.rang(low) > 0 }
+                    ana.alert("low", 60)
+                    p.until("a ring") { p.lows() > 0 }
                     Thread.sleep(5_000)
-                    assertEquals("the same low twice", 1, p.rang(low))
+                    assertEquals("the same low twice", 1, p.lows())
                     var value = HERS
                     for (why in listOf("off", "refused", "missing")) {
                         radio.blocked = why

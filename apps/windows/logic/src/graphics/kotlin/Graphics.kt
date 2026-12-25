@@ -69,6 +69,7 @@ enum class BlendMode(internal val sk: org.jetbrains.skia.BlendMode) {
     CLEAR(org.jetbrains.skia.BlendMode.CLEAR), SRC(org.jetbrains.skia.BlendMode.SRC), SRC_OVER(org.jetbrains.skia.BlendMode.SRC_OVER),
     SRC_IN(org.jetbrains.skia.BlendMode.SRC_IN), SRC_ATOP(org.jetbrains.skia.BlendMode.SRC_ATOP), DST_IN(org.jetbrains.skia.BlendMode.DST_IN),
     DST_OUT(org.jetbrains.skia.BlendMode.DST_OUT), HUE(org.jetbrains.skia.BlendMode.HUE), SATURATION(org.jetbrains.skia.BlendMode.SATURATION),
+    DARKEN(org.jetbrains.skia.BlendMode.DARKEN),
 }
 
 class PorterDuff { enum class Mode(internal val sk: org.jetbrains.skia.BlendMode) { DST_OUT(org.jetbrains.skia.BlendMode.DST_OUT), CLEAR(org.jetbrains.skia.BlendMode.CLEAR), SRC_IN(org.jetbrains.skia.BlendMode.SRC_IN) } }
@@ -133,13 +134,14 @@ class Paint(flags: Int = 0) {
     var textAlign = Align.LEFT
     var typeface: Typeface? = null
     var letterSpacing = 0f
+    var textScaleX = 1f
     var blendMode: BlendMode? = null
     var xfermode: PorterDuffXfermode? = null
     var pathEffect: PathEffect? = null
     var shader: Shader? = null
     fun set(o: Paint) {
         color = o.color; style = o.style; strokeWidth = o.strokeWidth; strokeCap = o.strokeCap; strokeJoin = o.strokeJoin
-        textSize = o.textSize; textAlign = o.textAlign; typeface = o.typeface; letterSpacing = o.letterSpacing
+        textSize = o.textSize; textAlign = o.textAlign; typeface = o.typeface; letterSpacing = o.letterSpacing; textScaleX = o.textScaleX
         blendMode = o.blendMode; xfermode = o.xfermode; pathEffect = o.pathEffect; shader = o.shader; strokeMiter = o.strokeMiter
     }
     internal fun sk() = SkPaint().also { p ->
@@ -155,7 +157,7 @@ class Paint(flags: Int = 0) {
     var isStrikeThruText = false
     fun measureText(s: String, a: Int, b: Int) = measureText(s.substring(a, b))
     fun getFillPath(p: Path, out: Path): Boolean { out.put(org.jetbrains.skia.PathUtils.fillPathWithPaint(p.sk(), sk())); return true }
-    internal fun font() = Font((typeface ?: Typeface.DEFAULT).sk, textSize).apply { isSubpixel = true; edging = org.jetbrains.skia.FontEdging.ANTI_ALIAS }
+    internal fun font() = Font((typeface ?: Typeface.DEFAULT).sk, textSize).apply { scaleX = textScaleX; isSubpixel = true; edging = org.jetbrains.skia.FontEdging.ANTI_ALIAS }
     fun measureText(s: String) = font().measureTextWidth(s)
     fun ascent() = font().metrics.ascent
     fun descent() = font().metrics.descent
@@ -206,7 +208,10 @@ class Path() {
 }
 
 class Bitmap(val width: Int, val height: Int) {
-    enum class Config { ARGB_8888, ALPHA_8 }
+    enum class Config { ARGB_8888, ALPHA_8, HARDWARE }
+    val config = Config.ARGB_8888
+    val isRecycled get() = sk.isClosed
+    fun copy(c: Config, mutable: Boolean): Bitmap? = createBitmap(this, 0, 0, width, height)
     internal val sk = org.jetbrains.skia.Bitmap().also { it.allocN32Pixels(width, height, false); it.erase(0) }
     fun eraseColor(c: Int) { sk.erase(c) }
     fun getPixel(x: Int, y: Int) = sk.getColor(x, y)
@@ -254,6 +259,7 @@ class Canvas(val sk: org.jetbrains.skia.Canvas) {
     fun drawArc(r: RectF, start: Float, sweep: Float, center: Boolean, p: Paint) { sk.drawArc(r.left, r.top, r.right, r.bottom, start, sweep, center, p.sk()) }
     fun drawArc(l: Float, t: Float, r: Float, b: Float, start: Float, sweep: Float, center: Boolean, p: Paint) { sk.drawArc(l, t, r, b, start, sweep, center, p.sk()) }
     fun drawColor(c: Int) { sk.clear(c) }
+    fun drawBitmap(b: Bitmap, m: Matrix, p: Paint?) { sk.save(); sk.concat(m.m); drawBitmap(b, 0f, 0f, p); sk.restore() }
     fun drawBitmap(b: Bitmap, x: Float, y: Float, p: Paint?) { sk.drawImage(org.jetbrains.skia.Image.makeFromBitmap(b.sk), x, y, p?.sk()) }
     fun drawText(s: String, x: Float, y: Float, p: Paint) {
         // no TextLine: its shaper looks the fallback fonts up again for every string (20 ms each on a Mac)

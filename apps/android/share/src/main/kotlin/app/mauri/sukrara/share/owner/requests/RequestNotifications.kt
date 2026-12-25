@@ -7,6 +7,7 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import app.mauri.sukrara.core.model.NavTargets
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.share.R
 import app.mauri.sukrara.share.owner.FollowerRecord
@@ -135,6 +136,7 @@ class AndroidRequestNotifications(
                 .setAutoCancel(true)
                 .setGroup(group)
         context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+            it.putExtra(NavTargets.EXTRA_BY_PERSON, true)
             builder.setContentIntent(PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE))
         }
         return builder
