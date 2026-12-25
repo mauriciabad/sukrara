@@ -16,10 +16,18 @@ import app.mauri.sukrara.core.model.storage.ReadingsRepository
 import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.settings.NumberSpec
 import app.mauri.sukrara.settings.SettingsSpec
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import java.time.Instant
 import java.util.UUID
 
 /** What was said of one pump, in the state file ([WhosePump]). */
@@ -92,8 +100,28 @@ data class SourceRecord(
      */
     val shown: String = "",
     val pumpWhose: Map<String, PumpAnswer> = emptyMap(),
+    /**
+     * A change of whose glucose that isn't finished: the sign-ins of the person before haven't let go yet. Written together with the
+     * change, so one that Android cuts is finished at the next start ([AppSources.goOn]).
+     * What it holds is the source that keeps its sign-in ([SourceKind.id], "" = none); null = nothing to let go.
+     */
+    val leaving: String? = null,
+    /**
+     * The moment of that change (epoch ms) while history of the person before may still be stored; 0 = it is gone. Nothing leaves this
+     * phone until then ([settled]).
+     */
+    val leftAt: Long = 0,
 ) {
     val spec: SourceSpec? get() = SourceSpec.of(Person.of(person), SourceKind.of(kind))
+
+    /** All that is stored here is of the person shown now: THE gate of everything that leaves this phone (`AppGraph.outgoing`). */
+    val settled: Boolean get() = leaving == null && leftAt == 0L
+
+    /** This record with the person before still to go: their sign-ins ([except] the source that reads the new one already) and history. */
+    fun leaves(
+        except: SourceKind?,
+        at: Instant,
+    ): SourceRecord = copy(leaving = except?.id.orEmpty(), leftAt = at.toEpochMilli())
 
     /**
      * This record with [spec] as the answer, the source's own settings kept; another source or person clears the manual
@@ -272,12 +300,15 @@ class SourceStore(
 ) : StateStore<SourceRecord> {
     override val data: Flow<SourceRecord> = combine(primary.data, backup.data) { p, b -> if (p.spec != null) p else b }
 
-    /** Not atomic across the two files: the source has one writer at a time (setup or Settings › Source). */
-    override suspend fun update(transform: (SourceRecord) -> SourceRecord) {
-        val next = transform(data.first())
-        primary.update { next }
-        backup.update { next }
-    }
+    private val writing = Mutex()
+
+    /** One write at a time over the two files: the end of a change of whose glucose comes by itself, whatever is on the screen. */
+    override suspend fun update(transform: (SourceRecord) -> SourceRecord) =
+        writing.withLock {
+            val next = transform(data.first())
+            primary.update { next }
+            backup.update { next }
+        }
 
     /**
      * Brings the two copies back in line at start (`AppGraph.monitorReady`): an answer only one file has is copied to
@@ -294,6 +325,27 @@ class SourceStore(
         }
     }
 }
+
+/**
+ * THE gate of everything that leaves this phone (#402): the source of [records], null while a change of whose glucose isn't finished
+ * ([SourceRecord.settled]); [unanswered] = what a phone with no answer reads. One record says both, so nobody who goes by this ever
+ * sees the new source while the history is still the person's before.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun outgoingSource(
+    records: Flow<SourceRecord>,
+    unanswered: Flow<SourceSpec?>,
+): Flow<SourceSpec?> =
+    records
+        .map { it.spec to it.settled }
+        .distinctUntilChanged()
+        .flatMapLatest { (spec, settled) ->
+            when {
+                !settled -> flowOf(null)
+                spec != null -> flowOf(spec)
+                else -> unanswered
+            }
+        }.distinctUntilChanged()
 
 /**
  * What a phone with no answer reads (`AppGraph.inferSource`: an install updated from before the question, a damaged

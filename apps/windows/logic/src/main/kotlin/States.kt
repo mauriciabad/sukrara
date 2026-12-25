@@ -144,7 +144,8 @@ class States(
                             }
                     },
                 problem = broken?.problem?.name?.id().takeIf { quiet == null },
-                since = (broken?.since ?: link?.lastHeardAt.takeIf { quiet != null })?.epochSecond,
+                // the last reading there is: a source that has read none since its start gives the time of its last try
+                since = (if (broken != null) s.latest?.t else link?.lastHeardAt.takeIf { quiet != null })?.epochSecond,
                 until = (theirs?.until ?: broken?.until)?.epochSecond,
                 clockBehind = s.clockBehind?.ahead?.toMinutes(),
                 update = link?.update?.let { if (it == LinkUpdate.ThisApp) "this" else "wearer" },

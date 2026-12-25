@@ -584,6 +584,11 @@ a tap on it opens its dialog.
 - [ ] A full phone: `dd if=/dev/zero of=/data/local/fill bs=1048576` until it fails, force stop, open: *Your phone's storage
       is full* → *Free up space* opens Android's page. Delete the file: the banner goes within half a minute, without a
       restart, and the readings since then are in the history.
+- [ ] The same full phone, with LibreLinkUp's fake reading someone else, months of history, sharing set up and a follower (#402;
+      leave about 100 KB free, so that settings are saved and the delete fails): Settings › Source → your own sensor, *Delete and
+      continue* → home says *The earlier history is still on this phone* within half a minute, your glucose shows and rings, the
+      follower gets nothing. Log a treatment, restart the app: the same. Delete the file: within 2 minutes the banner goes, the
+      follower gets your glucose and that treatment, and none of the other person's.
 - [ ] The same full phone: open a treatment from home's list, change it, *Save* → *Treatment not saved. Try again.* with the
       change still in the sheet; its bin → *Treatment not deleted. Try again.*; swipe a row → the same words below, the row
       is still there. Delete the file, *Save* → *Changed: …*.
@@ -1714,6 +1719,10 @@ Every app change (CLAUDE.md *Design from the person's life first*, *Make it juic
 
 docs/44 Person × Source; FEATURES.md *Source*. Emulator / a dev Mac with synthetic data only.
 
+- [ ] Android, from someone else's glucose to yours with a follower (#402; two emulators and the local relay, Q22): LibreLinkUp's
+      fake on the first, treatments logged there for them; Settings › Source → *yours* → your sensor, *Delete and continue* → the
+      follower's list and graph never show one of those treatments or readings; log one of yours: it comes. The same in the other
+      direction, then a treatment logged for them, and back to yours within the hour: the follower never gets it.
 - [ ] Mac, *No data* of a source that gives nothing (#353; a dev Mac with a fake LibreLinkUp / CareLink on loopback, or
       `NoDataAlarmTests`): with readings on the card, stop the fake, quit and open Sukrara: the panel says *No answer from
       LibreLinkUp* and *No data* rings within 20 min. The same after going to another source and back, and for another

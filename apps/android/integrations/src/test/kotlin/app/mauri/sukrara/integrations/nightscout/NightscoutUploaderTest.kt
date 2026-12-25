@@ -188,6 +188,25 @@ class NightscoutUploaderTest {
             assertEquals(UploadStatus.Off, uploader.page.first().status)
         }
 
+    /** #402: the site is asked first, and what is stored by then may be another person's. */
+    @Test
+    fun `an upload under way sends nothing once another person's glucose shows`() =
+        runBlocking {
+            readings.upsert(listOf(reading(5)))
+            setUpSite()
+            val answers = server.dispatcher
+            server.dispatcher =
+                object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest): MockResponse {
+                        if (request.path.orEmpty().startsWith("/api/v1/entries/sgv.json")) role.value = SourceSpec.TheirSukrara
+                        return answers.dispatch(request)
+                    }
+                }
+            uploader.cycle()
+            assertEquals(SourceSpec.TheirSukrara, role.value)
+            assertTrue(requests.none { it.method == "POST" })
+        }
+
     @Test
     fun `readings go up in one v1 batch with a JWT, only from this phone's sensor, and are not sent twice`() =
         runBlocking {

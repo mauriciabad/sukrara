@@ -162,6 +162,51 @@ class StorageFailureTest {
             assertNull(health.trouble.first())
         }
 
+    /** #402: a file that stayed was taken for deleted, and its readings came back into the next person's history, which is shared. */
+    @Test
+    fun `readings a full phone couldn't delete never come back once it says they are gone`() =
+        listOf("recent", "locked").forEach { stays ->
+            runTest {
+                val dir = tmp.newFolder(stays)
+                val room = InMemoryReadingsRepository()
+                var full = true
+                val refusing =
+                    object : ReadingsRepository by room {
+                        override suspend fun upsert(readings: List<Reading>) {
+                            if (full) throw SQLiteFullException("database or disk is full (code 13 SQLITE_FULL)")
+                            room.upsert(readings)
+                        }
+                    }
+
+                fun files() =
+                    RecentReadings(
+                        File(dir, "recent/r.json"),
+                        File(dir, "locked/l.csv"),
+                        CorruptionLog(),
+                        clock,
+                        Dispatchers.Unconfined,
+                    )
+                val hub = HubReadings({ refusing }, files(), MutableStateFlow(true)) { }
+                hub.upsert(listOf(reading(20, 77)))
+
+                // the folder takes neither a new file nor a delete; the database does
+                assertTrue(File(dir, stays).setWritable(false))
+                val change = clock.now()
+                val first = runCatching { hub.deleteAll() }
+                assertTrue(File(dir, stays).setWritable(true))
+                if (first.isFailure) hub.deleteAll(before = change)
+
+                full = false
+                backgroundScope.launch { hub.recover() }
+                advanceTimeBy(31_000)
+                assertEquals("$stays: in the history", emptyList<Reading>(), room.all)
+                val restarted = HubReadings({ room }, files(), MutableStateFlow(false)) { }
+                assertEquals("$stays: after a restart", emptyList<Reading>(), restarted.window(Instant.EPOCH).first())
+                restarted.unlock()
+                assertEquals("$stays: after the unlock", emptyList<Reading>(), room.all)
+            }
+        }
+
     /** The start on a full phone: the database can't even be opened, and no reading has come yet. */
     @Test
     fun `a history that can't be opened leaves this phone's last hours on the card`() =

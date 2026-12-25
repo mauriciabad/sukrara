@@ -105,6 +105,26 @@ class NightscoutUnseenTest {
             }
         }
 
+    /** #402: the doses of the person before never go to the next one's site. */
+    @Test
+    fun treatmentsWaitBothWaysUntilTheLogIsTheirsAlone() =
+        world {
+            settled = false
+            val before = dose(8.0)
+            old.add(3.0, now)
+            repeat(2) { later() }
+            assertEquals("none of the one before's there", listOf(3.0), old.units())
+            assertEquals("none of the site's among them", listOf(8.0), amounts())
+
+            log.deleteAll()
+            settled = true
+            later()
+            assertEquals(emptyList<Double>(), old.units(before.id))
+            assertEquals(listOf(3.0), amounts())
+            val mine = dose(2.0)
+            assertEquals(listOf(2.0), old.units(mine.id))
+        }
+
     @Test
     fun aSetChangeStays() =
         world {
