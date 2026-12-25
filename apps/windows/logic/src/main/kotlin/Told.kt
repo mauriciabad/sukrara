@@ -20,7 +20,7 @@ fun HistoryIndex.told(
     // nor is what was said of a pump beside the person before about them: they get an id of their own once they are read
     if (!reads) return if (same == false) parted.copy(shown = parted.shown - whom.key) else parted
     // nobody asked now: what was said as the source was chosen still waits for whom it reads
-    return parted.changed().let { if (same == null) it else it.copy(said = SaidOf(whom.kind.id, same)) }
+    return parted.changed().let { if (same == null) it else it.copy(said = SaidOf(whom.kind.id, same, of = whom.key)) }
 }
 
 /** Whom the history that is here was read of through [kind]: the first of [likely] that it was, else who came last; null = nobody. */

@@ -751,7 +751,7 @@ class Logic(
         // the keys of who is followed can't be read now
         if (whom?.id?.isEmpty() == true) return
         val named = whom?.copy(name = nameOf(whom) ?: whom.name)
-        val same = people.now().said?.takeIf { it.kind == null || it.kind == spec.kind.id }?.same
+        val same = people.now().saidOf(spec.kind, whom)?.same
         when (val next = people.next(spec.kind, named)) {
             Settle.Stay -> Unit
             is Settle.Open -> open(next.to)
@@ -906,7 +906,7 @@ class Logic(
     ) = asked {
         val before = source.data.first()
         val fence = if (same == true && before.spec?.kind != next.kind) lastRead() else null
-        people.update { it.changed().fenced(fence).copy(said = SaidOf(next.kind.id, same)) }
+        people.update { it.changed().fenced(fence).copy(said = SaidOf(next.kind.id, same, of = whomOf(next.kind, before)?.key)) }
         // said of another's pump, it would put their insulin beside this glucose
         source.update { r -> r.with(next, samePerson = same == true).let { if (same == true || before.spec == next) it else it.anotherShown() } }
     }
@@ -918,7 +918,10 @@ class Logic(
     ) {
         if (source.data.first().spec?.kind != SourceKind.LibreLinkUp) return libreLinkUp.choose(patient)
         asked {
-            if (source.data.first().libreLinkUpPatient != patient) people.update { it.changed().copy(said = SaidOf(SourceKind.LibreLinkUp.id, same)) }
+            if (source.data.first().libreLinkUpPatient != patient) {
+                val whom = Whom(SourceKind.LibreLinkUp, patient)
+                people.update { it.changed().copy(said = SaidOf(whom.kind.id, same, of = whom.key)) }
+            }
             libreLinkUp.choose(patient)
         }
     }

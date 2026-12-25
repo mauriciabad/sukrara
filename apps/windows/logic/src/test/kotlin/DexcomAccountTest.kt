@@ -4,10 +4,14 @@
 package app.mauri.sukrara.desktop
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -116,6 +120,12 @@ class DexcomAccountTest {
 
     private fun LogicProcess.values() =
         got.mapNotNull { it.m as? Readings }.let { all -> all.filter { it.history == all.last().history }.flatMap { it.list } }.map { it[1].jsonPrimitive.int }.toSet()
+
+    /** The rows come a moment after the value. */
+    private fun LogicProcess.holds(all: Set<Int>) {
+        within(15) { values() == all }
+        assertEquals(all, values())
+    }
 
     private fun LogicProcess.logs(grams: Int) {
         val entry =
@@ -281,7 +291,8 @@ class DexcomAccountTest {
                 assertNull(p.pick(waits.id, same = false))
                 assertTrue(p.history!! > history)
                 assertEquals(emptyList<Double>(), p.amounts())
-                p.showsOnly(205)
+                p.shows(205)
+                p.holds(setOf(205))
                 assertEquals("other", p.account().account)
                 assertNull(p.account().waits)
                 assertEquals(KIND, p.last<Sources>().kept.single().kind)
@@ -299,7 +310,8 @@ class DexcomAccountTest {
                     assertNull(p.signIn("made-up"))
                     p.account().waits?.let { assertNull(p.pick(it.id, same = false)) }
                 }
-                p.showsOnly(118)
+                p.shows(118)
+                p.holds(setOf(118))
                 assertEquals(listOf(22.0), p.amounts())
                 // the same person's other account: the history goes on
                 val history = p.history
@@ -337,7 +349,8 @@ class DexcomAccountTest {
                 anas = p.last<Sources>().kept.single().id
                 dexcom.does("share=on")
                 assertNull(p.ask { Retry(it, KIND) })
-                p.showsOnly(205)
+                p.shows(205)
+                p.holds(setOf(205))
                 p.logs(33)
                 // of the one that is read nobody was asked: never done when nothing was
                 assertEquals("unknown", p.pick(p.account().reads, same = false))
@@ -354,13 +367,53 @@ class DexcomAccountTest {
                 assertTrue("mixed: ${p.values()}", p.values().all { it == 205 })
                 Thread.sleep(2_000)
                 if (p.account().reads == null) assertNull(p.signIn("made-up"))
-                p.showsOnly(205)
+                p.shows(205)
+                p.holds(setOf(205))
                 assertTrue("${p.amounts()}", p.amounts() in listOf(emptyList(), listOf(33.0)))
             }
             LogicProcess.opensNext(dir, anas)
             process(dexcom).use { p ->
                 p.ready()
                 assertEquals("the history before", setOf(118) to listOf(22.0), p.values() to p.amounts())
+            }
+        }
+
+    /**
+     * The process ended as an account took the place of another: it was kept, and not yet the one that is read. With what the person said of
+     * it, it is read, over a history of its own; without, it has to be signed in to again, and No data goes on counting meanwhile.
+     */
+    @Test fun endedAsTheAccountChanged() =
+        with { dexcom ->
+            var id = ""
+            process(dexcom).use { p ->
+                p.reads("made-up")
+                id = p.account().reads!!
+            }
+            // said to be someone else's than whom it was read for until then, after a sign-out
+            LogicProcess.edit(dir, "histories") { i ->
+                val said = """{"kind":"$KIND","same":false,"of":"$KIND:$id"}"""
+                val all = i.getValue("all").jsonArray.map { JsonObject(it.jsonObject - "people") }
+                JsonObject(i + ("said" to Json.parseToJsonElement(said)) + ("all" to JsonArray(all)))
+            }
+            LogicProcess.edit(dir, "source") { JsonObject(it - "dexcomShareAccount") }
+            dexcom.does("value=205")
+            process(dexcom).use { p ->
+                p.ready()
+                p.shows(205)
+                p.holds(setOf(205))
+                assertEquals(id, p.account().reads)
+                assertEquals(1, p.last<Sources>().kept.size)
+            }
+            // nobody had said whose it is, and another one is still the one that is read
+            LogicProcess.edit(dir, "source") { JsonObject(it + ("dexcomShareAccount" to JsonPrimitive("ous:00000000-0000-0000-0000-000000000001"))) }
+            process(dexcom).use { p ->
+                p.ready()
+                p.sees("that it has to be signed in to") { it.state == "signedOut" && it.account == null }
+                p.noDataCounts(true)
+                assertNull(p.signIn("made-up"))
+                p.account().waits?.let { assertNull(p.pick(it.id, same = true)) }
+                p.sees("it live") { it.state == "live" }
+                assertEquals(id, p.account().reads)
             }
         }
 

@@ -157,8 +157,7 @@ class Following(
         turn.withLock {
             // taken back meanwhile
             if (people.now().follow != asked) return
-            // said of the history that was here then: cut short after theirs opened, it says nothing of theirs
-            become(asked.same.takeIf { people.now().now == asked.history })
+            become(asked.same)
             people.update { i -> i.copy(follow = i.follow?.copy(done = true)) }
         }
     }
