@@ -1,0 +1,390 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import CryptoKit
+import Foundation
+import SukraraAlerts
+import SukraraCore
+@preconcurrency import UserNotifications
+
+/// What iOS holds of Sukrara's: notifications and the system's alarms (AlarmKit). Tests put a made-up iPhone here.
+protocol SystemRings: AnyObject {
+    var timeSensitiveAllowed: Bool { get }
+    /// nil = it took it.
+    func add(_ request: UNNotificationRequest) async -> (any Error)?
+    /// The notifications still to come.
+    func waiting() async -> [UNNotificationRequest]
+    func removeWaiting(_ ids: [String])
+    func removeDelivered(_ ids: [String])
+
+    var alarmsAllowed: Bool { get }
+    /// Sukrara's alarms, to come or ringing now (true); nil = iOS doesn't say.
+    func alarms() -> [UUID: Bool]?
+    func setAlarm(_ alarm: AlarmToSet) async throws
+    /// Ringing or to come: it goes.
+    func endAlarm(_ id: UUID)
+}
+
+/// One of the system's alarms: it goes through silent mode and a Focus, and rings until it is stopped.
+nonisolated struct AlarmToSet: Equatable, Sendable {
+    var id: UUID
+    var at: Date
+    var title: String
+    /// A sound file's name; nil = the system's own.
+    var sound: String?
+}
+
+/// The iPhone's end of the Mac's `Notifier`: what it posts rings here as the alert's settings say, by a notification or
+/// (*Ring Like an Alarm*) by the system's alarm with the notification beside it, silent; and what rings if nothing new comes
+/// waits in iOS (`plan`).
+///
+/// - Everything is done in the order it was asked, one thing at a time.
+/// - A ring that was planned is known by its id: when the rules catch up with it, iOS has sounded it already, so it isn't
+///   sounded again. iOS is asked: one still waiting there (the clock was changed) rings now.
+/// - One alarm at a time: a new one takes the place of the one ringing, unless that one is of a worse alert; then its
+///   notification sounds.
+/// - No permission for alarms, or iOS refuses one: the notification sounds, Time Sensitive where that is allowed.
+final class PhoneCenter: NotificationPosting {
+    /// AlarmKit never rings a time that is past when it gets there.
+    static let lead: TimeInterval = 2
+    /// Planned alarms are this far apart: one nobody stopped still rings, a second on top of it says nothing new. The
+    /// rings between them are notifications with sound.
+    static let alarmsApart: TimeInterval = 15 * 60
+    /// A notification that sounded this recently isn't touched: taking it away would cut its sound.
+    static let sounding: TimeInterval = 30
+
+    private let system: any SystemRings
+    private let clock: any TimeSource
+    private let store: any BookStoring
+    /// Holds the app awake while something is on its way to iOS.
+    var hold: (() -> () -> Void)?
+    private var last: Task<Void, Never>?
+    private var newestPlan = 0
+    private var book: Book
+
+    /// What iOS doesn't tell, kept on the disk: Sukrara may be started again in between.
+    struct Book: Codable, Equatable {
+        /// When each planned ring is due, by its notification's id; true = by an alarm.
+        var planned: [String: Planned] = [:]
+        /// The alarm that was rung last and hasn't been ended by Sukrara.
+        var alarm: Rung?
+
+        struct Planned: Codable, Equatable {
+            var at: Date
+            var place: String
+            var kind: String
+            /// What it says and how it sounds: another one is planned again.
+            var look: String
+            var alarm: Bool
+        }
+        struct Rung: Codable, Equatable {
+            var id: UUID
+            var place: String
+            var kind: String
+            var at: Date
+        }
+    }
+
+    init(system: any SystemRings, clock: any TimeSource, store: any BookStoring) {
+        self.system = system
+        self.clock = clock
+        self.store = store
+        book = store.load() ?? Book()
+    }
+
+    var timeSensitiveAllowed: Bool { system.timeSensitiveAllowed }
+
+    /// When everything asked so far is done.
+    func settled() async { await last?.value }
+
+    private func then(_ work: @escaping () async -> Void) {
+        let before = last
+        let release = hold?()
+        last = Task {
+            await before?.value
+            await work()
+            release?()
+        }
+    }
+
+    // MARK: now
+
+    func add(_ request: UNNotificationRequest, done: @escaping @MainActor ((any Error)?) -> Void) {
+        then { [self] in done(await post(request)) }
+    }
+
+    func removeDelivered(ids: [String]) {
+        then { [self] in
+            for id in ids { clear(id) }
+            system.removeDelivered(ids)
+            save()
+        }
+    }
+
+    private func post(_ request: UNNotificationRequest) async -> (any Error)? {
+        let content = request.content
+        let place = request.identifier
+        guard content.interruptionLevel != .passive else {
+            // the same alert's value, or shown again: in the place of what iOS showed for it meanwhile
+            let error = await system.add(request)
+            if error == nil { takeAwayShown(place) }
+            return error
+        }
+        if let (id, planned) = twin(of: content, place), await rang(id, planned) {
+            book.planned[id] = planned
+            if planned.alarm {
+                book.alarm = .init(id: Self.alarmID(id), place: place, kind: planned.kind, at: planned.at)
+            }
+            save()
+            // it is on the screen with its sound still going
+            if clock.now.timeIntervalSince(planned.at) < Self.sounding { return nil }
+            let error = await system.add(Self.silent(request))
+            if error == nil { takeAwayShown(place) }
+            return error
+        }
+        if let (id, _) = twin(of: content, place) {
+            // still waiting there: its time didn't come by iOS's clock
+            system.removeWaiting([id])
+            system.endAlarm(Self.alarmID(id))
+            book.planned[id] = nil
+        }
+        let alarmed = await ringAlarm(content, place)
+        let error = await system.add(alarmed ? Self.quietBeside(request) : request)
+        if error == nil { takeAwayShown(place) }
+        save()
+        return error
+    }
+
+    /// Rings the system's alarm for `content`, if the alert rings like one here: false = its notification must sound.
+    private func ringAlarm(_ content: UNNotificationContent, _ place: String) async -> Bool {
+        // without a sound of its own it can't ring like one: an alarm always sounds
+        guard let kind = content.userInfo[Notifier.alarmKey] as? String, content.sound != nil else {
+            // the same alert, by a rule that no longer rings like an alarm
+            if book.alarm?.place == place { endAlarm() }
+            return false
+        }
+        guard system.alarmsAllowed else { return false }
+        if let now = book.alarm, now.place != place, isRinging(now.id), Self.rank(now.kind) < Self.rank(kind) {
+            return false
+        }
+        endAlarm()
+        let alarm = AlarmToSet(
+            id: UUID(), at: clock.now.addingTimeInterval(Self.lead), title: content.title,
+            sound: content.userInfo[Notifier.soundKey] as? String)
+        do { try await system.setAlarm(alarm) } catch { return false }
+        book.alarm = .init(id: alarm.id, place: place, kind: kind, at: alarm.at)
+        return true
+    }
+
+    private func endAlarm() {
+        if let alarm = book.alarm { system.endAlarm(alarm.id) }
+        book.alarm = nil
+    }
+
+    private func isRinging(_ id: UUID) -> Bool { system.alarms()?[id] == true }
+
+    /// The person pressed *Stop* or *Open*, or answered the notification.
+    func alarmAnswered() {
+        then { [self] in
+            endAlarm()
+            save()
+        }
+    }
+
+    /// The alert in `place` is over: its alarm, and what iOS showed for it.
+    private func clear(_ place: String) {
+        if book.alarm?.place == place { endAlarm() }
+        for (id, p) in book.planned where p.place == place && p.at <= clock.now && p.alarm {
+            system.endAlarm(Self.alarmID(id))
+        }
+        takeAwayShown(place, over: true)
+    }
+
+    /// The planned notifications of `place` whose time has come: another one is in their place, or none.
+    private func takeAwayShown(_ place: String, over: Bool = false) {
+        let shown = book.planned.filter { $0.value.place == place && $0.value.at <= clock.now }
+        guard !shown.isEmpty else { return }
+        system.removeDelivered(Array(shown.keys))
+        for (id, p) in shown {
+            // its alarm may still ring: it goes with the alert
+            let alarm = Self.alarmID(id)
+            if !over, p.alarm, isRinging(alarm) {
+                book.alarm = .init(id: alarm, place: place, kind: p.kind, at: p.at)
+            }
+            book.planned[id] = nil
+        }
+        save()
+    }
+
+    // MARK: planned
+
+    /// The planned ring that `content` is, if iOS was given it.
+    private func twin(of content: UNNotificationContent, _ place: String) -> (String, Book.Planned)? {
+        if let firing = content.userInfo[Notifier.firingKey] as? String {
+            let id = Notifier.plannedID(firing: firing)
+            return book.planned[id].map { (id, $0) }
+        }
+        // *Sensor ended* has no firing: the newest that was due
+        return book.planned.filter { $0.value.place == place && $0.value.at <= clock.now.addingTimeInterval(1) }
+            .max { $0.value.at < $1.value.at }.map { ($0.key, $0.value) }
+    }
+
+    private func rang(_ id: String, _ p: Book.Planned) async -> Bool {
+        if p.alarm, let alarms = system.alarms() { return alarms[Self.alarmID(id)] != false }
+        return !(await system.waiting()).contains { $0.identifier == id }
+    }
+
+    func plan(_ notes: [PlannedNote]) {
+        newestPlan += 1
+        let mine = newestPlan
+        then { [self] in
+            // several inputs at once: only the last one's plan counts
+            guard mine == newestPlan else { return }
+            await arrange(notes)
+        }
+    }
+
+    /// First what is new, soonest first, then what no longer holds goes: Sukrara may be stopped at any point, and must
+    /// leave a ring too many rather than none.
+    private func arrange(_ notes: [PlannedNote]) async {
+        let waiting = Set(await system.waiting().map(\.identifier))
+        let alarms = system.alarmsAllowed ? system.alarms() ?? [:] : [:]
+        let wanted = Set(notes.map(\.id))
+        var roomMade = false
+        var lastAlarm = book.alarm.flatMap { alarms[$0.id] == true ? $0.at : nil }
+        func leave() {
+            for (id, p) in book.planned where !wanted.contains(id) && p.at > clock.now {
+                system.removeWaiting([id])
+                if p.alarm { system.endAlarm(Self.alarmID(id)) }
+                book.planned[id] = nil
+            }
+        }
+        for note in notes where note.at > clock.now {
+            let kind = note.content.sound == nil ? nil : note.content.userInfo[Notifier.alarmKey] as? String
+            let far = lastAlarm.map { note.at.timeIntervalSince($0) >= Self.alarmsApart } ?? true
+            var alarm = kind != nil && system.alarmsAllowed && far
+            let look = Self.look(note.content)
+            let had = book.planned[note.id]
+            if alarm, had?.alarm != true || had?.look != look || alarms[Self.alarmID(note.id)] == nil {
+                let set = AlarmToSet(
+                    id: Self.alarmID(note.id), at: note.at, title: note.content.title,
+                    sound: note.content.userInfo[Notifier.soundKey] as? String)
+                if had?.alarm == true { system.endAlarm(set.id) }
+                do { try await system.setAlarm(set) } catch {
+                    // too many of them: those that no longer hold make room, once
+                    if !roomMade {
+                        roomMade = true
+                        leave()
+                        alarm = (try? await system.setAlarm(set)) != nil
+                    } else {
+                        alarm = false
+                    }
+                }
+            }
+            if alarm { lastAlarm = note.at }
+            if had?.look != look || had?.alarm != alarm || !waiting.contains(note.id) {
+                let request = UNNotificationRequest(
+                    identifier: note.id, content: note.content,
+                    trigger: UNTimeIntervalNotificationTrigger(
+                        timeInterval: max(1, note.at.timeIntervalSince(clock.now)), repeats: false))
+                let error = await system.add(alarm ? Self.quietBeside(request) : request)
+                if error != nil && !alarm {
+                    book.planned[note.id] = nil
+                    continue
+                }
+                if had?.alarm == true, !alarm { system.endAlarm(Self.alarmID(note.id)) }
+            }
+            book.planned[note.id] = .init(
+                at: note.at, place: Self.place(of: note.content), kind: kind ?? "", look: look, alarm: alarm)
+        }
+        leave()
+        // whatever waits under our name without being in the book (a stop between the two)
+        let strays = waiting.filter { $0.hasPrefix(Notifier.plannedID) && !wanted.contains($0) }
+        if !strays.isEmpty { system.removeWaiting(Array(strays)) }
+        let known = Set(book.planned.keys.map(Self.alarmID) + [book.alarm?.id].compactMap { $0 })
+        for id in alarms.keys where !known.contains(id) { system.endAlarm(id) }
+        save()
+    }
+
+    // MARK: parts
+
+    private func save() { store.save(book) }
+
+    /// The place on the Lock Screen of the alert `content` is of: the id its notification is posted with.
+    static func place(of content: UNNotificationContent) -> String {
+        guard let side = (content.userInfo[Notifier.sideKey] as? String).flatMap(AlertSide.init(rawValue:)) else {
+            return AlertNotificationIDs.sensorEndedID
+        }
+        return AlertNotificationIDs.notificationID(side.mainKind.group)
+    }
+
+    /// The alarm of a planned ring: always the same for the same ring.
+    static func alarmID(_ planned: String) -> UUID {
+        let b = Array(Insecure.MD5.hash(data: Data(planned.utf8)))
+        return UUID(
+            uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15])
+        )
+    }
+
+    private static func look(_ c: UNNotificationContent) -> String {
+        [
+            c.title, c.body, c.categoryIdentifier, "\(c.interruptionLevel.rawValue)",
+            c.userInfo[Notifier.soundKey] as? String ?? (c.sound == nil ? "none" : "default"),
+            c.userInfo[Notifier.alarmKey] as? String ?? "",
+        ].joined(separator: "\n")
+    }
+
+    /// The worst first: what may not be silenced by what.
+    private static func rank(_ kind: String) -> Int {
+        let order: [AlertKind] = [
+            .veryLow, .low, .extremelyHigh, .noData, .fallingFast, .veryHigh, .high, .risingFast,
+        ]
+        return order.firstIndex { $0.rawValue == kind } ?? order.count
+    }
+
+    /// `request` beside an alarm that sounds: it shows, with its value and its answers.
+    private static func quietBeside(_ request: UNNotificationRequest) -> UNNotificationRequest {
+        changed(request) { $0.sound = nil }
+    }
+
+    /// `request` once it sounded: it only replaces what the list shows.
+    private static func silent(_ request: UNNotificationRequest) -> UNNotificationRequest {
+        changed(request) {
+            $0.sound = nil
+            $0.interruptionLevel = .passive
+        }
+    }
+
+    private static func changed(
+        _ request: UNNotificationRequest, _ change: (UNMutableNotificationContent) -> Void
+    ) -> UNNotificationRequest {
+        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return request }
+        change(content)
+        return UNNotificationRequest(identifier: request.identifier, content: content, trigger: request.trigger)
+    }
+}
+
+/// Where the center's book is kept.
+protocol BookStoring {
+    func load() -> PhoneCenter.Book?
+    func save(_ book: PhoneCenter.Book)
+}
+
+/// A small file beside the alerts' state, readable while the iPhone is locked.
+struct BookFile: BookStoring {
+    let url: URL
+
+    init(paths: SukraraPaths) {
+        url = paths.appSupport.appending(path: "rings.json", directoryHint: .notDirectory)
+    }
+
+    func load() -> PhoneCenter.Book? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(PhoneCenter.Book.self, from: $0) }
+    }
+
+    func save(_ book: PhoneCenter.Book) {
+        guard let data = try? JSONEncoder().encode(book), (try? Data(contentsOf: url)) != data else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
+    }
+}
