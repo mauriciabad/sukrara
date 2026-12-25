@@ -724,7 +724,7 @@ class EasyViewTest {
             fun LogicProcess.live() {
                 val end = System.nanoTime() + 60_000_000_000
                 while (account().let { it.state != "live" || it.last == null }) {
-                    check(System.nanoTime() < end) { "her pump isn't read: ${account()}" }
+                    check(System.nanoTime() < end) { "her pump isn't read: ${account()}; ${got.mapNotNull { it.m as? Flow }.lastOrNull()}; ${log()}" }
                     Thread.sleep(50)
                 }
             }

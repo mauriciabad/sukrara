@@ -175,6 +175,8 @@ sealed class SignInWindow : SignInBrowsing
 #if DEBUG
             // the made-up person's page: nothing is asked of the network
             || address.StartsWith("data:", StringComparison.Ordinal)
+            // a made-up server's, which a dev run asks (DevOnline)
+            || (Uri.TryCreate(address, UriKind.Absolute, out var at) && at.IsLoopback && at.Scheme == Uri.UriSchemeHttp)
 #endif
             ;
 

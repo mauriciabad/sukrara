@@ -296,8 +296,13 @@ JAVA_LEAST = {21: (21, 0, 13, 1), 25: (25, 0, 5, 1)}
 
 # The very JDKs a release may be made with, by `tree_sha256` of their whole folder: what it is, where it came from, who looked at it.
 # GitHub's machine brings one, and a newer machine another, which nobody would notice: since 2026-12-24 Adoptium, who makes it,
-# "investigates a security incident". A new one is written here once someone has compared it with what its makers published.
-JDKS = {}
+# "investigates a security incident". A new one is written here once someone has compared it with what its makers published
+# (`jdk <folder>` says its checksum).
+JDKS = {
+    "914e5cf60693ed0fe188659f3c7f8e4adf8918475f86f13cf473cfa452114e7c":
+        "Temurin 21.0.13.1+2 for Windows x64, as Adoptium published it on 2026-11-20 (the zip's sha256: "
+        "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2)",
+}
 
 
 def tree_sha256(folder):
@@ -994,6 +999,8 @@ def main(argv):
     i.add_argument("folder", help="what `build` left")
     i.add_argument("--feed", default=FEED)
     steps.add_parser("ready", help="on GitHub: is this commit a release's? The step's output `release` says it")
+    j = steps.add_parser("jdk", help="a JDK's checksum, for JDKS")
+    j.add_argument("folder", help="the JDK's own: the one with bin and release in it")
     k = steps.add_parser("key", help="on that Mac: is its update key the one the app has?")
     k.add_argument("--key-file", help="as for `sign`")
     a = p.parse_args(argv)
@@ -1004,6 +1011,8 @@ def main(argv):
             package(ROOT, a.out, a.dry_run, a.logic)
         elif a.step == "logic":
             print(json.dumps(describe_logic(os.path.abspath(a.root), a.folder)))
+        elif a.step == "jdk":
+            print(tree_sha256(a.folder))
         elif a.step == "ready":
             print("this commit is a release's" if ready(ROOT) else "nothing to build here")
         elif a.step == "signed":

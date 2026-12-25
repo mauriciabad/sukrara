@@ -5,18 +5,20 @@
 # branch out. The branch also changes contracts/, for which checks.yml would start the Android and Mac jobs at every push,
 # and the one Mac runner is needed for releases. The jobs are checks.yml's `windows` and `website`, step for step, its tools' and Android's tests, and the
 # website once more as it will be on the day Windows is out.
+# [walk] in the head commit's message: only the walk of the sources (on windows-walk, so that a run of the whole goes on).
 name: Windows (branch)
 on:
   push:
-    branches: [windows-app]
+    branches: [windows-app, windows-walk]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: windows-app
+  group: ${{ github.ref_name }}
   cancel-in-progress: true
 jobs:
   windows:
+    if: ${{ !contains(github.event.head_commit.message, '[walk]') }}
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -56,6 +58,7 @@ jobs:
 
   # checks.yml's `windows-logic` and `windows-release` in one, the second as a trial: nothing it makes can be released
   logic:
+    if: ${{ !contains(github.event.head_commit.message, '[walk]') }}
     runs-on: windows-latest
     timeout-minutes: 100
     defaults:
@@ -78,7 +81,7 @@ jobs:
           global-json-file: apps/windows/global.json
       - name: The logic compiles, with its tests; its folder says what it is
         run: |
-          (cd apps/windows/logic && ./gradlew testClasses kit > compile.log 2>&1) || { grep -E '^e:|went wrong|error:' apps/windows/logic/compile.log | head -c 5000 > said.txt; cat said.txt; echo "::error title=compile::$(tr '\n' ' ' < said.txt)"; exit 1; }
+          (cd apps/windows/logic && ./gradlew testClasses kit > "$RUNNER_TEMP/compile.log" 2>&1) || { grep -E '^e:|went wrong|error:' "$RUNNER_TEMP/compile.log" | head -c 5000 > said.txt; cat said.txt; echo "::error title=compile::$(tr '\n' ' ' < said.txt)"; exit 1; }
           python tools/release/windows-release.py logic apps/windows/logic/build/logic
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -98,10 +101,24 @@ jobs:
       - name: The release's logic, started once, and a trial of the installers with it
         if: ${{ !cancelled() }}
         run: |
-          (cd apps/windows/logic && ./gradlew kit -Prelease > release.log 2>&1) || { tail -30 apps/windows/logic/release.log; exit 1; }
+          (cd apps/windows/logic && ./gradlew kit -Prelease > "$RUNNER_TEMP/release.log" 2>&1) || { tail -30 "$RUNNER_TEMP/release.log"; exit 1; }
           python tools/release/windows-release.py logic apps/windows/logic/build/logic
           python tools/windows/logic_start.py apps/windows/logic/build/logic contracts/windows/logic.json
-          python tools/release/windows-release.py build --dry-run --logic apps/windows/logic/build/logic --out "$RUNNER_TEMP/release"
+          python tools/release/windows-release.py build --dry-run --logic apps/windows/logic/build/logic --out "$RUNNER_TEMP/release" | tee "$RUNNER_TEMP/trial.txt"
+          echo "::notice title=the release's trial::$(grep -E 'refused|nobody has|checked$| MB$' "$RUNNER_TEMP/trial.txt" | tr '\n' '|')"
+      # GitHub's machine brings the JDK: the same files as the ones its makers published, before their incident of 2026-12-24
+      - name: Its JDK is the one Adoptium published on 2026-11-20
+        if: ${{ !cancelled() }}
+        run: |
+          zip=OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/$zip"
+          echo "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2  $zip" | sha256sum -c
+          mkdir jdk && unzip -q "$zip" -d jdk
+          published=$(python "$GITHUB_WORKSPACE/tools/release/windows-release.py" jdk jdk/*)
+          here=$(python "$GITHUB_WORKSPACE/tools/release/windows-release.py" jdk "$(cat "$GITHUB_WORKSPACE/apps/windows/logic/build/jdk-home.txt")")
+          echo "::notice title=the JDK::published $published, here $here"
+          [ "$published" = "$here" ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -110,7 +127,40 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  # every source as a person walks it: the app's model over the real logic, and the made-up servers of tools/
+  walk:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: windows-logic
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/windows/global.json
+      - name: The logic
+        working-directory: apps/windows/logic
+        run: ./gradlew kit > "$RUNNER_TEMP/kit.log" 2>&1 || { tail -30 "$RUNNER_TEMP/kit.log"; exit 1; }
+      - name: Every source, walked
+        working-directory: apps/windows
+        run: |
+          export SUKRARA_TEST_LOGIC="$(cygpath -w "$PWD/logic/build")"
+          dotnet test --project tests/Sukrara.App.Tests --no-progress --filter-class '*LogicSourceWalkTests' > "$RUNNER_TEMP/walk.txt" 2>&1 && ok=0 || ok=$?
+          sed -i -E 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/walk.txt"; tail -c 30000 "$RUNNER_TEMP/walk.txt"
+          [ $ok = 0 ] && exit 0
+          text=$(grep -E -A5 '^ *failed ' "$RUNNER_TEMP/walk.txt" | cut -c1-900 | head -c 12000); text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
+          echo "::error title=walk::$text"; exit 1
+
   logic-tests:
+    if: ${{ !contains(github.event.head_commit.message, '[walk]') }}
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -130,6 +180,7 @@ jobs:
 
   # no Android code changes here, but its tests read contracts/, and settings, surfaces and formats have Windows' rows now
   android:
+    if: ${{ !contains(github.event.head_commit.message, '[walk]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
@@ -143,6 +194,7 @@ jobs:
 
   # what checks.yml's `rules` runs of what this branch changes: some of these tests need sh and openssl, and can't run on Windows
   tools:
+    if: ${{ !contains(github.event.head_commit.message, '[walk]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -160,6 +212,7 @@ jobs:
           exit $failed
 
   website:
+    if: ${{ !contains(github.event.head_commit.message, '[walk]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:

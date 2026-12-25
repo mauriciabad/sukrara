@@ -54,7 +54,8 @@ public sealed partial class DesktopApp : Application
         plan.Services.Start(services);
         app = new AppDelegate(services.Model(settings, Environment.GetEnvironmentVariable), services);
 #if DEBUG
-        if (plan.Mode is LaunchMode.Fixture) app.Model.SignInPages = new SignInWindow();
+        // a dev run has no service, and its page is the made-up person's, or a made-up server's of this PC
+        app.Model.SignInPages ??= new SignInWindow();
 #endif
         // WinUI ends the app at an error and keeps the reason to itself
         UnhandledException += (_, e) =>

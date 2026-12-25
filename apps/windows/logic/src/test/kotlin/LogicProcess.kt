@@ -85,7 +85,7 @@ class LogicProcess(
     ): Got = awaitOrNull(s, which) ?: error("no $what in $s s; last: ${got.map { it.m }.filter { it !is Beat }.takeLast(6)}; its log: ${log()}")
 
     /** The end of what it wrote down: no value, name or key is in it. */
-    private fun log() = File(dir, "files/diag").walk().filter { it.isFile }.sortedBy { it.lastModified() }.flatMap { it.readLines() }.toList().takeLast(40)
+    fun log() = File(dir, "files/diag").walk().filter { it.isFile }.sortedBy { it.lastModified() }.flatMap { it.readLines() }.toList().takeLast(40)
 
     /** The value that shows is [mgdl] now or in [s] s; it may have come before an answer, which [ask] reads past. */
     fun shows(
