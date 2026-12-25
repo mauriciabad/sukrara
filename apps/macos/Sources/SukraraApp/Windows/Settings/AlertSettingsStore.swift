@@ -32,14 +32,18 @@ public final class AlertSettingsStore {
             return
         }
         do {
-            settings = try JSONDecoder().decode(AlertSettings.self, from: data)
-            readError = false
+            let stored = try JSONDecoder().decode(AlertSettings.self, from: data)
+            if stored != settings { settings = stored }
+            if readError { readError = false }
         } catch {
             readError = true
         }
     }
 
+    /// Changes what is stored now, not what was read before: the high checklist's *Turn Off* on its notification
+    /// (`AppServices.highCheckOff`) is written by another store, and the old value here would bring the checklist back.
     public func update(_ change: (inout AlertSettings) -> Void) {
+        reload()
         var s = settings
         change(&s)
         // whichever window made it (contracts/alerts/SPEC.md §2 "Alert sources"): the answer is about one pump

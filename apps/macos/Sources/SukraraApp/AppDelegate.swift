@@ -454,6 +454,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A defaults change (Settings window, another process): the alert rules, the unit and the card follow.
     private func settingsChanged() {
         services.settingsChanged()
+        windows?.settings.alerts.reload()
         var graph = GraphConfig.load(from: store, wearer: wearer)
         var widgetGraph = GraphConfig.load(from: store, wearer: wearer, place: .widget)
         graph.pumpArrows = model.pumpArrows
