@@ -142,10 +142,14 @@ private struct ReportNumbers: View {
             // under each other, the numbers still in their column
             VStack(alignment: .leading, spacing: 2) {
                 title(name, range, isStrong)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Spacer(minLength: 0)
-                    figure(value, goal, met, isStrong)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) { figure(value, goal, met, isStrong) }
+                    // the largest text: the goal above, and no number is cut
+                    VStack(alignment: .trailing, spacing: 2) { figure(value, goal, met, isStrong) }
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .accessibilityElement(children: .combine)

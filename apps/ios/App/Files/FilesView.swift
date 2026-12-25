@@ -22,7 +22,7 @@ struct FilesView: View {
                     Button("Import History", systemImage: "square.and.arrow.down") {
                         pick([.commaSeparatedText, .plainText])
                     }
-                    .greyed(why(model.importRefusal))
+                    .greyedInList(why(model.importRefusal))
                     NavigationLink {
                         ExportView(desk: desk)
                     } label: {
