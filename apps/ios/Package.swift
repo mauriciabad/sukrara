@@ -28,9 +28,10 @@ let package = Package(
             exclude: ["Live/Live.swift"],
             sources: [
                 "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/SensorNotices.swift",
+                "Outside/SharingNotices.swift",
                 "Outside/ActivityLife.swift", "Outside/AtMost.swift", "Outside/BackgroundTime.swift",
                 "Debug/DebugScene.swift",
-                "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift",
+                "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift", "Debug/ScriptedSharing.swift",
                 "Debug/ExampleDesk.swift",
             ],
             swiftSettings: mainActorByDefault),

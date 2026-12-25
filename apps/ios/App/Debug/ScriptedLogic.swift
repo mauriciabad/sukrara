@@ -13,11 +13,20 @@
         private let scene: DebugScene
         private var facts: DebugFacts
         private var tell: (Fact) -> Void = { _ in }
+        private let who: SharingScene
 
-        init(_ scene: DebugScene) {
+        init(_ scene: DebugScene, sharing: SharingScene = .nobody) {
             self.scene = scene
+            who = sharing
             facts = DebugFacts(scene, now: .now)
         }
+
+        private lazy var scripted: ScriptedSharing? = {
+            guard who != .later else { return nil }
+            let isYours = facts.source.person == .yours && facts.source.kind != .sukrara
+            return ScriptedSharing(who.facts(isYours: isYours, now: .now)) { [weak self] in self?.tell($0) }
+        }()
+        var sharing: any Sharing { scripted ?? NoSharing() }
 
         func start(telling tell: @escaping (Fact) -> Void) {
             self.tell = tell
@@ -37,6 +46,7 @@
             tell(.accounts(facts.accounts))
             tell(.look(facts.look))
             tell(.sensorEnd(facts.sensorEnd))
+            if let scripted { tell(.sharing(scripted.facts)) }
         }
 
         private func done() -> Answer {

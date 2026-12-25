@@ -10,7 +10,7 @@ import SukraraGraph
 /// What was being done when something failed.
 nonisolated enum Doing: Equatable, Sendable {
     case log, undo, mute, unmute, repeating, settings, choose, invite, picture, follow, stopFollowing, scan, signIn,
-        signOut
+        signOut, inviteSomeone, allow, dontAllow, stopSharing, sharing
 }
 
 /// Something asked for that wasn't done: a page shows it as an alert.
@@ -67,6 +67,15 @@ final class AppModel {
     private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
     private(set) var sensorEnd = SensorEndSettings()
+    /// Who follows you; nil = this version can't share.
+    private(set) var sharing: SharingFacts?
+    /// The links of the invites made since the app started, to show one again.
+    private(set) var inviteLinks: [SentInvite.ID: URL] = [:]
+    /// The notification about someone who asks was tapped: home goes to it once it is known.
+    var opensSharing = false
+    /// Who asks is told outside the app too, but not while a page that shows it is in front (`isShown`).
+    @ObservationIgnored var tellsSharing: ((_ facts: SharingFacts, _ isShown: Bool) -> Void)?
+    @ObservationIgnored var showsWhoAsks = false
     private(set) var phone = PhoneFacts(isKnown: false) { didSet { turnPage() } }
     /// iOS told what it allows, or didn't in time: a first start that was ended goes on by it.
     private(set) var knowsPhone = false
@@ -121,6 +130,9 @@ final class AppModel {
         case .accounts(let it): accounts = it
         case .look(let it): look = it
         case .sensorEnd(let it): sensorEnd = it
+        case .sharing(let it):
+            sharing = it
+            tellsSharing?(it, showsWhoAsks)
         case .ready: isReady = true
         }
         turnPage()
@@ -332,6 +344,35 @@ final class AppModel {
         problem(.signIn, await logic.signInToLibreView(email: email, password: password))
     }
     func forgetSensor() async -> Problem? { problem(.choose, await logic.forgetSensor()) }
+
+    // MARK: Your own glucose, for others
+
+    /// `name`: how they see you, when it was never said.
+    func inviteSomeone(label: String, canAdd: Bool, name: String?) async -> Result<SentInvite, Problem.Error> {
+        if let name, let problem = await set(name: name) { return .failure(Problem.Error(problem: problem)) }
+        return await logic.sharing.invite(label: label, canAdd: canAdd)
+            .map { made in
+                inviteLinks[made.invite.id] = made.url
+                return made.invite
+            }
+            .mapError { Problem.Error(problem: Problem(doing: .inviteSomeone, why: $0)) }
+    }
+    func allow(_ request: FollowRequest, canAdd: Bool, code: String?) async -> Problem? {
+        problem(.allow, await logic.sharing.allow(request.id, canAdd: canAdd, code: code))
+    }
+    func deny(_ request: FollowRequest) async -> Problem? {
+        problem(.dontAllow, await logic.sharing.deny(request.id))
+    }
+    func remove(_ follower: Follower) async -> Problem? {
+        problem(.stopSharing, await logic.sharing.remove(follower.id))
+    }
+    func set(canAdd: Bool, for follower: Follower) async -> Problem? {
+        problem(.sharing, await logic.sharing.set(canAdd: canAdd, for: follower.id))
+    }
+    func set(name: String) async -> Problem? { problem(.sharing, await logic.sharing.set(name: name)) }
+    func set(sharing isOn: Bool) async -> Problem? { problem(.sharing, await logic.sharing.set(on: isOn)) }
+    func stopSharing() async -> Problem? { problem(.stopSharing, await logic.sharing.stop()) }
+    func shareFromHere() async -> Problem? { problem(.sharing, await logic.sharing.goOn()) }
 
     // MARK: The phone
 

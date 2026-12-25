@@ -55,6 +55,8 @@ final class Live {
         logic.alerts.canLog = { [weak model] in model?.canLog ?? false }
         logic.alerts.openAddTreatment = { [weak model] side in model?.answersAlert = side.mainKind.treatment }
         PhoneAlerts.shared.answers(to: logic.alerts)
+        model.tellsSharing = { SharingNotices.shared.look($0, isShown: $1) }
+        PhoneAlerts.shared.openRequest = { [weak model] in model?.opensSharing = true }
     }
 
     #if DEBUG

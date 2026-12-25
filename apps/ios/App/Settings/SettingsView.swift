@@ -10,23 +10,26 @@ struct SettingsView: View {
 
     var body: some View {
         let groups = SettingsRow.groups(SettingsFacts(model))
-        let found = search.isEmpty ? [] : (groups.here.joined() + groups.later).filter { $0.matches(search) }
+        let found = { (rows: [SettingsRow]) in rows.filter { $0.matches(search) } }
+        let here = search.isEmpty ? [] : found(groups.here.flatMap(\.self))
+        let later = search.isEmpty ? [] : found(groups.later)
         List {
             if search.isEmpty {
                 EarlyVersionSection(readsSensor: model.source.readsSensor)
                 ForEach(groups.here, id: \.first?.id) { rows in
-                    Section { SettingsRows(rows: rows) }
+                    Section { SettingsRows(rows: rows, areHere: true) }
                 }
-                Section("Not in This Version Yet") { SettingsRows(rows: groups.later) }
+                Section("Not in This Version Yet") { SettingsRows(rows: groups.later, areHere: false) }
                 #if DEBUG
                     DebugSection()
                 #endif
             } else {
-                SettingsRows(rows: found)
+                SettingsRows(rows: here, areHere: true)
+                SettingsRows(rows: later, areHere: false)
             }
         }
         .listSectionSpacing(20)
-        .overlay { if !search.isEmpty, found.isEmpty { ContentUnavailableView.search(text: search) } }
+        .overlay { if !search.isEmpty, here.isEmpty, later.isEmpty { ContentUnavailableView.search(text: search) } }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $search)
@@ -36,10 +39,11 @@ struct SettingsView: View {
 
 private struct SettingsRows: View {
     let rows: [SettingsRow]
+    let areHere: Bool
 
     var body: some View {
         ForEach(rows) { row in
-            if row.page.isHere {
+            if areHere {
                 NavigationLink(value: row.page) { SettingsRowLabel(row: row) }
             } else {
                 SettingsRowLabel(row: row).opacity(0.45).greyed(.notYet)
@@ -79,9 +83,10 @@ private struct SettingsDestination: View {
         case .liveActivity: LiveActivityView()
         case .widgets: WidgetsView()
         case .sensor: SensorView()
+        case .sharing: SharingView()
         case .about: AboutView()
         // greyed in the list
-        case .profile, .pens, .pump, .set, .sharing, .apps, .backup, .files, .advanced, .guides, .help: EmptyView()
+        case .profile, .pens, .pump, .set, .apps, .backup, .files, .advanced, .guides, .help: EmptyView()
         }
     }
 }

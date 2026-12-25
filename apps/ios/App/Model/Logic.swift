@@ -21,6 +21,7 @@ nonisolated enum Fact: Sendable {
     case accounts(AccountFacts)
     case look(LookFacts)
     case sensorEnd(SensorEndSettings)
+    case sharing(SharingFacts)
     /// Every state was told once. Before it the app says *Starting…*, never *No readings*.
     case ready
 }
@@ -90,6 +91,8 @@ protocol Logic: AnyObject {
 
     /// The accounts and sites glucose comes from (LibreLinkUp, Dexcom Share, Nightscout).
     var accounts: any Accounts { get }
+    /// Your own glucose, for those who follow you.
+    var sharing: any Sharing { get }
 }
 
 /// What only iOS knows or asks.
