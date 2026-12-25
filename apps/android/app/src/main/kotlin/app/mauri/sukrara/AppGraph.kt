@@ -1326,6 +1326,7 @@ class AppGraph(
             libreViewLogin = data.libreViewLogin,
             role = outgoing,
             settled = settled,
+            stores = { data.storage.trouble.first() == null },
             jugglucoIsSource = spec.map { it?.kind == SourceKind.PhoneApp },
             http = data.http,
             clock = clock,

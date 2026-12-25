@@ -12,7 +12,8 @@ import Testing
 private let start = 1_800_000_000
 
 /// Live readings while a site's old history comes back (#404). The source's own waits (the pause between two pages, the
-/// wait for the next reading) move the clock and take no time, so half an hour of read-back is over in seconds.
+/// wait for the next reading) and a page's slow answer move the clock and take no time, so half an hour of read-back is
+/// over in seconds.
 @Suite(.endsInTime) struct NightscoutReadBackTests {
     static let site = "https://ns.example.org"
     static let other = "https://other.example.org"
@@ -22,12 +23,14 @@ private let start = 1_800_000_000
         var at: Int
         var host: String
         var pageUntil: Int?
+        var count: Int
     }
 
-    /// The person's site: a reading a minute since `first`.
+    /// The person's site, and another person's at `other`: a reading every `step` seconds since `first`.
     final class Server: Sendable {
         let clock: FakeClock
         let first: Int
+        let step: Int
         /// Every document of an old page is glucose; else only its two ends are, so years of it are read in no time.
         let full: Bool
         let asked = Mutex<[Asked]>([])
@@ -35,11 +38,35 @@ private let start = 1_800_000_000
         let low = Mutex<ClosedRange<Int>?>(nil)
         let liveStatus = Mutex(200)
         let pageStatus = Mutex(200)
+        /// The pages (the first one asked is 1) that fail, each once.
+        let failing = Mutex<Set<Int>>([])
+        /// How long a page of 1,000 readings takes to arrive (s), a smaller one less by as much.
+        let pageSeconds = Mutex(0.0)
+        /// The last live read was answered: its wait is one for pages.
+        let answered = Mutex(false)
 
-        init(clock: FakeClock, first: Int, full: Bool) {
+        init(clock: FakeClock, first: Int, step: Int, full: Bool) {
             self.clock = clock
             self.first = first
+            self.step = step
             self.full = full
+        }
+
+        static func mgdl(_ host: String?) -> Int { host == "other.example.org" ? 91 : 120 }
+
+        /// How long the answer takes (s).
+        func seconds(_ r: FakeNightscoutHTTP.Request) -> Double {
+            guard r.query("find[date][$lt]") != nil else { return 0 }
+            return pageSeconds.withLock { $0 } * (Double(r.query("count") ?? "") ?? 0) / 1000
+        }
+
+        /// A question as it is asked (its answer may come much later, or never).
+        func ask(_ r: FakeNightscoutHTTP.Request) {
+            guard r.path == "/api/v1/entries/sgv.json" else { return }
+            let until = r.query("find[date][$lt]").flatMap { Int($0) }.map { $0 / 1000 }
+            let at = Int(clock.now.timeIntervalSince1970) - start
+            let count = Int(r.query("count") ?? "") ?? 0
+            asked.withLock { $0.append(Asked(at: at, host: r.url.host() ?? "", pageUntil: until, count: count)) }
         }
 
         func answer(_ r: FakeNightscoutHTTP.Request) -> FakeNightscoutHTTP.Answer? {
@@ -50,45 +77,79 @@ private let start = 1_800_000_000
             let now = Int(clock.now.timeIntervalSince1970)
             let from = (Int(r.query("find[date][$gte]") ?? "") ?? 0) / 1000
             let until = r.query("find[date][$lt]").flatMap { Int($0) }.map { $0 / 1000 }
-            asked.withLock { $0.append(Asked(at: now - start, host: r.url.host() ?? "", pageUntil: until)) }
             let status = until == nil ? liveStatus.withLock { $0 } : pageStatus.withLock { $0 }
+            if until == nil { answered.withLock { $0 = status == 200 } }
+            let page = asked.withLock { $0.count { $0.pageUntil != nil } }
+            if until != nil, failing.withLock({ $0.remove(page) != nil }) {
+                return FakeNightscoutHTTP.json("", status: 503)
+            }
             guard status == 200 else { return FakeNightscoutHTTP.json("", status: status) }
-            let newest = ((until ?? now + 1) - 1) / 60 * 60
+            let newest = ((until ?? now + 1) - 1) / step * step
             let oldest = max(from, first)
-            let have = newest < oldest ? 0 : (newest - oldest) / 60 + 1
+            let have = newest < oldest ? 0 : (newest - oldest) / step + 1
             let count = min(have, Int(r.query("count") ?? "") ?? 10)
             let lows = low.withLock { $0 }
             let docs = (0..<count).map { i -> String in
                 if until != nil, !full, i != 0, i != count - 1 { return #"{"type":"cal"}"# }
-                let t = newest - i * 60
+                let t = newest - i * step
                 let isLow = t >= start && lows?.contains((t - start) / 60) == true
-                return #"{"type":"sgv","sgv":\#(isLow ? 52 : 120),"date":\#(t * 1000)}"#
+                let mgdl = isLow ? 52 : Self.mgdl(r.url.host())
+                return #"{"type":"sgv","sgv":\#(mgdl),"date":\#(t * 1000)}"#
             }
             return FakeNightscoutHTTP.json("[\(docs.joined(separator: ","))]")
         }
     }
 
-    /// The source's waits: each moves the clock on by itself, up to where `later` lets it.
+    /// The source's waits, the one for the next reading beside its pages' (the pause before one, a slow answer): whichever is
+    /// over first moves the clock on by itself, up to where `later` lets it, once the source does nothing but wait.
     final class Time: Sendable {
+        private struct Wait: Sendable {
+            var due: Date
+            var page: Bool
+        }
+
         private struct State: Sendable {
             var end = Date(timeIntervalSince1970: TimeInterval(start))
-            /// When each wait under way is over.
-            var waiting: [UUID: Date] = [:]
+            var waiting: [UUID: Wait] = [:]
+
+            func first(page: Bool) -> (id: UUID, due: Date)? {
+                waiting.first { $0.value.page == page }.map { ($0.key, $0.value.due) }
+            }
         }
 
         let clock: FakeClock
+        /// Whether the source reads pages in the wait it is in: with none of their waits under way, it is at work.
+        private let paging: @Sendable () async -> Bool
         private let state = Mutex(State())
 
-        init(_ clock: FakeClock) { self.clock = clock }
+        init(_ clock: FakeClock, paging: @escaping @Sendable () async -> Bool) {
+            self.clock = clock
+            self.paging = paging
+        }
 
-        func wait(_ s: Double) async throws {
+        func wait(_ s: Double, page: Bool) async throws {
             let id = UUID()
             let due = clock.now.addingTimeInterval(s)
-            state.withLock { $0.waiting[id] = due }
+            state.withLock { $0.waiting[id] = Wait(due: due, page: page) }
             defer { state.withLock { $0.waiting[id] = nil } }
-            while state.withLock({ $0.end < due }) { try await Task.sleep(for: .milliseconds(2)) }
+            while true {
+                if let first = await first(), first.id == id, state.withLock({ $0.end >= due }) { break }
+                try await Task.sleep(for: .milliseconds(1))
+            }
             try Task.checkCancellation()
             clock.advance(by: max(0, due.timeIntervalSince(clock.now)))
+        }
+
+        /// The wait that is over first, nil while the source is at work.
+        private func first() async -> (id: UUID, due: Date)? {
+            guard let before = state.withLock({ $0.first(page: false)?.id }) else { return nil }
+            // asked once the wait for the next reading began: its pages began before it
+            let paging = await paging()
+            return state.withLock { s in
+                guard let reading = s.first(page: false), reading.id == before else { return nil }
+                guard let page = s.first(page: true) else { return paging ? nil : reading }
+                return page.due < reading.due ? page : reading
+            }
         }
 
         /// `seconds` go by: the source does all it has to do in them, and waits for something later.
@@ -98,9 +159,9 @@ private let start = 1_800_000_000
                 return s.end
             }
             let deadline = ContinuousClock.now + .seconds(60)
-            while !state.withLock({ s in s.waiting.values.contains { $0 > end } }) {
+            while await first().map({ $0.due <= end }) ?? true {
                 try #require(ContinuousClock.now < deadline, "the source never came to rest")
-                try await Task.sleep(for: .milliseconds(2))
+                try await Task.sleep(for: .milliseconds(1))
             }
             clock.advance(by: max(0, end.timeIntervalSince(clock.now)))
         }
@@ -113,16 +174,29 @@ private let start = 1_800_000_000
         let source: NightscoutSource
         let dir: URL
 
-        init(pages: Int, full: Bool = false) {
+        init(pages: Int, step: Int = 60, full: Bool = false) {
             let clock = FakeClock(Date(timeIntervalSince1970: TimeInterval(start)), steady: true)
-            let server = Server(clock: clock, first: start - (1440 + pages * 1000 - 1) * 60, full: full)
-            let time = Time(clock)
+            let first = start - 86_400 - (pages * 1000 - 1) * step
+            let server = Server(clock: clock, first: first, step: step, full: full)
+            let made = Mutex<NightscoutSource?>(nil)
+            let time = Time(clock) {
+                guard server.answered.withLock({ $0 }), let source = made.withLock({ $0 }) else { return false }
+                var now = await source.snapshots().makeAsyncIterator()
+                return await now.next()?.bringingBackTo != nil
+            }
             self.server = server
             self.time = time
             dir = FileManager.default.temporaryDirectory.appending(path: "ns-back-\(UUID().uuidString)")
+            let http = FakeNightscoutHTTP { server.answer($0) }
+            http.hold { r in
+                server.ask(r)
+                let seconds = server.seconds(r)
+                if seconds > 0 { try? await time.wait(seconds, page: true) }
+            }
             source = NightscoutSource(
-                http: FakeNightscoutHTTP { server.answer($0) }, kept: dir, clock: clock,
-                sleep: { try await time.wait($0) }, pause: { try await time.wait($0) })
+                http: http, kept: dir, clock: clock,
+                sleep: { try await time.wait($0, page: false) }, pause: { try await time.wait($0, page: true) })
+            made.withLock { $0 = source }
         }
 
         var live: [Int] { server.asked.withLock { $0.filter { $0.pageUntil == nil }.map(\.at) } }
@@ -147,13 +221,24 @@ private let start = 1_800_000_000
 
         /// No page twice, none left out.
         func expectOnePageAfterTheOther(from n: Int = 0) {
-            let list = Array(back.dropFirst(n))
-            #expect(zip(list, list.dropFirst()).allSatisfy { $0 - 60_000 == $1 })
+            let list = Array(server.asked.withLock { $0.filter { $0.pageUntil != nil } }.dropFirst(n))
+            #expect(zip(list, list.dropFirst()).allSatisfy { $0.pageUntil! - $0.count * server.step == $1.pageUntil! })
         }
 
+        /// Back to the site's first reading; with every document of it glucose (`full`), none is missing on the way.
         func expectAllCame() async {
-            let all = await source.readings(since: .distantPast)
-            #expect(all.first.map { Int($0.t.timeIntervalSince1970) } == server.first)
+            let all = await source.readings(since: .distantPast).map { Int($0.t.timeIntervalSince1970) }
+            #expect(all.first == server.first)
+            if server.full { #expect(zip(all, all.dropFirst()).allSatisfy { $1 - $0 <= server.step }) }
+        }
+
+        /// The disk takes no more of the site's history, or takes it again.
+        func disk(refuses: Bool) throws {
+            let folder = KeptHistory.folder(KeptHistory.id(.nightscout, NightscoutReadBackTests.site), in: dir)
+            for path in [folder.path, folder.appending(path: ReadingsFileStore.monthsFolder).path]
+            where FileManager.default.fileExists(atPath: path) {
+                try FileManager.default.setAttributes([.posixPermissions: refuses ? 0o555 : 0o755], ofItemAtPath: path)
+            }
         }
 
         func close() async {
@@ -208,6 +293,110 @@ private let start = 1_800_000_000
         await world.close()
     }
 
+    /// A page that takes longer than the wait for the next reading (a small server, a bad Wi-Fi): the live reads go on at the
+    /// same times and a low is there as soon, and the read-back still gets to the site's first reading.
+    @Test(arguments: [100.0, 3600.0])
+    func aPageSlowerThanTheWaitHoldsUpNoLiveRead(pageSeconds: Double) async throws {
+        let alone = World(pages: 0)
+        await alone.read(Self.site)
+        try await alone.later(3600)
+        let world = World(pages: 2, full: true)
+        world.server.low.withLock { $0 = 13...600 }
+        world.server.pageSeconds.withLock { $0 = pageSeconds }
+        await world.read(Self.site)
+        try await world.later(5)
+        let from = try #require(try world.fill()?.wholeTo)
+        try await world.later(16 * 60 - 5)
+        let middle = try await world.snapshot()
+        #expect(middle.readings.last?.mgdl == 52, "a low of minute 13 isn't here at minute 16")
+        #expect(middle.fill != .retrying, "a page cut short isn't a failure")
+        try await world.later(44 * 60)
+        #expect(world.live == alone.live)
+        let hour = try #require(try world.fill())
+        #expect(hour.failures == 0)
+        #expect(hour.whole || hour.wholeTo < from, "the app ending now would lose the whole hour's pages")
+        for _ in 0..<20 where try world.fill()?.whole != true { try await world.later(4 * 3600) }
+        #expect(try world.fill()?.whole == true)
+        await world.expectAllCame()
+        await alone.close()
+        await world.close()
+    }
+
+    /// Three pages fail, each once and with many that came in between: it goes on an hour after each, as after the first.
+    @Test func aFailureIsForgottenOnceItGotFurther() async throws {
+        let world = World(pages: 200)
+        world.server.failing.withLock { $0 = [40, 90, 150] }
+        await world.read(Self.site)
+        try await world.later(4 * 3600)
+        #expect(world.server.failing.withLock { $0.isEmpty })
+        #expect(try world.fill()?.whole == true)
+        await world.expectAllCame()
+        await world.close()
+    }
+
+    /// The disk is full for a while, in the middle and again at the last page: what it refused is asked for again.
+    @Test func whatTheDiskRefusedIsAskedForAgain() async throws {
+        let world = World(pages: 60, step: 300, full: true)
+        await world.read(Self.site)
+        try await world.later(45)
+        try world.disk(refuses: true)
+        try await world.later(60)
+        try world.disk(refuses: false)
+        #expect(try await world.snapshot().fill == .retrying)
+        try await world.later(3600)
+        try world.disk(refuses: true)
+        try await world.later(60)
+        try world.disk(refuses: false)
+        #expect(try await world.snapshot().fill == .retrying)
+        try await world.later(5 * 3600)
+        #expect(try world.fill()?.whole == true)
+        await world.expectAllCame()
+        await world.close()
+    }
+
+    /// *Stop* while a page is on its way, and the site answers nothing after it: heard at once all the same.
+    @Test func aStopDuringASlowPageEndsItAtOnce() async throws {
+        let world = World(pages: 30)
+        await world.read(Self.site)
+        try await world.later(20)
+        let place = world.back.count
+        world.server.pageSeconds.withLock { $0 = 3600 }
+        world.server.liveStatus.withLock { $0 = 500 }
+        try await world.later(5)
+        #expect(world.back.count == place + 1)
+        await world.source.stopBringingBack()
+        let after = try await world.snapshot()
+        #expect(after.fill == .stopped && after.bringingBackTo == nil)
+        #expect(try world.fill()?.off == true)
+        world.server.pageSeconds.withLock { $0 = 0 }
+        world.server.liveStatus.withLock { $0 = 200 }
+        try await world.later(3600)
+        #expect(world.back.count == place + 1)
+        await world.source.bringBack()
+        try await world.later(900)
+        await world.expectAllCame()
+        #expect(try world.fill()?.whole == true)
+        await world.close()
+    }
+
+    /// Too many requests, said to a live read: old history waits an hour, as when it is said to a page.
+    @Test func tooManyRequestsHoldTheReadBackForAnHour() async throws {
+        let world = World(pages: 400)
+        await world.read(Self.site)
+        try await world.later(120)
+        world.server.liveStatus.withLock { $0 = 429 }
+        try await world.later(60)
+        world.server.liveStatus.withLock { $0 = 200 }
+        let held = world.back.count
+        try await world.later(50 * 60)
+        #expect(world.back.count == held)
+        #expect(try await world.snapshot().fill == .retrying)
+        try await world.later(3600)
+        await world.expectAllCame()
+        #expect(try world.fill()?.whole == true)
+        await world.close()
+    }
+
     /// The site stops answering: no page is asked meanwhile, *Stop* is heard all the same, and without one it goes on where
     /// it was.
     @Test(arguments: [false, true])
@@ -215,7 +404,7 @@ private let start = 1_800_000_000
         let world = World(pages: 400)
         await world.read(Self.site)
         try await world.later(120)
-        world.server.liveStatus.withLock { $0 = 429 }
+        world.server.liveStatus.withLock { $0 = 500 }
         try await world.later(400)
         let held = world.back.count
         #expect(held > 60 && held < 400)
@@ -261,11 +450,15 @@ private let start = 1_800_000_000
         await world.close()
     }
 
-    /// Try Again (a treatment written, the network back) in the middle: the live read comes at once, the read-back goes on.
-    @Test func tryAgainInTheMiddleReadsLiveAndGoesOn() async throws {
+    /// Try Again (a treatment written, the network back) in the middle, a page on its way for long too: the live read comes at
+    /// once, the read-back goes on.
+    @Test(arguments: [0.0, 3600.0])
+    func tryAgainInTheMiddleReadsLiveAndGoesOn(pageSeconds: Double) async throws {
         let world = World(pages: 200)
         await world.read(Self.site)
         try await world.later(120)
+        world.server.pageSeconds.withLock { $0 = pageSeconds }
+        try await world.later(5)
         let live = world.live.count
         await world.source.retry()
         let deadline = ContinuousClock.now + .seconds(15)
@@ -273,23 +466,27 @@ private let start = 1_800_000_000
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(world.live.count == live + 1)
+        world.server.pageSeconds.withLock { $0 = 0 }
         try await world.later(900)
-        #expect(Set(world.back).count == 200)
         await world.expectAllCame()
         #expect(try world.fill()?.whole == true)
         await world.close()
     }
 
+    /// Another person's site, chosen while a page of the first one's is on its way: neither history gets one of the other's.
     @Test func anotherSiteInTheMiddleGetsNothingOfTheEarlierOne() async throws {
         let world = World(pages: 90, full: true)
         await world.read(Self.site)
         try await world.later(60)
+        world.server.pageSeconds.withLock { $0 = 3600 }
+        try await world.later(2)
+        world.server.pageSeconds.withLock { $0 = 0 }
         world.server.asked.withLock { $0 = [] }
         await world.read(Self.other)
         try await world.later(600)
         #expect(world.server.asked.withLock { $0.allSatisfy { $0.host == "other.example.org" } })
-        world.expectOnePageAfterTheOther()
         await world.expectAllCame()
+        #expect(await world.source.readings(since: .distantPast).allSatisfy { $0.mgdl == 91 })
         #expect(try world.fill(Self.other)?.whole == true)
         // the earlier one, chosen again: on from where its pages were stored
         world.server.asked.withLock { $0 = [] }
@@ -297,6 +494,7 @@ private let start = 1_800_000_000
         try await world.later(3600)
         #expect(world.back.count > 0 && world.back.count < 90)
         await world.expectAllCame()
+        #expect(await world.source.readings(since: .distantPast).allSatisfy { $0.mgdl == 120 })
         #expect(try world.fill()?.whole == true)
         await world.close()
     }

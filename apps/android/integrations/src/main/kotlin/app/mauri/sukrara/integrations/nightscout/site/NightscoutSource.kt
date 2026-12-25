@@ -29,7 +29,6 @@ import app.mauri.sukrara.core.model.storage.StateStore
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.model.storage.TreatmentsRepository
 import app.mauri.sukrara.core.model.wake.SleepPoll
-import app.mauri.sukrara.core.model.wake.WakeTimer
 import app.mauri.sukrara.core.model.wake.Wakes
 import app.mauri.sukrara.integrations.nightscout.NightscoutUploader
 import app.mauri.sukrara.integrations.nightscout.NsApi
@@ -43,7 +42,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -59,6 +60,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -182,6 +185,8 @@ class NightscoutSource(
     private val movePump: suspend (from: String, to: String) -> Boolean = { _, _ -> true },
     /** false = a change of whose glucose isn't finished: the log is another person's still, so treatments wait both ways (#402). */
     private val settled: suspend () -> Boolean = { true },
+    /** false = the phone's storage refuses what comes now (full, failing): a page of old history is asked for again later (#404). */
+    private val stores: suspend () -> Boolean = { true },
 ) : ReadingSource,
     PumpSourcing {
     private val statusFlow = MutableStateFlow<SourceStatus>(SourceStatus.NotStarted)
@@ -258,12 +263,19 @@ class NightscoutSource(
         val pulling: Instant? = null,
     )
 
-    /** *Stop* on a running read-back: it ends after the page it is on. */
-    @Volatile private var stopAsked = false
+    /** *Stop* was tapped on the read-back under way. */
+    private val stop = MutableStateFlow(false)
 
     /**
-     * A history read-back under way ([begin]): a page at a time in the wait between two live reads ([step]), so glucose never
-     * waits for more than the page under way (#404). Its place outlives the app in [FillMemory.wholeTo].
+     * How many readings the next page of a read-back asks for (at most [PAGE]): half as many after one that didn't come (cut short,
+     * failed), twice as many after one that did. So one always fits between two live reads in the end, however slow the site, and
+     * the read-back gets to its first reading.
+     */
+    @Volatile private var pageSize = PAGE
+
+    /**
+     * A history read-back under way ([begin]): a page at a time in the wait between two live reads ([goOn]), and glucose never waits
+     * for one (#404). Its place outlives the app in [FillMemory.wholeTo].
      */
     private class ReadBack(
         val root: String,
@@ -277,13 +289,10 @@ class NightscoutSource(
         /** The last live read's (its sign-in is fresh). */
         var client: NsClient,
     ) {
-        /** Everything from here on was handed on (epoch ms): the next page is what comes before. */
+        /** Everything from here on is stored (epoch ms): the next page is what comes before. */
         var upper = until.toEpochMilli()
 
-        /** Where the page before the last one handed on ended: stored for sure (the hub takes a page once it stored the one before). */
-        var behind: Instant? = null
-
-        /** Readings handed on. */
+        /** Readings stored. */
         var read = 0
     }
 
@@ -334,14 +343,14 @@ class NightscoutSource(
      */
     suspend fun pullHistory() {
         val now = clock.now()
-        stopAsked = false
+        stop.value = false
         store.update { it.copy(fill = HistoryFill.ask(HistoryFill.memoryFor(it.fill, it.site), now)) }
         kick()
     }
 
-    /** *Stop* on a running read-back: it ends after its current page and sticks ([FillMemory.off]). */
+    /** *Stop* on a running read-back: it ends at once, without the page under way, and sticks ([FillMemory.off]). */
     fun stopPull() {
-        stopAsked = true
+        stop.value = true
     }
 
     override fun onBluetoothOn() = Unit
@@ -366,16 +375,19 @@ class NightscoutSource(
             // a treatment logged here goes up within seconds, not at the next reading
             launch { treatments.since(clock.now().minus(SYNC_WINDOW)).drop(1).collect { kick() } }
             launch { config.data.drop(1).collect { kick() } }
+            // heard whatever the read-back does now: a page on its way, or none while the site fails
+            launch(io) { stop.filter { it }.collect { readBack?.let { b -> beside { end(b, CallOutcome.Ok, stopped = true) } } } }
             try {
                 timer.running { run(this@channelFlow) }
             } finally {
                 readBack = null
-                live.value = live.value.copy(running = false, pulling = null)
+                live.update { it.copy(running = false, pulling = null) }
                 statusFlow.value = SourceStatus.NotStarted
                 pumpInfo.value = null
             }
-            // none waits in between: a live reading is never behind a queue of old pages
-        }.buffer(Channel.RENDEZVOUS).filter { (root, _) -> reads(root) }.map { (_, page) -> page }
+            // none waits in between: a live reading is never behind a queue of old pages. An empty one only says that the hub is done
+            // with the one before ([page])
+        }.buffer(Channel.RENDEZVOUS).filter { (root, page) -> page.isNotEmpty() && reads(root) }.map { (_, page) -> page }
 
     private suspend fun run(out: ProducerScope<Pair<String, List<Reading>>>) {
         var failures = 0
@@ -394,7 +406,6 @@ class NightscoutSource(
                     log("nightscout source: ${e.javaClass.simpleName}")
                     Cycle(CallOutcome.Server)
                 }
-            val l = live.value
             if (outcome.outcome == CallOutcome.Ok) {
                 failures = 0
                 previous = outcome.previous ?: previous
@@ -403,7 +414,11 @@ class NightscoutSource(
             }
             retryAfter = outcome.retryAfterS
             refused = outcome.outcome == CallOutcome.Refused
-            live.value = l.copy(outcome = outcome.outcome ?: l.outcome, online = network.online(), newest = outcome.newest ?: l.newest)
+            live.update {
+                it.copy(outcome = outcome.outcome ?: it.outcome, online = network.online(), newest = outcome.newest ?: it.newest)
+            }
+            // it asks for fewer calls: the history waits as after a page it refused so
+            if (outcome.outcome == CallOutcome.RateLimited) readBack?.let { b -> beside { end(b, CallOutcome.RateLimited) } }
             publish()
             val now = clock.now().epochSecond
             val wait =
@@ -423,19 +438,19 @@ class NightscoutSource(
                     failures,
                     low = SleepPoll.near(outcome.latest, lowLimit()),
                 )
-            // the health moves on by itself between calls (live → late → no new readings): published on the way
-            // and the history comes back in that time, a page at a time: none once the next read is due or while the site fails
-            val answered = outcome.outcome == CallOutcome.Ok
-            timer.await(wait, asleepS, everyMs = { if (readBack == null) WakeTimer.TICK_MS else pagePause.toMillis() }) { leftMs ->
-                readBack?.let { b -> withContext(io) { beside { step(b, out, page = answered && leftMs > 0) } } }
-                publish()
+            coroutineScope {
+                // the history comes back in the same wait, never while the site fails; what ends the wait (the read is due, the alarm on
+                // a sleeping phone, a kick) cancels the page under way
+                val back = launch(io) { if (outcome.outcome == CallOutcome.Ok) beside { goOn(out) } }
+                // the health moves on by itself between calls (live → late → no new readings): published on the way
+                timer.await(wait, asleepS) { publish() }
+                back.cancel()
             }
         }
     }
 
     private fun publish() {
-        val l = live.value.copy(online = network.online())
-        live.value = l
+        val l = live.updateAndGet { it.copy(online = network.online()) }
         val sensor = effective(knownSensor)
         sensorFlow.value = sensor?.said(l.newest, clock.now()) ?: SensorState.Active(endsAt = null)
         val h = health(l, clock.now(), sensor)
@@ -574,7 +589,7 @@ class NightscoutSource(
         if (site.root != lastRoot) {
             // another site: what the last one had says nothing about this one
             lastRoot = site.root
-            live.value = live.value.copy(newest = null)
+            live.update { it.copy(newest = null) }
             knownSensor = store.data.first().sensorLife
         }
         carryPump(st)
@@ -616,7 +631,7 @@ class NightscoutSource(
         var upper: Long? = null
         while (true) {
             currentCoroutineContext().ensureActive()
-            val p = readPage(client, from, upper, ownDevice)
+            val p = readPage(from, upper, PAGE, ownDevice) { client.read(it) }
             if (p.outcome != CallOutcome.Ok) return NewRead(p.outcome, p.retryAfterS)
             // another site meanwhile: this one's readings may be another person's
             if (!reads(root)) return NewRead(CallOutcome.Ok)
@@ -636,19 +651,20 @@ class NightscoutSource(
         val next: Long? = null,
     )
 
-    /** The newest [PAGE] of the site's entries in [from, [upper]) (epoch ms, null: up to now). */
-    private fun readPage(
-        client: NsClient,
+    /** The newest [count] of the site's entries in [from, [upper]) (epoch ms, null: up to now), asked with [read]. */
+    private suspend fun readPage(
         from: Instant,
         upper: Long?,
+        count: Int,
         ownDevice: String?,
+        read: suspend (path: String) -> NsClient.Read,
     ): Page {
         val path =
             buildString {
-                append("/api/v1/entries/sgv.json?count=$PAGE&find[date][\$gte]=${from.toEpochMilli()}")
+                append("/api/v1/entries/sgv.json?count=$count&find[date][\$gte]=${from.toEpochMilli()}")
                 upper?.let { append("&find[date][\$lt]=$it") }
             }
-        val r = client.read(path)
+        val r = read(path)
         val o = outcomeOf(r.code)
         if (o != CallOutcome.Ok) return Page(o, r.retryAfterS)
         val readings =
@@ -660,7 +676,7 @@ class NightscoutSource(
         val raw = runCatching { Json.parseToJsonElement(r.body) as JsonArray }.getOrNull().orEmpty()
         val oldest =
             when {
-                raw.size < PAGE -> null
+                raw.size < count -> null
 
                 // a full page of this install's own uploads (left out) still leads further back
                 else -> readings.firstOrNull()?.t?.toEpochMilli() ?: raw.mapNotNull { it.dateMs() }.minOrNull()
@@ -687,9 +703,9 @@ class NightscoutSource(
     /**
      * After a live read that worked, the history read-back (#299, [HistoryFill.plan]) when none is under way and one is due:
      * everything the site has, once (your own site at its first connection, or the person's *Bring back your history* on any
-     * site, #302), going on where it got to after the app ended, a failure or a stop ([FillMemory.wholeTo], kept a page behind
-     * what was handed on); then, for your own site, the missing days of the last [PERIOD] (due, older than the live window,
-     * never a settled day; never older ones by itself). [step] reads it.
+     * site, #302), going on where it got to after the app ended, a failure or a stop ([FillMemory.wholeTo], kept as each page is
+     * stored); then, for your own site, the missing days of the last [PERIOD] (due, older than the live window, never a settled
+     * day; never older ones by itself). [goOn] reads it.
      */
     private suspend fun begin(
         client: NsClient,
@@ -741,36 +757,44 @@ class NightscoutSource(
         val (from, until) = range
         val span = if (whole) "everything before ${until.atZone(zone).toLocalDate()}" else "${Duration.between(from, until).toHours()} h"
         log("nightscout source: bringing back $span${if (memory.wholeTo > 0 || !whole) "" else " (first)"}")
-        stopAsked = false
+        stop.value = false
         readBack = ReadBack(root, ownDevice, whole, from, until, now, client)
-        live.value = live.value.copy(pulling = until)
+        live.update { it.copy(pulling = until) }
     }
 
-    /** [b]'s next step in the wait between two live reads: its end when *Stop* was tapped, else its next [page] (false: not now). */
-    private suspend fun step(
+    /** The read-back's pages, newest first, [pagePause] before each, for as long as the wait between two live reads lasts. */
+    private suspend fun goOn(out: ProducerScope<Pair<String, List<Reading>>>) {
+        while (readBack != null) {
+            delay(pagePause.toMillis())
+            if (stop.value) return
+            page(readBack ?: return, out)
+        }
+    }
+
+    /** [b]'s next page. One cut short isn't a failure, and [b]'s place stays before it. */
+    private suspend fun page(
         b: ReadBack,
         out: ProducerScope<Pair<String, List<Reading>>>,
-        page: Boolean,
     ) {
+        if (b.from.toEpochMilli() >= b.upper) return end(b, CallOutcome.Ok)
+        val count = pageSize
+        pageSize = maxOf(count / 2, 1)
+        val p = readPage(b.from, b.upper, count, b.ownDevice) { b.client.readAside(it) }
+        // stopped or another site meanwhile, or its person left: these may be another person's
         if (readBack !== b || !reads(b.root)) return drop(b)
-        if (stopAsked) return end(b, CallOutcome.Ok, out, stopped = true)
-        if (!page) return
-        if (b.from.toEpochMilli() >= b.upper) return end(b, CallOutcome.Ok, out)
-        val p = readPage(b.client, b.from, b.upper, b.ownDevice)
-        // another site meanwhile, or its person left: these may be another person's
-        if (readBack !== b || !reads(b.root)) return drop(b)
-        if (p.outcome != CallOutcome.Ok) return end(b, p.outcome, out)
+        if (p.outcome != CallOutcome.Ok) return end(b, p.outcome)
+        pageSize = minOf(count * 2, PAGE)
         if (p.readings.isNotEmpty()) {
             out.send(b.root to p.readings)
+            // the hub takes the next once it is done with this one: stored, or refused by the disk (its place stays before it)
+            out.send(b.root to emptyList())
+            if (!stores()) return end(b, CallOutcome.Server)
             b.read += p.readings.size
         }
-        b.upper = p.next ?: return end(b, CallOutcome.Ok, out)
+        b.upper = p.next ?: return end(b, CallOutcome.Ok)
         val reached = Instant.ofEpochMilli(b.upper)
-        live.value = live.value.copy(pulling = reached)
-        if (b.whole) {
-            b.behind?.let { t -> remember(b) { HistoryFill.reached(it, t) } }
-            b.behind = reached
-        }
+        live.update { if (readBack === b) it.copy(pulling = reached) else it }
+        if (b.whole) remember(b) { HistoryFill.reached(it, reached) }
     }
 
     /** What is remembered of the read-backs changes with [b]'s, unless the person or the site did meanwhile. */
@@ -781,18 +805,19 @@ class NightscoutSource(
 
     /** [b] is over, and nothing more is remembered of it. */
     private fun drop(b: ReadBack) {
-        if (readBack === b) readBack = null
-        live.value = live.value.copy(pulling = null)
+        if (readBack !== b) return
+        readBack = null
+        live.update { it.copy(pulling = null) }
     }
 
     /**
-     * [b] ended: at its last page, [stopped] by the person (it sticks), or with a page's failure, which counts for the back-off
-     * and leaves the live reads alone. Only the days of the last [PERIOD] settle (a read-back of years never lists them).
+     * [b] ended: at its last page, [stopped] by the person (it sticks), or with a page that failed or that the disk refused, which
+     * counts for the back-off and leaves the live reads alone. Only the days of the last [PERIOD] settle (a read-back of years
+     * never lists them).
      */
     private suspend fun end(
         b: ReadBack,
         outcome: CallOutcome,
-        out: ProducerScope<Pair<String, List<Reading>>>,
         stopped: Boolean = false,
     ) {
         when {
@@ -822,13 +847,7 @@ class NightscoutSource(
             }
         }
         drop(b)
-        if (b.read > 0) {
-            // the hub stores what was handed on in its order: a moment, then home reads its older days again
-            out.launch {
-                kotlinx.coroutines.delay(STORE_SETTLE_MS)
-                historyReadFlow.tryEmit(Unit)
-            }
-        }
+        if (b.read > 0) historyReadFlow.tryEmit(Unit)
     }
 
     /**
@@ -1127,7 +1146,7 @@ class NightscoutSource(
         kotlinx.coroutines.flow.flow {
             while (true) {
                 emit(clock.now())
-                kotlinx.coroutines.delay(TICK_MS)
+                delay(TICK_MS)
             }
         }
 
@@ -1160,8 +1179,6 @@ class NightscoutSource(
         private val SENSOR_EVERY: Duration = Duration.ofMinutes(30)
         private const val PAGE = 1000
 
-        /** After a read-back, before home reads its older days again (the hub stores the pages in order). */
-        private const val STORE_SETTLE_MS = 3_000L
         private const val TREATMENTS_MAX = 2000
 
         /** The pump's first `devicestatus` read (a day of a loop's 5-min uploads, a second device's too) and the next ones. */

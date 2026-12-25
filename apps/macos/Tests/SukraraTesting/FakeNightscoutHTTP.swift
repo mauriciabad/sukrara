@@ -27,8 +27,10 @@ public final class FakeNightscoutHTTP: NightscoutHTTP {
     private let answer: @Sendable (Request) -> Answer?
     private let unanswered: any Error
     private let log = Mutex<[Request]>([])
-    /// Awaited before a request is answered: a test acts while the site is still thinking.
-    private let hold = Mutex<(@Sendable (Request) async -> Void)?>(nil)
+    /// Awaited before a request is answered: a test acts while the site is still thinking. In a struct: a closure that is a
+    /// Mutex's whole value is wrapped once more at every look at it, and some thousand looks later the stack overflows.
+    private struct Hold { var until: (@Sendable (Request) async -> Void)? }
+    private let hold = Mutex(Hold())
 
     public init(
         unanswered: any Error = URLError(.cannotConnectToHost), answer: @escaping @Sendable (Request) -> Answer?
@@ -37,7 +39,7 @@ public final class FakeNightscoutHTTP: NightscoutHTTP {
         self.unanswered = unanswered
     }
 
-    public func hold(_ until: (@Sendable (Request) async -> Void)?) { hold.withLock { $0 = until } }
+    public func hold(_ until: (@Sendable (Request) async -> Void)?) { hold.withLock { $0.until = until } }
 
     /// Every request so far, in order.
     public var requests: [Request] { log.withLock { $0 } }
@@ -47,7 +49,7 @@ public final class FakeNightscoutHTTP: NightscoutHTTP {
             method: request.httpMethod ?? "GET", url: request.url!, headers: request.allHTTPHeaderFields ?? [:],
             body: request.httpBody)
         log.withLock { $0.append(r) }
-        await hold.withLock({ $0 })?(r)
+        await hold.withLock({ $0.until })?(r)
         guard let a = answer(r) else { throw unanswered }
         return a
     }

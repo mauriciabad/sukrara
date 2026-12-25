@@ -56,6 +56,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The Nightscout source against a fake site (MockWebServer on loopback): no real Nightscout is ever contacted. */
 class NightscoutSourceTest {
@@ -571,8 +573,8 @@ class NightscoutSourceTest {
             onPull = {}
             val cut = state.data.first().fill
             assertTrue("${cut.wholeTo}", cut.wholeTo > 0 && !cut.whole && !cut.off && cut.failures == 0)
-            // a page behind the last one handed on, never ahead of what was read
-            assertTrue(cut.wholeTo * 1000 >= pulls().last().second)
+            // after the last page stored: the one it was cut at is the next
+            assertEquals(pulls().last().second, cut.wholeTo * 1000)
             val before = pulls().size
             // the app starts again 10 minutes later: the glucose comes, the read-back waits
             clock.instant = now + Duration.ofMinutes(10)
@@ -704,6 +706,33 @@ class NightscoutSourceTest {
             withTimeout(10_000) { while (requests.size == asked) kotlinx.coroutines.delay(50) }
             kotlinx.coroutines.delay(500)
             assertEquals(1, pulls().size)
+            job.cancel()
+        }
+
+    /** Over a real connection: the site never ends its first page, and a kick, like the alarm, asks for the glucose at once. */
+    @Test
+    fun `a page on its way is left at once for a live read, and the read-back goes on without it`() =
+        runBlocking {
+            ranged = true
+            val ends = CountDownLatch(1)
+            onPull = {
+                onPull = {}
+                ends.await(60, TimeUnit.SECONDS)
+            }
+            val s = source(connect(), own = true)
+            val job = launch(Dispatchers.IO) { s.readings.collect { stored += it } }
+            withTimeout(10_000) { while (pulls().isEmpty()) kotlinx.coroutines.delay(20) }
+
+            fun live() = requests.count { it.path.orEmpty().startsWith("/api/v1/entries") } - pulls().size
+            val before = live()
+            s.kick()
+            withTimeout(5_000) { while (live() == before) kotlinx.coroutines.delay(20) }
+            val f = withTimeout(20_000) { state.data.first { it.fill.whole } }.fill
+            assertEquals(0, f.failures)
+            assertEquals("the page left is the next one asked", pulls()[0], pulls()[1])
+            // its call has ended too, long before any time-out
+            withTimeout(5_000) { while (http.dispatcher.runningCallsCount() > 0) kotlinx.coroutines.delay(20) }
+            ends.countDown()
             job.cancel()
         }
 
