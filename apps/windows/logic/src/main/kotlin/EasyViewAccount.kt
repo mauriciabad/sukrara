@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -165,11 +164,8 @@ class EasyViewAccount(
     /** What is wrong with what this PC keeps of the account. */
     private val trouble = MutableStateFlow<String?>(null)
 
-    /** The pump read now, and what the one before had said last: the view still has it. */
-    private val before = MutableStateFlow<Pair<String?, Long?>>(null to null)
-
     /** As `sources` says it. */
-    val setUp: Flow<SourceSetUp> = combine(pump.view, before, trouble, others, ::says).distinctUntilChanged()
+    val setUp: Flow<SourceSetUp> = combine(pump.view, trouble, others, ::says).distinctUntilChanged()
 
     // region what this PC keeps
 
@@ -335,7 +331,6 @@ class EasyViewAccount(
         scope.keep("easyview names") { names() }
         scope.keep("easyview account") { readable() }
         scope.keep("easyview wait") { wait.collect { w -> waits.update { w } } }
-        scope.keep("easyview last") { pump.view.distinctUntilChangedBy { it.pump }.collect { before.value = it.pump to it.newest } }
         scope.keep("easyview log") { pump.view.map { it.health }.distinctUntilChanged().collect { log(it.name) } }
         scope.keep("easyview network") { network.back.collect { if (network.online() && pump.view.value.health in SILENT) pump.retry() } }
     }
@@ -418,7 +413,6 @@ class EasyViewAccount(
 
         fun says(
             v: EasyViewView,
-            before: Pair<String?, Long?>,
             trouble: String?,
             others: Boolean,
         ): SourceSetUp {
@@ -426,7 +420,7 @@ class EasyViewAccount(
             val listed = v.people.any { it.uid == v.uid }
             // someone's pump alone is offered; who is read stands there too
             val people = v.people.filter { it.pump || it.uid == v.uid }.map { Someone(it.uid, it.name) }
-            val last = v.newest?.takeIf { !others && !v.noPump && before.first == v.pump && before.second != it }
+            val last = v.newest?.takeIf { !others && !v.noPump }
             return SourceSetUp(
                 kind = KIND,
                 account = v.email,
