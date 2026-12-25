@@ -161,6 +161,45 @@ public sealed class UpdaterPlaceTests : IDisposable
         Assert.Equal((2, 2), (notices, taskbar));
     }
 
+    /// <summary>The data goes only with the person's yes, whole, also when Windows still holds a file for a moment.</summary>
+    [Fact]
+    public async Task RemovedTheDataGoesOnlyWhenAsked()
+    {
+        var paths = new SukraraPaths(Path.Combine(root, "Sukrara"));
+        InstallHooks.TheData(paths, () => throw new InvalidOperationException("nothing is there to ask about"), Failed);
+        Directory.CreateDirectory(paths.Data);
+        File.WriteAllText(paths.Settings, "{}");
+        var held = Path.Combine(paths.Data, "sukrara.db");
+        File.WriteAllText(held, "1");
+        InstallHooks.TheData(paths, () => false, Failed);
+        Assert.True(File.Exists(held));
+        var file = new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None);
+        var letsGo = Task.Delay(500, TestContext.Current.CancellationToken).ContinueWith(_ => file.Dispose(), TaskScheduler.Default);
+        InstallHooks.TheData(paths, () => true, Failed);
+        await letsGo;
+        Assert.False(Directory.Exists(paths.Root));
+
+        static void Failed(string folder) => Assert.Fail(folder);
+    }
+
+    [Fact]
+    public void DataThatCantGoIsSaid()
+    {
+        var paths = new SukraraPaths(Path.Combine(root, "Held"));
+        Directory.CreateDirectory(paths.Root);
+        string? said = null;
+        using (new FileStream(paths.Settings, FileMode.Create, FileAccess.Write, FileShare.None))
+            InstallHooks.TheData(paths, () => true, folder => said = folder);
+        Assert.Equal(paths.Root, said);
+    }
+
+    [Fact]
+    public void WhatStartedThisProcessIsKnown()
+    {
+        Assert.Equal(["C:\\a b\\Update.exe", "--uninstall", "--silent"], ParentProcess.Split("\"C:\\a b\\Update.exe\" --uninstall --silent"));
+        Assert.NotEmpty(ParentProcess.Arguments());
+    }
+
     [Theory]
     [InlineData("--veloapp-install")]
     [InlineData("--veloapp-updated")]

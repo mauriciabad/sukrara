@@ -23,6 +23,19 @@ static partial class Message
     /// <summary>An error with one button, <i>OK</i>; it returns once the person closes it.</summary>
     public static void Show(string title, string text) => MessageBoxW(0, text, title, 0x10 | 0x10000);
 
+    /// <summary>The same question, for <paramref name="time"/> at most, with <i>No</i> chosen: Enter, closing it and no
+    /// answer are all no. The box goes with the process.</summary>
+    public static bool Ask(string title, string text, TimeSpan time)
+    {
+        var yes = false;
+        var asks = new Thread(() => yes = MessageBoxW(0, text, title, 0x4 | 0x30 | 0x100 | 0x10000 | 0x40000) == 6)
+        {
+            IsBackground = true,
+        };
+        asks.Start();
+        return asks.Join(time) && yes;
+    }
+
     /// <summary>A warning that asks, with Windows' <i>Yes</i> and <i>No</i>; true = yes.</summary>
     public static bool Ask(string title, string text) => MessageBoxW(0, text, title, 0x4 | 0x30 | 0x10000) == 6;
 }
