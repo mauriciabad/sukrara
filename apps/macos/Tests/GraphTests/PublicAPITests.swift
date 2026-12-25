@@ -121,6 +121,19 @@ import Testing
                 == "64 miligramos por decilitro, bajando rápido, baja, hace 2 min. Come hidratos")
     }
 
+    /// The iPhone's home (apps/ios CardView) on a narrow and a usual one: the picture is the screen's, with room around it for what
+    /// stands over the edge, and says where the pill is.
+    @Test func theIPhonesHomeGetsItsCard() {
+        let data = CardData(readings: [reading], now: now)
+        for width in [378.0, 351] {
+            let picture = GlucoseCard.picture(
+                surface: .appPanel, size: CGSize(width: width, height: 330), config: GraphConfig(), data: data,
+                unit: .mgdl,
+                dark: false, scale: 3)
+            #expect(picture.image?.width == Int((width + 2 * picture.overflow) * 3))
+        }
+    }
+
     @Test func everyCardSurfaceRendersABitmap() {
         let data = CardData(readings: [reading], now: now)
         for s in CardSurface.allCases where s != .menubarTitle && s != .alertNotification && s != .trendPreview {

@@ -78,6 +78,10 @@
     {"path": "apps/windows/src/Sukrara.App/Launch/DevOnline.cs", "contains": "let server = Here(", "reason": "debug builds only: a phone of a dev run's made-up home network, answered by this PC; without a server here it isn't there (LogicWiringTests)"},
     {"path": "apps/windows/src/Sukrara/Updater/UpdateFeed.cs", "contains": "XNamespace sparkle = \"http://", "reason": "the name of the feed's XML namespace, never opened: the feed itself is https only (UpdateFeedTests)"},
     {"path": "apps/windows/src/Sukrara.Core/Nightscout/NightscoutSite.cs", "contains": "scheme == \"http\" && !IsLoopback(host)", "reason": "NightscoutSite.swift's twin: reads the address typed and refuses http:// except to this PC (localhost or a real loopback address, never a name); opens nothing"},
+    {"path": "apps/ios/App/Sources/SourcePlaces.swift", "contains": "loopbackServer(\"http://", "reason": "debug builds only (#if DEBUG), an iPhone app started with -fakeServers: LibreLinkUp's and Dexcom Share's calls go to tools/'s made-up servers on this computer; loopbackServer refuses any other host"},
+    {"path": "apps/ios/App/Sources/SourcePlaces.swift", "contains": "LoopbackRelay(url: URL(string: \"ws://", "reason": "debug builds only (#if DEBUG), an iPhone app started with -fakeServers: the made-up relay (tools/relay/wearer.py) on this computer, behind the same loopbackServer guard"},
+    {"path": "apps/ios/App/Debug/ScriptedAccounts.swift", "contains": "address.hasPrefix(\"http://\")", "reason": "debug builds only (#if DEBUG): the example's sign-in page refuses an http:// address, as the real one does; opens nothing"},
+    {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "contains": "http://127.0.0.1:9", "reason": "debug builds only (#if DEBUG): where a made-up sensor's LibreView goes without a made-up server: nowhere (loopback, the discard port)"},
     {
       "path": "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/support/Redact.kt",
       "contains": "\"http\",",
@@ -169,9 +173,9 @@
       "reason": "Juggluco on this network, on a computer (docs/67; the person looks for a phone and chooses it, and its page says that it is plain http): built only from a LanAddress, which can't be made of anything but an IPv4 address written as four numbers in 10/8, 172.16/12 or 192.168/16, never a public address, a name or this computer (LanRulesTest)"
     },
     {
-      "path": "apps/macos/Sources/SukraraApp/Launch/DevOnline.swift",
-      "contains": "url.scheme == \"http\", [\"127.0.0.1\", \"localhost\"]",
-      "reason": "debug builds only (#if DEBUG), a dev run that asks for it (SUKRARA_DEV_LIBRELINKUP, SUKRARA_DEV_DEXCOMSHARE): LibreLinkUp's calls go to tools/librelinkup-probe/fake.py and Dexcom Share's to tools/dexcom-share-fake/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io and Dexcom's hosts, so the online journeys are walked on the app (docs/44 Appendix G finding 17, docs/56); the connections are URLSessionLibreLinkUpHTTP's and URLSessionDexcomShareHTTP's (network_ok)"
+      "path": "apps/macos/Sources/SukraraShare/LoopbackHTTP.swift",
+      "contains": "url.scheme == \"http\"",
+      "reason": "debug builds only (#if DEBUG), a Mac dev run that asks for it (SUKRARA_DEV_LIBRELINKUP, SUKRARA_DEV_DEXCOMSHARE) or an iPhone debug build started with -fakeServers: LibreLinkUp's calls go to tools/librelinkup-probe/fake.py and Dexcom Share's to tools/dexcom-share-fake/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io and Dexcom's hosts, so the online journeys are walked on the app (docs/44 Appendix G finding 17, docs/56); the connections are URLSessionLibreLinkUpHTTP's and URLSessionDexcomShareHTTP's (network_ok)"
     },
     {
       "path": "apps/android/app/src/main/kotlin/app/mauri/sukrara/LaunchPlan.kt",
@@ -186,6 +190,8 @@
       "path": "apps/windows/logic/src/main/kotlin/lan/LanHttp.kt",
       "reason": "THE client of Juggluco on this network on a computer (docs/67), also under Android's JugglucoSource there: each of its sockets connects only to a LanAddress (a written home-network IPv4 address), whatever the URL says; no redirect followed, no name looked up, no proxy of the system asked, no TLS, no cookie; an answer has a largest size; nothing listens. The API secret goes only to a phone that refused without it. In a test build the home network is made up (TestServers.MadeUpHome): servers of this computer behind home addresses, and nothing else (LanRulesTest, OnThisNetworkTest)"
     },
+    {"path": "apps/ios/App/Sensor/SimulatedSensor.swift", "reason": "debug builds only (#if DEBUG): the made-up sensor's scan is answered by tools of this computer, at the address the debug run names"},
+    {"path": "apps/ios/Sensor/Sources/SukraraSensor/AppCredential.swift", "reason": "the Libre 3's public app credential, fetched once from the fixed https addresses of AppCredential.addresses, without cookies or anything of the person's; other bytes than the known ones are thrown away"},
     {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/medtrum/EasyView.kt",
       "reason": "THE Medtrum EasyView client (the Medtrum pump source, docs/54 I5, contracts/sources/medtrum): https only to EasyView's two fixed hosts (easyview.medtrum.eu / easyview.medtrum.fr, EasyView.HOSTS: the person picks the server, never types a host), redirects never followed, no cookie jar (the session cookie is the account's, sent by hand); another scheme or host only from tests (MockWebServer, loopback) or a debug build's MEDTRUM command (src/debug, loopback / 10.0.2.2)"
@@ -326,6 +332,7 @@
   ],
   "sensor_rate_ok": {
     "apps/windows/src/Sukrara.Core/Model/Reading.cs": "the model: the stored field (Reading.swift's twin)",
+    "apps/ios/Sensor/Sources/SukraraSensor/Libre3Driver.swift": "an input: the Libre 3's own rate, read from its message (Libre3Driver.kt's place on the iPhone)",
     "apps/android/core/model/src/main/kotlin/app/mauri/sukrara/core/model/Reading.kt": "the model: the stored field and LO / HI normalising (a flag has no rate)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/db/Repositories.kt": "storage: the history keeps the sensor's own rate",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/RecentReadings.kt": "storage: the device-protected window keeps the sensor's own rate",
@@ -350,6 +357,7 @@
   "trend_annotate_ok": {
     "apps/windows/src/Sukrara.App/Launch/FixtureModel.cs": "a debug build's made-up person (#if DEBUG): its readings are annotated as the one place would, and never leave the run",
     "apps/windows/src/Sukrara/Alerts/AlertTryout.cs": "a dev run's real notifications of made-up alerts (#if DEBUG, docs/QA.md): its readings are annotated as the one place would",
+    "apps/ios/App/Live/Readings.swift": "THE one place on the iPhone: the hub's readings, worked out as they come in, before the card, the log and the alerts read them",
     "apps/android/widgets/src/main/kotlin/app/mauri/sukrara/widgets/WidgetPreview.kt": "the widget picker's made-up sample day: never stored, so it never passes through TrendReadings; without it the picker shows the no-trend ring (#315)",
     "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/readings/TrendReadings.kt": "THE one place on Android: every read of the readings repository",
     "apps/android/feature/settings/src/main/kotlin/app/mauri/sukrara/feature/settings/TrendArrowPage.kt": "the Trend arrow page previews what each choice would show for the same readings",

@@ -6,6 +6,7 @@
 (no network, no keys)."""
 import base64
 import datetime
+import glob
 import json
 import os
 import re
@@ -110,7 +111,7 @@ class RegistryTest(unittest.TestCase):
     """contracts/apps/apps.json against the repository: every file it names, tags, Latest, the Garmin entries."""
 
     def test_every_app_and_its_files(self):
-        self.assertEqual([a["id"] for a in APPS], ["android", "mac", "windows", "aura", "garmin-app", "garmin-field", "face-sdk"])
+        self.assertEqual([a["id"] for a in APPS], ["android", "iphone", "mac", "windows", "aura", "garmin-app", "garmin-field", "face-sdk"])
         garmin = release.garmin_apps(REGISTRY)
         for a in APPS:
             versions.read_version(a, read(a["version"]))  # a version every source has
@@ -122,10 +123,26 @@ class RegistryTest(unittest.TestCase):
             if "garmin" in a:
                 self.assertIn(a["garmin"], garmin)
                 self.assertEqual(garmin[a["garmin"]]["manifest"], a["version"])
-            release.release_files(a, "1.0.0", garmin.get(a.get("garmin")))
+            if not a.get("unreleased"):
+                release.release_files(a, "1.0.0", garmin.get(a.get("garmin")))
         self.assertEqual(sorted(a["garmin"] for a in APPS if "garmin" in a), sorted(garmin))  # every Garmin app
         self.assertEqual([a["id"] for a in APPS if a.get("latest")], ["android"])
         self.assertEqual(BY_ID["mac"]["tag"], appcast.TAG)
+
+    def test_the_iphone_app_waits_for_its_first_release(self):
+        iphone = BY_ID["iphone"]
+        self.assertEqual(iphone["channels"], [])
+        with self.assertRaisesRegex(ValueError, "iphone isn't released yet"):
+            release.plan(APPS, {"iphone": "0.0.1"}, {"changes/a.md": {"apps": ["iphone"], "kind": "feature", "body": "- x"}},
+                         {"iphone": None})
+        text = versions.with_version(iphone, read(iphone["version"]), "0.12.3")  # Xcode's version and its build number
+        self.assertEqual(versions.read_version(iphone, text), "0.12.3")
+        self.assertIn("\nCURRENT_PROJECT_VERSION = 12003\n", text)
+        # what the Mac app gives it is in 'build': a link to a Mac file, a package it links
+        for link in glob.glob(os.path.join(release.ROOT, "apps/ios/App/*/*.swift")):
+            if os.path.islink(link):
+                path = os.path.relpath(os.path.realpath(link), os.path.realpath(release.ROOT))
+                self.assertTrue(any(path.startswith(b) for b in iphone["build"]), path)
 
     def test_tags(self):
         self.assertEqual(versions.tag(BY_ID["android"], "0.18.0"), "v0.18.0")  # what every installed updater reads

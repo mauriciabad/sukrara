@@ -63,6 +63,10 @@ public struct SukraraPaths: Sendable, Equatable {
 
     /// The current user's paths.
     public static var user: SukraraPaths {
-        SukraraPaths(home: FileManager.default.homeDirectoryForCurrentUser)
+        #if os(macOS)
+            SukraraPaths(home: FileManager.default.homeDirectoryForCurrentUser)
+        #else
+            SukraraPaths(home: .homeDirectory)  // the app's own container
+        #endif
     }
 }

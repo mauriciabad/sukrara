@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -457,7 +456,7 @@ enum PumpShape {
         return (fit, R)
     }
 
-    static func font(_ size: CGFloat, _ w: NSFont.Weight) -> CTFont { Ink.font(size, w) }
+    static func font(_ size: CGFloat, _ w: FontWeight) -> CTFont { Ink.font(size, w) }
 }
 
 /// The words on the shape, as large as its text circle lets them (contracts/graph/pump/shape.json `fit`, README.md "The
@@ -499,7 +498,7 @@ enum PumpWords {
             self.descent = descent
             smallDescent = descent
         }
-        init(_ s: String, _ weight: NSFont.Weight) {
+        init(_ s: String, _ weight: FontWeight) {
             let f = Ink.font(100, weight)
             width = Ink.width(String(s.map { $0.isNumber ? "0" : $0 }), f) / 100 - 0.06
             cap = CTFontGetCapHeight(f) / 100

@@ -5,7 +5,7 @@ description: Qué guarda Sukrara en tu móvil, qué envía y adónde (solo cuand
 
 *Sukrara para Android (la versión de Google Play y la de GitHub), Sukrara para Mac (la versión de la App Store y la de
 GitHub), Sukrara para Windows, Sukrara para Garmin (la esfera Sukrara Aura, la app de reloj Sukrara y Sukrara campo de datos, de la tienda
-Connect IQ o de GitHub) y esta web. Última modificación: 2026-12-24; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
+Connect IQ o de GitHub), Sukrara para iPhone (en desarrollo, nadie puede descargarla todavía) y esta web. Última modificación: 2026-12-25; cada cambio está en [el historial del proyecto](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/es/privacy.md).*
 
 **En resumen:** Sukrara no tiene cuentas, ni servidor propio, ni analíticas, ni anuncios, ni informes de fallos. Tu
 glucosa, tus tratamientos y tus ajustes se quedan en tu móvil. Algo sale del móvil solo cuando activas una función que
@@ -151,11 +151,14 @@ glucosa ni un nombre, y nada lo envía. La cámara lee un código QR de invitaci
 
 ## Sukrara para Windows
 
-La app de Windows sigue a quien lleva el sensor por internet: se conecta a los mismos relés y envía tu solicitud para
-seguir (con un nombre y una imagen), los mensajes cifrados que mantienen el seguimiento en marcha (peticiones de claves
-nuevas y de lecturas perdidas) y, si se permite, los tratamientos que añades, todo con cifrado de extremo a extremo. Cuando puede
-leer en su lugar una fuente en línea, se conecta a ese servicio solo si lo eliges, y le envía lo que dice la tabla de arriba.
-No usa Bluetooth.
+La app de Windows sigue a quien lleva el sensor: se conecta a los mismos relés y al móvil de quien lleva el sensor por
+Bluetooth, y envía tu solicitud para seguir (con un nombre, por defecto el del ordenador, y una imagen), los mensajes
+cifrados que mantienen el seguimiento en marcha (peticiones de claves nuevas y de lecturas perdidas) y, si se permite, los
+tratamientos que añades, todo con cifrado de extremo a extremo. Cuando lee en su lugar una fuente en línea, se conecta a ese
+servicio solo si lo eliges, y le envía lo que dice la tabla de arriba. La página de inicio de sesión de MiniMed es la de
+Medtronic, en una ventana que lo olvida todo al cerrarse. *Juggluco en esta red* lo busca en las direcciones privadas de la red
+de casa solo cuando pulsas *Buscar Juggluco*, y le envía un hash del secreto de su API si tiene uno (http sin cifrar, solo en
+la red de casa). La cámara lee un código QR de invitación solo mientras el escáner está abierto: no se graba ni se envía nada.
 
 Lee la lista de actualizaciones de esta web (`sukrara.mauri.app/appcast-windows.xml`) una vez al día, lo que puedes
 desactivar en Ajustes › General › Actualizaciones, y cuando eliges *Buscar actualizaciones…*, y descarga una actualización de
@@ -165,7 +168,15 @@ Todo lo que guarda está en ese PC, en la carpeta `%LOCALAPPDATA%\Sukrara` de tu
 tiempo, los tratamientos, tus ajustes, el registro de diagnóstico y qué lo detuvo las últimas veces, si alguna vez se cerró
 por un error. Nada los envía. Windows cifra tus claves y tus inicios de sesión para que solo tu cuenta de Windows en ese PC
 pueda leerlos. La notificación de una alerta, con la glucosa, se queda en la lista de notificaciones de Windows hasta que la
-quitas. Desinstalar Sukrara deja la carpeta, por si la vuelves a instalar: elimínala para eliminarlo todo.
+quitas. Al desinstalar Sukrara, te pregunta si quieres eliminar también esa carpeta; si la dejas, estará ahí cuando la vuelvas a instalar.
+
+## Sukrara para iPhone
+
+En desarrollo: nadie puede descargarla todavía y, antes de que se pueda, esta sección dirá todo lo que hace. Hay una petición
+que solo hace esta app. Un sensor Libre 3 solo habla con una app que le muestra un certificado. Ese certificado no es de Sukrara,
+así que no va en la app: antes de su primer sensor, el iPhone lo descarga, un archivo público, de `arweave.net`, o de
+`turbo-gateway.com` si el primero no responde. Guarda el archivo y no vuelve a pedirlo. La petición no dice nada de ti ni de
+tu sensor; quien lleva esa dirección ve tu dirección IP. Con cualquier otra fuente no se hace.
 
 ## Sukrara para Garmin
 

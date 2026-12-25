@@ -540,11 +540,11 @@ public enum FlowLayout {
         }
         if let t = m.twin { for p in t.on { p.x = bowed(t, apart, p.y, true) } }
         for p in m.puts { p.y += 10 }
-        let texts = m.puts.flatMap { p in
-            (p.lines + p.notes).enumerated().map { i, t in
+        let texts = m.puts.flatMap { p -> [FlowText] in
+            let top = p.y - lh * p.rows / 2
+            return (p.lines + p.notes).enumerated().map { i, t in
                 FlowText(
-                    place: p.place, text: t, x: names, y: p.y - lh * p.rows / 2 + lh * Double(i), start: true,
-                    note: i >= p.lines.count)
+                    place: p.place, text: t, x: names, y: top + lh * Double(i), start: true, note: i >= p.lines.count)
             }
         }
         let tracks = tracks(m, true, apart, 0, Boxes(texts: texts, wide: ink.width, lineHeight: lh))

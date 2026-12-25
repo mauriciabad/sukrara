@@ -52,8 +52,9 @@ after it started, and a new source never alerts at once because of an older sour
 given again changes nothing. Before any source starts nothing counts (scenarios `other.txt`).
 
 **A source that must be asked** (#353; the owner, 2026-12-23). A Mac reads no sensor itself: it asks a service, a phone or
-another Sukrara. Two rules of its own follow, not in the scenarios, whose sensor answers for itself (`EngineTests`,
-`NoDataAlarmTests`):
+another Sukrara. An iPhone does the same with an account (LibreLinkUp, Dexcom Share), a site (Nightscout) or another Sukrara; only
+the sensor it reads itself wakes it. Two rules of their own follow, not in the scenarios, whose sensor answers for itself
+(`EngineTests`, `NoDataAlarmTests`, iPhone `LiveLogicTests`):
 - *It asks first.* A Mac that wakes, or Sukrara opened after a long time, never rings no data for the time nobody could
   hear: it asks, and rings 2 minutes later if nothing newer came. This holds for the next ring of one that is up too. The
   minutes awake add up over short sleeps and openings until it rings or is answered, so they never put it off for good.
@@ -63,6 +64,10 @@ another Sukrara. Two rules of its own follow, not in the scenarios, whose sensor
   brings nothing newer, the followed phone's *ended* or *no sensor*) counts as a reading does: no data stays quiet while
   it keeps saying so, and rings `min` minutes after its last answer. After a wake or an opening the source has `min` minutes
   awake to say it. So a new sensor put on while the Mac was off, or while the service is down, never passes for "no sensor".
+
+On such an iPhone the time in which Sukrara isn't open counts as a Mac's asleep: iOS lets it look only now and then, for some
+seconds. So no data is never given to iOS to ring ahead (`RingsAhead`), as it is for the iPhone's own sensor, and rings only with
+Sukrara open. The app says so where such a source is chosen, in Alert Reliability and at the alert.
 
 **The clock.** A device clock set back (by more than a minute: NTP corrections are ignored) moves every time the rules
 keep back with it: a repeat, a treatment or mute window, Mute all, the last reading's age and the source's start stay

@@ -140,6 +140,15 @@ extension AlertEngine {
             self.doses = doses
         }
 
+        /// The same, had the rules been asked until `t` without anything new: what was on goes on, so that a relaunch hours
+        /// after iOS rang for Sukrara doesn't take the alert for a new one and ring it again.
+        public func goingOn(until t: Date) -> Snapshot {
+            var s = self
+            for i in s.episodes.indices where s.episodes[i].isOn { s.episodes[i].lastIn = max(s.episodes[i].lastIn, t) }
+            s.lastNow = lastNow.map { max($0, t) }
+            return s
+        }
+
         public func encoded() -> Data {
             let e = JSONEncoder()
             e.outputFormatting = [.sortedKeys]

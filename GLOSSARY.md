@@ -599,6 +599,17 @@ An alert and its repeats, from the first until glucose is back in range. Only in
 **Phone** · Móvil:
 _Avoid_: cell phone, device · **teléfono**, smartphone, celular
 
+**Live Activity** · Actividad en directo:
+iOS's own name for what an app keeps on the iPhone's Lock Screen (*pantalla bloqueada*) and in the Dynamic Island: there, the glucose
+now with its graph. iOS ends it after 8 hours. It isn't a widget: those the person places, and they stay. *Dynamic Island* is the
+same in Spanish.
+_Avoid_: live widget, live notification · widget en vivo, actividad en vivo
+
+**Focus** · Concentración, **Silent mode** · Modo silencio:
+Apple's names for what keeps an iPhone or a Mac quiet: a Focus is chosen by name (*Sleep*), silent mode is the iPhone's switch or button.
+What rings *like an alarm* goes through both.
+_Avoid_: mute switch, ringer · interruptor de silencio, timbre
+
 **Widget** · Widget:
 What a person adds to the home screen, the lock screen, the Mac's desktop or Windows' Widgets board (*panel de widgets*). It's a place:
 it shows the overview or a part of it. The app's home page, the notification and the Mac's panel aren't widgets.

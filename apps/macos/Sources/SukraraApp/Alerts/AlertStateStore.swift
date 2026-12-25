@@ -34,6 +34,16 @@ struct AlertState: Codable, Equatable {
     var anew: Date?
     /// The newest reading judged, with the source's own time (`AlertController.heard`).
     var heard: GlucoseSample?
+    /// The iPhone's rings to come (`RingsAhead`), soonest first, nil = none: iOS rang those whose time passed while Sukrara
+    /// was closed, and the rules go on from there.
+    var ahead: [Ahead]?
+
+    struct Ahead: Codable, Equatable {
+        var at: Date
+        /// The rules after it, without the doses (the state's own hold).
+        var engine: AlertEngine.Snapshot
+        var sensorEnded: SensorEndedNotice.State?
+    }
 }
 
 /// Loads and saves `AlertState` (tests use an in-memory one).

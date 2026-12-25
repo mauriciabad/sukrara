@@ -1,0 +1,193 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import SukraraAlerts
+import SukraraCore
+import SukraraGraph
+@preconcurrency import UserNotifications
+
+/// Everything between the alert rules and iOS: makes the `Notifier` that `AlertController` tells, and hands the person's
+/// answers (a notification's buttons, the alarm's *Stop*) back to it. iOS may start Sukrara only for such an answer, with
+/// no screen: `start` is called while the app starts, `answers` as soon as the rules are there.
+final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = PhoneAlerts()
+
+    private let rings = IPhoneRings()
+    private var center: PhoneCenter?
+    private weak var alerts: AlertController?
+    private var sounds: SoundLibrary?
+    /// Answers that came before the rules were there.
+    private var early: [(AlertController) -> Void] = []
+    /// The person logged a set change from the unexplained-high question, or turned that question off.
+    var logSetChange: (() -> Void)?
+    var turnHighCheckOff: (() -> Void)?
+
+    /// The notifier the rules tell. `settings`: `AlertController.ringSettings` once it exists.
+    func start(
+        paths: SukraraPaths, clock: any TimeSource, unit: @escaping () -> GlucoseUnit,
+        settings: @escaping () -> AlertSettings
+    ) -> Notifier {
+        let center = PhoneCenter(system: rings, clock: clock, store: BookFile(paths: paths))
+        center.hold = { ThisApp.time.take("alerts") }
+        self.center = center
+        // the app's own folder, also for a debug build's files elsewhere: iOS looks for a sound nowhere else
+        sounds = Bundle.main.resourceURL.map { SoundLibrary(source: $0, paths: .user) }
+        sounds?.sync(settings())
+        // an alert that rings like an alarm goes through a Focus: the person chose it with those words
+        let notifier = Notifier(
+            center: center, sounds: sounds, clock: clock, unit: unit, throughFocus: { true }, settings: settings)
+        notifier.eventLog = RotatingFileLog(directory: paths.logs)
+        let system = UNUserNotificationCenter.current()
+        system.delegate = self
+        system.setNotificationCategories(Notifier.categories(.preferred()))
+        Task { await rings.refresh() }
+        return notifier
+    }
+
+    /// The rules are there: they plan ahead from now on, and get what the person answered meanwhile.
+    func answers(to alerts: AlertController) {
+        self.alerts = alerts
+        alerts.plansAhead = true
+        early.forEach { $0(alerts) }
+        early = []
+    }
+
+    /// When all that was asked of iOS is done, or it takes too long: a wake in the background may end.
+    func settled() async {
+        guard let center else { return }
+        _ = await atMost(BackgroundTime.most) { await center.settled() }
+    }
+
+    /// What the person allows may have changed: the next rings go by it, those already planned too.
+    func permissionsMayHaveChanged() async {
+        await rings.refresh()
+        alerts?.tick()
+    }
+
+    /// An alert of nothing, by the way a real one goes and with the sound chosen for it: it says *Test*. Without permission
+    /// for alarms a notification says it, and so without a sound, for an alarm always has one.
+    func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings, in seconds: TimeInterval) async {
+        let title = AlertText.preferred().testTitle(
+            Notifier.testFiring(kind, threshold: rules[kind].threshold, at: .now))
+        var numbers = SystemRandomNumberGenerator()
+        let pick = SoundLibrary.pick(kind, rules, using: &numbers)
+        let file: String? = if case .pack(let name) = pick { sounds?.install(name) } else { nil }
+        stopTryingAlert()
+        if isAlarm, pick != .none, rings.alarmsAllowed {
+            let alarm = AlarmToSet(id: Self.tryID, at: .now.addingTimeInterval(seconds), title: title, sound: file)
+            if (try? await rings.setAlarm(alarm)) != nil { return }
+        }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = L10n.t("This is how this alert looks and sounds. Nothing was muted or logged.")
+        if pick != .none {
+            content.sound = file.map { UNNotificationSound(named: UNNotificationSoundName($0)) } ?? .default
+        }
+        content.userInfo = file.map { [Notifier.soundKey: $0] } ?? [:]
+        content.interruptionLevel = isAlarm && rings.timeSensitiveAllowed ? .timeSensitive : .active
+        _ = await rings.add(
+            UNNotificationRequest(
+                identifier: Self.tryNote, content: content,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)))
+    }
+
+    func stopTryingAlert() {
+        rings.endAlarm(Self.tryID)
+        rings.removeWaiting([Self.tryNote])
+    }
+
+    private static let tryNote = "test"
+    /// Always the same one: tried twice, it rings once. The center leaves it alone.
+    nonisolated static let tryID = UUID(uuid: (0x5A, 0xC4, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
+
+    func alarmAnswered() async {
+        center?.alarmAnswered()
+        // a planned ring may be an alarm again, now that none rings
+        tell { $0.tick() }
+        await settled()
+    }
+
+    private func tell(_ answer: @escaping (AlertController) -> Void) {
+        if let alerts { answer(alerts) } else { early.append(answer) }
+    }
+
+    // MARK: notifications
+
+    // Both by their handlers, not `async`: UIKit ends the app if it is told *done* from another thread than the main one,
+    // and an `async` one of a nonisolated class member tells it from any (seen: *Mute* on the Lock Screen).
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        let content = notification.request.content
+        done(PhoneCenter.isBesideAlarm(content) ? [.list] : Notifier.presentation(content))
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler done: @escaping () -> Void
+    ) {
+        let info = response.notification.request.content.userInfo
+        let answer = Answered(
+            action: response.actionIdentifier, side: info[Notifier.sideKey] as? String,
+            pump: (info[Notifier.pumpKey] as? String).flatMap(PumpAlertKind.init(rawValue:)),
+            isHighCheck: info[Notifier.highCheckKey] != nil, isSensorEnded: info[Notifier.sensorEndedKey] != nil,
+            firing: info[Notifier.firingKey] as? String,
+            typed: (response as? UNTextInputNotificationResponse)?.userText)
+        nonisolated(unsafe) let done = done
+        Task { @MainActor in
+            answered(answer)
+            // iOS may put the app back to sleep as soon as it is told
+            await settled()
+            done()
+        }
+    }
+
+    private nonisolated struct Answered: Sendable {
+        var action: String
+        var side: String?
+        var pump: PumpAlertKind?
+        var isHighCheck: Bool
+        var isSensorEnded: Bool
+        var firing: String?
+        var typed: String?
+
+        /// Opened or swiped away: it was seen.
+        var isSeen: Bool {
+            action == UNNotificationDefaultActionIdentifier || action == UNNotificationDismissActionIdentifier
+        }
+    }
+
+    /// The Mac's rules for each answer (`AppServices`).
+    private func answered(_ a: Answered) {
+        if a.isHighCheck {
+            switch a.action {
+            case AlertNotificationIDs.highCheckChangedAction: logSetChange?()
+            case AlertNotificationIDs.highCheckOffAction: turnHighCheckOff?()
+            default: tell { $0.highCheckSeen() }
+            }
+            return
+        }
+        if a.isSensorEnded { return tell { $0.sensorEndedSeen() } }
+        if let pump = a.pump {
+            if a.isSeen { tell { $0.pumpSeen(pump) } }
+            return
+        }
+        guard let side = a.side.flatMap(AlertSide.init(rawValue:)) else { return }
+        // whoever answers an alert has heard it (last: the rules first take what iOS rang meanwhile as rung)
+        defer { center?.alarmAnswered(AlertNotificationIDs.notificationID(side.mainKind.group)) }
+        if a.isSeen {
+            if let firing = a.firing { tell { $0.dismissed(side, firing: firing) } }
+            return
+        }
+        if a.action == AlertNotificationIDs.treatmentAction { return tell { $0.perform(.treatment(side)) } }
+        tell { alerts in
+            if let action = Notifier.action(
+                actionID: a.action, side: side.rawValue, typed: a.typed, settings: alerts.settings)
+            {
+                alerts.perform(action)
+            }
+        }
+    }
+}

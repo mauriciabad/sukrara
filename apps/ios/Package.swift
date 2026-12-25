@@ -1,0 +1,51 @@
+// swift-tools-version: 6.2
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import PackageDescription
+
+// Tests without a simulator (`swift test` here, on the Mac): what the screens show in which state and how it is worded.
+// The app itself is built by Sukrara.xcodeproj, which compiles the same files; no product comes from this package.
+let mainActorByDefault: [SwiftSetting] = [
+    .defaultIsolation(MainActor.self),
+    .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+    .enableUpcomingFeature("InferIsolatedConformances"),
+]
+
+let package = Package(
+    name: "SukraraPhone",
+    platforms: [.macOS(.v15), .iOS(.v26)],
+    dependencies: [.package(path: "../macos"), .package(path: "Sensor")],
+    targets: [
+        .target(
+            name: "PhoneModel",
+            dependencies: [
+                .product(name: "SukraraAlerts", package: "macos"), .product(name: "SukraraCore", package: "macos"),
+                .product(name: "SukraraGraph", package: "macos"), .product(name: "SukraraShare", package: "macos"),
+            ],
+            path: "App",
+            // the app puts the parts together with what only iOS has
+            exclude: ["Live/Live.swift"],
+            sources: [
+                "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Outside/SensorNotices.swift",
+                "Outside/ActivityLife.swift", "Outside/AtMost.swift", "Outside/BackgroundTime.swift",
+                "Debug/DebugScene.swift",
+                "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift",
+                "Debug/ExampleDesk.swift",
+            ],
+            swiftSettings: mainActorByDefault),
+        .testTarget(
+            name: "PhoneModelTests",
+            dependencies: [
+                "PhoneModel", .product(name: "SukraraShare", package: "macos"),
+                .product(name: "SukraraTesting", package: "macos"),
+            ],
+            path: "Tests/PhoneModelTests",
+            swiftSettings: mainActorByDefault + [.define("PHONE")]),
+        // the sensor's own (Sensor/Package.swift has them too), built here so that one `swift test` runs everything
+        .testTarget(
+            name: "SukraraSensorTests", dependencies: [.product(name: "SukraraSensor", package: "Sensor")],
+            path: "Sensor/Tests/SukraraSensorTests", swiftSettings: mainActorByDefault),
+    ],
+    swiftLanguageModes: [.v6]
+)

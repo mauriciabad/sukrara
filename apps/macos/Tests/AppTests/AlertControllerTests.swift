@@ -67,6 +67,9 @@ final class RecordingNotifier: AlertNotifying {
         endedSure.append(sure)
     }
     func clearSensorEnded() { endedCalls.append(nil) }
+    /// What the iPhone was given to ring if nothing new comes, whole, each time.
+    var plans: [[RingAhead]] = []
+    func plan(_ rings: [RingAhead]) { plans.append(rings) }
 }
 
 final class MemoryAlertStore: AlertStateStoring {
