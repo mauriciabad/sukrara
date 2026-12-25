@@ -16,8 +16,12 @@ static class LogicJson
     /// <summary>The interface's, one number for both sides.</summary>
     public const int Version = 1;
 
+    /// <summary>How deep a line may be: a picture comes from anybody's phone nearby, and may not cost the line it is in.</summary>
+    const int Deepest = 1024;
+
     public static readonly JsonSerializerOptions Options = new(Coding.Options)
     {
+        MaxDepth = Deepest,
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
         Converters =
         {
@@ -74,7 +78,7 @@ static class LogicJson
         int? q = null;
         try
         {
-            using var json = JsonDocument.Parse(line);
+            using var json = JsonDocument.Parse(line, new JsonDocumentOptions { MaxDepth = Deepest });
             var o = json.RootElement;
             (name, q) = (o.String("m"), o.Number("q") is { } n ? (int)n : null);
             if (name == null) return new(null, Q: q, Wrong: "not a message");

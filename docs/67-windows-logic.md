@@ -125,8 +125,8 @@ window → {"m":"rang","q":31,"id":"5f…","heard":"sukrara"}
 - **Several at once** sound one after the other, the more serious first: very low before anything, then one like an alarm before one that
   sounds once, then low, *No data* (and what takes its place), the rest. One that waits behind a sound that is heard is answered
   `sukrara` at once, for its turn is certain. **Should it not come after all** (the speakers go, it can't be played, and Windows
-  isn't heard instead), `rang` goes out again with the same `q` and `id`, `heard: nobody` and why. **Known limit**: the logic takes that second answer and doesn't use
-  it yet, so such an alert rings again only at its usual repeat. Answered or muted before its turn: nothing more is
+  isn't heard instead), `rang` goes out again with the same `q` and `id`, `heard: nobody` and why: the alert is due again, within
+  a minute. Answered or muted before its turn: nothing more is
   sent, that is no failure.
 - A ring the person answers before it sounds is `heard: windows`: they have seen it.
 - A ring that crosses a `mute` or `muteAll` sounds until its `ok`, and is silent then.

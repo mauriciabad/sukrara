@@ -82,6 +82,20 @@ public sealed class LogicMessagesTests
         Assert.Equal([new("a", TreatmentDelivery.Sent)], kept);
     }
 
+    /// <summary>512 bytes of a picture can be 80 levels deep, and a stranger's phone nearby sends it: the others' offers show all
+    /// the same.</summary>
+    [Fact]
+    public void AStrangersPictureCostsNobodyElsesOffer()
+    {
+        var picture = string.Concat(Enumerable.Repeat("{\"a\":", 250)) + "1" + new string('}', 250);
+        var line = $$"""
+            {"m":"offers","list":[{"id":"x","name":"Bea","avatar":{{picture}},"update":null},{"id":"y","name":"Ana","avatar":null,"update":null}]}
+            """;
+        var read = LogicJson.Of<FromLogic>(Encoding.UTF8.GetBytes(line));
+        Assert.Null(read.Wrong);
+        Assert.Contains(Assert.IsType<FromLogic.Offers>(read.Message).List, o => o.Id == "y");
+    }
+
     /// <summary>What was read of <paramref name="line"/>, as it is written again.</summary>
     static string? Written(string line) => LogicJson.Of<FromLogic>(Encoding.UTF8.GetBytes(line)).Message is { } m
         ? JsonNode.Parse(LogicJson.Line(m))!.ToJsonString() : null;
