@@ -505,7 +505,11 @@ import SukraraCore
             try await followerHears(.sensorEnd(sensorNow))
             sensorSaid = sensorNow
         }
-        if !closed { note(try await wearer.settle(now: clock, monotonic: mono), "") }
+        note(
+            closed
+                ? wearer.settleClosed(now: clock, monotonic: mono)
+                : try await wearer.settle(now: clock, monotonic: mono),
+            "")
         if !asleep { note(try await follower.settle(now: followerClock, monotonic: mono), "follower ") }
         tellWrist()
         func onScenarioTime(_ d: Date?, _ offset: TimeInterval) -> Int? {
@@ -513,7 +517,7 @@ import SukraraCore
         }
         timer =
             closed
-            ? nil
+            ? onScenarioTime(wearer.nextClosed(after: clock), offset)
             : onScenarioTime(
                 [
                     wearer.nextCheck(after: clock), sc.mirror && !sc.own ? shared.nextCheck(after: clock) : nil,

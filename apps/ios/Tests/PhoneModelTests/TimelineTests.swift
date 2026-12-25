@@ -63,6 +63,33 @@ import Testing
 
     /// What iOS rings of what it was given before (`AlertController.plansAhead`), where the timeline has it otherwise.
     private static let iOSRings: [String: [String]] = [
+        // Mute all ends with Sukrara gone: iOS rings the low at that minute, not only as Sukrara is back
+        "Mute all ended while the app was closed, and again and again it ends: the low it held back rings once, then at its repeat":
+            [
+                "minute 25: expected [nothing], got [Low glucose]",
+                "minute 28: expected [Low glucose], got [resume low]",
+                "minute 55: expected [nothing], got [Low glucose]",
+                "minute 58: expected [Low glucose], got [nothing]",
+            ],
+        "Without repeats too: what a Mute all held back rings once after it, and no more":
+            [
+                "minute 6: expected [nothing], got [Low glucose]",
+                "minute 7: expected [Low glucose], got [resume low]",
+            ],
+        "Mute all ended while the app was closed, the last glucose over 15 minutes old: the low waits for one that says it lasts":
+            [
+                "minute 15: expected [nothing], got [Low glucose]",
+                "minute 30: expected [nothing], got [resume low, clear low]",
+                "minute 35: expected [Low glucose], got [nothing]",
+            ],
+        "Mute all ended while the app was closed, the last glucose over 15 minutes old: a low that is over never rings":
+            [
+                "minute 15: expected [nothing], got [Low glucose]",
+                "minute 30: expected [nothing], got [resume low, clear low]",
+            ],
+        // iOS counts the ten minutes that passed, whatever the clock says; Sukrara, back, can't know them (SPEC §1 "The clock")
+        "The clock is set back while the app is closed: Mute all ends as late as if no time had passed, and the low rings once":
+            ["minute 20: expected [nothing], got [Low glucose]"],
         // the reading that ends the alert comes in the very second of its repeat, which iOS has rung by then
         "The wearer's phone was away for 40 min and comes back with a low: it rings at once, for the newest reading alone":
             ["minute 55: expected [clear low], got [Low glucose, clear low]"],
@@ -85,6 +112,58 @@ import Testing
                 "minute 6: expected [clear very_low], got [nothing]",
             ],
     ]
+
+    /// Sukrara gone for a while (#406) as only an iPhone can have it: iOS rings on by what it was given, *No data* too, by which the
+    /// low has ended. What is over is gone from the Lock Screen as Sukrara is back; what lasts rings no more often than ever.
+    @Test(arguments: Scenario.parse("iphone", gone)) func whatIOSRangMeanwhile(_ sc: Scenario) async throws {
+        try await run(sc, restarts: false)
+    }
+
+    nonisolated private static let gone = """
+        scenario A very low that is over by the time Sukrara is back
+         0  glucose 50                      => Very low glucose
+         2  closed, sensor off
+         5                                  => Very low glucose
+        10                                  => Very low glucose
+        15                                  => Very low glucose
+        21                                  => No glucose data
+        25  restart                         => resume no_data; clear very_low
+        26  glucose 110, sensor on          => clear no_data
+        45
+
+        scenario One that lasts
+         0  glucose 50                      => Very low glucose
+         2  closed, sensor off
+         5                                  => Very low glucose
+        10                                  => Very low glucose
+        15                                  => Very low glucose
+        21                                  => No glucose data
+        25  restart                         => resume no_data; clear very_low
+        26  sensor on                       => Very low glucose; clear no_data
+        31                                  => Very low glucose
+        32
+
+        scenario Three hours with a low without repeats
+        settings low.repeat=0
+          0  glucose 65                     => Low glucose
+          2  closed, sensor off
+         21                                 => No glucose data
+         81                                 => No glucose data
+        141                                 => No glucose data
+        180  restart                        => resume no_data; clear low
+        181  glucose 110, sensor on         => clear no_data
+        182
+
+        scenario A low's own Mute that ends meanwhile
+        settings low.repeat=30
+         0  glucose 65                      => Low glucose
+         5  mute low 10                     => clear low
+        10  closed
+        15                                  => Low glucose
+        20  restart                         => resume low
+        45                                  => Low glucose
+        46
+        """
 
     /// The *Trend arrow* of a timeline, from each of its moments on.
     private static func trends(_ sc: Scenario) -> [Int: GraphConfig] {

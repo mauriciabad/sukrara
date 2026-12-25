@@ -97,6 +97,15 @@ public enum ScenarioSaw: Equatable, Sendable {
     func settle(now: Date, monotonic: TimeInterval) async throws -> [ScenarioSaw]
     /// When it asked to be woken (nil = it didn't).
     func nextCheck(after now: Date) -> Date?
+    /// Its app has no process (`closed`): what its person notices all the same. An iPhone rings what iOS was given before.
+    func settleClosed(now: Date, monotonic: TimeInterval) -> [ScenarioSaw]
+    /// When there is more of that (nil = never).
+    func nextClosed(after now: Date) -> Date?
+}
+
+extension ScenarioDevice {
+    public func settleClosed(now: Date, monotonic: TimeInterval) -> [ScenarioSaw] { [] }
+    public func nextClosed(after now: Date) -> Date? { nil }
 }
 
 /// SPEC §1 "On the wrist", for one phone: the alerts up on it (by group), the ones swiped away until their next ring,

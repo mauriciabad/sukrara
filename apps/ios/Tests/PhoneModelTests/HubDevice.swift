@@ -289,6 +289,14 @@ final class HubDevice: ScenarioDevice {
         saysEnded ? [wake.at, now.addingTimeInterval(60)].compactMap(\.self).min() : wake.at
     }
 
+    func settleClosed(now: Date, monotonic: TimeInterval) -> [ScenarioSaw] {
+        pass(to: now, monotonic)
+        _ = ringsByItself()
+        return saw()
+    }
+
+    func nextClosed(after now: Date) -> Date? { given.first.map { now.addingTimeInterval($0.due - (monotonic ?? 0)) } }
+
     /// A followed phone whose sensor has ended.
     private var saysEnded: Bool {
         guard role != .wearer, history != nil, let sensor else { return false }
