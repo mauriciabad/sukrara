@@ -11,6 +11,7 @@ import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.UnsignedEvent
 import app.mauri.sukrara.protocol.Wire
 import app.mauri.sukrara.protocol.WireReader
+import app.mauri.sukrara.share.fromOutside
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -343,7 +344,7 @@ class RelayPool(
 
     /** False when the relay sent more events than its budget: its socket is dropped. */
     private suspend fun handle(text: String, url: String, connection: Connection, socket: RelaySocket): Boolean {
-        val msg = WireReader.read(text) as? JsonArray ?: return true
+        val msg = fromOutside("relay message") { WireReader.read(text) } as? JsonArray ?: return true
 
         fun str(i: Int) = (msg.getOrNull(i) as? JsonPrimitive)?.takeIf { it.isString }?.content
         val relay = host(url)
@@ -351,7 +352,7 @@ class RelayPool(
             "EVENT" -> {
                 if (!spend(connection)) return false
                 val filters = str(1)?.let { subscriptions[it] } ?: return true
-                val ev = SignedEvent.of(msg.getOrNull(2)) ?: return true
+                val ev = fromOutside("relay message") { SignedEvent.of(msg.getOrNull(2)) } ?: return true
                 // not what we asked for: never verified, never seen by the engines
                 if (filters.none { it.matches(ev) }) return true
                 _inbound.emit(RelayInbound.Event(ev, str(1)!!, relay))

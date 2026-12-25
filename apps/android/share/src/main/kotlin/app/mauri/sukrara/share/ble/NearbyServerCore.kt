@@ -12,6 +12,7 @@ import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.ble.HelloProof
 import app.mauri.sukrara.protocol.ble.RateLimit
 import app.mauri.sukrara.protocol.ble.Reassembler
+import app.mauri.sukrara.share.fromOutside
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -188,7 +189,7 @@ class NearbyServerCore(
         if (BleFraming.header(value) == null) return refuse(peer, p)
         val message = p.rx.add(value) ?: return true to emptyList()
         if (!p.limit.message()) return true to emptyList()
-        val m = BleMessages.parse(message) ?: return true to emptyList()
+        val m = fromOutside("nearby message") { BleMessages.parse(message) } ?: return true to emptyList()
         return true to
             when (m.type) {
                 "HELLO" -> {
@@ -196,7 +197,7 @@ class NearbyServerCore(
                 }
 
                 "EVENT" -> {
-                    listOfNotNull(SignedEvent.of(m.body)?.let { Effect.Incoming(it, peer) })
+                    listOfNotNull(fromOutside("nearby message") { SignedEvent.of(m.body) }?.let { Effect.Incoming(it, peer) })
                 }
 
                 else -> {

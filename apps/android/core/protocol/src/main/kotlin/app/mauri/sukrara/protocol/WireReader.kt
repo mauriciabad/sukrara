@@ -22,5 +22,16 @@ object WireReader {
 
     /** null for anything that isn't JSON within the bounds. */
     fun read(text: String): JsonElement? =
-        if (text.length > MAX_CHARS) null else runCatching { WireJson.parseToJsonElement(text) }.getOrNull()
+        if (text.length > MAX_CHARS) null else orNull { WireJson.parseToJsonElement(text) }
+
+    /**
+     * [read], null when the message isn't what it should be. Only that: an error of the thread's or the memory's is for
+     * the one who asked, who drops the message and notes it (`:share` `fromOutside`).
+     */
+    internal inline fun <T> orNull(read: () -> T): T? =
+        try {
+            read()
+        } catch (_: RuntimeException) {
+            null
+        }
 }

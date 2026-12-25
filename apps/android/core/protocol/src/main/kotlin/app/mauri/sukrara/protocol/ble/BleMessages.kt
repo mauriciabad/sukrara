@@ -130,10 +130,10 @@ object BleMessages {
 
     /** null for anything that isn't `[type, body]`. */
     fun parse(bytes: ByteArray): Message? =
-        runCatching {
+        WireReader.orNull {
             val arr = WireReader.read(bytes.decodeToString()) as JsonArray
             Message((arr[0] as JsonPrimitive).content, arr[1])
-        }.getOrNull()
+        }
 
     /** The HELLO's nonce (1–64 hex) and identity proof (128 hex) if well-formed. */
     fun parseHello(body: JsonElement): Hello? {

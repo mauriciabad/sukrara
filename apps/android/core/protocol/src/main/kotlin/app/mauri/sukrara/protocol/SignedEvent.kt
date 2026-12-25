@@ -42,7 +42,7 @@ data class SignedEvent(
          * text first; null for anything that isn't an event object.
          */
         fun of(json: JsonElement?): SignedEvent? =
-            json?.let { runCatching { WireJson.decodeFromJsonElement(serializer(), it) }.getOrNull() }
+            json?.let { WireReader.orNull { WireJson.decodeFromJsonElement(serializer(), it) } }
     }
 }
 
