@@ -67,7 +67,9 @@ struct SettingsSchemaTests {
         var choice = SourceChoice()
         choice.current = .init(person: .yours, kind: .nightscout)
         choice.site = "https://example.com"
-        choice.picks = [SourceKind.libreLinkUp.rawValue: "a", SourceKind.dexcomShare.rawValue: "b"]
+        choice.picks = [
+            PhoneModel.SourceKind.libreLinkUp.rawValue: "a", PhoneModel.SourceKind.dexcomShare.rawValue: "b",
+        ]
         let stored = try object(try JSONEncoder().encode(choice))
         let read = try #require(stored["current"] as? [String: Any])
         for row in try places("source") { #expect((stored[row.key] ?? read[row.key]) != nil, "\(row.id)") }

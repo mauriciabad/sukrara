@@ -5,7 +5,7 @@ description: What Sukrara keeps on your phone, what it sends where (only when yo
 
 *Sukrara for Android (the Google Play build and the GitHub build), Sukrara for Mac (the App Store version and the
 GitHub version), Sukrara for Garmin (the Sukrara Aura watch face, the Sukrara watch app and Sukrara data field, from
-the Connect IQ store or GitHub) and this website. Last changed 2026-12-24; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
+the Connect IQ store or GitHub), Sukrara for iPhone (in development, nobody can download it yet) and this website. Last changed 2026-12-25; every change is in [the project's history](https://github.com/mauriciabad/sukrara/commits/main/website/src/content/docs/privacy.md).*
 
 **In short:** Sukrara has no account, no server of its own, no analytics, no ads and no crash reporting. Your glucose,
 treatments and settings stay on your phone. Something leaves the phone only when you turn on a feature that sends it,
@@ -141,6 +141,14 @@ from GitHub; the App Store version does neither (the App Store updates it). It k
 your keys in the Mac's Keychain, on that Mac only; nothing goes to iCloud. It also keeps what stopped it the last
 times, if it ever crashed, as on the phone: never a glucose value or a name, and nothing sends it. The camera reads an invite QR code only
 while the scanner is open: nothing is recorded or sent.
+
+## Sukrara for iPhone
+
+In development: nobody can download it yet, and before anybody can, this section will say all it does. One request is its
+alone. A Libre 3 sensor talks only to an app that shows it a certificate. That certificate isn't Sukrara's, so it isn't in
+the app: before its first sensor the iPhone downloads it, a public file, from `arweave.net`, or from `turbo-gateway.com` if
+the first doesn't answer. It keeps the file and doesn't ask again. The request says nothing of you or your sensor; whoever
+runs that address sees your IP address. With any other source it isn't asked for.
 
 ## Sukrara for Garmin
 
