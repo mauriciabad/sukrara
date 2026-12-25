@@ -185,9 +185,20 @@ class LogicProcess(
     /** The ids of the entries the window has. */
     fun logged() = got.mapNotNull { it.m as? Treatments }.last().entries.map { it.getValue("id").jsonPrimitive.content }
 
-    /** The longest time without a line until [until], from the start on (ms). */
-    fun longestSilence(until: Got): Long =
-        got.filter { it.at <= until.at }.let { g -> (listOf(began) + g.map { it.at }).zipWithNext { a, b -> b - a }.max() / 1_000_000 }
+    /** A time without a line, and between which two it was. */
+    data class Silence(val ms: Long, val from: String, val to: String) {
+        override fun toString() = "$ms ms between $from and $to"
+    }
+
+    /**
+     * The longest one until [until], from the start on. The window calls 15 s awake without a line a hang (LogicGuard's `BeatWithin`) and
+     * ends the logic: [WITHOUT_A_LINE_MS] leaves it a third.
+     */
+    fun longestSilence(until: Got): Silence {
+        fun Got.name() = (m as? Beat)?.let { "beat ${it.starting ?: "of the rules"}" } ?: m.javaClass.simpleName
+        val lines = listOf(began to "the start") + got.filter { it.at <= until.at }.map { it.at to it.name() }
+        return lines.zipWithNext { a, b -> Silence((b.first - a.first) / 1_000_000, a.second, b.second) }.maxBy { it.ms }
+    }
 
     fun ms(g: Got) = (g.at - began) / 1_000_000
 
@@ -212,6 +223,7 @@ class LogicProcess(
 
     companion object {
         val KIT = File(System.getProperty("sukrara.kit"))
+        const val WITHOUT_A_LINE_MS = 10_000L
 
         /** The next start over [dir] opens history [id] with no source chosen: what stands in it, whoever was read last. */
         fun opensNext(
