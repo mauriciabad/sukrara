@@ -176,7 +176,7 @@ struct AccountPage: View {
                     .onSubmit(signIn)
             } footer: {
                 if kind == .nightscout {
-                    Text("Leave the token empty if the site shows its glucose to anyone.")
+                    Text("Leave the token empty if anyone can see its glucose without one.")
                 } else {
                     Text("Sent only to \(Words.name(kind)), and kept on this phone.")
                 }
@@ -282,7 +282,8 @@ struct AccountPage: View {
     // MARK: Its words
 
     private var title: LocalizedStringKey {
-        kind == .nightscout ? "Connect your Nightscout" : "Sign in to \(Words.name(kind))"
+        guard kind == .nightscout else { return "Sign in to \(Words.name(kind))" }
+        return whose == .yours ? "Connect your Nightscout" : "Connect their Nightscout"
     }
 
     private var line: LocalizedStringKey {
@@ -295,8 +296,8 @@ struct AccountPage: View {
             "With the account of the Dexcom app. Share must be on there, with at least one follower."
         case (.dexcomShare, .theirs):
             "With the account of their Dexcom app, not a follower's. Share must be on there, with at least one follower."
-        case (_, .yours): "The address of your site, and a token if it needs one."
-        case (_, .theirs): "The address of their site, and a token if it needs one."
+        case (_, .yours): "The address of your Nightscout site, and a token if it needs one."
+        case (_, .theirs): "The address of their Nightscout site, and a token if it needs one."
         }
     }
 
@@ -317,8 +318,8 @@ struct AccountPage: View {
     }
 }
 
-/// Said where a source from the internet is chosen, and nowhere else: iOS decides when a sleeping app may ask.
-private struct LateNote: View {
+/// Said where a source from the internet or another phone is chosen, and nowhere else: iOS decides when a sleeping app may ask.
+struct LateNote: View {
     var body: some View {
         Section {
         } footer: {
