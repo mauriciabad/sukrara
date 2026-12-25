@@ -14,7 +14,7 @@ struct NightAlertsView: View {
     var body: some View {
         let night = draft.rules.night
         let theirs = Greyed.unless(
-            !model.alerts.mirroring,
+            !model.alerts.settingsFromThem,
             model.followed.whose == .yours ? "Comes from your other phone" : "Comes from their phone")
         let allOff = Greyed.unless(draft.rules.on, "Needs Alerts on")
         List {

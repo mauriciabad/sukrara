@@ -14,7 +14,7 @@ extension AlertFacts {
         let ui = alerts.ui
         rules = alerts.settings
         mirroring = alerts.mirroring
-        settingsFromThem = alerts.mirroring
+        settingsFromThem = alerts.settings.source == .wearer
         active = ui.active.values.compactMap { up in
             // one that still waits to ring (*Wait before alerting*) is nothing yet
             guard up.firedAt != nil || up.quiet != nil else { return nil }

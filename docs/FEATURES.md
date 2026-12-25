@@ -6373,7 +6373,10 @@ from the other phone; else *It is new, and an alert can still fail. Keep your ot
 there is no way back to the standard values in one step. *Alerts off*, *one alert off* → the same switch. *Alarms refused* →
 *Ring Like an Alarm* is greyed with *Open Settings*. *Their settings apply* → switch, level, repeat and the card's pages are
 grey, *Comes from their phone*, all but the unit; *Settings From* › *This iPhone* and back, one's own levels are kept. *No
-Readings* stays this iPhone's own. *Settings From* shows only for another Sukrara: an account sends no settings.
+Readings* stays this iPhone's own. *Settings From* shows only for another Sukrara: an account sends no settings. *Asked to follow, no
+answer yet* → beside a sensor or an account of one's own all of it is one's own and can be changed. With nothing else, the levels are
+Sukrara's standard and grey already, *Comes from their phone*, until theirs come; what each iPhone chooses for itself can be set, and
+one's own levels and night are kept: *Settings From* › *This iPhone*, *Cancel Request* or another source brings them back.
 
 ## Night alerts, automatic mute and sounds (iPhone)
 
@@ -6409,7 +6412,8 @@ Seen on the simulator with made-up glucose, where iOS took the sounds chosen; **
 **States and exits**: *Night Alerts off* → the switch; the page lists the day's alerts, each leading to its page. *On, by day* →
 the row says 22:00–7:00. *On now* → *On now · until 7:00* there and on the page, the bell's menu on home; out by the switch,
 other hours, or their end. *Starts and Ends the same* → they never apply, said in red and on the row (*Never apply*). *Asked
-first* → its button (*Turn Off*, *Turn On*, *No Sound*, *Change*), or a tap beside the question: nothing changed. *An automatic mute on* → its switch; one
+first* → its button (*Turn Off*, *Turn On*, *No Sound*, *Change*), or a tap beside the question: nothing changed. *A wheel of the
+hours open* → a tap beside it: its time is chosen then. *An automatic mute on* → its switch; one
 that quiets an alert now is on home, with *Alert Me Anyway* after a treatment. *Following with their settings* → switches,
 hours, levels, repeats and automatic mutes are grey, *Comes from their phone*; *Ring Like an Alarm*, the sounds and *No
 Readings* stay one's own. *No Sound* → the alert only shows, *Ring Like an Alarm* is grey, *Needs a sound*; choose another. *A

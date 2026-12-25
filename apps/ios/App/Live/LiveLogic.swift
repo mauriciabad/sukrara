@@ -132,7 +132,13 @@ final class LiveLogic: Logic {
         tell(.look(look))
         tell(.sensorEnd(sensorEnd))
         tell(.source(state.source))
-        if let id = state.history { await open(id) } else { await openPast() }
+        if let id = state.history {
+            await open(id)
+        } else {
+            await openPast()
+            // the rules began with one's own, and somebody's may be waited for
+            applySettings()
+        }
         tellHistory()
         tell(.pump(pump))
         tell(.link(link))
@@ -551,13 +557,12 @@ final class LiveLogic: Logic {
 
     /// `new` as the person's own settings.
     private func mine(_ new: AlertSettings) -> AlertSettings {
-        var mine = new
-        if !state.source.isLinked {
-            mine.source = own.source
-        } else if alerts.mirroring {
-            // the page showed the wearer's levels
-            mine = new.keeping(own, shown: alerts.settings)
-        }
+        // whose levels the page showed, the rules in force say: the followed person's, also what stands in for them while a
+        // request waits, and until the next source's glucose is here. What is theirs is never kept as one's own
+        let shown = alerts.settings
+        var mine = shown.source == .wearer ? new.keeping(own, shown: shown) : new
+        // *Settings From* wasn't touched, or isn't there
+        if !state.source.isLinked || new.source == shown.source { mine.source = own.source }
         return mine
     }
 
