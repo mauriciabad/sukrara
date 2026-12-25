@@ -144,11 +144,11 @@ while the scanner is open: nothing is recorded or sent.
 
 ## Sukrara for iPhone
 
-In development: nobody can download it yet, and before anybody can, this section will say all it does. One request is its
-alone. A Libre 3 sensor talks only to an app that shows it a certificate. That certificate isn't Sukrara's, so it isn't in
+In development: nobody can download it yet, and before anybody can, this section will say all it does. One request only this
+app makes. A Libre 3 sensor talks only to an app that shows it a certificate. That certificate isn't Sukrara's, so it isn't in
 the app: before its first sensor the iPhone downloads it, a public file, from `arweave.net`, or from `turbo-gateway.com` if
 the first doesn't answer. It keeps the file and doesn't ask again. The request says nothing of you or your sensor; whoever
-runs that address sees your IP address. With any other source it isn't asked for.
+runs that address sees your IP address. With any other source it isn't made.
 
 ## Sukrara for Garmin
 

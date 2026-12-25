@@ -152,10 +152,10 @@ glucosa ni un nombre, y nada lo envía. La cámara lee un código QR de invitaci
 ## Sukrara para iPhone
 
 En desarrollo: nadie puede descargarla todavía y, antes de que se pueda, esta sección dirá todo lo que hace. Hay una petición
-que solo hace ella. Un sensor Libre 3 solo habla con una app que le muestra un certificado. Ese certificado no es de Sukrara,
+que solo hace esta app. Un sensor Libre 3 solo habla con una app que le muestra un certificado. Ese certificado no es de Sukrara,
 así que no va en la app: antes de su primer sensor, el iPhone lo descarga, un archivo público, de `arweave.net`, o de
 `turbo-gateway.com` si el primero no responde. Guarda el archivo y no vuelve a pedirlo. La petición no dice nada de ti ni de
-tu sensor; quien lleva esa dirección ve tu dirección IP. Con cualquier otra fuente no se pide.
+tu sensor; quien lleva esa dirección ve tu dirección IP. Con cualquier otra fuente no se hace.
 
 ## Sukrara para Garmin
 
