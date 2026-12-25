@@ -46,10 +46,11 @@ class GivenWayTest {
         shows(HERS)
     }
 
+    /** Hers was the last one in a history that goes on: for some minutes after it one's own are the same measurement (ReadingRank). */
     private fun LogicProcess.readsOwn(same: Boolean? = null) {
         assertNull(ask { Choose(it, "yours", "libreLinkUp", same = same, history = history) })
         assertNull(ask { SignIn(it, "libreLinkUp", "made-up@example.com", "right") })
-        shows(OWN)
+        shows(OWN, if (same == true) 260 else 60)
     }
 
     private fun entry(id: String, grams: Int) =
@@ -92,7 +93,9 @@ class GivenWayTest {
                 p.readsOwn()
                 mine = p.logs(33)
                 relay.back()
-                assertTrue("this PC and her phone hear each other again", within(120) { ana.followers() == 0 || p.last<Link>().path == "internet" })
+                // beside another source the link doesn't say how it is heard: her phone does
+                if (!left) assertNull(p.ask { ProfileIs(it, "The PC") })
+                assertTrue("this PC and her phone hear each other again", within(120) { ana.followers() == 0 || "The PC" in ana.names() })
                 Thread.sleep(8_000)
             }
             process(llu, relay).use { p ->
@@ -158,8 +161,8 @@ class GivenWayTest {
                 if (left) assertNull(p.ask { LeaveThem(it, keep = true) })
                 assertNull(p.ask { Choose(it, "yours", "nightscout", same = same, history = p.history) })
                 assertNull(p.ask(60) { Site(it, "nightscout", site.url, site.token, treatments = true, history = p.history) })
-                // hers stays up to its last minute (`HistoryFence`); the site is asked again when its next reading should be there
-                p.shows(OWN, 180)
+                // hers was the last one, as in `readsOwn`
+                p.shows(OWN, if (same == true) 260 else 60)
                 val mine = p.logs(33)
                 assertTrue("one's own goes there", within(40) { mine in site.ids() })
                 relay.back()

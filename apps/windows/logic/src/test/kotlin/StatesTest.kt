@@ -267,7 +267,7 @@ class StatesTest {
         }
 
     /** LibreLinkUp's sensor and way, and this PC's own log: written, changed, deleted, kept over a start and apart from another's. */
-    @Test fun ownLogBesideLibreLinkUp() =
+    @Test fun ownLogBesideLibreLinkUp(): Unit =
         FakeLibreLinkUp().use { server ->
             server.two = true
             val now = System.currentTimeMillis()

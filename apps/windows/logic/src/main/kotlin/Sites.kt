@@ -111,6 +111,7 @@ class Sites(
             slots = logic.data.historyImport::slotsPerHour,
             wakes = logic.wakes,
             movePump = { from, to -> logic.pumpHub.moved(from, to) },
+            settled = { logic.histories.value != null },
         )
 
     /** When the site last answered; told once its readings had the time to be stored, or it would look like one that has none. */

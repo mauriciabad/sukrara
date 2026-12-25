@@ -46,6 +46,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
 import java.time.Duration
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -311,6 +312,33 @@ class PumpHubTest {
             assertNull(hub.state.value.status)
             assertNull(store.rows("minimed")?.status)
             assertEquals(listOf("minimed"), store.attached().map { it.id })
+        }
+
+    /** #402: a full phone: the card has nothing of the other person's at once, and whoever asked hears to ask again. */
+    @Test
+    fun forgetLetsGoAlsoWhenTheStoreRefuses() =
+        runTest {
+            var full = true
+            val store = FakePumpStore()
+            val hub = hub()
+            hub.open(
+                object : PumpStore by store {
+                    override suspend fun deleteAll() {
+                        if (full) throw IOException("disk full")
+                        store.deleteAll()
+                    }
+                },
+            )
+            val mm = pump("minimed", PumpRank.PhoneApp)
+            backgroundScope.launch { hub.attach(mm) }
+            runCurrent()
+            mm.emitted.emit(status(1.4))
+            runCurrent()
+            assertTrue(runCatching { hub.forget() }.exceptionOrNull() is IOException)
+            assertNull(hub.state.value.status)
+            full = false
+            hub.forget()
+            assertNull(store.rows("minimed")?.status)
         }
 
     @Test

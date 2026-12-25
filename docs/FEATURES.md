@@ -972,6 +972,19 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   `SourceRecord.forAnotherPerson`): LibreLinkUp's pick (picked again by the rule for the new person: the account
   itself for yours, else the only one; several → the list) and the Nightscout site, which the Connect step only offers
   (*The site read before: check it's yours / theirs*, its saved token kept for it; nothing is read until *Connect*).
+  **Nothing of the person before leaves this phone as the next one's** (Android, #402): one write says the new source and that the
+  history of the one before still has to go (`SourceRecord.leaves`); until all of it is gone nobody outside gets anything
+  (`outgoingSource`, `AppGraph.outgoing`: the one gate). It is asked by sharing (relays and Bluetooth), the LibreView, Nightscout
+  and Tidepool uploads, a Nightscout source's *Treatments both ways*, Health Connect, the broadcasts, the Nightscout API, the xDrip+
+  server, *Export data* and Sukrara on a watch, which gets the new glucose and nothing older. An upload that had begun asks again
+  after it reads. What had waited for a connection, or was held to go up later, goes too. The new source is read, shown and rings
+  meanwhile; the other person's insulin mutes nothing and isn't on the card. The same for another person in the same LibreLinkUp or
+  CareLink account and for another site or Dexcom account of someone else. A year of minutes takes a few seconds (deleted in
+  parts, so it needs about 4 MB free, not the 36 MB it takes up). A delete that fails, also of the last hours kept for a restart, is
+  tried again after 5 seconds, then slower, every 2 minutes at most, and at the next start; what you read and logged since the change
+  stays, and a treatment of the other person that is still listed can't be changed. What you log for someone else is never
+  signed as yours (`ChangeOfPersonTest`, `OnlyYourDosesTest`). *States and exits*: *the earlier history is still on this phone* (home
+  says so after 20 seconds) → by itself once it is deleted, sooner with *Free up space*.
   Then: another Sukrara not joined yet → *Follow someone*; a change of whose glucose, or a sensor, Juggluco or site
   with no reading of its own yet (another source's last reading proves nothing: Nightscout → Juggluco asks to connect
   Juggluco) → its connect step (*Connect Juggluco* says *Juggluco isn't installed on this phone.* until it is); else
@@ -3559,7 +3572,7 @@ them; when a home action can open nothing at all (those pages, the treatment win
 can't open that screen* instead of the tap doing nothing (`OpenScreenTest`). So does every button that opens a page of Android or another app, also one Android refuses (Android 17 keeps Health Connect's permissions page for itself: *Open Health Connect* opens Health Connect): `Context.openPage`, the only way to such a page (`OpenPageTest`). The Nearby devices permission and the LibreView sign-in keep *No readings from the sensor*: the alert checklist
 and Settings › Sensor ask for them.
 
-**One banner slot**, by priority: (0) *Monitoring stopped* (Android stopped the service; shown even while the last value is on screen) → Resume monitoring; (0b) *Your phone's storage is full* / *Sukrara can't save on this phone* (below) → Free up space; (1) *Alerts may not ring* + the alert checklist's first problem (`AlertReadiness`,
+**One banner slot**, by priority: (0) *Monitoring stopped* (Android stopped the service; shown even while the last value is on screen) → Resume monitoring; (0a) *The earlier history is still on this phone* (#402: after a change of whose glucose it couldn't be deleted for 20 seconds, so nothing is shared or uploaded; it goes by itself) → *Free up space*; (0b) *Your phone's storage is full* / *Sukrara can't save on this phone* (below) → Free up space; (1) *Alerts may not ring* + the alert checklist's first problem (`AlertReadiness`,
 the same items and order as setup's permission step) → Fix; (2) *Some saved data was damaged*
 (`DataModule.corruption`) → Review; (3) *Finish setup* (next step) → Continue; (4) *Not backed up*; (5) *Add the glucose
 widget*; (6) *Share with your clinic*. 0–2 are *safety* banners: error-container colours with a filled action at the start (clear of the floating button), drawn right under the card so they're on screen without scrolling, and *Add treatment* turns icon-only while one shows or the page is scrolled; tips use the neutral container. 0–2 can't be dismissed; Finish setup's close = later (back after 24 h until

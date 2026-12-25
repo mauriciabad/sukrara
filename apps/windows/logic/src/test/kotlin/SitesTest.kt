@@ -255,11 +255,8 @@ class SitesTest {
                 p.ready()
                 val now = p.values()
                 assertTrue("mixed: $now", now == setOf(205) || now == setOf(118))
-                val answer = p.connect(a)
-                if (answer != null) {
-                    assertEquals("changed", answer)
-                    assertNull(p.connect(a))
-                }
+                // the change that was cut off may be done only now, behind `ready`: then the window asks anew
+                assertTrue("still changing", within(20) { p.connect(a).also { assertTrue(it, it == null || it == "changed") } == null })
                 p.shows(118)
                 assertTrue("${p.values()}", within(10) { p.values() == setOf(118) })
                 p.sees<Treatments>("this person's own log") { it.amounts() == listOf(22.0, 41.0) }
