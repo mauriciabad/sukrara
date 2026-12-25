@@ -24,7 +24,7 @@ static class InstallHooks
         var paths = SukraraPaths.User(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         Removed(
             new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister, NoNotices,
-            () => TaskbarList.Remove(TaskbarList.Told(paths)));
+            () => TaskbarList.Remove(TaskbarList.Told(paths)), () => AskAgain(paths));
         TheData(paths, DeletesToo, StaysThere);
         return 0;
     }
@@ -79,17 +79,29 @@ static class InstallHooks
     /// <param name="notices">Takes away what Sukrara left with Windows' notifications: its last word (<c>LastWord</c>), an
     /// update's notice, and what is in the list.</param>
     /// <param name="taskbar">Takes the entries of the taskbar button away.</param>
-    internal static void Removed(LoginService login, BackLink link, Action links, Action notices, Action taskbar)
+    /// <param name="again">It started with Windows until now: the setup asks for it again, should it be installed once more
+    /// (<see cref="AskAgain"/>).</param>
+    internal static void Removed(LoginService login, BackLink link, Action links, Action notices, Action taskbar, Action again)
     {
         // another copy's start with Windows is another copy's
         Attempt("Sukrara still starts with Windows", () =>
         {
-            if (login.Status != LoginItem.Status.Off) login.Unregister();
+            if (login.Status == LoginItem.Status.Off) return;
+            login.Unregister();
+            Attempt("the setup won't ask for the start with Windows again", again);
         });
         Attempt("the button to go back stays", link.Remove);
         Attempt("sukrara: links still ask for Sukrara", links);
         Attempt("a notice of Sukrara's stays", notices);
         Attempt("the taskbar button's entries stay", taskbar);
+    }
+
+    /// <summary>The settings may stay for the next installation, and they say that <i>Start with Windows</i> was set up. It no
+    /// longer is, and a PC that restarted would give no alerts, with nobody told.</summary>
+    internal static void AskAgain(SukraraPaths paths)
+    {
+        if (File.Exists(paths.Settings))
+            SetupFlow.AskAgain(new FileSettingsStore(paths.Settings), SetupFlow.Step.OpenAtLogin);
     }
 
     static void NoNotices()

@@ -861,7 +861,8 @@ version can't read glucose yet*, and doesn't open the setup by itself.
 - **The first run** opens by itself once, only where glucose can be read. An answer never stops a source in use: *Yes* reads it until somebody
   is followed, and another source takes its place once it has connected, never by a sign-in that was cancelled. A step whose answer isn't true any
   more (going back and choosing another way) is open again. An invite that opens Sukrara for the first time shows after the
-  first page, which says what Sukrara isn't.
+  first page, which says what Sukrara isn't. Its last page says that the PC gives no alerts while it sleeps, with *Power settings…*. Removed
+  and installed again over the data that stayed, it asks for *Start with Windows* anew: that entry goes with the installation.
 - **The icon behind the ^** (`HiddenIcon`): with *Only the icon* chosen and Windows 11 keeping it behind the ^, the panel says so once, with
   *Taskbar settings…*. Windows 10 doesn't tell, so there is no tip there. Windows' own list is only read.
 

@@ -180,7 +180,7 @@ static class StartWithWindowsRows
         {
             new SwitchRow(L10n.T("Start with Windows"), host.Login?.IsOn == true, on => host.Login?.Set(on))
             {
-                Detail = L10n.T("After a restart Sukrara goes on by itself. A sleeping or switched-off PC doesn't alert"),
+                Detail = L10n.T("Starts when you sign in. A PC that sleeps, is off or waits for your password doesn't alert"),
                 Greyed = Greyed.Unless(
                     host.Login != null, L10n.T("Not available in this run (development or test build).")),
                 Settings = ["general.openAtLogin"],
