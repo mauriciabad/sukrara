@@ -48,17 +48,25 @@ import okhttp3.OkHttpClient
 class LocalRelay : AutoCloseable {
     private val port = ServerSocket(0).use { it.localPort }
     val url = "ws://127.0.0.1:$port"
-    private val process: Process
+    private var process = started()
 
-    init {
+    private fun started(): Process {
         val python = if ("windows" in System.getProperty("os.name").lowercase()) "python" else "python3"
         val file = File(System.getProperty("sukrara.contracts")).resolveSibling("tools/relay/relay.py")
-        process = ProcessBuilder(python, file.path, "--port", "$port", "--quiet").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+        val relay = ProcessBuilder(python, file.path, "--port", "$port", "--quiet").redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
         val end = System.nanoTime() + 20_000_000_000
         while (runCatching { Socket("127.0.0.1", port).close() }.isFailure) {
-            check(System.nanoTime() < end && process.isAlive) { "no relay" }
+            check(System.nanoTime() < end && relay.isAlive) { "no relay" }
             Thread.sleep(50)
         }
+        return relay
+    }
+
+    /** Nobody answers at [url], until it is [back], empty. */
+    fun away() = close()
+
+    fun back() {
+        process = started()
     }
 
     override fun close() {
