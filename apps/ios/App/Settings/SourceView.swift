@@ -29,7 +29,8 @@ struct SourceView: View {
                 Section {
                     Button(model.source.kind == nil ? "Choose Source" : "Change Source") { change = .whose }
                 } footer: {
-                    if model.source.kind != nil {
+                    // the one that waits says it already
+                    if model.source.kind != nil, model.source.next == nil {
                         Text("The one in use goes on, with its alerts, until the new one gives glucose.")
                     }
                 }

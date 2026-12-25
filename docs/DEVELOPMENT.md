@@ -457,7 +457,10 @@ Appendix G finding 17, `DevOnline`): `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8
 `tools/librelinkup-probe/fake.py`, `SUKRARA_DEV_DEXCOMSHARE=http://127.0.0.1:8772` Dexcom Share's to
 `tools/dexcom-share-fake/fake.py`, `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767` sends MiniMed's CareLink calls and its sign-in page to
 `tools/carelink-probe/fake.py` (any username, password `wrong` refused; knobs in its README), `SUKRARA_DEV_NIGHTSCOUT=1` runs the Nightscout source for a site on this Mac's
-loopback (any stub answering Nightscout's API); such a run keeps its accounts in memory, never the login Keychain.
+loopback (`tools/nightscout-fake/fake.py`: glucose, log and a pump); such a run keeps its accounts in memory, never the login Keychain.
+An iPhone debug build does the same with `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, a relay 7447 with
+`tools/relay/wearer.py` as the person followed; a Nightscout site is typed, `http://127.0.0.1:8773`): files and secrets of
+its own, *Example data* over every page, and no alert, widget or Live Activity.
 
 **The synthetic pump** (docs/54 A2, [`contracts/pump/synthetic.json`](../contracts/pump/synthetic.json)): nine
 made-up days ending now, as a dose-only pump-run 780G-like source (`pump`) or a phone-run loop reporting rates
