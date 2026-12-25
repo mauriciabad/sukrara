@@ -1198,6 +1198,18 @@ class LibreViewUploaderTest {
             assertEquals(listOf(old or 18_730L, old or 18_735L, LibreViewPayload.histor("3MH000EFGH") or 60L), glucoseRecords())
         }
 
+    /** A phone whose battery died can start months back until it has the network: what waits for the person's word still does. */
+    @Test
+    fun `a clock far behind for a moment moves no moment that protects from sending twice`() {
+        val t = now.epochSecond
+        val state = LvState(aloneFrom = t, lastOkMs = t * 1000, sensors = listOf(LvSensorState("3MH000ABCD", scannedS = t)))
+        assertEquals(state, LibreViewQueue.noted(state, "3MH000ABCD", t, t - 300 * 86_400L))
+        // a clock that was ahead then is put right
+        val ahead = state.copy(lastOkMs = (t - 86_400) * 1000)
+        val put = LibreViewQueue.noted(ahead, "3MH000ABCD", t, t - 3600)
+        assertEquals(listOf(t - 3600, t - 3600), listOf(put.aloneFrom, put.sensors.single().scannedS))
+    }
+
     @Test
     fun `what a sensor before had left is kept for 30 days, not for ever`() {
         val t = now.epochSecond

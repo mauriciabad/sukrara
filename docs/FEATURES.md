@@ -7355,7 +7355,9 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   the sensor (heard every minute, at most 5 minutes of silence) or, if it wasn't, *Take over* / the hand-over itself. So what
   the sensor kept for a phone that was away or off (its last 24 hours) goes up as before while LibreView names no other device.
   The sensor tells a value 16 minutes after it measured it, so the last quarter of an hour before a scan is the new phone's to
-  send, after the hand-over from the Libre app too. What waits stays in `libreview-unsent`, over restarts and the next sensor,
+  send, after the hand-over from the Libre app too. A moment that is later than now came from a clock that was ahead, and becomes
+  now; not while LibreView took something later than now: then the clock is behind (a phone that starts months back), and nothing
+  moves. What waits stays in `libreview-unsent`, over restarts and the next sensor,
   and is offered as *Send earlier glucose*. A Libre 1 / 2 through Juggluco has no scan; after a *Take over* it goes up from then
   on, since Juggluco may have sent what came before. Not covered: the sensor on an app that LibreView keeps apart (no other
   device shows) between two scans of one phone.

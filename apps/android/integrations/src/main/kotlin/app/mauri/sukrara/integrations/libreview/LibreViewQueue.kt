@@ -433,7 +433,8 @@ object LibreViewQueue {
     /**
      * [state] with this phone's scan of the sensor in use ([scanned]) noted at [nowS]: its first scan stays the one that counts
      * ([LvOwn]). Not known (0: scanned with a version that didn't keep it) is noted too: a later scan isn't the first then
-     * either. A moment later than now is of a clock that was wrong then: now.
+     * either. A moment later than now is of a clock that was wrong then: now. Unless LibreView took something later than now:
+     * then it is wrong now (a phone that starts months back), and to move a moment would send what another phone sent.
      */
     fun noted(
         state: LvState,
@@ -441,10 +442,11 @@ object LibreViewQueue {
         scanned: Long,
         nowS: Long,
     ): LvState {
-        val known = state.sensors.map { if (it.scannedS > nowS) it.copy(scannedS = nowS) else it }
+        val latest = if (nowS * 1000 < state.lastOkMs) Long.MAX_VALUE else nowS
+        val known = state.sensors.map { it.copy(scannedS = minOf(it.scannedS, latest)) }
         val isNew = serial != null && known.none { it.serial == serial }
         return state.copy(
-            aloneFrom = minOf(state.aloneFrom, nowS),
+            aloneFrom = minOf(state.aloneFrom, latest),
             sensors = if (isNew) (listOf(LvSensorState(serial, scannedS = minOf(scanned, nowS))) + known).take(2) else known,
         )
     }
