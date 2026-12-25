@@ -68,7 +68,7 @@ struct AlertStateFile: AlertStateStoring {
         guard let data = try? Data(contentsOf: url) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        guard let state = try? decoder.decode(AlertState.self, from: data) else {
+        guard StoreFiles.makesSense(data), let state = try? decoder.decode(AlertState.self, from: data) else {
             let issue = StoreFiles.quarantine(url, now: now)
             Self.log.error(
                 "alert state unreadable, kept as \(issue.quarantined?.lastPathComponent ?? "nothing", privacy: .public): starting with alerts on and nothing muted"

@@ -322,7 +322,9 @@ public actor ReadingsFileStore: ReadingsStoring {
 
     static func decode(_ line: Substring) -> Reading? {
         let fields = line.split(separator: ",", omittingEmptySubsequences: false)
-        guard fields.count == 3, let millis = Int64(fields[0]), let mgdl = Int(fields[1]), mgdl > 0 else { return nil }
+        guard fields.count == 3, let millis = Int64(fields[0]), AnswerNumber.sane(Double(millis)) != nil,
+            let mgdl = Int(fields[1]), mgdl > 0
+        else { return nil }
         let rate: Double?
         if fields[2].isEmpty {
             rate = nil

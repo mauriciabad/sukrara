@@ -142,6 +142,29 @@ final class FakeNearby: NearbyTransport {
         await runtime.stop()
     }
 
+    /// Anybody's phone can offer again and again, each time as somebody else: this app doesn't write to all of them.
+    @Test func manyOffersOfAnotherVersionAreNotAllAnswered() async throws {
+        let h = RuntimeHarness(now: v.now)
+        let nearby = FakeNearby()
+        let runtime = runtime(h, nearby)
+        let crypto = NostrSDKCrypto()
+        let this = try Offerer(crypto).info(now: v.now)
+        await runtime.start()
+        await runtime.searchNearby(true)
+        for _ in 0..<60 {
+            let somebody = try crypto.publicKey(of: crypto.generateSecret())
+            nearby.info(
+                BleInfo(
+                    nonce: this.nonce, m: this.m, identity: somebody, relays: [], pairing: this.pairing,
+                    version: Wire.version - 1), .unknown, phone: UUID())
+        }
+        #expect(await eventually { nearby.left.count == 60 })
+        #expect(await eventually { await h.hub.published().count == 20 })
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await h.hub.published().count == 20)
+        await runtime.stop()
+    }
+
     /// #20: a phone posing as the wearer (another identity, any name) answers and approves at once; the Mac shows the
     /// code but follows nobody until the person confirms it, and a different code ends the join with the key removed.
     @Test func aPhonePosingAsTheWearerIsNeverFollowedWithoutTheCode() async throws {

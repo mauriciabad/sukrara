@@ -207,6 +207,7 @@
     "SukraraCore/Model/Trend.swift": "Sukrara.Core/Model/Trend.cs",
     "SukraraCore/Model/TrendRate.swift": "Sukrara.Core/Model/TrendRate.cs",
     "SukraraCore/Model/WearerStatus.swift": "Sukrara.Core/Model/WearerStatus.cs",
+    "SukraraCore/Model/WholeNumber.swift": "Sukrara.Core/Values.cs",
     "SukraraCore/Nightscout/NightscoutEntries.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
     "SukraraCore/Nightscout/NightscoutPoll.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
     "SukraraCore/Nightscout/NightscoutPump.swift": {"none": "the logic's: Android's Kotlin does it for the Windows app (docs/67)"},
