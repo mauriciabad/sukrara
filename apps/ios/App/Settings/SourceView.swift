@@ -285,7 +285,7 @@ struct WhosePeopleView: View {
                             Text(verbatim: Words.person(person))
                             Spacer()
                             if person.id == model.accounts[kind]?.reads {
-                                Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
+                                Image(systemName: "checkmark").foregroundStyle(Color.accentColor).fontWeight(.semibold)
                             }
                         }
                         .contentShape(.rect)
