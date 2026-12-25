@@ -18,6 +18,7 @@ struct HomeView: View {
     @State private var path: NavigationPath
     @State private var job: TreatmentJob?
     @State private var isInvited = false
+    @State private var problem: Problem?
     @Namespace private var plus
 
     /// The form to open once home is there.
@@ -64,6 +65,15 @@ struct HomeView: View {
             model.answersAlert = nil
             job = .add(focus: kind == .carbs ? .carbs : .rapid)
         }
+        // chosen on a notification; a form that is open is finished first
+        .asksToForgetSensor(
+            Binding {
+                model.asksToForgetSensor && job == nil && !isInvited
+            } set: {
+                model.asksToForgetSensor = $0
+            }, $problem
+        )
+        .problemAlert($problem)
         // its link was opened; a form that is open is finished first
         .onChange(of: model.openedInvite, initial: true) {
             if model.openedInvite != nil, !model.isChangingSource { isInvited = true }

@@ -32,7 +32,7 @@ public enum AlertNotificationIDs {
     public static let updateSuffix = ".update"
     /// *Forget This Sensor*: an iPhone's no data while another phone may have, or has, the sensor it reads itself.
     public static let forgetAction = "app.mauri.sukrara.alert.forget"
-    /// A category whose first action is *Forget This Sensor* (only the iPhone posts with it).
+    /// A category whose last action is *Forget This Sensor* (only the iPhone posts with it).
     public static let forgetSuffix = ".forget"
 
     /// One delivered notification per group (a new alert of the group replaces the previous one).

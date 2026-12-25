@@ -21,7 +21,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     /// The person logged a set change from the unexplained-high question, or turned that question off.
     var logSetChange: (() -> Void)?
     var turnHighCheckOff: (() -> Void)?
-    /// *Forget This Sensor* on a No data that says another phone may have it.
+    /// *Forget This Sensor* on a No data that says another phone may have it: it opened Sukrara, which asks.
     var forgetSensor: (() async -> Void)?
 
     /// The notifier the rules tell. `settings`: `AlertController.ringSettings` once it exists.

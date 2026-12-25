@@ -80,6 +80,8 @@ final class AppModel {
 
     /// *Treatment* was chosen on an alert's notification: the form opens at what answers it.
     var answersAlert: TreatmentKind?
+    /// *Forget This Sensor* was chosen on one: home asks, as wherever else it is chosen.
+    var asksToForgetSensor = false
 
     /// A link was opened, and what it leads to isn't known yet or couldn't be used.
     private var opening: OpenedInvite?

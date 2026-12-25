@@ -68,11 +68,18 @@ struct AlertText: Equatable {
     /// The body with why no data comes: the maintenance's end first when known ("Until 23:00 · last reading 22:04 ·
     /// 72 mg/dL"), else the usual body; with a sensor elsewhere, what ends that.
     func body(_ f: AlertFiring, now: Date, why: Why?) -> String {
-        if f.kind == .noData, case .elsewhere = why {
+        if f.kind == .noData, case .elsewhere(let isSure) = why {
+            let en = language == .en
             let ends =
-                language == .en
-                ? "Scan it to read it here again, or forget it here."
-                : "Escanéalo para volver a leerlo aquí, u olvídalo aquí."
+                if isSure {
+                    en
+                        ? "Forget it here, or scan it to read it here again: the other one then stops."
+                        : "Olvídalo aquí, o escanéalo para volver a leerlo aquí: el otro dejará de leerlo."
+                } else {
+                    en
+                        ? "If another phone reads it now, forget it here. If not, keep this iPhone near it."
+                        : "Si ahora lo lee otro móvil, olvídalo aquí. Si no, ten este iPhone cerca."
+                }
             return body(f, now: now) + "\n" + ends
         }
         guard f.kind == .noData, case .maintenance(let ends?) = why, let r = f.reading else {

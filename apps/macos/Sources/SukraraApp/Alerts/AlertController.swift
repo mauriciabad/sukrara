@@ -744,6 +744,9 @@ final class AlertController {
     /// notification says why. nil = monitoring is back (or the person ended it): the note goes.
     func monitoringStopped(_ reason: String?) { notifier.monitoringStopped(reason) }
 
+    /// The person let go of their sensor: the same note says `what`, until `monitoringStopped(nil)`.
+    func monitoringEnded(_ what: String) { notifier.monitoringEnded(what) }
+
     /// Stopped following, following someone new, or moved between a wearer and Juggluco: the readings this Mac watches
     /// are someone else's (#6), so it starts fresh: nothing measures "no data" from the old readings, their alerts go,
     /// and this Mac's Mute all and side mutes end too (a "Mute all until you turn it off" set for one person must not

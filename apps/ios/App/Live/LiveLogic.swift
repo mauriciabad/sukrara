@@ -615,14 +615,22 @@ final class LiveLogic: Logic {
     func signInToLibreView(email: String, password: String) async -> Answer {
         await told(desk.signInToLibreView(email: email, password: password))
     }
-    func forgetSensor() async -> Answer { await told(desk.forgetSensor()) }
+    /// Nothing rings here afterwards: a silent note says so outside until a sensor is scanned or another source chosen.
+    func forgetSensor() async -> Answer {
+        let answer = await told(desk.forgetSensor())
+        if case .success = answer, state.source.lacksSensor {
+            alerts.monitoringEnded(
+                String(
+                    localized:
+                        "This iPhone gets no readings, and nothing here warns you of a low, until you scan a sensor."))
+        }
+        return answer
+    }
 
-    /// *Forget This Sensor* on a notification: Sukrara isn't on the screen, so a note says that nothing rings here now.
-    func forgetSensorFromAlert() async {
-        // iOS may have started the app for just this
+    /// There is a sensor to forget. iOS may have started the app for just this question.
+    func canForgetSensor() async -> Bool {
         await settled()
-        guard state.source.readsSensor, case .success = await forgetSensor() else { return }
-        alerts.monitoringStopped(String(localized: "This iPhone no longer reads the sensor."))
+        return state.source.readsSensor && !state.source.lacksSensor
     }
 
     /// The state that changed with an answer is told before it.

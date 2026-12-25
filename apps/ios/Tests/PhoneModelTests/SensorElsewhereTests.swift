@@ -79,7 +79,7 @@ import UserNotifications
         #expect(ahead.map(\.at) == before.map(\.at) && ahead.map(\.id) == before.map(\.id))
         for note in ahead {
             #expect(note.content.title == Self.maybe)
-            #expect(note.content.body.hasSuffix("Scan it to read it here again, or forget it here."))
+            #expect(note.content.body.hasSuffix("If not, keep this iPhone near it."))
             #expect(note.content.categoryIdentifier.hasSuffix(AlertNotificationIDs.forgetSuffix))
         }
         // it lets this iPhone in again: a glitch
@@ -116,30 +116,42 @@ import UserNotifications
         #expect(!w.notes.ahead.isEmpty && w.notes.ahead.allSatisfy { $0.content.title == "No data" })
     }
 
-    /// *Forget This Sensor* on the notification, with Sukrara asleep or started for it: nothing rings any more, a note says so,
-    /// and it goes once a sensor is read here again.
-    @Test func forgottenFromTheNotification() async {
+    /// *Forget This Sensor* on the notification opens Sukrara, which asks. After the yes nothing rings any more, a note says
+    /// what that means, and it goes once a sensor is read here again.
+    @Test func forgottenNothingRingsAndANoteSaysSo() async {
         let w = await World()
         await w.tell(.why(WhyFacts(isRefused: true)))
+        #expect(await w.logic.canForgetSensor())
         w.desk.forgets = { [desk = w.desk] in
             desk.tell(.source(SourceFacts(person: .yours, kind: .sensor)))
             desk.tell(.history(nil))
         }
-        await w.logic.forgetSensorFromAlert()
+        _ = await w.logic.forgetSensor()
         #expect(w.notes.ahead.isEmpty && w.notes.noData == nil)
-        #expect(w.notes.stopped?.body.hasPrefix("This iPhone no longer reads the sensor.") == true)
+        #expect(
+            w.notes.stopped?.body
+                == "This iPhone gets no readings, and nothing here warns you of a low, until you scan a sensor.")
         #expect(w.notes.stopped?.sound == nil)
+        #expect(await !w.logic.canForgetSensor())
         await w.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
         await w.tell(.history("me"))
         #expect(w.notes.stopped == nil)
     }
 
-    /// Following somebody, there is no sensor to forget.
-    @Test func whereNoSensorIsReadNothingIsForgotten() async {
+    /// Following somebody, there is no sensor to forget: an old notification asks nothing.
+    @Test func whereNoSensorIsReadNothingIsAsked() async {
         let w = await World()
         await w.tell(.source(SourceFacts(person: .theirs, kind: .sukrara)))
-        w.desk.forgets = { Issue.record("forgotten") }
-        await w.logic.forgetSensorFromAlert()
+        #expect(await !w.logic.canForgetSensor())
+    }
+
+    /// Another source goes on beside the sensor that is let go: nothing stopped.
+    @Test func besideAnotherSourceNoNote() async {
+        let w = await World()
+        w.desk.forgets = { [desk = w.desk] in
+            desk.tell(.source(SourceFacts(person: .yours, kind: .libreLinkUp)))
+        }
+        _ = await w.logic.forgetSensor()
         #expect(w.notes.stopped == nil)
     }
 }

@@ -54,7 +54,9 @@ final class Live {
     private static func connect(_ logic: LiveLogic, _ model: AppModel) {
         logic.alerts.canLog = { [weak model] in model?.canLog ?? false }
         logic.alerts.openAddTreatment = { [weak model] side in model?.answersAlert = side.mainKind.treatment }
-        PhoneAlerts.shared.forgetSensor = { [weak logic] in await logic?.forgetSensorFromAlert() }
+        PhoneAlerts.shared.forgetSensor = { [weak logic, weak model] in
+            if await logic?.canForgetSensor() == true { model?.asksToForgetSensor = true }
+        }
         PhoneAlerts.shared.answers(to: logic.alerts)
     }
 

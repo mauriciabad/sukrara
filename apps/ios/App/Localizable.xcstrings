@@ -3504,12 +3504,12 @@
         }
       }
     },
-    "This iPhone no longer reads the sensor." : {
+    "This iPhone gets no readings, and nothing here warns you of a low, until you scan a sensor." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este iPhone ya no lee el sensor."
+            "value" : "Este iPhone no recibe lecturas, y aquí nada te avisa de una baja, hasta que escanees un sensor."
           }
         }
       }
