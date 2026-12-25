@@ -568,6 +568,12 @@ struct FilesTests {
         #expect(world.seen.values.count == 35 && world.seen.log.entries.count == 1)
         #expect(sent() == ["all me [100, 110]"])
         #expect(await engines.engine.log.changed(in: "me", since: .distantPast).isEmpty)
+        // this iPhone's clock is set back: the whole day goes out again, without them
+        engines.engine.clearLines()
+        world.clock.set(forward: -30 * 60)
+        await world.reading(120)
+        #expect(world.seen.values.contains(150))
+        #expect(sent().first == "all me []" && sent().last == "new me [120]")
     }
 
     @Test func whatIsNoGlucoseFile() async throws {
