@@ -315,15 +315,19 @@ import Testing
         #expect(p.minutes.sorted() == Array(1000...1020))
     }
 
-    /// What was told of a sensor that is forgotten, or of the one before, says nothing of the next.
-    @Test func keptTooLateForAnotherSensor() {
+    /// What was told of the sensor before says nothing of the next one, however late it is kept.
+    @Test func keptTooLateForAnotherSensor() throws {
         let p = Phone()
         p.scan()
         p.keeps = false
         p.live(1000...1002)
         p.reader.forget()
+        var next = p.sensor.pairing
+        next.serial = "0Z9Y8X7W6"
+        #expect(p.reader.take(next))
         p.waiting.forEach { $0() }
-        #expect(!FileManager.default.fileExists(atPath: p.folder.appending(path: "sensor-progress.json").path))
+        let file = try Data(contentsOf: p.folder.appending(path: "sensor-progress.json"))
+        #expect(try JSONDecoder().decode(SensorProgress.self, from: file) == SensorProgress(sensor: next.mark))
     }
 
     @Test func aClearNoStopsSoonerThanALostLink() {
@@ -482,6 +486,110 @@ import Testing
         #expect(p.states.last == ReaderState.none)
         #expect(p.store.values.isEmpty)
         #expect(p.facts == nil)
+    }
+
+    /// Hours away: the sensor has its 5-minute values of a day, and its minutes of the last hours only.
+    @Test func hoursAway() {
+        let p = Phone()
+        p.scan()
+        p.live(1000...1000)
+        p.time.pass(3)
+        p.sensor.history(980, [100])
+        p.time.pass(3)
+        p.sensor.minute(999, 119)
+        p.time.pass(7)
+        p.sensor.isNear = false
+        p.sensor.leave()
+        p.sensor.run()
+        p.time.sleep(8 * 3600 - 13)
+        p.sensor.isNear = true
+        p.sensor.near()
+        p.sensor.run()
+        p.sensor.status(1480)
+        p.sensor.glucose(1480, 130)
+        p.sensor.run()
+        #expect(p.sensor.asked.last == Data([1, 0, 1, 0xe9, 0x03, 0, 0]), "from the first missing minute")
+        for first in stride(from: 1005, through: 1455, by: 30) {
+            p.sensor.history(first, Array(repeating: 110, count: 6).enumerated().map { $0.element + $0.offset })
+        }
+        p.time.pass(3)
+        #expect(p.sensor.asked.last?.prefix(2) == Data([1, 1]))
+        for m in 1300...1479 { p.sensor.minute(m, 120) }
+        p.time.pass(10)
+        let away = p.minutes.filter { $0 > 1000 }.sorted()
+        #expect(away.count == Set(away).count)
+        #expect(Set(away).isSuperset(of: stride(from: 1005, through: 1295, by: 5)))
+        #expect(Set(away).isSuperset(of: 1300...1480))
+        #expect(p.readings.allSatisfy { $0.t.timeIntervalSince1970 <= p.time.now })
+        // each at its own time, as if it had been there
+        #expect(Set(p.readings.map(\.t)).count == p.readings.count)
+        // and nothing of it again after a restart
+        let told = p.readings.count
+        p.sensor.drop()
+        p.launch()
+        p.sensor.status(1481)
+        p.sensor.glucose(1481, 130)
+        p.sensor.run()
+        for first in stride(from: 1005, through: 1455, by: 30) {
+            p.sensor.history(first, Array(repeating: 110, count: 6))
+        }
+        for m in 1300...1480 { p.sensor.minute(m, 120) }
+        p.time.pass(20)
+        #expect(p.readings.count == told + 1)
+    }
+
+    /// Started by this iPhone: its warm-up has an end at once, it has nothing from before, and its life is its own.
+    @Test(arguments: [14, 15]) func aSensorFromItsFirstMinute(days: Int) {
+        let p = Phone()
+        var new = p.sensor.pairing
+        new.start = p.time.now
+        new.wear = days * 1440
+        let start = Date(timeIntervalSince1970: p.time.now)
+        #expect(p.reader.take(new))
+        #expect(p.facts == SensorFacts(start: start, warmupEnd: start + 3600, end: start + TimeInterval(days * 86_400)))
+        p.sensor.run()
+        for minute in 0...59 {
+            p.time.pass(60)
+            p.sensor.status(minute)
+            p.sensor.glucose(minute, 55)
+            p.sensor.run()
+        }
+        #expect(p.states.last == .warmingUp(until: start + 3600))
+        #expect(p.readings.isEmpty && p.sensor.connects == 1)
+        p.live(60...62)
+        #expect(p.states.last == .live)
+        #expect(p.minutes == [60, 61, 62])
+        #expect(p.facts?.end == start + TimeInterval(days * 86_400))
+        // past its end it is heard until it says that it ended
+        p.time.sleep(TimeInterval((days * 1440 - 63) * 60))
+        p.sensor.status(days * 1440, state: 5)
+        #expect(p.hasEnded && p.facts?.ended != nil)
+    }
+
+    /// Given to the other phone and taken back: what was told before isn't told again.
+    @Test(arguments: [false, true]) func forgottenAndScannedAgain(restarts: Bool) {
+        let p = Phone()
+        p.scan()
+        p.live(1000...1005)
+        p.time.pass(3)
+        p.sensor.history(980, [100])
+        p.time.pass(10)
+        p.reader.forget()
+        if restarts {
+            p.launch()
+            p.reader.start(fromNothing: true) { if case .readings(let r) = $0 { p.readings += r } }
+        }
+        let told = p.readings.count
+        p.time.pass(600)
+        p.scan()
+        p.sensor.status(1016)
+        p.sensor.glucose(1016, 120)
+        p.sensor.run()
+        p.time.pass(3)
+        for m in 990...1015 { p.sensor.minute(m, 119) }
+        p.time.pass(10)
+        // 1006 to 1016
+        #expect(p.readings.count == told + 11)
     }
 
     // MARK: its times

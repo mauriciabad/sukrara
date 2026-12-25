@@ -14,6 +14,9 @@ struct SensorView: View {
     private var isRead: Bool { model.source.kind == .sensor }
     private var isPaired: Bool { isRead && model.source.pairing == .paired }
 
+    /// Another phone or app scanned it since: a scan here takes it back.
+    private var isTaken: Bool { isPaired && model.why.state == .sensorTaken }
+
     var body: some View {
         EveryMinute { _ in
             List {
@@ -28,7 +31,8 @@ struct SensorView: View {
                             Text("Its days show once it has answered.").foregroundStyle(.secondary)
                         }
                     }
-                    Button("Scan Your Sensor") { scans = .sensor }
+                    if isTaken { Text("Another phone or app reads the sensor").foregroundStyle(.secondary) }
+                    Button(isTaken ? "Scan Again" : "Scan Your Sensor") { scans = .sensor }
                         .greyed(.unless(isRead, "Choose “Sukrara reads your sensor” in Source first"))
                 }
                 if isPaired {
@@ -41,14 +45,14 @@ struct SensorView: View {
                                 Button("Cancel", role: .cancel) {}
                             } message: {
                                 Text(
-                                    "This iPhone then gets no readings and rings no alerts, until you scan a sensor or choose another source. The readings stay."
+                                    "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
                                 )
                             }
                     } header: {
                         Text("Back to Your Other Phone")
                     } footer: {
                         Text(
-                            "Scan the sensor with your other phone, with the same LibreView account. It reads the sensor from then on, and this iPhone stops getting readings."
+                            "Scan the sensor with your other phone, signed in to the same LibreView account: Sukrara or the Libre app reads it there from then on. Then forget it here, or this iPhone rings No Readings."
                         )
                     }
                 }

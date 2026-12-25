@@ -1374,12 +1374,12 @@
         }
       }
     },
-    "It was started with another LibreView account, or by the newest Libre app, which Sukrara can't take over yet. Nothing changed on it. Scan again to sign in with the other account." : {
+    "It was started with another LibreView account, or by the app Libre by Abbott 1.4 or newer, which Sukrara can't take over yet. Nothing changed: what reads it now goes on. If it was another account, scan again and sign in with that one." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se inició con otra cuenta de LibreView, o con la app Libre más nueva, y ese Sukrara aún no puede tomarlo. No ha cambiado nada en él. Escanea otra vez para iniciar sesión con la otra cuenta."
+            "value" : "Lo inició otra cuenta de LibreView, o la app Libre by Abbott 1.4 o más nueva, y ese Sukrara aún no puede tomarlo. No ha cambiado nada: lo que lo lee ahora sigue leyéndolo. Si fue otra cuenta, escanea otra vez e inicia sesión con ella."
           }
         }
       }
@@ -2534,6 +2534,16 @@
         }
       }
     },
+    "Scan Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanear otra vez"
+          }
+        }
+      }
+    },
     "Scan it to read it here again. The other one then stops." : {
       "localizations" : {
         "es" : {
@@ -2550,6 +2560,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escanear sensor nuevo"
+          }
+        }
+      }
+    },
+    "Scan the sensor with your other phone, signed in to the same LibreView account: Sukrara or the Libre app reads it there from then on. Then forget it here, or this iPhone rings No Readings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanea el sensor con tu otro móvil, con la misma cuenta de LibreView: desde entonces lo lee allí Sukrara o la app Libre. Luego olvídalo aquí, o este iPhone avisará de Sin lecturas."
           }
         }
       }
@@ -3020,6 +3040,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El sensor no ha respondido."
+          }
+        }
+      }
+    },
+    "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sensor sigue funcionando para quien lo escanee después. Este iPhone no recibe lecturas ni avisa hasta que escanees un sensor o elijas otra fuente. Las lecturas se conservan."
           }
         }
       }
@@ -5387,32 +5417,12 @@
         }
       }
     },
-    "This iPhone then gets no readings and rings no alerts, until you scan a sensor or choose another source. The readings stay." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este iPhone dejará de recibir lecturas y de avisar hasta que escanees un sensor o elijas otra fuente. Las lecturas se conservan."
-          }
-        }
-      }
-    },
     "Back to Your Other Phone" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volver a tu otro móvil"
-          }
-        }
-      }
-    },
-    "Scan the sensor with your other phone, with the same LibreView account. It reads the sensor from then on, and this iPhone stops getting readings." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escanea el sensor con tu otro móvil, con la misma cuenta de LibreView. Desde entonces lo leerá él, y este iPhone dejará de recibir lecturas."
           }
         }
       }

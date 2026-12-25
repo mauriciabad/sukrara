@@ -167,10 +167,11 @@ public final class Libre3Reader {
             })
     }
 
-    private func startAnew() {
+    /// Nothing was told yet of the sensor `mark`; what is still on its way to the disk for the one before comes too late.
+    private func startAnew(_ mark: String) {
         era += 1
-        progress = SensorProgress()
-        try? FileManager.default.removeItem(at: progressFile)
+        progress = SensorProgress(sensor: mark)
+        write(progress)
     }
 
     private func write(_ progress: SensorProgress) {
@@ -205,7 +206,8 @@ public final class Libre3Reader {
         self.tell = tell
         isStarted = true
         if isBlind { load() }
-        if fromNothing { startAnew() }
+        // without a sensor there is nothing to ask for, and one that comes back still knows what was told
+        if fromNothing, let mark = pairing?.mark { startAnew(mark) }
         tell(.facts(facts))
         connect()
     }
@@ -376,8 +378,10 @@ public final class Libre3Reader {
         disconnect()
         let isSame = pairing?.serial == new.serial
         var new = new
-        // iOS's id stays the sensor's, and so do its values
-        if isSame { new.peripheral = pairing?.peripheral } else { startAnew() }
+        // iOS's id stays the sensor's
+        if isSame { new.peripheral = pairing?.peripheral }
+        // and what was told of it, also when it was forgotten in between; another one's counts no more
+        if progress.sensor != new.mark { startAnew(new.mark) }
         if new.start == 0, isSame { new.start = pairing?.start ?? 0 }
         pairing = new
         isBlind = false
@@ -388,13 +392,13 @@ public final class Libre3Reader {
         return isKept
     }
 
-    /// The sensor goes on, for whoever scans it next; this iPhone keeps nothing of it.
+    /// The sensor goes on, for whoever scans it next. This iPhone keeps no key of it, only how far its values are told,
+    /// for the case that it is scanned here again.
     public func forget() {
         log.add("the sensor is forgotten")
         disconnect()
         pairing = nil
         do { try secrets.remove(Self.pairingName) } catch { log.add("couldn't be removed, \(error.short)") }
-        startAnew()
         tell(.facts(nil))
         set(.none)
     }
