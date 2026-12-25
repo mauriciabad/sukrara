@@ -38,7 +38,7 @@ object Derive {
     private fun scalar(ikm: ByteArray, salt: String, info: String): SecretKey {
         for (ctr in 0 until 256) {
             val suffix = if (ctr == 0) ByteArray(0) else byteArrayOf(ctr.toByte())
-            val k = hkdf(ikm, salt.toByteArray(), info.toByteArray() + suffix)
+            val k = hkdf(ikm, salt.encodeToByteArray(), info.encodeToByteArray() + suffix)
             val v = BigInteger(1, k)
             if (v.signum() > 0 && v < N) return SecretKey.ofBytes(k)!!
         }

@@ -2629,6 +2629,11 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] A new sensor: the Live Activity goes on through its warm-up, says when it is ready, and has the first value by itself.
 - [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card and its actions, and goes through the graph's
       readings (up and down), its hours (three fingers) and its audio graph.
+- [ ] Sharing one's own glucose: invite with the QR code and with the link, the same four digits on both, *Allow*; the readings, a dose
+      and an alert there; locked for 20 minutes with one's own sensor: every reading there within 15 seconds; *Off* and on; end for one
+      and for all: their Sukrara says so. Then follow somebody else: nothing of theirs reaches one's own followers. *Night Alerts* on for the
+      first time, then a low of its own: with *Their settings* the other phone has the same night within seconds, and that low rings there
+      too; off again: it goes there at once.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
 
 ## Q29 Website

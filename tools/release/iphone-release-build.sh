@@ -14,12 +14,20 @@ xcodebuild -quiet -project apps/ios/Sukrara.xcodeproj -scheme iPhone -configurat
 app="$out/Build/Products/Release-iphonesimulator/Sukrara.app"
 [ -d "$app/PlugIns" ] || { echo "no widget in $app" >&2; exit 1; }
 found=0
+# whether a file has one of these words. Not `grep -q`: it leaves at the first one, `strings` is ended for it, and with pipefail that
+# reads as *not there*
+has() { strings -a "$1" | grep -E "$2" > /dev/null; }
 while IFS= read -r bin; do
   # the made-up people, sensors and servers of App/Debug, SourcePlaces.fake and SimulatedSensor
-  if strings -a "$bin" | grep -Eq 'ExampleDesk|ScriptedLogic|ScriptedAccounts|SimulatedSensor|DebugScene|fakeServers|Loopback(Relay|LibreLinkUp|DexcomShare)'; then
+  if has "$bin" 'ExampleDesk|ScriptedLogic|ScriptedAccounts|SimulatedSensor|DebugScene|fakeServers|Loopback(Relay|LibreLinkUp|DexcomShare)'; then
     echo "debug code in $(basename "$bin")" >&2
     found=1
   fi
 done < <(find "$app" -type f -perm -u+x)
+# Android's sharing engine is in it (apps/ios/Kotlin), else nobody could follow this iPhone
+has "$app/Sukrara" 'WearerSharing' || {
+  echo "no Kotlin in $app: sharing is missing" >&2
+  found=1
+}
 [ "$found" = 0 ] && echo "iPhone Release build: $(du -sh "$app" | cut -f1), no debug code in it"
 exit "$found"

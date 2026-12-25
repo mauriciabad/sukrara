@@ -64,6 +64,7 @@ private struct Life: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .background { FirstTouch { logic.touched() } }
             .onChange(of: phase, initial: true) {
                 switch phase {
                 case .active:
@@ -116,6 +117,7 @@ private struct Life: ViewModifier {
             .onChange(of: phase) { old, _ in if old == .background { stage.comeBack() } }
             #if targetEnvironment(simulator)
                 .onChange(of: phase, initial: true) { if phase == .active { ExampleOutside.atLaunch() } }
+                .task(id: stage.run) { await ExampleOutside.notify(stage.model) }
             #endif
         }
     }
@@ -151,7 +153,7 @@ struct RootView: View {
             }
         }
         .modifier(StaysLit())
-        // an invite, also the one that started the app
+        // an invite, also the one that started the app; the Live Activity and the widgets too
         .onOpenURL { model.open($0) }
         // Settings may have changed what iOS allows while the app was away
         .onChange(of: phase, initial: true) {

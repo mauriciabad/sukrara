@@ -122,6 +122,9 @@ interface OwnerNearby {
     /** "Forget this device": drops the links [follower]'s proof named. */
     fun forget(follower: String)
 
+    /** The events of [which] go to nobody who connects from now on. */
+    fun forgetEvents(which: (SignedEvent) -> Boolean) = Unit
+
     /** The engine side: the stream id and followers for INFO and the identity proof, and incoming events. */
     interface Host : NearbyServerCore.Host {
         fun onEvent(event: SignedEvent, peer: String)

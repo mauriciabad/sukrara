@@ -7,7 +7,7 @@ import SwiftUI
 
 /// The pages home pushes.
 enum HomeRoute: Hashable {
-    case log, settings, following, source
+    case log, settings, following, source, sharing
     case sensor(SensorStep)
 }
 
@@ -47,6 +47,7 @@ struct HomeView: View {
                 case .settings: SettingsView()
                 case .following: FollowingView()
                 case .source: SourceView()
+                case .sharing: SharingView()
                 case .sensor(let step):
                     SensorStepPage(step: step) { answer in
                         switch answer {
@@ -59,6 +60,7 @@ struct HomeView: View {
             }
         }
         .modifier(ShakeToUndo())
+        .modifier(OpensSharing(path: $path))
         .task { if let first { job = first } }
         .onChange(of: model.answersAlert, initial: true) {
             guard let kind = model.answersAlert else { return }
@@ -150,6 +152,7 @@ private struct GlucosePage: View {
             } openSource: {
                 path.append(HomeRoute.source)
             }
+            SharingSignRow(now: now)
             RecentLog(now: now, undos: undos, isTitleInSight: $isLogTitleInSight, path: $path, job: $job)
         }
         .undoBar(isLogTitleInSight ? nil : undos.last, seconds: 10)

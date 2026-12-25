@@ -13,6 +13,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
+import java.lang.Math
 
 /** A payload that breaks the spec: the event carrying it is rejected with [reason]. */
 open class InvalidPayload(val reason: String) : Exception(reason)

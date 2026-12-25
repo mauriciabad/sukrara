@@ -15,6 +15,7 @@ import app.mauri.sukrara.protocol.ble.Reassembler
 import app.mauri.sukrara.share.fromOutside
 import kotlinx.serialization.json.JsonObject
 import java.security.SecureRandom
+import kotlin.concurrent.Volatile
 
 /**
  * The follower's protocol over one Bluetooth connection to a wearer's phone, without android.bluetooth (tests drive it
@@ -175,6 +176,6 @@ class NearbyLink(
         private val random = SecureRandom()
 
         /** 16 fresh random bytes, lowercase hex (B§5). */
-        fun nonce(): String = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
+        fun nonce(): String = ByteArray(16).also(random::nextBytes).toHexString()
     }
 }

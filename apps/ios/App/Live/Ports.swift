@@ -16,7 +16,8 @@ nonisolated enum SourceNews: Sendable {
     /// What is chosen, and how far a sensor's pairing is: at every start before anything else, and at every change.
     case source(SourceFacts)
     /// Whose glucose comes from here on: an id that is the same for the same person for ever, and never another's. nil =
-    /// nobody's: no source, a sensor not paired yet, a follow not accepted yet. *No data* counts from it.
+    /// nobody's: no source, a sensor not paired yet, a follow not accepted yet. *No data* counts from it. It is of the person in
+    /// the last `source`, and comes again when that one is said to be somebody else.
     case history(String?)
     /// New ones, or ones that fill a gap, in any order; the hub sorts, merges and keeps them.
     case readings([Reading])

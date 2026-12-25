@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import ActivityKit
+import SukraraCore
 import SukraraGraph
 import SwiftUI
 import WidgetKit
@@ -25,6 +26,8 @@ struct GlucoseLiveActivity: Widget {
             .activityBackgroundTint(Color(cgColor: GlucoseCard.widgetBackground(dark: true)))
             .activitySystemActionForegroundColor(.white)
             .privacySensitive()
+            // a tap says that somebody is there (as on `CardWidget`)
+            .widgetURL(URL(string: SukraraIDs.Link.panel))
         } dynamicIsland: { context in
             let shown = Shown(context)
             return DynamicIsland {
@@ -49,30 +52,42 @@ struct GlucoseLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                if let warmUp = shown?.warmUp {
-                    WarmUpRing(warmUp: warmUp)
-                } else {
-                    Text(verbatim: shown?.now ?? GlucoseCard.noValueText).bold().monospacedDigit()
-                        .foregroundStyle(shown?.colour ?? .secondary)
+                // each small part has the link itself: with only the whole island's, a tap opened Sukrara and brought it no word of it
+                // (simulator, iOS 27.0), so it answered nothing
+                Group {
+                    if let warmUp = shown?.warmUp {
+                        WarmUpRing(warmUp: warmUp)
+                    } else {
+                        Text(verbatim: shown?.now ?? GlucoseCard.noValueText).bold().monospacedDigit()
+                            .foregroundStyle(shown?.colour ?? .secondary)
+                    }
                 }
+                .widgetURL(URL(string: SukraraIDs.Link.panel))
             } compactTrailing: {
-                if let warmUp = shown?.warmUp {
-                    Self.time(to: warmUp.upperBound).foregroundStyle(.secondary)
-                } else if let shown, shown.now != nil {
-                    Text(verbatim: shown.look.arrowText ?? "").bold().foregroundStyle(shown.colour)
-                } else if let shown, !shown.waits {
-                    // how long ago the reading was
-                    Self.time(to: shown.at).foregroundStyle(.secondary)
+                Group {
+                    if let warmUp = shown?.warmUp {
+                        Self.time(to: warmUp.upperBound).foregroundStyle(.secondary)
+                    } else if let shown, shown.now != nil {
+                        Text(verbatim: shown.look.arrowText ?? "").bold().foregroundStyle(shown.colour)
+                    } else if let shown, !shown.waits {
+                        // how long ago the reading was
+                        Self.time(to: shown.at).foregroundStyle(.secondary)
+                    }
                 }
+                .widgetURL(URL(string: SukraraIDs.Link.panel))
             } minimal: {
-                if let warmUp = shown?.warmUp {
-                    WarmUpRing(warmUp: warmUp)
-                } else {
-                    Text(verbatim: shown?.now ?? GlucoseCard.noValueText).bold().monospacedDigit()
-                        .minimumScaleFactor(0.7)
-                        .foregroundStyle(shown?.colour ?? .secondary)
+                Group {
+                    if let warmUp = shown?.warmUp {
+                        WarmUpRing(warmUp: warmUp)
+                    } else {
+                        Text(verbatim: shown?.now ?? GlucoseCard.noValueText).bold().monospacedDigit()
+                            .minimumScaleFactor(0.7)
+                            .foregroundStyle(shown?.colour ?? .secondary)
+                    }
                 }
+                .widgetURL(URL(string: SukraraIDs.Link.panel))
             }
+            .widgetURL(URL(string: SukraraIDs.Link.panel))
         }
     }
 

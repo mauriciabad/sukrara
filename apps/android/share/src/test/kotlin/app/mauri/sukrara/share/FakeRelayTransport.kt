@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class FakeRelayTransport(var answering: Int = 1) : RelayTransport {
     val published = mutableListOf<SignedEvent>()
+
+    /** What a pool that no relay answers would still send: all of it but what has a newer version, or was to be forgotten. */
+    val waiting = mutableListOf<SignedEvent>()
     val stored = mutableListOf<SignedEvent>()
     val subscriptions = mutableMapOf<String, List<RelayFilter>>()
     var started = false
@@ -47,6 +50,12 @@ class FakeRelayTransport(var answering: Int = 1) : RelayTransport {
 
     override fun publish(event: SignedEvent) {
         published += event
+        event.tag("d")?.let { d -> waiting.removeAll { it.pubkey == event.pubkey && it.tag("d") == d } }
+        waiting += event
+    }
+
+    override fun forget(which: (SignedEvent) -> Boolean) {
+        waiting.removeAll(which)
     }
 
     /** How often the engine asked to reconnect now (the network came back). */

@@ -22,6 +22,12 @@
                         Text(verbatim: "Scene")
                     }
                     .pickerStyle(.navigationLink)
+                    Picker(selection: Bindable(stage).sharing) {
+                        ForEach(SharingScene.allCases) { Text(verbatim: $0.name).tag($0) }
+                    } label: {
+                        Text(verbatim: "Sharing")
+                    }
+                    .pickerStyle(.navigationLink)
                 } header: {
                     Text(verbatim: "Debug")
                 } footer: {
@@ -35,6 +41,7 @@
     @Observable
     final class DebugStage {
         var scene: DebugScene { didSet { renew() } }
+        var sharing = SharingScene.atLaunch { didSet { renew() } }
         private(set) var model: AppModel
         /// Another number is another model: everything on screen starts anew.
         private(set) var run = 0
@@ -64,7 +71,7 @@
         }
 
         func renew() {
-            model = throughHub ? Self.hubModel() : scene.model()
+            model = throughHub ? Self.hubModel() : scene.model(sharing: sharing)
             run += 1
             began = .now
         }

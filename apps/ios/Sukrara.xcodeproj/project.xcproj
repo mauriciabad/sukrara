@@ -70,6 +70,13 @@
         "SukraraWidget",
       ],
       "build-phases": [
+        {
+          "kind": "script",
+          "name": "Android's Kotlin",
+          "run-on-every-build": true,
+          "shell": "/bin/sh",
+          "script": "exec \"$PROJECT_DIR/Kotlin/for-xcode.sh\"",
+        },
         "compile-sources",
         "resources",
         "frameworks",

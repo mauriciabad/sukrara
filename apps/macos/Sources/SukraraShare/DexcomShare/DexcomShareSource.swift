@@ -55,6 +55,8 @@ public struct DexcomShareSnapshot: Sendable, Equatable {
     public var monitoring: Bool
     /// This Mac's treatment log (live entries, oldest first).
     public var treatments: [Treatment]
+    /// Those of the log that were deleted. Only this says it, never that one isn't in `treatments` any more.
+    public var deleted: [Treatment] = []
     public var lastAnswer: Date?
     /// A locked account: *Sign In* with this name and region waits until then.
     public var locked: Locked?
@@ -448,6 +450,7 @@ public actor DexcomShareSource: DexcomShareSourcing {
         var snap = current
         snap.held = identity
         snap.treatments = histories[identity]?.log.live ?? []
+        snap.deleted = histories[identity]?.log.deleted ?? []
         snap.readings = day
         snap.heard = !readings.isEmpty
         snap.clockBehind = clockBehind(newest: readings.map(\.t).max())
@@ -490,6 +493,7 @@ public actor DexcomShareSource: DexcomShareSourcing {
             snap = current
             snap.held = ""
             snap.treatments = []
+            snap.deleted = []
             snap.readings = []
         }
         // off until a new sign-in (the app clears the setting too)
@@ -576,6 +580,7 @@ public actor DexcomShareSource: DexcomShareSourcing {
         guard histories.key == account else { return true }
         var snap = current
         snap.treatments = s.live
+        snap.deleted = s.deleted
         publish(snap)
         return true
     }
@@ -850,6 +855,7 @@ public actor DexcomShareSource: DexcomShareSourcing {
             histories.read(held.account, history)
             current.held = held.account
             current.treatments = history.log.live
+            current.deleted = history.log.deleted
         }
         publishAccount()
     }
@@ -870,6 +876,7 @@ public actor DexcomShareSource: DexcomShareSourcing {
         var snap = current
         snap.held = account
         snap.treatments = histories[account]?.log.live ?? []
+        snap.deleted = histories[account]?.log.deleted ?? []
         snap.running = true
         snap.outcome = fresh ? .ok : nil
         snap.monitoring = fresh

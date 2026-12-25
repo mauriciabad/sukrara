@@ -23,6 +23,10 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     var turnHighCheckOff: (() -> Void)?
     /// *Forget This Sensor* on a No data that says another phone may have it: it opened Sukrara, which asks.
     var forgetSensor: (() async -> Void)?
+    /// The notification that somebody asks to follow (`SharingNotices`) was tapped: it isn't an alert.
+    var openRequest: (() -> Void)?
+    /// A person's tap opened the app: on a notification or the alarm's *Open* (a link: `AppModel.tellsOpened`).
+    var opened: (() -> Void)?
 
     /// The notifier the rules tell. `settings`: `AlertController.ringSettings` once it exists.
     func start(
@@ -102,6 +106,12 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     /// Always the same one: tried twice, it rings once. The center leaves it alone.
     nonisolated static let tryID = UUID(uuid: (0x5A, 0xC4, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
 
+    /// *Open* on the alarm: silent as after *Stop*, and somebody is there.
+    func alarmOpened() async {
+        opened?()
+        await alarmAnswered()
+    }
+
     func alarmAnswered() async {
         center?.alarmAnswered()
         // a planned ring may be an alarm again, now that none rings
@@ -131,6 +141,18 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler done: @escaping () -> Void
     ) {
         let info = response.notification.request.content.userInfo
+        if info[SharingNotices.key] != nil {
+            let isOpened = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+            nonisolated(unsafe) let done = done
+            Task { @MainActor in
+                if isOpened {
+                    opened?()
+                    openRequest?()
+                }
+                done()
+            }
+            return
+        }
         let answer = Answered(
             action: response.actionIdentifier, side: info[Notifier.sideKey] as? String,
             pump: (info[Notifier.pumpKey] as? String).flatMap(PumpAlertKind.init(rawValue:)),
@@ -139,6 +161,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
             typed: (response as? UNTextInputNotificationResponse)?.userText)
         nonisolated(unsafe) let done = done
         Task { @MainActor in
+            if answer.isOpening { opened?() }
             if answer.action == AlertNotificationIDs.forgetAction {
                 // heard, as with every answer: its alarm doesn't ring on behind the question
                 self.center?.alarmAnswered(AlertNotificationIDs.notificationID(.noData))
@@ -160,6 +183,12 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         var isSensorEnded: Bool
         var firing: String?
         var typed: String?
+
+        /// It brings Sukrara to the front.
+        var isOpening: Bool {
+            action == UNNotificationDefaultActionIdentifier
+                || action == AlertNotificationIDs.treatmentAction || action == AlertNotificationIDs.forgetAction
+        }
 
         /// Opened or swiped away: it was seen.
         var isSeen: Bool {

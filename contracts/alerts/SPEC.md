@@ -264,6 +264,9 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
   *A follower in the wearer's night* who never set one here: what stays each device's own (*like an alarm*, no data's rule)
   is **read from the day here**, for as long as that is so. It is never stored as a copy when the wearer's night comes on: a low
   set to ring like an alarm the week after would then be a plain notification every night.
+  *What followers are told of it* is the night's switch, hours and each alert's *on*, level and repeat, never that it was set: a
+  follower's device takes it as set when it is on, or its rules aren't the standard. Android and the iPhone send the same, step by step
+  (`first-night.json` `sent`).
   *An update* from a version that didn't store `night.set` never makes a night quieter, and brings nothing back that somebody had
   turned off. A night that was set (it is on, or its rules aren't the standard) is only marked as set. Of a night never set here:
   whoever is in the wearer's night at that moment and has something quieter by day than the standard, which rang there until now,
@@ -861,6 +864,11 @@ alert" labels.
   in it, a key or a click of TalkBack or a switch included. Coming to the front by itself answers nothing, neither the sound nor
   the followers' wait: an alarm or a charger that lights the screen of a phone without a screen lock, the alarm's page that opens
   or closes over the app, the phone turned or unfolded, the app restored, a sensor the phone lies against. In doubt it rings on.
+- **The iPhone's exception**: on the iPhone, opening Sukrara by its icon doesn't answer a very low; the first touch in Sukrara does. Of
+  the icon iOS only says that Sukrara came to the front, the same as for an unlock or a call that ended, and in doubt the followers are
+  told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on. It is only the icon: a tap on a
+  notification, the Live Activity, a widget or a link, and *Open* on the alarm, answer as everywhere. With VoiceOver, moving to an
+  element isn't seen as a touch yet: *Mute*, a treatment and those taps answer.
 - **The car's screen is not the phone** (#366): nothing in a car answers. Sukrara's card in Android Auto is the music's, so its
   buttons, the wheel's and the headphones' keys that reach it, and whatever the car starts, plays, shows or opens by itself neither
   answer an alert nor stop its sound. A tap on that card opens Sukrara on the phone, and nothing tells it from a tap on the phone's icon.

@@ -6293,6 +6293,75 @@ Following* (asked first; again only with a new invite): their readings stay unde
 settings hold again. *Your name* → **no page changes it after *Follow***. *Your own other phone* → the same, *Settings From*
 too. *Another version* → home says which side has to update; the notification's *Update* only opens Sukrara.
 
+## Sharing your glucose (iPhone)
+
+Settings › Sharing (`apps/ios/App/Sharing`), for whoever has their own glucose on this iPhone. What it does is [Share with
+followers](#share-with-followers-wearer), by Android's own engine: its Kotlin files compiled for the iPhone (`apps/ios/Kotlin`,
+`KotlinSharing`), handed over by the hub (`LiveShare`). Not yet tried on a real iPhone.
+
+- **What goes out**: the readings of the last day and each new one, the log of 30 days, the sensor's life, how it stands with the
+  source, the levels and the graph that followers may mirror, and the alerts as the rules decide them, whatever is muted on this
+  iPhone (`FollowersAlerts`), with the word that nobody answers a very low. **Only of glucose that is the person's own and that this
+  iPhone reads** (#402): bound to the history, not to the chosen source, so a change of source, or Sukrara ended in the middle
+  of it, never sends another person's. Nothing of it, not even encrypted, before the first *Allow* and after the last follower
+  is gone. Made-up glucose reaches no relay but one on the same computer; a simulator never a real one (`SharingRelays`).
+- **A deleted entry is deleted for them too**, also when the glucose is an account's or a site's: deleted here, by *Undo*, by a follower or
+  on the Nightscout site, the last one too. The source's log says which were deleted (`deleted` of its snapshot); one that is only
+  missing deletes nothing, for a source that lost its file or a site with an error looks the same. What a follower wrote stays theirs in
+  everybody's list, until somebody else changes it.
+- **Nobody answers a very low**: on the iPhone, opening Sukrara by its icon doesn't answer a very low; the first touch in Sukrara does. Of
+  the icon iOS only says that Sukrara came to the front, the same as for an unlock or a call that ended, and in doubt the followers are
+  told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on (SPEC §4, *The iPhone's exception*;
+  `FirstTouch`, `LiveLogic.touched`). A tap on a notification, the Live Activity, a widget or a link, and *Open* on the alarm, answer
+  (`PhoneAlerts.opened`); *Stop* on the alarm only ends the sound. An answer that starts Sukrara counts once its history is open. With VoiceOver,
+  moving to an element isn't seen as a touch: iOS says where its focus is, not whether the person or VoiceOver itself moved it.
+  Muting and logging count as on Android. Nothing of it changes what rings on this iPhone.
+- **Sukrara deleted and installed again**: nobody follows. iOS keeps what a deleted app had in its keychain, and whoever has the iPhone next may be
+  somebody else: a first start forgets the followers, as the accounts (`SourceDesk`).
+- **What followers add** is in the log before it is confirmed to them, with who wrote it.
+- **Asleep**: a reading of its own sensor wakes Sukrara; its alarms are asked for first, then the relays get it, and iPhone's time is given
+  back once one has it, or after some 9 seconds (`LiveShare.seeOff`; with no internet for three readings, 2 seconds). What isn't there by then goes
+  with the next reading, an alert too; a reading that only fills a gap isn't waited for. On a simulator: 0.2 s from waking to the relay, asleep again
+  within 1 to 3 s, and an alarm rings no later than without followers. Not yet seen on a real iPhone.
+
+- **One sheet from the invite to the answer** (`InviteSheet`, `InviteStep`): *Invite Someone* → for whom (optional, only you see
+  it), *Can Add Treatments* (off), your name the first time → the QR code for somebody beside you, *Send Link* (iOS's share
+  sheet) for somebody far away, until when it works. With the page open it goes on by itself: *Pau asks to follow you*, the four
+  digits their phone shows too, *Can Add Treatments*, what they will get (from before too: the last day of glucose, up to 7 days if somebody followed already, the last 30 days of the
+  log with its notes), *Allow* or *Don't Allow*: under the page, or at its end where the code wouldn't be seen above them (large text, a
+  small iPhone). A question that came by itself takes no touch for
+  0.7 s. Other phones tried the link → the code isn't shown, it has to be typed from their screen.
+- **Closed too early**: the invite waits under *Invites Not Used Yet* with its code and link, also after Sukrara is started again
+  (the link is in the keychain until the invite is used or ends).
+- **Somebody asks**: a quiet line on home under what rings, the row in Settings, *Waiting for You* in Sharing, and one ordinary
+  notification (`SharingNotices`; not over the page that shows that request, or waits for its invite). It has no *Allow*: on an iPhone that is a touch and hold, the
+  button and Face ID, no shorter than opening the page with the code. A tap opens that page.
+- **On home**, quietly: somebody asks; somebody stopped following; nobody gets anything any more; another phone shares; sharing is off while
+  somebody follows.
+- **Somebody stops following**: home's line, the row in Settings and one ordinary notification, in Android's words (*Berta stopped following
+  you*). Sharing shows when; once that page was left it has been seen (`KeptSharing.seenLeft`).
+- **A new iPhone**: the backup brings the log, the name and the settings, never the keys (they are for one iPhone only), so nobody gets anything
+  and nobody would know why. Home and Sharing name who followed and say that they need a new invite (`KeptSharing.follow`, `lost`), until
+  each of them follows again under that name or *Don't Remind Me*. The same after *Start Again*. The same iPhone, restored from an older
+  backup, gets the followers of then back: not noticed.
+- **The page**: who waits, the switch *Share Your Glucose* with whether it goes out now and when a relay last took a reading, followers with what they may do, invites,
+  your name, the end for everyone. It says what an iPhone can't: with its own sensor each reading wakes Sukrara and goes out;
+  with an account only when iOS wakes it; swiped away, nothing. **Never that somebody has looked**: no phone tells that, so a
+  follower's page says how to check it together (the time of the last reading).
+- **Not here**: recovery code and restore, another identity, pairing nearby, upload interval, their pictures, past followers.
+
+**States and exits**: *Nobody yet* → *Invite Someone*; without glucose of one's own → *Choose Source*. *Invite waits* → send it
+again, close it; it ends by itself after a day. Nothing takes it back: whoever uses it asks, and gets nothing without *Allow*. *Asks* → *Allow*, *Don't Allow*,
+or ✕: it goes on waiting. *Allowed*, *not allowed*, *too old*, *gone* → *Done* or another invite. *Off* → the switch; inviting and
+*Allow* are greyed with *Turn On Sharing*; an end chosen meanwhile is told once it is on; it says that *On* sends the last day of glucose
+and all that was logged meanwhile. *No connection* → by itself. *A follower* → *Can Add Treatments*, *Stop Sharing* (their
+page, a swipe, touch and hold; asked first, for they are told; nothing changes for the others). *Another phone shares as you* →
+turn it off there, *Share from This iPhone*. *This iPhone has no glucose of yours* → followers stay, *Source*. *Locked after a
+restart* → by itself; still locked with Sukrara in front, it is tried every 5 seconds and home says that nobody gets anything, without
+*Start Again*, for nothing is lost. *Somebody stopped following* → seen in Sharing, or a new invite. *Lost with the old iPhone* → *Invite
+Someone*, *Don't Remind Me*. *What was kept can't be read* → restart the iPhone, or *Start Again*: everybody needs a new invite. *Another
+version* → which side has to update.
+
 ## Reading a Libre 3 (iPhone)
 
 FreeStyle Libre 3 and 3 Plus, read by the iPhone itself (`apps/ios/Sensor`, `Libre3Source`). A real one was taken over from an
@@ -6398,7 +6467,7 @@ first one has no switch. *Forgotten* → *Scan Your Sensor*, here and on home.
 ## Settings (iPhone)
 
 Pushed from home (`SettingsView`): iOS's grouped list, with the *Early version* note on top: with a sensor, what the scan takes
-from the other phone; else *It is new, and an alert can still fail. Keep your other alarm on too.*
+from the other phone, and the two ways to have it ring again (it follows you, or scans the sensor); else *It is new, and an alert can still fail. Keep your other alarm on too.*
 
 - **Alerts** (`alerts.on`) over the shared rules ([Alerts](#alerts)), then each of the eight: its switch; its level from a list,
   or typed (out of its limits it says so and the old one holds); *Ring Like an Alarm*, *In silent mode and Focus too*; *Repeat*,
@@ -6719,7 +6788,8 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   shows *Telling your followers…* (why: *So their Sukrara says you stopped sharing instead of warning that no data
   arrives.*; a bar that fills and *1 of 3 told* as relays take each notice) with *Cancel*. Once a relay took every
   notice, or after 15 s (at once with *Over the internet* off), the identity is replaced and the old one publishes
-  nothing more; a notice no relay took yet goes out again with the new identity's events until one does. *Cancel* (or
+  nothing more, nor what waited of it for a relay; a notice no relay took yet goes out again with the new identity's events
+  until one does. *Cancel* (or
   the app closing before the replace) keeps the identity and sends each follower told the key again, so they keep
   following: the page says *Cancelled. Nothing changed: your followers keep getting your glucose.* On each follower
   (Android and Mac) the notice is the usual *removed*: *Ana stopped sharing with you* (Android's notification and
@@ -6741,7 +6811,10 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   add treatments**, off: whoever joins with it starts with *Can add treatments*; docs/40); the first phone to use it
   claims it, later ones get *invite used* and the request shows how many others tried. The choice stays on this phone
   (not in the backup, not on the wire).
-- **Approve / Deny** a request; **Remove** a follower → *revoked* notice + new epoch, so it can't read anything new.
+- **Approve / Deny** a request; **Remove** a follower → *revoked* notice + new epoch, so it can't read anything new. What waited for a
+  relay for them (a key, after an *Allow* without internet) is forgotten, and with the last follower all that waited of the glucose and
+  the log too (`OwnerEngine.withdraw`), also by a connection that is only being made (`RelayPool.forget`). With internet they have it
+  within a second of *Allow*, and nothing takes that back.
 - **A follower stops following** (PROTOCOL-v2 "Leave"): its `leave` reaches the inbox like any request (relays or
   Bluetooth, handled once; the relays keep it a year, so a phone that was off for days still gets it). An approved
   follower is marked left at the time it left (not when this phone heard), out of the writers and Nearby devices, and the
@@ -6808,7 +6881,10 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   version again on start, a new epoch and weekly. Nothing is sent until the settings layer provides them.
 - **Relays**: `wss://nos.lol`, `wss://relay.primal.net`, `wss://nostr.mom`, `wss://relay.snort.social`; reconnect
   2 s doubling to 5 min (random 50–100 %), at once when the network comes back; per-relay status, never an error
-  thrown at the person. Roster and backup are refreshed every 6 days. A relay that sends a message over 1 MiB, or
+  thrown at the person. Roster and backup are refreshed every 6 days. **What waits for a relay** (`RelayPool.clean`): with every new
+  connection it all goes again for an hour, and after that until one relay has it or it expires, however long the phone was offline: a
+  treatment, an *Allow*, a *Remove*, an hour's chunk. Only a live reading and an alert end after the hour, for late they would pass
+  for new. A relay that sends a message over 1 MiB, or
   more messages than the phone can handle (4096 waiting), loses its socket (status *message too big* / *too many
   messages*) and is retried with the same backoff (Android; the Mac's URLSession caps messages at 1 MiB). On both
   apps an event a relay sends for a subscription that isn't open, or that doesn't match it, is dropped unread; a relay
