@@ -8,6 +8,9 @@ package java.lang
 import kotlin.math.floor as down
 import kotlin.math.pow as raised
 
+/** Never thrown: on Apple's systems a stack that ends ends the app. */
+class StackOverflowError : Error()
+
 object Math {
     fun floor(x: Double): Double = down(x)
 

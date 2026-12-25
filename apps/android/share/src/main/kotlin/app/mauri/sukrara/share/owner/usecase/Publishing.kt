@@ -16,6 +16,7 @@ import app.mauri.sukrara.protocol.owner.IdentityConflict
 import app.mauri.sukrara.share.owner.ConflictRecord
 import app.mauri.sukrara.share.owner.OwnerState
 import java.util.TreeMap
+import java.util.TreeSet
 
 /**
  * Readings to followers: a live event for each new reading younger than [LIVE_MAX_AGE], and again when the newest one's
@@ -36,7 +37,7 @@ class PublishReadings(private val ctx: OwnerContext) {
     /** The wearer's pump rows by hour (PROTOCOL-v2 "Pump"), and whether it has a pump source ([pumpOn]: chunks carry `p`). */
     private var pumpRows: Map<Long, PumpRows> = emptyMap()
     private var pumpOn = false
-    private val dirty = sortedSetOf<Long>()
+    private val dirty = TreeSet<Long>()
     private val chunkSentAt = mutableMapOf<Long, Long>()
     private val chunkCreatedAt = mutableMapOf<Long, Long>()
     private var newestLive = 0L

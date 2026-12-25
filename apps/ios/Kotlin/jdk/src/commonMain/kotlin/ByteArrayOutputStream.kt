@@ -11,6 +11,10 @@ class ByteArrayOutputStream(size: Int = 32) {
 
     fun size(): Int = used
 
+    fun reset() {
+        used = 0
+    }
+
     fun write(b: Int) = write(byteArrayOf(b.toByte()))
 
     fun write(b: ByteArray) {

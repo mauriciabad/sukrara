@@ -59,6 +59,8 @@ open class Random {
         kotlin.random.Random.nextBytes(bytes)
     }
 
+    fun nextInt(): Int = kotlin.random.Random.nextInt()
+
     fun nextInt(until: Int): Int = kotlin.random.Random.nextInt(until)
 }
 
@@ -119,6 +121,15 @@ class TreeMap<K, V> : AbstractMutableMap<K, V>() {
     fun subMap(from: K, fromInclusive: Boolean, to: K, toInclusive: Boolean): Map<K, V> =
         LinkedHashMap<K, V>().also { m -> for (i in from(from, fromInclusive) until from(to, !toInclusive)) m[list[i].key] = list[i].value }
 
+    fun subMap(from: K, to: K): Map<K, V> = subMap(from, true, to, false)
+
+    /** What is before [to]: to be cleared. */
+    fun headMap(to: K): Head = Head(to)
+
+    inner class Head internal constructor(private val to: K) {
+        fun clear() = list.subList(0, from(to, true)).clear()
+    }
+
     fun lastEntry(): Map.Entry<K, V>? = list.lastOrNull()
 
     fun lowerKey(key: K): K? = list.getOrNull(from(key, true) - 1)?.key
@@ -153,6 +164,9 @@ class TreeSet<T>(of: Collection<T> = emptyList()) : AbstractMutableSet<T>() {
     override fun contains(element: T): Boolean = map.containsKey(element)
 
     override fun iterator(): MutableIterator<T> = map.keys.iterator()
+
+    /** A copy, the greatest first. */
+    fun descendingSet(): List<T> = map.keys.reversed()
 
     fun lower(e: T): T? = map.lowerKey(e)
 

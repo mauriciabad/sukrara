@@ -86,6 +86,6 @@ object PumpRecord {
         MessageDigest
             .getInstance("SHA-256")
             .digest("$source:$record".encodeToByteArray())
-            .take(16)
+            .copyOf(16)
             .toHexString()
 }

@@ -4,6 +4,7 @@
 package app.mauri.sukrara.share
 
 import app.mauri.sukrara.core.model.Survived
+import java.lang.StackOverflowError
 
 /**
  * Reads one message somebody else sent: one that can't be read, whatever that does to [read], is dropped (null) and

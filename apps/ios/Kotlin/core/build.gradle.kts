@@ -27,6 +27,7 @@ kotlin {
                 "**/core/model/minimed/**",
                 "**/core/model/omnipod/**",
                 "**/core/model/CarPort.kt",
+                "**/core/model/DispatcherProvider.kt",
                 "**/share/*Module.kt",
                 "**/share/ble/Android*.kt",
                 "**/share/ble/ScanStartBudget.kt",
