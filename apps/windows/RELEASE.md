@@ -61,7 +61,7 @@ every source the Mac reads, and be woken by it.
       stays on its own device (the owner, 2026-10-21: "if someone wants to mute, it shouldn't mute the other"; until 2026-12-25 this line said the
       opposite, by mistake). *W with the made-up relay, the owner once for real.*
       Walked at GitHub at every push (`FollowingByInvite`, `FollowingNearby`): her phone's alert rings here and ends with hers, a meal logged here is in
-      her log, one of hers is here. Left: a dose while the PC is asleep.
+      her log, one of hers is here (run 51765462838); and one she logs while the PC sleeps. Left: that last one's first green run.
 - [ ] **An hour or two with real glucose**: the installed app opens, gets data and shows it; memory, handles and the log's size at the start and at the
       end. *Owner and W.* (Instead of a whole night: the owner to the iOS session, 2026-12-25, "not needed to run for the entire night, just check it
       opens and gets data, it can take some time but not the entire night".)

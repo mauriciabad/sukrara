@@ -413,7 +413,13 @@ class DexcomAccountTest {
                 assertNull(p.signIn("made-up"))
                 // the other one's history may be opening still, behind `ready`: then the window asks anew
                 p.account().waits?.let { w ->
-                    assertTrue("still changing", within(20) { p.pick(w.id, same = true).also { assertTrue("$it", it == null || it == "changed") } == null })
+                    val end = System.nanoTime() + 20_000_000_000
+                    var said = p.pick(w.id, same = true)
+                    while (said == "changed" && System.nanoTime() < end) {
+                        Thread.sleep(200)
+                        said = p.pick(w.id, same = true)
+                    }
+                    assertNull(said)
                 }
                 p.sees("it live") { it.state == "live" }
                 assertEquals(id, p.account().reads)
