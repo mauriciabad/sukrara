@@ -348,7 +348,7 @@ class SourceManager internal constructor(
             }
         readsNow(SensorStatus.Direct.keyOf(pairing))
         info = pairing.info
-        pairedS = pairing.pairedAt / 1000
+        pairedS = if (pairing.profile.needsScan) pairing.pairedAt / 1000 else 0
         val core = security
         if (pairing.profile == SensorProfile.Libre3) {
             if (core == null) return publish(SensorStatus.CoreMissing)
@@ -621,6 +621,7 @@ class SourceManager internal constructor(
                         startEpoch = it.startEpoch + by.seconds,
                         endEpoch = it.endEpoch + by.seconds,
                         warmupEndEpoch = it.warmupEndEpoch + by.seconds,
+                        scannedEpoch = if (it.scannedEpoch > 0) it.scannedEpoch + by.seconds else 0,
                     )
                 }
             if (pairedS > 0) pairedS += by.seconds
@@ -748,7 +749,7 @@ class SourceManager internal constructor(
 
         override fun onSessionStart(startEpoch: Long) {
             if (info?.startEpoch != startEpoch) endedAt = null // another session: what the last one said is over
-            info = SensorLife.fromStart(label, startEpoch, pairing.wearMin, pairing.warmupMin)
+            info = pairing.infoFrom(startEpoch).copy(serial = label)
             refreshSensor()
             scope.launch { pairings.setStart(pairing, startEpoch) }
         }

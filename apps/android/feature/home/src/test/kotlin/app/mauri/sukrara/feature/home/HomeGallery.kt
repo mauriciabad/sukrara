@@ -224,6 +224,7 @@ class HomeGallery {
                 ui(Samples.wearer(), withTreatments = true).copy(marks = mapOf("a" to UploadMark.Uploaded, "b" to UploadMark.Pending)),
             "libreview-behind" to
                 ui(Samples.wearer(), banner = BannerKind.ClinicUploadBehind).copy(clinicBehind = NOW.minus(Duration.ofHours(3))),
+            "libreview-waits" to ui(Samples.wearer(), banner = BannerKind.EarlierGlucoseWaits),
             "libreview-stopped" to ui(Samples.wearer(), withTreatments = true).copy(marks = mapOf("a" to UploadMark.Stopped)),
             // #213: LibreLinkUp is the source and the Libre app uploads: the entry waits, nothing is wrong
             "libreview-waits-libre-app" to
@@ -306,7 +307,7 @@ class HomeGallery {
 
     @Test
     @Config(qualifiers = "es-rES-w411dp-h891dp-xxhdpi")
-    fun spanishCarTip() = gallery(dark = true, fontScale = 1f, only = listOf("car-banner"), prefix = "es-")
+    fun spanishTips() = gallery(dark = true, fontScale = 1f, only = listOf("car-banner", "libreview-waits"), prefix = "es-")
 
     @Test
     @Config(qualifiers = "es")
