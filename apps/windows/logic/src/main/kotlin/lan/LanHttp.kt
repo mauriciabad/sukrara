@@ -195,7 +195,7 @@ class LanHttp(
         to: LanAddress,
         secret: String?,
     ): LanAsked {
-        val first = status(to, null, ASK_MS)
+        val first = status(to, secret, ASK_MS) // BROKEN ON PURPOSE
         if (first != LanAnswer.Refused || secret == null) return LanAsked(first)
         return LanAsked(status(to, secret, ASK_MS), secret)
     }
