@@ -1,6 +1,8 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using Sukrara.Core;
+
 namespace Sukrara.App;
 
 /// <summary>Looks from outside whether the UI thread still takes work (Windows only). Every reading and every alert goes through
@@ -15,6 +17,8 @@ sealed class MainThreadWatch : IDisposable
     /// <summary>So many looks without an answer, two minutes: no work of Sukrara's takes that long, nor does a PC that is busy.
     /// They are counted, not timed: a PC that slept, or froze Sukrara, looked at nothing meanwhile.</summary>
     public const int Most = 8;
+
+    static readonly Log log = new("restart");
 
     readonly SynchronizationContext ui;
     readonly Action<Exception> stopped;
@@ -45,7 +49,10 @@ sealed class MainThreadWatch : IDisposable
                     await sleep(Look, closed.Token).ConfigureAwait(false);
                     if (Volatile.Read(ref answered) == mine) break;
                     if (looks < Most) continue;
-                    stopped(new TimeoutException($"the UI thread took no work for {Look * Most:0} s"));
+                    var hang = new TimeoutException($"the UI thread took no work for {Look * Most:0} s");
+                    // told from a crash by its words, here and in the crash record
+                    log.Error($"a hang: {hang.Message}");
+                    stopped(hang);
                     return;
                 }
             }

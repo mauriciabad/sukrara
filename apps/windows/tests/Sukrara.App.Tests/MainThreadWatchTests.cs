@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Collections.Concurrent;
+using Sukrara.Core;
 
 namespace Sukrara.App.Tests;
 
@@ -75,6 +76,19 @@ public class MainThreadWatchTests
         }
         await rig.Waits();
         Assert.Empty(rig.Stopped);
+    }
+
+    /// <summary>One that stops again after every start is a loop like any crash: opened a few times, then given up with a word to the
+    /// person, not opened again every two minutes for a whole night.</summary>
+    [Fact]
+    public void AHangAfterEachStartIsGivenUp()
+    {
+        const double runs = MainThreadWatch.Look * MainThreadWatch.Most;
+        Assert.Equal(AppEnd.Fault, AppEnd.Of(unchecked((int)0x80131623), saidQuit: false, wroteCrash: true));
+        var (step, before, opened) = (default(RestartRule.Step), 0, 0);
+        while (step is not RestartRule.Step.GiveUp && opened < 20)
+            ((step, before), opened) = (RestartRule.Next(AppEnd.Fault, before, runs), opened + 1);
+        Assert.Equal(RestartRule.Waits.Count + 1, opened);
     }
 
     [Fact]
