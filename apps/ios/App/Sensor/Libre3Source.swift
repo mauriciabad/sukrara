@@ -145,7 +145,7 @@ final class Libre3Source: SensorSource {
         }
         switch result {
         case .success(.paired): return .success(.paired)
-        case .success(.needsAccount): return .success(.libreAppHasIt)
+        case .success(.needsAccount(let isNew)): return .success(isNew ? .newNeedsAccount : .libreAppHasIt)
         case .success(.otherAccount):
             // the next scan asks for the other account
             try? reader.keep(account: nil)

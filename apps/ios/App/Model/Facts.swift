@@ -226,4 +226,6 @@ nonisolated enum ScanOutcome: Equatable, Sendable {
     case paired
     /// The Libre app has it: its account is needed first.
     case libreAppHasIt
+    /// Never started, and no account is known: a sensor belongs for its whole life to the account that starts it.
+    case newNeedsAccount
 }

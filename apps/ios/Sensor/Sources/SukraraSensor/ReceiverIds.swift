@@ -17,8 +17,10 @@ enum ReceiverIds {
 
     static func forTakeover(account: String) -> [Candidate] {
         [
-            Candidate(id: Libre3ReceiverID(accountID: account, derivation: .freeStyleLibre3).value, form: "Libre 3 app"),
-            Candidate(id: Libre3ReceiverID(accountID: account, derivation: .libreByAbbott).value, form: "Libre by Abbott"),
+            Candidate(
+                id: Libre3ReceiverID(accountID: account, derivation: .freeStyleLibre3).value, form: "Libre 3 app"),
+            Candidate(
+                id: Libre3ReceiverID(accountID: account, derivation: .libreByAbbott).value, form: "Libre by Abbott"),
         ]
     }
 

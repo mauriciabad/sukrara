@@ -28,6 +28,8 @@ nonisolated enum SensorStep: Hashable, Sendable {
     /// `atOnce`: iOS's scan sheet opens with the page, for the person just asked for it.
     case scan(atOnce: Bool)
     case libreAppHasIt
+    /// The account a new sensor will belong to.
+    case accountForNew
     case stopLibreApp
 }
 

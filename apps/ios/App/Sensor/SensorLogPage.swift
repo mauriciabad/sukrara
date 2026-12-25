@@ -19,7 +19,9 @@ struct SensorLogPage: View {
                         .textSelection(.enabled)
                 }
             } footer: {
-                Text("Newest first. No glucose values, no account and no keys are in it, and only the end of the serial number.")
+                Text(
+                    "Newest first. No glucose values, no account and no keys are in it, and only the end of the serial number."
+                )
             }
         }
         .navigationTitle("Sensor Log")
@@ -53,7 +55,11 @@ struct SensorLogButton: View {
             .sheet(isPresented: $isOpen) {
                 NavigationStack {
                     SensorLogPage()
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", role: .close) { isOpen = false } } }
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close", role: .close) { isOpen = false }
+                            }
+                        }
                 }
             }
     }

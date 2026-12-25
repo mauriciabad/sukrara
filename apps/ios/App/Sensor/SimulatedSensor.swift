@@ -7,7 +7,7 @@
 
     /// libre3sim (https://github.com/LoopKit/libre3sim) on this Mac: a made-up sensor with keys of its own, which only a
     /// debug build in the simulator trusts. `LIBRE3SIM_URL` in the environment turns it on.
-    nonisolated enum SimulatedSensor {
+    enum SimulatedSensor {
         private static let address = ProcessInfo.processInfo.environment["LIBRE3SIM_URL"].flatMap { URL(string: $0) }
 
         static var isThere: Bool { address != nil }

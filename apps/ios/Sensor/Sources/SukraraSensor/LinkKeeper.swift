@@ -58,8 +58,17 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         case listen(SensorChannel)
         case write(Data, SensorChannel)
 
-        var channel: SensorChannel { switch self { case .listen(let c), .write(_, let c): c } }
-        var name: String { switch self { case .listen: "listening to"; case .write: "writing to" } }
+        var channel: SensorChannel {
+            switch self {
+            case .listen(let c), .write(_, let c): c
+            }
+        }
+        var name: String {
+            switch self {
+            case .listen: "listening to";
+            case .write: "writing to"
+            }
+        }
     }
 
     static let operationWait: TimeInterval = 15

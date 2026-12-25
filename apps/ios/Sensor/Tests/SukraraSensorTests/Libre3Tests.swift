@@ -102,7 +102,8 @@ extension ScanResult {
     }
 
     @Test func commandBytes() {
-        #expect(NFCActivationCommand.customRequestParameters(timeSeconds: 8, receiverID: 12).hex == "080000000c0000006320")
+        #expect(
+            NFCActivationCommand.customRequestParameters(timeSeconds: 8, receiverID: 12).hex == "080000000c0000006320")
         #expect(
             NFCActivationCommand.customRequestParameters(timeSeconds: 0x6286_428c, receiverID: 0x1f41_6d8d).hex
                 == "8c4286628d6d411fbc93")
@@ -208,7 +209,9 @@ extension ScanResult {
         let id = ScanTests.account
         let (result, _) = await signIn([
             "api.libreview.io": (200, #"{"status":0,"data":{"redirect":true,"region":"eu"}}"#),
-            "api-eu.libreview.io": (200, #"{"status":0,"data":{"user":{"id":"\#(id)"},"authTicket":{"token":"t","expires":1900000000}}}"#),
+            "api-eu.libreview.io": (
+                200, #"{"status":0,"data":{"user":{"id":"\#(id)"},"authTicket":{"token":"t","expires":1900000000}}}"#
+            ),
         ])
         #expect(result == .success(id))
     }
@@ -224,7 +227,10 @@ extension ScanResult {
         #expect(log.tail(1).first?.hasSuffix("line 199") == true)
         for _ in 0..<50 { log.add("the same") }
         log.add("another")
-        #expect(log.tail(3).map { $0.split(separator: " ", maxSplits: 1).last! } == ["the same", "(the last line 49 more times)", "another"])
+        #expect(
+            log.tail(3).map { $0.split(separator: " ", maxSplits: 1).last! } == [
+                "the same", "(the last line 49 more times)", "another",
+            ])
         let again = SensorLog(folder: folder, limit: 2_000)
         again.add("after a restart")
         #expect(again.text.contains("another") && again.text.contains("after a restart"))
