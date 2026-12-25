@@ -20,6 +20,10 @@ data class MirrorMemory(
     val newestCleared: Set<AlertGroup> = emptySet(),
     /** #39: groups whose escalation already showed here (it breaks through this device's quiet states once). */
     val escalated: Set<AlertGroup> = emptySet(),
+    /** group → the time of the glucose known here when the wearer's newest firing came ([WearerMirror.lasts]). */
+    val since: Map<AlertGroup, Long> = emptyMap(),
+    /** groups whose newest firing this device held back: it shows once nothing holds it, if it isn't over. */
+    val owed: Set<AlertGroup> = emptySet(),
 )
 
 @Serializable
@@ -30,8 +34,9 @@ data class ShownAt(val at: Long, val kind: AlertKind)
  * show on this device, and this device's own actions on them — strictly local, the wearer never hears of them.
  * *Mute* drops the side's alerts while it lasts, *Mute all* every alert; *Remind less* shows a repeat only once
  * `relaxMin` has passed since the last one shown here (a more severe kind always shows). They end at their time or
- * once back by the margin on the readings this device gets ([reading]). The ways out show the wearer's newest firing
- * at once if the wearer still has it up. Every action is scoped to its **side**: low and high share the level group
+ * once back by the margin on the readings this device gets ([reading]). The ways out let the wearer's newest firing
+ * ring if it isn't over: they only say that it is owed, and [look] alone decides, for every way out alike. Every action is scoped
+ * to its **side**: low and high share the level group
  * (one notification), so a high's Mute never hides a showing low and a high's Unmute never re-shows a low.
  */
 class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
@@ -43,6 +48,8 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
     private val newest = memory.newest.toMutableMap()
     private val newestCleared = memory.newestCleared.toMutableSet()
     private val escalated = memory.escalated.toMutableSet()
+    private val since = memory.since.toMutableMap()
+    private val owed = memory.owed.toMutableSet()
 
     fun snapshot() =
         MirrorMemory(
@@ -53,21 +60,27 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
             newest.toMap(),
             newestCleared.toSet(),
             escalated.toSet(),
+            since.toMap(),
+            owed.toSet(),
         )
 
     /**
      * The wearer fired [f], heard at [now] on this device's clock, the one its Mutes are kept on (the wearer's may differ,
      * #385): true = show it here. Its first escalation (#39, [Firing.escalated]: nobody answered the very
      * low on the wearer's phone) shows whatever this device's Mute, Remind less or Mute all say; the escalated repeats
-     * after it follow them again.
+     * after it follow them again. [last]: the newest reading here. With this device's alerts turned off ([on] false) it is only noted.
      */
-    fun fire(f: Firing, now: Long): Boolean {
+    fun fire(
+        f: Firing,
+        now: Long,
+        last: AlertReading? = null,
+        on: Boolean = true,
+    ): Boolean {
         val side = f.kind.side
         val group = f.kind.group
-        val breaks = f.escalated && group !in escalated
+        val breaks = on && f.escalated && group !in escalated
         if (newest[group]?.id == f.id && !breaks) return false // the same firing again (BLE and several relays)
-        newest[group] = f
-        newestCleared.remove(group)
+        note(f, now, last)
         if (breaks) {
             escalated += group
             shown[group] = f
@@ -80,7 +93,7 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
             sn != null && sn.relaxMin > 0 && lastShown[group]?.let { (t, lk) ->
                 lk.side == side && f.kind.severity <= lk.severity && now - t < sn.relaxMin * 60L - ON_ITS_WAY_S
             } == true
-        if (muted || relaxed) return false
+        if (!on || muted || relaxed) return false
         shown[group] = f
         lastShown[group] = ShownAt(now, f.kind)
         return true
@@ -88,15 +101,19 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
 
     /**
      * The wearer shows [f] again without sound (SPEC §4 `show`), heard at [now]: the firing to show here silently, or null (the same one
-     * again, or this device's Mute / Mute all quiets the side). It isn't a ring, so Remind less doesn't space it.
+     * again, or this device's Mute / Mute all quiets the side, or its alerts are off). It isn't a ring, so Remind less doesn't space it.
      */
-    fun show(f: Firing, now: Long): Firing? {
+    fun show(
+        f: Firing,
+        now: Long,
+        last: AlertReading? = null,
+        on: Boolean = true,
+    ): Firing? {
         val g = f.kind.group
         if (newest[g]?.id == f.id) return null
-        newest[g] = f
-        newestCleared.remove(g)
+        note(f, now, last)
         val sn = snoozes[f.kind.side]
-        if ((sn != null && sn.until > now) || muteAllUntil > now) return null
+        if (!on || (sn != null && sn.until > now) || muteAllUntil > now) return null
         shown[g] = f
         return f
     }
@@ -169,8 +186,8 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
         return hideAll()
     }
 
-    /** Alerts turned off on this device: the firings showing here go (the wearer's state is kept). */
-    fun hideAll(): List<Firing> = shown.values.toList().also { shown.clear() }
+    /** Every one of the wearer's alerts that shows here goes (the wearer's state is kept). */
+    private fun hideAll(): List<Firing> = shown.values.toList().also { shown.clear() }
 
     fun showing(group: AlertGroup): Boolean = group in shown
 
@@ -179,42 +196,123 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
 
     /**
      * After a start at [now]: what was up here goes when its newest glucose, its own or the [last] reading, is too old to alert, and
-     * is given back (#399). What came of it nobody knows here, as the wearer's word may have been missed, so it counts as over: no
-     * way out of a Mute brings it back, and the wearer's phone rings again while it lasts.
+     * is given back (#399). Whether it is over nobody knows here, as the wearer's word may have been missed: the wearer's phone rings
+     * again while it lasts, and until a glucose says that it does no way out of a Mute brings it back ([look]).
      */
     fun dropOld(last: AlertReading?, now: Long): List<Firing> =
         up
             .filter { f -> listOf(last, f.reading, newest[f.kind.group]?.reading).none { Rules.fresh(it, now) } }
-            .mapNotNull { f -> clear(f.kind, newest[f.kind.group]?.id ?: f.id) }
+            .mapNotNull { f ->
+                escalated -= f.kind.group
+                shown.remove(f.kind.group)
+            }
 
-    /** *Unmute* [kind]'s side: the wearer's newest firing to show again at once, or null. */
-    fun unmute(kind: AlertKind, now: Long): Firing? {
-        val sn = snoozes[kind.side] ?: return null
-        if (sn.until <= now) return null
+    /** *Unmute* [kind]'s side: the wearer's newest firing is owed ([look]). */
+    fun unmute(kind: AlertKind, now: Long) {
+        val sn = snoozes[kind.side] ?: return
+        if (sn.until <= now) return
         putSnooze(kind.side, sn.copy(until = 0))
-        return if (muteAllUntil > now) null else again(kind.side, now)
+        owe(kind.side)
     }
 
-    /** *Remind as usual*: like [unmute], a skipped repeat still up shows at once. */
-    fun unrelax(kind: AlertKind, now: Long): Firing? {
-        val sn = snoozes[kind.side] ?: return null
-        if (sn.relaxMin == 0) return null
+    /** *Remind as usual*: like [unmute], for a repeat that was skipped. */
+    fun unrelax(kind: AlertKind) {
+        val sn = snoozes[kind.side] ?: return
+        if (sn.relaxMin == 0) return
         putSnooze(kind.side, sn.copy(relaxMin = 0))
-        return if (sn.until > now || muteAllUntil > now) null else again(kind.side, now)
+        owe(kind.side)
     }
 
-    /** *Unmute* (Mute all): the wearer's newest firings still up and not muted otherwise, to show at once. */
-    fun unmuteAll(now: Long): List<Firing> {
-        if (muteAllUntil <= now) return emptyList()
+    /** *Unmute* (Mute all): what it held back is owed ([look]). */
+    fun unmuteAll() {
         muteAllUntil = 0
-        return newest.values.toList().mapNotNull { f -> if ((snoozes[f.kind.side]?.until ?: 0) > now) null else again(f.kind.side, now) }
     }
 
-    /** Mute all's time is over at [now] (the timer): like [unmuteAll]; nothing while it lasts or when off. */
-    fun expire(now: Long): List<Firing> {
-        if (muteAllUntil == 0L || muteAllUntil > now) return emptyList()
-        muteAllUntil = now + 1
-        return unmuteAll(now)
+    /** What [look] did: [gone] leaves the screen, [rings] rings now. */
+    class Looked(val gone: List<Firing>, val rings: List<Firing>)
+
+    /**
+     * The one place that ends the wearer's alerts without the wearer's word, and that rings what this device held back (SPEC §4 "How
+     * long theirs lasts here", #395). It comes after everything that this device hears or does, and when a Mute all ends. [last]: the
+     * newest reading here, [s]: the rules in force.
+     *
+     * - One that is over by the glucose ([lasts]) goes, shown or not: its end may have been missed.
+     * - With alerts off or in a *Mute all* nothing of the wearer's rings, and all of it is owed.
+     * - Then what is owed rings, if it lasts, as the glucose is now. While nobody knows it waits for a glucose that says so. What the
+     *   side's own Mute still holds back is left to the wearer's next ring, as at the end of that Mute.
+     */
+    fun look(last: AlertReading?, s: AlertSettings, now: Long): Looked {
+        val gone = ended(last, s, now).toMutableList()
+        if (!s.on) gone += hideAll()
+        if (!s.on || muteAllUntil > now) {
+            owed += newest.keys
+            return Looked(gone, emptyList())
+        }
+        muteAllUntil = 0
+        val rings = mutableListOf<Firing>()
+        for (g in owed.toList()) {
+            val f = newest[g]
+            val muted = f != null && (snoozes[f.kind.side]?.until ?: 0) > now
+            if (f == null || g in newestCleared || shown[g]?.id == f.id || muted) {
+                owed -= g
+            } else if (lasts(f, last, s, now) == true) {
+                owed -= g
+                rings +=
+                    asNow(f, last, s, now).also {
+                        newest[g] = it
+                        shown[g] = it
+                        lastShown[g] = ShownAt(now, it.kind)
+                        if (it.escalated) escalated += g
+                    }
+            }
+        }
+        return Looked(gone, rings)
+    }
+
+    /** The wearer's alerts that are over by the glucose: they count as cleared, and those shown here are given back (they go). */
+    private fun ended(last: AlertReading?, s: AlertSettings, now: Long): List<Firing> =
+        newest.values
+            .toList()
+            .filter { it.kind.group !in newestCleared && lasts(it, last, s, now) == false }
+            .mapNotNull { clear(it.kind, it.id) }
+
+    /**
+     * Whether the wearer's firing [f] lasts, by the glucose alone; null = nobody knows here. Only a reading that came after the alert
+     * and is newer than its glucose can end it: by their times alone one from before would, once the wearer's clock was changed. While
+     * there is none it lasts as long as its glucose is fresh.
+     */
+    private fun lasts(f: Firing, last: AlertReading?, s: AlertSettings, now: Long): Boolean? {
+        val from = since[f.kind.group] ?: glucoseTime(f, now)
+        val said = last?.takeIf { it.t > from && Rules.fresh(it, now) }?.let { Rules.lasts(f, it, s) }
+        return said ?: true.takeIf { now - from <= Rules.FRESH_S }
+    }
+
+    /**
+     * [f] as it rings now that it was held back: with the reading of now, and as the level that is now, since the wearer's word that it
+     * got worse or better may have been missed. A very low never rings as a low because its first alert didn't get here.
+     */
+    private fun asNow(f: Firing, last: AlertReading?, s: AlertSettings, now: Long): Firing {
+        val r = last?.takeIf { it.t > (since[f.kind.group] ?: glucoseTime(f, now)) && Rules.fresh(it, now) } ?: return f
+        val kind = Rules.levelOf(r, s, now)?.takeIf { f.kind.isLevel && it.side == f.kind.side && it != f.kind }
+        if (kind == null) return f.copy(reading = r)
+        return f.copy(kind = kind, reading = r, threshold = s.rule(kind).threshold, escalated = f.escalated && kind == AlertKind.VERY_LOW)
+    }
+
+    /** The wearer's newest firing is [f], heard at [now] with [last] the newest reading here. */
+    private fun note(f: Firing, now: Long, last: AlertReading?) {
+        val g = f.kind.group
+        newest[g] = f
+        newestCleared.remove(g)
+        since[g] = maxOf(glucoseTime(f, now), minOf(last?.t ?: 0, now))
+    }
+
+    /** When [f]'s glucose was read, no later than [now]: the wearer's clock may be ahead. */
+    private fun glucoseTime(f: Firing, now: Long): Long = minOf(f.reading?.t ?: f.at, now)
+
+    /** The wearer's newest firing is to show here if it is of [side] ([look]). */
+    private fun owe(side: Side) {
+        val g = side.mainKind.group
+        if (newest[g]?.kind?.side == side) owed += g
     }
 
     /** The next time a mute of this device ends (for the runtime's timer), or null. */
@@ -240,20 +338,11 @@ class WearerMirror(memory: MirrorMemory = MirrorMemory()) {
         lastShown.replaceAll { _, sa -> sa.copy(at = sa.at - delta) }
         shown.replaceAll { _, f -> f.shiftedBack(delta) }
         newest.replaceAll { _, f -> f.shiftedBack(delta) }
+        since.replaceAll { _, t -> t.shiftedBack(delta) }
     }
 
     private fun putSnooze(side: Side, sn: Snooze) {
         if (sn.isEmpty) snoozes.remove(side) else snoozes[side] = sn
-    }
-
-    /** The wearer's newest firing of [side]'s group, if it is of [side], still up and not showing here: it shows now. */
-    private fun again(side: Side, now: Long): Firing? {
-        val g = side.mainKind.group
-        val f = newest[g]?.takeIf { it.kind.side == side } ?: return null
-        if (g in newestCleared || shown[g]?.id == f.id) return null
-        shown[g] = f
-        lastShown[g] = ShownAt(now, f.kind)
-        return f
     }
 
     private companion object {

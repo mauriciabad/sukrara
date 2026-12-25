@@ -502,6 +502,10 @@ system-icon placement. Read-only checks; screenshots stay off the repo (health d
 - [ ] Android following with *Their settings*, a low up there and here (#399): *Force stop*, then open Sukrara: the alert is on
       the glucose notification again without a sound, and takes each new reading. The followed phone in airplane mode: it turns old;
       stopped and opened again over 15 min after the last reading, it is gone. Swiped away, it stays away.
+- [ ] Following with *Their settings*, on Android and on the Mac, a low up there and here (#395): *Mute all* for 30 min, then this device
+      without a connection (the Mac: asleep). Bring the emulator back in range, and after the Mute's end connect again: nothing rings,
+      and no low is on screen. The same with the low still on: it rings within a minute or so of the first reading. The same with alerts
+      turned off here before the Mute ends: nothing rings; turned on again with the low still on, it rings.
 - [ ] Mac following the emulator, a low up there (#385): *Mute* 10 min on the Mac's notification, then the Mac's clock an hour back
       (*Set time automatically* off). *Lows muted* in Notification Center says the new end, the panel counts the same minutes down, no
       low rings until then; at the end the note is gone and the next one rings, with the emulator's value. Clock right again: the

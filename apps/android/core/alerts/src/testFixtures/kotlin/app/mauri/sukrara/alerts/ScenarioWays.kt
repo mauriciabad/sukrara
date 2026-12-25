@@ -125,8 +125,21 @@ object ScenarioWays {
             }
         }
         // the person's own come before the rest of their second, as in the timeline
-        return settings to if (follows) heard.sortedBy { it.first } else heard
+        val away = away(sc, start = heard.first().first)
+        return settings to if (follows) heard.filterNot { (t, i) -> isHers(i) && away.any { t in it } }.sortedBy { it.first } else heard
     }
+
+    /** What comes from the wearer's phone: a follower's phone without a connection, or asleep, never hears it. */
+    fun isHers(input: AlertInput): Boolean =
+        input is AlertInput.Remote || input is AlertInput.Reading || input is AlertInput.Treatments || input is AlertInput.Sensor ||
+            input is AlertInput.Source
+
+    /** When nothing of the wearer's reaches the follower's phone in [sc] (`follower offline|online`, `follower asleep|awake`). */
+    private fun away(sc: AlertScenarios.Scenario, start: Long): List<LongRange> =
+        listOf("follower offline" to "follower online", "follower asleep" to "follower awake").flatMap { (from, to) ->
+            fun at(event: String) = sc.lines.filter { event in it.events }.map { start + it.at }
+            at(from).map { gone -> gone until (at(to).filter { it > gone }.minOrNull() ?: Long.MAX_VALUE) }
+        }
 
     /** What the person who follows does about the wearer's alerts in [sc] (`follower mute low 10`), and when. Its clock stays as it is. */
     private fun actions(sc: AlertScenarios.Scenario, s: AlertSettings, start: Long): List<Pair<Long, AlertInput>> =
@@ -139,6 +152,10 @@ object ScenarioWays {
                 val kind = w.getOrNull(1)?.let(AlertKind::fromWire)
                 val length = w.drop(2).joinToString(" ")
                 when {
+                    w[0] == "alerts" -> {
+                        AlertInput.Settings(s.copy(on = w[1] == "on"))
+                    }
+
                     all && w[0] == "mute" -> {
                         AlertInput.MuteAll(if (length == "never") Rules.NEVER else t + AlertScenarios.minutes(length) * 60L)
                     }
