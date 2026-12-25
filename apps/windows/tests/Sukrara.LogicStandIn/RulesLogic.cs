@@ -250,9 +250,10 @@ sealed class RulesLogic
     void Again()
     {
         Open();
+        // first that a source is read, as the apps say it: without one a No data that is up would be over
+        if (given.Source != null) alerts.SourceStarted("a");
         alerts.Treatments(Of(given.Doses ?? []));
         if (given.Sensor is { } sensor) alerts.Sensor(Of(sensor));
-        if (given.Source != null) alerts.SourceStarted("a");
         if (given.Reading is { } newest) alerts.Reading(Of(newest), answered: false);
     }
 

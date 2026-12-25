@@ -560,6 +560,62 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.toCome.isEmpty && p.ios.alarmsToCome.isEmpty && p.ios.ringing.isEmpty && p.shown.isEmpty)
     }
 
+    // MARK: Sukrara gone for a while with an alert up (#406)
+
+    /// iOS ended it, or an update did, and iOS rang on as planned. Back with the glucose in range: all that iOS showed and
+    /// rings goes, also when what it rang last was *No data*, by which the low had ended already.
+    @Test(arguments: [65, 50], [4, 12, 18, 25, 180])
+    func nothingStaysOfALowThatIsOver(_ mgdl: Int, _ away: Int) async {
+        let p = await Pocket()
+        await p.read(mgdl)
+        p.sleep(away * 60)
+        let rang = p.ios.sounded.count
+        await p.launch()
+        // over 15 min old, a glucose is no longer now's
+        let left = away <= 15 ? [mgdl == 50 ? "Very low" : "Low"] : away < 20 ? [] : ["No data"]
+        #expect(p.shown == left)
+        #expect(p.ios.ringing.isEmpty || left == ["Very low"], "\(p.ios.ringing.values.map(\.title))")
+        p.sleep(60)
+        await p.read(110)
+        #expect(p.shown.isEmpty && p.ios.ringing.isEmpty, "\(p.shown) \(p.ios.ringing.values.map(\.title))")
+        p.sleep(10 * 60)
+        #expect(p.ios.sounded.count == rang, "\(p.ios.sounded)")
+    }
+
+    /// It lasts: there again once, and it rings as if Sukrara had been there, no more often and no less.
+    @Test(arguments: [(3, 0), (12, 0), (18, 0), (25, 1), (180, 1)])
+    func aLowThatLastsIsThereOnce(_ away: Int, _ rings: Int) async {
+        let p = await Pocket()
+        await p.read(50)
+        p.sleep(away * 60)
+        let rang = p.ios.sounded.count
+        await p.launch()
+        #expect(p.ios.sounded.count == rang, "\(p.ios.sounded)")
+        p.sleep(10)
+        await p.read(49)
+        p.sleep(10)
+        #expect(p.ios.sounded.count == rang + rings, "\(p.ios.sounded)")
+        #expect(p.shown == ["Very low"] && p.ios.ringing.count <= 1)
+        await p.read(110)
+        #expect(p.shown.isEmpty && p.ios.ringing.isEmpty)
+    }
+
+    /// Two alerts up, and *No data* rings like an alarm too: both go, and it stays until something comes.
+    @Test func ofMoreThanOneAlertAllThatAreOverGo() async {
+        var s = likeAnAlarm
+        s[.fallingFast].on = true
+        let p = await Pocket(s)
+        let falling = TrendRate.annotate([Reading(t: p.clock.now, mgdl: 50, sensorRate: -4)], setting: .sensor)
+        await p.wake { $0.reading(falling[0]) }
+        #expect(p.shown == ["Falling fast", "Very low"], "\(p.shown)")
+        p.sleep(25 * 60)
+        await p.launch()
+        #expect(p.shown == ["No data"], "\(p.shown)")
+        #expect(p.ios.ringing.values.allSatisfy { $0.title == "No data" })
+        await p.read(110)
+        #expect(p.shown.isEmpty && p.ios.ringing.isEmpty)
+    }
+
     /// No data while an alarm of a low rings nobody stopped: the low's stays, never both.
     @Test func theWorseAlarmStays() async {
         let p = await Pocket(likeAnAlarm)

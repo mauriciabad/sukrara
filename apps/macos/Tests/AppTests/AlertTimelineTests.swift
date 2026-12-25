@@ -11,7 +11,7 @@ import Testing
     @Test(arguments: Scenario.all())
     func timeline(_ sc: Scenario) async throws {
         let diffs = try await runScenario(sc) { AlertPathDevice($0, $1, at: $2) }
-        #expect(diffs.isEmpty, "\(sc.description)\n\(diffs.joined(separator: "\n"))")
+        #expect(diffs == Self.asksFirst[sc.title] ?? [], "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
 
     /// The same with Sukrara ended and opened again after every moment: the same rings, nothing rings again (what was up comes back
@@ -19,8 +19,19 @@ import Testing
     @Test(arguments: Scenario.all())
     func timelineWithARestartAfterEveryMoment(_ sc: Scenario) async throws {
         let diffs = try await runScenario(sc) { AlertPathDevice($0, $1, at: $2, restarts: true) }
-        #expect(diffs == Self.goneSooner[sc.title] ?? [], "\(sc.description)\n\(diffs.joined(separator: "\n"))")
+        let known = Self.goneSooner[sc.title] ?? Self.asksFirst[sc.title] ?? []
+        #expect(diffs == known, "\(sc.description)\n\(diffs.joined(separator: "\n"))")
     }
+
+    /// Opened again, a Mac asks its source before it says that nothing comes, which no timeline has (SPEC §1 "A source that must
+    /// be asked").
+    static let asksFirst: [String: [String]] = [
+        "A No data without repeats, the app gone for over five minutes: it rings once more, as readings may have come and stopped again":
+            [
+                "minute 40: expected [clear no_data, No glucose data], got [clear no_data]",
+                "minute 42: expected [nothing], got [No glucose data]",
+            ]
+    ]
 
     /// All a restart changes: these four alerts leave the screen one reading sooner. None of them rings more, or less.
     static let goneSooner: [String: [String]] = [

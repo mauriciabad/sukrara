@@ -84,6 +84,29 @@ public interface ScenarioDevice
     DateTimeOffset? NextCheck { get; }
 }
 
+/// <summary>An app that has no process: it hears nothing, does nothing and wants nothing.</summary>
+sealed class NoProcess : ScenarioDevice
+{
+    public static readonly NoProcess One = new();
+
+    public void Now(DateTimeOffset now, double monotonic) { }
+    public void Zone(TimeZoneInfo zone) { }
+    public void Reads(Reading reading) { }
+    public void Do(AlertInput input) { }
+    public void Hears(EscalationWatch.Event alert) { }
+    public void SensorEnd(SensorEndNow? now) { }
+    public void Pump(PumpAlarmsNow now) { }
+    public void PumpSet(PumpSetNow set) { }
+    public void Swipe(AlertKind kind) { }
+    public void Swipe(PumpAlertKind kind) { }
+    public void SwipeSensorEnded() { }
+    public void SwipeCheck() { }
+    public void Restart() { }
+    public void Tick() { }
+    public void Settle() { }
+    public DateTimeOffset? NextCheck => null;
+}
+
 /// <param name="Role">Which device.</param>
 /// <param name="Settings">Its rules at the start.</param>
 /// <param name="Start">The timeline's minute 0. Its days are UTC's.</param>
@@ -339,6 +362,8 @@ public sealed class MachineDevice : ScenarioDevice
                 ?? throw new InvalidOperationException("the saved state can't be read back");
             (engine, var resumed) = AlertEngine.Restore(saved, engine.Context, now);
             Tell(resumed);
+            // an app that starts gives its rules what it has, and they look
+            Handle(new AlertInput.Tick());
             check = new HighCheck(Reread(check.Saved));
             CheckSaw(check.Resume());
             return;

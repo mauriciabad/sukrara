@@ -66,6 +66,9 @@ sealed class PipedAlerts : TimelineAlerts, IDisposable
     static string? OtherLogic =>
         Environment.GetEnvironmentVariable("SUKRARA_TEST_LOGIC") is { Length: > 0 } other ? other : null;
 
+    /// <summary>The logic that ships plays them, not the stand-in with the C# rules.</summary>
+    public static bool PlaysAndroids => OtherLogic != null;
+
     /// <summary>The timelines the logic can play: over the stand-in those the C# rules know, over another one every one there
     /// is (<see cref="KotlinsAlone"/>).</summary>
     public static IEnumerable<Scenario> Timelines => OtherLogic == null ? Scenario.All() : Scenario.InTheContracts();

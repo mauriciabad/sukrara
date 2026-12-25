@@ -34,6 +34,8 @@ final class HubDevice: ScenarioDevice {
     private let post = AlertPost()
     /// nil: iOS hasn't started the app yet, for a follower of whom nothing is asked.
     private var logic: LiveLogic?
+    /// What iOS was given to ring if nothing new comes, soonest first, each with its time on the clock that never jumps.
+    private var given: [(due: TimeInterval, ring: RingAhead)] = []
 
     // what the source has, to tell again after a restart
     private var settings: AlertSettings
@@ -54,6 +56,9 @@ final class HubDevice: ScenarioDevice {
         clock = FakeClock(now, steady: true)
         post.shade = shade
         post.mirrors = role == .mirroring
+        post.planned = { [unowned self] rings in
+            given = rings.map { (due: (monotonic ?? 0) + $0.at.timeIntervalSince(clock.now), ring: $0) }
+        }
     }
 
     isolated deinit { try? FileManager.default.removeItem(at: home) }
@@ -75,6 +80,8 @@ final class HubDevice: ScenarioDevice {
         let logic = LiveLogic(
             desk: desk, files: files, notifier: post, outside: nil, clock: clock, wake: wake, zone: zone)
         self.logic = logic
+        // as the app does (`PhoneAlerts.answers`): what rings if nothing new comes is with iOS
+        logic.alerts.plansAhead = true
         logic.start { _ in }
         await logic.settled()
         // on the screen: a source that must be asked is heard, as a Mac awake hears it
@@ -206,6 +213,7 @@ final class HubDevice: ScenarioDevice {
             await tell([.pumpAlarms(alarms)])
         case .pumpSet: post.wrong("an iPhone knows no infusion set")
         case .swiped(let what): swipe(what, logic)
+        case .closed: break
         case .restart: await restart()
         }
         return saw()
@@ -237,8 +245,28 @@ final class HubDevice: ScenarioDevice {
             }
     }
 
+    /// Without its app this iPhone rings what is due by itself: which.
+    private func ringsByItself() -> Set<String> {
+        var rang: Set<String> = []
+        while let (due, ring) = given.first, due <= (monotonic ?? 0) + 0.001 {
+            given.removeFirst()
+            switch ring.what {
+            case .alert(let f, _):
+                rang.insert(f.id)
+                post.rangByItself(f, logic?.alerts.ringSettings.at(ring.at, in: zone).ring(f.kind) ?? .notification)
+            case .sensorEnded: post.saw.append(.says("Sensor ended"))
+            }
+        }
+        return rang
+    }
+
     private func restart() async {
         guard logic != nil else { return }
+        // due this very moment, and the app has just ended: iOS rang it
+        let rang = ringsByItself()
+        defer {
+            post.saw.removeAll { if case .resumed(_, let id) = $0 { rang.contains(id) } else { false } }
+        }
         post.opening = true
         // one the person had swiped away is up all the same, and stays off the screen
         let swiped = (logic?.alerts.engine.snapshot.episodes ?? []).compactMap(\.shown)
@@ -249,11 +277,25 @@ final class HubDevice: ScenarioDevice {
         for f in swiped where logic?.alerts.dismissed.contains(f.kind.group) == true {
             post.saw.append(.resumed(f.kind, id: f.id))
         }
+        // of the wearer's alerts the mirror knows which are up
+        guard role != .mirroring else { return }
+        // (one that rang by a clock put back since goes with the next plan: `PhoneCenter`)
+        for (group, f) in post.up where f.at <= clock.now && logic?.alerts.engine.showing(group) == nil {
+            post.wrong("\(f.kind.rawValue) is over and stays on the Lock Screen")
+        }
     }
 
     func nextCheck(after now: Date) -> Date? {
         saysEnded ? [wake.at, now.addingTimeInterval(60)].compactMap(\.self).min() : wake.at
     }
+
+    func settleClosed(now: Date, monotonic: TimeInterval) -> [ScenarioSaw] {
+        pass(to: now, monotonic)
+        _ = ringsByItself()
+        return saw()
+    }
+
+    func nextClosed(after now: Date) -> Date? { given.first.map { now.addingTimeInterval($0.due - (monotonic ?? 0)) } }
 
     /// A followed phone whose sensor has ended.
     private var saysEnded: Bool {

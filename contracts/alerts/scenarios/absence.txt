@@ -1,0 +1,197 @@
+# Sukrara was gone for a while: a crash, an update, a phone that restarted, iOS or Android ending the app (#406, SPEC.md §1 "After a
+# start of the app", §2 *Mute all*; format: SPEC.md §7, `closed` = no process until `restart`). What was up is there again without a sound
+# while it lasts, else it goes. A Mute all that ended meanwhile has ended: what it held back rings, once, if it lasts.
+
+scenario The app starts again with a glucose over 15 minutes old: its low goes
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose
+ 2  sensor off
+16:01  restart                      => clear low
+17
+
+scenario Mute all ends while the app is closed: a low that lasts rings as it starts again
+settings low.repeat=30
+ 0  glucose 65                      => Low glucose
+20  mute all 5                      => clear low
+25  restart                         => Low glucose
+26
+
+scenario Closed for half an hour: the low from before goes, and the glucose that follows is judged as ever
+settings low.repeat=0 no_data=off
+ 0  glucose 65                      => Low glucose
+ 2  closed, sensor off
+32  restart                         => clear low
+40  glucose 90, sensor on
+50  glucose 65                      => Low glucose
+51
+
+scenario Closed for longer than its repeat, the glucose still fresh: a low without repeats is there again without sound
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose
+ 2  closed
+12  restart                         => resume low
+15  glucose 90                      => clear low
+16
+
+scenario A No data that was up is there again without sound within its repeat, and goes with the first glucose
+settings no_data.repeat=30
+ 0  glucose 120
+ 1  sensor off
+20                                  => No glucose data
+22  closed
+40  restart                         => resume no_data
+45  sensor on                       => clear no_data
+46
+
+scenario A No data without repeats, the app gone for over five minutes: it rings once more, as readings may have come and stopped again
+settings no_data.repeat=0
+ 0  glucose 120
+ 1  sensor off
+20                                  => No glucose data
+22  closed
+40  restart                         => clear no_data; No glucose data
+60  sensor on                       => clear no_data
+61
+
+scenario Mute all ended while the app was closed, and again and again it ends: the low it held back rings once, then at its repeat
+settings low.repeat=30
+0:40  glucose 65                    => Low glucose
+20  mute all 5                      => clear low
+22  closed
+28:10  restart                      => Low glucose
+29  restart, restart, restart       => resume low; resume low; resume low
+30  closed
+31  restart, restart                => resume low; resume low
+58                                  => Low glucose
+59
+
+scenario Without repeats too: what a Mute all held back rings once after it, and no more
+settings low.repeat=0
+0:40  glucose 65                    => Low glucose
+ 1  mute all 5                      => clear low
+ 3  closed
+ 7:10  restart                      => Low glucose
+ 9  closed
+18  restart                         => resume low
+40
+
+scenario Mute all ended while the app was closed, long after the glucose was back in range: nothing rings
+settings low.repeat=30
+ 0  glucose 65                      => Low glucose
+ 5  mute all 10                     => clear low
+ 8  glucose 90
+12  closed
+20  restart
+50  glucose 65                      => Low glucose               # another low
+51
+
+scenario Mute all ended while the app was closed, the last glucose over 15 minutes old: the low waits for one that says it lasts
+settings low.repeat=60 no_data=off
+ 0  glucose 65                      => Low glucose
+ 5  mute all 10                     => clear low
+ 8  closed, sensor off
+30  restart
+35  sensor on                       => Low glucose
+36
+
+scenario Mute all ended while the app was closed, the last glucose over 15 minutes old: a low that is over never rings
+settings low.repeat=60 no_data=off
+ 0  glucose 65                      => Low glucose
+ 5  mute all 10                     => clear low
+ 8  closed, sensor off
+30  restart
+35  glucose 90, sensor on
+60
+
+scenario Mute all still runs as the app starts again: quiet until its end
+settings low.repeat=30
+ 0  glucose 65                      => Low glucose
+ 5  mute all 30                     => clear low
+10  closed
+20  restart
+35                                  => Low glucose
+36
+
+scenario The clock is set back while the app is closed: Mute all ends as late as if no time had passed, and the low rings once
+settings low.repeat=30
+ 0  glucose 65                      => Low glucose
+10  mute all 10                     => clear low
+12  closed                                                      # last heard at 11
+15  clock back 2h
+20  restart                                                     # nobody knows how long it was gone (SPEC §1 "The clock")
+29                                  => Low glucose
+30  restart                         => resume low
+31
+
+scenario A low's own Mute goes on while the app is closed, and ends at its time
+settings low.repeat=30
+ 0  glucose 65                      => Low glucose
+ 5  mute low 30                     => clear low
+10  closed
+20  restart
+35                                  => Low glucose
+36
+
+scenario A low's own Mute ends while the app is closed: a low that lasts rings as it starts again, once
+settings low.repeat=30
+0:40  glucose 65                    => Low glucose
+ 5  mute low 10                     => clear low
+12  closed
+18:10  restart                      => Low glucose
+19  restart                         => resume low
+48                                  => Low glucose
+49
+
+scenario Without repeats too: what a low's own Mute held back rings as the app starts again
+settings low.repeat=0
+0:40  glucose 65                    => Low glucose
+ 5  mute low 10                     => clear low
+14  closed
+17:10  restart                      => Low glucose
+40
+
+scenario A low's own Mute ended while the app was closed, the glucose back in range: nothing rings
+settings low.repeat=30
+ 0  glucose 65                      => Low glucose
+ 5  mute low 10                     => clear low
+ 8  glucose 90
+12  closed
+20  restart
+21
+
+scenario The wearer's app starts again with a glucose over 15 minutes old: the follower's low goes as the wearer's own does
+mirror
+settings low.repeat=0
+ 0  glucose 65                      => Low glucose; follower Low glucose
+ 2  closed, sensor off
+16:01  restart                      => clear low; follower clear low
+17
+
+scenario The wearer's app was gone with a very low that nobody answered: the followers still hear of it, once
+mirror
+settings very_low.repeat=0
+ 0  glucose 50                      => Very low glucose; follower Very low glucose
+ 2  closed
+12  restart                         => resume very_low; follower Very low glucose · no response
+20
+
+scenario The wearer's app was gone in a very low that nobody answered, and it goes on: a new alert for the followers, "no response" after the wait
+mirror
+settings no_data=off
+ 0  glucose 50                      => Very low glucose; follower Very low glucose
+ 2  closed, sensor off
+16:01  restart                      => clear very_low; follower clear very_low
+20  sensor on                       => Very low glucose; follower Very low glucose
+25                                  => Very low glucose; follower Very low glucose · no response
+26
+
+scenario The same with the follower's Mute all on: only "no response" goes through it
+mirror
+settings no_data=off
+ 0  glucose 50                      => Very low glucose; follower Very low glucose
+ 1  follower mute all 2h            => follower clear very_low
+ 2  closed, sensor off
+16:01  restart                      => clear very_low
+20  sensor on                       => Very low glucose
+25                                  => Very low glucose; follower Very low glucose · no response
+26

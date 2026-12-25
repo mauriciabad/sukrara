@@ -25,11 +25,14 @@ public sealed class AlertRuntimeTests
     [Theory, MemberData(nameof(Scenarios), DisableDiscoveryEnumeration = true)]
     public void TimelineWithACrashAfterEveryInstant(Scenario sc) => Holds(sc, crashes: true);
 
-    static void Holds(Scenario sc, bool crashes) => Holds(sc, crashes, setup => new DirectAlerts(setup));
+    static void Holds(Scenario sc, bool crashes) =>
+        Holds(sc, crashes, setup => new DirectAlerts(setup), crashes ? AsksFirstAfterACrash : AsksFirst);
 
     /// <summary>Plays <paramref name="sc"/> on two devices whose alerts <paramref name="make"/> gives, and holds what they
-    /// did against it.</summary>
-    internal static void Holds(Scenario sc, bool crashes, Func<ScenarioSetup, TimelineAlerts> make)
+    /// did against it. <paramref name="known"/>: what is known to differ, by the timeline's title, exactly.</summary>
+    internal static void Holds(
+        Scenario sc, bool crashes, Func<ScenarioSetup, TimelineAlerts> make,
+        IReadOnlyDictionary<string, string[]>? known = null)
     {
         var devices = new List<RuntimeDevice>();
         var diffs = ScenarioRun.Run(sc, setup =>
@@ -38,6 +41,11 @@ public sealed class AlertRuntimeTests
             devices.Add(device);
             return device;
         }, clears: !crashes);
+        if (known?.GetValueOrDefault(sc.Title) is { } differs)
+        {
+            Assert.Equal(differs, diffs);
+            diffs.Clear();
+        }
         foreach (var d in devices)
         {
             d.LivesOnWithoutReadings();
@@ -45,6 +53,29 @@ public sealed class AlertRuntimeTests
         }
         Assert.True(diffs.Count == 0, $"{sc}\n{string.Join("\n", diffs)}");
     }
+
+    const string TwoAbsences =
+        "A No data without repeats, the app gone for over five minutes: it rings once more, as readings may have come and stopped again";
+
+    /// <summary>Opened again, the C# rules ask the source before they say that nothing comes, which no timeline has (SPEC §1 "A
+    /// source that must be asked"): this No data rings two minutes later. Android's, which decide here, play it as it is.
+    /// </summary>
+    internal static readonly Dictionary<string, string[]> AsksFirst = new()
+    {
+        [TwoAbsences] =
+        [
+            "minute 40: expected [clear no_data, No glucose data], got [clear no_data]",
+            "minute 42: expected [nothing], got [No glucose data]",
+        ],
+    };
+    /// <summary>The same where what goes away isn't compared.</summary>
+    internal static readonly Dictionary<string, string[]> AsksFirstAfterACrash = new()
+    {
+        [TwoAbsences] =
+        [
+            "minute 40: expected [No glucose data], got [nothing]", "minute 42: expected [nothing], got [No glucose data]",
+        ],
+    };
 
     /// <summary>The device isn't vacuous: silence where the timeline wants an alert is reported.</summary>
     [Fact]
@@ -452,7 +483,11 @@ sealed class RuntimeDevice : ScenarioDevice
         starting = true;
         startedAt = clock.Now;
         resumed.Clear();
+        // closed for a while: by now Windows may have said that Sukrara stopped, and a start takes that away
+        Alerts.Center.Pass();
+        Alerts.Center.CameByItself.Clear();
         Alerts.Open(settings);
+        if (Alerts.Center.Up.ContainsKey(LastWord.Id)) Break("the notice that Sukrara stopped is still there after a start");
         // one the person closed is still the episode's alert, on the record and not on screen
         foreach (var g in Alerts.DismissedGroups)
         {
@@ -460,13 +495,15 @@ sealed class RuntimeDevice : ScenarioDevice
             if (!unseen && open.TryGetValue(g, out var alert)) report.Resumed(alert.Kind);
         }
         starting = false;
-        // the app reads its stores and says what is set up, then shows the last reading it kept
+        // the app reads its stores and says what is set up, first that a source is read (the Mac's order), then shows the last
+        // reading it kept
+        if (sourceRuns) Alerts.SourceStarted();
         SetUp();
         Alerts.Treatments(treatments);
         if (sensor != null) Alerts.Sensor(sensor);
-        if (sourceRuns) Alerts.SourceStarted();
-        // the one it kept; after a crash the source has already answered
-        if (newest != null) Alerts.Reading(newest, answered: unseen);
+        // the one it kept: her own source answers with it, a follow shows it before the wearer is heard; after a crash the
+        // source has already answered
+        if (newest != null) Alerts.Reading(newest, answered: unseen || role == ScenarioRole.Wearer);
         if (unseen) Alerts.SensorEnd(sensorEnd);
     }
 
