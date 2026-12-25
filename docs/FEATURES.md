@@ -7318,9 +7318,10 @@ the person was. Reachable with TalkBack (the result is a live region) and withou
   can't) and *Insulin, carbs and notes* (treatments added or changed from now on; edits and deletes correct what
   LibreView has); both on, disabled while the upload is off. **Send earlier glucose** (docs/41; shown only while
   *Glucose* is on and the phone holds glucose that doesn't go up by itself: from before the moment it was switched on, e.g.
-  Sukrara came mid-sensor, or that another phone may have sent, below): "From 3 Nov, 14:40" (the oldest such value since this
+  Sukrara came mid-sensor, or that another phone may have sent, below): "From 3 Nov, 14:40 · It may already be in LibreView, so it waits for you" (the oldest such value since this
   phone's first scan; once those went, the oldest from before it) → *Send earlier glucose?* "Your glucose from 3 Nov, 14:40
-  goes up too. If another app or phone already sent it, LibreView counts it twice." *Send* (all from the moment shown until now
+  goes up too. If another app or phone already sent it, or this phone did before Sukrara was reinstalled, LibreView counts it
+  twice." *Send* (all from the moment shown until now
   goes up, 288 values per upload, one after the other; tapped twice it is the same moment; the word doesn't hold for the next
   time) or *Cancel*.
   Never by itself: only the person knows whether another app sent that time (`LibreViewUploader.sendEarlier`). *Upload every* (`apps.libreviewInterval`, `NumberDialog`: 5 / 15 / 60 min or a custom 1–240 min,

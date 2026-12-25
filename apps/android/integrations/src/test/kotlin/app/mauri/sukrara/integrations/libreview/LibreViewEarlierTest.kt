@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 import java.time.Instant
 
-/** *Send earlier glucose* on the page: what it says, and that *Send* sends from the moment it said. Pictures: build/outputs/roborazzi. */
+/** *Send earlier glucose* on the page: what it says and why it waits, and that *Send* sends from the moment it said. Pictures: build/outputs/roborazzi. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -52,13 +52,14 @@ class LibreViewEarlierTest {
 
     private fun text(id: Int) = RuntimeEnvironment.getApplication().getString(id)
 
-    @Test fun english() = asks("another app or phone already sent it", "en")
+    @Test fun english() = asks("may already be in LibreView", "or this phone did before Sukrara was reinstalled", "en")
 
     @Test
     @Config(qualifiers = "+es")
-    fun spanish() = asks("otra app u otro móvil ya la envió", "es")
+    fun spanish() = asks("Puede que ya esté en LibreView", "o este mismo antes de reinstalar Sukrara", "es")
 
     private fun asks(
+        why: String,
         warning: String,
         name: String,
     ) {
@@ -89,6 +90,7 @@ class LibreViewEarlierTest {
             }
         }
         compose.onNodeWithText(text(R.string.in_lv_earlier)).performScrollTo()
+        compose.onNodeWithText(why, substring = true).assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/libreview-earlier-row-$name.png")
         compose.onNodeWithText(text(R.string.in_lv_earlier)).performClick()
         val dialog = compose.onNode(hasText(warning, substring = true) and hasAnyAncestor(isDialog()))

@@ -362,9 +362,16 @@ a real account). After a scan, and without one too: two apps of one account both
 | The same phone scans its sensor again (out of reach, forgotten and set up again) | the same: its first scan counts |
 | The account signed out and in again | nothing is lost: what was read meanwhile waits |
 | Another device signed in to LibreView and never read the sensor | at *Take over* all goes up that this phone read since its last silence of 5 minutes; what is older is offered on the same page |
-| Installed again | a new device, from its switch-on; what the install before had left to send is offered |
+| Installed again | a new device, from its switch-on; what the install before had left to send is offered, and the question says that this phone may have sent it |
+| The next sensor is no Libre, or there is none | what was left of the last one stays on the phone, not sent and not offered, until the next Libre; after 30 days it is deleted |
 | A new phone | from its switch-on. The old one had at most one upload interval left to send |
 | The sensor began on a phone that sends nothing to LibreView | what it told before the scan here is offered: nobody can tell the two apart |
+
+| Known, left as it is | What helps |
+|---|---|
+| *Glucose* switched off for more than five minutes gives up what waited on the disk: of an earlier sensor, and, once the app was closed, of this one what is older than its last 24 hours | nothing; it wouldn't have gone by itself any more |
+| A clock that was ahead when an upload failed, or when the upload was switched on: nothing goes until that date | the upload off and on |
+| A clock set back by hand, by more than the time since *Take over*, before anything went up after it: what waited goes | nothing |
 
 | Discarded | Why |
 |---|---|
