@@ -68,7 +68,12 @@ final class Libre3Source: SensorSource {
         case .readings(let readings):
             // no reading is of a time to come: that one is from before the clock was set back
             newest = max(min(newest ?? .distantPast, .now), readings.map(\.t).max() ?? .distantPast)
-            tell?(.readings(readings))
+            // the wake doesn't end before they are on the disk and judged
+            let release = PhoneAlerts.awake("reading")
+            guard let tell else { return release() }
+            tell(.readings(readings))
+            tell(.stored(release))
+        case .kept(let done): tell?(.stored(done))
         case .heard(let at): tell?(.answered(at))
         case .facts(let facts):
             tell?(

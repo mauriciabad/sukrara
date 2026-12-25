@@ -19,6 +19,9 @@ nonisolated enum SourceNews: Sendable {
     case history(String?)
     /// New ones, or ones that fill a gap, in any order; the hub sorts, merges and keeps them.
     case readings([Reading])
+    /// Run once all told before is on this iPhone's disk, and not at all if the disk refuses it: a source that asks for a
+    /// reading only once (a sensor) counts it as told then. iOS may end the app at any moment before.
+    case stored(@MainActor () -> Void)
     /// The source answered now, with or without a reading: *No data* and the words for it need to know.
     case answered(Date)
     /// Why nothing comes, `.live` once it does.

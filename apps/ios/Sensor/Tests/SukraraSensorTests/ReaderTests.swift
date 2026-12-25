@@ -20,6 +20,9 @@ import Testing
         var states: [ReaderState] = []
         var readings: [Reading] = []
         var facts: SensorFacts?
+        /// Whoever hears the reader has it on the disk at once.
+        var keeps = true
+        var waiting: [() -> Void] = []
 
         init() {
             time.settle = { [sensor] in sensor.run() }
@@ -41,6 +44,7 @@ import Testing
                 case .state(let s): states.append(s)
                 case .facts(let f): facts = f
                 case .readings(let r): readings += r
+                case .kept(let done): if keeps { done() } else { waiting.append(done) }
                 case .heard: break
                 }
             }
@@ -246,6 +250,80 @@ import Testing
         p.time.pass(10)
         #expect(p.minutes.sorted() == [900, 905, 910, 915] + Array(990...1001))
         #expect(Set(p.readings.map(\.t)).count == p.readings.count)
+    }
+
+    /// iOS ends the app before the live value of a minute is on the disk: the next start asks for it again. One that is on
+    /// the disk isn't asked for.
+    @Test func aMinuteThatWasNotKeptIsAskedForAgain() {
+        let p = Phone()
+        p.scan()
+        p.live(1000...1000, 100)
+        p.time.pass(10)
+        p.sensor.minute(999, 99)
+        p.time.pass(10)
+        p.live(1001...1001, 101)
+        p.live(1002...1002, 102)
+        #expect(p.waiting.isEmpty)
+        p.keeps = false
+        p.live(1003...1003, 103)
+        #expect(!p.waiting.isEmpty)
+        // the hub has 1002, and 1003 went with the app
+        p.readings.removeLast()
+        p.sensor.drop()
+        p.keeps = true
+        p.launch()
+        p.live(1004...1004, 104)
+        // its history first, unanswered here, then its minutes
+        p.time.pass(30)
+        #expect(p.sensor.asked.last?.prefix(2) == Data([1, 1]), "its minutes are asked for")
+        p.sensor.minute(1003, 103)
+        p.time.pass(4)
+        #expect(p.readings.map(\.mgdl).sorted() == Array(99...104))
+        // now it is kept: the start after this one asks for no more than what it missed itself
+        p.sensor.drop()
+        p.launch()
+        p.live(1005...1005, 105)
+        p.time.pass(20)
+        #expect(p.readings.map(\.mgdl).sorted() == Array(99...105))
+    }
+
+    /// The filling of a gap was told and not kept, while the newest value was: the whole gap is asked for again.
+    @Test func aGapThatWasNotKeptIsAskedForAgain() {
+        let p = Phone()
+        p.scan()
+        p.live(1000...1000)
+        p.time.pass(20)
+        p.sensor.leave()
+        p.time.sleep(20 * 60 - 20)
+        p.sensor.run()
+        p.sensor.status(1020)
+        p.sensor.glucose(1020, 130)
+        p.sensor.run()
+        p.time.pass(3)
+        p.keeps = false
+        for m in 1001...1019 { p.sensor.minute(m, 140) }
+        p.time.pass(4)
+        #expect(Set(p.minutes).isSuperset(of: 1001...1020))
+        p.readings.removeAll { $0.mgdl == 140 }
+        p.sensor.drop()
+        p.keeps = true
+        p.launch()
+        p.sensor.status(1020)
+        p.time.pass(4)
+        for m in 1001...1019 { p.sensor.minute(m, 140) }
+        p.time.pass(4)
+        #expect(p.minutes.sorted() == Array(1000...1020))
+    }
+
+    /// What was told of a sensor that is forgotten, or of the one before, says nothing of the next.
+    @Test func keptTooLateForAnotherSensor() {
+        let p = Phone()
+        p.scan()
+        p.keeps = false
+        p.live(1000...1002)
+        p.reader.forget()
+        p.waiting.forEach { $0() }
+        #expect(!FileManager.default.fileExists(atPath: p.folder.appending(path: "sensor-progress.json").path))
     }
 
     @Test func aClearNoStopsSoonerThanALostLink() {

@@ -51,6 +51,8 @@ public enum ReaderNews: Sendable {
     /// It answered; a value may not have come with it.
     case heard(Date)
     case readings([Reading])
+    /// Run it once all told before is kept: until then the reader asks the sensor for it again after a restart.
+    case kept(@MainActor () -> Void)
 }
 
 /// The sensor this iPhone reads: its pairing in the Keychain, the link that is always kept, and what comes of it.
@@ -72,7 +74,10 @@ public final class Libre3Reader {
     public private(set) var pairing: SensorPairing?
     /// The Keychain couldn't be read yet (the phone wasn't unlocked since it started): there may be a sensor.
     private var isBlind = false
+    /// What was told, kept or not.
     private var progress = SensorProgress()
+    /// Another sensor, or everything wanted anew: what was told before counts no more.
+    private var era = 0
     private var keeper: LinkKeeper?
     private var driver: Libre3Driver?
     private var takenAt: TimeInterval = 0
@@ -150,8 +155,25 @@ public final class Libre3Reader {
         }
     }
 
-    private func save(_ progress: SensorProgress) {
+    /// The file says a minute was told only once whoever was told has it on the disk: iOS may end the app in between, and
+    /// the sensor still has it then.
+    private func told(_ progress: SensorProgress) {
         self.progress = progress
+        let now = era
+        tell(
+            .kept { [weak self] in
+                guard let self, era == now else { return }
+                write(progress)
+            })
+    }
+
+    private func startAnew() {
+        era += 1
+        progress = SensorProgress()
+        try? FileManager.default.removeItem(at: progressFile)
+    }
+
+    private func write(_ progress: SensorProgress) {
         #if os(iOS)
             let how: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
         #else
@@ -183,7 +205,7 @@ public final class Libre3Reader {
         self.tell = tell
         isStarted = true
         if isBlind { load() }
-        if fromNothing { progress = SensorProgress() }
+        if fromNothing { startAnew() }
         tell(.facts(facts))
         connect()
     }
@@ -291,7 +313,7 @@ public final class Libre3Reader {
             state: { [weak self] in self?.driver($0) },
             live: { [weak self] reading in self?.tell(.readings([reading])) },
             filled: { [weak self] in self?.tell(.readings($0)) },
-            progress: { [weak self] in self?.save($0) },
+            progress: { [weak self] in self?.told($0) },
             started: { [weak self] start in
                 guard let self else { return }
                 log.add("it started at \(Date(timeIntervalSince1970: start).formatted(.iso8601))")
@@ -355,7 +377,7 @@ public final class Libre3Reader {
         let isSame = pairing?.serial == new.serial
         var new = new
         // iOS's id stays the sensor's, and so do its values
-        if isSame { new.peripheral = pairing?.peripheral } else { save(SensorProgress()) }
+        if isSame { new.peripheral = pairing?.peripheral } else { startAnew() }
         if new.start == 0, isSame { new.start = pairing?.start ?? 0 }
         pairing = new
         isBlind = false
@@ -372,8 +394,7 @@ public final class Libre3Reader {
         disconnect()
         pairing = nil
         do { try secrets.remove(Self.pairingName) } catch { log.add("couldn't be removed, \(error.short)") }
-        try? FileManager.default.removeItem(at: progressFile)
-        progress = SensorProgress()
+        startAnew()
         tell(.facts(nil))
         set(.none)
     }
