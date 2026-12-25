@@ -109,7 +109,7 @@ final class FileDesk {
         return try await Self.write(
             own, own.isWhole ? shelf : nil, period, sensor: Self.sensor(own.sensor), unit: logic.look.unit,
             now: clock.now,
-            in: outbox, progress: progress)
+            in: outbox.appending(path: "history", directoryHint: .isDirectory), progress: progress)
     }
 
     @concurrent nonisolated private static func write(
@@ -184,7 +184,7 @@ final class FileDesk {
     func writeSettings() async throws -> URL {
         await logic.settled()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        let file = outbox.appending(path: SettingsFile.name(clock.now))
+        let file = outbox.appending(path: "settings/" + SettingsFile.name(clock.now))
         do { try StoreFiles.write(SettingsFile.write(logic.ownSettings, app: version), to: file) } catch {
             throw ImportRefusal.notStored
         }

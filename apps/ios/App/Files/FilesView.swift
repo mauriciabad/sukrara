@@ -139,16 +139,22 @@ private struct ImportRow: View {
 private struct SettingsExportRow: View {
     let desk: FileDesk
     @State private var file: URL?
+    @State private var hasFailed = false
 
     var body: some View {
         Group {
-            if let file {
+            if hasFailed {
+                Text("Couldn't write the file. Is there room on this iPhone?")
+            } else if let file {
                 ShareLink(item: file) { Label("Export Settings", systemImage: "square.and.arrow.up") }
             } else {
                 Label("Export Settings", systemImage: "square.and.arrow.up").foregroundStyle(.secondary)
             }
         }
-        .task(id: desk.settings) { file = try? await desk.writeSettings() }
+        .task(id: desk.settings) {
+            file = try? await desk.writeSettings()
+            hasFailed = file == nil && !Task.isCancelled
+        }
     }
 }
 
