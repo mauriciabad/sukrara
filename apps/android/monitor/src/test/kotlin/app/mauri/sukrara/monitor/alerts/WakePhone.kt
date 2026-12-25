@@ -63,7 +63,9 @@ internal class WakePhone(
     }
 
     /** The newest look can't be read any more. */
-    fun damages() = files.lastEntry().setValue("{")
+    fun damages() {
+        files[files.lastKey()] = "{"
+    }
 
     /** What the system has rung by now. [before]: not what is due this very moment. */
     fun settle(before: Boolean = false) {

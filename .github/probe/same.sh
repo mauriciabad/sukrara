@@ -9,8 +9,12 @@ root="$PWD"
 test=monitor/src/test/kotlin/app/mauri/sukrara/monitor/alerts/PhoneTraceTest.kt
 rules=apps/android/core/alerts/src/main/kotlin/app/mauri/sukrara/alerts
 mkdir -p same
+# the runtime keeps its alerts by group in hash tables, whose order hangs on where Java put the enum: the same for every run here
+cat > "$RUNNER_TEMP/order.gradle" <<'G'
+allprojects { tasks.withType(Test).configureEach { jvmArgs('-XX:+UnlockExperimentalVMOptions', '-XX:hashCode=2') } }
+G
 trace() { # <checkout> <name>
-  (cd "$1/apps/android" && SUKRARA_TRACE="$RUNNER_TEMP/$2.txt" ./gradlew --no-daemon :monitor:testDebugUnitTest --tests '*PhoneTraceTest' --rerun) \
+  (cd "$1/apps/android" && SUKRARA_TRACE="$RUNNER_TEMP/$2.txt" ./gradlew --no-daemon -I "$RUNNER_TEMP/order.gradle" :monitor:testDebugUnitTest --tests '*PhoneTraceTest' --rerun) \
     > "same/$2.log" 2>&1 || { echo "::error::$2 didn't run"; grep -E '^e:|went wrong|FAILED|Exception' -A3 "same/$2.log" | head -40; return 1; }
   test -s "$RUNNER_TEMP/$2.txt" || { echo "::error::$2 wrote nothing"; return 1; }
   echo "$2: $(wc -l < "$RUNNER_TEMP/$2.txt") lines, $(tail -1 "$RUNNER_TEMP/$2.txt")"
@@ -22,6 +26,8 @@ differ() { # <name>: how many lines, and the first of them
 }
 cp "apps/android/$test" "old/apps/android/$test"
 trace old old || exit 1
+trace old old-again || exit 1
+echo "old against old: $(differ old-again) lines differ"
 trace . new || exit 1
 n="$(differ new)"
 echo "old against new: $n lines differ"
@@ -46,4 +52,6 @@ PY
 broken asks-on-a-phone "$rules/AlertMachine.kt" 'private val asks: Boolean = false,' 'private val asks: Boolean = true,'
 # no data a moment late
 broken late-by-a-second "$rules/AlertEngine.kt" 'now - since >= noDataRule.threshold * 60' 'now - since > noDataRule.threshold * 60'
+# Android's own check that follows is of the branch without this
+rm "apps/android/$test"
 exit $bad

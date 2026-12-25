@@ -10,7 +10,7 @@ import sys
 D = "apps/android/monitor/src/main/kotlin/app/mauri/sukrara/monitor/alerts/"
 W, L, R = D + "AlertWake.kt", D + "AlertWakes.kt", D + "AlertRuntime.kt"
 BREAKS = [
-    ("what the plan rang isn't counted", W, "if (!step(minOf(saved.planned, clockNow() - 1))) break", "break"),
+    ("what the plan rang isn't counted", W, "if (!step(minOf(saved.planned, there - 1))) break", "break"),
     ("a plan cut short counts as whole", W, "if (taken >= plan.size) until else plan[taken].at - 1", "until"),
     ("opened, nothing is asked first", W, "if (!waits) runtime.process(AlertInput.Slept(maxOf(0, now.t - from.t)))", "runtime.tick()"),
     ("opened again, it waits anew", W, "if (!waits) runtime.process", "runtime.process"),
@@ -19,6 +19,7 @@ BREAKS = [
     ("a claim keeps its plan", W, "claimed = rings.map { it.slot }.toSet(), planned = 0, claim = true", "claimed = rings.map { it.slot }.toSet(), planned = until, claim = true"),
     ("a Mute that comes late lasts as if it hadn't", W, "mute.minutes - (ago / 60).toInt()", "mute.minutes"),
     ("a tap makes a ring that nobody heard ring", W, "if (events.lastOrNull().let { it !is WakeEvent.Given && it !is WakeEvent.Log && it !is WakeEvent.Seen }) runtime.tick()", "runtime.tick()"),
+    ("what is owed rings where the last look ended", R, "decided(answer = true) {\n            if (state", "decided {\n            if (state"),
     ("when it is tried again is forgotten", R, "ringing = it.again\n", "\n"),
     ("Swift's ring isn't believed", W, "if (ring.id in already) return true", ""),
     ("a wrong ring isn't stopped", W, "val stop = already.filterNot { id -> id in rangIds || up.any { id.startsWith(it) } }.toSet()", "val stop = emptySet<String>()"),

@@ -138,6 +138,9 @@ class AlertRuntime(
 ) : AlertControls {
     private val mutex = Mutex()
     private var started = false
+
+    /** Until [goOn] is through. */
+    private var goesBack = remembered != null
     private var machine: AlertMachine? = null
     private var own = AlertSettings()
 
@@ -654,10 +657,11 @@ class AlertRuntime(
         if (state.role != null) decided { feed(state) }
     }
 
-    /** A look begins where the last one ended ([remembered]): nothing is new yet, so a ring that nobody heard waits for what is. */
+    /** A look begins where the last one ended ([remembered]): nothing is new yet, so what is owed neither rings nor is given up. */
     internal suspend fun goOn(state: AlertFeed?) =
         decided(answer = true) {
             if (state?.role != null) feed(state)
+            goesBack = false
         }
 
     private suspend fun feed(state: AlertFeed) {
@@ -1490,7 +1494,7 @@ class AlertRuntime(
             val f = firing[group]
             when {
                 // gone meanwhile
-                f == null -> unposted.remove(group)
+                f == null -> if (!goesBack) unposted.remove(group)
 
                 silent -> post(m, group, f, silent = true, relaxedMin(m, group, now))
 

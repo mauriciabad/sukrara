@@ -5,7 +5,6 @@ package app.mauri.sukrara.monitor.alerts
 
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.alerts.AlertScenarios
-import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.Headlines
 import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Asleep
 import app.mauri.sukrara.monitor.alerts.AlertWakeTimelinesTest.Awake
@@ -176,16 +175,19 @@ class AlertWakeChaosTest {
             }
             extra.zip(whys).filter { it.second == Why.SAME_SECOND }.forEach { b -= Rang(it.first.s, it.first.what) }
         } else {
-            // a ring that comes with the next look moves the repeats after it: heard once in every repeat, by its place on the screen
-            val settings = sc.settings.fold(AlertSettings()) { s, kv -> AlertScenarios.set(s, kv) }
-            a.removeAll { x ->
-                val gap = maxOf(REPEAT_S, settings.rule(kind(x)).repeatMin * 60L)
-                b.any { kind(it).group == kind(x).group && it.s in x.s - gap..x.s + REPEAT_S }
+            // a ring that comes with the next look moves the repeats after it, so: from each ring of the phone that is never off to its
+            // next one, one more is heard here too, by its place on the screen
+            for (x in awake.rang) {
+                val before = awake.rang.lastOrNull { kind(it).group == kind(x).group && it.s < x.s }?.s ?: (x.s - REPEAT_S)
+                val y = b.filter { kind(it).group == kind(x).group && it.s in before + 1..x.s + REPEAT_S }.minByOrNull { it.s } ?: continue
+                a -= x
+                b -= y
             }
             b.clear()
         }
         // what came is news only once its look has its turn: suspended before that, it is as if the push came late
-        val late = log.filter { it.moment.elapsed > it.asked }.map { it.asked..it.moment.elapsed } + asleep.waiting.map { it..Long.MAX_VALUE }
+        val late =
+            log.filter { it.moment.elapsed > it.asked }.map { it.asked..it.moment.elapsed } + asleep.waiting.map { it..Long.MAX_VALUE }
         val (between, lost) = a.partition { x -> off.isNotEmpty() && (off + late).any { x.s in it } }
         val first = (wrong.mapNotNull { Regex("\\d+").find(it)?.value?.toLong() } + lost.map { it.s } + b.map { it.s }).minOrNull()
         return Day(

@@ -112,7 +112,8 @@ internal class FollowerPhone(
     private val now get() = clock.now().epochSecond
 
     /** This phone's clock against the timeline's time (s), which goes by [time]. */
-    private var offset = 0L
+    var offset = 0L
+        private set
     private val time get() = t0 + scheduler.currentTime / 1000
 
     // what outlives the process
@@ -146,6 +147,13 @@ internal class FollowerPhone(
     /** What stands on the screen after each thing that came (epoch s): each place with its words, and the glucose they were said with. */
     val stands = TreeMap<Long, List<String>>()
     private var came = false
+
+    /** When an alert of the wearer's first stood here (epoch s). */
+    var theirsAt: Long? = null
+        private set
+
+    /** What rang, by the second. */
+    fun rings() = said.filter { (_, what) -> QUIET.none(what::startsWith) }
 
     var trace: MutableList<String>? = null
 
@@ -373,7 +381,7 @@ internal class FollowerPhone(
 
     private fun muted(slot: String, until: Long) = "$slot muted until ${until - t0}"
 
-    private fun endedWords(sure: Boolean) = if (sure) "Sensor ended" else "No readings"
+    private fun endedWords(sure: Boolean) = if (sure) ENDED.first() else ENDED.last()
 
     /** The wearer's alerts of a second, which come after its reading: the driver gives them before it. */
     private val alerts = mutableListOf<Pair<Long, AlertInput.Remote>>()
@@ -524,6 +532,17 @@ internal class FollowerPhone(
         process = Process().also { if (life != Life.PUSHES) it.serve() }
     }
 
+    /** Somebody opens the app, or a push says nothing new: an app that never ends notices nothing. */
+    fun looks(t: Long) = input(t) { if (sleeps) process.does { looks.look(emptyList()) } }
+
+    /** The phone itself starts again. */
+    fun startsAgain(t: Long) {
+        until(t)
+        if (sleeps) iPhone.restarts()
+        restarts(t)
+        looks(t)
+    }
+
     override fun swipes(what: String, t: Long) =
         input(t) {
             val alerts = process.runtime
@@ -613,6 +632,7 @@ internal class FollowerPhone(
             val group = firing.kind.group
             val was = up.put(group, firing)
             cards[group] = words(firing)
+            if (group != AlertGroup.NO_DATA && theirsAt == null) theirsAt = time
             val headline = Headlines.english(firing.kind, firing.treated, firing.escalated)
             when {
                 !silent -> note(headline)
@@ -676,7 +696,13 @@ internal class FollowerPhone(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val WARMUP_S = 3600L
+
+        /** *Sensor ended* as it stands: sure of it, or not. */
+        val ENDED = listOf("Sensor ended", "No readings")
+
+        /** What is no ring. */
+        val QUIET = listOf("clear ", "show ", "resume ", "answered ", "back ", "wrist ")
     }
 }

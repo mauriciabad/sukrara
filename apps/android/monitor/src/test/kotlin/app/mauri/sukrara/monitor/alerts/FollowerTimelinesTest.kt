@@ -3,10 +3,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.monitor.alerts
 
+import app.mauri.sukrara.alerts.AlertInput
 import app.mauri.sukrara.alerts.AlertScenarios
 import app.mauri.sukrara.alerts.FollowerWitness
+import app.mauri.sukrara.alerts.SensorEndNow
+import app.mauri.sukrara.core.model.pump.PumpAlarmsNow
 import app.mauri.sukrara.monitor.alerts.FollowerPhone.Life
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -25,12 +29,12 @@ class FollowerTimelinesTest {
             rules += t to what
         }
 
-        private fun rings(l: List<Pair<Long, String>>) = l.filter { (_, what) -> QUIET.none(what::startsWith) }
+        private fun rings(l: List<Pair<Long, String>>) = l.filter { (_, what) -> FollowerPhone.QUIET.none(what::startsWith) }
 
         /** The rings that differ, each with why, as far as it is known ([Why]); the rest of what was said is compared by [others]. */
         fun rings(): List<Pair<Why?, String>> {
             val a = rings(rules).toMutableList()
-            val b = rings(phone.said).toMutableList()
+            val b = phone.rings().toMutableList()
             for (x in a.toList()) if (b.remove(x)) a.remove(x)
             val out = mutableListOf<Pair<Why?, String>>()
 
@@ -47,7 +51,7 @@ class FollowerTimelinesTest {
 
         fun others(): List<String> {
             fun byTime(l: List<Pair<Long, String>>) =
-                l.filter { (_, what) -> QUIET.any(what::startsWith) }.groupBy({ it.first }, { it.second }).mapValues { it.value.sorted() }
+                l.filter { (_, what) -> FollowerPhone.QUIET.any(what::startsWith) }.groupBy({ it.first }, { it.second }).mapValues { it.value.sorted() }
             val a = byTime(rules)
             val b = byTime(phone.said)
             return (a.keys + b.keys).sorted().filter { a[it] != b[it] }.map { t ->
@@ -58,12 +62,12 @@ class FollowerTimelinesTest {
         /** When the two first ring otherwise. */
         fun firstOther(): Long? {
             val a = rings(rules).toMutableList()
-            val b = rings(phone.said).toMutableList()
+            val b = phone.rings().toMutableList()
             for (x in a.toList()) if (b.remove(x)) a.remove(x)
             return (a + b).minOfOrNull { it.first }
         }
 
-        fun ringsByMinute(): List<Pair<Int, String>> = rings(phone.said).map { ((it.first - t0) / 60).toInt() to it.second }
+        fun ringsByMinute(): List<Pair<Int, String>> = phone.rings().map { ((it.first - t0) / 60).toInt() to it.second }
 
         fun differs(rings: Boolean): List<String> = if (rings) rings().map { it.second } else others()
     }
@@ -79,7 +83,10 @@ class FollowerTimelinesTest {
         /** The driver's: readings, then the sensor's end, all inside the hour a new sensor warms up in; the follower's app says *warming up*. */
         ENDED_IN_ITS_WARMUP,
 
-        /** Its clock an hour behind, the hub drops the wearer's readings as from the future, and No data and home say so (#50). */
+        /**
+         * Its clock an hour behind, the hub drops the wearer's readings as from the future, and No data and home say so (#50). After a
+         * start of the app No data doesn't: it waits for the source's start, which the clock of before dated in the hour to come.
+         */
         CLOCK_BEHIND,
 
         /**
@@ -166,8 +173,9 @@ class FollowerTimelinesTest {
                     val a = told(sc, mirror, Life.STAYS)
                     val b = told(sc, mirror, life)
                     val at =
-                        a.phone.stands.keys
-                            .filter { it in b.phone.stands && a.phone.stands[it] != b.phone.stands[it] }
+                        a.phone.stands.keys.filter {
+                            it in b.phone.stands && a.phone.stands[it] != b.phone.stands[it] && !explained(sc.title, a.phone, b.phone, it)
+                        }
                     "${sc.file}: ${sc.title}" to
                         at.map { "%.1f: awake %s, here %s".format((it - a.t0) / 60.0, a.phone.stands[it], b.phone.stands[it]) }
                 }.filter { it.second.isNotEmpty() }
@@ -175,6 +183,19 @@ class FollowerTimelinesTest {
         println("$name: what stands differs in ${wrong.size} timelines, ${wrong.sumOf { it.second.size }} times")
         wrong.forEach { (title, how) -> how.take(3).forEach { println("$name STANDS $title | $it") } }
         assertEquals("$name: what stands", emptyList<String>(), wrong.map { it.first })
+    }
+
+    /**
+     * What stands follows from what rang. *Sensor ended* comes up to 15 min later after a start of the app ([Why.AFTER_A_START]). And with
+     * the clock an hour behind, a source that started by the clock of before starts in an hour: after any start of the app no data waits
+     * for it, on Android too ([Why.CLOCK_BEHIND]).
+     */
+    private fun explained(title: String, awake: FollowerPhone, here: FollowerPhone, t: Long): Boolean {
+        val missing = awake.stands.getValue(t) - here.stands.getValue(t).toSet()
+        val more = here.stands.getValue(t) - awake.stands.getValue(t).toSet()
+        if (more.isNotEmpty()) return false
+        if (title.startsWith("The follower's clock set back an hour")) return missing.all { it.startsWith("No glucose data") }
+        return missing.all { it in FollowerPhone.ENDED } && here.rings().any { (s, what) -> what == "Sensor ended" && s - t in 0..LATE_S }
     }
 
     @Test fun whatStandsRestarted() = stands(mirror = true, Life.RESTARTS)
@@ -188,6 +209,80 @@ class FollowerTimelinesTest {
     @Test fun whatStandsByPushesOnAnIPhone() = stands(mirror = true, Life.PUSHES)
 
     @Test fun whatStandsOwnByPushesOnAnIPhone() = stands(mirror = false, Life.PUSHES)
+
+    /**
+     * The wearer's phone is gone from [from] on, right after an alert of theirs: no reading and no word comes any more. This phone is
+     * looked at, mutes everything for a while, and is looked at again. [starts]: it also starts again.
+     */
+    private class Gone(
+        val phone: FollowerPhone,
+        private val from: Long,
+        private val starts: Boolean,
+    ) : FollowerWitness by phone {
+        override fun gets(input: AlertInput, t: Long) = if (t < from) phone.gets(input, t) else Unit
+
+        override fun pump(feed: PumpAlarmsNow, t: Long) = if (t < from) phone.pump(feed, t) else Unit
+
+        override fun sensor(end: SensorEndNow?, t: Long) = if (t < from) phone.sensor(end, t) else Unit
+
+        override fun restarts(t: Long) = if (t < from) phone.restarts(t) else Unit
+
+        override fun swipes(what: String, t: Long) = if (t < from) phone.swipes(what, t) else Unit
+
+        override fun lock(locked: Boolean, t: Long) = if (t < from) phone.lock(locked, t) else Unit
+
+        override fun clock(offset: Long, t: Long) = if (t < from) phone.clock(offset, t) else Unit
+
+        override fun ends(t: Long) {
+            fun min(m: Int) = from + m * 60L
+            listOf(16, 18).forEach { phone.looks(min(it)) }
+            if (starts) phone.startsAgain(min(19))
+            phone.gets(AlertInput.MuteAll(min(45) + phone.offset), min(21))
+            phone.looks(min(30))
+            phone.looks(min(50))
+            phone.ends(min(70))
+        }
+    }
+
+    /** Every timeline with an alert of the wearer's up, whose readings then stop: the same rings and the same on the screen. */
+    private fun theirAlertStays(life: Life, starts: Boolean) {
+        val name = "FOLLOWER gone ${if (starts) "and started again " else ""}$life"
+
+        fun phone(sc: AlertScenarios.Scenario, life: Life, from: Long): FollowerPhone {
+            lateinit var gone: Gone
+            val all = sc.copy(mirror = true, own = false, ended = true, shows = true, wrist = false)
+            AlertScenarios.run(all, { s, t0 -> Gone(FollowerPhone(true, s, t0, life), from, starts).also { gone = it } })
+            return gone.phone
+        }
+        val all =
+            AlertScenarios
+                .load()
+                .parallelStream()
+                .map { sc ->
+                    val first = told(sc, mirror = true, Life.STAYS).phone.theirsAt ?: return@map null
+                    val a = phone(sc, Life.STAYS, first + 1)
+                    val b = phone(sc, life, first + 1)
+                    val t0 = AlertScenarios.startOf(sc)
+                    val rings = (a.rings() - b.rings().toSet()).map { "not here $it" } + (b.rings() - a.rings().toSet()).map { "only here $it" }
+                    val stands = a.stands.keys.filter { a.stands[it] != b.stands[it] }.map { "awake ${a.stands[it]}, here ${b.stands[it]}" to it }
+                    "${sc.file}: ${sc.title}" to (rings + stands.map { "%.1f %s".format((it.second - t0) / 60.0, it.first) })
+                }.toList()
+                .filterNotNull()
+        val wrong = all.filter { it.second.isNotEmpty() }
+        println("$name: ${all.size} timelines, ${wrong.size} differ")
+        wrong.forEach { (title, how) -> how.take(3).forEach { println("$name GONE $title | $it") } }
+        assertEquals(name, emptyList<String>(), wrong.map { it.first })
+        assertTrue("$name: only ${all.size}", all.size > 100)
+    }
+
+    @Test fun theirAlertStaysOnAnIPhone() = theirAlertStays(Life.LOOKS, starts = false)
+
+    @Test fun theirAlertStaysByPushesOnAnIPhone() = theirAlertStays(Life.PUSHES, starts = false)
+
+    /** After a start of the phone it is Android's after a start: what is too old goes, and what came of it nobody knows. */
+    @Test fun theirAlertAfterAStartOfAnIPhone() = theirAlertStays(Life.LOOKS, starts = true)
+
+    @Test fun theirAlertAfterAStartByPushesOnAnIPhone() = theirAlertStays(Life.PUSHES, starts = true)
 
     @Test fun trace() {
         val all = AlertScenarios.load()
@@ -250,8 +345,5 @@ class FollowerTimelinesTest {
 
     private companion object {
         const val LATE_S = 15 * 60L + 1
-
-        /** What is no ring. */
-        val QUIET = listOf("clear ", "show ", "resume ", "answered ", "back ", "wrist ")
     }
 }
