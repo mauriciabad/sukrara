@@ -37,8 +37,8 @@ struct SettingsRow: Identifiable, Equatable {
             || String(localized: line).localizedStandardContains(search)
     }
 
-    /// The groups of what has a page, as drawn; then, together, what a later version brings: so many greyed rows
-    /// between the others would hide what works.
+    /// The groups of what has a page, as drawn; then, together, what a later version brings: so many greyed rows between the
+    /// others would hide what works.
     static func groups(_ facts: SettingsFacts) -> (here: [[SettingsRow]], later: [SettingsRow]) {
         let all = all(facts)
         return (all.map { $0.filter(\.page.isHere) }.filter { !$0.isEmpty }, all.joined().filter { !$0.page.isHere })

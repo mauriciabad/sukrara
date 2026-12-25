@@ -7,12 +7,11 @@ import SukraraCore
 import SukraraGraph
 import SukraraShare
 
-/// THE hub of the real app: it keeps what the desk tells (readings, the log, the sensor), runs the Mac's alert rules
-/// over it and tells the screens and what shows outside. It decides nothing about alerts itself: `AlertController`
-/// does.
+/// THE hub of the real app: it keeps what the desk tells (readings, the log, the sensor), runs the Mac's alert rules over
+/// it and tells the screens and what shows outside. It decides nothing about alerts itself: `AlertController` does.
 ///
-/// Everything that comes is handled one after the other, and what must survive is on the disk before the next one: iOS
-/// may end the app between any two.
+/// Everything that comes is handled one after the other, and what must survive is on the disk before the next one: iOS may
+/// end the app between any two.
 final class LiveLogic: Logic {
     /// The rules, for whoever answers the notifications.
     let alerts: AlertController
@@ -114,9 +113,8 @@ final class LiveLogic: Logic {
         line.add { [weak self] in await self?.resume() }
         alerts.onUIChange = { [weak self] in self?.tellAlerts() }
         alerts.setWhy { [weak self] in self?.why.inAlert }
-        // what waits in iOS goes by the night of the time zone it was planned in. An app that sleeps isn't woken for
-        // either: iOS tells it the next time it runs, in front or not, before anything else (Apple, "Processing queued
-        // notifications")
+        // what waits in iOS goes by the night of the time zone it was planned in. An app that sleeps isn't woken for either: iOS
+        // tells it the next time it runs, in front or not, before anything else (Apple, "Processing queued notifications")
         for change in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
             clockChanges.append(
                 changes.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
@@ -303,10 +301,10 @@ final class LiveLogic: Logic {
         let begun = Self.begun(files.log.readsSince, newest: readings.newest?.t, now: now)
         readsSince = begun
         await keepLog { $0.readsSince = begun }
-        // in the Mac's order (`AppModel`): the source that is read first, else a No data that is up would go for a
-        // moment, and its alarm with it; then whose it is, their log and their settings, before a reading may ring
-        // (#395) (one past its end before that: No data would show for a moment. Not once another sensor has disproved
-        // that end, SPEC §1: a No data that rings stays)
+        // in the Mac's order (`AppModel`): the source that is read first, else a No data that is up would go for a moment, and
+        // its alarm with it; then whose it is, their log and their settings, before a reading may ring (#395)
+        // (one past its end before that: No data would show for a moment. Not once another sensor has disproved that end, SPEC
+        // §1: a No data that rings stays)
         if let sensor, sensor.isOver(at: now), !isDisproved(sensor) { tellSensor() }
         alerts.sourceStarted(id)
         applyPerson()
@@ -314,16 +312,16 @@ final class LiveLogic: Logic {
         applySettings()
         applySensor()
         if let newest = readings.newest {
-            // this iPhone's own sensor said it: a low that is up goes on ringing without a new one. An older one, or
-            // another source's, is from before the app was opened: no data counts from it, nothing rings about it
+            // this iPhone's own sensor said it: a low that is up goes on ringing without a new one. An older one, or another
+            // source's, is from before the app was opened: no data counts from it, nothing rings about it
             let isNow = kind == .sensor && now.timeIntervalSince(newest.t) <= 15 * 60
             alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow)
         }
     }
 
-    /// From when on the readings get their 15 min to come before *Sensor ended* (SPEC §10): anew with each start of the
-    /// app or the source, but, with no reading since, not while such a wait runs or has just run out (as on Android).
-    /// iOS starts the app again and again, and the notice would never come.
+    /// From when on the readings get their 15 min to come before *Sensor ended* (SPEC §10): anew with each start of the app
+    /// or the source, but, with no reading since, not while such a wait runs or has just run out (as on Android). iOS starts
+    /// the app again and again, and the notice would never come.
     static func begun(_ before: Date?, newest: Date?, now: Date) -> Date {
         guard let before, before <= now, before > newest ?? .distantPast,
             now.timeIntervalSince(before) <= 2 * (SensorTiming.stoppedAfter + 1)
@@ -376,8 +374,8 @@ final class LiveLogic: Logic {
 
     // MARK: what the rules know
 
-    /// On the phone of the person with the sensor carbs quiet very low too (SPEC §2); on a follower's never. And
-    /// whether this iPhone hears the glucose asleep.
+    /// On the phone of the person with the sensor carbs quiet very low too (SPEC §2); on a follower's never. And whether
+    /// this iPhone hears the glucose asleep.
     private func applyPerson() {
         listen()
         alerts.asksSource = state.source.mustBeAsked
@@ -405,8 +403,8 @@ final class LiveLogic: Logic {
         state.source.kind == .sensor ? .holds : .asked(answered)
     }
 
-    /// The rules look at everything due whenever they hear something. So the reading that came with this word of the
-    /// sensor is heard first: a repeat due in the same second must not ring for a low that this reading ends.
+    /// The rules look at everything due whenever they hear something. So the reading that came with this word of the sensor is
+    /// heard first: a repeat due in the same second must not ring for a low that this reading ends.
     private func sensorAfterwards() {
         guard !isSensorDue else { return }
         isSensorDue = true
@@ -507,8 +505,8 @@ final class LiveLogic: Logic {
 
     private var live: [Treatment] { log.entries.filter { !$0.del } }
 
-    /// Changes what is kept beside the readings. What the disk refuses stays right in memory and is written with the
-    /// next change; the source tells it again after a restart.
+    /// Changes what is kept beside the readings. What the disk refuses stays right in memory and is written with the next
+    /// change; the source tells it again after a restart.
     private func keepLog(_ change: (inout KeptLog) -> Void) async {
         guard let history else { return }
         change(&self.history!.files.log)
@@ -561,8 +559,7 @@ final class LiveLogic: Logic {
         } else if alerts.mirroring,
             let before = WearerSettings(own)
         {
-            // the page showed the wearer's levels: one's own stay as they were, and a night nobody set here isn't set
-            // by it
+            // the page showed the wearer's levels: one's own stay as they were, and a night nobody set here isn't set by it
             mine = new.mirroring(before)
             if new.night == alerts.settings.night { mine.night = own.night }
         }
@@ -648,8 +645,8 @@ final class LiveLogic: Logic {
         timeMoved()
     }
 
-    /// iOS woke the app in the background: looks, waits for something new at most this long, and comes back with
-    /// everything on the disk and told outside.
+    /// iOS woke the app in the background: looks, waits for something new at most this long, and comes back with everything
+    /// on the disk and told outside.
     func wake(atMost seconds: Double = 20) async {
         wakes += 1
         listen()

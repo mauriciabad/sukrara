@@ -34,8 +34,8 @@ nonisolated enum Refusal: Error, Equatable, Sendable {
     case updateHere, updateThere
     /// Someone is followed already, or was asked.
     case following
-    /// The scan: no NFC here, held too short, nothing held to it, another kind of sensor or no sensor, one that has
-    /// ended, one that another account or *Libre by Abbott* 1.4 or newer started: both answer the same.
+    /// The scan: no NFC here, held too short, nothing held to it, another kind of sensor or no sensor, one that has ended,
+    /// one that another account or *Libre by Abbott* 1.4 or newer started: both answer the same.
     case noNfc, noAnswer, timedOut, libre2, notASensor, sensorEnded, otherAccount
     /// LibreView: new terms to accept in its app, too many tries, down for maintenance.
     case terms, tooManyTries, maintenance
@@ -52,15 +52,13 @@ protocol Logic: AnyObject {
     /// Starts it. `tell` gets every state once, `ready`, and then each one that changes.
     func start(telling tell: @escaping (Fact) -> Void)
 
-    /// Older readings of `history` (`GlucoseFacts.history`) than those told, with their trends, oldest first: from
-    /// `from` on and before `to`. Only asked for once somebody looks that far back; empty = none, or it isn't what
-    /// shows any more.
+    /// Older readings of `history` (`GlucoseFacts.history`) than those told, with their trends, oldest first: from `from`
+    /// on and before `to`. Only asked for once somebody looks that far back; empty = none, or it isn't what shows any more.
     func readings(of history: String, from: Date, to: Date) async -> [GraphReading]
     /// The time of the oldest reading kept of `history`; nil = none, or it isn't what shows any more.
     func oldestReading(of history: String) async -> Date?
 
-    /// Stores `entries` together, all or none: new, changed or deleted ones (`Treatment.u`, `del`). Success = on the
-    /// disk.
+    /// Stores `entries` together, all or none: new, changed or deleted ones (`Treatment.u`, `del`). Success = on the disk.
     func log(_ entries: [Treatment]) async -> Answer
 
     func mute(_ side: AlertSide, minutes: Int) async -> Answer
@@ -81,8 +79,8 @@ protocol Logic: AnyObject {
     func open(invite: String) async -> Answer
     /// The opened invite isn't wanted, found or not yet: `LinkFacts.opened` goes.
     func forgetInvite() async
-    /// `whose` = theirs, or your own on your other phone. Success = asked, and `link` said so before. Whoever is
-    /// followed or was asked is left for it.
+    /// `whose` = theirs, or your own on your other phone. Success = asked, and `link` said so before. Whoever is followed or
+    /// was asked is left for it.
     func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer
     /// Also takes back a request and forgets one that ended without a yes. Afterwards no source is chosen, unless
     /// another one was in use.
@@ -114,8 +112,8 @@ protocol Phone: AnyObject {
     /// iOS's own questions, in the order the page lists them; answers when the last one is closed.
     func askToAlert(bluetooth: Bool) async
     func finishSetUp()
-    /// Rings `kind` in some seconds, marked as a test, to hear it with the iPhone locked: with the sound `rules` have
-    /// for it, and like an alarm or as a notification.
+    /// Rings `kind` in some seconds, marked as a test, to hear it with the iPhone locked: with the sound `rules` have for it,
+    /// and like an alarm or as a notification.
     func tryAlert(_ kind: AlertKind, isAlarm: Bool, by rules: AlertSettings) async
     /// Takes it back, ringing or not yet.
     func stopTryingAlert()

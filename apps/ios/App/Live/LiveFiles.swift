@@ -35,8 +35,8 @@ nonisolated struct KeptSource: Codable, Equatable, Sendable {
     var past: String?
 }
 
-/// The hub's files, in the app's own container. Every one can be read and written with the iPhone locked, from the
-/// first time it was unlocked on: iOS wakes the app in a pocket.
+/// The hub's files, in the app's own container. Every one can be read and written with the iPhone locked, from the first
+/// time it was unlocked on: iOS wakes the app in a pocket.
 nonisolated struct LiveFiles: Sendable {
     let paths: SukraraPaths
 
