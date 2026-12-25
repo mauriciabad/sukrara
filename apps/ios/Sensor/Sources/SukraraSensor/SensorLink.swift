@@ -39,6 +39,11 @@ protocol SensorLink: AnyObject {
     func write(_ data: Data, _ channel: SensorChannel)
     /// Drops this connection; the next one is already asked for when this returns.
     func reconnect()
+    /// The sensor said yes: it is the one that was scanned.
+    func recognised()
+    /// The sensor doesn't know us. True: it was one without a name and is let go, so that means nothing for ours. `isClear`:
+    /// there was no other key left to try.
+    func isStranger(isClear: Bool) -> Bool
     /// Drops it and connects no more until asked.
     func close()
     func wait(_ seconds: TimeInterval, _ timer: SensorTimer, then: @escaping () -> Void)

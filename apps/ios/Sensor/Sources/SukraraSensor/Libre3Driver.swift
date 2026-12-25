@@ -71,6 +71,8 @@ final class Libre3Driver: SensorDriver {
     private var isFull = false
     /// The last try with an unproven key failed: the full pairing is next.
     private var skipKey = false
+    /// The key before this handshake: what a stranger's sensor made of it counts for nothing.
+    private var keyBefore: Data?
     private var announced: UInt8?
     private var message = BleFraming.NotifyReassembler()
     private var ephemeral = EphemeralKeyPair()
@@ -136,6 +138,7 @@ final class Libre3Driver: SensorDriver {
             if step == .answer { refuse(by: 1) }
             fail("no end of the handshake in \(Int(Self.handshakeWait)) s, \(step.rawValue)")
         }
+        keyBefore = key
         if key != nil, isProven || !skipKey {
             isFull = false
             log("handshake: with the key of \(isProven ? "before" : "the last try")")
@@ -204,6 +207,14 @@ final class Libre3Driver: SensorDriver {
 
     /// The sensor said no, or left when it had to say yes.
     private func refuse(by count: Int) {
+        if link?.isStranger(isClear: isProven || keyBefore == nil) == true {
+            takeTurns()
+            if !isProven, key != keyBefore {
+                key = keyBefore
+                events.key(key, false)
+            }
+            return reset()
+        }
         refusals += count
         log("not recognised by the sensor (\(refusals) of \(Self.refusalsToStop))")
         guard refusals >= Self.refusalsToStop else { return }
@@ -335,6 +346,7 @@ final class Libre3Driver: SensorDriver {
             return fail("its answer isn't to our question")
         }
         cipher = try DataPlaneCrypto(sessionMaterial: secrets)
+        link?.recognised()
         if !isProven {
             isProven = true
             events.key(key, true)

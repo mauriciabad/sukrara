@@ -280,7 +280,9 @@ public final class Libre3Reader {
         log.add("reading sensor \(pairing.shortSerial)" + (pairing.key == nil ? ", for the first time" : ""))
         keeper.keep(
             name: pairing.address, id: pairing.peripheral, driver: driver, isAwaited: pairing.wait != nil,
-            identified: { [weak self] id in self?.save { $0.peripheral = id } },
+            others: pairing.others ?? [],
+            identified: { [weak self] id in self?.save { ($0.peripheral, $0.others) = (id, nil) } },
+            isOther: { [weak self] id in self?.save { $0.others = ($0.others ?? []).union([id]) } },
             changed: { [weak self] in self?.link($0) })
         link(keeper.phase)
     }

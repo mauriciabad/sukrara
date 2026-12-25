@@ -91,8 +91,12 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     static let slowWhileAwaited: TimeInterval = 5
     /// With Sukrara on the screen the name follows at once: only one that stays without it is asked.
     static let nameFollows: TimeInterval = 2
-    /// iOS asks every device it connects to for its name. A sensor of somebody else is held no longer than this.
-    static let nameTakes: TimeInterval = 3
+    /// iOS asks every device it connects to for its name.
+    static let nameTakes: TimeInterval = 2
+    /// One that says none has to know us within this time (a real one took 5 s): it may be somebody else's.
+    static let trialTakes: TimeInterval = 15
+    /// A trial that the radio broke says nothing: so many of them.
+    static let trials = 3
 
     private let radio: any SensorRadio
     private let clock: SensorClock
@@ -113,8 +117,13 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     private var failures = 0
     /// Sensors without a name, before and while they are asked for it.
     private var asked: [UUID: () -> Void] = [:]
-    /// Asked and not ours, or it didn't say: each is asked once.
+    /// Not ours: never asked again.
     private var others: Set<UUID> = []
+    private var isOther: (UUID) -> Void = { _ in }
+    /// One that doesn't say its name, while the handshake tells whether it is ours. Its id is kept only then.
+    private var trial: UUID?
+    private var broken: [UUID: Int] = [:]
+    private var trialTimer: (() -> Void)?
 
     private var operations: [Operation] = []
     private var running: Operation?
@@ -142,13 +151,17 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
 
     func keep(
         name: String, id: UUID?, driver: any SensorDriver, isAwaited: Bool = false,
-        identified: @escaping (UUID) -> Void, changed: @escaping (Phase) -> Void
+        others: Set<UUID> = [],
+        identified: @escaping (UUID) -> Void, isOther: @escaping (UUID) -> Void = { _ in },
+        changed: @escaping (Phase) -> Void
     ) {
         self.name = name
         self.id = id
         self.driver = driver
         self.isAwaited = isAwaited
+        self.others = others
         self.identified = identified
+        self.isOther = isOther
         self.changed = changed
         isWanted = true
         failures = 0
@@ -200,6 +213,10 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         operationTimer?()
         operationTimer = nil
         stopAsking()
+        trialTimer?()
+        // whoever was tried wasn't ours yet
+        if trial != nil { id = nil }
+        (trial, trialTimer) = (nil, nil)
         operations = []
         running = nil
         timers.values.forEach { $0() }
@@ -254,25 +271,84 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         guard isWanted, phase == .searching, asked[id] != nil else { return radio.leave(id) }
         guard let said else {
             asked[id]?()
-            asked[id] = later(Self.nameTakes) { [weak self] in self?.isOther(id, "it doesn't say its name") }
+            asked[id] = later(Self.nameTakes) { [weak self] in self?.tryOut(id) }
             return
         }
         if said.uppercased() == name { return found(id) }
         // of a name that is an address no log says more
-        let isAddress = said.count == 12 && said.allSatisfy(\.isHexDigit)
-        isOther(id, isAddress ? "it is another one" : "it calls itself \"\(said)\"")
+        guard said.count == 12, said.allSatisfy(\.isHexDigit) else {
+            log("link: it calls itself \"\(said)\"")
+            return tryOut(id)
+        }
+        log("link: it is another one, let go")
+        asked.removeValue(forKey: id)?()
+        exclude(id)
+        radio.leave(id)
     }
 
     func parted(_ id: UUID) {
         guard asked[id] != nil else { return }
-        isOther(id, "it left before it said its name")
+        log("link: it left before it said its name")
+        asked.removeValue(forKey: id)?()
+        isBroken(id)
+        // the search tells of each once
+        radio.search(for: name)
     }
 
-    private func isOther(_ id: UUID, _ why: String) {
-        log("link: \(why), let go")
-        asked.removeValue(forKey: id)?()
+    /// Whose it is, then the sensor itself has to say: ours answers the handshake, and somebody else's refuses the PIN that
+    /// only our scan got. The others in the room wait for their turn: the next search tells of them again.
+    private func tryOut(_ id: UUID) {
+        log("link: it doesn't say its name: the handshake tells whether it is ours")
+        stopAsking()
+        radio.stopSearch(keeping: id)
+        (self.id, trial) = (id, id)
+        trialTimer = later(Self.trialTakes) { [weak self] in
+            guard let self, trial == id else { return }
+            log("link: no answer in \(Int(Self.trialTakes)) s")
+            endTrial()
+        }
+        phase = .off
+        go()
+    }
+
+    private func exclude(_ id: UUID) {
         others.insert(id)
-        radio.leave(id)
+        isOther(id)
+    }
+
+    private func isBroken(_ id: UUID) {
+        broken[id, default: 0] += 1
+        if broken[id, default: 0] >= Self.trials { exclude(id) }
+    }
+
+    /// Lets go of it and looks for the next.
+    private func endTrial() {
+        guard let tried = trial else { return }
+        if !others.contains(tried) { isBroken(tried) }
+        let was = phase
+        end()
+        phase = .off
+        id = nil
+        radio.drop()
+        if was == .open { driver?.disconnected(bySensor: false) }
+        go()
+    }
+
+    func recognised() {
+        guard let trial else { return }
+        log("link: it is ours")
+        trialTimer?()
+        (self.trial, trialTimer) = (nil, nil)
+        identified(trial)
+    }
+
+    func isStranger(isClear: Bool) -> Bool {
+        guard let trial else { return false }
+        if isClear { exclude(trial) }
+        log("link: it doesn't know us" + (isClear ? ": another person's, never tried again" : ""))
+        // once the driver is done with it
+        _ = later(0) { [weak self] in if self?.trial == trial { self?.endTrial() } }
+        return true
     }
 
     private func stopAsking() {
@@ -309,6 +385,13 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         guard phase != .off else { return }
         if phase != .waiting || why != nil { log("link: ended" + (why.map { ", \($0)" } ?? "")) }
         let was = phase
+        if let trial {
+            // the driver hears it while the trial still counts: a goodbye at the PIN is a no
+            if was == .open { driver?.disconnected(bySensor: bySensor) }
+            phase = .preparing
+            if self.trial == trial { endTrial() }
+            return
+        }
         end()
         failures += 1
         phase = .off
@@ -362,6 +445,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
 
     func reconnect() {
         guard isWanted, phase == .open || phase == .preparing else { return }
+        if trial != nil { return endTrial() }
         let was = phase
         end()
         failures += 1

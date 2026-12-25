@@ -40,6 +40,7 @@ final class FakeSensor: SensorRadio {
     var dropsAfterYes = false
 
     private(set) var connects = 0
+    private(set) var connectsToOurs = 0
     private(set) var drops = 0
     private(set) var fullPairings = 0
     private(set) var listening: [SensorChannel] = []
@@ -85,7 +86,9 @@ final class FakeSensor: SensorRadio {
     // MARK: SensorRadio
 
     func connect(_ id: UUID, delay: TimeInterval) -> Bool {
-        guard isKnown, id == self.id else { return false }
+        isAtNeighbour = neighbours.contains { $0.id == id }
+        guard isAtNeighbour || isKnown && id == self.id else { return false }
+        if !isAtNeighbour { connectsToOurs += 1 }
         delays.append(delay)
         isPending = true
         near()
@@ -94,9 +97,9 @@ final class FakeSensor: SensorRadio {
 
     /// It is near (again): iOS's pending connect does its work.
     func near() {
-        guard isNear, isPending, state == .on else { return }
+        guard isNear || isAtNeighbour, isPending, state == .on else { return }
         work.append { [self] in
-            guard isPending, isNear else { return }
+            guard isPending, isNear || isAtNeighbour else { return }
             isPending = false
             isConnected = true
             connects += 1
@@ -111,8 +114,9 @@ final class FakeSensor: SensorRadio {
     var isDark = false
     /// What iOS hears once it is connected; nil = nothing.
     lazy var saysItIs: String? = address
-    /// Somebody else's sensor beside it.
-    var neighbour: (id: UUID, name: String?)?
+    /// Other people's sensors beside it: they refuse our PIN.
+    var neighbours: [(id: UUID, name: String?)] = []
+    private var isAtNeighbour = false
     /// Connected to only to hear their name, and let go of.
     private(set) var askedOnes: [UUID] = []
     private(set) var leftOnes: [UUID] = []
@@ -121,7 +125,8 @@ final class FakeSensor: SensorRadio {
         askedOnes.append(id)
         work.append { [self] in
             delegate?.met(id, name: nil)
-            if let name = id == self.id ? saysItIs : neighbour?.name { delegate?.met(id, name: name) }
+            let name = id == self.id ? saysItIs : neighbours.first { $0.id == id }?.name
+            if let name { delegate?.met(id, name: name) }
         }
     }
 
@@ -141,7 +146,9 @@ final class FakeSensor: SensorRadio {
         isSearching = true
         searches += 1
         if isHeld { return delegate!.found(id) }
-        if isDark, let neighbour { work.append { [self] in delegate?.nameless(neighbour.id) } }
+        if isDark {
+            for other in neighbours { work.append { [self] in if isSearching { delegate?.nameless(other.id) } } }
+        }
         guard isNear, name == address else { return }
         work.append { [self] in
             guard isSearching else { return }
@@ -247,7 +254,7 @@ final class FakeSensor: SensorRadio {
             say(0x08, r1 + nonce, on: .challenge)
         case 0x08:
             let aes = AESCCM.commonCryptoBlockEncrypt(key: trying)
-            guard !isTaken,
+            guard !isTaken, !isAtNeighbour,
                 let plain = try? AESCCM.decrypt(
                     nonce: nonce, ciphertext: Data(challengeIn.prefix(36)),
                     tag: Data(challengeIn.dropFirst(36).prefix(4)),
@@ -257,7 +264,7 @@ final class FakeSensor: SensorRadio {
             phonePoint = Data()
             if dropsAfterYes {
                 dropsAfterYes = false
-                return leave()
+                return leave(itself: !isWeak)
             }
             let secret = Data(0x10..<0x20)
             let iv = Data(0x30..<0x38)

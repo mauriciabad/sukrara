@@ -6292,9 +6292,11 @@ made-up sensor on the simulator**.
     service wherever the app is, but which one it is says its name, in its second radio packet, and iOS reads that one only with
     Sukrara on the screen or, thanks to its Live Activity, behind another app or on a lit Lock Screen; [never with the screen
     dark](https://developer.apple.com/forums/thread/815189). So the iPhone doesn't lock itself meanwhile, 10 min at most, and Sukrara
-    opened again looks anew. With the screen dark Sukrara connects to a sensor without a name only to hear it, for 3 s at most and
-    once each, and writes nothing to it: one with another name, or that says none, is let go and never read. *Whether a real Libre
-    3 says its address then isn't known yet; the Sensor Log tells.* Later links go by iOS's own id.
+    opened again looks anew. So it was on the first day: found after 76 s, without its name, and read only 80 min later, when Sukrara was opened. Now
+    Sukrara asks a sensor without a name (`LinkKeeper`): it connects, and iOS hears the name. Another address: let go, with nothing
+    written to it. No name: the handshake tells, for another person's sensor refuses the PIN that only this scan got; 15 s at most,
+    one sensor after the other, and one that refused is never tried again, only one whose link the radio broke, three times in all.
+    Nothing is kept or shown of a sensor before it said yes. *Not seen with a real sensor yet.* Later links go by iOS's own id.
   - *The sensor isn't answering yet*, after 45 s (Android's; 5 min for a sensor started here): a Libre 3 has one link and says
     nothing by radio while something has it, so from here *held* and *out of reach* look the same, and just after a takeover it is
     most likely held. ***What to Do***: how the Libre app here, an Android phone or an iPhone lets go of it, *Scan Again*, back to

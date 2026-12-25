@@ -11,7 +11,7 @@
             whose, readings, graph, metrics, liveActivity, widgets
         case night, lowAtNight, veryLowAtNight, afterInsulin, afterCarbs, sound, soundPack
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
-        case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, levels
+        case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, noAnswer, levels
 
         static var atLaunch: DebugPage? {
             UserDefaults.standard.string(forKey: "page").flatMap(DebugPage.init)
@@ -31,6 +31,7 @@
             case .scanSensor: [.sensor(.scan(atOnce: false))]
             case .libreAppHasIt: [.sensor(.libreAppHasIt)]
             case .stopLibreApp: [.sensor(.stopLibreApp)]
+            case .noAnswer: [.sensor(.noAnswer)]
             case .levels: [.levels]
             case .add, .edit, .log, .settings, .alerts, .lowAlert, .reliability, .following, .muteUntil, .source,
                 .sensor, .sensorEnd, .whose, .readings, .graph, .metrics, .liveActivity, .widgets,

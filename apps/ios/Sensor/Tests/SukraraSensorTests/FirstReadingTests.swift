@@ -129,41 +129,100 @@ import Testing
         #expect(p.states.last == .live)
     }
 
-    /// Another person's sensor without a name is let go as soon as it says who it is, with nothing written to it and nothing
-    /// kept of it, and never asked again; ours beside it is found.
-    @Test(arguments: ["E464476E2CFE", "Libre", nil] as [String?]) func anotherPersonsSensor(_ name: String?) {
+    /// The owner's log of 2026-12-25: scanned at 3:54:13 PM and put away; found 76 s later without its name, and read only
+    /// once Sukrara was opened, at 5:15. Now it is read then.
+    @Test(arguments: [true, false]) func theLogOfTheFirstDay(saysItsName: Bool) {
+        let p = Phone()
+        p.sensor.isDark = true
+        p.sensor.isNear = false
+        if !saysItsName { p.sensor.saysItIs = nil }
+        scan(p)
+        p.time.pass(76)
+        p.sensor.letGo()
+        p.sensor.run()
+        p.time.pass(LinkKeeper.nameFollows + LinkKeeper.nameTakes)
+        #expect(stage(p) == "connected" && p.reader.pairing?.peripheral == p.sensor.id)
+        p.live(1000...1000)
+        #expect(p.states.last == .live && p.readings.count == 1)
+        // and later it is the one that iOS waits for
+        p.sensor.leave()
+        p.sensor.run()
+        #expect(p.sensor.askedOnes.count == 1 && p.states.last == .connecting(isFirst: false))
+    }
+
+    /// One that says another address is let go at once: nothing is written to it, and it is never asked again.
+    @Test func anotherPersonsSensorThatSaysItsName() {
         let p = Phone()
         let other = UUID()
         p.sensor.isDark = true
         p.sensor.isNear = false
-        p.sensor.neighbour = (other, name)
+        p.sensor.neighbours = [(other, "E464476E2CFE")]
         scan(p)
-        p.time.pass(LinkKeeper.nameFollows + LinkKeeper.nameTakes)
+        p.time.pass(600)
         #expect(p.sensor.askedOnes == [other] && p.sensor.leftOnes == [other])
-        #expect(p.sensor.connects == 0 && p.sensor.listening.isEmpty && p.sensor.fullPairings == 0)
-        #expect(p.reader.pairing?.peripheral == nil && stage(p) == "looking")
+        #expect(p.sensor.connects == 0 && p.sensor.listening.isEmpty)
+        #expect(p.reader.pairing?.peripheral == nil && p.reader.pairing?.others == [other])
         p.reader.look()
-        p.sensor.letGo()
-        p.sensor.run()
-        p.time.pass(LinkKeeper.nameFollows)
-        #expect(p.sensor.askedOnes == [other, p.sensor.id])
-        #expect(stage(p) == "connected" && p.reader.pairing?.peripheral == p.sensor.id)
+        p.time.pass(600)
+        #expect(p.sensor.askedOnes == [other] && stage(p) == "looking, late")
     }
 
-    /// Should a Libre 3 not call itself by its address once connected, nothing is guessed: it is found by the name it
-    /// advertises, with Sukrara open.
-    @Test func oneThatDoesntSayWhoItIs() {
+    /// A room with other people's sensors, none of which says its name: each is tried once, one after the other, also after
+    /// iOS ended the app; none is kept, shown or taken for ours, and ours is found among them.
+    @Test func aRoomFullOfSensors() {
+        let p = Phone()
+        let others = [UUID(), UUID(), UUID()]
+        p.sensor.isDark = true
+        p.sensor.isNear = false
+        p.sensor.saysItIs = nil
+        p.sensor.neighbours = others.map { ($0, nil) }
+        scan(p)
+        p.time.pass(120)
+        #expect(p.sensor.fullPairings == 3 && p.sensor.connects == 3 && p.sensor.connectsToOurs == 0)
+        #expect(p.reader.pairing?.others == Set(others))
+        #expect(p.reader.pairing?.peripheral == nil && p.reader.pairing?.key == nil)
+        #expect(stage(p) == "looking, late" && p.readings.isEmpty)
+        #expect(!p.states.contains(.taken) && !p.states.contains(.live))
+        p.sensor.drop()
+        p.launch()
+        p.time.pass(120)
+        #expect(p.sensor.connects == 3)
+        p.sensor.letGo()
+        p.sensor.run()
+        p.time.pass(LinkKeeper.nameFollows + LinkKeeper.nameTakes)
+        #expect(p.sensor.connects == 4 && stage(p) == "connected")
+        #expect(p.reader.pairing?.peripheral == p.sensor.id && p.reader.pairing?.others == nil)
+    }
+
+    /// A trial that a weak signal breaks proves nothing: it is tried again, and by its name in any case.
+    @Test func aTrialThatBreaks() {
         let p = Phone()
         p.sensor.isDark = true
         p.sensor.saysItIs = nil
+        p.sensor.isWeak = true
+        p.sensor.dropsAt = 0x09
         scan(p)
-        p.time.pass(600)
-        #expect(p.sensor.askedOnes == [p.sensor.id] && p.sensor.leftOnes == [p.sensor.id])
-        #expect(p.sensor.connects == 0 && stage(p) == "looking, late")
+        p.time.pass(LinkKeeper.nameFollows + LinkKeeper.nameTakes)
+        #expect(p.sensor.connects == 1 && p.reader.pairing?.peripheral == nil)
+        p.time.pass(300)
+        #expect(p.sensor.connects == LinkKeeper.trials && p.reader.pairing?.others == [p.sensor.id])
+        p.sensor.dropsAt = nil
         p.sensor.isDark = false
         p.reader.look()
         p.sensor.run()
-        #expect(stage(p) == "connected")
+        #expect(stage(p) == "connected" && p.reader.pairing?.peripheral == p.sensor.id)
+    }
+
+    /// The link breaks just after ours said yes in a trial: it says that once, so the key of then is tried next.
+    @Test func aTrialThatBreaksAfterItsYes() {
+        let p = Phone()
+        p.sensor.isDark = true
+        p.sensor.saysItIs = nil
+        p.sensor.isWeak = true
+        p.sensor.dropsAfterYes = true
+        scan(p)
+        p.time.pass(60)
+        #expect(stage(p) == "connected" && p.sensor.fullPairings == 1)
     }
 
     /// With Sukrara on the screen the name comes a moment after the sensor was first seen: nobody is asked.

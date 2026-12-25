@@ -22,6 +22,8 @@ public struct SensorPairing: Codable, Equatable, Sendable {
     var isProven = false
     /// iOS's own id of it on this iPhone.
     var peripheral: UUID?
+    /// Sensors without a name that aren't this one, by iOS's ids: never tried again.
+    var others: Set<UUID>?
     /// When it said that it ended (epoch s).
     public var ended: TimeInterval?
     /// From the scan until its first value was here; nil since then.
