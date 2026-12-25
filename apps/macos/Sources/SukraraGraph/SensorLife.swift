@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -211,26 +210,7 @@ enum SensorBadge {
     static func symbol(_ ctx: CGContext, _ name: String, x: CGFloat, y: CGFloat, size: CGFloat, color: CGColor)
         -> CGFloat
     {
-        guard
-            let sym = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: .semibold))
-        else { return 0 }
-        let k = size / max(sym.size.height, 1)
-        let rect = NSRect(x: x, y: y, width: sym.size.width * k, height: size)
-        // tinted opaque (a translucent tint over the black symbol let it show through), faded as a whole when drawn
-        let solid = NSColor(cgColor: color.copy(alpha: 1) ?? color) ?? .gray
-        let tinted = NSImage(size: sym.size, flipped: false) { r in
-            sym.draw(in: r)
-            solid.set()
-            r.fill(using: .sourceAtop)
-            return true
-        }
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
-        tinted.draw(
-            in: rect, from: .zero, operation: .sourceOver, fraction: color.alpha, respectFlipped: true, hints: nil)
-        NSGraphicsContext.restoreGraphicsState()
-        return rect.width
+        PlatformInk.symbol(ctx, name, x: x, y: y, size: size, color: color)
     }
 
     /// `name`'s ink (what it shows, without the symbol's padding) at `size`, relative to the top-left `symbol` draws it

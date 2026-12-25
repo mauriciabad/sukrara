@@ -20,7 +20,8 @@ Checks
   parity      path groups that must change together (parity.json), skip: 'Parity-skip: <group>: <reason>'
   features    app code changes need docs/FEATURES.md, skip: 'Features-skip: <reason>'
   changes     a change to an app's paths (contracts/apps/apps.json) without a change file (changes/*.md) naming the
-              app: a NOTE, skip: 'Changes-skip: <reason>'; a change file that doesn't parse (its apps, kind, bullet;
+              app, skip: 'Changes-skip: <reason>': a NOTE, a failure once tools/check/features-strict exists (nobody is
+              asked about the other apps without one); a change file that doesn't parse (its apps, kind, bullet;
               changes/README.md) fails
   words       one word per thing (GLOSSARY.md, read by this check): a text the change adds or edits (Android strings en and
               es, the Mac's string catalog, the Garmin apps' strings, the website's pages and interface words, store
@@ -158,6 +159,13 @@ Checks
               section header, footer or own label); a listed label in fewer than two files fails too. Android: the
               settings search index is checked by SameWordsTest (a row on two kinds of page differs in title or group).
               Whole tree.
+  parity-features  who has which feature (docs/64-feature-parity.md): THE registry contracts/features/features.json, judged
+              by tools/features/features.py. Whole tree: every FEATURES.md section, Features page tile, setting, surface,
+              source and pump belongs to a feature, and every platform people use says whether it has it, or why not. A
+              change: a new change file names its 'features'; a platform that has one of them too and isn't in the change
+              is answered (its app in 'apps', 'part: … #issue' in the registry, or 'not-<platform>: <reason>'); a platform
+              gains a feature only with its own files, or 'Registry-fix: <reason>'. A NOTE for all of it while
+              tools/check/features-strict is absent; once it exists, it fails.
   qa          prints the docs/QA.md sections the change touches
 """
 import collections
@@ -174,6 +182,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "release"))
 import versions  # noqa: E402  the registry of apps and the change files (tools/release/versions.py)
+sys.path.insert(0, os.path.join(HERE, "..", "features"))
+import features  # noqa: E402  the registry of features (tools/features/features.py)
 
 ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=HERE, capture_output=True, text=True,
                       check=True).stdout.strip()
@@ -187,6 +197,11 @@ STRICT = "tools/check/strict"
 ANDROID_MAIN = ANDROID + "*/src/main/*"  # fnmatch: '*' crosses '/'
 ANDROID_KT = ANDROID + "*/src/main/kotlin/*.kt"
 MAC_SOURCES = MAC + "Sources/"
+# The iPhone app: its own Swift. The rules, the card and the network are the Mac's packages, and apps/ios/App/Mac holds
+# links to the Mac app's own files: checked there, once (parity.json 'shared').
+IOS = "apps/ios/"
+IOS_SOURCES = (IOS + "App/", IOS + "Widget/", IOS + "Shared/", IOS + "Sensor/Sources/")
+SWIFT_SOURCES = (MAC_SOURCES,) + IOS_SOURCES
 GLOSSARY = "GLOSSARY.md"
 KT_MODEL = ANDROID + "core/model/src/main/kotlin/app/mauri/sukrara/core/model/"
 
@@ -372,6 +387,12 @@ def check_parity(ch, messages, strict, rep):
     cfg = load("parity.json")
     names = {g["name"] for g in cfg["groups"]}
     skips = trailers(messages, "Parity-skip")
+    shared = cfg["shared"]
+
+    def side(g, s):
+        """'mac', or 'mac (iphone too)' where all it names is built into the iPhone app as well."""
+        both = s == shared["side"] and all(match(p, shared["files"]) for p in g["sides"][s])
+        return "%s (%s too)" % (s, shared["with"]) if both else s
     for g in cfg["groups"]:
         touched = {s: sorted(p for p in ch.files if match(p, globs)) for s, globs in g["sides"].items()}
         trig = [s for s in g.get("trigger", list(g["sides"])) if touched[s]]
@@ -381,9 +402,9 @@ def check_parity(ch, messages, strict, rep):
         lines = [g["why"] + "."]
         for s in g["sides"]:
             if touched[s]:
-                lines.append("changed %s: %s" % (s, ", ".join(touched[s][:4]) + (" …" if len(touched[s]) > 4 else "")))
+                lines.append("changed %s: %s" % (side(g, s), ", ".join(touched[s][:4]) + (" …" if len(touched[s]) > 4 else "")))
         for s in missing:
-            lines.append("NOT changed %s: %s" % (s, ", ".join(g["sides"][s])))
+            lines.append("NOT changed %s: %s" % (side(g, s), ", ".join(g["sides"][s])))
         lines.append("Port the change, or add a commit-message trailer:  Parity-skip: %s: <reason>" % g["name"])
         level = "FAIL" if strict and g.get("level") == "fail" else "WARN"
         rep.add(level, "parity:" + g["name"], "\n".join(lines))
@@ -395,6 +416,7 @@ def check_parity_globs(ch, rep):
     files = tree_files(ch)
     named = [(g["name"] + " " + side, globs) for g in cfg["groups"] for side, globs in g["sides"].items()]
     named += [("features " + k, v) for k, v in cfg["features"].items() if not k.startswith("_")]
+    named.append(("shared", cfg["shared"]["files"]))
     for where, globs in named:
         for glob in globs:
             if not any(fnmatch.fnmatchcase(p, glob) for p in files):
@@ -440,10 +462,10 @@ def check_change_files(ch, rep):
                 rep.add("FAIL", "changes", "%s: %s (the format: changes/README.md)" % (p, e))
 
 
-def check_changes(ch, messages, rep):
+def check_changes(ch, messages, strict, rep):
     """A change to an app's paths (contracts/apps/apps.json) comes with a change file naming the app, or says why not
-    with 'Changes-skip: <reason>' (internal work: refactors, tests, tooling). A NOTE, never a failure: whether a person
-    notices it needs judgement."""
+    with 'Changes-skip: <reason>' (internal work: refactors, tests, tooling). A NOTE while tools/check/features-strict is
+    absent; once it exists it fails: without a change file nobody is asked about the other apps (docs/64)."""
     if trailers(messages, "Changes-skip"):
         return
     named = set()
@@ -456,9 +478,29 @@ def check_changes(ch, messages, rep):
     for app in registry_apps(ch):
         touched = sorted(p for p in ch.files if versions.concerns(app, p))
         if touched and app["id"] not in named:
-            rep.add("NOTE", "changes", "%s changed (%s%s) without a change file naming %s: add changes/<slug>.md\n"
+            rep.add("FAIL" if strict and features.STRICT in tree_files(ch) else "NOTE", "changes",
+                    "%s changed (%s%s) without a change file naming %s: add changes/<slug>.md\n"
                     "(changes/README.md) if a person notices it, else the trailer  Changes-skip: <reason>"
                     % (app["name"], ", ".join(touched[:3]), " …" if len(touched) > 3 else "", app["id"]))
+
+
+def check_feature_registry(ch, rep):
+    features.check_tree(ch.blob, rep, features.STRICT in tree_files(ch))
+
+
+def check_feature_change(ch, messages, strict, rep):
+    """The change files it adds, against the registry: which platforms with the same feature are left without a word."""
+    added = []
+    for p in sorted(ch.live()):
+        if versions.is_change_file(p) and ch.files[p][0] == "A":
+            try:
+                added.append((p, versions.parse_change(ch.blob(p))))
+            except ValueError:
+                pass  # check_change_files says what's wrong
+    apps = {a["id"]: a for a in registry_apps(ch)}
+    features.check_change(ch.blob, lambda p: (BLOBS.get("%s:%s" % (ch.base, p)) or b"").decode("utf-8"), added,
+                          lambda app: app in apps and any(versions.concerns(apps[app], p) for p in ch.files),
+                          bool(trailers(messages, "Registry-fix")), rep, strict and features.STRICT in tree_files(ch))
 
 
 SECRET_PATHS = re.compile(r"(^|/)(secrets|build|\.build|\.gradle|\.kotlin|\.cxx)/|\.(jks|keystore|p12|pem|key|apk|aab|ipa|dmg)$"
@@ -504,20 +546,25 @@ GARMIN_NOT_RELEASE = re.compile(r"^apps/garmin/[^/]+/(source-cases|test|build)/|
 GARMIN_JUNGLE = re.compile(r"^apps/garmin/(aura|app|field)/monkey\.jungle$")
 GARMIN_DEBUG_NAMES = re.compile(r"\b(AuraCases\w*|AuraDump|AuraCaseTable)\b")
 ANDROID_DEBUG_DIRS = ("/src/debug/", "/src/test/", "/src/androidTest/", "/src/testDebug/")
-MAC_DEBUG_TARGETS = (MAC + "Tests/", MAC_SOURCES + "sukrara-snap/")
+MAC_DEBUG_TARGETS = (MAC + "Tests/", MAC_SOURCES + "sukrara-snap/")  # the iPhone has none: its App/Debug is inside #if DEBUG
 
 
 def outside_debug(text):
-    """(line number, text) of Swift lines that a release build compiles: not inside an `#if DEBUG` branch."""
+    """(line number, text) of Swift lines that a release build compiles: not inside an `#if DEBUG` branch, also one that
+    asks for more (`#if DEBUG && targetEnvironment(simulator)`)."""
     out, stack = [], []  # one entry per open #if: is the current branch `DEBUG`?
+
+    def debug(condition):
+        return "||" not in condition and "DEBUG" in [c.strip() for c in condition.split("&&")]
+
     for n, l in enumerate(text.splitlines(), 1):
         s = l.strip()
         if s.startswith("#if"):
-            stack.append(s[3:].strip() == "DEBUG")
+            stack.append(debug(s[3:]))
             continue
         if s.startswith("#elseif"):
             if stack:
-                stack[-1] = s[7:].strip() == "DEBUG"
+                stack[-1] = debug(s[7:])
             continue
         if s.startswith("#else"):
             if stack:
@@ -546,7 +593,7 @@ def check_debug(ch, rep):
                 if m:
                     rep.add("FAIL", "debug", "%s:%d names %s outside src/debug: a release build must not contain debug fakes\n"
                             "(they replace the sensor or make up data). Register it from src/debug (its own manifest / code)." % (p, n, m.group(1)))
-        elif p.startswith(MAC_SOURCES) and p.endswith(".swift") and not p.startswith(MAC_DEBUG_TARGETS):
+        elif p.startswith(SWIFT_SOURCES) and p.endswith(".swift") and not p.startswith(MAC_DEBUG_TARGETS):
             for n, l in outside_debug(ch.blob(p) or ""):
                 m = MAC_DEBUG_NAMES.search(l)
                 if m:
@@ -678,7 +725,7 @@ def check_cleartext(ch, rep):
     out = git("grep", "-n", "-I", "-E", "-i", *where, "-e", r"(\"|')(http|ws)(\"|'|:)|openConnection\(|newWebSocket\(|Request\.Builder\(|\.toURL\(",
               *([ch.rev] if ch.rev else []), "--", ANDROID + "*.kt", ok=True)
     mac = git("grep", "-n", "-I", "-E", "-i", *where, "-e", r"(\"|')(http|ws)(\"|'|:)|URLSession\(|URLSession\.shared|webSocketTask\(|NWConnection\(",
-              *([ch.rev] if ch.rev else []), "--", MAC_SOURCES + "*.swift", ok=True)
+              *([ch.rev] if ch.rev else []), "--", *(d + "*.swift" for d in SWIFT_SOURCES), ok=True)
     files = set(tree_files(ch))
     for e in clear_ok + net_ok:
         rep.pending(files, e["path"], "cleartext", "allow.json entry")
@@ -692,7 +739,7 @@ def check_cleartext(ch, rep):
             line = line[len(ch.rev) + 1:]
         path, _, rest = line.partition(":")
         n, _, text = rest.partition(":")
-        if text.lstrip().startswith(("//", "*", "/*")) or not (match(path, [ANDROID_MAIN]) or path.startswith(MAC_SOURCES)):
+        if text.lstrip().startswith(("//", "*", "/*")) or not (match(path, [ANDROID_MAIN]) or path.startswith(SWIFT_SOURCES)):
             continue
         for m in CLEARTEXT.finditer(text):
             if not any(e["path"] == path and e["contains"] in text for e in clear_ok):
@@ -707,13 +754,13 @@ def check_cleartext(ch, rep):
 
 SURFACES = CONTRACTS + "graph/surfaces/surfaces.json"
 # old staleness thresholds (the freshness steps are Freshness.look's)
-LEGACY_STALE = re.compile(r"\bSTALE_AFTER\w*|\bstaleAfter\b|\bisStale\b")
+LEGACY_STALE = re.compile(r"\bSTALE_AFTER\w*|\bstaleAfter\b|(?<!\bcontext\.)\bisStale\b")  # context.isStale: iOS's own word on a Live Activity
 # a glucose value turned into text: Kotlin "${r.sgv}" / "$sgv" / sgv.toString(), Swift "\(x.mgdl)" / format(x.mgdl), LO/HI
 # literals, and a value drawn as text (drawText / Text with an sgv)
 VALUE_FORMAT = re.compile(r'"[^"\n]*\$\{?[\w.?!]*\bsgv\b[^"\n]*"|\bsgv\.toString\(\)|"[^"\n]*\\\([^)]*\b(?:sgv|mgdl)\b[^)]*\)[^"\n]*"'
                           r'|\bunit\.format\([^)]*\bmgdl\b|"(?:LO|HI)"|(?:drawText|\bText)\s*\(.*\bsgv\b')
 # renderer calls a surface makes (Kotlin and Swift)
-RENDER_CALL = re.compile(r"\bGlucoseCard\.(draw|image|face)\s*\(")
+RENDER_CALL = re.compile(r"\bGlucoseCard\.(draw|image|face|picture|widgetImage)\s*\(")
 
 
 def tree_files(ch):
@@ -800,7 +847,7 @@ def check_card(ch, rep):
             if re.search(r"\bAuraDraw\.draw\(|\bnew AuraModel\(", l):
                 rep.add("FAIL", "card-surface", "%s:%d lays out or draws the face outside its registered files (%s garmin)."
                         % (p, n, SURFACES))
-    for plat, swift in (("android", False), ("mac", True)):
+    for plat, swift in (("android", False), ("mac", True), ("iphone", True)):
         cfg = reg.get(plat)
         if not cfg:
             rep.add("FAIL", "card-surface", "%s: no '%s' registry." % (SURFACES, plat))
@@ -810,7 +857,6 @@ def check_card(ch, rep):
         owners = sorted(p for p in files if match(p, cfg["owners"]))
         tests = cfg["tests"]
         surfaces = cfg["surfaces"]
-        ids = [s["id"] for s in surfaces]
         # the platform's enum lists exactly the registry (+ the tests' own surface)
         enum_text = ch.blob(cfg["enum"])
         if swift:
@@ -820,10 +866,12 @@ def check_card(ch, rep):
             body = re.search(r"enum class CardSurface\b.*?\{(.*?);", enum_text, re.S)
             consts = dict(re.findall(r"(\w+)\(\"([\w-]+)\"", body.group(1))) if body else {}
         by_id = {v: k for k, v in consts.items()}
-        if sorted(set(consts.values()) - {"test"}) != sorted(ids):
+        # platforms that draw with one renderer (the Mac and the iPhone) share its enum: it lists the places of all
+        every = {s["id"] for c in reg.values() if isinstance(c, dict) and c.get("enum") == cfg["enum"] for s in c["surfaces"]}
+        if set(consts.values()) - {"test"} != every:
             rep.add("FAIL", "card-surface", "%s: CardSurface (%s) and %s %s (%s) list different surfaces. Every place that\n"
                     "shows the card or its value is registered in both." % (cfg["enum"], ", ".join(sorted(consts.values())), SURFACES,
-                                                                         plat, ", ".join(sorted(ids))))
+                                                                         plat, ", ".join(sorted(every))))
         const = (lambda c: "." + c) if swift else (lambda c: "CardSurface." + c)
         file_of = {}
         for s in surfaces:
@@ -832,7 +880,7 @@ def check_card(ch, rep):
                 file_of.setdefault(f, []).append(s)
         sources = sorted(p for p in files if match(p, cfg["sources"]) and p not in owners and not match(p, tests))
         texts = {p: ch.blob(p) for p in sources}
-        api = cfg["api"]
+        api = reg[cfg["api"]]["api"] if isinstance(cfg["api"], str) else cfg["api"]  # another platform's, the same renderer
         value_ok = {e["path"] for e in cfg.get("value_text_ok", [])}
         for e in cfg.get("value_text_ok", []):
             rep.pending(files, e["path"], "card-text", "value_text_ok (%s)" % plat)
@@ -918,7 +966,7 @@ def app_code(p):
     """'kt' / 'swift' for app source (Android main Kotlin, Mac Sources outside the test / snapshot targets), else None."""
     if p.endswith(".kt") and match(p, [ANDROID_KT]):
         return "kt"
-    if p.endswith(".swift") and p.startswith(MAC_SOURCES) and not p.startswith(MAC_DEBUG_TARGETS):
+    if p.endswith(".swift") and p.startswith(SWIFT_SOURCES) and not p.startswith(MAC_DEBUG_TARGETS):
         return "swift"
     return None
 
@@ -1084,8 +1132,9 @@ def check_durations(ch, rep):
                     rep.add(DURATIONS_LEVEL, "durations", "%s:%d writes minutes by hand (%s). Take the duration as %%1$s and pass\n"
                             "Durations.text(min) (\"1 h 30 min\"), or Durations.compact on the card." % (p, n, m.group(3).strip()[:60]))
             continue
+        raw = text.splitlines()  # code_lines cuts the comment that holds the mark
         for n, l in code_lines(text):
-            if "duration-ok:" in l or LOG_CALL.search(l):
+            if "duration-ok:" in raw[n - 1] or LOG_CALL.search(l):
                 continue
             for lit in re.findall(r'"(?:[^"\\]|\\.)*"', l):
                 if (KT_MINUTES if kt else SWIFT_MINUTES).search(lit):
@@ -1095,6 +1144,7 @@ def check_durations(ch, rep):
 
 
 GREYED_MAC = MAC_SOURCES + "SukraraApp/Windows/Greyed.swift"
+GREYED_IOS = IOS + "App/Parts/Greyed.swift"
 GREYED_KT = ANDROID + "core/designsystem/src/main/kotlin/app/mauri/sukrara/designsystem/rows/Greyed.kt"
 # `enabled` of things nobody sees greyed: gestures, back and NFC handling
 GREY_NOT_UI = {"PageBackHandler", "BackHandler", "PredictiveBackHandler", "NfcReaderMode", "SwipeToDelete", "scrollable"}
@@ -1154,11 +1204,11 @@ def check_greyed(ch, rep):
     files = tree_files(ch)
     for p in files:
         lang = app_code(p)
-        if not lang or p in (GREYED_MAC, GREYED_KT):
+        if not lang or p in (GREYED_MAC, GREYED_IOS, GREYED_KT):
             continue
         text = ch.blob(p) or ""
         if lang == "swift":
-            if not p.startswith(MAC_SOURCES + "SukraraApp/"):
+            if not p.startswith((MAC_SOURCES + "SukraraApp/",) + IOS_SOURCES):
                 continue
             for n, l in code_lines(text):
                 if re.search(r"\.disabled\(|\.isEnabled\s*=[^=]", l):
@@ -1268,10 +1318,12 @@ SWIFT_LITERAL_KEY = re.compile(r"\bforKey:\s*\"|@AppStorage\(\s*\"")
 # a number setting's input outside the one pattern (NumberDialog / NumberSettingRow)
 KT_NUMBER_INPUT = re.compile(r"\b(NumberRange|IntChoiceDialog|NumberChoiceDialog|Slider)\(|KeyboardType\.(Number|Decimal)\b"
                              r"|\blistOf\(\s*-?\d+(?:\.\d+)?\s*[,)]")
+# the iPhone's inputs are iOS's own (a wheel, a stepper, a typed level): a stepper's range is the schema's, on its line
+IOS_NUMBER_INPUT = re.compile(r"\bStepper\((?!.*\bSettingsSpec\.)|TextField\([^)]*\bvalue:|ForEach\(\s*(\d+\s*\.\.[.<]\s*\d|\[\s*-?\d)")
 SWIFT_NUMBER_INPUT = re.compile(r"\bStepper\(|TextField\([^)]*\bvalue:|ForEach\(\s*(\d+\s*\.\.[.<]\s*\d|\[\s*-?\d)")
 # the settings screens: every page of :feature:settings and a placed widget's own settings
 KT_SETTINGS_SCREENS = [ANDROID + "feature/settings/src/main/*", ANDROID + "widgets/src/main/*/WidgetConfigActivity.kt"]
-SWIFT_SETTINGS_SCREENS = MAC_SOURCES + "SukraraApp/Windows/Settings/*"
+SWIFT_SETTINGS_SCREENS = (MAC_SOURCES + "SukraraApp/Windows/Settings/*", IOS + "App/Settings/*")
 
 
 def alert_fields(spec):
@@ -1361,6 +1413,9 @@ def check_settings(ch, rep):
         if s.get("number") and s["number"] not in numbers:
             rep.add("FAIL", "settings", "setting %s: number '%s' isn't in 'numbers'." % (sid, s["number"]))
         on = [p for p in ("android", "mac", "garmin") if s.get(p)]
+        # the iPhone has what a person can set there: whether it must have it is its feature's word (parity-features)
+        places = on + (["iphone"] if s.get("iphone") else [])
+        on = on or places
         only = s.get("only") or {}
         if not on:
             rep.add("FAIL", "settings", "setting %s is on no platform." % sid)
@@ -1376,7 +1431,7 @@ def check_settings(ch, rep):
             if not s.get("mirror") or "{kind}" not in (s.get("wire") or "") or not s["mirrorExcept"] or bad:
                 rep.add("FAIL", "settings", "setting %s: 'mirrorExcept' lists alert kinds (%s §1) a mirrored '{kind}' row\n"
                         "doesn't take from the wearer%s." % (sid, ALERT_SPEC, ": not kinds %s" % ", ".join(bad) if bad else ""))
-        for p in on:
+        for p in places:
             for k in s[p]["key"].split(","):
                 if s[p]["store"] != "system" and not KEY_NAME.match(k):
                     rep.add("FAIL", "settings", "setting %s: %s key '%s' isn't a camelCase name." % (sid, p, k))
@@ -1389,7 +1444,7 @@ def check_settings(ch, rep):
                 if type(own) is not type(shared) or own == shared:
                     rep.add("FAIL", "settings", "setting %s: the %s 'default' must be a different value of the row's type\n"
                             "(else drop it and keep the row's 'default')." % (sid, p))
-        ps = {s[p].get("path") for p in on}
+        ps = {s[p].get("path") for p in places}
         if len(ps) > 1:
             rep.add("FAIL", "settings", "setting %s: the platforms address different fields (%s)." % (sid, ", ".join(sorted(map(str, ps)))))
         path = next(iter(ps), None)
@@ -1413,16 +1468,21 @@ def check_settings(ch, rep):
         src = ch.blob(p) or ""
         kt = lang == "kt"
         screen = match(p, KT_SETTINGS_SCREENS) and "fun NumberDialog(" not in src if kt else \
-            match(p, [SWIFT_SETTINGS_SCREENS]) and "struct NumberSettingRow" not in src
+            match(p, SWIFT_SETTINGS_SCREENS) and "struct NumberSettingRow" not in src
+        # the iPhone's debug builds read their launch arguments (-example, -scene) through UserDefaults: no setting
+        release = {n for n, _ in outside_debug(src)} if p.startswith(IOS) else None
+        raw = src.splitlines()
         for n, l in code_lines(src):
+            if release is not None and n not in release:
+                continue
             if re.search(r"\bNumberSpec\(", l) and "class NumberSpec" not in l and "struct NumberSpec" not in l:
                 rep.add("FAIL", "settings", "%s:%d makes a NumberSpec by hand. Number formats come from %s (generated)."
                         % (p, n, SETTINGS_SCHEMA))
-            if (KT_LITERAL_KEY if kt else SWIFT_LITERAL_KEY).search(l) and "settings-ok" not in l:
+            if (KT_LITERAL_KEY if kt else SWIFT_LITERAL_KEY).search(l) and "settings-ok:" not in raw[n - 1]:
                 rep.add("FAIL", "settings", "%s:%d writes a stored key by hand. Take it from SettingsSpec.Keys (add the setting to\n"
                         "%s and run tools/settings/gen.py), or mark a non-setting key // settings-ok: <why>." % (p, n, SETTINGS_SCHEMA))
-            bad = screen and (KT_NUMBER_INPUT if kt else SWIFT_NUMBER_INPUT).search(l)
-            if bad and "settings-ok" not in l:
+            bad = screen and (KT_NUMBER_INPUT if kt else IOS_NUMBER_INPUT if p.startswith(IOS) else SWIFT_NUMBER_INPUT).search(l)
+            if bad and "settings-ok:" not in raw[n - 1]:
                 rep.add("FAIL", "settings", "%s:%d a number setting's input outside the one pattern (%s). Use %s with its\n"
                         "SettingsSpec number, or mark a non-number line // settings-ok: <why>."
                         % (p, n, bad.group(0).strip(), "NumberDialog" if kt else "NumberSettingRow"))
@@ -1457,7 +1517,7 @@ def check_paths(ch, rep):
     present = set(files)
     named = [CLOCK_KT, CLOCK_SWIFT, DURATIONS_KT, DURATIONS_SWIFT, SETTINGS_SCHEMA, SETTINGS_KT, SETTINGS_SWIFT, ALERT_SPEC,
              SURFACES, CATALOG, NSC, GLOSSARY, "docs/FEATURES.md", "contracts/settings/durations.json", TREND_KT, TREND_SWIFT,
-             *TREND_ANGLE, GREYED_KT, GREYED_MAC]
+             *TREND_ANGLE, GREYED_KT, GREYED_MAC, GREYED_IOS]
     allow = load("allow.json")
     named += sorted(allow.get("durations_ok", {}))
     for key in ("sensor_rate_ok", "trend_annotate_ok", "trend_names_ok"):
@@ -1465,6 +1525,16 @@ def check_paths(ch, rep):
     named += sorted(CLOCK_OK)
     for p in named:
         rep.pending(present, p, "paths", "named by tools/check/check.py")
+    # the iPhone app compiles files of the Mac app through links: each leads to one, and parity.json says it is both's
+    shared = load("parity.json")["shared"]["files"]
+    for p in files:
+        if p.startswith(IOS) and p.endswith(".swift") and (ch.blob(p) or "").startswith("../"):
+            to = os.path.normpath(os.path.join(os.path.dirname(p), ch.blob(p).strip())).replace(os.sep, "/")
+            if to not in present:
+                rep.add("FAIL", "paths", "%s links to %s, which isn't there (renamed? moved?): the iPhone app doesn't build. Link it anew." % (p, to))
+            elif not match(to, shared):
+                rep.add("FAIL", "paths", "%s links to %s: add it to 'shared' in tools/check/parity.json and, when the app is built\n"
+                        "from it, to the iPhone's 'build' in contracts/apps/apps.json, so that a change to it is known to change the iPhone too." % (p, to))
     for v in allow.get("vendored", []):
         if v["notice"] not in present:
             rep.add("FAIL", "paths", "allow.json vendored '%s': its NOTICE %s isn't tracked. Vendored code ships with\n"
@@ -1472,7 +1542,7 @@ def check_paths(ch, rep):
         if not any(fnmatch.fnmatchcase(p, v["path"]) for p in files):
             rep.add("FAIL", "paths", "allow.json vendored '%s' matches no tracked file: take the entry off the list."
                     % v["path"])
-    for glob in (ANDROID_KT, KT_MODEL + "*.kt", MAC_SOURCES + "*.swift", *KT_SETTINGS_SCREENS, SWIFT_SETTINGS_SCREENS, *MAC_REUSED,
+    for glob in (ANDROID_KT, KT_MODEL + "*.kt", *(d + "*.swift" for d in SWIFT_SOURCES), *KT_SETTINGS_SCREENS, *SWIFT_SETTINGS_SCREENS, *MAC_REUSED,
                  *SWIFT_FORMATTED, *(d + "*" for d in MAC_DEBUG_TARGETS), *(g for g, _, _ in WORD_TEXTS)):
         if not any(fnmatch.fnmatchcase(p, glob) for p in files):
             rep.add("FAIL", "paths", "tools/check/check.py scans '%s', which matches no tracked file: point it at the\n"
@@ -1683,6 +1753,7 @@ WORD_TEXTS = (
     ("apps/garmin/[!s]*/resources-spa/strings/strings.xml", "es", "xml"),
     (MAC_SOURCES + "*.xcstrings", None, "xcstrings"),
     (MAC + "Bundle/es.lproj/InfoPlist.strings", "es", "plist"),
+    (IOS + "*.xcstrings", None, "xcstrings"),
     ("website/src/content/i18n/en.json", "en", "json"),
     ("website/src/content/i18n/es.json", "es", "json"),
     ("website/src/content/docs/es/*.md*", "es", "markdown"),
@@ -2009,7 +2080,7 @@ def check_prerelease(ch, rep):
         rep.add("FAIL", "prerelease", "tools/check/allow.json prerelease_ok lists '%s', which %s doesn't have." % (name, CATALOG))
 
 
-SWIFT_FORMATTED = ("apps/macos/Sources/*.swift", "apps/macos/Tests/*.swift")
+SWIFT_FORMATTED = ("apps/macos/Sources/*.swift", "apps/macos/Tests/*.swift", "apps/ios/*.swift")
 
 
 def check_fixtures(ch, rep):
@@ -2099,6 +2170,7 @@ STATIC = (
     (check_rewritten, ("rewritten",)),
     (check_fixtures, ("fixtures",)),
     (check_format, ("format",)),
+    (check_feature_registry, ("parity-features",)),
 )
 
 
@@ -2179,7 +2251,8 @@ def main(argv):
     if only in (None, "coupling"):
         check_parity(ch, messages, strict, rep)
         check_features(ch, messages, strict, rep)
-        check_changes(ch, messages, rep)
+        check_changes(ch, messages, strict, rep)
+        check_feature_change(ch, messages, strict, rep)
         check_words(ch, messages, mode != "staged", rep)
     if only != "coupling":
         run_static(ch, only, rep)

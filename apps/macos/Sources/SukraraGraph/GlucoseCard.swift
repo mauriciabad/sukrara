@@ -1267,6 +1267,15 @@ extension GlucoseCard {
             format: { unit.cardText($0) })
     }
 
+    /// The colour the card gives its value, for a place that writes the text itself (the iPhone's Dynamic Island); nil =
+    /// nothing to colour: no value, or an old one.
+    public static func valueColor(_ data: CardData, config: GraphConfig, dark: Bool) -> CGColor? {
+        guard let latest = data.latest, !Freshness.of(latest, now: data.now).strike,
+            Freshness.of(latest, now: data.now).showValue
+        else { return nil }
+        return GraphPalette.of(dark: dark).at(config.bands.sane(), Double(latest.sgv))
+    }
+
     /// What VoiceOver says for `surface`'s card with the user's settings `config` (its ranges and chart window):
     /// "112 milligrams per decilitre, falling, in range, 2 min ago. Eat carbs. Last 12 hours: 82% in range, 3% below,
     /// 15% above" (`A11y`; Android's A11y.card). The menu bar title says the value sentence only.

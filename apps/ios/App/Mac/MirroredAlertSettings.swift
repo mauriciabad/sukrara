@@ -1,0 +1,1 @@
+../../../macos/Sources/SukraraApp/Alerts/MirroredAlertSettings.swift

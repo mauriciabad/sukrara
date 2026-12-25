@@ -8,8 +8,13 @@ public enum SukraraIDs {
     public static let teamID = "QWUV9H4A3G"
     public static let appBundleID = "app.mauri.sukrara"
     public static let widgetBundleID = "app.mauri.sukrara.widget"
-    /// macOS team-prefixed App Group: authorised by the Team ID in the signature, no provisioning profile.
-    public static let appGroup = "\(teamID).app.mauri.sukrara"
+    #if os(macOS)
+        /// macOS team-prefixed App Group: authorised by the Team ID in the signature, no provisioning profile.
+        public static let appGroup = "\(teamID).app.mauri.sukrara"
+    #else
+        /// iOS and watchOS App Groups start with `group.` and need a provisioning profile.
+        public static let appGroup = "group.app.mauri.sukrara"
+    #endif
     /// Info.plist key carrying the App Group, so app and widget read the same value the bundle was signed with.
     public static let appGroupInfoKey = "SukraraAppGroup"
     public static let keychainService = "app.mauri.sukrara"

@@ -10,7 +10,11 @@ import Testing
     @Test func appIdentifiers() {
         #expect(SukraraIDs.appBundleID == "app.mauri.sukrara")
         #expect(SukraraIDs.widgetBundleID == "app.mauri.sukrara.widget")
-        #expect(SukraraIDs.appGroup == "QWUV9H4A3G.app.mauri.sukrara")
+        #if os(macOS)
+            #expect(SukraraIDs.appGroup == "QWUV9H4A3G.app.mauri.sukrara")
+        #else
+            #expect(SukraraIDs.appGroup == "group.app.mauri.sukrara")
+        #endif
         #expect(SukraraIDs.keychainService == "app.mauri.sukrara")
         #expect(SukraraIDs.urlScheme == "sukrara")
         #expect(

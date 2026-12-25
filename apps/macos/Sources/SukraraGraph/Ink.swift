@@ -1,7 +1,6 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
-import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -9,14 +8,11 @@ import Foundation
 // MARK: - Drawing helpers (y-down CGContext)
 
 enum Ink {
-    static func font(_ size: CGFloat, _ weight: NSFont.Weight, rounded: Bool = false) -> CTFont {
-        var f = NSFont.systemFont(ofSize: size, weight: weight)
-        if rounded, let desc = f.fontDescriptor.withDesign(.rounded) { f = NSFont(descriptor: desc, size: size) ?? f }
-        return f as CTFont
+    static func font(_ size: CGFloat, _ weight: FontWeight, rounded: Bool = false) -> CTFont {
+        PlatformInk.systemFont(size, weight, rounded: rounded)
     }
-    static func line(_ s: String, _ font: CTFont, _ color: CGColor, strike: Bool = false) -> CTLine {
-        var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
-        if strike { attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue; attrs[.strikethroughColor] = color }
+    static func line(_ s: String, _ font: CTFont, _ color: CGColor) -> CTLine {
+        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
         return CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attrs))
     }
     static func width(_ s: String, _ font: CTFont) -> CGFloat {

@@ -231,8 +231,14 @@ struct AlertText: Equatable {
     var mute: String { language == .en ? "Mute" : "Silenciar" }
     var muteButton: String { language == .en ? "Mute" : "Silenciar" }
     var mutePlaceholder: String { "30 min, 1 h, 2 h" }
-    var remindLess: String { language == .en ? "Remind Less" : "Avisar menos" }
-    var remindAsUsual: String { language == .en ? "Remind as Usual" : "Avisar como siempre" }
+    #if os(iOS)
+        // GLOSSARY.md's words, which the iPhone's own pages have already
+        var remindLess: String { language == .en ? "Repeat Less" : "Repetir menos" }
+        var remindAsUsual: String { language == .en ? "Repeat as Usual" : "Repetir como siempre" }
+    #else
+        var remindLess: String { language == .en ? "Remind Less" : "Avisar menos" }
+        var remindAsUsual: String { language == .en ? "Remind as Usual" : "Avisar como siempre" }
+    #endif
     var unmute: String { language == .en ? "Unmute" : "Reactivar" }
 
     // the unexplained-high checklist (contracts/alerts/SPEC.md §9): never a dose

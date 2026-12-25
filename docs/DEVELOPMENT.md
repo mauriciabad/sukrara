@@ -11,7 +11,8 @@ own notes stay in [`poc/spikes/showcase-android/NEXT.md`](../poc/spikes/showcase
   `$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home` for keytool & co.). The build fails without it.
 - Android SDK at `~/Library/Android/sdk`; emulator binary `~/Library/Android/sdk/emulator/emulator` (at most two
   emulators at once); the `android` CLI at `~/.local/bin/android` (create / start AVDs, screenshots, UI dumps).
-- Xcode (Swift 6) for the Mac app; `swift build` / `swift test` in `apps/macos`.
+- Xcode (Swift 6) for the Mac app; `swift build` / `swift test` in `apps/macos`. For the iPhone app Xcode 27 with its iOS platform
+  (`xcodebuild -downloadPlatform iOS`): the project is in Xcode 27's JSON format.
 - Node 24 (`website/.node-version`; `brew install node`) for the website: `npm ci` in `website/` once
   ([`website/README.md`](../website/README.md)).
 - The Libre 3 native core builds from `third_party/Juggluco` (gitignored, pinned by `apps/android/sensor/juggluco.lock`;
@@ -28,6 +29,7 @@ own notes stay in [`poc/spikes/showcase-android/NEXT.md`](../poc/spikes/showcase
 | Sensor and infusion set drawings and their lists | `python3 tools/looks/gen.py` after a change in `contracts/sensor/sensors.json` or `contracts/pump/sets.json`; `gen.py draw` after one in `tools/looks/sensor.py` or `set.py` |
 | Play Store icon + apple-touch-icon | `python3 -I tools/brand/store_icons.py` (from the frozen `poc/spikes/brand/brand.py` shapes) |
 | Android: everything CI runs | `cd apps/android && ./gradlew check` |
+| iPhone: tests, no simulator | `cd apps/ios && swift test` (`TIMELINE=<words>` plays only those timelines): [iPhone](#iphone) |
 | Mac: build + tests | `cd apps/macos && swift build && swift test` |
 | Website: live preview | `cd website && npm run dev` (http://localhost:4321) |
 | Website: what CI runs | `cd website && npm run build && npm run check` (links, the apps' URLs, App Links, the feed) |
@@ -42,7 +44,7 @@ nothing; a third takes the waiting one's place, which shows as cancelled. Its `c
 compares the commit with the newest ancestor that has a green run of its own, not with the push before: the rules
 run over that range, the Android jobs when `apps/android/` (but its `fastlane/` Play notes and CHANGELOG.md),
 `contracts/`, `tools/` or `assets/` changed in it, the Mac job when `apps/macos/` (but `VERSION`, CHANGELOG.md and the
-App Store notes), `contracts/` or `assets/` did (no Mac step reads `tools/`; `apps/macos/VERSION` reaches only the
+App Store notes), `contracts/` or `assets/` did, the `iphone` job when something the iPhone app is built from did ([iPhone](#iphone)) (no Mac step reads `tools/`; `apps/macos/VERSION` reaches only the
 bundle, which the release gate builds and smokes), the `website` job (build + `website/scripts/check.mjs`) when
 `website/`, `docs/`, `assets/`, `contracts/` or `apps/` (but the VERSION files and CHANGELOGs) did (it publishes docs/,
 shows the Android pictures and checks every site URL the apps open); a CHANGELOG or a change file alone runs only the rules. The
@@ -259,6 +261,38 @@ tools/release/stores.py play-tracks` (opens an edit, lists the tracks, deletes t
 Every Android and Mac release goes to both stores' review: Play production and the App Store. Tests: `python3
 tools/release/test_release.py` and `uv run tools/release/test_garmin_upload.py` (CI).
 
+## iPhone
+
+The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE.md#iphone-appsios)): no release, no channel, and
+`release.py` refuses it (`unreleased` in `contracts/apps/apps.json`).
+
+| What | Command |
+|---|---|
+| Tests: screens' words and states, sources, the sensor (Libre 3: scan, link, gaps) on made-up ones, alerts up to the notification, every alert timeline | `cd apps/ios && swift test --skip timelineWithARestartAfterEveryMoment` |
+| Every timeline with the app ended after each moment (minutes), in as many parts at the same time as the Mac has cores | `cd apps/ios && swift build --build-tests && ../../tools/ci/iphone-restarts.sh` |
+| One timeline, as it is and with restarts | `cd apps/ios && TIMELINE="words of its title" swift test --filter TimelineTests` |
+| Only the sensor's | `cd apps/ios/Sensor && swift test` |
+| The Release build, unsigned, for the simulator, without debug code | `tools/release/iphone-release-build.sh <folder>` (delete the folder) |
+| Debug build | scheme *iPhone* in `apps/ios/Sukrara.xcodeproj`, any simulator from iOS 26.1 |
+| Swift format | `swift format --in-place --configuration apps/macos/.swift-format --recursive apps/ios` |
+
+- **The screens' files compile twice**: in Xcode for the app, and in `apps/ios/Package.swift` as `PhoneModel` for the tests. A new file
+  under `App/Model`, `App/Live` or `App/Sources` is in both by itself; one elsewhere that a test needs is added to the package's list.
+- **A file of the Mac app** that the iPhone needs is linked, never copied: `ln -s` in `apps/ios/App/Mac`, then `shared` in
+  `tools/check/parity.json`, `build` in `contracts/apps/apps.json` and `MAC_IN_IPHONE` in `tools/ci/changes.py` (checks `paths` and
+  `test_changes.py` say so when one is forgotten).
+- **Launch arguments of a debug build**: `-example live`, `-scene <name>`, `-page <name>` (all under *Example data*), `-fakeServers
+  127.0.0.1` (below, [Debug and test code](#debug-and-test-code)).
+- **On an iPhone**: with the owner's Apple account and the bundle id `app.mauri.sukrara`, from Xcode, Release. It needs the capabilities of
+  `Config/App.entitlements` (NFC, the app group, …). `tools/install.sh` doesn't know the iPhone yet.
+- **CI** (`iphone` in `checks.yml`) runs only when the app's files, the Mac files it is built from (`MAC_IN_IPHONE`), `contracts/alerts`,
+  `sensor`, `settings` or `sources` changed, and once the `rules` job has passed (a free machine; the Swift format is among its rules),
+  because GitHub has few Macs with Xcode 27 for the repository (often one at a time, sometimes two) and the `mac` job (about 25
+  minutes) needs one too. **Measured, 2026-12-25 with Xcode 27.1: 16½ minutes**: 2½ building the tests, 2½ running them, 6 the
+  timelines with restarts, 5 the Release build. The timelines with restarts run only when something changed that they go through
+  (`iphone-restarts` in `tools/ci/changes.py`): **without them about 10½**. They play in as many processes as the machine has
+  cores, three there (`tools/ci/iphone-restarts.sh`); in one they took 11½.
+
 ## Garmin face on CI
 
 Checks' `garmin` job (when `apps/garmin`, `contracts/`, `assets/`, `tools/watchface` or its
@@ -457,7 +491,10 @@ Appendix G finding 17, `DevOnline`): `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8
 `tools/librelinkup-probe/fake.py`, `SUKRARA_DEV_DEXCOMSHARE=http://127.0.0.1:8772` Dexcom Share's to
 `tools/dexcom-share-fake/fake.py`, `SUKRARA_DEV_CARELINK=http://127.0.0.1:8767` sends MiniMed's CareLink calls and its sign-in page to
 `tools/carelink-probe/fake.py` (any username, password `wrong` refused; knobs in its README), `SUKRARA_DEV_NIGHTSCOUT=1` runs the Nightscout source for a site on this Mac's
-loopback (any stub answering Nightscout's API); such a run keeps its accounts in memory, never the login Keychain.
+loopback (`tools/nightscout-fake/fake.py`: glucose, log and a pump); such a run keeps its accounts in memory, never the login Keychain.
+An iPhone debug build does the same with `-fakeServers 127.0.0.1` (LibreLinkUp 8766, Dexcom Share 8772, a relay 7447 with
+`tools/relay/wearer.py` as the person followed; a Nightscout site is typed, `http://127.0.0.1:8773`): files and secrets of
+its own, *Example data* over every page, and no alert, widget or Live Activity.
 
 **The synthetic pump** (docs/54 A2, [`contracts/pump/synthetic.json`](../contracts/pump/synthetic.json)): nine
 made-up days ending now, as a dose-only pump-run 780G-like source (`pump`) or a phone-run loop reporting rates

@@ -156,6 +156,8 @@ public struct MarkShow: Codable, Equatable, Sendable {
     func withoutLabels() -> MarkShow {
         MarkShow.kinds.reduce(self) { $0.with($1, MarkShow.amount, false).with($1, MarkShow.time, false) }
     }
+    /// The same without how long ago each was: a picture that isn't drawn again would make them look new.
+    func withoutTimes() -> MarkShow { MarkShow.kinds.reduce(self) { $0.with($1, MarkShow.time, false) } }
     func with(_ k: String, _ part: String, _ v: Bool) -> MarkShow {
         var m = on; var p = m[k] ?? []
         if v { p.insert(part) } else { p.remove(part) }

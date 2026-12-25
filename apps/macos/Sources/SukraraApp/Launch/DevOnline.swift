@@ -18,26 +18,17 @@
     enum DevOnline {
         /// The fake LibreLinkUp's address, when this run asks for one (loopback http only).
         static func libreLinkUp(_ env: [String: String]) -> URL? {
-            guard let url = env["SUKRARA_DEV_LIBRELINKUP"].flatMap(URL.init(string:)),
-                url.scheme == "http", ["127.0.0.1", "localhost"].contains(url.host() ?? "")
-            else { return nil }
-            return url
+            loopbackServer(env["SUKRARA_DEV_LIBRELINKUP"])
         }
 
         /// The fake Dexcom Share's address, when this run asks for one (loopback http only).
         static func dexcomShare(_ env: [String: String]) -> URL? {
-            guard let url = env["SUKRARA_DEV_DEXCOMSHARE"].flatMap(URL.init(string:)),
-                url.scheme == "http", ["127.0.0.1", "localhost"].contains(url.host() ?? "")
-            else { return nil }
-            return url
+            loopbackServer(env["SUKRARA_DEV_DEXCOMSHARE"])
         }
 
         /// The fake CareLink's address, when this run asks for one (loopback http only).
         static func careLink(_ env: [String: String]) -> URL? {
-            guard let url = env["SUKRARA_DEV_CARELINK"].flatMap(URL.init(string:)),
-                url.scheme == "http", ["127.0.0.1", "localhost"].contains(url.host() ?? "")
-            else { return nil }
-            return url
+            loopbackServer(env["SUKRARA_DEV_CARELINK"])
         }
 
         /// The Nightscout source runs (for a site on this Mac).
@@ -48,66 +39,6 @@
             guard plan.data.isIsolated, plan.mode == .normal || plan.mode == .fixture else { return false }
             return libreLinkUp(env) != nil || dexcomShare(env) != nil || careLink(env) != nil || nightscout(env)
         }
-    }
-
-    /// LibreLinkUp's calls (https://api[-region].libreview.io) sent to the fake on this Mac's loopback instead.
-    struct LoopbackLibreLinkUpHTTP: LibreLinkUpHTTP {
-        let base: URL
-        let inner = URLSessionLibreLinkUpHTTP()
-
-        func send(_ request: URLRequest) async throws -> (status: Int, body: Data, headers: [String: String]) {
-            var r = request
-            if let url = r.url, var c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
-                c.scheme = base.scheme
-                c.host = base.host()
-                c.port = base.port
-                r.url = c.url
-            }
-            return try await inner.send(r)
-        }
-    }
-
-    /// Dexcom Share's calls (a host per region) sent to the fake on this Mac's loopback instead, each region under its own
-    /// path there; a host that isn't one of the regions' is never asked.
-    struct LoopbackDexcomShareHTTP: DexcomShareHTTP {
-        let base: URL
-        let inner = URLSessionDexcomShareHTTP()
-
-        func send(_ request: URLRequest) async throws -> (status: Int, body: Data, headers: [String: String]) {
-            guard let url = request.url, var c = URLComponents(url: url, resolvingAgainstBaseURL: false),
-                let region = DexcomShare.Region.allCases.first(where: { $0.host == c.host })
-            else { throw URLError(.badURL) }
-            c.scheme = base.scheme
-            c.host = base.host()
-            c.port = base.port
-            c.path = "/\(region.rawValue)" + c.path
-            var r = request
-            r.url = c.url
-            return try await inner.send(r)
-        }
-    }
-
-    /// CareLink's calls and its sign-in page (https://*.minimed.eu / .com) sent to the fake on this Mac's loopback
-    /// instead: only the scheme, host and port change (the fake serves Medtronic's paths).
-    struct LoopbackCareLinkHTTP: CareLinkHTTP {
-        let base: URL
-        let inner = URLSessionCareLinkHTTP()
-
-        func loopback(_ url: URL) -> URL {
-            guard var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-            c.scheme = base.scheme
-            c.host = base.host()
-            c.port = base.port
-            return c.url ?? url
-        }
-
-        func send(_ request: URLRequest) async throws -> (status: Int, body: Data, headers: [String: String]) {
-            var r = request
-            if let url = r.url { r.url = loopback(url) }
-            return try await inner.send(r)
-        }
-
-        func page(_ url: URL) -> URL { loopback(url) }
     }
 
     /// The secrets of a dev run with online sources: in memory only (never the login Keychain).

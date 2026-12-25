@@ -2574,6 +2574,36 @@ redesign (the cover whole and bright). No picture goes in the repository. Each a
       minute. The cable out, or the phone carried away: no glucose on any screen, and none when the car is started again without it.
 - [ ] Sukrara ended (App info › *Force stop*; open it right after, until then nothing alerts): the music's card is back and its keys work.
 
+## Q41 Sukrara for iPhone
+
+docs/FEATURES.md, the sections that end in *(iPhone)*. In development. On an iPhone beside another phone that keeps the alarm; made-up data
+only in a debug build. ☐ = nobody has seen it on an iPhone yet.
+
+- [ ] First start: each page can be left and come back to; refusing notifications, alarms or Bluetooth is said, with the way to iPhone's
+      Settings.
+- [ ] A Libre 3 taken over from another phone: the other phone's app stops, the first value comes, the minutes before are filled.
+- [ ] Locked for 20 minutes: every minute's value is there on opening, and in the Live Activity meanwhile.
+- [ ] A very low with the iPhone locked and in silent mode: it rings until answered; *Mute* on the Lock Screen quiets it and the app lives on.
+- [ ] *Try an Alarm in 10 Seconds* (Settings › Alerts › Alert Reliability), silent mode on, locked.
+- [ ] Bluetooth off, out of reach, the iPhone restarted and not unlocked: *No data* rings on time; readings come back by themselves.
+- [ ] With an account, a site or another Sukrara as the source and Sukrara closed: the app says that nothing rings then.
+- [ ] Low Power Mode and Background App Refresh off: Alert Reliability says what no longer works.
+- [ ] Night Alerts, looked at in the evening: what rings that night is what the page lists; a low set to ring like an alarm by day does so
+      at night too; the bell says *Night alerts until 7:00*. The same following somebody whose night alerts are on.
+- [ ] Settings › Alerts › Sounds: each pack played; *Try It in 10 Seconds*, locked: the chosen sound comes, an alarm until it is stopped, a
+      notification once, and with silent mode on not at all; *No Sound* only shows.
+- [ ] An invite's link tapped in Messages and read by iPhone's Camera, with Sukrara closed, in the background, in front with a page open
+      and while somebody else is followed: *Follow Ana?* each time; without internet it says so.
+- [ ] After an update of the app: opened once, the Live Activity is back and the alarms are planned again.
+- [ ] Sensor End: a reminder at its time; *Sensor ended* once, again after the chosen hours, never in the night.
+- [ ] Settings › Readings, Graph, Metrics: a change shows on the page's own card at once and on home; while their settings apply all
+      but the unit is grey and says why. Live Activity says *Off* after turning it off in iPhone's Settings and coming back.
+- [ ] The Live Activity after 8 hours says how to bring it back; the widgets follow; both strike an old value.
+- [ ] The Dynamic Island, closed and opened: in range, low, with an old value (-- and its age), light and dark; beside another app's. The
+      Lock Screen's round and rectangular widget, by day and with Always On.
+- [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card, its actions and its graph.
+- [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
+
 ## Q29 Website
 
 sukrara.mauri.app (`website/`, [`website/README.md`](../website/README.md)). Automated already: `npm run check`

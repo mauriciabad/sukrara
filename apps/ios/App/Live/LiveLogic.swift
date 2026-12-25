@@ -1,0 +1,756 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraGraph
+import SukraraShare
+
+/// THE hub of the real app: it keeps what the desk tells (readings, the log, the sensor), runs the Mac's alert rules over
+/// it and tells the screens and what shows outside. It decides nothing about alerts itself: `AlertController` does.
+///
+/// Everything that comes is handled one after the other, and what must survive is on the disk before the next one: iOS may
+/// end the app between any two.
+final class LiveLogic: Logic {
+    /// The rules, for whoever answers the notifications.
+    let alerts: AlertController
+
+    private let desk: any Desk
+    private let files: LiveFiles
+    private let clock: ListeningClock
+    private let outside: (any Outside)?
+    private let kept: JSONFileStore<KeptSource>
+    private let lookFile: JSONFileStore<LookFacts>
+    private let sensorEndFile: JSONFileStore<SensorEndSettings>
+
+    private var tell: (Fact) -> Void = { _ in }
+    private var isReady = false
+
+    private var state: KeptSource
+    /// Whose glucose is open: its files, and what of it is in memory.
+    private var history: (id: String, files: OpenHistory<KeptLog>)?
+    private var readings = Readings()
+    /// What a forgotten sensor left: home goes on showing it until glucose comes from somewhere. Only shown there: the
+    /// rules, the widgets and the Live Activity know of nobody's glucose then.
+    private var past: (readings: [GraphReading], log: KeptLog)?
+    private var sensor: SensorInfo?
+    private var why = WhyFacts()
+    private var pump = PumpState.none
+    private var link = LinkFacts()
+    /// As it shows: the person's own unit, and the card as the followed person set it (*Settings from*).
+    var look: LookFacts { LookFacts(unit: ownLook.unit, config: theirLook ?? ownLook.config) }
+    private var ownLook = LookFacts()
+    private var sensorEnd = SensorEndSettings()
+    private var theirLook: GraphConfig?
+    /// The person's own settings; the rules run `inUse`.
+    private var own: AlertSettings
+    private var wearer: FollowerSnapshot?
+    /// The disk refused readings: the store has them in memory only, and writes them with the next ones.
+    private var isBehind = false
+    /// Readings of someone followed that came before their settings: judged by those, not by what stands in for them.
+    private var early: [Reading] = []
+    /// When the source last answered, and when this run began to read it.
+    private var answered: Date?
+    private var readsSince: Date?
+    /// What the source said of its sensor waits for what came with it.
+    private var isSensorDue = false
+    /// What the rules know of it.
+    private var toldSensor: SensorWindow?
+
+    private var toldAlerts: AlertFacts?
+    private let line = Line()
+    private var beat: Task<Void, Never>?
+    private var clockChanges: [any NSObjectProtocol] = []
+
+    init(
+        desk: any Desk, files: LiveFiles, notifier: any AlertNotifying, outside: (any Outside)?,
+        clock: any TimeSource = PhoneClock(), wake: any WakeScheduling = TaskWake(),
+        zone: @escaping () -> TimeZone = { .current }
+    ) {
+        files.prepare()
+        let clock = ListeningClock(clock)
+        self.desk = desk
+        self.files = files
+        self.clock = clock
+        self.outside = outside
+        kept = files.source(clock)
+        state = files.loadSource()
+        lookFile = files.look(clock)
+        sensorEndFile = files.sensorEnd(clock)
+        own = files.loadAlertSettings()
+        alerts = AlertController(
+            settings: own, clock: clock, store: AlertStateFile(paths: files.paths), notifier: notifier, wake: wake,
+            zone: zone,
+            wearersOwn: state.source.person != .theirs)
+        alerts.setFollowsSomeoneElse(state.source.person == .theirs)
+        alerts.asksSource = state.source.mustBeAsked
+        clock.hears(!state.source.mustBeAsked)
+        // no pump of one's own on the iPhone yet: the high's checklist has nothing to ask about
+        alerts.setPumpSet(nil)
+    }
+
+    isolated deinit {
+        beat?.cancel()
+        clockChanges.forEach(NotificationCenter.default.removeObserver)
+        line.stop()
+    }
+
+    // MARK: start
+
+    func start(telling tell: @escaping (Fact) -> Void) {
+        self.tell = tell
+        line.start()
+        line.add { [weak self] in await self?.resume() }
+        alerts.onUIChange = { [weak self] in self?.tellAlerts() }
+        alerts.setWhy { [weak self] in self?.why.inAlert }
+        for change in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
+            clockChanges.append(
+                NotificationCenter.default.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.timeMoved() }
+                })
+        }
+        // what counts down (a mute, the last treatment) moves without anything coming
+        beat = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(20), tolerance: .seconds(5))
+                self?.alerts.refreshUI()
+                self?.tellAlerts()
+            }
+        }
+    }
+
+    /// Goes on where the app was ended: what was kept is shown and judged by before the source has said a word.
+    private func resume() async {
+        ownLook = await lookFile.load() ?? LookFacts()
+        sensorEnd = await sensorEndFile.load() ?? SensorEndSettings()
+        tell(.look(look))
+        tell(.sensorEnd(sensorEnd))
+        tell(.source(state.source))
+        if let id = state.history { await open(id) } else { await openPast() }
+        tellHistory()
+        tell(.pump(pump))
+        tell(.link(link))
+        tellAlerts()
+        // the page and its glucose wait neither for the desk nor for iOS
+        if state.source.kind != nil { ready() }
+        desk.start(newest: { [weak self] in await self?.newest(of: $0) }) { [weak self] news in
+            self?.line.add { await self?.take(news) }
+        }
+    }
+
+    // MARK: what comes
+
+    private func take(_ news: SourceNews) async {
+        switch news {
+        case .source(let now): await take(now)
+        case .history(let id): await read(id)
+        case .readings(let new): await add(new)
+        case .stored(let done):
+            if history != nil, !isBehind { done() }
+            return
+        case .answered(let at):
+            answered = at
+            // that it knew of no other sensor holds after a restart too: No data doesn't ring before its next answer
+            if let sensor, sensor.isOver(at: clock.now) { await keepLog { $0.answered = at } }
+            sensorAfterwards()
+        case .why(let now):
+            why = now
+            tell(.why(why))
+        case .sensor(let now):
+            sensor = now
+            await keepLog { $0.sensor = now }
+            tell(.sensor(sensor))
+            sensorAfterwards()
+            if now != nil { alerts.sourceAnswered() }
+        case .name(let now):
+            await keepLog { $0.name = now }
+            tellGlucose()
+        case .treatments(let now):
+            await keepLog {
+                $0.given = now.entries
+                $0.locks = now.locks
+            }
+            tellLog()
+        case .pump(let now):
+            pump = now
+            tell(.pump(pump))
+        case .pumpAlarms(let now):
+            alerts.setPumpFollowing(state.source.isLinked)
+            alerts.pumpAlarms(now)
+        case .link(let now):
+            let ended = link.state == .following && ![.following, .none].contains(now.state)
+            link = now
+            if ended {
+                let who = Words.sentence(Followed(whose: glucose.whose, name: glucose.name))
+                alerts.monitoringStopped(String(localized: "\(who) stopped sharing with this phone"))
+            } else if now.state == .following {
+                alerts.monitoringStopped(nil)
+            }
+            tell(.link(link))
+            tellGlucose()
+        case .accounts(let now): tell(.accounts(now))
+        case .forgotten(let id):
+            guard id != history?.id else { break }
+            files.forget(id)
+            if id == state.past { await dropPast() }
+        case .wearer(let now):
+            wearer = now
+            applySettings()
+            sensorAfterwards()
+            let waited = early
+            early = []
+            await add(waited)
+        case .wearerAlert(let theirs): alerts.wearerAlert(theirs)
+        }
+        tellAlerts()
+        tellOutside()
+    }
+
+    private func take(_ now: SourceFacts) async {
+        let before = state.source
+        state.source = now
+        try? await kept.save(state)
+        // another source: its history comes next, and until then the rules are about the one before
+        if before.kind == now.kind || history == nil {
+            applyPerson()
+            applySettings()
+        }
+        tell(.source(now))
+        if past != nil, now.kind != .sensor { await dropPast() }
+        tellGlucose()
+        ready()
+    }
+
+    private func ready() {
+        guard !isReady else { return }
+        isReady = true
+        tell(.ready)
+    }
+
+    /// Whose glucose comes from here on. Another person's: everything of the one before is put aside, the alerts and
+    /// mutes about them end, and nothing of theirs is in what follows.
+    private func read(_ id: String?) async {
+        guard id != history?.id else { return }
+        if history != nil || state.history != nil {
+            alerts.resetMonitoring()
+            toldSensor = nil
+        }
+        state.past = id == nil && state.source.lacksSensor ? state.history ?? state.past : nil
+        history = nil
+        readings = Readings()
+        (sensor, why, pump, wearer, answered, readsSince) = (nil, WhyFacts(), .none, nil, nil, nil)
+        early = []
+        isBehind = false
+        state.history = id
+        try? await kept.save(state)
+        past = nil
+        if let id { await open(id) } else { await openPast() }
+        tellHistory()
+        tell(.pump(pump))
+    }
+
+    /// Reads what the forgotten sensor left, to be shown.
+    private func openPast() async {
+        guard let id = state.past, state.source.lacksSensor else { return }
+        let files = await files.open(id, clock)
+        let now = clock.now
+        let stored = (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
+        var shown = Readings()
+        shown.stampedHere = true
+        shown.trend = look.config.usedTrend
+        shown.open(stored, files.log.earlier ?? EarlierClock(), now: now, monotonic: clock.monotonic)
+        past = (shown.graph, files.log)
+    }
+
+    private func dropPast() async {
+        (past, state.past) = (nil, nil)
+        try? await kept.save(state)
+        tellHistory()
+    }
+
+    /// Opens `id`'s files, and arms *No data*: it counts from now, or goes on counting after a restart.
+    private func open(_ id: String) async {
+        let files = await files.open(id, clock)
+        let now = clock.now
+        let stored = (try? await files.readings.load(since: now.addingTimeInterval(-Readings.span))) ?? []
+        history = (id, files)
+        sensor = files.log.sensor
+        answered = files.log.answered
+        let kind = state.source.kind
+        readings = Readings()
+        readings.stampedHere = kind == .sensor
+        readings.trend = look.config.usedTrend
+        readings.delay = kind?.delay ?? 60
+        readings.every = kind == .dexcomShare || kind == .careLink ? 300 : nil
+        readings.open(stored, files.log.earlier ?? EarlierClock(), now: now, monotonic: clock.monotonic)
+        await keepEarlier()
+        let begun = Self.begun(files.log.readsSince, newest: readings.newest?.t, now: now)
+        readsSince = begun
+        await keepLog { $0.readsSince = begun }
+        // in the Mac's order (`AppModel`): the source that is read first, else a No data that is up would go for a moment, and
+        // its alarm with it; then whose it is, their log and their settings, before a reading may ring (#395)
+        // (one past its end before that: No data would show for a moment. Not once another sensor has disproved that end, SPEC
+        // §1: a No data that rings stays)
+        if let sensor, sensor.isOver(at: now), !isDisproved(sensor) { tellSensor() }
+        alerts.sourceStarted(id)
+        applyPerson()
+        applyLog()
+        applySettings()
+        applySensor()
+        if let newest = readings.newest {
+            // this iPhone's own sensor said it: a low that is up goes on ringing without a new one. An older one, or another
+            // source's, is from before the app was opened: no data counts from it, nothing rings about it
+            let isNow = kind == .sensor && now.timeIntervalSince(newest.t) <= 15 * 60
+            alerts.reading(newest, stale: readings.graph.last?.stale, answered: isNow)
+        }
+    }
+
+    /// From when on the readings get their 15 min to come before *Sensor ended* (SPEC §10): anew with each start of the app
+    /// or the source, but, with no reading since, not while such a wait runs or has just run out (as on Android). iOS starts
+    /// the app again and again, and the notice would never come.
+    static func begun(_ before: Date?, newest: Date?, now: Date) -> Date {
+        guard let before, before <= now, before > newest ?? .distantPast,
+            now.timeIntervalSince(before) <= 2 * (SensorTiming.stoppedAfter + 1)
+        else { return now }
+        return before
+    }
+
+    private func add(_ new: [Reading]) async {
+        guard let history else { return }
+        if state.source.isLinked, wearer == nil { return early += new }
+        await lookAtClock()
+        let before = readings.newest
+        let changed = readings.add(new.map(\.asKept), now: clock.now)
+        guard !changed.isEmpty else { return }
+        if let newest = readings.newest, newest.t != before?.t || newest.mgdl != before?.mgdl {
+            alerts.sourceAnswered()
+            alerts.reading(newest, stale: readings.graph.last?.stale)
+            applySensorEnd()
+        }
+        tellReadings()
+        do {
+            try await history.files.readings.correct(changed)
+            isBehind = false
+        } catch { isBehind = true }
+        await keepEarlier()
+    }
+
+    /// This iPhone's clock was set back: the readings stamped before are left out, so that the next one is the newest.
+    private func lookAtClock() async {
+        guard readings.look(now: clock.now, monotonic: clock.monotonic) else { return }
+        tellReadings()
+        await keepEarlier()
+    }
+
+    private func keepEarlier() async {
+        let now = readings.earlier
+        guard let history, now != history.files.log.earlier ?? EarlierClock() else { return }
+        await keepLog { $0.earlier = now }
+    }
+
+    private func newest(of id: String) async -> Date? {
+        let now = clock.now
+        if let history, history.id == id { return readings.since.map { min($0, now) } }
+        let store = await files.open(id, clock).readings
+        var last = try? await store.load(since: now.addingTimeInterval(-Readings.span)).last
+        // from long ago: rarely, for it reads all of them
+        if last == nil { last = try? await store.load(since: .distantPast).last }
+        return (last?.t).map { min($0, now) }
+    }
+
+    // MARK: what the rules know
+
+    /// On the phone of the person with the sensor carbs quiet very low too (SPEC §2); on a follower's never. And whether
+    /// this iPhone hears the glucose asleep.
+    private func applyPerson() {
+        listen()
+        alerts.asksSource = state.source.mustBeAsked
+        alerts.setFollowsSomeoneElse(state.source.person == .theirs)
+        alerts.setWearersOwn(state.source.person != .theirs)
+        if !state.source.isLinked { alerts.setPumpFollowing(false) }
+    }
+
+    private func applySettings() {
+        let linked = state.source.isLinked
+        let theirs = wearer?.wearerSettings.flatMap { WearerSettings(json: $0.json, wearer: nil) }
+        let mirrors = linked && own.source == .wearer
+        var mine = own
+        if mirrors { mine.night = own.nightOrDay }
+        alerts.settings(mine.inUse(from: mirrors ? .wearer : .custom, wearer: theirs))
+        // what a mute held back may ring as soon as this phone mirrors: not before their settings are here
+        alerts.setMirroring(linked && history != nil && wearer != nil && own.source == .wearer)
+        let before = theirLook
+        theirLook = linked && history != nil && own.source == .wearer ? .theirs(theirs) : nil
+        if theirLook != before { lookChanged() }
+    }
+
+    /// Whoever reads the sensor says when it ends; of any other source only an answer after the end does.
+    private var sensorWord: SensorWindow.Word {
+        state.source.kind == .sensor ? .holds : .asked(answered)
+    }
+
+    /// The rules look at everything due whenever they hear something. So the reading that came with this word of the sensor is
+    /// heard first: a repeat due in the same second must not ring for a low that this reading ends.
+    private func sensorAfterwards() {
+        guard !isSensorDue else { return }
+        isSensorDue = true
+        line.add { [weak self] in
+            guard let self, isSensorDue else { return }
+            applySensor()
+            tellAlerts()
+            tellOutside()
+        }
+    }
+
+    private func applySensor() {
+        isSensorDue = false
+        tellSensor()
+        applySensorEnd()
+    }
+
+    private func tellSensor() {
+        // one that had ended before this source was set up says nothing of now
+        var known = sensor
+        if let end = known?.end, let anew = alerts.anew, end <= anew.timeIntervalSince1970 { known = nil }
+        let window = known.map {
+            SensorWindow(
+                start: Date(timeIntervalSince1970: $0.start), end: Date(timeIntervalSince1970: $0.end),
+                warmupEnd: Date(timeIntervalSince1970: $0.warmupEnd), word: sensorWord)
+        }
+        // nothing new for the rules: hearing it would only have them look once more
+        if window != toldSensor {
+            toldSensor = window
+            alerts.sensor(window)
+        }
+    }
+
+    /// Readings have shown that another sensor is on (`SensorEndedNotice.disproves`).
+    private func isDisproved(_ sensor: SensorInfo) -> Bool {
+        alerts.sensorEnded.disproves(
+            SensorEndNow(
+                end: sensor.end.isFinite ? Int64(sensor.end) : nil, start: Int64(sensor.start),
+                id: String(Int64(sensor.start))),
+            latest: readings.newest.map { Int64($0.t.timeIntervalSince1970) })
+    }
+
+    /// *Sensor ended* is for who doesn't read the sensor (SPEC §10): never on the iPhone that does.
+    private func applySensorEnd() {
+        guard history != nil, state.source.kind != .sensor else { return }
+        // their night isn't known yet: one that is held until the morning would ring at every start
+        if state.source.isLinked, wearer == nil, own.source == .wearer { return }
+        var known = sensor
+        if let end = known?.end, let anew = alerts.anew, end <= anew.timeIntervalSince1970 { known = nil }
+        let said: Int64? =
+            switch sensorWord {
+            case .holds: .max
+            case .asked(let at): at.map { Int64($0.timeIntervalSince1970) }
+            }
+        alerts.sensorEnd(
+            known.map {
+                SensorEndNow(
+                    end: $0.end.isFinite ? Int64($0.end) : nil, endedAt: $0.endedAt.map { Int64($0) },
+                    sourceStart: readsSince.map { Int64($0.timeIntervalSince1970) }, start: Int64($0.start),
+                    id: String(Int64($0.start)), saidAt: said, dated: state.source.kind != .nightscout)
+            })
+    }
+
+    private func applyLog() {
+        alerts.treatments(
+            live.compactMap { entry in
+                let kind: TreatmentKind? =
+                    switch entry.k {
+                    case .carbs: .carbs
+                    case .rapid: .rapidInsulin
+                    case .long, .note, .site: nil
+                    }
+                return kind.map { AlertTreatment(kind: $0, at: Date(timeIntervalSince1970: TimeInterval(entry.t))) }
+            })
+    }
+
+    private func timeMoved() {
+        line.add { [weak self] in
+            guard let self else { return }
+            await lookAtClock()
+            tellAlerts()
+            tellOutside()
+        }
+        alerts.tick()
+        tellAlerts()
+        tellOutside()
+    }
+
+    // MARK: the log
+
+    private var log: LogFacts { (history?.files.log).map(Self.facts) ?? LogFacts() }
+
+    private static func facts(of kept: KeptLog) -> LogFacts {
+        let given = Set(kept.given.map(\.id))
+        return LogFacts(
+            entries: kept.given + kept.own.entries.values.filter { !given.contains($0.id) }, locks: kept.locks)
+    }
+
+    private var live: [Treatment] { log.entries.filter { !$0.del } }
+
+    /// Changes what is kept beside the readings. What the disk refuses stays right in memory and is written with the next
+    /// change; the source tells it again after a restart.
+    private func keepLog(_ change: (inout KeptLog) -> Void) async {
+        guard let history else { return }
+        change(&self.history!.files.log)
+        try? await history.files.file.save(self.history!.files.log)
+    }
+
+    func log(_ entries: [Treatment]) async -> Answer {
+        await line.answer(.failure(.notStored)) { [weak self] in
+            guard let self, let history else { return .failure(.notStored) }
+            if entries.contains(where: { history.files.log.locks[$0.id] != nil }) { return .failure(.notAllowed) }
+            if let answer = await desk.log(entries) { return answer }
+            var log = history.files.log
+            log.own.merge(entries)
+            do { try await history.files.file.save(log) } catch { return .failure(.notStored) }
+            self.history?.files.log = log
+            tellLog()
+            tellAlerts()
+            tellOutside()
+            return .success(())
+        }
+    }
+
+    // MARK: alerts
+
+    private func perform(_ action: AlertAction) -> Answer {
+        alerts.perform(action)
+        tellAlerts()
+        tellOutside()
+        return .success(())
+    }
+
+    func mute(_ side: AlertSide, minutes: Int) async -> Answer { perform(.mute(side, minutes: minutes)) }
+    func unmute(_ side: AlertSide) async -> Answer { perform(.unmute(side)) }
+    func repeatLess(_ side: AlertSide) async -> Answer { perform(.remindLess(side)) }
+    func repeatAsUsual(_ side: AlertSide) async -> Answer { perform(.remindAsUsual(side)) }
+    func muteAll(_ mute: MuteAll) async -> Answer {
+        switch mute {
+        case .until(let end): perform(.muteAll(until: end))
+        case .untilTurnedOff: perform(.muteAll(until: muteAllForever))
+        }
+    }
+    func unmuteAll() async -> Answer { perform(.unmuteAll) }
+
+    func set(alerts new: AlertSettings) async -> Answer {
+        var mine = new
+        if !state.source.isLinked {
+            mine.source = own.source
+        } else if alerts.mirroring,
+            let before = WearerSettings(own)
+        {
+            // the page showed the wearer's levels: one's own stay as they were, and a night nobody set here isn't set by it
+            mine = new.mirroring(before)
+            if new.night == alerts.settings.night { mine.night = own.night }
+        }
+        do { try files.save(mine) } catch { return .failure(.notStored) }
+        own = mine
+        applySettings()
+        tellAlerts()
+        tellOutside()
+        return .success(())
+    }
+
+    func set(look new: LookFacts) async -> Answer {
+        // the card's look is the followed person's while it shows: only the unit is chosen here
+        let mine = LookFacts(unit: new.unit, config: theirLook == nil ? new.config : ownLook.config)
+        do { try await lookFile.save(mine) } catch { return .failure(.notStored) }
+        ownLook = mine
+        lookChanged()
+        tellAlerts()
+        tellOutside()
+        return .success(())
+    }
+
+    func set(sensorEnd new: SensorEndSettings) async -> Answer {
+        do { try await sensorEndFile.save(new) } catch { return .failure(.notStored) }
+        sensorEnd = new
+        tell(.sensorEnd(new))
+        tellOutside()
+        return .success(())
+    }
+
+    private func lookChanged() {
+        tell(.look(look))
+        guard readings.trend != look.config.usedTrend else { return }
+        readings.trend = look.config.usedTrend
+        readings.workAll()
+        tellReadings()
+    }
+
+    // MARK: whose glucose, and from where
+
+    var accounts: any Accounts { desk.accounts }
+
+    func choose(_ person: Whose, _ kind: SourceKind) async -> Answer { await told(desk.choose(person, kind)) }
+    func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { await told(desk.lookUp(invite: invite)) }
+    func open(invite: String) async -> Answer {
+        // it may have started the app: the desk begins once what was kept is read
+        await settled()
+        return await told(desk.open(invite: invite))
+    }
+    func forgetInvite() async {
+        await desk.forgetInvite()
+        await settled()
+    }
+    func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer {
+        await told(desk.join(invite, whose: whose, as: name))
+    }
+    func stopFollowing() async -> Answer { await told(desk.stopFollowing()) }
+    func scanSensor() async -> Result<ScanOutcome, Refusal> { await told(desk.scanSensor()) }
+    func signInToLibreView(email: String, password: String) async -> Answer {
+        await told(desk.signInToLibreView(email: email, password: password))
+    }
+    func forgetSensor() async -> Answer { await told(desk.forgetSensor()) }
+
+    /// The state that changed with an answer is told before it.
+    private func told<T>(_ answer: T) async -> T {
+        await settled()
+        return answer
+    }
+
+    // MARK: iOS wakes the app
+
+    private var isInFront = false
+    private var wakes = 0
+
+    /// A sensor wakes the app; anything else is only heard while iOS lets it run, and no data counts only that time.
+    private func listen() { clock.hears(isInFront || wakes > 0 || !state.source.mustBeAsked) }
+
+    /// The app came to the front.
+    func cameToFront() {
+        isInFront = true
+        listen()
+        desk.look()
+        timeMoved()
+    }
+
+    /// iOS woke the app in the background: looks, waits for something new at most this long, and comes back with everything
+    /// on the disk and told outside.
+    func wake(atMost seconds: Double = 20) async {
+        wakes += 1
+        listen()
+        defer {
+            wakes -= 1
+            listen()
+        }
+        await settled()
+        await desk.refresh(within: seconds)
+        await settled()
+        timeMoved()
+    }
+
+    /// The app went to the background: iOS may stop it at any moment now.
+    func wentAway() async {
+        isInFront = false
+        listen()
+        await desk.rest()
+        await settled()
+    }
+
+    /// All that came so far is handled and on the disk.
+    func settled() async {
+        repeat { await line.answer(()) {} } while isSensorDue
+    }
+
+    // MARK: telling
+
+    private func tellHistory() {
+        tellGlucose()
+        tell(.why(why))
+        tell(.sensor(sensor))
+        tellReadings()
+        tellLog()
+    }
+
+    private func tellReadings() { tell(.readings(past?.readings ?? readings.graph)) }
+
+    private func tellGlucose() { tell(.glucose(glucose)) }
+
+    private var glucose: GlucoseFacts {
+        // a request that waits beside another source has a name too: it isn't whose glucose this is
+        GlucoseFacts(
+            whose: state.source.person ?? .yours,
+            name: (state.source.isLinked ? link.name : nil) ?? history?.files.log.name)
+    }
+
+    private func tellLog() {
+        applyLog()
+        tell(.treatments((past?.log).map(Self.facts) ?? log))
+    }
+
+    private func tellAlerts() {
+        let now = clock.now
+        let facts = AlertFacts(
+            alerts, marks: CardAlertsMapping.marks(live), recent: readings.all.suffix(20), shown: look.config.lastShown,
+            now: now)
+        guard facts != toldAlerts else { return }
+        toldAlerts = facts
+        tell(.alerts(facts))
+    }
+
+    private func tellOutside() {
+        guard isReady else { return }
+        outside?.show(
+            OutsideFacts(
+                card: .of(
+                    readings: readings.graph, treatments: live, sensor: sensor,
+                    alerts: toldAlerts?.card ?? .none, why: why, pump: pump, now: clock.now),
+                newest: readings.newest, why: why, alerts: toldAlerts ?? AlertFacts(), glucose: glucose, look: look,
+                sensor: state.source.readsSensor && why.state != .sensorTaken ? sensor : nil,
+                sensorEnd: sensorEnd, night: (own.night.from, own.night.to),
+                ownSensor: state.source.readsSensor))
+    }
+}
+
+/// One thing after the other, in the order they came.
+final class Line {
+    private let work: AsyncStream<@MainActor () async -> Void>
+    private let into: AsyncStream<@MainActor () async -> Void>.Continuation
+    private var task: Task<Void, Never>?
+
+    init() { (work, into) = AsyncStream.makeStream() }
+
+    func start() {
+        guard task == nil else { return }
+        task = Task { [work] in for await one in work { await one() } }
+    }
+
+    func add(_ one: @escaping @MainActor () async -> Void) { into.yield(one) }
+
+    /// Waits for its turn, does `one` and gives what it said; `stopped` when the line ended before.
+    func answer<T: Sendable>(_ stopped: T, _ one: @escaping @MainActor () async -> T) async -> T {
+        await withCheckedContinuation { said in
+            let done = into.yield { said.resume(returning: await one()) }
+            if case .terminated = done { said.resume(returning: stopped) }
+        }
+    }
+
+    func stop() { into.finish() }
+}
+
+extension SourceKind {
+    /// How late it brings a reading (contracts/sources, `delay_s`).
+    nonisolated var delay: TimeInterval {
+        let theirs: SukraraCore.SourceKind? =
+            switch self {
+            case .sensor: nil
+            case .libreLinkUp: .libreLinkUp
+            case .dexcomShare: .dexcomShare
+            case .careLink: .miniMed
+            case .nightscout: .nightscout
+            case .sukrara: .sukrara
+            }
+        return TimeInterval(theirs?.delaySeconds ?? 60)
+    }
+}
+
+extension SensorInfo {
+    /// Its end, planned or said, is behind it.
+    nonisolated fileprivate func isOver(at now: Date) -> Bool { min(end, endedAt ?? end) <= now.timeIntervalSince1970 }
+}
