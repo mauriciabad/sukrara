@@ -300,7 +300,7 @@ private struct QuieterRows: View {
             } header: {
                 Text("Quieter Later")
             } footer: {
-                Text("Once Settings From is This iPhone, or nobody is followed.")
+                Text("From when you choose This iPhone in Settings From, or follow nobody.")
             }
         }
     }

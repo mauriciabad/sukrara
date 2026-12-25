@@ -301,6 +301,8 @@ struct ExportView: View {
 private struct WrittenFile: Transferable {
     let url: URL
     static var transferRepresentation: some TransferRepresentation {
+        // without a name of its own iOS's exporter ends the app, whatever `defaultFilename` says (seen on iOS 27)
         FileRepresentation(exportedContentType: .commaSeparatedText) { SentTransferredFile($0.url) }
+            .suggestedFileName { $0.url.lastPathComponent }
     }
 }

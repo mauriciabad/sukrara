@@ -290,7 +290,7 @@ print(
             "_about": [
                 "Import history: a LibreView file or a Sukrara export (contracts/export) → what of it is kept. Written by glucose_files.py.",
                 "'files': 'lines' (CRLF ends) read in 'zone' at 'now' → 'source' (its readings rank as import-<source>), 'readings' [epoch s,",
-                "mg/dL, the sensor's trend], 'entries' in the file's order, 'skipped' rows; or why it is refused.",
+                "mg/dL, the sensor's trend] oldest first, 'entries' in the file's order, 'skipped' rows; or why it is refused.",
                 "'trips': a day of a file ('read', [epoch s, mg/dL]) and a 'dose' of it beside the stored readings: by how much (s) both are",
                 "'moved', for a file has a wall clock and no zone.",
                 "'filling': which readings (s) of a file fill a gap beside the stored ones. 'adding': which entries are new ('d' = the device).",

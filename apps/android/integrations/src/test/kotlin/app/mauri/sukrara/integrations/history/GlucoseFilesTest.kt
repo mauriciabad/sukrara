@@ -85,7 +85,8 @@ class GlucoseFilesTest {
                             ?.double,
                     )
                 },
-                h.readings.map { Triple(it.t.epochSecond, it.mgdl, it.sensorRate) },
+                // Android leaves them in the file's order until they are stored
+                h.readings.map { Triple(it.t.epochSecond, it.mgdl, it.sensorRate) }.sortedBy { it.first },
             )
             assertEquals(name, expect["entries"]!!.jsonArray.map { entry(it.jsonObject) }, h.treatments.map { it.treatment })
         }

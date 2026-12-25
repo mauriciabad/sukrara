@@ -8697,16 +8697,6 @@
         }
       }
     },
-    "Once Settings From is This iPhone, or nobody is followed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuando Ajustes de sea Este iPhone, o cuando no sigas a nadie."
-          }
-        }
-      }
-    },
     "This iPhone goes on with their levels, repeats and night, and these wait. How an alert rings here, and all of No Readings, is the file's from then on." : {
       "localizations" : {
         "es" : {
@@ -8763,6 +8753,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sus recordatorios esperan al final de una noche más larga"
+          }
+        }
+      }
+    },
+    "From when you choose This iPhone in Settings From, or follow nobody." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde que elijas Este iPhone en Ajustes de, o no sigas a nadie."
           }
         }
       }
