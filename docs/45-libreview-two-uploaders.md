@@ -346,6 +346,7 @@ a real account). After a scan, and without one too: two apps of one account both
 | By itself goes what the sensor told after this phone's first scan of it, and after the last moment another device can have sent it: since then only this phone was on the sensor, or it is LibreView's uploading device | `LvOwn`, `LvSensorState.scannedS`, `LvState.aloneFrom`, `LibreViewUploader.aloneSince`; the scan's time: `Pairing.pairedAt`, `CurrentSensor.scanned` |
 | The first scan is noted when the sensor is first heard, also one an earlier version didn't keep the time of (then LibreView's word alone decides): a later scan of the same phone never passes for the first | `LibreViewUploader.noteScan`, `LibreViewQueue.noted` |
 | The last 16 minutes before a scan, which the sensor hadn't told anybody, go up, after the hand-over from the Libre app too | `LvOwn.TOLD_S` |
+| The page: *Glucose* is "since" after the newest that waits, *Send earlier glucose* "from" its oldest | `LibreViewQueue.goesUpFrom`, `earlier` |
 | *Send* sends all from the moment it showed, never what is offered by the time of a second tap | `LibreViewUploader.sendEarlier` |
 | What waits stays on the disk (of the sensor before this one for 30 days, and back with it if it is worn again) and is offered, with the warning that was there | `LvUnsent`, *Send earlier glucose*, `LibreViewQueue.earlier` |
 

@@ -384,7 +384,7 @@ class LibreViewUploader(
             // the sensor link's first batch may already be here: it wins for its own life counts
             if (bufferSerial == null || bufferSerial == kept.serial) {
                 bufferSerial = kept.serial
-                kept.history.forEach { history.putIfAbsent(it.lifeCount, it) }
+                kept.history.forEach { if (it.lifeCount !in history) history[it.lifeCount] = it }
             }
         }
     }
@@ -573,7 +573,7 @@ class LibreViewUploader(
                     kept.before
                         ?.takeIf { it.serial == bufferSerial }
                         ?.history
-                        ?.forEach { history.putIfAbsent(it.lifeCount, it) }
+                        ?.forEach { if (it.lifeCount !in history) history[it.lifeCount] = it }
                     bufferSerial to history.values.toList()
                 }
             val state = store.data.first()
