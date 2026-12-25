@@ -1,0 +1,251 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraGraph
+import Testing
+
+@testable import PhoneModel
+
+/// The hub: what comes from a source reaches the rules, the screens and the disk, and nothing is lost or mixed.
+struct LiveLogicTests {
+    @Test func aLowRingsAndIsShown() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(65)
+        #expect(world.notifier.rang == ["low"])
+        #expect(world.seen.isReady)
+        #expect(world.seen.values == [65])
+        #expect(world.seen.alerts.active.map(\.kind) == [.low])
+        #expect(world.seen.alerts.card.status == .needed(.low))
+    }
+
+    @Test func carbsQuietALowAndDeletingThemRingsAgain() async throws {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(65)
+        var carbs = world.entry(.carbs, 15)
+        #expect(await world.logic.log([carbs]).isDone)
+        let quiet = try #require(world.seen.alerts.quiet(.low, at: world.clock.now))
+        guard case .treatment(.carbs, let at, let until) = quiet.reason else { return #expect(Bool(false)) }
+        #expect(Int64(at.timeIntervalSince1970) == carbs.t)
+        #expect(until.timeIntervalSince(at) == 15 * 60)
+        await world.pass(minutes: 6)
+        #expect(world.notifier.rang == ["low"])
+        carbs.del = true
+        carbs.u += 1
+        #expect(await world.logic.log([carbs]).isDone)
+        #expect(world.notifier.rang == ["low", "low"])
+    }
+
+    @Test func insulinQuietsAHighForAnHour() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(240)
+        #expect(await world.logic.log([world.entry(.rapid, 2)]).isDone)
+        for _ in 0..<11 {
+            await world.pass(minutes: 5)
+            await world.reading(240)
+        }
+        #expect(world.notifier.rang == ["high"])
+        await world.pass(minutes: 6)
+        #expect(world.notifier.rang == ["high", "high"])
+    }
+
+    @Test func aSourceThatFallsSilentRingsNoDataWhenDue() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(120)
+        let due = AlertSettings()[.noData].threshold
+        await world.pass(minutes: due - 1)
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: 2)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    @Test func aSourceThatNeverAnswersRingsNoDataToo() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.pass(minutes: AlertSettings()[.noData].threshold + 1)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    @Test func nobodysGlucoseNeverRingsNoData() async {
+        let world = LiveWorld()
+        await world.start(SourceFacts(), nil)
+        await world.pass(minutes: 600)
+        #expect(world.notifier.rang.isEmpty)
+        #expect(world.seen.isReady)
+    }
+
+    /// Everything is there again, before the source has said a word; what rang doesn't ring again.
+    @Test func everythingIsKeptOverARestart() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.tell(.sensor(SensorInfo(start: 1_799_900_000, end: 1_801_000_000, warmupEnd: 1_799_903_600)))
+        await world.reading(130, minutesAgo: 5)
+        await world.reading(65)
+        _ = await world.logic.log([world.entry(.note, 0)])
+        _ = await world.logic.mute(.high, minutes: 60)
+        _ = await world.logic.repeatLess(.low)
+        _ = await world.logic.muteAll(.until(world.clock.now.addingTimeInterval(1800)))
+        var rules = AlertSettings()
+        rules[.high].threshold = 200
+        _ = await world.logic.set(alerts: rules)
+        _ = await world.logic.set(look: LookFacts(unit: .mmol))
+        world.notifier.clearLines()
+
+        world.endAndMakeAgain()
+        world.clock.advance(by: 30)
+        let seen = world.seen
+        var look = LookFacts()
+        world.logic.start {
+            seen.take($0)
+            if case .look(let it) = $0 { look = it }
+        }
+        await world.logic.settled()
+        #expect(seen.values == [130, 65])
+        #expect(seen.sensorEnd == 1_801_000_000)
+        #expect(seen.log.entries.count == 1)
+        #expect(seen.source.kind == .sensor)
+        #expect(seen.alerts.rules[.high].threshold == 200)
+        #expect(look.unit == .mmol)
+        #expect(seen.alerts.quiet(.high, at: world.clock.now) != nil)
+        #expect(seen.alerts.relaxed[.low] == AlertSettings().notificationActions.relaxMin)
+        #expect(seen.alerts.muteAll != nil)
+        #expect(world.notifier.rang.isEmpty)
+        #expect(!seen.isReady)
+    }
+
+    /// No data goes on counting from the last reading, whatever the app did meanwhile.
+    @Test func aRestartDoesNotPutNoDataOff() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(120)
+        let due = AlertSettings()[.noData].threshold
+        for _ in 0..<4 {
+            world.endAndMakeAgain()
+            await world.start()
+            await world.pass(minutes: due / 5)
+        }
+        #expect(world.notifier.rang.isEmpty)
+        await world.pass(minutes: due / 5 + 3)
+        #expect(world.notifier.rang == ["no_data"])
+    }
+
+    /// Another person's glucose: nothing of the one before is shown, counted or muted, and it is all there on coming back.
+    @Test func twoPeopleNeverMix() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(65)
+        _ = await world.logic.log([world.entry(.carbs, 15)])
+        _ = await world.logic.muteAll(.untilTurnedOff)
+        await world.tell(.source(SourceFacts(person: .theirs, kind: .libreLinkUp)))
+        await world.tell(.history("ana"))
+        #expect(world.seen.values.isEmpty)
+        #expect(world.seen.log.entries.isEmpty)
+        #expect(world.seen.alerts.muteAll == nil)
+        #expect(world.seen.alerts.active.isEmpty)
+        #expect(world.seen.glucose.whose == .theirs)
+        world.notifier.clearLines()
+        await world.reading(60)
+        #expect(world.notifier.rang == ["low"])
+        #expect(world.seen.values == [60])
+        await world.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
+        await world.tell(.history("me"))
+        #expect(world.seen.values == [65])
+        #expect(world.seen.log.entries.map(\.a) == [15])
+    }
+
+    @Test func aLateReadingOfTheOneBeforeGoesNowhere() async {
+        let world = LiveWorld()
+        await world.start(SourceFacts(), nil)
+        await world.reading(60)
+        #expect(world.seen.values.isEmpty)
+        #expect(world.notifier.rang.isEmpty)
+    }
+
+    @Test func severalEntriesAreKeptTogetherOrNotAtAll() async throws {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(120)
+        #expect(await world.logic.log([world.entry(.rapid, 3), world.entry(.carbs, 40)]).isDone)
+        #expect(world.seen.log.entries.count == 2)
+        // the disk refuses
+        let folder = world.home.appending(path: "Library/Application Support/app.mauri.sukrara/live/histories")
+        let mine = try #require(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: mine.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: mine.path) }
+        #expect(await world.logic.log([world.entry(.rapid, 1), world.entry(.carbs, 5)]).refusal == .notStored)
+        #expect(world.seen.log.entries.count == 2)
+    }
+
+    @Test func whatTheSourceBroughtCantBeChangedHere() async {
+        let world = LiveWorld()
+        await world.start(SourceFacts(person: .yours, kind: .nightscout), "site")
+        var theirs = world.entry(.rapid, 4)
+        await world.tell(.treatments(LogFacts(entries: [theirs], locks: [theirs.id: .nightscout])))
+        await world.reading(240)
+        // but it quiets like any other
+        #expect(world.seen.alerts.quiet(.high, at: world.clock.now) != nil)
+        theirs.del = true
+        theirs.u += 1
+        #expect(await world.logic.log([theirs]).refusal == .notAllowed)
+    }
+
+    @Test func aCorrectedReadingIsJudgedAndASecondTimeIsNot() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(75)
+        await world.reading(66)
+        await world.reading(66)
+        #expect(world.seen.values == [66])
+        #expect(world.notifier.rang == ["low"])
+    }
+
+    @Test func aGapIsFilledInOrder() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(100, minutesAgo: 10)
+        await world.reading(110)
+        let t = world.clock.now.timeIntervalSince1970
+        await world.tell(
+            .readings([6.0, 2, 8, 4].map { Reading(t: Date(timeIntervalSince1970: t - $0 * 60), mgdl: 100 + Int($0)) }))
+        #expect(world.seen.values == [100, 108, 106, 104, 102, 110])
+        #expect(await world.desk.newest("me") == Date(timeIntervalSince1970: t))
+    }
+
+    @Test func aSensorThatEndedKeepsNoDataQuiet() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(120)
+        let now = world.clock.now.timeIntervalSince1970
+        await world.tell(.sensor(SensorInfo(start: now - 14 * 86_400, end: now + 60, warmupEnd: now - 14 * 86_400 + 3600)))
+        await world.pass(minutes: 120)
+        #expect(world.notifier.rang.isEmpty)
+    }
+
+    @Test func aMuteEndsAndTheLowRings() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(65)
+        _ = await world.logic.mute(.low, minutes: 10)
+        #expect(world.seen.alerts.quiet(.low, at: world.clock.now)?.reason != nil)
+        #expect(world.seen.alerts.quiet(.veryLow, at: world.clock.now)?.reason != nil)
+        await world.pass(minutes: 5)
+        await world.reading(64)
+        #expect(world.notifier.rang == ["low"])
+        await world.pass(minutes: 6)
+        #expect(world.notifier.rang == ["low", "low"])
+        _ = await world.logic.mute(.low, minutes: 60)
+        _ = await world.logic.unmute(.low)
+        #expect(world.notifier.rang == ["low", "low", "low"])
+    }
+}
+
+extension Answer {
+    var isDone: Bool { if case .success = self { true } else { false } }
+    var refusal: Refusal? { if case .failure(let why) = self { why } else { nil } }
+}

@@ -1,0 +1,171 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraShare
+import SukraraTesting
+
+@testable import PhoneModel
+
+/// The hub with a desk, a clock and a notifier a test holds in its hand; its files are real ones, in a folder of its own.
+final class LiveWorld {
+    let clock = FakeClock(Date(timeIntervalSince1970: 1_800_000_000), steady: true)
+    let notifier = Rings()
+    let home = URL.temporaryDirectory.appending(path: "hub-" + UUID().uuidString, directoryHint: .isDirectory)
+    private(set) var desk = HandDesk()
+    private(set) var wake = HandWake()
+    private(set) var logic: LiveLogic
+    private(set) var seen = Seen()
+
+    init() { logic = Self.make(desk, clock, notifier, wake, home) }
+
+    isolated deinit { try? FileManager.default.removeItem(at: home) }
+
+    private static func make(
+        _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL
+    ) -> LiveLogic {
+        LiveLogic(
+            desk: desk, files: LiveFiles(paths: SukraraPaths(home: home)), notifier: notifier, outside: nil,
+            clock: clock, wake: wake)
+    }
+
+    /// Starts the hub; `source` and `history` are what the desk says at once.
+    func start(_ source: SourceFacts? = SourceFacts(person: .yours, kind: .sensor, pairing: .paired), _ history: String? = "me")
+        async
+    {
+        let seen = seen
+        logic.start { seen.take($0) }
+        await logic.settled()
+        if let source { await tell(.source(source)) }
+        await tell(.history(history))
+    }
+
+    /// iOS ended the app and starts it again; the desk hasn't said anything yet.
+    func endAndMakeAgain() {
+        desk = HandDesk()
+        wake = HandWake()
+        seen = Seen()
+        logic = Self.make(desk, clock, notifier, wake, home)
+    }
+
+    func tell(_ news: SourceNews) async {
+        desk.tell(news)
+        await logic.settled()
+    }
+
+    func reading(_ mgdl: Int, minutesAgo: Double = 0) async {
+        let t = Date(timeIntervalSince1970: (clock.now.timeIntervalSince1970 - minutesAgo * 60).rounded())
+        await tell(.answered(clock.now))
+        await tell(.readings([Reading(t: t, mgdl: mgdl)]))
+    }
+
+    /// Time passes; what the rules asked to be woken for happens on the way.
+    func pass(minutes: Double) async {
+        let end = clock.now.addingTimeInterval(minutes * 60)
+        while let at = wake.at, at <= end {
+            clock.advance(by: max(0, at.timeIntervalSince(clock.now)))
+            wake.ring()
+            await logic.settled()
+            if wake.at == at { break }
+        }
+        clock.advance(by: end.timeIntervalSince(clock.now))
+    }
+
+    func entry(_ kind: Treatment.Kind, _ amount: Double, minutesAgo: Double = 0) -> Treatment {
+        let now = clock.now.timeIntervalSince1970
+        return Treatment(
+            k: kind, a: amount, t: Int64(now - minutesAgo * 60), u: Int64(now * 1000), o: .phone)
+    }
+}
+
+/// What the screens were told last.
+final class Seen {
+    var glucose = GlucoseFacts()
+    var why = WhyFacts()
+    var values: [Int] = []
+    var sensorEnd: TimeInterval?
+    var log = LogFacts()
+    var alerts = AlertFacts()
+    var source = SourceFacts()
+    var link = LinkFacts()
+    var isReady = false
+
+    func take(_ fact: Fact) {
+        switch fact {
+        case .glucose(let it): glucose = it
+        case .why(let it): why = it
+        case .readings(let it): values = it.map(\.sgv)
+        case .sensor(let it): sensorEnd = it?.end
+        case .pump, .look, .accounts: break
+        case .treatments(let it): log = it
+        case .alerts(let it): alerts = it
+        case .link(let it): link = it
+        case .source(let it): source = it
+        case .ready: isReady = true
+        }
+    }
+}
+
+final class HandDesk: Desk {
+    var tell: (SourceNews) -> Void = { _ in }
+    var newest: (String) async -> Date? = { _ in nil }
+    var looked = 0
+    /// What it says of entries (nil = the hub's own log).
+    var takes: Answer?
+    func start(newest: @escaping (String) async -> Date?, telling tell: @escaping (SourceNews) -> Void) {
+        self.tell = tell
+        self.newest = newest
+    }
+    func look() { looked += 1 }
+    func choose(_ person: Whose, _ kind: PhoneModel.SourceKind) async -> Answer {
+        tell(.source(SourceFacts(person: person, kind: kind)))
+        return .success(())
+    }
+    func lookUp(invite: String) async -> Result<InviteFacts, Refusal> { .failure(.offline) }
+    func forgetInvite() async {}
+    func join(_ invite: InviteFacts, whose: Whose, as name: String) async -> Answer { .failure(.offline) }
+    func stopFollowing() async -> Answer { .success(()) }
+    func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.offline) }
+    func signInToLibreView(email: String, password: String) async -> Answer { .failure(.offline) }
+    func log(_ entries: [Treatment]) async -> Answer? { takes }
+    let accounts: any Accounts = NoAccounts()
+}
+
+final class HandWake: WakeScheduling {
+    private(set) var at: Date?
+    private var fire: () -> Void = {}
+    func schedule(at date: Date?, _ fire: @escaping @MainActor () -> Void) {
+        at = date
+        self.fire = fire
+    }
+    func ring() { fire() }
+}
+
+/// Writes down what would ring.
+final class Rings: AlertNotifying {
+    /// One line a call: the kind when it rang, `(kind)` when it is only shown, `-group` when it goes.
+    private(set) var lines: [String] = []
+    var rang: [String] { lines.filter { !$0.hasPrefix("(") && !$0.hasPrefix("-") } }
+    var heard: ((AlertFiring, _ sound: Bool) -> Void)?
+    var gone: ((AlertGroup) -> Void)?
+    var noted: ((String) -> Void)?
+
+    func clearLines() { lines = [] }
+    func post(_ firing: AlertFiring, sound: Bool, category: String, escalated: Bool) {
+        lines.append(sound ? firing.kind.rawValue : "(\(firing.kind.rawValue))")
+        heard?(firing, sound)
+    }
+    func clear(_ group: AlertGroup) {
+        lines.append("-\(group.rawValue)")
+        gone?(group)
+    }
+    func postMuted(_ side: AlertSide, until: Date, category: String) {}
+    func removeMuted(_ side: AlertSide) {}
+    func postPump(_ kind: PumpAlertKind, cause: PumpAlarm, sound: Bool) {}
+    func clearPump(_ kind: PumpAlertKind) {}
+    func postTest(_ kind: AlertKind) {}
+    func log(_ line: String) { noted?(line) }
+    func monitoringStopped(_ reason: String?) {}
+}
