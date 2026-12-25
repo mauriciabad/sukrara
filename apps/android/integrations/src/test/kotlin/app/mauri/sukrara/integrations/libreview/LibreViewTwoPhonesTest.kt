@@ -470,6 +470,24 @@ class LibreViewTwoPhonesTest {
             assertTrue("${android.waits()} after $said", android.waits()?.isAfter(said) != true)
         }
 
+    @Test
+    fun `glucose switched off says no moment since when it goes up, whatever waits`() =
+        runBlocking {
+            thereAndAway()
+            android.scan()
+            pass(20, android)
+            assertEquals(LvTakeOver.Done, android.uploader.takeOver())
+            pass(10, android)
+            assertNotNull(android.earlier())
+            android.uploader.change { it.copy(glucose = false) }
+            assertNull(
+                android.uploader.page
+                    .first()
+                    .glucoseFrom,
+            )
+            assertNull(android.waits())
+        }
+
     /** Measured in the quarter of an hour before the other phone's upload was switched on: it sends from that moment on. */
     private var lost = emptySet<Long>()
 

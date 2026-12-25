@@ -412,13 +412,14 @@ object LibreViewQueue {
 
     /**
      * Since when (epoch s) all glucose goes up by itself: the switch-on, or after the newest that waits for the person's word if
-     * that is later (another phone had the sensor meanwhile).
+     * that is later (another phone had the sensor meanwhile). 0 = glucose is off.
      */
     fun goesUpFrom(
         kept: LvUnsent,
         state: LvState,
         scanned: Long,
     ): Long {
+        if (state.glucoseFrom <= 0) return 0
         val waiting = waits(kept, state, scanned) + kept.before?.let { waits(it, state, 0) }.orEmpty()
         val newest = waiting.maxOfOrNull { it.epochSec }?.takeIf { it >= state.glucoseFrom } ?: return state.glucoseFrom
         return newest + SLOT_MIN * 60
