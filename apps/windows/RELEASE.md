@@ -57,7 +57,8 @@ every source the Mac reads, and be woken by it.
       logic 64602a8bd): not yet. Its findings 1 to 4 and 6, 7 and 9 are cured since, for *L* to look at. Left: an alarm from before a sleep may sound for up
       to 5 s on waking (whether the rules look before the source is asked is the owner's open question), and a hung window is noticed only by
       Windows' own notice. The second is cured since 2026-12-25: a window that takes no work for two minutes is ended and opened again (`MainThreadWatch`),
-      after a report that WinUI's queue can stop for good after a standby on that PC's very Windows. Tested without a real hang.
+      after a report that WinUI's queue can stop for good after a standby on that PC's very Windows. Seen there in a development copy: its thread
+      frozen from outside, told after 120 s; a menu left open for 145 s is no hang. The end and the new start are the crash's own, tested.
       Read again on 2026-12-25 (`next`'s 7ccc44afe): yes for the alerts, with a list before the first release: what a removed and reinstalled Sukrara starts
       with, what the setup says of a PC that sleeps, a history that survives *Go back*, somebody else in front of the PC, an update that matters, how a
       release is taken back, and what the website left out. All of it is written (branch `windows-before-release`), for *L* to look at.
