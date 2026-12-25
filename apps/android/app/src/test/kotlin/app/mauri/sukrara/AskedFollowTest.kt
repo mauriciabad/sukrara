@@ -287,6 +287,36 @@ class AskedFollowTest {
             assertEquals(listOf(111), kept())
         }
 
+    /** #392: the link is the source and its follow is over; another person was asked: their answer changes whose glucose, nothing before. */
+    @Test fun `the link already, asked for another person - the history stays until they allow it, and goes then`() =
+        runTest {
+            for (person in Person.entries) {
+                val link = SourceSpec(person, SourceKind.Sukrara)
+                follow.value = FollowState.NotFollowing
+                events.clear()
+                sources.set(link)
+                readings.deleteAll()
+                readings.upsert(listOf(Reading(t0, 111, null, SourceId.LibreLinkUp)))
+                shown = sources.shown()
+                val run = backgroundScope.launch { asked().run() }
+                for (status in listOf(FollowStatus.Requested, FollowStatus.Expired, FollowStatus.Declined)) {
+                    follow.value = state(status)
+                    runCurrent()
+                    assertEquals("$person $status: the service has the link connected", 0, listening)
+                    assertEquals("$person $status", link, sources.stored.first())
+                    assertEquals("$person $status", listOf(111), kept())
+                    assertTrue("$person $status: $events", events.isEmpty())
+                }
+                follow.value = state(FollowStatus.Active)
+                runCurrent()
+                assertEquals(SourceSpec.TheirSukrara, sources.stored.first())
+                assertTrue("$person: ${kept()}", kept().isEmpty())
+                assertEquals(change, events)
+                run.cancel()
+                runCurrent()
+            }
+        }
+
     @Test fun `the same person, until the source reads another one - that history never stays as theirs`() =
         runTest {
             val changes: List<Pair<String, suspend () -> Unit>> =

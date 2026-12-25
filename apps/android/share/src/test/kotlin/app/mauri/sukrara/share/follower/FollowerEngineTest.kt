@@ -27,6 +27,7 @@ import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.core.testing.SleepingPhone
 import app.mauri.sukrara.protocol.SignedEvent
 import app.mauri.sukrara.protocol.Wire
+import app.mauri.sukrara.protocol.ble.BleMessages
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.event.Rumor
 import app.mauri.sukrara.protocol.event.RumorCodec
@@ -39,6 +40,7 @@ import app.mauri.sukrara.protocol.event.TreatmentPayload
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.protocol.follow.LeaveOutbox
 import app.mauri.sukrara.protocol.invite.Invite
+import app.mauri.sukrara.protocol.invite.NearbyPairing
 import app.mauri.sukrara.share.FakeNetworkWatch
 import app.mauri.sukrara.share.FakeRelayTransport
 import app.mauri.sukrara.share.OwnerFixtures
@@ -50,6 +52,8 @@ import app.mauri.sukrara.share.owner.usecase.CreateIdentity
 import app.mauri.sukrara.share.owner.usecase.CreateInvite
 import app.mauri.sukrara.share.owner.usecase.DenyRequest
 import app.mauri.sukrara.share.owner.usecase.HandleInbox
+import app.mauri.sukrara.share.owner.usecase.InboxSignal
+import app.mauri.sukrara.share.owner.usecase.OpenNearbyPairing
 import app.mauri.sukrara.share.owner.usecase.PublishReadings
 import app.mauri.sukrara.share.owner.usecase.PublishStatus
 import app.mauri.sukrara.share.owner.usecase.RemoveFollower
@@ -610,8 +614,6 @@ class FollowerEngineTest {
             runCurrent()
             assertEquals(FollowStatus.Expired, (again.state.value as FollowState.Following).status)
             assertEquals(listOf(FollowerNotice.Expired), notices)
-            // the request isn't sent again
-            assertEquals(1, relay.published.count { it.kind == Wire.KIND_WRAP })
         }
 
     /**
@@ -649,6 +651,156 @@ class FollowerEngineTest {
             deliverAll(published)
             runCurrent()
             assertEquals(FollowStatus.Active, following(again).status)
+        }
+
+    /**
+     * #392: an answer given in time counts for as long as nobody closed the request, however long this phone was off. The relays
+     * keep the key for 30 days: they are asked from when the request was made, not for the last days alone.
+     */
+    @Test fun allowedInTimeAndHeardDaysLaterIsAllowed() =
+        runTest {
+            for (days in listOf(2L, 4L, 29L)) {
+                lookupFirst = true
+                lookup.stored.clear()
+                relay.published.clear()
+                val phone = InMemorySecureStore()
+                clock.instant = Instant.ofEpochSecond(NOW)
+                val (_, published) = approve(askedBeside(engine(secureStore = phone)))
+                clock.instant = Instant.ofEpochSecond(NOW + days * Wire.DAY)
+                val again = engine(secureStore = phone)
+                attach(again)
+                deliverAll(published)
+                runCurrent()
+                assertEquals("$days days", FollowStatus.Active, following(again).status)
+            }
+        }
+
+    /**
+     * #392: the relays dropped the key (30 days, or sooner): the request goes out again, also after the invite's end, and the
+     * wearer's phone answers one it allowed with the key. One that it never allowed hears nothing.
+     */
+    @Test fun aRequestThatEndedIsAskedAboutAgainAndAFollowerTheyListGetsTheKey() =
+        runTest {
+            val (wearer, _) = approve(askedBeside(engine()))
+            clock.instant = Instant.ofEpochSecond(NOW + 40 * Wire.DAY)
+            relay.published.clear()
+            val again = engine()
+            attach(again)
+            relay.endOfStored(FollowerEngine.INBOX)
+            advanceTimeBy(FollowerEngine.INBOX_WAIT_MS + 5_000)
+            runCurrent()
+            assertEquals(FollowStatus.Expired, following(again).status)
+            val request = relay.published.single { it.kind == Wire.KIND_WRAP }
+            val unknown = HandleInbox(ctx)(wearer0, request, NOW + 40 * Wire.DAY)
+            assertTrue(unknown.step.publish.isEmpty() && unknown.signal == null)
+            deliverAll(HandleInbox(ctx)(wearer, request, NOW + 40 * Wire.DAY).step.publish)
+            runCurrent()
+            assertEquals(FollowStatus.Active, following(again).status)
+            assertEquals("told once that it expired", listOf(FollowerNotice.Expired), notices)
+        }
+
+    /** #392: the wearer may have allowed a request that ended here unanswered: closing it, or asking with a new link, tells them. */
+    @Test fun closingARequestThatExpiredTellsTheWearerWhoAllowedIt() =
+        runTest {
+            val sender = leaveSender()
+            for (replaced in listOf(false, true)) {
+                lookupFirst = true
+                lookup.stored.clear()
+                relay.published.clear()
+                leaveRelay.published.clear()
+                clock.instant = Instant.ofEpochSecond(NOW)
+                val phone = InMemorySecureStore()
+                val e = engine(secureStore = phone, leaves = sender)
+                val (wearer, _) = approve(askedBeside(e))
+                val invite = Invite(wearer0.identity(crypto).public, "u".repeat(22), created.expiry + 9_000, emptyList(), null)
+                clock.instant = Instant.ofEpochSecond(created.expiry + 3600)
+                advanceTimeBy((created.expiry - NOW) * 1000 + 3_600_000)
+                runCurrent()
+                assertEquals(FollowStatus.Expired, following(e).status)
+                backgroundScope.launch { if (replaced) e.join(invite, null, asked) else e.cancelRequest() }
+                advanceTimeBy(1_000)
+                runCurrent()
+                val leave = leaveRelay.published.lastOrNull { it.kind == Wire.KIND_WRAP }
+                assertTrue("replaced=$replaced: nothing sent", leave != null)
+                val heard = HandleInbox(ctx)(wearer, leave!!, created.expiry + 3700)
+                assertTrue("replaced=$replaced: ${heard.signal}", heard.signal is InboxSignal.FollowerLeft)
+            }
+        }
+
+    /** #392: *Different code* ends a join before anything of theirs came: the history here was here before it. */
+    @Test fun codesThatDifferDeleteNoHistory() =
+        runTest {
+            ownHistory()
+            val e = engine()
+            val offer = OpenNearbyPairing(ctx)(wearer0, NOW)
+            val nonce =
+                offer.step.state.invites
+                    .single { it.token == offer.token }
+                    .pairNonce!!
+            val id = wearer0.identity(crypto).public
+            val pairing = BleMessages.Pairing(id, emptyList(), offer.token, offer.expiry, null, NearbyPairing.commit(nonce))
+            backgroundScope.launch { e.joinNearby(NearbyOffer("phone", pairing), null, keepHistory = true) }
+            runCurrent()
+            attach(e)
+            backgroundScope.launch { e.confirmNearby(same = false) }
+            runCurrent()
+            assertEquals(FollowState.NotFollowing, e.state.value)
+            ownHistoryStays("codes differ")
+        }
+
+    /** #392: a Keystore that refuses for a moment at the start: the request is there, and nothing is decided until it is read. */
+    @Test fun aRecordThatCantBeReadAtAStartIsReadAgain() =
+        runTest {
+            askedBeside(engine())
+            var refused = 3
+            val hiccup =
+                object : SecureStore by secure {
+                    override suspend fun read(name: String): ByteArray? {
+                        if (refused-- > 0) throw SecretUnreadableException(name, transient = true, cause = IllegalStateException("locked"))
+                        return secure.read(name)
+                    }
+                }
+            val again = engine(secureStore = hiccup)
+            var read: FollowState? = null
+            backgroundScope.launch { read = again.awaitRecord() }
+            runCurrent()
+            assertEquals(FollowState.Unreadable(true), again.state.value)
+            assertNull("nothing to decide by yet", read)
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(asked, (read as? FollowState.Following)?.beside)
+        }
+
+    /** #392: with nothing left to read only the health check wakes the phone: it stays awake for the answer, and for the change. */
+    @Test fun theHealthCheckWaitsForTheAnswer() =
+        runTest {
+            val e = engine()
+            suspend fun check(at: String, done: Boolean, block: suspend () -> Unit) {
+                val job = backgroundScope.launch { e.hearAnswer() }
+                runCurrent()
+                block()
+                runCurrent()
+                assertEquals(at, done, job.isCompleted)
+                job.cancel()
+            }
+            check("nobody asked", done = true) {}
+            assertEquals(0, relay.checks)
+            val request = askedBeside(e)
+            check("the relays haven't answered", done = false) {}
+            assertEquals("the relays are asked again", 1, relay.checks)
+            check("read, no answer yet", done = true) {
+                relay.endOfStored(FollowerEngine.INBOX)
+                advanceTimeBy(3_000)
+            }
+            val (_, published) = approve(request)
+            check("allowed, the source not changed yet", done = false) {
+                deliverAll(published)
+                relay.endOfStored(FollowerEngine.INBOX)
+                advanceTimeBy(3_000)
+            }
+            check("no relay in reach", done = true) { advanceTimeBy(9_000) }
+            e.taken(tell = true)
+            check("changed", done = true) {}
         }
 
     /** #392: *Cancel request* ends one that waits; once it is allowed the source is being changed, and it does nothing. */

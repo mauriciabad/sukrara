@@ -66,8 +66,12 @@ class FakeRelayTransport(var answering: Int = 1) : RelayTransport {
     override suspend fun fetch(filters: List<RelayFilter>, timeoutMs: Long): FetchResult =
         if (answering == 0) FetchResult(emptyList(), 0) else FetchResult(stored.filter { e -> filters.any { it.matches(e) } }, answering)
 
-    /** A relay delivers [event] on subscription [id]. */
-    suspend fun deliver(id: String, event: SignedEvent) = _inbound.emit(RelayInbound.Event(event, id, "fake.relay"))
+    /** A relay delivers [event] on subscription [id], unless it is from before what was asked for (`since`), as a real one. */
+    suspend fun deliver(id: String, event: SignedEvent) {
+        val asked = subscriptions[id].orEmpty()
+        if (asked.isNotEmpty() && asked.all { f -> f.since.let { it != null && event.createdAt < it } }) return
+        _inbound.emit(RelayInbound.Event(event, id, "fake.relay"))
+    }
 
     /** The relay handed over everything it kept for subscription [id]. */
     suspend fun endOfStored(id: String) = _inbound.emit(RelayInbound.EndOfStored(id, "fake.relay"))

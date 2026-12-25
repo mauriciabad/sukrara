@@ -1632,7 +1632,7 @@ class AppGraph(
         val state = follower.engine.state.value
         // asked for beside the source in use: it waits, or says why it ended, until the person closes it ([askedFollow])
         if (state.asked != null) return
-        when (AppLink.behind(stored, follower.engine.isFollowing(), state.ended)) {
+        when (AppLink.behind(stored, state)) {
             Link.Behind.KeepFollowing -> {
                 _followBehind.value = stored
                 data.diagLog.log("source", "a live follow behind ${stored?.kind?.id}: asking")

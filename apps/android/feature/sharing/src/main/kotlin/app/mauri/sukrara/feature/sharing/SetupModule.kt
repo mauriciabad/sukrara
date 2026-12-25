@@ -68,6 +68,9 @@ interface SourcePort {
     /** The readings and treatments on this phone, whoever's they are; null = none. */
     suspend fun held(): HistoryLoss?
 
+    /** Whose the history here is: the source's person, or the one a left link kept it for; null = nobody's yet. */
+    suspend fun person(): Person? = null
+
     /**
      * Someone else's glucose from now on without a change of [Person] (another person's site, another someone else): what is
      * held is deleted as [set] does for a person change, and the sign-ins that stay wait for their own check; [next] = the

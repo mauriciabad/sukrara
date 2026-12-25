@@ -323,6 +323,15 @@ class FollowerEngine(
     /** Reads the record once (the app's `ready`). */
     suspend fun load() = locked { loadLocked() }
 
+    /** The follow, once its record can be read. */
+    suspend fun awaitRecord(): FollowState {
+        load()
+        return state.value
+    }
+
+    /** The health check's: the answer to a request that waits. */
+    suspend fun hearAnswer() = Unit
+
     private suspend fun loadLocked() {
         if (loaded && _state.value !is FollowState.Unreadable) return
         loaded = true

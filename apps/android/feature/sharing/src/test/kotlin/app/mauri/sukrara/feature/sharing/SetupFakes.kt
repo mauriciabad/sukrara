@@ -54,6 +54,11 @@ class FakeRoles(
 
     override suspend fun held(): HistoryLoss? = held
 
+    /** Whom a left link kept the history for, with no source since. */
+    var keptFor: Person? = null
+
+    override suspend fun person(): Person? = role.value?.person ?: keptFor
+
     override suspend fun leavePerson(next: SourceKind?) {
         events += "leave:${next?.id}"
         held = null

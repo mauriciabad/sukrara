@@ -15,6 +15,7 @@ import app.mauri.sukrara.feature.sharing.LeaveAnswers
 import app.mauri.sukrara.feature.sharing.LeaveFacts
 import app.mauri.sukrara.feature.sharing.LinkPort
 import app.mauri.sukrara.protocol.event.Profile
+import app.mauri.sukrara.feature.sharing.ended
 import app.mauri.sukrara.protocol.follow.FollowStatus
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.flow.Flow
@@ -138,15 +139,14 @@ class AppLink(
     companion object {
         /**
          * What a follow record found behind [stored] at start asks (link.json `behind`, [Link.behind]): asked about
-         * while it is live, left at once when it [ended]; null = the link is the source, or no record ([recorded]).
+         * while it is live, left at once when it ended; null = the link is the source, or no record.
          */
         fun behind(
             stored: SourceSpec?,
-            recorded: Boolean,
-            ended: Boolean,
+            follow: FollowState,
         ): Link.Behind? {
-            if (stored == null || stored.stream || !recorded) return null
-            return Link.behind(if (ended) Link.Linked.Ended else Link.Linked.Active)
+            if (stored == null || stored.stream || !(follow is FollowState.Following || follow is FollowState.Unreadable)) return null
+            return Link.behind(if (follow.ended) Link.Linked.Ended else Link.Linked.Active)
         }
 
         /** Leaves a follow behind another source: [leave] (the wearer told, the history kept), the wearer's entries kept read-only. */

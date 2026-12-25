@@ -787,6 +787,155 @@ class SetupViewModelTest {
             assertTrue(sent().same)
         }
 
+    private val history = HistoryLoss(4 * 1440, 12, Instant.parse("2026-10-03T08:00:00Z"), Instant.parse("2026-11-10T07:00:00Z"))
+
+    /** The join step opened by itself, as an invite link opens it. */
+    private suspend fun TestScope.joinStep() =
+        vm(startAt = SetupStep.Join).also { vm ->
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Join }
+        }
+
+    private suspend fun follow(
+        vm: SetupViewModel,
+        link: String,
+    ) {
+        vm.lookUp(link)
+        vm.ui.first { it?.join is JoinUi.Confirm }
+        vm.join("Bea")
+    }
+
+    /**
+     * #392: Sukrara on your other phone is the source and its follow is over, or never began. Ana's invite was joined with nothing
+     * asked: her glucose came into your history as yours.
+     */
+    @Test
+    fun `the link without a follow, someone else's invite - whose the history is is asked, and it stays until they allow it`() =
+        runTest {
+            val yours = SourceSpec(Person.Yours, SourceKind.Sukrara)
+            val over = expired().copy(status = FollowStatus.Revoked, beside = null, identity = BENS.identity.hex)
+            for (was in listOf(FollowState.NotFollowing, over)) {
+                roles.role.value = yours
+                roles.held = history
+                follower.state.value = was
+                joinedAs = null
+                val vm = joinStep()
+                follow(vm, LINK)
+                testScheduler.advanceUntilIdle()
+                assertNull("$was: asked first", joinedAs)
+                val asked = vm.ui.first { it?.sourceChange != null }!!.sourceChange!!
+                assertEquals(history, asked.whose)
+                assertTrue("said to go once they allow it, not now", asked.waits)
+                vm.anotherSomeone()
+                vm.chooseSource(vm.ui.first { it?.sourceChange?.another == true }!!.sourceChange!!.spec)
+                vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }
+                assertEquals(AskedBeside("theirs", "person-1", same = false), sent())
+                assertEquals("the source changes with the history, when they allow it", yours, roles.role.value)
+                assertTrue("$events", events.isEmpty())
+            }
+        }
+
+    /** #392: she stopped sharing and invites again: months of her history went, unasked. */
+    @Test
+    fun `the link that ended, a new invite of the same person - nothing is asked and the history stays`() =
+        runTest {
+            roles.role.value = SourceSpec.TheirSukrara
+            roles.held = history
+            follower.state.value = expired().copy(status = FollowStatus.Revoked, beside = null)
+            val vm = joinStep()
+            follow(vm, LINK)
+            val sent = vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }!!
+            assertNull("the link is the source and the history hers", (sent.follow as FollowState.Following).beside)
+            assertNull(sent.sourceChange)
+        }
+
+    /** #392: the answer holds for the first invite opened after it, and for no other person's. */
+    @Test
+    fun `your other phone picked with nothing that reads - its invite asks nothing more, the next person's does`() =
+        runTest {
+            reads = { false }
+            roles.role.value = SourceSpec(Person.Yours, SourceKind.Sensor)
+            roles.held = history
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.chooseSource(SourceSpec(Person.Yours, SourceKind.Sukrara))
+            vm.ui.first { it?.step == SetupStep.Join }
+            follow(vm, LINK)
+            val sent = vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }!!
+            assertNull((sent.follow as FollowState.Following).beside)
+
+            follower.state.value = expired().copy(beside = null)
+            joinedAs = null
+            follow(vm, BEN)
+            vm.ui.first { it?.sourceChange?.whose != null }
+            assertNull(joinedAs)
+        }
+
+    /** #392: following someone picked where nothing reads any more: the history was someone else's too, and it went unasked at *Follow*. */
+    @Test
+    fun `someone else's Sukrara after someone else's dead source - asked whose the history is before anything is sent`() =
+        runTest {
+            reads = { false }
+            roles.role.value = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)
+            roles.held = history
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.reviewSource(SourceSpec.TheirSukrara)
+            vm.ui.first { it?.step == SetupStep.Join }
+            follow(vm, LINK)
+            vm.ui.first { it?.sourceChange?.whose != null }
+            assertNull(joinedAs)
+            vm.chooseSource(SourceSpec.TheirSukrara)
+            val sent = vm.ui.first { (it?.follow as? FollowState.Following)?.status == FollowStatus.Requested }!!
+            assertNull("the same person: the link is the source", (sent.follow as FollowState.Following).beside)
+            assertTrue("$events", events.none { it.startsWith("leave") })
+        }
+
+    /** #392: *Stop following* › *Keep it*, then someone else's glucose another way: two people can be someone else. */
+    @Test
+    fun `a history kept with no source - another source of someone else's asks whose it is`() =
+        runTest {
+            val llu = SourceSpec(Person.Theirs, SourceKind.LibreLinkUp)
+            roles.role.value = null
+            roles.keptFor = Person.Theirs
+            roles.held = history
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.reviewSource(llu)
+            testScheduler.advanceUntilIdle()
+            assertTrue("$events", events.none { it.startsWith("source:") })
+            assertEquals(
+                history,
+                vm.ui
+                    .first { it?.sourceChange != null }!!
+                    .sourceChange!!
+                    .whose,
+            )
+            vm.anotherSomeone()
+            vm.chooseSource(llu)
+            vm.ui.first { roles.role.value == llu }
+            assertTrue("someone else's: it goes first: $events", events.indexOf("leave:${llu.kind.id}") in 0 until events.size)
+        }
+
+    /** #392: the key can't be read for a moment: the request behind it is no follow that could be the source at once. */
+    @Test
+    fun `another Sukrara picked while the follow can't be read - the source in use stays`() =
+        runTest {
+            val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
+            roles.role.value = llu
+            follower.state.value = FollowState.Unreadable(true)
+            val vm = vm(startAt = SetupStep.Source)
+            vm.ui.launchIn(backgroundScope)
+            vm.ui.first { it?.step == SetupStep.Source }
+            vm.chooseSource(SourceSpec.TheirSukrara)
+            vm.ui.first { it?.step == SetupStep.Join }
+            assertEquals(llu, roles.role.value)
+            assertTrue("$events", events.isEmpty())
+        }
+
     private fun expired() =
         FollowState.Following(
             FollowStatus.Expired,

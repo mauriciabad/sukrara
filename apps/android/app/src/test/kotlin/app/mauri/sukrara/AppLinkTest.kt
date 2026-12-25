@@ -19,6 +19,7 @@ import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
 import app.mauri.sukrara.feature.sharing.LeaveAnswers
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.follow.FollowStatus
+import app.mauri.sukrara.share.follower.AskedBeside
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -185,11 +186,15 @@ class AppLinkTest {
         runTest {
             val llu = SourceSpec(Person.Yours, SourceKind.LibreLinkUp)
             // live: asked (Keep following?), never left unasked; ended: left; the link itself or no record: nothing
-            assertEquals(Link.Behind.KeepFollowing, AppLink.behind(llu, recorded = true, ended = false))
-            assertEquals(Link.Behind.Leave, AppLink.behind(llu, recorded = true, ended = true))
-            assertNull(AppLink.behind(SourceSpec.TheirSukrara, recorded = true, ended = false))
-            assertNull(AppLink.behind(llu, recorded = false, ended = false))
-            assertNull(AppLink.behind(null, recorded = true, ended = false))
+            fun found(status: FollowStatus) = FollowState.Following(status, null, "0420", false, null, emptyMap())
+            assertEquals(Link.Behind.KeepFollowing, AppLink.behind(llu, found(FollowStatus.Active)))
+            assertEquals(Link.Behind.Leave, AppLink.behind(llu, found(FollowStatus.Revoked)))
+            assertNull(AppLink.behind(SourceSpec.TheirSukrara, found(FollowStatus.Active)))
+            assertNull(AppLink.behind(llu, FollowState.NotFollowing))
+            assertNull(AppLink.behind(null, found(FollowStatus.Active)))
+            // one asked for beside the source waits (#392), and one that can't be read may be that: nothing is asked or left
+            assertNull(AppLink.behind(llu, found(FollowStatus.Requested).copy(beside = AskedBeside("theirs", "person-1", false))))
+            assertNull(AppLink.behind(llu, FollowState.Unreadable(true)))
 
             // the question: whom, told, and nothing about settings or history (kept: it lies among the source's readings)
             received()
