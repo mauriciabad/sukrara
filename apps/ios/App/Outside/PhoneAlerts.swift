@@ -119,7 +119,8 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        Notifier.presentation(notification.request.content)
+        let content = notification.request.content
+        return PhoneCenter.isBesideAlarm(content) ? [.list] : Notifier.presentation(content)
     }
 
     nonisolated func userNotificationCenter(

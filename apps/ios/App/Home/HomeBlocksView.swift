@@ -41,7 +41,8 @@ private struct BlockView: View {
         case .noReadings(let state, let canMute):
             NoReadingsBlock(state: state, canMute: canMute, scan: scan, openSource: openSource)
         case .warmUp(let until): WarmUpBlock(until: until)
-        case .cantRing(let notifications, let alarms): CantRingBlock(notifications: notifications, alarms: alarms)
+        case .cantRing(let notifications, let alarms, let asks):
+            CantRingBlock(notifications: notifications, alarms: alarms, asks: asks)
         case .noLogic: NoLogicBlock()
         }
     }
@@ -422,6 +423,8 @@ private struct WarmUpBlock: View {
 private struct CantRingBlock: View {
     let notifications: Bool
     let alarms: Bool
+    let asks: Bool
+    @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -429,18 +432,23 @@ private struct CantRingBlock: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.caution)
         } buttons: {
             Button {
+                if asks {
+                    Task { await model.askToAlert(bluetooth: model.source.readsSensor) }
+                    return
+                }
                 let page =
                     notifications
                     ? UIApplication.openNotificationSettingsURLString : UIApplication.openSettingsURLString
                 if let url = URL(string: page) { openURL(url) }
             } label: {
-                WideLabel("Open Settings", colour: .accentColor)
+                WideLabel(asks ? "Continue" : "Open Settings", colour: .accentColor)
             }
             .blockButton(.accentColor)
         }
     }
 
     private var line: LocalizedStringKey {
+        if asks { return "iPhone still has to ask you whether they may." }
         if notifications && alarms { return "Notifications and alarms are off for Sukrara." }
         return notifications ? "Notifications are off for Sukrara." : "Alarms are off for Sukrara."
     }

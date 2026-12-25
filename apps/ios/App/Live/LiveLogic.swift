@@ -41,6 +41,8 @@ final class LiveLogic: Logic {
     /// The person's own settings; the rules run `inUse`.
     private var own: AlertSettings
     private var wearer: FollowerSnapshot?
+    /// The disk refused readings: the store has them in memory only, and writes them with the next ones.
+    private var isBehind = false
     /// Readings of someone followed that came before their settings: judged by those, not by what stands in for them.
     private var early: [Reading] = []
     /// When the source last answered, and when this run began to read it.
@@ -136,6 +138,9 @@ final class LiveLogic: Logic {
         case .source(let now): await take(now)
         case .history(let id): await read(id)
         case .readings(let new): await add(new)
+        case .stored(let done):
+            if history != nil, !isBehind { done() }
+            return
         case .answered(let at):
             answered = at
             sensorAfterwards()
@@ -221,6 +226,7 @@ final class LiveLogic: Logic {
         readings = Readings()
         (sensor, why, pump, wearer, answered, readsSince) = (nil, WhyFacts(), .none, nil, nil, nil)
         early = []
+        isBehind = false
         state.history = id
         try? await kept.save(state)
         if let id { await open(id) }
@@ -272,8 +278,10 @@ final class LiveLogic: Logic {
             applySensorEnd()
         }
         tell(.readings(readings.graph))
-        // refused (a full disk): the store keeps them in memory and writes them with the next ones
-        try? await history.files.readings.correct(changed)
+        do {
+            try await history.files.readings.correct(changed)
+            isBehind = false
+        } catch { isBehind = true }
         await keepEarlier()
     }
 

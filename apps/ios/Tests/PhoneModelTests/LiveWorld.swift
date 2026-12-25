@@ -80,6 +80,24 @@ final class LiveWorld {
         clock.advance(by: end.timeIntervalSince(clock.now))
     }
 
+    /// Where the readings of `me` are.
+    var readingsFolder: URL {
+        SukraraPaths(home: home).appSupport.appending(
+            path: "live/histories/" + LiveFiles.folderName("me"), directoryHint: .isDirectory)
+    }
+
+    /// As a full disk does.
+    func refuseWrites(in folder: URL, _ refuses: Bool) throws {
+        let fm = FileManager.default
+        let all = [folder] + (fm.enumerator(at: folder, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? [])
+        for url in refuses ? all.reversed() : all {
+            let isFolder = url.hasDirectoryPath
+            try fm.setAttributes(
+                [.posixPermissions: refuses ? (isFolder ? 0o500 : 0o400) : (isFolder ? 0o700 : 0o600)],
+                ofItemAtPath: url.path)
+        }
+    }
+
     func entry(_ kind: Treatment.Kind, _ amount: Double, minutesAgo: Double = 0) -> Treatment {
         let now = clock.now.timeIntervalSince1970
         return Treatment(

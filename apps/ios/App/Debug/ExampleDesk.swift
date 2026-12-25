@@ -12,7 +12,8 @@
     /// it is.
     ///
     /// `-value 50`: always that. `-values 50,50,110,-`: one a reading, the last for ever; `-` = nothing comes. `-kind
-    /// libreLinkUp`: as if from there, so asked and not heard.
+    /// libreLinkUp`: as if from there, so asked and not heard. `-awake 1`: goes on for iOS's half minute after the app was
+    /// left, as when a sensor wakes it.
     final class ExampleDesk: Desk {
         private var tell: (SourceNews) -> Void = { _ in }
         private var source: SourceFacts
@@ -73,7 +74,7 @@
         /// Up and down between 62 and 218 in three hours.
         private func reading(at t: Date) -> Reading {
             let wave = sin(t.timeIntervalSince1970 / 10_800 * 2 * .pi) + 0.25 * sin(t.timeIntervalSince1970 / 2_900)
-            let fixed = UserDefaults.standard.integer(forKey: "value")
+            let fixed = values.compactMap(Int.init).first ?? UserDefaults.standard.integer(forKey: "value")
             if fixed > 0 {
                 return Reading(t: Date(timeIntervalSince1970: t.timeIntervalSince1970.rounded()), mgdl: fixed)
             }
@@ -83,7 +84,16 @@
 
         func look() {}
         func refresh(within seconds: Double) async {}
-        func rest() async {}
+        func rest() async {
+            #if os(iOS)
+                guard UserDefaults.standard.bool(forKey: "awake") else { return }
+                let release = PhoneAlerts.awake("example")
+                Task {
+                    try? await Task.sleep(for: .seconds(24))
+                    release()
+                }
+            #endif
+        }
         let accounts: any Accounts = NoAccounts()
 
         func choose(_ person: Whose, _ kind: SourceKind) async -> Answer {

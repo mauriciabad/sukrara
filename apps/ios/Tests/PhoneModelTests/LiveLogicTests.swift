@@ -198,6 +198,56 @@ struct LiveLogicTests {
     }
 
     /// No data goes on counting from the last reading, whatever the app did meanwhile.
+    /// The sensor forgets a reading only once it is on the disk: iOS may end the app at any step before.
+    @Test func aReadingIsForgottenByTheSensorOnlyOnceItIsOnTheDisk() async {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(110, minutesAgo: 1)
+        var stored = 0
+        // told, and not handled yet: ended here it was never stored
+        world.desk.tell(.readings([Reading(t: world.clock.now, mgdl: 108)]))
+        world.desk.tell(.stored { stored += 1 })
+        #expect(stored == 0)
+        await world.logic.settled()
+        #expect(stored == 1)
+        // what was said to be stored is there after the end of the app, and the source is told so
+        world.endAndMakeAgain()
+        await world.start()
+        #expect(world.seen.values == [110, 108])
+        #expect(await world.desk.newest("me") == world.clock.now)
+        #expect(await world.desk.newest("someone else") == nil)
+    }
+
+    /// A full disk: the sensor is asked again after a restart, until a later reading takes the ones before along.
+    @Test func whatTheDiskRefusesIsNotForgotten() async throws {
+        let world = LiveWorld()
+        await world.start()
+        await world.reading(110, minutesAgo: 3)
+        var stored: [Int] = []
+        let folder = world.readingsFolder
+        try world.refuseWrites(in: folder, true)
+        for (n, ago) in [(1, 2.0), (2, 1.0)] {
+            await world.reading(100 + n, minutesAgo: ago)
+            await world.tell(.stored { stored.append(n) })
+        }
+        #expect(stored.isEmpty)
+        #expect(world.seen.values == [110, 101, 102], "shown and judged all the same")
+        try world.refuseWrites(in: folder, false)
+        await world.reading(103)
+        await world.tell(.stored { stored.append(3) })
+        #expect(stored == [3])
+        world.endAndMakeAgain()
+        await world.start()
+        #expect(world.seen.values == [110, 101, 102, 103])
+    }
+
+    /// Nobody's glucose, or another person's by now: nothing was stored.
+    @Test func withoutAHistoryNothingCountsAsStored() async {
+        let world = LiveWorld()
+        await world.start(SourceFacts(person: .yours, kind: .sensor, pairing: .none), nil)
+        await world.tell([.readings([Reading(t: world.clock.now, mgdl: 90)]), .stored { Issue.record("not stored") }])
+    }
+
     @Test func aRestartDoesNotPutNoDataOff() async {
         let world = LiveWorld()
         await world.start()

@@ -306,7 +306,7 @@ final class PhoneCenter: NotificationPosting {
                     identifier: note.id, content: note.content,
                     trigger: UNTimeIntervalNotificationTrigger(
                         timeInterval: max(1, note.at.timeIntervalSince(clock.now)), repeats: false))
-                let error = await system.add(alarm ? Self.quietBeside(request) : request)
+                let error = await system.add(alarm ? Self.plannedBeside(request) : request)
                 if error != nil && !alarm {
                     book.planned[note.id] = nil
                     continue
@@ -364,7 +364,22 @@ final class PhoneCenter: NotificationPosting {
 
     /// `request` beside an alarm that sounds: it shows, with its value and its answers.
     private static func quietBeside(_ request: UNNotificationRequest) -> UNNotificationRequest {
-        changed(request) { $0.sound = nil }
+        changed(request) {
+            $0.sound = nil
+            $0.userInfo[besideKey] = true
+        }
+    }
+
+    /// Beside a planned alarm: it keeps its sound. iOS drops an app's alarms with an update or a permission taken away,
+    /// at night too, and the notification is then all that rings.
+    private static func plannedBeside(_ request: UNNotificationRequest) -> UNNotificationRequest {
+        changed(request) { $0.userInfo[besideKey] = true }
+    }
+
+    nonisolated static let besideKey = "besideAlarm"
+    /// With Sukrara on the screen the alarm's own *Stop* comes only after a banner has left: beside one there is none.
+    nonisolated static func isBesideAlarm(_ content: UNNotificationContent) -> Bool {
+        content.userInfo[besideKey] as? Bool == true
     }
 
     /// `request` once it sounded: it only replaces what the list shows.
