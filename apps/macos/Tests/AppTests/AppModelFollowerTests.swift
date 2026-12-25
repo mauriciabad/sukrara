@@ -46,7 +46,7 @@ import Testing
         func controller() -> AlertController {
             AlertController(settings: AlertSettings(), clock: clock, store: store, notifier: notifier, wake: wake)
         }
-        let start = Int(clock.now.timeIntervalSince1970)
+        let start = Int64(clock.now.timeIntervalSince1970)
         let before = controller()
         before.setMirroring(true)
         before.reading(Reading(t: clock.now, mgdl: 240))
