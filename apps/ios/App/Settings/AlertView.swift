@@ -97,7 +97,7 @@ struct AlertView: View {
             NavigationLink {
                 AlertView(kind: kind, isNight: true, draft: draft)
             } label: {
-                AtNight(
+                NightLines(
                     name: Words.alertAtNight(kind), kind: kind, rules: draft.rules, unit: model.look.unit,
                     alarmsAllowed: model.phone.alarms == .allowed)
             }

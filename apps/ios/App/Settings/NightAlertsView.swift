@@ -147,7 +147,7 @@ private struct NightRowLabel: View {
 
     var body: some View {
         Label {
-            AtNight(name: Words.alert(kind), kind: kind, rules: rules, unit: unit, alarmsAllowed: alarmsAllowed)
+            NightLines(name: Words.alert(kind), kind: kind, rules: rules, unit: unit, alarmsAllowed: alarmsAllowed)
         } icon: {
             IconTile(mark: kind.mark, colour: kind.tile)
         }
@@ -155,7 +155,7 @@ private struct NightRowLabel: View {
 }
 
 /// What one alert does at night: from which level and how often, and at the right how it comes.
-struct AtNight: View {
+struct NightLines: View {
     let name: String
     let kind: AlertKind
     let rules: AlertSettings
