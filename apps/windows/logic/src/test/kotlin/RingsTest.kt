@@ -42,7 +42,7 @@ class RingsTest {
                 },
                 { null },
                 { rig.clock.now().epochSecond },
-            ) { ring, how -> runBlocking { runtime.heardLate(ring, how) } }
+            ) { ring, heard, how -> runBlocking { if (heard) runtime.heardLate(ring, how) else runtime.lostTurn(ring, how) } }
         val s = AlertSettings()
         rig.store.setSettings(s.withRule(AlertKind.HIGH, s.rule(AlertKind.HIGH).copy(repeatMin = 0)))
         runtime = rig.runtime(presenter = presenter)
@@ -85,6 +85,10 @@ class RingsTest {
             presenter.rang(RangSo(last.q!!, last.id, Heard.SUKRARA))
             for (m in 3L..10) runtime.readAt(m)
             assertEquals(listOf(0L, 1L, 2L), tries)
+            // and it wasn't: the speakers went before its turn
+            presenter.rang(RangSo(last.q!!, last.id, Heard.NOBODY, "no_device"))
+            runtime.readAt(11)
+            assertEquals(listOf(0L, 1L, 2L, 11L), tries)
         }
 
     /** Awake again, whatever reaches the rules first: no data waits its 2 minutes for the source, and comes then. */

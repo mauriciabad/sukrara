@@ -1905,6 +1905,28 @@ class AlertRuntime(
         }
     }
 
+    /**
+     * [ring], which [settle] took for heard as it waited its turn behind another, never came to it, [how]: on a computer whose speakers went
+     * meanwhile. It is due again, as one that nobody heard. One that was answered or is over stays as it is.
+     */
+    suspend fun lostTurn(
+        ring: DueRing,
+        how: String,
+    ) {
+        mutex.withLock {
+            val group = AlertGroup.entries.firstOrNull { it.wire == ring.slot }
+            when {
+                group == null -> unheard[ring.slot] = Unheard(unheard[ring.slot]?.first ?: now(), now())
+                firing[group]?.kind != ring.kind || group in dismissed -> return
+                else -> unposted[group] = false
+            }
+            logEvent("${if (group == null) ring.slot else ring.kind.wire}: $how")
+            attempt(Step.Prove) { throw NotHeard() }
+            saved()
+            attempt(Step.Publish) { publishUi(now()) }
+        }
+    }
+
     /** A ring that neither Android nor Sukrara sounded. */
     private class NotHeard : Exception()
 

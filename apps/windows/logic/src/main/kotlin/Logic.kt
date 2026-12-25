@@ -380,7 +380,9 @@ class Logic(
     }
 
     val presenter =
-        WindowPresenter(send, ::because, { clock.now().epochSecond }) { ring, how -> scope.launch { alerts.heardLate(ring, how) } }
+        WindowPresenter(send, ::because, { clock.now().epochSecond }) { ring, heard, how ->
+            scope.launch { if (heard) alerts.heardLate(ring, how) else alerts.lostTurn(ring, how) }
+        }
     private val recent: Flow<List<Treatment>> =
         flow { emitAll(data.treatments.since(clock.now() - Duration.ofDays(2))) }.keptReading("treatments") { emptyList() }
 

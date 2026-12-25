@@ -399,6 +399,21 @@ class ProcessTest {
             staysQuiet(server)
         }
 
+    /** Told as heard while it waited behind another's sound, and then the speakers went: within a minute it rings again, not at its repeat. */
+    @Test fun itsTurnNeverCame() =
+        FakeLibreLinkUp().use { server ->
+            server.mgdl = 60
+            theirs(server).use { p ->
+                p.ready()
+                p.signIn()
+                val first = p.await("ring", 90) { it is Ring && it.isLow() }
+                Thread.sleep(2_000)
+                p.heard(first.m as Ring, Heard.NOBODY)
+                val again = p.await("the ring again", 80) { it is Ring && it.isLow() }
+                assertEquals(first.m.id, (again.m as Ring).id)
+            }
+        }
+
     /** After a start one that was heard before shows without a sound, and has nothing to answer. */
     private fun staysQuiet(server: FakeLibreLinkUp) =
         theirs(server).use { p ->
