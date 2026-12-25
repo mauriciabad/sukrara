@@ -5057,16 +5057,19 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
     music to see your glucose*, or only *Connected* while the switch or the access is missing, or for the seconds until the next card may begin
     (below).
   - The cover as Android Auto's older or its new design shows it (a line says which), with the choices made: *Example* or *Yours*.
-  - *Size on the cover*: *Fits any car* (the default: smaller, in the middle, where Android Auto's older design neither cuts it nor writes over
-    it; that design greys the cover, so the colours of very low, low, very high and extremely high are lighter there, as easy to read as in
-    range) or *Whole cover* (larger, for a car that shows covers whole and bright). The number, the arrow and the play button have the range's
+  - *Size on the cover*: *Fits wide screens* (the default: smaller, in the middle, where Android Auto's older design neither cuts it nor writes over
+    it on a wide screen, a small one too; that design greys the cover, so the colours of very low, low, very high and extremely high are lighter
+    there, as easy to read as in range) or *Whole cover* (larger, for a car that shows covers whole and bright). The number, the arrow and the play button have the range's
     colour in both. Sukrara can't find out which one a car needs, and **on the older design, today's usual one, *Whole cover* loses the first
-    digit: 163 reads 63**. So it asks first, with that example in the person's unit (*Use Whole cover* / *Cancel*, which keeps *Fits any
-    car*), and its row says the same before and after. Nothing else turns it on, a settings file neither (`CarSettings.FROM_FILE`): the phone
+    digit: 163 reads 63**. So it asks first, with that example in the person's unit (*Use Whole cover* / *Cancel*, which keeps *Fits wide
+    screens*), and its row says the same before and after. Nothing else turns it on, a settings file neither (`CarSettings.FROM_FILE`): the phone
     keeps its size, and the import counts one setting that couldn't be used.
+  - **A tall screen** (seen at 720 × 1280): the older design's card is a low strip there, with the title over the middle of the cover, so **no
+    number can be seen**. *Whole cover* has it at the top too and wasn't tried there. The page says so under the two sizes, also before
+    the switch is on. Sukrara can't tell which screen a car has.
   - *Look*: *Mini graph* (recommended: the number, its arrow and the last 3 hours), *Big number*, *Graph* (the app's, with its own
     *Time shown*), *Lower half* (the cover's upper half stays), *Corner* (the number, its arrow and the time). The last two need
-    *Whole cover* and are greyed with *Fits any car*; one chosen before stays ticked, the car shows *Mini graph*, and a line under the size
+    *Whole cover* and are greyed with *Fits wide screens*; one chosen before stays ticked, the car shows *Mini graph*, and a line under the size
     says so, with *Use Whole cover*, which asks as above. Two pictures side by side, three to five with the phone turned or on a tablet, so that
     each is seen whole; a screen reader is given what each one shows (`PreviewTiles`).
   - *Axis labels*, off: the range and how long ago. Only with *Whole cover*: this switch for *Mini graph*; *Graph* always has them there.
@@ -5134,24 +5137,24 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   - Any real car: first of all that the screens it draws itself take the song's own cover, as Android Auto's test head unit did.
   - Real music apps. The emulator had a test player: every press obeyed, and a second one that started took the card. Not seen: going back from
     one app to another, and *play* on *Sukrara's card* starting the last one.
-  - That a card out of sight is replaced after 5 minutes (seen with a shorter time), that the screen moves once by it and no second time, and the
-    music's buttons and keys in the seconds between the two cards (check 13).
+  - What stands on the card that is swiped back to on a very busy phone after more than 5 minutes (on a quiet one: the current number at once), that
+    a second absence moves nothing, and the music's buttons and keys in the seconds between the two cards (check 13).
   - That the card the driver chose stays in front when another app's player or a call comes and goes, and that Sukrara's comes to the front when a
     car connects with the music paused (check 13).
-  - A value older than 11 minutes, the colours of a low or a high, the night, small and portrait screens, on the car's screen.
-  - An alert that sounds while the glucose is on the card; the headphones' *play* after it.
-  - That the music's own card and keys are back by themselves if Sukrara stops.
+  - A value older than 11 minutes, the colour of a high, very wide screens, on the car's screen.
+  - A tap on the card while an alert sounds, since it answers none (check 9).
+  - The headphones' *play* after an alert with *Sukrara's card* on, or after the phone has started again. With it off the music starts.
 
 **States and exits**: *Off* (the page's switch) → the switch; the question → *Continue* or *Not now*, which leaves it off. *On, no access* (the
 switch's line and the access row, marked; nothing in the car) → the row, or the switch. *On, back without the access* (an install from a file; the same
 row says what to do if Android refused it) → App info, then Android's page, which opens by itself. *On, no car* (the page and its preview) → connect, or the switch. *On the music's cover* → swipe to
 another card, or the switch: the song's own cover and the music's own card are back within a few seconds. *Off and on again* → the same card goes
 on, or, once it has ended, the next one within 10 s (*Connected* until then). *A look that waits for Whole cover* (the
-line under the size) → *Use Whole cover*, or another look. *The question before Whole cover* → *Cancel*, or *Use Whole cover*; back with *Fits any
-car*. *Sukrara's card* → its switch, or music that starts; *waiting* (its row) → music from an app that headphones can start, or its switch.
+line under the size) → *Use Whole cover*, or another look. *The question before Whole cover* → *Cancel*, or *Use Whole cover*; back with *Fits wide
+screens*. *Sukrara's card* → its switch, or music that starts; *waiting* (its row) → music from an app that headphones can start, or its switch.
 *Swiped away* → swipe back, music that starts (once the card was replaced perhaps only the swipe), or the switch. *Late, old, no
 readings, warming up, ended* (on the cover, with the time) → the next reading; what needs doing is on the phone. *Access taken away* → the card
-closes within a minute and the music's is back; the row says it, and with MiniMed Mobile that the glucose needs it too. *Disconnected, or monitoring stopped* → the card ends. *Tip open* → *Set up* or close; *closed* →
+closes within a minute and the music's is back (given back during the same drive, the glucose returns once the switch goes off and on); the row says it, and with MiniMed Mobile that the glucose needs it too. *Disconnected, or monitoring stopped* → the card ends. *Tip open* → *Set up* or close; *closed* →
 *Undo*, *Show closed tips*. TalkBack reads the page like every settings page, and the preview with the card's own sentence; in the car the
 cover is a picture that nothing reads aloud ([Read glucose aloud](#read-glucose-aloud) is the way without looking).
 

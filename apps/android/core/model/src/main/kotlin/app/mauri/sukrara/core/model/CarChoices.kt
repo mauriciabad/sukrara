@@ -30,7 +30,7 @@ enum class CoverSize(
     /** The stored value. */
     val key: String,
 ) {
-    /** *Fits any car*: in the middle, where no car cuts it or writes over it. */
+    /** *Fits wide screens*: in the middle, where Android Auto's older card neither cuts it nor writes over it, but for a tall screen's. */
     ANY("any"),
 
     /** *Whole cover*: larger, for a car that shows the cover square and whole. */

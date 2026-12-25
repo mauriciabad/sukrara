@@ -38,7 +38,7 @@ internal object CarScenes {
     val CARD = CARD_WAITS.copy(car = CARD_WAITS.car.copy(ownCardWaits = false, ownCard = true))
     val NOT_HERE = CarUi(car = CarState(installed = false))
 
-    /** *Lower half* chosen, then *Fits any car*. */
+    /** *Lower half* chosen, then *Fits wide screens*. */
     val WAITS = ON.copy(choices = ON.choices.copy(look = CoverLook.HALF.key))
     val WHOLE = ON.copy(choices = ON.choices.copy(size = CoverSize.WHOLE, axisLabels = true, ownCard = true))
     val HALF = WAITS.copy(choices = WAITS.choices.copy(size = CoverSize.WHOLE))

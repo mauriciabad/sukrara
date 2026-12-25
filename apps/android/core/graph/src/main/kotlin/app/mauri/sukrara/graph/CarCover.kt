@@ -12,15 +12,15 @@ data class CarCover(
     val shape: CoverShape,
 )
 
-/** The form of the cover for *Fits any car*. [CoverShape.TALL] once it is known that the older card takes it (docs/58). */
-private val ANY_CAR = CoverShape.CROPPED
+/** The form of the cover for *Fits wide screens*. [CoverShape.TALL] once it is known that the older card takes it (docs/58). */
+private val WIDE = CoverShape.CROPPED
 
-/** Needs the *Whole cover*: on any car's it would lie where that cuts the cover or writes over it. */
+/** Needs the *Whole cover*: on the older card it would lie where that cuts the cover or writes over it. */
 val CoverLook.wholeOnly: Boolean get() = this == CoverLook.HALF || this == CoverLook.CORNER
 
 /**
  * THE one reading of Settings › Android Auto's choices: the car and the page's preview both draw this, so they can't differ.
- * A choice that the others leave no room for waits: with *Fits any car*, a [wholeOnly] look shows as the default one
+ * A choice that the others leave no room for waits: with *Fits wide screens*, a [wholeOnly] look shows as the default one
  * and the axis labels stay off, as they do on every look but the mini graph.
  */
 fun CarChoices.cover(config: GraphConfig): CarCover {
@@ -34,6 +34,6 @@ fun CarChoices.cover(config: GraphConfig): CarCover {
             // the other looks' mini graph is too low for them, and the page says so
             labels = axisLabels && whole && shown == CoverLook.MINI,
         ),
-        if (whole) CoverShape.WHOLE else ANY_CAR,
+        if (whole) CoverShape.WHOLE else WIDE,
     )
 }

@@ -1975,7 +1975,7 @@
     <string name="st_car_look_half_spoken">All on the lower half, the rest of the cover stays as it is</string>
     <string name="st_car_look_corner_spoken">Only your glucose and its arrow, most of the cover stays as it is</string>
     <string name="st_car_size">Size on the cover</string>
-    <string name="st_car_size_any">Fits any car</string>
+    <string name="st_car_size_any">Fits wide screens</string>
     <string name="st_car_size_any_what">Smaller, so nothing is lost where the cover is cut</string>
     <string name="st_car_size_whole">Whole cover</string>
     <string name="st_car_size_whole_what">Larger, only if your car shows covers whole and bright</string>
@@ -1983,6 +1983,7 @@
     <string name="st_car_size_whole_cut">Where the sides are cut, %1$s\u00A0reads\u00A0%2$s</string>
     <!-- the question before Whole cover -->
     <string name="st_car_size_whole_ask">Android Auto\'s older design cuts the sides of the cover, and %1$s would read %2$s. Use Whole cover only if your car shows covers whole and bright, not grey behind the title.</string>
+    <string name="st_car_tall">On a tall screen, the card of Android Auto\'s older design has too little height to show your glucose.</string>
     <string name="st_car_needs_whole">Needs Whole cover</string>
     <!-- a look that waits for the size: "Lower half needs Whole cover. Until then your car shows Mini graph." -->
     <string name="st_car_waits">%1$s needs Whole cover. Until then your car shows %2$s.</string>

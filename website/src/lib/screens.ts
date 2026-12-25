@@ -9,6 +9,7 @@
  *   - the example day's card, drawn by `sukrara-snap showcase` (website/src/assets/showcase);
  *   - Mac renders by `sukrara-snap` (website/src/assets/mac: how to render them again is in website/README.md);
  *   - Sukrara Aura renders by its reference implementation (website/src/assets/garmin, the same README);
+ *   - Android Auto's card, cut out of the test head unit's screen (website/src/assets/car, docs/58-android-auto.md);
  *   - the pages of the apps' settings (lib/settings-screens.ts);
  *   - report pictures in docs/img.
  * A golden that's renamed or deleted fails the build here, never a broken picture on the site.
@@ -35,6 +36,10 @@ import shareDark from '../assets/android/share-screen-new-dark.webp';
 import shareLight from '../assets/android/share-screen-new-light.webp';
 import lockTreatmentDark from '../assets/android/treatment-dialog-lock-dark.webp';
 import lockTreatmentLight from '../assets/android/treatment-dialog-lock-light.webp';
+import carCardDark from '../assets/car/en/card-dark.webp';
+import carCardLight from '../assets/car/en/card-light.webp';
+import carCardDarkEs from '../assets/car/es/card-dark.webp';
+import carCardLightEs from '../assets/car/es/card-light.webp';
 import home from '@repo/docs/img/home/home.webp';
 import alert from '@repo/docs/img/notification/alert-actions.webp';
 import statusBar from '@repo/docs/img/statusbar-chip.webp';
@@ -142,6 +147,13 @@ export const SCREENS = {
 		alt: {
 			en: 'Home on the phone: the wearer with six followers, a banner to share with the clinic through LibreView or Tidepool, a backup reminder, and the glucose and its graph with Add treatment.',
 			es: 'El inicio en el móvil: quien lleva el sensor, con seis seguidores, un aviso para compartir con la consulta por LibreView o Tidepool, un recordatorio de copia de seguridad, y la glucosa y su gráfica con Añadir tratamiento.',
+		},
+	},
+	carCard: {
+		pictures: { en: { light: carCardLight, dark: carCardDark }, es: { light: carCardLightEs, dark: carCardDarkEs } },
+		alt: {
+			en: 'Android Auto’s music card: 107 mg/dL with its arrow, the time, a mini graph and two time-in-range rings on the song’s cover; below, the song’s title, pause, previous and next.',
+			es: 'La tarjeta de música de Android Auto: 109 mg/dL con su flecha, la hora, una minigráfica y dos anillos de tiempo en rango en la portada de la canción; debajo, el título de la canción, pausa, anterior y siguiente.',
 		},
 	},
 	lockscreen: {

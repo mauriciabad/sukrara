@@ -200,6 +200,8 @@ class CarPageTest {
         choice(R.string.st_car_look_mini).assertIsSelected()
         choice(R.string.st_car_size_any).assertIsSelected()
         row(R.string.st_car_own).assertIsOff()
+        // whoever has a tall screen reads it before turning it on
+        row(R.string.st_car_tall).assertExists()
         row(R.string.st_car_on).performClick()
         compose.waitForIdle()
         assertEquals(true, stored { settings.flow(CarSettings.On).first() })
@@ -228,7 +230,7 @@ class CarPageTest {
     }
 
     /** Android Auto's older design cuts the number's first digit off, and what is left looks like a value (docs/58). */
-    @Test fun `Whole cover asks first, Cancel keeps Fits any car, and its row says what a cut does before and after`() {
+    @Test fun `Whole cover asks first, Cancel keeps Fits wide screens, and its row says what a cut does before and after`() {
         val cut = text(R.string.st_car_size_whole_cut, "163", "63")
         assertEquals("Where the sides are cut, 163\u00A0reads\u00A063", cut)
         show()
@@ -244,7 +246,7 @@ class CarPageTest {
         answer(R.string.st_car_waits_use)
         assertEquals(CoverSize.WHOLE.key, storedSize())
         choice(R.string.st_car_size_whole).assertIsSelected().assert(hasText(cut, substring = true))
-        // chosen already, or back to any car: nothing to ask. Again whole: asked again, it may be another car by then
+        // chosen already, or back to the smaller one: nothing to ask. Again whole: asked again, it may be another car by then
         choice(R.string.st_car_size_whole).performClick()
         choice(R.string.st_car_size_any).performClick()
         compose.waitForIdle()

@@ -251,7 +251,7 @@ Every behaviour, with every rule and number, is in [docs/FEATURES.md](docs/FEATU
   shows; alerts and anything that needs you stay.
 - Root is never needed: Settings › Advanced › Root says what it is, whether your phone has it, and what it adds.
 - Persistent notification with the widget.
-- In the car, with Android Auto: your glucose and its arrow, in the colour of their range, and a mini graph, on the cover of what plays. The music's
+- In the car, with Android Auto on a wide screen: your glucose and its arrow, in the colour of their range, and a mini graph, on the cover of what plays. The music's
   title, play, pause and next stay; browsing, searching and voice stay in your music app. Five looks. If you want, also a card of Sukrara's
   own when no music app is open. Off until you turn it on in Settings › Android Auto. It needs notification access, to see what plays; for the
   music, Sukrara reads no notification. A screen that the car draws itself, as some have behind the wheel, keeps the song's own cover. It
