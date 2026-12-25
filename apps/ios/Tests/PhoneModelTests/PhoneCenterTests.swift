@@ -285,14 +285,17 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.sounded.count == 2, "\(p.ios.sounded)")
     }
 
-    /// The app is slow in the background, so the alarm gets to iOS when its time is past: it is set once more.
+    /// The app is slow in the background, so the alarm gets to iOS when its time is past: the notification sounds, and
+    /// the alarm is set once more.
     @Test func aSlowPhoneRingsTheAlarmToo() async {
         let p = await Pocket()
         p.ios.takes = 3
         await p.read(50)
         p.ios.takes = 0
         p.sleep(20)
-        #expect(p.ios.sounded == ["alarm Very low"])
+        #expect(p.ios.sounded == ["notification Very low", "alarm Very low"])
+        await p.read(95)
+        #expect(p.ios.ringing.isEmpty)
     }
 
     /// The same with another sound chosen in that moment: the alarm itself is set anew.
