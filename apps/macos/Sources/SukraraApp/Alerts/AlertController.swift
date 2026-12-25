@@ -725,6 +725,16 @@ final class AlertController {
     /// timing never changes (docs/45).
     func setWhy(_ why: @escaping () -> AlertText.Why?) { (notifier as? Notifier)?.why = why }
 
+    /// Why no data comes changed (the iPhone): the one that is up says it too, without a sound, and those that iOS was given to
+    /// ring later. When they ring stays as it was.
+    func whyChanged() {
+        noteClock()
+        if !dismissed.contains(.noData), let f = onScreen(.noData) {
+            notifier.post(f, sound: false, category: category(f.kind))
+        }
+        planAhead()
+    }
+
     /// A LibreView maintenance window ahead: its one quiet heads-up an hour before (`Notifier.scheduleMaintenance`).
     func scheduleMaintenance(_ w: MaintenanceWindow, now: Date) {
         (notifier as? Notifier)?.scheduleMaintenance(w, now: now)

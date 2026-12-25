@@ -214,7 +214,8 @@ struct HomeBlockTests {
     }
 
     /// Whatever holds the first reading up, home says that no low is heard meanwhile.
-    @Test(arguments: [WhyFacts.State.bluetoothOff, .bluetoothRefused, .sensorTaken]) func whatHoldsTheFirstReadingUp(
+    @Test(arguments: [WhyFacts.State.bluetoothOff, .bluetoothRefused, .sensorElsewhere, .sensorTaken])
+    func whatHoldsTheFirstReadingUp(
         state: WhyFacts.State
     ) {
         let home = HomeBlock.of(

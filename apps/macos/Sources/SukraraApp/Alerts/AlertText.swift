@@ -39,6 +39,8 @@ struct AlertText: Equatable {
         /// A follower's no data (#265): which side is quiet, the wearer's phone (`phone`) or its source (`sensor`,
         /// `phoneApp`, `nightscout`, `libreLinkUp`, `miniMed`: contracts/sources/status.json).
         case wearer(from: String)
+        /// The iPhone's own sensor turns it away: another phone or app scanned it, `isSure` once it has done so again and again.
+        case elsewhere(isSure: Bool)
     }
 
     /// The notification title: the headline only (the same words on every platform, contracts/alerts/SPEC.md §1).
@@ -56,13 +58,23 @@ struct AlertText: Equatable {
                 en ? "their Sukrara needs an update" : "su Sukrara necesita actualizarse"
             case .wearer(let from):
                 StatusWords(language).alertFrom(from == "phone" ? nil : from)
+            case .elsewhere(isSure: true): en ? "another phone has the sensor" : "otro móvil tiene el sensor"
+            case .elsewhere(isSure: false):
+                en ? "another phone may have the sensor" : "puede que otro móvil tenga el sensor"
             }
         return headline(f) + " · " + context
     }
 
     /// The body with why no data comes: the maintenance's end first when known ("Until 23:00 · last reading 22:04 ·
-    /// 72 mg/dL"), else the usual body.
+    /// 72 mg/dL"), else the usual body; with a sensor elsewhere, what ends that.
     func body(_ f: AlertFiring, now: Date, why: Why?) -> String {
+        if f.kind == .noData, case .elsewhere = why {
+            let ends =
+                language == .en
+                ? "Scan it to read it here again, or forget it here."
+                : "Escanéalo para volver a leerlo aquí, u olvídalo aquí."
+            return body(f, now: now) + "\n" + ends
+        }
         guard f.kind == .noData, case .maintenance(let ends?) = why, let r = f.reading else {
             return body(f, now: now)
         }
@@ -254,4 +266,5 @@ struct AlertText: Equatable {
     var highCheckOff: String { language == .en ? "Turn Off" : "Desactivar" }
     var treatment: String { language == .en ? "Treatment" : "Tratamiento" }
     var update: String { language == .en ? "Update" : "Actualizar" }
+    var forget: String { language == .en ? "Forget This Sensor" : "Olvidar este sensor" }
 }

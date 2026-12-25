@@ -404,6 +404,7 @@ nonisolated enum Words {
             case (true, false): String(localized: "Connected to the sensor")
             case (true, true): String(localized: "The sensor gives no reading yet")
             }
+        case .sensorElsewhere: String(localized: "Another phone or app may have the sensor")
         case .sensorTaken: String(localized: "Another phone or app reads the sensor")
         case .bluetoothOff: String(localized: "Bluetooth is off")
         case .bluetoothRefused: String(localized: "Bluetooth is off for Sukrara")
@@ -434,10 +435,13 @@ nonisolated enum Words {
                 localized:
                     "Often another phone or app still holds it. Turn off Bluetooth there and keep Sukrara open: the first reading then comes by itself."
             )
-        case (false, _):
+        case (false, let isLate):
             let open = String(localized: "Keep Sukrara open and the iPhone near the sensor until it is found.")
-            guard let ready = link.ready else { return open }
-            return String(localized: "It warms up until \(Clock.time(ready)).") + " " + open
+            if let ready = link.ready {
+                return String(localized: "It warms up until \(Clock.time(ready)).") + " " + open
+            }
+            // it calls once a minute, and the first call may be missed
+            return isLate ? open : String(localized: "It can take two minutes.") + " " + open
         }
     }
 

@@ -141,7 +141,8 @@ nonisolated enum HomeBlock: Equatable, Identifiable, Sendable {
         // nothing rings for want of readings so soon after the scan
         case .connecting(let link) where !link.isLate:
             blocks.append(.noReadings(why.state, canMute: false, isFirst: true))
-        case .connecting, .sensorQuiet, .sensorTaken, .bluetoothOff, .sensorEnded, .wearerQuiet, .offline, .maintenance,
+        case .connecting, .sensorQuiet, .sensorElsewhere, .sensorTaken, .bluetoothOff, .sensorEnded, .wearerQuiet,
+            .offline, .maintenance,
             .account, .theirSource, .otherVersion:
             blocks.append(
                 .noReadings(why.state, canMute: canMuteNoReadings(alerts, muteAll, now), isFirst: why.isFirst))

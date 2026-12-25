@@ -32,7 +32,10 @@ final class Libre3Source: SensorSource {
     /// Since when it isn't heard; nil while it is.
     private var unheardSince: Date?
     private var awake: (() -> Void)?
-    /// The log says when Sukrara was on the screen: iOS finds a new sensor only then.
+    /// The last reason that was told.
+    private var why = WhyFacts()
+    /// The log says when Sukrara was on the screen, for iOS says a sensor's name only then; and the package has to know when it
+    /// left it.
     private var screen: [Task<Void, Never>] = []
 
     init() {
@@ -97,7 +100,9 @@ final class Libre3Source: SensorSource {
             tell(.readings(readings))
             tell(.stored { release() })
         case .kept(let done): tell?(.stored(done))
-        case .heard(let at): tell?(.answered(at))
+        case .heard(let at):
+            tell?(.answered(at))
+            sayRefused()
         case .facts(let facts):
             tell?(
                 .sensor(
@@ -119,29 +124,50 @@ final class Libre3Source: SensorSource {
         }
     }
 
+    private func say(_ now: WhyFacts) {
+        let before = why
+        why = now
+        why.isRefused = reader.refusedSince != nil
+        guard let tell else { return }
+        tell(.why(why))
+        guard why.isRefused != before.isRefused || why.state == .sensorTaken else { return }
+        // what iOS rings later has to say it, and is given to it now: a sensor that is linked elsewhere wakes nobody again
+        let release = ThisApp.time.take("refused")
+        tell(.stored { release() })
+    }
+
+    /// The sensor turned this iPhone away, or lets it in again. Home waits with it until readings are missing (`sayQuiet`).
+    private func sayRefused() {
+        guard why.isRefused != (reader.refusedSince != nil) else { return }
+        var now = why
+        if now.state == .sensorElsewhere { now.state = .sensorQuiet }
+        say(now)
+    }
+
     private func say(_ state: ReaderState) {
         let first = reader.firstReading
         switch state {
-        case .live: tell?(.why(WhyFacts()))
-        case .none: tell?(.why(WhyFacts(state: .sensorQuiet)))
-        case .bluetoothOff: tell?(.why(WhyFacts(state: .bluetoothOff, since: newest, isFirst: first != nil)))
-        case .bluetoothRefused: tell?(.why(WhyFacts(state: .bluetoothRefused, since: newest, isFirst: first != nil)))
+        case .live: say(WhyFacts())
+        case .none: say(WhyFacts(state: .sensorQuiet))
+        case .bluetoothOff: say(WhyFacts(state: .bluetoothOff, since: newest, isFirst: first != nil))
+        case .bluetoothRefused: say(WhyFacts(state: .bluetoothRefused, since: newest, isFirst: first != nil))
         case .searching, .connecting:
             if let first { return say(first) }
+            sayRefused()
             let since = unheardSince ?? .now
             unheardSince = since
             if let end = reader.facts?.warmupEnd, end > .now {
                 // it warms up by its own clock, near this iPhone or not
-                tell?(.why(WhyFacts(state: .warmUp, until: end)))
+                say(WhyFacts(state: .warmUp, until: end))
                 sayQuiet(at: end + Self.firstTakes)
             } else {
                 sayQuiet(at: max(since + Self.linkTakes, (newest ?? since) + Self.quietAfter))
             }
         case .warmingUp(let until):
             if let first { return say(first) }
-            tell?(.why(WhyFacts(state: .warmUp, until: until)))
-        case .ended(let at): tell?(.why(WhyFacts(state: .sensorEnded, since: at)))
-        case .taken: tell?(.why(WhyFacts(state: .sensorTaken, since: newest, isFirst: first != nil)))
+            say(WhyFacts(state: .warmUp, until: until))
+        case .ended(let at): say(WhyFacts(state: .sensorEnded, since: at))
+        case .taken: say(WhyFacts(state: .sensorTaken, since: newest, isFirst: first != nil))
         }
     }
 
@@ -149,12 +175,15 @@ final class Libre3Source: SensorSource {
     private func say(_ first: FirstReading) {
         let ready = reader.facts?.warmupEnd
         switch first.stage {
-        case .warmingUp: tell?(.why(WhyFacts(state: .warmUp, until: ready, isFirst: true)))
+        case .warmingUp: say(WhyFacts(state: .warmUp, until: ready, isFirst: true))
         case .looking, .connected:
+            if first.isLate, reader.refusedSince != nil {
+                return say(WhyFacts(state: .sensorElsewhere, since: newest, isFirst: true))
+            }
             let link = FirstLink(
                 isConnected: first.stage == .connected, isLate: first.isLate, tookOver: first.tookOver,
                 ready: ready.flatMap { $0 > .now ? $0 : nil })
-            tell?(.why(WhyFacts(state: .connecting(link), isFirst: true)))
+            say(WhyFacts(state: .connecting(link), isFirst: true))
         }
         guard let next = first.next else { return }
         quiet = Task { [weak self] in
@@ -168,7 +197,7 @@ final class Libre3Source: SensorSource {
         quiet = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0, time.timeIntervalSinceNow)))
             guard !Task.isCancelled, let self else { return }
-            tell?(.why(WhyFacts(state: .sensorQuiet, since: newest)))
+            say(WhyFacts(state: reader.refusedSince == nil ? .sensorQuiet : .sensorElsewhere, since: newest))
         }
     }
 

@@ -160,8 +160,10 @@ final class LiveLogic: Logic {
             if let sensor, sensor.isOver(at: clock.now) { await keepLog { $0.answered = at } }
             sensorAfterwards()
         case .why(let now):
+            let said = why.inAlert
             why = now
             tell(.why(why))
+            if why.inAlert != said { alerts.whyChanged() }
         case .sensor(let now):
             sensor = now
             await keepLog { $0.sensor = now }
@@ -250,6 +252,8 @@ final class LiveLogic: Logic {
         state.history = id
         try? await kept.save(state)
         past = nil
+        // it is read again, or something else is: a note that nothing is goes
+        if id != nil { alerts.monitoringStopped(nil) }
         if let id { await open(id) } else { await openPast() }
         tellHistory()
         tell(.pump(pump))
@@ -612,6 +616,14 @@ final class LiveLogic: Logic {
         await told(desk.signInToLibreView(email: email, password: password))
     }
     func forgetSensor() async -> Answer { await told(desk.forgetSensor()) }
+
+    /// *Forget This Sensor* on a notification: Sukrara isn't on the screen, so a note says that nothing rings here now.
+    func forgetSensorFromAlert() async {
+        // iOS may have started the app for just this
+        await settled()
+        guard state.source.readsSensor, case .success = await forgetSensor() else { return }
+        alerts.monitoringStopped(String(localized: "This iPhone no longer reads the sensor."))
+    }
 
     /// The state that changed with an answer is told before it.
     private func told<T>(_ answer: T) async -> T {

@@ -56,7 +56,8 @@ final class FakeCenter: NotificationPosting {
         #expect(
             ids
                 == Set(
-                    plain + plain.map { $0 + ".treatment" } + plain.dropLast().map { $0 + ".update" }
+                    plain + plain.map { $0 + ".treatment" }
+                        + plain.dropLast().flatMap { [$0 + ".update", $0 + ".forget"] }
                         + [
                             AlertNotificationIDs.pumpCategory, AlertNotificationIDs.highCheckCategory,
                             AlertNotificationIDs.sensorEndedCategory,

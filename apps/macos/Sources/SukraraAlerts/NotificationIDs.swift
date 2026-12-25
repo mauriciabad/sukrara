@@ -30,6 +30,10 @@ public enum AlertNotificationIDs {
     public static let updateAction = "app.mauri.sukrara.alert.update"
     /// A category whose first action is *Update* (no data has no *Treatment*, so the two never meet).
     public static let updateSuffix = ".update"
+    /// *Forget This Sensor*: an iPhone's no data while another phone may have, or has, the sensor it reads itself.
+    public static let forgetAction = "app.mauri.sukrara.alert.forget"
+    /// A category whose first action is *Forget This Sensor* (only the iPhone posts with it).
+    public static let forgetSuffix = ".forget"
 
     /// One delivered notification per group (a new alert of the group replaces the previous one).
     public static func notificationID(_ group: AlertGroup) -> String { "app.mauri.sukrara.alert.\(group.rawValue)" }

@@ -366,7 +366,7 @@ private struct NoReadingsBlock: View {
         ) {
             EmptyView()
         } buttons: {
-            if canScan || needsSource || needsHelp || state == .bluetoothRefused || canMute {
+            if canScan || needsSource || needsHelp || state == .bluetoothRefused || canMute || mayBeElsewhere {
                 ButtonPair {
                     if needsHelp {
                         Button(action: help) { WideLabel("What to Do", colour: .accentColor) }
@@ -378,10 +378,11 @@ private struct NoReadingsBlock: View {
                     }
                     if canScan {
                         Button(action: scan) {
-                            WideLabel(state == .sensorTaken ? "Scan Again" : "Scan New Sensor", colour: .accentColor)
+                            WideLabel(state == .sensorEnded ? "Scan New Sensor" : "Scan Again", colour: .accentColor)
                         }
                         .blockButton(.accentColor)
                     }
+                    if mayBeElsewhere { ForgetSensorButton(problem: $problem) }
                     if state == .bluetoothRefused {
                         Button {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -399,7 +400,10 @@ private struct NoReadingsBlock: View {
         .problemAlert($problem)
     }
 
-    private var canScan: Bool { (state == .sensorEnded || state == .sensorTaken) && model.source.readsSensor }
+    private var canScan: Bool { (state == .sensorEnded || mayBeElsewhere) && model.source.readsSensor }
+
+    /// Another phone has it, or may have it: it is read here again, or left there.
+    private var mayBeElsewhere: Bool { state == .sensorElsewhere || state == .sensorTaken }
 
     private var needsHelp: Bool { if case .connecting(let link) = state { link.isLate } else { false } }
 
@@ -421,6 +425,8 @@ private struct NoReadingsBlock: View {
 
     private var phrase: LocalizedStringKey {
         switch state {
+        case .sensorElsewhere:
+            "It refused this iPhone and is silent since. Scan it to read it here again, or forget it here."
         case .sensorTaken: "Scan it to read it here again. The other one then stops."
         case .bluetoothOff: "Turn it on in Control Center or Settings, and the sensor reconnects at once."
         case .bluetoothRefused: "Without it there are no readings from the sensor."
@@ -433,6 +439,22 @@ private struct NoReadingsBlock: View {
         case .live, .sensorQuiet, .warmUp, .noLogic, .account, .theirSource, .otherVersion, .connecting:
             "Keep the phone near it. It reconnects by itself."
         }
+    }
+}
+
+/// It stays with the other phone: nothing rings here for it any more.
+private struct ForgetSensorButton: View {
+    @Binding var problem: Problem?
+    @State private var isAsking = false
+
+    var body: some View {
+        Button {
+            isAsking = true
+        } label: {
+            WideLabel("Forget This Sensor")
+        }
+        .blockButton()
+        .asksToForgetSensor($isAsking, $problem)
     }
 }
 

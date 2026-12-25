@@ -204,9 +204,7 @@ final class Notifier: AlertNotifying {
         words.unit = unit()
         words.stale = stale
         content.body = words.body(f, now: now, why: why)
-        // this Mac is the one to update: *Update* comes first (copy.json `why: update`)
-        content.categoryIdentifier =
-            f.kind == .noData && why == .update(thisApp: true) ? category + AlertNotificationIDs.updateSuffix : category
+        content.categoryIdentifier = category + (f.kind == .noData ? Self.suffix(why) : "")
         content.threadIdentifier = AlertNotificationIDs.alertCategory
         content.userInfo = [Self.sideKey: f.kind.side.rawValue, Self.firingKey: f.id]
         let alarm = sound && (s[f.kind].alarm || escalated)
@@ -216,6 +214,16 @@ final class Notifier: AlertNotifying {
         content.interruptionLevel = !sound ? .passive : alarm && timeSensitive() ? .timeSensitive : .active
         if sound { ring(content, f.kind, s, plannedAt: planned ? now : nil) }
         return content
+    }
+
+    /// What helps comes first: *Update* when this Mac is the one to update (copy.json `why: update`), *Forget This Sensor* when
+    /// another phone has, or may have, the iPhone's (`elsewhere`).
+    private static func suffix(_ why: AlertText.Why?) -> String {
+        switch why {
+        case .update(thisApp: true): AlertNotificationIDs.updateSuffix
+        case .elsewhere: AlertNotificationIDs.forgetSuffix
+        case .update, .maintenance, .wearer, nil: ""
+        }
     }
 
     func plan(_ rings: [RingAhead]) {
@@ -516,8 +524,9 @@ final class Notifier: AlertNotifying {
     /// empty = the default); one whose repeats Remind Less wouldn't slow has Mute alone. The muted note: *Unmute* only
     /// (the person unmutes and mutes again for another length). Each also with *Treatment* first (`treatmentSuffix`: a
     /// kind a treatment answers, on a Mac that can add entries), which brings Sukrara forward with Add Treatment, or with
-    /// *Update* first (`updateSuffix`: a follower's no data while this Mac must update, docs/48). No title
-    /// has an ellipsis (the owner's review, 2026-11-14).
+    /// *Update* first (`updateSuffix`: a follower's no data while this Mac must update, docs/48), or on an iPhone *Forget This
+    /// Sensor* (`forgetSuffix`; unlocked first, for nothing rings after it). No title has an ellipsis (the owner's review,
+    /// 2026-11-14).
     static func categories(_ text: AlertText) -> Set<UNNotificationCategory> {
         let treatment = UNNotificationAction(
             identifier: AlertNotificationIDs.treatmentAction, title: text.treatment, options: [.foreground])
@@ -530,6 +539,9 @@ final class Notifier: AlertNotifying {
         let unmute = UNNotificationAction(identifier: AlertNotificationIDs.unmuteAction, title: text.unmute)
         let update = UNNotificationAction(
             identifier: AlertNotificationIDs.updateAction, title: text.update, options: [.foreground])
+        let forget = UNNotificationAction(
+            identifier: AlertNotificationIDs.forgetAction, title: text.forget,
+            options: [.destructive, .authenticationRequired])
         let plain: [(String, [UNNotificationAction])] = [
             (AlertNotificationIDs.alertCategory, [less, mute]),
             (AlertNotificationIDs.alertRelaxedCategory, [usual, mute]),
@@ -561,7 +573,11 @@ final class Notifier: AlertNotifying {
                     let firsts: [(String, UNNotificationAction?)] =
                         [("", nil), (AlertNotificationIDs.treatmentSuffix, treatment)]
                         + (id == AlertNotificationIDs.mutedCategory
-                            ? [] : [(AlertNotificationIDs.updateSuffix, update)])
+                            ? []
+                            : [
+                                (AlertNotificationIDs.updateSuffix, update),
+                                (AlertNotificationIDs.forgetSuffix, forget),
+                            ])
                     return firsts.map { suffix, first in
                         UNNotificationCategory(
                             identifier: id + suffix, actions: [first].compactMap { $0 } + actions,

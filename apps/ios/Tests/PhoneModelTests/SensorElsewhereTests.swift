@@ -1,0 +1,145 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+import Foundation
+import SukraraAlerts
+import SukraraCore
+import SukraraTesting
+import Testing
+import UserNotifications
+
+@testable import PhoneModel
+
+/// The evening of 2026-12-25: the owner scanned the sensor back with their Android phone. It turned the iPhone away twice and
+/// was silent from then on, so nothing woke Sukrara again, and *No data* rang every hour of the night without a word of why.
+/// When it rings is as before; what it says, and how it is ended from there, is here.
+@Suite struct SensorElsewhereTests {
+    /// Notifications as iOS has them: what is up, and what waits.
+    private final class Notes: NotificationPosting {
+        var up: [String: UNNotificationContent] = [:]
+        var ahead: [PlannedNote] = []
+        /// What was posted with a sound.
+        var rang = 0
+        let timeSensitiveAllowed = true
+        func add(_ request: UNNotificationRequest, done: @escaping @MainActor ((any Error)?) -> Void) {
+            up[request.identifier] = request.content
+            if request.content.sound != nil { rang += 1 }
+            done(nil)
+        }
+        func removeDelivered(ids: [String]) { for id in ids { up[id] = nil } }
+        func plan(_ notes: [PlannedNote]) { ahead = notes }
+        var noData: UNNotificationContent? { up[AlertNotificationIDs.notificationID(.noData)] }
+        var stopped: UNNotificationContent? { up[Notifier.monitoringStoppedID] }
+    }
+
+    private final class World {
+        let clock = FakeClock(Date(timeIntervalSince1970: 1_800_000_000), steady: true)
+        let notes = Notes()
+        let desk = HandDesk()
+        let wake = HandWake()
+        let home = URL.temporaryDirectory.appending(path: "hub-" + UUID().uuidString, directoryHint: .isDirectory)
+        private(set) var logic: LiveLogic!
+
+        init() async {
+            let clock = clock
+            let notifier = Notifier(
+                center: notes, sounds: nil, text: AlertText(language: .en), clock: clock,
+                zone: { TimeZone(identifier: "UTC")! }, settings: { AlertSettings() })
+            logic = LiveLogic(
+                desk: desk, files: LiveFiles(paths: SukraraPaths(home: home)), notifier: notifier, outside: nil,
+                clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! })
+            logic.alerts.plansAhead = true
+            logic.start { _ in }
+            await logic.settled()
+            await tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
+            await tell(.history("me"))
+            await read(120)
+        }
+        isolated deinit { try? FileManager.default.removeItem(at: home) }
+
+        func tell(_ news: SourceNews) async {
+            desk.tell(news)
+            await logic.settled()
+        }
+        func read(_ mgdl: Int) async {
+            await tell(.answered(clock.now))
+            await tell(.readings([Reading(t: clock.now, mgdl: mgdl)]))
+        }
+    }
+
+    private static let maybe = "No data · another phone may have the sensor"
+
+    @Test func whatRingsLaterSaysItAndRingsWhenItDid() async {
+        let w = await World()
+        let before = w.notes.ahead
+        #expect(!before.isEmpty && before.allSatisfy { $0.content.title == "No data" })
+        w.clock.advance(by: 120)
+        await w.tell(.why(WhyFacts(isRefused: true)))
+        let ahead = w.notes.ahead
+        #expect(ahead.map(\.at) == before.map(\.at) && ahead.map(\.id) == before.map(\.id))
+        for note in ahead {
+            #expect(note.content.title == Self.maybe)
+            #expect(note.content.body.hasSuffix("Scan it to read it here again, or forget it here."))
+            #expect(note.content.categoryIdentifier.hasSuffix(AlertNotificationIDs.forgetSuffix))
+        }
+        // it lets this iPhone in again: a glitch
+        await w.tell(.why(WhyFacts()))
+        #expect(w.notes.ahead.map(\.at) == before.map(\.at))
+        #expect(w.notes.ahead.allSatisfy { $0.content.title == "No data" })
+    }
+
+    /// It rang already, and the sensor is heard only then: as at 5:45 PM.
+    @Test func theOneThatIsUpSaysItWithoutASound() async {
+        let w = await World()
+        w.clock.advance(by: 21 * 60)
+        w.wake.ring()
+        await w.logic.settled()
+        #expect(w.notes.noData?.title == "No data")
+        let rang = w.notes.rang
+        await w.tell(.why(WhyFacts(state: .sensorQuiet, isRefused: true)))
+        #expect(w.notes.noData?.title == Self.maybe && w.notes.noData?.sound == nil && w.notes.rang == rang)
+        // six refusals, one a minute: certain
+        await w.tell(.why(WhyFacts(state: .sensorTaken, isRefused: true)))
+        #expect(w.notes.noData?.title == "No data · another phone has the sensor" && w.notes.rang == rang)
+        #expect(w.notes.ahead.allSatisfy { $0.content.title == "No data · another phone has the sensor" })
+        // swiped away it stays away
+        w.logic.alerts.dismissed(.noData)
+        w.notes.up = [:]
+        await w.tell(.why(WhyFacts(state: .sensorQuiet, isRefused: true)))
+        #expect(w.notes.noData == nil && w.notes.ahead.allSatisfy { $0.content.title == Self.maybe })
+    }
+
+    /// Bluetooth is off: what the sensor did before that isn't the reason any more.
+    @Test func anotherReasonComesFirst() async {
+        let w = await World()
+        await w.tell(.why(WhyFacts(state: .bluetoothOff, isRefused: true)))
+        #expect(!w.notes.ahead.isEmpty && w.notes.ahead.allSatisfy { $0.content.title == "No data" })
+    }
+
+    /// *Forget This Sensor* on the notification, with Sukrara asleep or started for it: nothing rings any more, a note says so,
+    /// and it goes once a sensor is read here again.
+    @Test func forgottenFromTheNotification() async {
+        let w = await World()
+        await w.tell(.why(WhyFacts(isRefused: true)))
+        w.desk.forgets = { [desk = w.desk] in
+            desk.tell(.source(SourceFacts(person: .yours, kind: .sensor)))
+            desk.tell(.history(nil))
+        }
+        await w.logic.forgetSensorFromAlert()
+        #expect(w.notes.ahead.isEmpty && w.notes.noData == nil)
+        #expect(w.notes.stopped?.body.hasPrefix("This iPhone no longer reads the sensor.") == true)
+        #expect(w.notes.stopped?.sound == nil)
+        await w.tell(.source(SourceFacts(person: .yours, kind: .sensor, pairing: .paired)))
+        await w.tell(.history("me"))
+        #expect(w.notes.stopped == nil)
+    }
+
+    /// Following somebody, there is no sensor to forget.
+    @Test func whereNoSensorIsReadNothingIsForgotten() async {
+        let w = await World()
+        await w.tell(.source(SourceFacts(person: .theirs, kind: .sukrara)))
+        w.desk.forgets = { Issue.record("forgotten") }
+        await w.logic.forgetSensorFromAlert()
+        #expect(w.notes.stopped == nil)
+    }
+}

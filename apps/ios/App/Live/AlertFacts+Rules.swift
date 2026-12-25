@@ -63,6 +63,9 @@ nonisolated extension WhyFacts {
         case .maintenance: return ends(until)
         case .otherVersion(let thisApp): return .update(thisApp: thisApp)
         case .wearerQuiet: return .wearer(from: "phone")
+        case .sensorTaken: return .elsewhere(isSure: true)
+        // what rings is always planned for a time when nothing has come since
+        case .live, .sensorQuiet, .sensorElsewhere, .connecting: return isRefused ? .elsewhere(isSure: false) : nil
         case .theirSource(let status):
             if status.st == "maintenance" {
                 return ends(status.until.map { Date(timeIntervalSince1970: TimeInterval($0)) })

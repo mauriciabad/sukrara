@@ -12,7 +12,8 @@
     enum DebugScene: String, CaseIterable, Identifiable {
         case ordinary, saved, setChange, low, veryLow, afterCarbs, carbsAndStillLow, lowsMuted, muted, high
         case looking, lookingNew, notFound, connected, connectedLate
-        case noReadings, longQuiet, bluetoothOff, bluetoothRefused, sensorEnded, notificationsOff, warmUp, maintenance
+        case noReadings, longQuiet, elsewhere, taken, bluetoothOff, bluetoothRefused, sensorEnded, notificationsOff,
+            warmUp, maintenance
         case following, followingLow, followingQuiet, followingReadOnly, otherPhone, waiting, declined
         case firstStart, newSensor, invited, starting, notConnected
 
@@ -37,6 +38,8 @@
             case .connectedLate: "Scanned, connected, no reading"
             case .noReadings: "No readings"
             case .longQuiet: "No readings for hours"
+            case .elsewhere: "Sensor refused, then silent"
+            case .taken: "Sensor read by another phone"
             case .bluetoothOff: "Bluetooth off"
             case .bluetoothRefused: "Bluetooth refused"
             case .sensorEnded: "Sensor ended"
@@ -140,7 +143,7 @@
                 treatments = Self.night(before: now)
                 alerts.active = [.init(kind: .high, firedAt: now)]
                 alerts.card.status = .needed(.high)
-            case .noReadings, .longQuiet, .bluetoothOff, .bluetoothRefused, .sensorEnded:
+            case .noReadings, .longQuiet, .elsewhere, .taken, .bluetoothOff, .bluetoothRefused, .sensorEnded:
                 // `-quietHours 14`: for so long
                 let hours = UserDefaults.standard.double(forKey: "quietHours")
                 let last = now.addingTimeInterval(scene == .longQuiet ? -3600 * (hours > 0 ? hours : 4) : -25 * 60)
@@ -149,6 +152,8 @@
                 alerts.active = [.init(kind: .noData, firedAt: now)]
                 let state: WhyFacts.State =
                     switch scene {
+                    case .elsewhere: .sensorElsewhere
+                    case .taken: .sensorTaken
                     case .bluetoothOff: .bluetoothOff
                     case .bluetoothRefused: .bluetoothRefused
                     case .sensorEnded: .sensorEnded

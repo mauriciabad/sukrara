@@ -82,6 +82,21 @@ import Testing
         await desk.end()
     }
 
+    /// *Forget This Sensor* on a notification, and iOS started the app for just that: what was chosen is read before.
+    @Test func forgottenAsTheAppStarts() async {
+        let (servers, sensor) = (MadeUpServers(), HandSensor())
+        sensor.during = { sensor.isPaired = true }
+        var (desk, told) = await chosen(servers, sensor)
+        _ = await desk.scanSensor()
+        await desk.end()
+        (desk, told) = (servers.desk(sensor: sensor), Told())
+        desk.begin(told)
+        #expect(await desk.forgetSensor().isDone)
+        #expect(!sensor.isPaired && told.source.kind == .sensor && told.source.pairing == .none)
+        #expect(await told.until { $0.history == nil })
+        await desk.end()
+    }
+
     /// Once nobody reads it any more, what it left is listed like any other's, and can be deleted.
     @Test func whatItLeftCanBeDeleted() async {
         let (servers, sensor) = (MadeUpServers(), HandSensor())

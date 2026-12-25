@@ -32,7 +32,10 @@ nonisolated struct WhyFacts: Equatable, Sendable {
         case connecting(FirstLink)
         /// Nothing comes from the sensor.
         case sensorQuiet
-        /// Another phone or app scanned the sensor since and reads it now.
+        /// The last that was heard of the sensor is that it turned this iPhone away: most likely another phone or app scanned it
+        /// and has it. Out of reach just after a glitch looks the same, so nobody says it for certain.
+        case sensorElsewhere
+        /// Another phone or app scanned the sensor since and reads it now: it turned this iPhone away again and again.
         case sensorTaken
         case bluetoothOff
         /// The person didn't let Sukrara use Bluetooth: turning it on in Control Center doesn't help.
@@ -61,8 +64,11 @@ nonisolated struct WhyFacts: Equatable, Sendable {
     var until: Date?
     /// The sensor was scanned and has given no reading since: whatever `state` says, nothing here can warn of a low yet.
     var isFirst = false
+    /// It turns this iPhone away. What iOS is given to ring later says it from the first time on: the app may not run again
+    /// before that. Home waits until readings are missing (`sensorElsewhere`).
+    var isRefused = false
 
-    /// iOS finds a sensor it never met only while Sukrara is on the screen (`BluetoothRadio.search`).
+    /// iOS finds a sensor it never met surest while Sukrara is on the screen (`BluetoothRadio.search`).
     var needsOpenApp: Bool { if case .connecting(let link) = state { !link.isConnected } else { false } }
 }
 

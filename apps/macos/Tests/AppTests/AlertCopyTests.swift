@@ -90,6 +90,8 @@ import Testing
             case "update": .update(thisApp: true)
             case "update_wearer": .update(thisApp: false)
             // #265: which side of a follow is quiet (`wearer_phone`, `wearer_<src>`)
+            case "elsewhere": .elsewhere(isSure: true)
+            case "elsewhere_unsure": .elsewhere(isSure: false)
             case let w? where w.hasPrefix("wearer_"): .wearer(from: String(w.dropFirst("wearer_".count)))
             default: nil
             }
@@ -114,6 +116,7 @@ import Testing
             case "unmute": return text.unmute
             case "treatment": return text.treatment
             case "update": return text.update
+            case "forget": return text.forget
             case "mute_input": return text.mutePlaceholder
             case "mute_send": return text.muteButton
             default: return nil

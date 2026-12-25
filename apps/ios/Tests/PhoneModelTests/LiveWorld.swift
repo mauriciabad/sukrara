@@ -161,7 +161,11 @@ final class HandDesk: Desk {
     func stopFollowing() async -> Answer { .success(()) }
     func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.offline) }
     func signInToLibreView(email: String, password: String) async -> Answer { .failure(.offline) }
-    func forgetSensor() async -> Answer { .success(()) }
+    var forgets: () -> Void = {}
+    func forgetSensor() async -> Answer {
+        forgets()
+        return .success(())
+    }
     func log(_ entries: [Treatment]) async -> Answer? { takes }
 }
 

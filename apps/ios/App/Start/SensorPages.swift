@@ -291,23 +291,39 @@ private struct NoAnswerPage: View {
     }
 }
 
+extension View {
+    /// The question behind every *Forget This Sensor*.
+    func asksToForgetSensor(_ isAsking: Binding<Bool>, _ problem: Binding<Problem?>) -> some View {
+        modifier(AsksToForgetSensor(isAsking: isAsking, problem: problem))
+    }
+}
+
+private struct AsksToForgetSensor: ViewModifier {
+    @Binding var isAsking: Bool
+    @Binding var problem: Problem?
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Forget this sensor?", isPresented: $isAsking, titleVisibility: .visible) {
+            Button("Forget", role: .destructive) { Task { problem = await model.forgetSensor() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
+            )
+        }
+    }
+}
+
 /// The sensor goes back to the phone that read it before; in Settings › Sensor too.
 struct BackToOtherPhoneSection: View {
     @Binding var problem: Problem?
-    @Environment(AppModel.self) private var model
     @State private var isForgetting = false
 
     var body: some View {
         Section {
             Button("Forget This Sensor", role: .destructive) { isForgetting = true }
-                .confirmationDialog("Forget this sensor?", isPresented: $isForgetting, titleVisibility: .visible) {
-                    Button("Forget", role: .destructive) { Task { problem = await model.forgetSensor() } }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text(
-                        "The sensor goes on, for whoever scans it next. This iPhone gets no readings and rings no alerts until you scan a sensor or choose another source. The readings stay."
-                    )
-                }
+                .asksToForgetSensor($isForgetting, $problem)
         } header: {
             Text("Back to Your Other Phone")
         } footer: {
