@@ -131,13 +131,9 @@ final class OutsideTheApp: Outside {
 
     private func updateActivity(_ facts: OutsideFacts, mayStart: Bool = false) {
         let inFront = mayStart || UIApplication.shared.applicationState == .active
-        let state = snapshot(facts).flatMap { snapshot in
-            snapshot.data.latest.flatMap {
-                GlucoseActivity.state(snapshot, at: Date(timeIntervalSince1970: $0.t))
-            }
-        }
-        // from then on the value is no longer now's: the widget draws it struck through, with its time
-        let stale = facts.card?.latest.map { Date(timeIntervalSince1970: $0.t + ($0.stale ?? 300)) }
+        let snapshot = snapshot(facts)
+        let picture = snapshot.flatMap { ActivityPicture($0.data) }
+        let state = picture.flatMap { picture in snapshot.flatMap { GlucoseActivity.state($0, at: picture.at) } }
         let release = ThisApp.time.take("live activity")
         let before = line
         newest += 1
@@ -149,12 +145,13 @@ final class OutsideTheApp: Outside {
             if !inFront { _ = await atMost(Self.patience) { await PhoneAlerts.shared.settled() } }
             // several at once: only the last one is worth iOS's time, and what may start one
             guard mine == newest || inFront else { return }
-            await bring(state, stale: stale, inFront: inFront, alertsGoOn: facts.ownSensor)
+            await bring(
+                state, stale: picture?.stale, mayStart: inFront && picture?.starts == true, alertsGoOn: facts.ownSensor)
         }
     }
 
     private func bring(
-        _ state: GlucoseActivity.ContentState?, stale: Date?, inFront: Bool, alertsGoOn: Bool
+        _ state: GlucoseActivity.ContentState?, stale: Date?, mayStart: Bool, alertsGoOn: Bool
     ) async {
         let all = Activity<GlucoseActivity>.activities
         var running = all.filter { $0.activityState == .active || $0.activityState == .stale }
@@ -167,7 +164,7 @@ final class OutsideTheApp: Outside {
         }
         let age = life.age(at: .now)
         let content = ActivityContent(state: state, staleDate: stale)
-        if inFront, running.isEmpty || age > ActivityLife.old, life.staysAway(at: .now) == nil, isAllowed {
+        if mayStart, running.isEmpty || age > ActivityLife.old, life.staysAway(at: .now) == nil, isAllowed {
             if let new = try? Activity.request(attributes: GlucoseActivity(), content: content) {
                 life.started(new.id, at: .now, build: Self.build)
                 for a in all where a.id != new.id { await Self.end(a) }

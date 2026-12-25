@@ -61,12 +61,14 @@ final class LiveLogic: Logic {
     private var toldAlerts: AlertFacts?
     private let line = Line()
     private var beat: Task<Void, Never>?
+    /// Where iOS says that the clock or the time zone was changed.
+    private let changes: NotificationCenter
     private var clockChanges: [any NSObjectProtocol] = []
 
     init(
         desk: any Desk, files: LiveFiles, notifier: any AlertNotifying, outside: (any Outside)?,
         clock: any TimeSource = PhoneClock(), wake: any WakeScheduling = TaskWake(),
-        zone: @escaping () -> TimeZone = { .current }
+        zone: @escaping () -> TimeZone = { .current }, changes: NotificationCenter = .default
     ) {
         files.prepare()
         let clock = ListeningClock(clock)
@@ -74,6 +76,7 @@ final class LiveLogic: Logic {
         self.files = files
         self.clock = clock
         self.outside = outside
+        self.changes = changes
         kept = files.source(clock)
         state = files.loadSource()
         lookFile = files.look(clock)
@@ -92,7 +95,7 @@ final class LiveLogic: Logic {
 
     isolated deinit {
         beat?.cancel()
-        clockChanges.forEach(NotificationCenter.default.removeObserver)
+        clockChanges.forEach(changes.removeObserver)
         line.stop()
     }
 
@@ -104,9 +107,11 @@ final class LiveLogic: Logic {
         line.add { [weak self] in await self?.resume() }
         alerts.onUIChange = { [weak self] in self?.tellAlerts() }
         alerts.setWhy { [weak self] in self?.why.inAlert }
+        // what waits in iOS goes by the night of the time zone it was planned in. An app that sleeps isn't woken for either: iOS
+        // tells it the next time it runs, in front or not, before anything else (Apple, "Processing queued notifications")
         for change in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
             clockChanges.append(
-                NotificationCenter.default.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
+                changes.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
                     MainActor.assumeIsolated { self?.timeMoved() }
                 })
         }
