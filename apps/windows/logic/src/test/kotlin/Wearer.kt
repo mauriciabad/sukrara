@@ -200,6 +200,9 @@ class Wearer(
     fun treatments(): String =
         runBlocking { log.since(Instant.now().minusSeconds(86_400)).first().joinToString(" ") { "${it.kind} ${it.amount}" }.ifEmpty { "none" } }
 
+    /** What they call themselves. */
+    fun names() = sharing()?.followers.orEmpty().filter { it.active }.map { it.name }
+
     /** How many follow her now. */
     fun followers() = sharing()?.followers?.count { it.active } ?: 0
 

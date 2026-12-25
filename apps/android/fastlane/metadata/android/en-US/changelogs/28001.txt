@@ -1,0 +1,3 @@
+• Only your insulin and carbs go to your followers. When a phone changed from someone else's glucose to your own, theirs could go out as yours. If you did that, ask your followers to check the treatments of the 30 days before.
+• New in 0.28: your glucose in the car with Android Auto (Settings › Android Auto). Try it parked first.
+Coming from before 0.26? Update every phone and Mac that shares glucose, or followers get no low or high alert.

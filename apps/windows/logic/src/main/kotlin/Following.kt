@@ -59,11 +59,11 @@ data class AskedFollow(
 /** What the follower's engine stores: nothing while its wearer isn't the source ([open]), for what is here is of somebody else then. */
 class TheirReadings(private val to: ReadingsRepository) : ReadingsRepository by to {
     // a person change opens another history (Histories): nothing is deleted for a join or a leave
-    override suspend fun deleteAll() = 0
+    override suspend fun deleteAll(before: Instant?) = 0
 }
 
 class TheirTreatments(private val to: TreatmentsRepository, private val open: () -> Boolean) : TreatmentsRepository by to {
-    override suspend fun deleteAll() = Unit
+    override suspend fun deleteAll(before: Instant?) = Unit
 
     /** Refused as by a full disk: the engine doesn't count it as heard, and takes it when it comes again. */
     private fun refuse() {

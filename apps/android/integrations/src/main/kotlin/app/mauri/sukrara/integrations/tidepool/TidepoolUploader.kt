@@ -353,6 +353,8 @@ class TidepoolUploader(
             } else {
                 emptyList()
             }
+        // asked again after the read: what is stored may be another person's by now (#402)
+        if (role.first() != r) return
         val plan = TidepoolQueue.plan(rd, records, rs, s.glucose, s.treatments, notes = true, nowS = nowS, hold = hold)
         if (plan.count == 0) {
             if (!plan.isEmpty) rs = TidepoolQueue.applied(rs, plan, emptyMap(), nowS)
