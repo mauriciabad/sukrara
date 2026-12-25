@@ -510,11 +510,24 @@ So the item was marked `resolved` and the same submission was submitted again, w
 for Review* again. `stores.py`'s `submit_for_review` now does the same for any rejected submission (the `appstore`
 step), and `AppStoreVersionTest` covers it.
 
-**After approval**: 0.14.5 goes live, but it lacks four releases of fixes, among them the relay that filled the memory
-(#263, fixed in 0.18.0). There's no Mac change waiting for a release, so no release will submit 0.18.0 on its own.
-Before it goes as an update, the listing and the review notes have to cover the Mac's newer sources, Nightscout,
-LibreLinkUp and Dexcom Share (from 0.15.0, Dexcom Share from the version after 0.23.0; [review risk](#mac-app-store-review-risk-2026-11-11-186) covers none of them). Then
-`tools/release/release.py mac=0.18.0 --from appstore` submits it.
+### Mac App Store: 0.24.0 instead of 0.14.5 (2026-12-25)
+
+0.14.5 had waited 24 days since it was resubmitted. The owner decided on 2026-12-25 to take it out of review and submit
+**0.24.0**, build `24000.261225.455`, with a new listing that **names LibreLinkUp, Dexcom Share, CareLink and EasyView
+openly** as unofficial connections. Withdrawn at 2:12 PM, submitted at 2:14 PM through the API: *Waiting for Review*,
+automatic release after approval.
+
+- **Risk:** those services are read without their makers' permission, which guideline 5.2.2 may ask for (Dexcom's terms
+  forbid it: [56](56-dexcom-share.md)). The description and the review notes say that Sukrara isn't authorised by them. If
+  App Review asks for an authorisation, there is none: say so, and decide with the owner about a version without them.
+- **No test account:** each service holds a real person's health data. The notes point the reviewer to the Settings
+  previews with made-up data (2.1).
+- **The iPhone doesn't wait for the Mac, nor the Mac for it:** each platform is submitted and reviewed by itself
+  ([Apple](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/overview-of-submitting-for-review)).
+  They share the name, the subtitle, the categories, the age rating and the privacy link. The subtitle *Glucose in your
+  menu bar* has to change with the iPhone's version.
+- **While it waits:** no other version can be submitted (`release.py` leaves later ones on TestFlight), and taking it out
+  starts the review over.
 
 ### Mac App Store: the listing (entered 2026-11-11)
 
@@ -528,10 +541,10 @@ keywords, no accuracy claim, no dosing advice, the not-a-medical-device statemen
 | Where | en-US | es-ES |
 |---|---|---|
 | App Information › Name / Subtitle | *Sukrara* / `Glucose in your menu bar` | *Sukrara* / `Glucosa en la barra de menús` |
-| Promotional text (≤ 170) | `The glucose of someone you look after, live in your Mac's menu bar, with alerts when it goes low or high. End-to-end encrypted, no account.` | `La glucosa de alguien a quien cuidas, en directo en la barra de menús de tu Mac, con alertas cuando baja o sube. Cifrada de extremo a extremo, sin cuenta.` |
+| Promotional text (≤ 170) | `Glucose in your Mac's menu bar, yours or that of someone you look after, with the insulin pump and alerts when it goes low or high. Free, no ads, no tracking.` | `La glucosa en la barra de menús de tu Mac, la tuya o la de quien cuidas, con la bomba de insulina y alertas si está baja o alta. Gratis, sin anuncios ni rastreo.` |
 | Keywords (≤ 100) | `diabetes,CGM,blood sugar,widget,alarm,alert,follow,caregiver,family,parent,type 1,T1D,monitor,sugar` | `diabetes,CGM,azúcar,widget,alarma,alerta,seguir,cuidador,familia,padres,tipo 1,DM1,monitor,glucemia` |
-| Description | 2618 characters, below | 2856 characters, the same in Spanish (the Mac app's own words: *barra de menús*, *móvil*, *Concentración*, *urgente*) |
-| Screenshots | 6 at 2880 × 1800 (`~/Pictures/sukrara-appstore/en/`) | 6 (`…/es/`) |
+| Description | 3765 characters, below | 3993 characters, the same in Spanish (the Mac app's own words: *barra de menús*, *móvil*, *Concentración*, *urgente*) |
+| Screenshots | 7 at 2880 × 1800 (`~/Pictures/sukrara-appstore/0.24.0/en/`) | 7 (`…/es/`) |
 | Support / Marketing URL | https://sukrara.mauri.app/mac/ / https://sukrara.mauri.app/ | the same |
 | App Privacy › Privacy Policy URL | https://sukrara.mauri.app/privacy | the same |
 
@@ -548,47 +561,61 @@ consensus goals are self-care guidance). Judgement calls: *Messaging and Chat: N
 publishing feature; Play's IARC answer "users exchange text" is broader and stays as it is). *Infrequent* medical
 content would lower the rating but isn't true for this app. GlucoseBar is 16+ too.
 
-**Description (en-US)** (the Spanish text is in App Store Connect; the two lines that said *card* changed on 2026-12-17, to
-paste there with the next version):
+**Description (en-US)**, as submitted with 0.24.0 on 2026-12-25 (the Spanish text, with the same facts, is in App Store
+Connect):
 
 ```text
-Sukrara shows the glucose of someone you look after in your Mac's menu bar, and alerts you when it goes too low or too high, changes fast, or stops arriving.
+Sukrara shows glucose in your Mac's menu bar, yours or that of someone you look after, and alerts you when it goes too low or too high, changes fast, or stops arriving.
 
-Sukrara for Mac follows a person who wears a glucose sensor and shares their readings from the Sukrara app on their phone. The Mac reads no sensor itself: it shows what their phone sends, end-to-end encrypted, over the internet or over Bluetooth nearby. It can also show the glucose from Juggluco on your home network.
+Where the glucose comes from
+Sukrara for Mac reads no sensor itself. Choose where it gets the glucose:
+• The Sukrara phone app (sukrara.mauri.app), yours or the one of someone who invites you: end-to-end encrypted, over the internet or over Bluetooth nearby.
+• Your Nightscout site.
+• LibreLinkUp, with your LibreLinkUp account.
+• Dexcom Share, with the account of the Dexcom app, where Share must be on with a follower. Nobody has tried it with a real Dexcom yet.
+• CareLink, for a MiniMed 780G pump and its sensor.
+• Juggluco on your home network.
+LibreLinkUp, Dexcom Share, CareLink and EasyView are other companies' services, and Sukrara's connections to them are unofficial. They can change or stop any day. Sukrara says so when one stops.
 
 Glucose at a glance
 • The value in its range colour, with its trend arrow, in the menu bar; struck through when it gets old.
-• Click it for the glucose, the metrics and a graph you can scroll back 31 days.
+• Click it for the glucose, the metrics and a graph that you can scroll back and zoom.
 • Desktop widgets with your glucose and the graph.
 • VoiceOver reads the value, trend and range in one sentence, and a keyboard shortcut reads the glucose aloud from any app.
 
 Alerts
-• Very low, low, high, very high and extremely high alerts, rising or falling fast, and no readings, with your own thresholds and sounds or the wearer's.
+• Very low, low, high, very high and extremely high, rising or falling fast (off until you turn them on), no data and sensor ended, with your own alert levels or those of the person you follow, and the sounds you choose on this Mac.
+• Night alerts with settings of their own.
 • Mute them for a while and unmute them from the menu bar, or send a test alert any time.
-• When you allow it, alerts come through a Focus as Time Sensitive notifications.
-• A Mac that is asleep, offline or muted can't ring: keep the alarms on the wearer's phone on.
+• When you allow it, the alerts set to ring like an alarm come through a Focus as Time Sensitive notifications. At first those are very low and extremely high.
+• A Mac that is asleep, offline or muted can't ring: keep the alarms of the sensor's own app or pump on.
+
+Insulin pump
+• Active insulin beside the glucose and along the graph, what the pump is doing, and what's left in it.
+• A MiniMed 780G through CareLink, a Medtrum Nano through EasyView, or a pump that AAPS, Loop or Trio sends to your Nightscout site. Nobody has tried the Medtrum or the Nightscout ones with a real pump yet.
+• Sukrara only reads a pump. It never controls one and never works out a dose.
 
 Follow someone
-• Open their invite link, scan its QR code with the Mac's camera, or pair nearby over Bluetooth and compare a 6-digit code. The wearer approves every follower.
-• No account to create and no server to host.
+• Open their invite link, scan its QR code with the Mac's camera, or pair nearby over Bluetooth and compare a 6-digit code. They approve every follower.
+• Sukrara has no account of its own to create, and no server to host.
 
 Treatments and reports
-• The wearer's insulin, carbs and notes on the chart, and your own when they allow it.
-• A glucose report for 1, 7, 14 or 30 days (time in ranges, average, GMI, variability), and CSV export.
+• Insulin, carbs and notes on the graph. Add yours, or theirs when they allow it.
+• A glucose report for 1, 7, 14, 30 or 90 days (time in ranges, average, GMI, variability), and CSV export.
 
 Private by design
-• Readings travel end-to-end encrypted from the wearer's phone to your Mac and stay on your Mac for 31 days. The developer receives none of it: no analytics, no ads, no tracking.
+• Your readings stay on your Mac. Each sign-in is kept there and goes only to its own service. What you log leaves your Mac only for the person you follow or your Nightscout site. The developer receives none of it: no analytics, no ads, no tracking.
 • Free and open source (GPL-3.0): github.com/mauriciabad/sukrara
 • In English and Spanish.
 
 What you need
 • A Mac with Apple silicon and macOS 15 or newer.
-• Someone who shares their glucose with the Sukrara phone app (sukrara.mauri.app) and sends you an invite, or Juggluco on your home network.
+• One of the glucose sources above.
 
 Important
 Sukrara is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Values can be wrong, late or missing, and alerts may not ring. Don't base treatment decisions on Sukrara: check the sensor's own app or a blood glucose meter, and ask your doctor or diabetes care team for medical advice. Sukrara is an early preview.
 
-Sukrara is not affiliated with Juggluco or with any sensor maker.
+Sukrara is not affiliated with, or authorised by, Juggluco, Nightscout, Abbott, Dexcom, Medtronic, Medtrum or any other sensor or pump maker.
 ```
 
 The description named *Android* once, under *What you need* ("with Sukrara on their Android phone"), on the reading
@@ -596,62 +623,43 @@ that guideline 2.3.10 allows another platform the app really works with. App Rev
 now names the Sukrara phone app and its site. The change was made on 2026-12-01 in both languages
 ([rejected](#mac-app-store-rejected-2026-11-30-guideline-2310)).
 
-**For the first App Store version with the pump (drafted 2026-12-16, #315; not entered).** 0.14.5, in review, shows no
-pump: leave its listing as it is. These go in with the version that replaces it (0.22.1 or newer), in the same
-submission. The name, the subtitle, the keywords and the pictures stay (no maker's name belongs in the first three).
-
-| Field | en-US | es-ES |
-|---|---|---|
-| Promotional text (≤ 170) | `The glucose and insulin pump of someone you look after, or your own, live in your Mac's menu bar, with alerts when glucose goes low or high. No account.` | `La glucosa y la bomba de insulina de alguien a quien cuidas, o las tuyas, en la barra de menús de tu Mac, con alertas si la glucosa baja o sube. Sin cuenta.` |
-| Description, a section after *Glucose at a glance* / *La glucosa de un vistazo* | below | below |
+**Review notes** (App Review Information › Notes), as submitted with 0.24.0:
 
 ```text
-Insulin pump
-• Active insulin beside the glucose and along the chart, what the pump is doing, and what's left in it.
-• The pump of the person you follow, or your own: a MiniMed 780G through CareLink, or a pump that AAPS, Loop or Trio sends to your Nightscout site. Only the MiniMed 780G was tried with a real pump so far.
-• Sukrara only reads a pump. It never controls one and never suggests a dose.
+What changed since the version you had (0.14.5): new sources (Nightscout, LibreLinkUp, Dexcom Share, CareLink); an insulin pump's active insulin and status, read only, and alerts when the pump of the person followed stops giving insulin; the infusion set's days; a sensor-ended alert; a question to check the set when a high doesn't come down after a bolus; a 90-day glucose report; new Settings pages; and a helper that opens Sukrara again after a crash.
+
+Sukrara for Mac shows glucose in the menu bar. It reads no sensor and measures nothing. The person chooses the source: the Sukrara app on their phone (Android) or on the phone of someone who invites them, a Nightscout site, LibreLinkUp, Dexcom Share, CareLink, or Juggluco on the home network.
+
+Sign-in: Sukrara has no account. LibreLinkUp, Dexcom Share, CareLink, EasyView and Nightscout ask for the person's own account there, which holds a real person's health data, so we have no test account to give. The sign-in is kept in the Keychain and sent only to that service. These connections are unofficial: Sukrara isn't affiliated with or authorised by those companies, and the description says so.
+
+Without a source, the app opens in the menu bar (no Dock icon) and its panel says "Not monitoring" and why. You can still review:
+- the setup window, which opens on first launch;
+- Settings (click the menu bar item, then Settings…): General, Source, Alerts, Readings, Graph, Metrics, Insulin Pump, Infusion Set;
+- Settings > Source > Choose Source…: every source; an online one opens its sign-in (CareLink's is Medtronic's own page). EasyView's is under Choose Pump… > Medtrum Nano;
+- Settings > Graph and Settings > Metrics: the glucose and the graph drawn with made-up data, marked Example, so you can see them without a source;
+- Settings > Alerts: open an alert and choose Send Test Alert, a real notification with that alert's sound;
+- About Sukrara (Settings > General, or right-click the menu bar item): the version, the reminder that Sukrara isn't a medical device, and the privacy policy.
+
+Not a medical device: setup, About and the description say that values can be wrong, late or missing, and tell people to check their sensor's app or a meter and ask their doctor. While glucose is low or high, the panel and the desktop widgets can show a short reminder, "Eat carbs" or "Take insulin". It never works out or suggests an amount, and never controls a pump.
+
+Data: from the phone app, readings travel end-to-end encrypted (NIP-44) through public Nostr relays the developer doesn't run, or over Bluetooth nearby. What the app reads stays on the Mac. Insulin, carbs and notes that the person adds go only to the person they follow, when allowed, or to the Nightscout site they chose as the source (on from the start; Treatments both ways turns it off). No analytics, ads or crash reporting; the developer receives nothing.
+
+Entitlements: network client (the source the person chose), Bluetooth (the phone nearby), camera (scanning an invite QR code, nothing recorded), user-selected files (CSV export, importing a QR code image). A small helper inside the app opens Sukrara again after a crash, never after Quit. Open at login is a switch the person turns on.
+
+Free software (GPL-3.0-or-later) by its only author: https://github.com/mauriciabad/sukrara
 ```
-
-```text
-Bomba de insulina
-• La insulina activa junto a la glucosa y a lo largo de la gráfica, lo que hace la bomba y lo que le queda.
-• La bomba de la persona a la que sigues, o la tuya: una MiniMed 780G con CareLink, o una bomba que AAPS, Loop o Trio envíe a tu sitio de Nightscout. De momento solo se ha probado la MiniMed 780G con una bomba real.
-• Sukrara solo lee la bomba. Nunca la controla ni sugiere una dosis.
-```
-
-Three older lines of the description become wrong with that version and change in the same edit, in both languages:
-*It can also show the glucose from Juggluco on your home network* and *What you need* also name a Nightscout site,
-LibreLinkUp, Dexcom Share (from the version that has it, as not yet tested) and CareLink, and the last line reads *Sukrara is not affiliated with Juggluco or with any sensor or pump
-maker*. **Review risk:** CareLink, LibreLinkUp and Dexcom Share are read without their makers' permission, which guideline
-5.2.2 may ask for (Dexcom's terms forbid it: [56](56-dexcom-share.md)); the [review risk](#mac-app-store-review-risk-2026-11-11-186) above assumed no maker's service at all.
-The owner decides before submitting.
-
-**Review notes** (App Review Information › Notes, 1971 characters). They say:
-
-- Sukrara has no account, so there's no sign-in to give.
-- Without a wearer, the panel says *Not monitoring: not following anyone yet*.
-- What the reviewer can try: setup, every Settings pane, *Settings › Alerts › an alert › Details… › Send Test Alert*,
-  and About with the medical reminder and the privacy link.
-- The not-a-medical-device wording.
-- Where the data goes: end-to-end encrypted, through relays the developer doesn't run, kept 31 days.
-- Why each entitlement is there.
-- The GPL source.
-
-They hold one placeholder, **`[VIDEO LINK TO ADD]`**. It stands for a video of the Mac following a test wearer: a
-release or TestFlight Mac following an emulator debug build with the synthetic sensor, pointed at the public relays
-for that recording only. Never the owner's data. Replace the placeholder with the link, or delete that line before
-submitting.
 
 **Screenshots**: made by `assets/brand/sukrara/appstore/` (the README there has the commands) from `sukrara-snap`
-renders with synthetic data only (Marta, the made-up day). The pictures are in `~/Pictures/sukrara-appstore/{en,es}/`,
-outside the repo:
+renders with synthetic data only (Marta, the made-up day). The pictures of 0.24.0 are in
+`~/Pictures/sukrara-appstore/0.24.0/{en,es}/`, outside the repo:
 
 1. `01-hero`: menu bar + panel
 2. `02-alerts`: a low with its mute + Settings › Alerts
-3. `03-follow`: nearby pairing code
-4. `04-widgets`: live and aged
-5. `05-report`: Add Treatment + Glucose Report
-6. `06-dark`: the scrolled chart
+3. `03-pump`: the panel with a pump
+4. `04-follow`: nearby pairing code
+5. `05-widgets`: live and aged
+6. `06-report`: Add Treatment + Glucose Report
+7. `07-dark`: the scrolled chart
 
 None shows an *Eat carbs* / *Take insulin* pill or an update row. Making them showed the Spanish report's period
 picker in English (*7 days*): the catalog key was `%@ days` where the code looks up `%lld days`. It's fixed in the
@@ -1419,9 +1427,8 @@ Prepared 2026-12-16 (#329); sent so far: only what the table says. Every other f
 | Google Play | Release notes: `apps/android/fastlane/metadata/android/<lang>/changelogs/25000.txt` (the release tool sends them with the build) | en-US, es-ES | not sent: Play went from 0.19.0 to 0.26.0, with 26000.txt (2026-12-23) |
 | Google Play | Short description, full description (above) | en-US, es-ES | once Play serves 0.26.0, never before |
 | Google Play | The exact-alarm text ([above](#exact-alarm-declaration)) | en | only if Play asks: the form has no text field |
-| App Store | Nothing | | while 0.14.5 is in review |
-| App Store | *What's New*: `apps/macos/AppStore/whats-new/<lang>/22001.txt` (the release tool sends it) | en-US, es-ES | with the version that follows 0.14.5 |
-| App Store | Promotional text, the pump section and the three older lines of the description ([the listing](#mac-app-store-the-listing-entered-2026-11-11)) | en-US, es-ES | in that same submission, after the owner decides about naming CareLink and LibreLinkUp (5.2.2) |
+| App Store | Nothing | | while 0.24.0 is in review |
+| App Store | *What's New*: `apps/macos/AppStore/whats-new/<lang>/<versionCode>.txt` (the release tool sends it) | en-US, es-ES | with the version that follows 0.24.0 |
 | Homebrew | `desc` in the tap's `Casks/sukrara.rb` ([Homebrew](#homebrew)) | en | once the cask installs 0.22.1 |
 
 ### Google Play: what the owner does in Play Console, in order
