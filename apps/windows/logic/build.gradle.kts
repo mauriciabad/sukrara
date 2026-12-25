@@ -51,7 +51,8 @@ val picked =
                 "integrations/nightscout/site/N(s|ightscoutA|ightscoutS)[a-zA-Z]*.kt", "integrations/nightscout/site/SiteSleep.kt",
                 "integrations/dexcomshare/DexcomShareAccount.kt", "integrations/dexcomshare/DexcomShareSource.kt",
                 "integrations/minimed/CareLinkAccount.kt", "integrations/minimed/CareLinkChannel.kt", "integrations/minimed/CareLinkTimer.kt",
-                "integrations/minimed/CareLinkTreatments.kt", "integrations/upload/Uploads.kt", "integrations/CurrentSensor.kt",
+                "integrations/minimed/CareLinkTreatments.kt", "integrations/minimed/CareLinkSource.kt", "integrations/minimed/MiniMedPumpSource.kt",
+                "integrations/upload/Uploads.kt", "integrations/CurrentSensor.kt",
             ),
         "core/designsystem" to listOf("designsystem/source/WhosePumpState.kt", "designsystem/alerts/MuteText.kt", "designsystem/errors/UserErrors.kt"),
         "feature/settings" to listOf("feature/settings/follower/SettingsFromPort.kt", "feature/settings/source/SourceNow.kt"),
@@ -86,7 +87,7 @@ val notHere =
     listOf(
         // pictures (Roborazzi) and the notification card
         "**/graph/*ShotsTest.kt", "**/graph/GlucoseCoverTest.kt", "**/graph/CoverScenes.kt", "**/graph/CardScreenshotTest.kt", "**/graph/PillValueSizeTest.kt",
-        "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/BroadcastPlanTest.kt", "**/CareLinkChannelTest.kt",
+        "**/AlarmPolicyTest.kt", "**/AlertSoundPickerTest.kt", "**/BroadcastPlanTest.kt",
         "**/CareLinkCsvTest.kt", "**/CareLinkImportTest.kt", "**/CareLinkOnlineTest.kt", "**/CareLinkRoutesTest.kt",
         "**/ChannelsTest.kt", "**/ClinicSendsTest.kt", "**/ClinicSetTest.kt", "**/EasyViewPumpTest.kt",
         "**/ExporterTest.kt", "**/FileDatesTest.kt", "**/GarminAppsTest.kt", "**/GarminLinkTest.kt",
@@ -94,7 +95,7 @@ val notHere =
         "**/HistoryImporterTest.kt", "**/HistorySpoolTest.kt", "**/HookCodeTest.kt", "**/IconFitTest.kt",
         "**/LanPolicyTest.kt", "**/LibreViewNotesTest.kt", "**/LibreViewPayloadTest.kt", "**/LibreViewUploaderTest.kt",
         "**/LibreViewWebTest.kt", "**/LiveNotificationContentTest.kt", "**/LocalHttpServerTest.kt", "**/LockedBootTest.kt",
-        "**/MetricRoomTest.kt", "**/MiniMedIobTest.kt", "**/MiniMedLanguageTest.kt", "**/MiniMedPumpAlarmsTest.kt",
+        "**/MetricRoomTest.kt", "**/MiniMedChannelsTest.kt", "**/MiniMedIobTest.kt", "**/MiniMedLanguageTest.kt",
         "**/MiniMedSourceTest.kt", "**/NightscoutApiTest.kt", "**/NoDataAfterChangeTest.kt", "**/NotificationInputsTest.kt",
         "**/NotificationStyleSettingsTest.kt",
         "**/Omnipod5SourceTest.kt", "**/PhoneLockTest.kt", "**/PostGateTest.kt", "**/PumpWorld.kt",

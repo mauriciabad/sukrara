@@ -11,6 +11,7 @@ import app.mauri.sukrara.core.model.AlertQuietSide
 import app.mauri.sukrara.core.data.settings.MirroredGraph
 import app.mauri.sukrara.core.model.GlucoseState
 import app.mauri.sukrara.core.model.LinkUpdate
+import app.mauri.sukrara.core.model.OnlineHealth
 import app.mauri.sukrara.core.model.Person
 import app.mauri.sukrara.core.model.SensorState
 import app.mauri.sukrara.core.model.SourceKind
@@ -23,6 +24,7 @@ import app.mauri.sukrara.core.model.NotMonitoringReason
 import app.mauri.sukrara.feature.settings.source.SourceNow
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.librelinkup.LluSourceView
+import app.mauri.sukrara.integrations.minimed.CareLinkState
 import app.mauri.sukrara.monitor.alerts.AlertsUp
 import app.mauri.sukrara.monitor.alerts.NoDataWhy
 import app.mauri.sukrara.protocol.event.SettingsPayload
@@ -61,14 +63,14 @@ class States(
     /** In the order in which a change of whose glucose is told. */
     private val all =
         listOf(
-            combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, ::sourcesOf),
-            combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, ::glucoseOf),
-            combine(logic.hub.state, minutes) { s, _ -> whyOf(s, logic.moment.clock.now()) },
+            combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, logic.miniMed.setUp, ::sourcesOf),
+            combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, logic.miniMed.someoneElse, ::glucoseOf),
+            combine(logic.hub.state, logic.miniMed.clockBehind, minutes) { s, behind, _ -> whyOf(s, logic.moment.clock.now(), behind) },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
             combine(logic.hub.state, logic.sensorDates, ::sensorOf),
             logic.pumpHub.state.map(::pumpOf),
             logic.logbook.state,
-            combine(logic.hub.state, logic.source.data, logic.accountPump, ::wayOf),
+            combine(logic.hub.state, logic.source.data, logic.accountPump, logic.miniMed.health, ::wayOf),
             logic.follower.engine.wearerSettings.map(::sharedOf),
             combine(logic.following.state, logic.hub.state, logic.me.data, logic.people.data, untold, ::linkOf),
         ).map { it.distinctUntilChanged() }
@@ -104,6 +106,8 @@ class States(
             s: GlucoseState,
             answered: Long?,
             pumpArrows: Boolean,
+            /** The account that is read follows them. */
+            follows: Boolean,
         ): ToWindow =
             Glucose(
                 reading = s.latest?.let { Value(it.t.epochSecond, it.mgdl, WindowPresenter.flagOf(it.mgdl), it.rate, it.trend?.band, it.trend?.from?.name?.id()) },
@@ -115,13 +119,15 @@ class States(
                 awaits = s.spec != null && s.lastOfSource == null,
                 // a followed phone's log is its owner's; any other source leaves the log to this PC
                 ownLog = s.spec?.stream != true,
-                someoneElse = s.spec?.person == Person.Theirs,
+                someoneElse = s.spec?.person == Person.Theirs || follows,
                 pumpArrows = pumpArrows,
             )
 
         fun whyOf(
             s: GlucoseState,
             now: Instant,
+            /** By how many minutes the source knows the clock to be behind. */
+            behind: Long? = null,
         ): ToWindow {
             val link = s.link
             val broken = s.source as? SourceStatus.Interrupted
@@ -143,9 +149,10 @@ class States(
                             }
                     },
                 problem = broken?.problem?.name?.id().takeIf { quiet == null },
-                since = (broken?.since ?: link?.lastHeardAt.takeIf { quiet != null })?.epochSecond,
+                // the beginning of time: it has no reading at all
+                since = (broken?.since?.takeIf { it > Instant.EPOCH } ?: link?.lastHeardAt.takeIf { quiet != null })?.epochSecond,
                 until = (theirs?.until ?: broken?.until)?.epochSecond,
-                clockBehind = s.clockBehind?.ahead?.toMinutes(),
+                clockBehind = s.clockBehind?.ahead?.toMinutes() ?: behind,
                 update = link?.update?.let { if (it == LinkUpdate.ThisApp) "this" else "wearer" },
                 wearer = if (theirs != null) theirs.src else "phone".takeIf { quiet != null },
             )
@@ -225,6 +232,7 @@ class States(
             s: GlucoseState,
             source: SourceRecord,
             account: JsonObject?,
+            careLink: OnlineHealth? = null,
         ): ToWindow {
             val now = SourceNow(
                 spec = s.spec,
@@ -232,6 +240,8 @@ class States(
                 latest = s.lastOfSource?.t,
                 status = s.source,
                 other = s.link?.source,
+                // nobody signed in: that is where it stops
+                careLink = (careLink ?: OnlineHealth.SignedOut).takeIf { s.spec?.kind == SourceKind.MiniMed },
                 signedOut = s.spec?.online == true && s.notMonitoring == NotMonitoringReason.NoSensorYet,
             ).flow(0)
             return Flow(
@@ -257,9 +267,14 @@ class States(
             llu: LluSourceView,
             saved: LluAccount.Saved,
             histories: HistoryIndex,
+            miniMed: SourceSetUp,
         ): ToWindow {
             // one that an account still stands for isn't kept beside it: it comes back when that is chosen
-            val stand = listOfNotNull(llu.patient.ifEmpty { null }?.let { Whom(SourceKind.LibreLinkUp, it).key })
+            val stand =
+                listOfNotNull(
+                    llu.patient.ifEmpty { null }?.let { Whom(SourceKind.LibreLinkUp, it).key },
+                    miniMed.reads?.let { Whom(SourceKind.MiniMed, CareLinkState.whose(miniMed.account.orEmpty(), it)).key },
+                )
             return Sources(
                 chosen = spec?.let { Chosen(it.person.id, it.kind.id) },
                 list =
@@ -277,6 +292,7 @@ class States(
                             until = llu.until?.epochSecond,
                             ahead = llu.ahead?.let { Ahead(it.start.epochSecond, it.end.epochSecond) },
                         ),
+                        miniMed,
                         SourceSetUp(kind = SourceKind.Sukrara.id),
                     ),
                 kept =

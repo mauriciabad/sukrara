@@ -47,13 +47,14 @@ class Answers(
         }
 
     private suspend fun take(m: Question) {
-        if (m is SignIn && m.kind == SourceKind.LibreLinkUp.id) {
+        val signsIn = ((m as? SignIn)?.kind ?: (m as? SignInPage)?.kind).orEmpty()
+        if (signsIn == SourceKind.LibreLinkUp.id || signsIn == SourceKind.MiniMed.id) {
             // a second try takes the place of the first, whose account before is still the one to go back to
-            val was = signingIn.remove(m.kind)?.takeIf { it.job.isActive }
+            val was = signingIn.remove(signsIn)?.takeIf { it.job.isActive }
             was?.job?.cancelAndJoin()
-            val before = was?.before ?: logic.libreLinkUpAsIs()
+            val before = was?.before ?: if (MiniMed.isOf(m)) logic.miniMed.asIs() else logic.libreLinkUpAsIs()
             was?.before?.invoke()
-            signingIn[m.kind] = SigningIn(logic.scope.launch { answered(m) }, before)
+            signingIn[signsIn] = SigningIn(logic.scope.launch { answered(m) }, before)
             return
         }
         if (m is CancelSignIn) {
@@ -65,7 +66,7 @@ class Answers(
         }
         // what the person does with the account next stands on the sign-in: there is no way back behind it
         if (m is Choose || m is Patient || m is SignOut || m is Retry) signingIn.values.removeAll { !it.job.isActive }
-        if (m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite) logic.scope.launch { answered(m) } else answered(m)
+        if (m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite || m is SignOut && MiniMed.isOf(m)) logic.scope.launch { answered(m) } else answered(m)
     }
 
     private suspend fun answered(m: Question) {
@@ -93,6 +94,7 @@ class Answers(
             logic.alerts.process(input)
             return null
         }
+        if (MiniMed.isOf(m)) return logic.miniMed.answer(m, says)
         when (m) {
             is Seen -> logic.seen(m.slot, m.id)
 
@@ -149,6 +151,7 @@ class Answers(
             is ClockChanged -> {
                 lookAgain()
                 logic.scope.launch { logic.wakes.rang() }
+                logic.scope.launch { logic.miniMed.clockSet() }
             }
 
             is LogTreatment -> return logic.logbook.take(m.entry, m.history)

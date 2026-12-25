@@ -49,6 +49,7 @@ fun main(args: Array<String>) {
                 lock = if ("windows" in System.getProperty("os.name").lowercase()) KeyLock.Dpapi else KeyLock.None,
                 relays = servers.relays,
                 lluServer = servers.libreLinkUp,
+                careLinkServer = servers.careLink,
                 // the next start sets it aside and tells the window
                 restart = { why ->
                     System.err.println(why)
@@ -126,7 +127,7 @@ private fun end(
 }
 
 /** The start's own work, each piece of it telling that it goes on; then every state once. */
-private suspend fun begin(
+internal suspend fun begin(
     logic: Logic,
     pipe: Pipe,
 ): States {

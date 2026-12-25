@@ -109,6 +109,8 @@ class Setup(
     val relays: RelayAccess = RelayAccess.Public,
     /** Tests: a LibreLinkUp of this machine instead of Abbott's (scheme, host). */
     val lluServer: Pair<String, String>? = null,
+    /** The same for CareLink, instead of Medtronic's. */
+    val careLinkServer: Pair<String, String>? = null,
     val restart: (String) -> Unit,
 )
 
@@ -353,6 +355,10 @@ class Logic(
                     dexcom.sensorLife.map { l -> l?.let { SensorDates(it) } }
                 }
 
+                SourceKind.MiniMed -> {
+                    miniMed.sensorLife.map { l -> l?.let { SensorDates(it) } }
+                }
+
                 else -> {
                     flowOf(null)
                 }
@@ -375,6 +381,22 @@ class Logic(
     ): String? {
         withTimeoutOrNull(SENT_MS) { changing.first { it == 0 } } ?: return "changed"
         return still.withLock { if (changing.value > 0 || about != null && about != sentHistory()) "changed" else block() }
+    }
+
+    /** MiniMed, through CareLink: its account, whom it reads, and their glucose, boluses, meals and pump. */
+    val miniMed: MiniMed by lazy { MiniMed(this, start.careLinkServer) }
+
+    /** [change] is what MiniMed reads from now on: [another] person's, [same] as in [choose]. */
+    suspend fun readMiniMed(
+        another: Boolean,
+        same: Boolean?,
+        change: suspend () -> Unit,
+    ) {
+        if (source.data.first().spec?.kind != SourceKind.MiniMed) return change()
+        asked {
+            if (another) people.update { it.changed().copy(said = SaidOf(SourceKind.MiniMed.id, same)) }
+            change()
+        }
     }
 
     val presenter = WindowPresenter(send, ::because) { clock.now().epochSecond }
@@ -410,6 +432,7 @@ class Logic(
         spec.flatMapLatest { s ->
             when (s?.kind) {
                 SourceKind.LibreLinkUp -> libreLinkUp.uploader.map { it?.answeredAt?.epochSecond }
+                SourceKind.MiniMed -> miniMed.answeredAt
                 SourceKind.Sukrara -> combine(hub.state.map { it.link?.source }, quietS) { w, quiet -> w?.saidAt(quiet)?.epochSecond }
                 else -> flowOf(null)
             }
@@ -516,6 +539,7 @@ class Logic(
         source.heal()
         // `sources` says who is signed in, before `ready`
         libreLinkUp.account.load()
+        miniMed.load()
         follower.engine.load()
         step("readings")
         hub.start()
@@ -537,6 +561,7 @@ class Logic(
     fun follow() {
         following.start()
         scope.keep("leaves") { follower.leaves?.resume() }
+        miniMed.start()
         scope.keep("source", vital = true) {
             combine(reading, asks) { _, n -> n }.collectLatest { n ->
                 // as they are now: the two flows may bring what was asked before what it changed
@@ -544,6 +569,7 @@ class Logic(
                 theirs.value = false
                 heard.value = false
                 here.value = null
+                if (spec?.kind != SourceKind.MiniMed) miniMed.leave()
                 withContext(NonCancellable) { settle(spec, whom) }
                 settled.value = n
                 // more is asked already: it begins again right away
@@ -569,11 +595,12 @@ class Logic(
             SourceKind.LibreLinkUp -> r.libreLinkUpPatient
             SourceKind.Nightscout -> r.nightscoutUrl
             SourceKind.DexcomShare -> r.dexcomShareAccount
+            SourceKind.MiniMed -> miniMed.who.value.orEmpty()
             else -> ""
         }.ifEmpty { null }?.let { Whom(kind!!, it) }
 
     private val reading: Flow<Pair<SourceSpec?, Whom?>> by lazy {
-        combine(source.data, following.whom, ::readsNow)
+        combine(source.data, following.whom, miniMed.who) { r, link, _ -> readsNow(r, link) }
             .distinctUntilChanged { a, b -> a.first == b.first && a.second?.key == b.second?.key }
     }
 
@@ -646,6 +673,7 @@ class Logic(
         when (w.kind) {
             SourceKind.LibreLinkUp -> lluState.data.first().let { s -> s.people.firstOrNull { it.id == w.id }?.name ?: s.name }
             SourceKind.Nightscout -> w.id.substringAfter("://")
+            SourceKind.MiniMed -> miniMed.nameOf(w.id)
             else -> null
         }?.ifEmpty { null }
 
@@ -654,6 +682,7 @@ class Logic(
      * store and rule; a change that can't be ended once it is on the disk ends the process, whose next start opens the new one.
      */
     private suspend fun open(to: HistoryIndex) {
+        miniMed.leave()
         val before = people.now().now
         val empty = readings.span().count == 0 && data.treatments.recent(Instant.EPOCH, 1).isEmpty() && data.pumpStore.attached().isEmpty()
         changing.update { it + 1 }
@@ -742,6 +771,7 @@ class Logic(
             SourceKind.LibreLinkUp -> libreLinkUp
             SourceKind.Nightscout -> nightscout
             SourceKind.DexcomShare -> dexcom
+            SourceKind.MiniMed -> miniMed.reads(here.value)
             else -> null
         }
 
@@ -780,6 +810,7 @@ class Logic(
         people.update { it.changed() }
         // the next account's person is no longer compared with them
         lluState.update { s -> if (Whom(SourceKind.LibreLinkUp, s.held).key in gone.people) s.copy(held = "") else s }
+        miniMed.forget(gone.people)
         return true
     }
 
@@ -796,7 +827,7 @@ class Logic(
             }
         val patient = source.data.first().libreLinkUpPatient
         val state = lluState.data.first()
-        val index = people.now()
+        val histories = historiesAsIs(SourceKind.LibreLinkUp)
         return {
             when {
                 secret != null -> data.secureStore.write(LluAccount.NAME, secret)
@@ -805,23 +836,35 @@ class Logic(
             libreLinkUp.account.load()
             libreLinkUp.keepPerson()
             lluState.update { state }
+            val before: suspend () -> Unit = { source.update { it.copy(libreLinkUpPatient = patient) } }
+            if (!histories(before)) before()
+            libreLinkUp.kick()
+        }
+    }
+
+    /**
+     * The histories as they are now. What it gives puts them back, with the account that `before` puts back, after a sign-in of [kind] that
+     * had read somebody already; false = it hadn't, and nothing was done.
+     */
+    suspend fun historiesAsIs(kind: SourceKind): suspend (before: suspend () -> Unit) -> Boolean {
+        val index = people.now()
+        return { before ->
             val here = people.now().current
             val was = index.all.firstOrNull { it.id == here.id }
-            if (source.data.first().spec?.kind == SourceKind.LibreLinkUp && (here.id != index.now || here.people != was?.people)) {
-                // it had read somebody already: what was here before is here again, and what began with them goes
+            val read = source.data.first().spec?.kind == kind && (here.id != index.now || here.people != was?.people)
+            if (read) {
+                // what was here before is here again, and what began with them goes
                 asked {
                     people.update { i ->
                         // what is about to go is nobody's from here on: the same person signed in again begins anew
                         val gone = if (was?.people.isNullOrEmpty()) i.with(i.current.copy(people = emptySet())) else i
                         gone.copy(said = SaidOf(back = if (here.id == index.now) SaidOf.NEW else index.now))
                     }
-                    source.update { it.copy(libreLinkUpPatient = patient) }
+                    before()
                 }
                 if (was?.people.isNullOrEmpty()) scope.keep("a history nobody read") { deleteKept(here.id) }
-            } else {
-                source.update { it.copy(libreLinkUpPatient = patient) }
             }
-            libreLinkUp.kick()
+            read
         }
     }
 
@@ -832,6 +875,6 @@ class Logic(
         const val BUILD = "0.1.0"
 
         /** The sources the window can choose now; the others come with their sign-ins (part 2). */
-        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp)
+        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp, SourceKind.MiniMed)
     }
 }
