@@ -47,9 +47,24 @@ public sealed class LogicWiringTests
     [InlineData("wss://relay.example", "https://api.example", "ws://127.0.0.1:9", "http://127.0.0.1:9")]
     [InlineData("ws://127.0.0.1.example:7447", "http://127.0.0.1@api.example", "ws://127.0.0.1:9", "http://127.0.0.1:9")]
     [InlineData("7447", "", "ws://127.0.0.1:9", "http://127.0.0.1:9")]
-    public void ADevRunsLogicAsksOnlyThisPC(string? relay, string? libreLinkUp, string asksRelay, string asksLibreLinkUp) =>
+    public void ADevRunsLogicAsksOnlyThisPC(string? relay, string? online, string asksRelay, string asks) =>
         WithLogic(null, folder => Assert.EndsWith(
-            $" --relay {asksRelay} --llu {asksLibreLinkUp}", DevLogic(folder, relay, libreLinkUp)?.Arguments));
+            $" --relay {asksRelay} --llu {asks} --easyview {asks} --carelink {asks} --nightscout {asks} --dexcom {asks}",
+            DevLogic(folder, relay, online)?.Arguments));
+
+    /// <summary>The same of the phones of its made-up home network: one without a server of this PC isn't there.</summary>
+    [Theory]
+    [InlineData("192.168.1.23=http://127.0.0.1:8769", "192.168.1.23=http://127.0.0.1:8769")]
+    [InlineData("192.168.1.23=http://127.0.0.1:8769,192.168.1.77=http://127.0.0.1:8770",
+        "192.168.1.23=http://127.0.0.1:8769,192.168.1.77=http://127.0.0.1:8770")]
+    [InlineData("192.168.1.23=http://192.168.1.23:17580,192.168.1.77=http://127.0.0.1:8770", "192.168.1.77=http://127.0.0.1:8770")]
+    [InlineData("192.168.1.23", null), InlineData("phone=http://127.0.0.1:8769", null), InlineData("", null)]
+    public void ItsHomeNetworkIsMadeUp(string told, string? phones) => WithLogic(null, folder =>
+    {
+        var arguments = DevLogic(folder, juggluco: told)!.Arguments;
+        if (phones == null) Assert.DoesNotContain("--juggluco", arguments);
+        else Assert.EndsWith($" --juggluco {phones}", arguments);
+    });
 
     /// <summary>A release build takes no addresses: it would ask the real services.</summary>
     [Theory, InlineData("release", false), InlineData("another", false), InlineData("test", true)]
@@ -59,12 +74,14 @@ public sealed class LogicWiringTests
         else Assert.Throws<InvalidOperationException>(() => DevLogic(folder));
     });
 
-    static LogicCommand? DevLogic(string folder, string? relay = null, string? libreLinkUp = null) =>
+    static LogicCommand? DevLogic(string folder, string? relay = null, string? online = null, string? juggluco = null) =>
         new AppServices(Plan(ServicesPlan.None)).Logic(name => name switch
         {
             "SUKRARA_LOGIC" => folder,
             "SUKRARA_DEV_RELAY" => relay,
-            "SUKRARA_DEV_LIBRELINKUP" => libreLinkUp,
+            "SUKRARA_DEV_JUGGLUCO" => juggluco,
+            "SUKRARA_DEV_LIBRELINKUP" or "SUKRARA_DEV_EASYVIEW" or "SUKRARA_DEV_CARELINK" or "SUKRARA_DEV_NIGHTSCOUT"
+                or "SUKRARA_DEV_DEXCOM" => online,
             _ => null,
         });
 

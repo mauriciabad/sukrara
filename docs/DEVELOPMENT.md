@@ -811,9 +811,11 @@ SUKRARA_DEV=1 SUKRARA_FIXTURE=1 artifacts/bin/Sukrara/debug/Sukrara.exe   # the 
 ```
 
 **Over the real logic** (docs/67), its sources read from servers on this PC only: `SUKRARA_LOGIC` = the folder that has a test build's `logic` in it
-(GitHub's `logic-windows-x64`), `SUKRARA_DEV_LIBRELINKUP=http://127.0.0.1:8766` for `tools/librelinkup-probe/fake.py`,
-`SUKRARA_DEV_RELAY=ws://127.0.0.1:7447` for `tools/relay/relay.py`, and `SUKRARA_DEV=1` with a `SUKRARA_DEV_HOME` of its own, without
-`SUKRARA_FIXTURE` (`DevOnline`). An address of another machine is not used, and a release build of the logic is refused.
+(GitHub's `logic-windows-x64`), and `SUKRARA_DEV=1` with a `SUKRARA_DEV_HOME` of its own, without `SUKRARA_FIXTURE` (`DevOnline`). Each source
+asks the made-up server that is named for it, or nobody: `SUKRARA_DEV_RELAY=ws://127.0.0.1:7447` (`tools/relay/relay.py`), and with http
+`SUKRARA_DEV_LIBRELINKUP` (`tools/librelinkup-probe/fake.py`), `_EASYVIEW` (`tools/easyview-fake`), `_CARELINK` (`tools/carelink-probe/fake.py`),
+`_NIGHTSCOUT`, `_DEXCOM` (`tools/dexcom-share-fake`) and `_JUGGLUCO=192.168.1.23=http://127.0.0.1:8769`, a phone of a made-up home network
+(`tools/juggluco-fake`). An address of another machine is not used, and a release build of the logic is refused.
 Its alerts are only written to the terminal (`DevAlerts`): no sound, no notification, no notice left with Windows. `SUKRARA_DEV_ALERTS=1` lets them
 out, to try Windows' own; end such a run with *Quit*, or its *Sukrara may have stopped* still comes.
 

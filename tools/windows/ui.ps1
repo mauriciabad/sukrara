@@ -11,11 +11,12 @@ tools\windows\ui.ps1 -Out C:\temp\look -Do 'pic home','press Tratamientos','pic 
 .EXAMPLE
 tools\windows\ui.ps1 -Out C:\temp\look -Open add -Theme dark -Do 'focus Rápida','keys 45{ENTER}','wait 1','tree Sukrara'
 .EXAMPLE
-tools\windows\ui.ps1 -Out C:\temp\look -Logic C:\temp\build -LibreLinkUp http://127.0.0.1:8766 -Open settings/source -Do 'pic source'
+tools\windows\ui.ps1 -Out C:\temp\look -Logic C:\temp\build -Servers librelinkup=http://127.0.0.1:8766 -Open settings/source -Do 'pic source'
 
 .PARAMETER Logic
 The folder that has a test build's `logic` in it: the app runs over it, without made-up readings (docs/DEVELOPMENT.md "Over the real logic").
--LibreLinkUp and -Relay are its servers, on this PC only.
+-Servers are its made-up servers, on this PC only: relay=ws://…, and with http librelinkup, easyview, carelink, nightscout and dexcom;
+juggluco=192.168.1.23=http://127.0.0.1:8769 is a phone of its home network.
 
 .PARAMETER Data
 A folder for the app's data that stays, so that the next run goes on with it; else a new one that goes at the end.
@@ -38,7 +39,7 @@ param(
     [string[]]$Do = @('pic look'),
     [string]$Open = '',
     [ValidateSet('', 'light', 'dark')][string]$Theme = '',
-    [string]$Logic = '', [string]$LibreLinkUp = '', [string]$Relay = '', [string]$Data = '',
+    [string]$Logic = '', [string[]]$Servers = @(), [string]$Data = '',
     [string]$Exe = (Join-Path $PSScriptRoot '..\..\apps\windows\artifacts\bin\Sukrara\debug_win-x64\Sukrara.exe')
 )
 $ErrorActionPreference = 'Stop'
@@ -50,7 +51,7 @@ New-Item -ItemType Directory $own | Out-Null
 $env:SUKRARA_DEV = '1'; $env:SUKRARA_DEV_HOME = if ($Data) { $Data } else { Join-Path $own 'home' }
 if ($Logic) {
     $env:SUKRARA_FIXTURE = ''; $env:SUKRARA_LOGIC = (Resolve-Path $Logic).Path
-    $env:SUKRARA_DEV_LIBRELINKUP = $LibreLinkUp; $env:SUKRARA_DEV_RELAY = $Relay
+    foreach ($s in $Servers) { $n, $at = $s -split '=', 2; Set-Item "env:SUKRARA_DEV_$($n.ToUpperInvariant())" $at }
 }
 else { $env:SUKRARA_FIXTURE = '1' }
 $env:SUKRARA_OPEN = $Open; $env:SUKRARA_THEME = $Theme
