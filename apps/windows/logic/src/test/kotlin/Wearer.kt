@@ -13,8 +13,13 @@ import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.SystemClock
+import app.mauri.sukrara.core.model.Treatment
+import app.mauri.sukrara.core.model.pump.PumpState
+import app.mauri.sukrara.core.model.storage.TreatmentRecord
+import app.mauri.sukrara.protocol.event.SensorLife
 import app.mauri.sukrara.core.testing.InMemorySecureStore
 import app.mauri.sukrara.core.testing.InMemoryTreatmentsRepository
+import app.mauri.sukrara.protocol.event.AlertPayload
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.share.OwnerFixtures
 import app.mauri.sukrara.share.owner.OwnerEngine
@@ -64,8 +69,10 @@ class LocalRelay : AutoCloseable {
 /** A made-up wearer's phone: Android's own sharing over [relay], with a reading a minute of [mgdl]. */
 class Wearer(
     name: String,
-    relay: LocalRelay,
+    relay: String,
 ) : AutoCloseable {
+    constructor(name: String, relay: LocalRelay) : this(name, relay.url)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val hub =
         object : GlucoseHub {
@@ -81,21 +88,28 @@ class Wearer(
 
             override fun setLink(link: LinkState?) = Unit
         }
+    private val log = InMemoryTreatmentsRepository()
+
+    /** What her phone knows of her sensor and her pump. */
+    val sensor = MutableStateFlow<SensorLife?>(null)
+    val pump = MutableStateFlow(PumpState.None)
     private val engine: OwnerEngine
 
     init {
         lateinit var self: OwnerEngine
-        val access = RelayAccess.Local(listOf(relay.url))
+        val access = RelayAccess.Local(listOf(relay))
         engine =
             OwnerEngine(
                 OwnerFixtures.context(name.hashCode()),
                 OwnerIdentityStore(InMemorySecureStore()),
-                RelayPool(listOf(relay.url), { self.identityKey() }, OwnerFixtures.crypto, OkHttpWebSockets(OkHttpClient()), Dispatchers.IO, { now() }, access = access),
+                RelayPool(listOf(relay), { self.identityKey() }, OwnerFixtures.crypto, OkHttpWebSockets(OkHttpClient()), Dispatchers.IO, { now() }, access = access),
                 hub,
                 SeenWraps.None,
-                InMemoryTreatmentsRepository(),
+                log,
                 SystemClock,
                 Dispatchers.Default,
+                sensor = sensor,
+                pump = pump,
             )
         self = engine
         runBlocking { check(engine.createIdentity(scope, Profile(name, null))) }
@@ -124,6 +138,41 @@ class Wearer(
     fun allow() = request().let { r -> runBlocking { println("ALLOW: ${engine.approve(r.follower, r.code)}") } }
 
     fun deny() = request().let { r -> runBlocking { engine.deny(r.follower) } }
+
+    private var firing = 0
+
+    /** Her phone rings for [kind], or stops ([fire] false, with the id of the last ring): told to who follows. */
+    fun alert(kind: String, mgdl: Int, fire: Boolean = true) {
+        if (fire) firing++
+        runBlocking {
+            engine.publishAlert(
+                AlertPayload(
+                    id = "made-up-$firing", kind = kind, fire = fire, at = now(), t = now() / 60 * 60, sgv = mgdl, rate = null,
+                    threshold = null, n = 1, tr = 0,
+                ),
+            )
+        }
+    }
+
+    /** Whoever follows her may add treatments, or not. */
+    fun writers(allowed: Boolean) {
+        runBlocking { sharing()?.followers?.forEach { engine.setWriter(it.key, allowed) } }
+    }
+
+    /** She logs [t]. */
+    fun logs(t: Treatment) =
+        runBlocking {
+            val r = TreatmentRecord(t)
+            log.replace(r)
+            engine.publishTreatment(r)
+        }
+
+    /** The entry [id] as her phone has it. */
+    fun entry(id: String): Treatment? = runBlocking { log.get(id)?.treatment }
+
+    /** What her log has of the last day: hers and what the followers added. */
+    fun treatments(): String =
+        runBlocking { log.since(Instant.now().minusSeconds(86_400)).first().joinToString(" ") { "${it.kind} ${it.amount}" }.ifEmpty { "none" } }
 
     /** How many follow her now. */
     fun followers() = sharing()?.followers?.count { it.active } ?: 0

@@ -212,6 +212,12 @@ class LanJuggluco(
             )
         }.distinctUntilChanged()
 
+    /** The sensor whose readings count, with the length the person gave it; null = not said yet. */
+    val sensorLife: Flow<SensorInfo?> =
+        combine(live.map { it.info }.distinctUntilChanged(), wearMin) { info, days ->
+            info?.let { SensorLife.fromStart(it.serial, it.startEpoch, days) }
+        }.distinctUntilChanged()
+
     private fun ticker() =
         flow {
             while (true) {

@@ -160,6 +160,8 @@ class GraphActions(
     val openMetrics: () -> Unit = {},
     val openGraph: () -> Unit = {},
     val openShape: () -> Unit = {},
+    /** Settings › Android Auto: its cover has its own *Metrics shown*. */
+    val openAndroidAuto: () -> Unit = {},
 )
 
 /** The page's open dialog (one at a time), saved across rotation. */

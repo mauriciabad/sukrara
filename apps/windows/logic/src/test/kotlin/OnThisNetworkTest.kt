@@ -135,8 +135,9 @@ class OnThisNetworkTest {
                 assertNull(p.lan().waits)
                 assertNotNull(p.lan().held)
                 // its sensor, as long as the person says it lasts
-                p.until("its sensor") { sensor().id == "ANA1" && sensor().end != null }
+                p.until("its sensor") { sensor().let { it.id == "ANA1" && it.start != null && it.end != null } }
                 val end = p.sensor().end!!
+                assertEquals("its start", end - 15 * DAY, p.sensor().start)
                 assertEquals("fifteen days", 15 * DAY.toDouble(), (end - (now() - 9 * DAY)).toDouble(), 120.0)
                 assertNull(p.ask { SetSettings(it, JsonObject(mapOf("source.jugglucoWear" to JsonPrimitive(10 * 1_440)))) })
                 p.until("ten days") { sensor().end == end - 5 * DAY }
@@ -414,15 +415,20 @@ class OnThisNetworkTest {
                 p.ready()
                 assertNull(p.site("192.168.1.23"))
                 assertNull(p.choose())
-                p.until("its history") { ana.asked.any { "interval=270" in it.path } && lan().fill == Fill("fills") }
+                // it has answered once its history is stored: killed before that, everything is read again, after half an hour
+                p.until("its history") { got.mapNotNull { it.m as? Glucose }.last().answered != null }
             }
             ana.until = null
+            ana.asked.clear()
             process(phones).use { p ->
                 p.ready()
+                p.until("asked for the days away") { ana.asked.any { "interval=270" in it.path } }
 
                 // a stretch of five minutes counts once
                 fun day(n: Long) = p.rows().map { it.first }.filter { it in now() - n * DAY until now() - (n - 1) * DAY }.map { it / 300 }.distinct().size
-                p.until("the days away", 120) { (1L..10L).all { day(it) > 260 } }
+                val end = System.nanoTime() + 120_000_000_000
+                while ((1L..10L).any { day(it) <= 260 } && System.nanoTime() < end) Thread.sleep(200)
+                assertEquals("stretches of each day", emptyList<Pair<Long, Int>>(), (1L..10L).map { it to day(it) }.filter { it.second <= 260 })
                 assertTrue(ana.asked.filter { "entries.json" in it.path }.all { Regex("count=(\\d+)").find(it.path)!!.groupValues[1].toInt() <= 5_000 })
             }
         }

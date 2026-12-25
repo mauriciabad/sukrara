@@ -444,7 +444,8 @@ normal notification and says a Focus can hold it back.
     it hangs on no notification that a tap takes away. "Opening the app" is never read from Android's `onResume`: without a
     screen lock Android resumes Sukrara as the alarm itself wakes the screen, sometimes before it asks for the sound, and the alarm
     would silence itself. An intent of the person's or the first touch counts (`OpenedByPersonActivity`; TalkBack's swipes
-    between items don't, they look like the focus it sets by itself). Highs and lows share a slot, and an answer about one leaves the other's sound. Each notification has its own
+    between items don't, they look like the focus it sets by itself). In a car only the touch, or an intent with Sukrara's own mark: Android
+    Auto opens Sukrara with the very intent of the phone's icon (docs/58 *A tap on the card and an alert*). Highs and lows share a slot, and an answer about one leaves the other's sound. Each notification has its own
     ring: as *Sensor ended* or one pump alarm goes, another that rings in the same moment isn't answered.
   - **Android that hangs:** a post and the alarm have a time limit (`TimedCalls`: 3 and 1 s). When a post's is over Sukrara rings at once; a
     post that lands late is made silent. Sukrara's own sound needs none: nothing waits inside its calls, and it waits neither for the

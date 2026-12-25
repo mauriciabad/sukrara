@@ -114,7 +114,7 @@ class ProcessTest {
             theirs(server).use { p ->
                 val ready = p.ready()
                 val before = p.got.filter { it.at < ready.at }.map { it.m }
-                for (state in listOf(Glucose::class, Why::class, Sensor::class, Alerts::class, Link::class, WearerShares::class, Sources::class, Plan::class)) {
+                for (state in listOf(Glucose::class, Why::class, Sensor::class, Pump::class, Treatments::class, Flow::class, Alerts::class, Link::class, WearerShares::class, Sources::class, Plan::class)) {
                     assertTrue("no $state before ready", before.any { state.isInstance(it) })
                 }
                 assertTrue(before.any { it is Readings && it.list.isNotEmpty() })

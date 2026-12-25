@@ -14,6 +14,11 @@ import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
+import app.mauri.sukrara.core.model.wake.Wakes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -39,6 +44,31 @@ class HostNetwork : NetworkState, NetworkWatch {
         watchers.forEach { it() }
         back.tryEmit(Unit)
     }
+}
+
+/**
+ * What waits for something outside goes on when it is due by [elapsed], whatever the PC's clock says meanwhile: put back an hour, it
+ * would else keep a source that counts by it waiting for that hour.
+ */
+fun wakesOn(
+    scope: CoroutineScope,
+    elapsed: () -> Long,
+): Wakes {
+    lateinit var wakes: Wakes
+    var timer: Job? = null
+    wakes =
+        Wakes(elapsed) { ms ->
+            timer?.cancel()
+            timer =
+                ms?.let {
+                    scope.launch {
+                        delay(it)
+                        // apart: ringing sets the next one, which ends this one
+                        scope.launch { wakes.rang() }
+                    }
+                }
+        }
+    return wakes
 }
 
 /** What time it is here, and how long nothing could run. */

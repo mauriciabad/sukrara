@@ -30,7 +30,8 @@ object MaintenanceNotice {
     ) {
         runCatching {
             Channels.create(ctx)
-            val open = PendingIntent.getActivity(ctx, REQUEST_OPEN, AppActivities.launch(ctx), PendingIntent.FLAG_IMMUTABLE)
+            val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            val open = PendingIntent.getActivity(ctx, REQUEST_OPEN, AppActivities.launch(ctx), flags)
             // the glucose notification says it from the start on (#344): this one goes then; without it, at the end
             val until = if (Channels.glucoseShown(ctx.getSystemService(NotificationManager::class.java))) start else end
             NotificationGroups.post(ctx, NotificationIds.MAINTENANCE, Channels.MAINTENANCE) {

@@ -18,6 +18,10 @@ import app.mauri.sukrara.core.model.SourceSpec
 import app.mauri.sukrara.core.model.SourceStatus
 import app.mauri.sukrara.core.model.TreatmentQuiet
 import app.mauri.sukrara.graph.stats.toPoint
+import app.mauri.sukrara.SourceRecord
+import app.mauri.sukrara.core.model.NotMonitoringReason
+import app.mauri.sukrara.feature.settings.source.SourceNow
+import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.librelinkup.LluSourceView
 import app.mauri.sukrara.monitor.alerts.AlertsUp
 import app.mauri.sukrara.monitor.alerts.NoDataWhy
@@ -27,7 +31,7 @@ import app.mauri.sukrara.sensor.juggluco.lan.LanView
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.Flow as Changes
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -53,16 +57,19 @@ class States(
                 delay(60_000)
             }
         }
-    private val untold: Flow<String?> = (logic.follower.leaves?.outbox?.map { o -> o.leaves.lastOrNull { !it.told }?.wearer } ?: flowOf(null))
+    private val untold: Changes<String?> = (logic.follower.leaves?.outbox?.map { o -> o.leaves.lastOrNull { !it.told }?.wearer } ?: flowOf(null))
 
     /** In the order in which a change of whose glucose is told. */
     private val all =
         listOf(
-            combine(logic.spec, logic.libreLinkUp.view, logic.people.data, logic.juggluco.view, ::sourcesOf),
+            combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, logic.juggluco.view, ::sourcesOf),
             combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, ::glucoseOf),
             combine(logic.hub.state, minutes) { s, _ -> whyOf(s, logic.moment.clock.now()) },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
-            logic.hub.state.map { sensorOf(it.sensor) },
+            combine(logic.hub.state, logic.sensorDates, ::sensorOf),
+            logic.pumpHub.state.map(::pumpOf),
+            logic.logbook.state,
+            combine(logic.hub.state, logic.source.data, logic.accountPump, ::wayOf),
             logic.follower.engine.wearerSettings.map(::sharedOf),
             combine(logic.following.state, logic.hub.state, logic.me.data, logic.people.data, untold, ::linkOf),
         ).map { it.distinctUntilChanged() }
@@ -184,14 +191,59 @@ class States(
             }
         }
 
-        /** The hub's word of the sensor; its kind, its start and who typed it come with the sources (part 2). */
-        fun sensorOf(s: SensorState): ToWindow =
-            when (s) {
-                is SensorState.Active -> Sensor(id = s.id, end = s.endsAt?.epochSecond)
-                is SensorState.PastEnd -> Sensor(id = s.id, end = s.endedAt.epochSecond)
-                is SensorState.WarmingUp -> Sensor(id = s.id, start = s.from?.epochSecond, warmUntil = s.readyAt?.epochSecond)
-                else -> Sensor()
-            }
+        /** The hub's word of the sensor with the [dates] its source says; nothing of the sensor of the source before. */
+        fun sensorOf(
+            s: GlucoseState,
+            dates: SensorDates?,
+        ): ToWindow {
+            if (s.spec == null || s.sensorOf != s.spec) return Sensor()
+            val now =
+                when (val it = s.sensor) {
+                    is SensorState.Active -> Sensor(id = it.id, end = it.endsAt?.epochSecond)
+                    is SensorState.PastEnd -> Sensor(id = it.id, end = it.endedAt.epochSecond)
+                    is SensorState.WarmingUp -> Sensor(id = it.id, start = it.from?.epochSecond, warmUntil = it.readyAt?.epochSecond)
+                    else -> Sensor()
+                }
+            // the two come a moment apart: never one sensor's dates with another's name
+            val d = dates?.takeIf { now.id == null || it.id == null || now.id == it.id }
+            val theirs = s.link?.source
+            val end = d?.end ?: now.end
+            return Sensor(
+                kind = theirs?.sensor ?: d?.kind,
+                id = now.id ?: d?.id,
+                start = d?.start ?: now.start,
+                end = end,
+                warmUntil = d?.warmUntil ?: now.warmUntil,
+                // a computer reads no sensor itself
+                says = end?.let { "asked" },
+                // before its end only the dates count: one that failed early has a new end
+                ended = theirs?.takeIf { it.st == "ended" && end != null && it.at.epochSecond >= end }?.at?.epochSecond,
+                manual = d?.manual == true,
+            )
+        }
+
+        /** How the glucose comes, by Android's own rule ([SourceNow]); the pump's ways the window draws from `pump`. */
+        fun wayOf(
+            s: GlucoseState,
+            source: SourceRecord,
+            account: JsonObject?,
+        ): ToWindow {
+            val now = SourceNow(
+                spec = s.spec,
+                name = s.name,
+                latest = s.lastOfSource?.t,
+                status = s.source,
+                other = s.link?.source,
+                signedOut = s.spec?.online == true && s.notMonitoring == NotMonitoringReason.NoSensorYet,
+            ).flow(0)
+            return Flow(
+                name = now.name.takeIf { s.spec != null },
+                site = source.nightscoutUrl.takeIf { s.spec?.kind == SourceKind.Nightscout }?.substringAfter("://")?.substringBefore('/')?.ifEmpty { null },
+                links = now.links.entries.associate { (link, how) -> link.id to how.id },
+                otherSource = now.otherSource?.id,
+                account = account,
+            )
+        }
 
         /** By schema id, as `start` brings this PC's own. */
         fun sharedOf(p: SettingsPayload?): ToWindow =
@@ -205,6 +257,7 @@ class States(
         fun sourcesOf(
             spec: SourceSpec?,
             llu: LluSourceView,
+            saved: LluAccount.Saved,
             histories: HistoryIndex,
             lan: LanView,
         ): ToWindow {
@@ -221,12 +274,13 @@ class States(
                         SourceSetUp(
                             kind = SourceKind.LibreLinkUp.id,
                             account = llu.email.ifEmpty { null },
-                            state = llu.health.name.id().takeIf { llu.signedIn },
+                            state = if (llu.signedIn) llu.health.name.id() else "signedOut".takeIf { saved is LluAccount.Saved.Readable },
                             people = llu.people.map { Someone(it.id, it.name) },
                             last = llu.newest?.epochSecond,
                             reads = llu.patient.ifEmpty { null },
                             waits = llu.pending?.let { Waits(it.id, it.name, glucose = true, other = llu.held.isNotEmpty() && llu.held != it.id) },
                             held = llu.held.ifEmpty { null },
+                            trouble = "lost".takeIf { saved == LluAccount.Saved.Unreadable },
                             until = llu.until?.epochSecond,
                             ahead = llu.ahead?.let { Ahead(it.start.epochSecond, it.end.epochSecond) },
                         ),

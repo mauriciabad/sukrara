@@ -8,6 +8,13 @@ package app.mauri.sukrara.core.model
  * post them don't depend on the module that shows them. Intents set the app's package explicitly.
  */
 object NavTargets {
+    /**
+     * Boolean extra of every intent of Sukrara's own that opens the app from something a person has just tapped: a notification, a
+     * widget, the tile's dialog, a button. It answers what rings also in a car, whose tap on the music's card opens Sukrara as its icon
+     * does (`OpenedByPersonActivity`). Never on one that Sukrara sends by itself.
+     */
+    const val EXTRA_BY_PERSON = "app.mauri.sukrara.extra.BY_PERSON"
+
     /** The quick "Add treatment" dialog over any app (activity declares this action). */
     const val ACTION_QUICK_TREATMENT = "app.mauri.sukrara.action.QUICK_TREATMENT"
 
