@@ -284,16 +284,6 @@
         }
       }
     },
-    "Active insulin, time in range" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Insulina activa, tiempo en rango"
-          }
-        }
-      }
-    },
     "Add Reminder" : {
       "localizations" : {
         "es" : {
@@ -740,16 +730,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revisa tus niveles de alerta"
-          }
-        }
-      }
-    },
-    "Choose Pump" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elegir bomba"
           }
         }
       }
@@ -1339,7 +1319,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cómo te ven"
+            "value" : "Cómo apareces"
           }
         }
       }
@@ -1580,16 +1560,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sus días y recordatorios"
-          }
-        }
-      }
-    },
-    "Its life, reminders, LibreView" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Su vida útil, recordatorios, LibreView"
           }
         }
       }
@@ -1940,16 +1910,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Necesita permitir las alarmas de Sukrara"
-          }
-        }
-      }
-    },
-    "Needs an insulin pump" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Necesita una bomba de insulina"
           }
         }
       }
@@ -2384,16 +2344,6 @@
         }
       }
     },
-    "Off · levels, sounds, mute" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivadas · niveles, sonidos, silenciar"
-          }
-        }
-      }
-    },
     "Off: highs and other alerts don't show" : {
       "localizations" : {
         "es" : {
@@ -2450,16 +2400,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En el móvil que tiene tu glucosa, abre Ajustes › Compartir en Sukrara y crea una invitación."
-          }
-        }
-      }
-    },
-    "On · levels, sounds, mute" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activadas · niveles, sonidos, silenciar"
           }
         }
       }
@@ -3169,7 +3109,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para lo que lo lee ahora"
+            "value" : "Detén lo que lo lee ahora"
           }
         }
       }
@@ -3270,16 +3210,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El enlace de la invitación"
-          }
-        }
-      }
-    },
-    "The Libre app shares it, about 30 s late" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app Libre la comparte, unos 30 s tarde"
           }
         }
       }
@@ -3444,16 +3374,6 @@
         }
       }
     },
-    "This page comes with a later version of Sukrara for iPhone." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta página llegará en otra versión de Sukrara para iPhone."
-          }
-        }
-      }
-    },
     "This phone can't add or change treatments here." : {
       "localizations" : {
         "es" : {
@@ -3540,16 +3460,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hora"
-          }
-        }
-      }
-    },
-    "Time shown, treatments, lines" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tiempo mostrado, tratamientos, líneas"
           }
         }
       }
@@ -3700,16 +3610,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unidad"
-          }
-        }
-      }
-    },
-    "Unit, ranges, trend arrow" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unidad, rangos, flecha de tendencia"
           }
         }
       }
@@ -4360,16 +4260,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo se envían a LibreView, y se guardan en este móvil."
-          }
-        }
-      }
-    },
-    "A personal site, about 2 min late" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un sitio personal, unos 2 min tarde"
           }
         }
       }
@@ -5917,16 +5807,6 @@
         }
       }
     },
-    "No readings come and no alerts ring until you scan one. Earlier readings and treatments are kept, and show again then." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No llegan lecturas ni suenan alertas hasta que escanees uno. Las lecturas y los tratamientos anteriores se conservan y volverán a verse entonces."
-          }
-        }
-      }
-    },
     "Scan a sensor or choose another source first" : {
       "localizations" : {
         "es" : {
@@ -5943,6 +5823,426 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ir a Fuente"
+          }
+        }
+      }
+    },
+    "The Libre app shares it, about 30 s late" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app Libre la comparte, unos 30 s tarde"
+          }
+        }
+      }
+    },
+    "A personal site, about 2 min late" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un sitio personal, unos 2 min tarde"
+          }
+        }
+      }
+    },
+    "On · levels, repeats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activadas · niveles, repeticiones"
+          }
+        }
+      }
+    },
+    "Off · levels, repeats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivadas · niveles, repeticiones"
+          }
+        }
+      }
+    },
+    "Unit, ranges" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidad, rangos"
+          }
+        }
+      }
+    },
+    "Time shown, lines" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo mostrado, líneas"
+          }
+        }
+      }
+    },
+    "How many, last treatment, rewards" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuántas, último tratamiento, premios"
+          }
+        }
+      }
+    },
+    "Its life, reminders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su vida útil, recordatorios"
+          }
+        }
+      }
+    },
+    "Your name and picture for the others" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu nombre y tu imagen para los demás"
+          }
+        }
+      }
+    },
+    "Ranges" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangos"
+          }
+        }
+      }
+    },
+    "For the colours. Alerts have their own levels." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para los colores. Las alertas tienen sus propios niveles."
+          }
+        }
+      }
+    },
+    "Extremely High From" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extremadamente alta desde"
+          }
+        }
+      }
+    },
+    "Very High From" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy alta desde"
+          }
+        }
+      }
+    },
+    "High From" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alta desde"
+          }
+        }
+      }
+    },
+    "Very Good Up To" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy bien hasta"
+          }
+        }
+      }
+    },
+    "Low Below" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baja por debajo de"
+          }
+        }
+      }
+    },
+    "Very Low Up To" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy baja hasta"
+          }
+        }
+      }
+    },
+    "Time Shown" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo mostrado"
+          }
+        }
+      }
+    },
+    "Vertical Lines" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Líneas verticales"
+          }
+        }
+      }
+    },
+    "Time in Range Beside the Graph" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo en rango junto a la gráfica"
+          }
+        }
+      }
+    },
+    "Sensor Time Left" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo que le queda al sensor"
+          }
+        }
+      }
+    },
+    "Metrics Shown" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Métricas visibles"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna"
+          }
+        }
+      }
+    },
+    "Last Treatment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último tratamiento"
+          }
+        }
+      }
+    },
+    "Its time and amount, for a while after it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su hora y su cantidad, durante un rato"
+          }
+        }
+      }
+    },
+    "Rewards" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premios"
+          }
+        }
+      }
+    },
+    "A laurel, flowers or a crown for time in range" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un laurel, flores o una corona por el tiempo en rango"
+          }
+        }
+      }
+    },
+    "As many as fit beside the glucose." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las que caben junto a la glucosa."
+          }
+        }
+      }
+    },
+    "Turn it on or off under Live Activities. Alerts ring with or without it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívala o desactívala en Actividades en directo. Las alertas suenan igual con ella o sin ella."
+          }
+        }
+      }
+    },
+    "Your glucose stays on the Lock Screen and in the Dynamic Island." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu glucosa se queda en la pantalla de bloqueo y en la Dynamic Island."
+          }
+        }
+      }
+    },
+    "It starts when you open Sukrara. iPhone ends it after 8 hours: open Sukrara again to have it back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza cuando abres Sukrara. El iPhone la termina a las 8 horas: vuelve a abrir Sukrara para tenerla otra vez."
+          }
+        }
+      }
+    },
+    "Swiped away, it stays away for 8 hours." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si la quitas deslizándola, no vuelve en 8 horas."
+          }
+        }
+      }
+    },
+    "Home Screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantalla de inicio"
+          }
+        }
+      }
+    },
+    "Lock Screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantalla de bloqueo"
+          }
+        }
+      }
+    },
+    "Touch and hold an empty place on it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado un espacio vacío"
+          }
+        }
+      }
+    },
+    "Tap Edit, then Add Widget" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca Editar y luego Añadir widget"
+          }
+        }
+      }
+    },
+    "Look for Sukrara and choose a size" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca Sukrara y elige un tamaño"
+          }
+        }
+      }
+    },
+    "Touch and hold it, then tap Customize" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenla pulsada y toca Personalizar"
+          }
+        }
+      }
+    },
+    "Tap the place under the time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca el espacio de debajo de la hora"
+          }
+        }
+      }
+    },
+    "Choose Sukrara" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige Sukrara"
+          }
+        }
+      }
+    },
+    "iPhone lets a widget change only now and then. An old value is crossed out, with its time." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone solo deja que un widget cambie de vez en cuando. Un valor antiguo sale tachado, con su hora."
+          }
+        }
+      }
+    },
+    "No readings come and no alerts ring until you scan one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No llegan lecturas ni suenan alertas hasta que escanees uno."
           }
         }
       }

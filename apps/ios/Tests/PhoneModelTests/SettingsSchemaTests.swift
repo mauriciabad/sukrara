@@ -18,11 +18,12 @@ struct SettingsSchemaTests {
         let data = try Data(contentsOf: Contracts.url("settings/settings.json"))
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let rows = try #require(root["settings"] as? [[String: Any]])
+        let numbers = try #require(root["numbers"] as? [String: [String: Any]])
         return rows.compactMap { row in
             guard let at = row["iphone"] as? [String: Any], at["store"] as? String == store else { return nil }
             return Place(
                 id: row["id"] as? String ?? "?", key: at["key"] as? String ?? "", path: at["path"] as? String,
-                preset: row["default"])
+                preset: row["default"] ?? (row["number"] as? String).flatMap { numbers[$0]?["default"] })
         }
     }
 
@@ -50,11 +51,18 @@ struct SettingsSchemaTests {
         }
     }
 
+    /// The unit, and what the card's pages change (`GraphConfig` and its `Bands`), each starting as the schema says.
     @Test func look() throws {
         let stored = try object(try JSONEncoder().encode(LookFacts()))
+        let config = try #require(stored["config"] as? [String: Any])
+        let bands = try #require(config["bands"] as? [String: Any])
         let rows = try places("look")
-        #expect(rows.map(\.id) == ["general.unit"])
-        for row in rows { #expect(stored[row.key] as? String == row.preset as? String, "\(row.id)") }
+        #expect(rows.count == 14)
+        for row in rows {
+            let folder = row.id.hasPrefix("graph.band.") ? bands : row.id.hasPrefix("graph.") ? config : stored
+            let kept = try #require(folder[row.key], "\(row.id)"), preset = try #require(row.preset, "\(row.id)")
+            #expect("\(kept)" == "\(preset)", "\(row.id)")
+        }
     }
 
     @Test func sensorEnd() throws {

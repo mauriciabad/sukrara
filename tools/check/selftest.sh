@@ -267,6 +267,7 @@ case_ "minutes in a log line marked as one pass" pass durations apps/macos/Sourc
 case_ "the iPhone: a control dimmed without a reason fails" fail greyed apps/ios/App/Settings/X.swift 'struct X: View { var body: some View { Button("A") {}.disabled(off) } }'
 case_ "the iPhone: a stepper with a range of its own fails" fail settings apps/ios/App/Settings/X.swift 'let row = Stepper(value: $hours, in: 1...24) {}'
 case_ "the iPhone: ... with the schema's passes" pass settings apps/ios/App/Settings/X.swift 'let row = Stepper(value: $hours, in: 1...Int(SettingsSpec.reminderHours.max)) {}'
+case_ "the iPhone: a short list marked as one passes" pass settings apps/ios/App/Settings/X.swift 'let rows = ForEach(0...3, id: \.self) { _ in }  // settings-ok: an enum'"'"'s four values'
 case_ "the iPhone: a launch argument of a debug build is no setting" pass settings apps/ios/App/Debug/X.swift '#if DEBUG
 let scene = UserDefaults.standard.string(forKey: "scene")
 #endif'

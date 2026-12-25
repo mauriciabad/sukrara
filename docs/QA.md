@@ -2589,6 +2589,8 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
 - [ ] With an account, a site or another Sukrara as the source and Sukrara closed: the app says that nothing rings then.
 - [ ] Low Power Mode and Background App Refresh off: Alert Reliability says what no longer works.
 - [ ] Sensor End: a reminder at its time; *Sensor ended* once, again after the chosen hours, never in the night.
+- [ ] Settings › Readings, Graph, Metrics: a change shows on the page's own card at once and on home; while their settings apply all
+      but the unit is grey and says why. Live Activity says *Off* after turning it off in iPhone's Settings and coming back.
 - [ ] The Live Activity after 8 hours says how to bring it back; the widgets follow; both strike an old value.
 - [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card, its actions and its graph.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.

@@ -5841,10 +5841,10 @@ IQ app. TalkBack / VoiceOver: the watch's own screen reader isn't offered by Gar
 
 **Sukrara for iPhone is in development and can't be downloaded.** The sections marked *(iPhone)* say what `apps/ios` does today,
 and what of it nobody has seen working yet. **Not there** of what Android or the Mac has: sharing with followers, sensors other
-than the Libre 3, CareLink, insulin pens, pages for the pump, the graph, the metrics, sounds and night alerts, the report, import,
-export and backup, uploads and Apple Health, watches, reading aloud, Bluetooth between phones. The alert rules, the glucose card
-and the network sources are the Mac's own packages: what the sections above say of them holds here and isn't repeated. English and
-Spanish, iOS 26.1 or newer, upright only.
+than the Libre 3, CareLink, insulin pens, pages for the pump, sounds and night alerts, the report, import, export and backup,
+uploads and Apple Health, watches, reading aloud, Bluetooth between phones. The alert rules, the glucose card and the network
+sources are the Mac's own packages: what the sections above say of them holds here and isn't repeated. English and Spanish, iOS
+26.1 or newer, upright only.
 
 - **One question a page** (`StartView`), with iOS's own way back: whose glucose, where from, silent mode, permissions, and with a
   sensor the scan and the levels, which nobody else is shown.
@@ -5859,10 +5859,10 @@ Spanish, iOS 26.1 or newer, upright only.
 - ***Check your alert levels*** (after a scan): the five levels and No Readings; nothing is saved before *Confirm Levels*.
 
 **States and exits**: *Half-way* (closed, or ended by iOS) → opened again it goes on at the step that is missing. *Asked to
-follow* → no way back here; home has *Cancel Request*. *A permission refused* → *Open Settings* (seen by itself on coming back) or
-*Continue Anyway*; home and Alert Reliability go on saying it. *Levels put off* (*Later*) → the defaults hold; Settings › Alerts.
-Nothing reminds of it: there is no *Finish setup*. *The unit chosen* → **no way to change it after these pages yet** (Settings ›
-Readings isn't written). *No source any more* (signed out, stopped following) → the first page again, asking only what is missing.
+follow* → no way back here; home has *Cancel Request*. *A permission refused* → *Open Settings* (seen by itself on coming back)
+or *Continue Anyway*; home and Alert Reliability go on saying it. *Levels put off* (*Later*) → the defaults hold; Settings ›
+Alerts. Nothing reminds of it: there is no *Finish setup*. *The unit chosen* → Settings › Readings. *No source any more* (signed
+out, stopped following) → the first page again, asking only what is missing.
 
 ## Home (iPhone)
 
@@ -5880,8 +5880,9 @@ the bottom. *Starting…* until what is kept was read.
     min while the alert goes on.
   - *Quiet after a treatment*: what was logged and the time left, *Alert Me Anyway*, *Undo* for one logged with one tap.
   - *A side muted*, or *all alerts muted*: the time left, *Unmute*, *Change Time*; also while nothing rings.
-  - *No readings*, with its reason, *Mute*, and the button that helps where there is one: *Scan Again*, *Scan New Sensor*, *Go to
-    Source*, *Open Settings*. *Nothing to do until 7:22 AM* in the warm-up; *No sensor on this iPhone* once it was forgotten.
+  - *No readings*, with its reason, *Mute*, and the button that helps where there is one: *Scan Again*, *Scan New Sensor*, *Go
+    to Source*, *Open Settings*. *Nothing to do until 7:22 AM* in the warm-up; *No sensor on this iPhone* once it was forgotten,
+    under the card and the treatments it left.
   - *Alerts may not ring*: notifications or alarms are off (*Open Settings*), or iOS never asked, as after a restored backup
     (*Continue*). Sounds or banners turned off, a Focus and Low Power Mode are said only in Alert Reliability.
 - **The bell** mutes everything on this iPhone: 30 min to 8 h, *Until you turn it off*, or *Custom* (5 min to 24 h); filled and
@@ -5997,8 +5998,8 @@ Settings › Sensor (`SensorView`, `SensorEndView`, `SensorNotices`): when the s
 way back to another phone. Written and tested; Sensor End and its notifications were **never seen on a screen**.
 
 - **Forget This Sensor** (asked first): scan the sensor with the other phone, signed in to the same LibreView account, then forget
-  it here, or this iPhone rings No Readings. Nothing rings then until a sensor is scanned or another source chosen; the readings
-  stay and show again with the next scan.
+  it here, or this iPhone rings No Readings. Nothing rings then until a sensor is scanned or another source chosen. Home goes on
+  showing its readings and treatments until then, also when opened again; the widgets and the Live Activity don't.
 - **Sensor End** (`sensor.reminders`, Android's defaults): up to 6 reminders, days before at a time or hours before (3 days, 1 day
   and the end day at 9:00); *Remind the Evening Before* an end in the night; *Sensor ended* when its readings stop, then every 1,
   2 or 4 h or *Never*, not in the night, for 3 days. The night is the alerts' (`alerts.night.from`, `alerts.night.to`), which no
@@ -6022,19 +6023,25 @@ from the other phone; else *It is new, and an alert can still fail. Keep your ot
   *Never* to every 2 h. Night alerts (only a followed person's), the waits near a level, quiet after insulin and carbs and the
   minutes of *Repeat Less* act without a page, by their defaults or the followed person's values. The question after a high that
   won't come down never comes: this iPhone knows no infusion set.
-- Alert Reliability, Source, Sensor and About are written too. **Not written**: Your Name, Readings, Graph, Metrics, Live
-  Activity, Widgets, Insulin Pens, Insulin Pump, Sharing, Share with Apps, Backup, Import and Export, Advanced, Guides, Help and
-  Feedback, and an alert's *Sound*: each opens *Not in This Version Yet*. **Infusion Set** is greyed, *Needs an insulin pump*, and
-  its *Choose Pump* opens Source, where no pump can be chosen. *Insulin Pump* says *No pump chosen* also while the card shows a
-  Nightscout site's or a followed person's pump.
+- **The card's pages** (`CardPages`) have the person's own card on top, as home draws it, and change it at once; a change that
+  couldn't be kept goes back with the reason. **Readings**: the unit, and where each of the six ranges begins, from round numbers
+  that keep them in order. **Graph**: *Time Shown*, *Vertical Lines*, *Time in Range Beside the Graph*, *Sensor Time Left*.
+  **Metrics**: how many (*None* to 3), *Last Treatment*, *Rewards*. The arrow's look, treatments and lines on the graph, and which
+  metrics in which order have no page: as standard, or as the followed person has them.
+- **Live Activity** says whether iOS allows it, when it starts and ends, and opens iOS's Settings, the only place to turn it on or
+  off. **Widgets** says how to add one to the Home Screen and the Lock Screen: no app can add its own.
+- **Not in This Version Yet**, the last group, greyed: How You Appear, Insulin Pens, Insulin Pump, Infusion Set, Sharing, Share
+  with Apps, Backup, Import and Export, Advanced, Guides, Help and Feedback; so is an alert's *Sound*. *Insulin Pump* says *No
+  pump chosen* also while the card shows a Nightscout site's or a followed person's pump.
 - **Search** finds rows of this first page by their title and line, not what is inside the pages. Greyed things say why at a tap,
   with the way to the fix where there is one.
 
-**States and exits**: *A page open* → iOS's back button or swipe; one not written yet has nothing to change. *Alerts off*, *one
-alert off* → the same switch. *Alarms refused* → *Ring Like an Alarm* is greyed with *Open Settings*. *Their settings apply* →
-switch, level and repeat are grey, *Comes from their phone*; *Settings From* › *This iPhone* and back, one's own levels are kept.
-**No Readings is greyed with them, though it is this iPhone's own**: no way to change it meanwhile. *Someone else's glucose from
-an account* → ***Settings From* shows but does nothing**: the pick springs back.
+**States and exits**: *A page open* → iOS's back button or swipe. *A range, the graph or the metrics changed* → the same row;
+there is no way back to the standard values in one step. *Alerts off*, *one alert off* → the same switch. *Alarms refused* →
+*Ring Like an Alarm* is greyed with *Open Settings*. *Their settings apply* → switch, level, repeat and the card's pages are
+grey, *Comes from their phone*, all but the unit; *Settings From* › *This iPhone* and back, one's own levels are kept. **No
+Readings is greyed with them, though it is this iPhone's own**: no way to change it meanwhile. *Someone else's glucose from an
+account* → ***Settings From* shows but does nothing**: the pick springs back.
 
 ## Alerts outside the app (iPhone)
 
@@ -6081,10 +6088,10 @@ looking**, only an old value on the Live Activity or a widget.
 - **Seen on the simulator**: the Live Activity on the Lock Screen, dark, in range and very low. **Never seen**: the glucose in the
   Dynamic Island, an old or ended Live Activity, light, StandBy, CarPlay, any widget.
 
-**States and exits**: *Showing* → swipe it away, or iOS's Settings turns Live Activities off for Sukrara (Settings › Live Activity
-here isn't written). *Swiped away* → opening Sukrara starts it again after 8 h; **no way to have it back sooner**. *Ended after
-its hours* → open Sukrara. *Turned off in iOS* → iOS's Settings; Sukrara doesn't say it. *A widget placed* → iOS's *Remove
-Widget*. *No readings to show* → the Live Activity ends, a widget says *Open Sukrara*.
+**States and exits**: *Showing* → swipe it away, or iOS's Settings turns Live Activities off for Sukrara (Settings › Live
+Activity opens it). *Swiped away* → opening Sukrara starts it again after 8 h; **no way to have it back sooner**. *Ended after
+its hours* → open Sukrara. *Turned off in iOS* → Settings › Live Activity says *Off* and opens iOS's Settings; home doesn't say
+it. *A widget placed* → iOS's *Remove Widget*. *No readings to show* → the Live Activity ends, a widget says *Open Sukrara*.
 
 ## Sensor reminders and countdowns
 

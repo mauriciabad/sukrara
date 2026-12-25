@@ -1466,17 +1466,18 @@ def check_settings(ch, rep):
             match(p, SWIFT_SETTINGS_SCREENS) and "struct NumberSettingRow" not in src
         # the iPhone's debug builds read their launch arguments (-example, -scene) through UserDefaults: no setting
         release = {n for n, _ in outside_debug(src)} if p.startswith(IOS) else None
+        raw = src.splitlines()
         for n, l in code_lines(src):
             if release is not None and n not in release:
                 continue
             if re.search(r"\bNumberSpec\(", l) and "class NumberSpec" not in l and "struct NumberSpec" not in l:
                 rep.add("FAIL", "settings", "%s:%d makes a NumberSpec by hand. Number formats come from %s (generated)."
                         % (p, n, SETTINGS_SCHEMA))
-            if (KT_LITERAL_KEY if kt else SWIFT_LITERAL_KEY).search(l) and "settings-ok" not in l:
+            if (KT_LITERAL_KEY if kt else SWIFT_LITERAL_KEY).search(l) and "settings-ok:" not in raw[n - 1]:
                 rep.add("FAIL", "settings", "%s:%d writes a stored key by hand. Take it from SettingsSpec.Keys (add the setting to\n"
                         "%s and run tools/settings/gen.py), or mark a non-setting key // settings-ok: <why>." % (p, n, SETTINGS_SCHEMA))
             bad = screen and (KT_NUMBER_INPUT if kt else IOS_NUMBER_INPUT if p.startswith(IOS) else SWIFT_NUMBER_INPUT).search(l)
-            if bad and "settings-ok" not in l:
+            if bad and "settings-ok:" not in raw[n - 1]:
                 rep.add("FAIL", "settings", "%s:%d a number setting's input outside the one pattern (%s). Use %s with its\n"
                         "SettingsSpec number, or mark a non-number line // settings-ok: <why>."
                         % (p, n, bad.group(0).strip(), "NumberDialog" if kt else "NumberSettingRow"))

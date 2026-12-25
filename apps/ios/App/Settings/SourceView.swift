@@ -244,7 +244,8 @@ struct SourceView: View {
         guard model.why.state == .live, let newest = model.readings.last else {
             return Words.noReadings(model.why.state, model.followed, kind)
         }
-        return Words.lastReading(Date(timeIntervalSince1970: newest.t), now: now)
+        let last = Words.lastReading(Date(timeIntervalSince1970: newest.t), now: now)
+        return last.prefix(1).localizedUppercase + last.dropFirst()
     }
 
     // MARK: What it opens

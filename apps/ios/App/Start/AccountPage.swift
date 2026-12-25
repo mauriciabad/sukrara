@@ -10,11 +10,11 @@ struct AccountRows<Value: Hashable>: View {
     let value: (SourceKind) -> Value
 
     var body: some View {
-        row(.libreLinkUp, "The Libre app shares it, about 30 s late")
+        row(.libreLinkUp, "The Libre app shares it, about 30\u{00A0}s late")
         row(.dexcomShare, "The Dexcom app sends it there")
         ChoiceLabel(title: "MiniMed CareLink", line: "From an insulin pump") { ServiceLogo(kind: .careLink) }
             .greyedRow(.notYet, says: Greyed.notYet.reason)
-        row(.nightscout, "A personal site, about 2 min late")
+        row(.nightscout, "A personal site, about 2\u{00A0}min late")
     }
 
     private func row(_ kind: SourceKind, _ line: LocalizedStringKey) -> some View {
@@ -149,8 +149,12 @@ struct AccountPage: View {
             }
             LateNote()
         } buttons: {
-            Button { use(account) } label: { MainLabel(title: "Use This Account", isWorking: work.isRunning) }
-                .mainButton()
+            Button {
+                use(account)
+            } label: {
+                MainLabel(title: "Use This Account", isWorking: work.isRunning)
+            }
+            .mainButton()
             Button("Another Account") { isAnother = true }.quietButton()
         }
     }
@@ -201,7 +205,9 @@ struct AccountPage: View {
             Section {
                 ForEach(people) { person in
                     Button {
-                        work.run { await model.read(person, from: kind) } then: {
+                        work.run {
+                            await model.read(person, from: kind)
+                        } then: {
                             problem = $0
                             if $0 == nil { choose() }
                         }
@@ -249,10 +255,20 @@ struct AccountPage: View {
             case .nightscout: .nightscout(address: self.login, token: secret)
             default: .libreLinkUp(email: self.login, password: secret)
             }
-        work.run { await model.signIn(login) } then: { take($0) }
+        work.run {
+            await model.signIn(login)
+        } then: {
+            take($0)
+        }
     }
 
-    private func again() { work.run { await model.signInAgain(kind) } then: { take($0) } }
+    private func again() {
+        work.run {
+            await model.signInAgain(kind)
+        } then: {
+            take($0)
+        }
+    }
 
     /// LibreLinkUp's is asked who shares with it now; the others are read as they are.
     private func use(_ account: Account) { kind == .libreLinkUp ? again() : choose() }
@@ -277,7 +293,9 @@ struct AccountPage: View {
     }
 
     private func apply() {
-        work.run { await model.choose(whose, kind) } then: {
+        work.run {
+            await model.choose(whose, kind)
+        } then: {
             problem = $0
             if $0 == nil { chosen() }
         }
@@ -328,8 +346,10 @@ struct KeepOpenNote: View {
     var body: some View {
         Section {
         } footer: {
-            Text("Don't swipe Sukrara away, and open it once after Bluetooth was off. Until you do, its readings and alerts can stop.")
-                .foregroundStyle(Color.primary)
+            Text(
+                "Don't swipe Sukrara away, and open it once after Bluetooth was off. Until you do, its readings and alerts can stop."
+            )
+            .foregroundStyle(Color.primary)
         }
     }
 }
@@ -341,8 +361,8 @@ struct LateNote: View {
         Section {
         } footer: {
             Text("Alerts come only while Sukrara is open. Locked, iPhone lets it look now and then.")
-            // `.primary` would be the footer's own grey
-            .foregroundStyle(Color.primary)
+                // `.primary` would be the footer's own grey
+                .foregroundStyle(Color.primary)
         }
     }
 }

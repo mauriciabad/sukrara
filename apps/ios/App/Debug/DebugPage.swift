@@ -7,7 +7,8 @@
 
     /// A page behind home, opened at the start for its picture: `-scene ordinary -page log`.
     enum DebugPage: String, CaseIterable {
-        case add, edit, log, settings, alerts, lowAlert, reliability, following, muteUntil
+        case add, edit, log, settings, alerts, lowAlert, reliability, following, muteUntil, source, sensor, sensorEnd,
+            whose, readings, graph, metrics, liveActivity, widgets
         case followSomeone, otherPhone, follow, silentLow, permissions, permissionsWithSensor, permissionsOff
         case whereFrom, scanSensor, libreAppHasIt, stopLibreApp, levels
 
@@ -29,7 +30,9 @@
             case .libreAppHasIt: [.sensor(.libreAppHasIt)]
             case .stopLibreApp: [.sensor(.stopLibreApp)]
             case .levels: [.levels]
-            case .add, .edit, .log, .settings, .alerts, .lowAlert, .reliability, .following, .muteUntil: nil
+            case .add, .edit, .log, .settings, .alerts, .lowAlert, .reliability, .following, .muteUntil, .source,
+                .sensor, .sensorEnd, .whose, .readings, .graph, .metrics, .liveActivity, .widgets:
+                nil
             }
         }
     }
@@ -52,6 +55,15 @@
                 case .log: HomeView(route: .log)
                 case .settings: HomeView(route: .settings)
                 case .following: HomeView(route: .following)
+                case .source: HomeView(route: .source)
+                case .sensor: NavigationStack { SensorView() }
+                case .readings: NavigationStack { ReadingsView() }
+                case .graph: NavigationStack { GraphView() }
+                case .metrics: NavigationStack { MetricsView() }
+                case .liveActivity: NavigationStack { LiveActivityView() }
+                case .widgets: NavigationStack { WidgetsView() }
+                case .sensorEnd: NavigationStack { SensorEndView() }
+                case .whose: HomeView().sheet(isPresented: .constant(true)) { ChangeSourceFlow(start: .whose) }
                 case .alerts: NavigationStack { AlertsView() }
                 case .lowAlert: NavigationStack { AlertView(kind: .low, draft: AlertsDraft(model)) }
                 case .reliability: NavigationStack { ReliabilityView() }
