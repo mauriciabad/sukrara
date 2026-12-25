@@ -183,6 +183,15 @@ nonisolated struct PhoneFacts: Equatable, Sendable {
     var bluetooth = Permission.notAsked
     /// The first start was over once: its levels and permissions aren't asked again.
     var setUp = false
+    /// Notifications are allowed, but the person turned this off for Sukrara in Settings: their sound, their banners, or
+    /// that what rings like an alarm goes through a Focus (*Time Sensitive Notifications*).
+    var sounds = true
+    var banners = true
+    var throughFocus = true
+    /// Low Power Mode is on: iOS doesn't open Sukrara by itself to look for readings. A sensor's still come.
+    var lowPower = false
+    /// *Background App Refresh* is on for Sukrara (and for the iPhone).
+    var refreshes = true
 
     /// Nothing the alerts need was refused.
     func canAlert(readsSensor: Bool) -> Bool {
