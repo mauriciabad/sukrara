@@ -24,6 +24,12 @@ interface Servers {
     /** The same of EasyView; null = Medtrum's own. */
     val easyView: Pair<String, String>?
 
+    /** Where every Nightscout site is asked; null = at its own address. */
+    val nightscout: String?
+
+    /** Where Dexcom Share is asked, whatever the region; null = Dexcom's own. */
+    val dexcom: String?
+
     /** Where the phones with Juggluco are. */
     val home: HomeNetwork
 }
@@ -48,5 +54,7 @@ object RealServers : Servers {
     override val libreLinkUp: Pair<String, String>? = null
     override val careLink: Pair<String, String>? = null
     override val easyView: Pair<String, String>? = null
+    override val nightscout: String? = null
+    override val dexcom: String? = null
     override val home = HomeNetwork.Real
 }

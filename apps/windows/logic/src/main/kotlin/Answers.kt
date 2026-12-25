@@ -75,7 +75,7 @@ class Answers(
     private fun signsIn(m: Question): String? =
         when {
             MiniMed.isOf(m) -> SourceKind.MiniMed.id.takeIf { m is SignIn || m is SignInPage }
-            m is SignIn && (m.kind == SourceKind.LibreLinkUp.id || EasyViewAccount.isOf(m)) -> m.kind
+            m is SignIn && (m.kind == SourceKind.LibreLinkUp.id || EasyViewAccount.isOf(m) || DexcomAccount.isOf(m)) -> m.kind
             else -> null
         }
 
@@ -88,6 +88,7 @@ class Answers(
             val before =
                 was?.before ?: when (signsIn) {
                     SourceKind.MiniMed.id -> logic.miniMed.asIs()
+                    SourceKind.DexcomShare.id -> logic.dexcomAccount.asIs()
                     EasyViewAccount.KIND -> logic.easyView.asIs()
                     else -> logic.libreLinkUpAsIs()
                 }
@@ -99,14 +100,14 @@ class Answers(
             signingIn.remove(m.kind)?.let {
                 it.job.cancelAndJoin()
                 it.before()
-                tell()
             }
+            tell()
             return send(Ok(m.q))
         }
         // what the person does with the account next stands on the sign-in: there is no way back behind it
         if (m is Choose || m is Patient || m is SignOut || m is Retry || m is PumpIs) signingIn.values.removeAll { !it.job.isActive }
-        val aside = m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite || OnThisNetwork.takesTime(m) || m is SignOut && MiniMed.isOf(m)
-        if (aside) logic.scope.launch { answered(m) } else answered(m)
+        val slow = m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite || m is SignOut && MiniMed.isOf(m)
+        if (slow || OnThisNetwork.takesTime(m) || Sites.isOf(m)) logic.scope.launch { answered(m) } else answered(m)
     }
 
     private suspend fun answered(m: Question) {
@@ -137,6 +138,8 @@ class Answers(
         }
         if (MiniMed.isOf(m)) return logic.miniMed.answer(m, says)
         if (EasyViewAccount.isOf(m)) return logic.easyView.answer(m)
+        if (Sites.isOf(m)) return logic.sites.act(m) { !answersAnother(m) }
+        if (DexcomAccount.isOf(m)) return logic.dexcomAccount.act(m) { !answersAnother(m) }
         when (m) {
             is PumpIs -> return logic.overThis(null) { logic.pumpWhose.answer(m.asked, m.same) }
 

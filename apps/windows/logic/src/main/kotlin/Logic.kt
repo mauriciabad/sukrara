@@ -14,7 +14,6 @@ import app.mauri.sukrara.alerts.AlertSettings
 import app.mauri.sukrara.alerts.PumpAlertKind
 import app.mauri.sukrara.core.data.DataModule
 import app.mauri.sukrara.core.data.Retention
-import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
 import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
@@ -41,20 +40,13 @@ import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.feature.treatments.SetCare
 import app.mauri.sukrara.graph.GraphSettings
 import app.mauri.sukrara.graph.PumpCard
-import app.mauri.sukrara.integrations.dexcomshare.DexcomShareAccount
-import app.mauri.sukrara.integrations.dexcomshare.DexcomShareConfig
 import app.mauri.sukrara.integrations.dexcomshare.DexcomShareSource
-import app.mauri.sukrara.integrations.dexcomshare.DexcomShareState
 import app.mauri.sukrara.integrations.librelinkup.LibreLinkUpSource
 import app.mauri.sukrara.integrations.librelinkup.LluAccount
 import app.mauri.sukrara.integrations.librelinkup.LluSourceConfig
 import app.mauri.sukrara.integrations.librelinkup.LluSourceSettings
 import app.mauri.sukrara.integrations.librelinkup.LluSourceState
-import app.mauri.sukrara.integrations.nightscout.site.NightscoutAccount
 import app.mauri.sukrara.integrations.nightscout.site.NightscoutSource
-import app.mauri.sukrara.integrations.nightscout.site.NsSourceConfig
-import app.mauri.sukrara.integrations.nightscout.site.NsSourceSettings
-import app.mauri.sukrara.integrations.nightscout.site.NsSourceState
 import app.mauri.sukrara.monitor.alerts.AlertEventSink
 import app.mauri.sukrara.monitor.alerts.AlertRecord
 import app.mauri.sukrara.monitor.alerts.AlertRuntime
@@ -84,6 +76,7 @@ import java.io.File
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.onEach
@@ -129,6 +122,10 @@ class Setup(
     val careLinkServer: Pair<String, String>? = null,
     /** The same for EasyView, instead of Medtrum's. */
     val easyViewServer: Pair<String, String>? = null,
+    /** Tests: where every Nightscout site is asked, on this machine. */
+    val nightscoutServer: String? = null,
+    /** Tests: a Dexcom Share of this machine instead of Dexcom's. */
+    val dexcomServer: String? = null,
     /** Where the phones with Juggluco are; tests: made-up ones on this machine. */
     val home: HomeNetwork,
     val restart: (String) -> Unit,
@@ -333,50 +330,13 @@ class Logic(
         )
     }
 
-    private val nightscoutConfig =
-        object : NsSourceConfig {
-            override val data = source.data.map { NsSourceSettings(it.nightscoutUrl, it.nightscoutTreatments) }.distinctUntilChanged()
+    /** Nightscout: its site, and what the window asks of it. */
+    val sites: Sites by lazy { Sites(this, start.nightscoutServer) }
+    val nightscout: NightscoutSource get() = sites.source
 
-            override suspend fun set(settings: NsSourceSettings) =
-                source.update { it.copy(nightscoutUrl = settings.url, nightscoutTreatments = settings.treatments) }
-        }
-    val nightscout: NightscoutSource by lazy {
-        NightscoutSource(
-            nightscoutConfig,
-            NightscoutAccount(data.secureStore, data.http, clock, dispatchers.io, network::online),
-            data.typedStore("nightscout-source", NsSourceState.serializer(), NsSourceState(), NsSourceState()),
-            data.treatments,
-            { null },
-            network,
-            data.http,
-            clock,
-            dispatchers.io,
-            combine(spec, source.data) { s, r -> r.lifeOf(SourceKind.Nightscout, s) },
-            { log("nightscout", it) },
-            own = spec.map { it?.owner == true },
-            slots = data.historyImport::slotsPerHour,
-            wakes = wakes,
-        )
-    }
-    private val dexcomConfig =
-        object : DexcomShareConfig {
-            override val account = source.data.map { it.dexcomShareAccount }.distinctUntilChanged()
-
-            override suspend fun set(account: String, samePerson: Boolean) = source.update { it.copy(dexcomShareAccount = account) }
-        }
-    val dexcom: DexcomShareSource by lazy {
-        DexcomShareSource(
-            dexcomConfig,
-            DexcomShareAccount(data.secureStore, DexcomShare(data.http), clock) { log("dexcom", it) },
-            data.typedStore("dexcomshare-source", DexcomShareState.serializer(), DexcomShareState(), DexcomShareState()),
-            network,
-            clock,
-            dispatchers.io,
-            combine(spec, source.data) { s, r -> r.lifeOf(SourceKind.DexcomShare, s) },
-            { log("dexcom", it) },
-            wakes,
-        )
-    }
+    /** Dexcom Share: its account, and what the window asks of it. */
+    val dexcomAccount: DexcomAccount by lazy { DexcomAccount(this, start.dexcomServer) }
+    val dexcom: DexcomShareSource get() = dexcomAccount.source
 
     /** Secrets beside the ones in use, with keys of their own. */
     private fun secretsIn(name: String) =
@@ -461,9 +421,13 @@ class Logic(
         }
     }
 
+    /** The lines of the sources that make their own ([States.sourcesOf]). */
+    val setUps: Flow<List<SourceSetUp>> by lazy { combine(sites.setUp, dexcomAccount.setUp) { site, dexcom -> listOf(site, dexcom) } }
+
     /** The treatments: the followed person's log, or this PC's own. */
     val logbook: Logbook by lazy { Logbook(this) }
 
+    /** Held while a history opens, from the look at whose it is on: what is stored or said of the one before comes before that, or not at all. */
     private val still = Mutex()
 
     /**
@@ -493,6 +457,11 @@ class Logic(
             change()
         }
     }
+    /** Runs [change], what the person said of whose the history here is, while that one is still here ([holds]); false = another is by now. */
+    suspend fun whileItHolds(
+        holds: () -> Boolean,
+        change: suspend () -> Unit,
+    ): Boolean = still.withLock { holds().also { if (it) change() } }
 
     val presenter =
         WindowPresenter(send, ::because, { clock.now().epochSecond }) { ring, heard, how ->
@@ -532,6 +501,8 @@ class Logic(
                 SourceKind.LibreLinkUp -> libreLinkUp.uploader.map { it?.answeredAt?.epochSecond }
                 SourceKind.PhoneApp -> juggluco.answeredAt
                 SourceKind.MiniMed -> miniMed.answeredAt
+                SourceKind.Nightscout -> sites.calls.answeredAt
+                SourceKind.DexcomShare -> dexcomAccount.calls.answeredAt
                 SourceKind.Sukrara -> combine(hub.state.map { it.link?.source }, quietS) { w, quiet -> w?.saidAt(quiet)?.epochSecond }
                 else -> flowOf(null)
             }
@@ -641,6 +612,8 @@ class Logic(
         miniMed.load()
         easyView.open()
         juggluco.load()
+        sites.load()
+        dexcomAccount.load()
         follower.engine.load()
         step("readings")
         hub.start()
@@ -682,7 +655,10 @@ class Logic(
                 heard.value = false
                 here.value = null
                 if (spec?.kind != SourceKind.MiniMed) miniMed.leave()
-                withContext(NonCancellable) { settle(spec, whom) }
+                withContext(NonCancellable) { still.withLock { settle(spec, whom) } }
+                // what another site or account answered says nothing of this one
+                sites.calls.reads(whom?.key)
+                dexcomAccount.calls.reads(whom?.key)
                 settled.value = n
                 // more is asked already: it begins again right away
                 if (asking.value != n) return@collectLatest
@@ -736,7 +712,7 @@ class Logic(
     private val settled = MutableStateFlow(0)
 
     /** Runs [change], and waits until the source that reads by it does, over the history of whom it reads. */
-    private suspend fun asked(change: suspend () -> Unit) {
+    suspend fun asked(change: suspend () -> Unit) {
         changing.update { it + 1 }
         val n = asking.updateAndGet { it + 1 }
         try {
@@ -813,7 +789,7 @@ class Logic(
 
     /**
      * The history that [to] says is opened in the place of this one. What is known here of the one before goes first from every
-     * store and rule; a change that can't be ended once it is on the disk ends the process, whose next start opens the new one.
+     * store and rule; a change that can't be ended once it is on the disk ends the process, whose next start opens the new one. [still] is held.
      */
     private suspend fun open(to: HistoryIndex) {
         miniMed.leave()
@@ -823,21 +799,22 @@ class Logic(
         histories.value = null
         var changed = false
         try {
-            still.withLock {
-                pumpHub.another {
-                    closing = data.anotherHistory {
-                        people.open(to)
-                        changed = true
-                    }
+            pumpHub.another {
+                closing = data.anotherHistory {
+                    people.open(to)
+                    changed = true
                 }
             }
             source.update { it.anotherShown() }
             alerts.reset()
+            sites.calls.forget()
+            dexcomAccount.calls.forget()
             hub.resetMonitoring()
             shown()
             if (empty) {
                 scope.keep("an empty history") {
                     closing?.join()
+                    sites.forget(before)
                     people.delete(before)
                 }
             }
@@ -891,6 +868,11 @@ class Logic(
                     heard.value = true
                 }
             }
+            when (kind) {
+                SourceKind.Nightscout -> sites.calls
+                SourceKind.DexcomShare -> dexcomAccount.calls
+                else -> null
+            }?.let { launch(start = CoroutineStart.UNDISPATCHED) { it.whileReading() } }
             (s as? PumpSourcing)?.let { p -> keep("source pump") { p.pumps.collectLatest { it?.let { pump -> pumpHub.attach(pump) } } } }
             hub.attach(
                 object : ReadingSource by s {
@@ -903,8 +885,9 @@ class Logic(
         when (s.kind) {
             SourceKind.Sukrara -> follower.engine
             SourceKind.LibreLinkUp -> libreLinkUp
-            SourceKind.Nightscout -> nightscout
-            SourceKind.DexcomShare -> dexcom
+            // without a site or an account there is nothing to wait for
+            SourceKind.Nightscout -> nightscout.takeIf { here.value != null }
+            SourceKind.DexcomShare -> dexcom.takeIf { here.value != null }
             SourceKind.PhoneApp -> juggluco
             SourceKind.MiniMed -> miniMed.reads(here.value)
             else -> null
@@ -967,6 +950,7 @@ class Logic(
     suspend fun deleteKept(id: String): Boolean {
         val gone = people.now().others.firstOrNull { it.id == id } ?: return false
         closing?.join()
+        sites.forget(id)
         if (!people.delete(id)) return false
         people.update { it.changed() }
         // the next account's person is no longer compared with them
@@ -976,25 +960,33 @@ class Logic(
         return true
     }
 
-    /** LibreLinkUp's account as it is now: what it gives puts it back, whatever a sign-in did meanwhile. */
-    suspend fun libreLinkUpAsIs(): suspend () -> Unit {
-        val file = File(storage.files, "secure/${LluAccount.NAME}.bin")
+    /** The secret [name] as it is now: what it gives puts it back, whatever was written meanwhile. */
+    suspend fun secretAsIs(name: String): suspend () -> Unit {
+        val file = File(storage.files, "secure/$name.bin")
         // one that can't be read is left as it is, for signing in is the only way out of it; what a sign-in put in its place goes
         val lost = runCatching { file.readBytes() }.getOrNull()
         val (secret, readable) =
             try {
-                data.secureStore.read(LluAccount.NAME) to true
+                data.secureStore.read(name) to true
             } catch (e: SecretUnreadableException) {
                 null to false
             }
+        return {
+            when {
+                secret != null -> data.secureStore.write(name, secret)
+                readable || !file.exists() || !file.readBytes().contentEquals(lost) -> data.secureStore.delete(name)
+            }
+        }
+    }
+
+    /** LibreLinkUp's account as it is now: what it gives puts it back, whatever a sign-in did meanwhile. */
+    suspend fun libreLinkUpAsIs(): suspend () -> Unit {
+        val secret = secretAsIs(LluAccount.NAME)
         val patient = source.data.first().libreLinkUpPatient
         val state = lluState.data.first()
         val histories = historiesAsIs(SourceKind.LibreLinkUp)
         return {
-            when {
-                secret != null -> data.secureStore.write(LluAccount.NAME, secret)
-                readable || !file.exists() || !file.readBytes().contentEquals(lost) -> data.secureStore.delete(LluAccount.NAME)
-            }
+            secret()
             libreLinkUp.account.load()
             libreLinkUp.keepPerson()
             lluState.update { state }
@@ -1060,6 +1052,7 @@ class Logic(
         const val BUILD = "0.1.0"
 
         /** The sources the window can choose now; the others come with their sign-ins (part 2). */
-        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp, SourceKind.PhoneApp, SourceKind.MiniMed)
+        val KINDS =
+            setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp, SourceKind.Nightscout, SourceKind.DexcomShare, SourceKind.PhoneApp, SourceKind.MiniMed)
     }
 }

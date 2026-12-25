@@ -62,7 +62,7 @@ class PumpWhose(
             val r = source.data.first()
             val of = read.takeIf { shows(r) != null }
             r.spec?.let { s ->
-                val g = r.pumpGlucose(s, null)
+                val g = r.pumpGlucose(s, r.sitePump())
                 g.copy(answers = g.answers.filterKeys { PumpPerson.of(it) != PumpOf.Account || it == of })
             }
         }.distinctUntilChanged()
@@ -80,7 +80,7 @@ class PumpWhose(
             shown = r.shown.ifEmpty { null },
             shownName = if (site == null) (nameOf(whom) ?: whom.name)?.ifEmpty { null } else null,
             site = site,
-            said = r.spec?.let { PumpPerson.said(id, r.pumpGlucose(it, null)) },
+            said = r.spec?.let { PumpPerson.said(id, r.pumpGlucose(it, r.sitePump())) },
         )
     }
 

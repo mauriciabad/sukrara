@@ -49,7 +49,13 @@ import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 
 /** What the sources beside LibreLinkUp say of themselves, each made where it is read. */
-data class SetUps(val miniMed: SourceSetUp, val easyView: SourceSetUp, val lan: LanView)
+data class SetUps(
+    val miniMed: SourceSetUp,
+    val easyView: SourceSetUp,
+    val lan: LanView,
+    /** Nightscout and Dexcom Share. */
+    val sites: List<SourceSetUp>,
+)
 
 /** The states: each whole, once before `ready` ([once]) and then whenever it changes ([follow]). */
 class States(
@@ -66,7 +72,7 @@ class States(
         }
     private val untold: Changes<String?> = (logic.follower.leaves?.outbox?.map { o -> o.leaves.lastOrNull { !it.told }?.wearer } ?: flowOf(null))
 
-    private val setUps: Changes<SetUps> = combine(logic.miniMed.setUp, logic.easyView.setUp, logic.juggluco.view, ::SetUps)
+    private val setUps: Changes<SetUps> = combine(logic.miniMed.setUp, logic.easyView.setUp, logic.juggluco.view, logic.setUps, ::SetUps)
 
     /** In the order in which a change of whose glucose is told. */
     private val all =
@@ -288,7 +294,7 @@ class States(
                     llu.patient.ifEmpty { null }?.let { Whom(SourceKind.LibreLinkUp, it).key },
                     others.lan.held.ifEmpty { null }?.takeIf { others.lan.address.isNotEmpty() }?.let { Whom(SourceKind.PhoneApp, it).key },
                     others.miniMed.reads?.let { Whom(SourceKind.MiniMed, CareLinkState.whose(others.miniMed.account.orEmpty(), it)).key },
-                )
+                ) + others.sites.mapNotNull { s -> s.reads?.let { "${s.kind}:$it" } }
             return Sources(
                 chosen = spec?.let { Chosen(it.person.id, OnThisNetwork.idOf(it.kind)) },
                 list =
@@ -309,7 +315,7 @@ class States(
                         others.miniMed,
                         OnThisNetwork.shown(others.lan),
                         SourceSetUp(kind = SourceKind.Sukrara.id),
-                    ),
+                    ) + others.sites,
                 pumps = listOf(others.easyView),
                 kept =
                     histories.others.filter { h -> stand.none { it in h.people } }.sortedByDescending { it.at }

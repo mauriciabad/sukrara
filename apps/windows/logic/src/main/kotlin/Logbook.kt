@@ -56,9 +56,7 @@ class Logbook(private val logic: Logic) {
         }.keptReading("treatments") { emptyList() }
 
     val state: Changes<ToWindow> =
-        combine(records, writer, logic.pumpHub.state.map { p -> p.boluses.map { it.treatment }.toSet() }.distinctUntilChanged()) { all, w, pumps ->
-            stateOf(all, w, pumps)
-        }
+        combine(records, writer, logic.pumpHub.state.map { p -> p.boluses.map { it.treatment }.toSet() }.distinctUntilChanged(), logic.sites.onlyReads, ::stateOf)
 
     /** [entry] is on the disk (null), or why it isn't. One that is here already, sent again: on its way once more if nobody has it. */
     suspend fun take(
@@ -105,17 +103,21 @@ class Logbook(private val logic: Logic) {
         private val SHOWN: Duration = Duration.ofDays(90)
         private val LAST: Instant = Instant.ofEpochMilli(Long.MAX_VALUE)
 
-        /** What came from elsewhere is changed there: a site's, a left link's, the pump's own ([pumps] = its boluses' ids). */
+        /**
+         * What came from elsewhere is changed there: a site's, a left link's, the pump's own ([pumps] = its boluses' ids), and beside a source
+         * of one's own whatever is of the log of somebody who was followed.
+         */
         private fun mayChange(
             r: TreatmentRecord,
             w: TreatmentWriter,
             pumps: Set<String?>,
-        ) = !r.fromSite && !r.fromLink && !r.fromPump && r.treatment.id !in pumps && WriterScope.mayChange(w, r.creator)
+        ) = !r.fromSite && !r.fromLink && !r.fromPump && r.treatment.id !in pumps && (w.throughOutbox || r.creator == null) && WriterScope.mayChange(w, r.creator)
 
         fun stateOf(
             all: List<TreatmentRecord>,
             w: TreatmentWriter?,
             pumps: Set<String?>,
+            tokenOnlyReads: Boolean,
         ): ToWindow =
             Treatments(
                 entries = all.map { r -> JsonObject(Json.parseToJsonElement(TreatmentCodec.encode(TreatmentWire.toPayload(r))).jsonObject - "v") },
@@ -123,6 +125,7 @@ class Logbook(private val logic: Logic) {
                 canWrite = w != null,
                 pulled = all.filter { it.fromSite }.map { it.treatment.id },
                 fromPump = all.filter { it.fromPump || it.treatment.id in pumps }.map { it.treatment.id },
+                tokenOnlyReads = tokenOnlyReads,
             )
 
         /** The window knows no word for one that nobody took yet: it is tried again at every connection, so it is on its way. */

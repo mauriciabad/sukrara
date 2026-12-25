@@ -6,6 +6,7 @@ package app.mauri.sukrara.desktop
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -53,6 +54,8 @@ fun main(args: Array<String>) {
                 careLinkServer = servers.careLink,
                 easyViewServer = servers.easyView,
                 home = servers.home,
+                nightscoutServer = servers.nightscout,
+                dexcomServer = servers.dexcom,
                 // the next start sets it aside and tells the window
                 restart = { why ->
                     System.err.println(why)
@@ -151,6 +154,6 @@ internal suspend fun begin(
     logic.sentOf.value = logic.histories.value
     states.follow(logic.scope)
     logic.follow()
-    logic.scope.launch { readings.follow(logic.hub.state.map { it.recent }, logic.trends, logic.data.historyBroughtBack, logic.histories, logic.sentOf) }
+    logic.scope.launch { readings.follow(logic.hub.state.map { it.recent }, logic.trends, merge(logic.data.historyBroughtBack, logic.nightscout.historyRead), logic.histories, logic.sentOf) }
     return states
 }

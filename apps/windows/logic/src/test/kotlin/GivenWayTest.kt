@@ -119,10 +119,7 @@ class GivenWayTest {
 
     @Test fun whoOnlyChoseAnotherSource() = nothingReachesHer(left = false)
 
-    /**
-     * Hers in a history that goes on (*Same person*): shown, but nobody's to send. An entry without a delivery is one that no output
-     * of this PC may take, a Nightscout site of one's own included; that itself is tried here once the logic reads Nightscout.
-     */
+    /** Hers in a history that goes on (*Same person*): shown, but nobody's to send. */
     @Test fun hersInAHistoryThatGoesOn() =
         with { llu, relay, ana ->
             process(llu, relay).use { p ->
@@ -142,6 +139,67 @@ class GivenWayTest {
                 assertEquals(17.0, ana.entry(id)!!.amount, 0.0)
             }
         }
+
+    /**
+     * A Nightscout site of one's own after her: it gets what is logged here from then on, once, and nothing of hers, neither what she logged
+     * nor what was typed here for her, on its way or not. [left]: she was left; [same]: the history goes on.
+     */
+    private fun aSiteOfOnesOwn(
+        left: Boolean,
+        same: Boolean?,
+    ) = with { _, relay, ana ->
+        FakeNightscout().use { ns ->
+            val site = ns.site("own.example", OWN)
+
+            fun process() = LogicProcess(dir, "--nightscout", ns.url, "--relay", relay.url)
+            var waited = ""
+            val hers = UUID.randomUUID().toString()
+            process().use { p ->
+                p.follows(ana)
+                val now = Instant.now()
+                ana.logs(Treatment(hers, TreatmentKind.Carbs, 17.0, now, modifiedAt = now, origin = TreatmentOrigin.Phone))
+
+                fun has(id: String) = p.last<Treatments>().entries.any { it["id"]?.jsonPrimitive?.content == id }
+                assertTrue("hers comes here", within(30) { has(hers) })
+                val typed = p.logs(11)
+                assertTrue("while she is followed it reaches her", within(30) { ana.entry(typed) != null })
+                relay.away()
+                waited = p.logs(22)
+                if (left) assertNull(p.ask { LeaveThem(it, keep = true) })
+                assertNull(p.ask { Choose(it, "yours", "nightscout", same = same, history = p.history) })
+                assertNull(p.ask(60) { Site(it, "nightscout", site.url, site.token, treatments = true, history = p.history) })
+                // hers was the last one, as in `readsOwn`
+                p.shows(OWN, if (same == true) 260 else 60)
+                val mine = p.logs(33)
+                assertTrue("one's own goes there", within(40) { mine in site.ids() })
+                relay.back()
+                Thread.sleep(8_000)
+                assertEquals("the history goes on", same == true, has(hers))
+                if (same == true) {
+                    assertNull("${p.last<Treatments>().deliveries}", p.last<Treatments>().deliveries[hers])
+                    assertEquals("notAllowed", p.ask { LogTreatment(it, entry(hers, 99), p.history) })
+                }
+                assertNull("one's own never reaches her", ana.entry(mine))
+            }
+            process().use { p ->
+                p.ready()
+                p.shows(OWN)
+                p.logs(44)
+                assertTrue(within(40) { 44.0 in site.amounts("carbs") })
+                Thread.sleep(5_000)
+                // left behind before anybody had it, it is one's own (`AppLink.keepHistory`), where the history goes on
+                val own = if (left && same == true) listOf(22.0, 33.0, 44.0) else listOf(33.0, 44.0)
+                assertEquals("what the site has", own, site.amounts("carbs"))
+                assertNull(ana.entry(waited))
+            }
+        }
+    }
+
+    @Test fun aSiteForWhoStoppedFollowing() = aSiteOfOnesOwn(left = true, same = null)
+
+    @Test fun aSiteInAHistoryThatGoesOn() = aSiteOfOnesOwn(left = true, same = true)
+
+    @Test fun aSiteForWhoOnlyChoseIt() = aSiteOfOnesOwn(left = false, same = true)
 
     private companion object {
         const val OWN = 120
