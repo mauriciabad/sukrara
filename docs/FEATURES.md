@@ -5123,8 +5123,8 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
     repeats go on, a very low that nobody answers reaches the followers, and *Mute* is on the phone. So while Android Auto is connected, and
     for 30 s after it, opening Sukrara doesn't answer an alert, from the phone's icon neither (Android gives both the same): the first
     touch in it does, or a key, or a click of TalkBack. A tap on Sukrara's notification, widget, tile or a button answers as always
-    (`OpenedByPersonActivity`, `CarPort.carMayTap`). Without a car opening it answers, as ever; as it starts it asks Android Auto first,
-    a second or two, and answers then if it is still in front and no other alert has begun meanwhile.
+    (`OpenedByPersonActivity`, `CarPort.carMayTap`). Without a car opening it answers at once, as ever; where opening it also
+    starts its process, once Android Auto has said that no car is there, if Sukrara is still in front and no alert has begun meanwhile.
   - Browsing, searching, the queue and voice stay in the music app, which is in the car's app list as always. Sukrara isn't in that list,
     and a tap on the card opens Sukrara on the phone, never the music app: Android Auto opens the app whose card it is.
   - The value is never in the title, the artist or the album.

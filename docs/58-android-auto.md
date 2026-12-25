@@ -709,7 +709,7 @@ On the emulator, in this order. **1 decides the rest.**
 9. A very low rings while the music plays: next, pause, a tap on the card, with Sukrara open on the phone, behind another app, closed, and its
    process ended (`am kill`). It rings on, *Recent activity* has no *answered*, and the followers are told after 5 minutes. Then one touch in
    Sukrara: it stops. Again, a tap on the alert's notification on the phone: it stops at once. Out of the car for a minute: the icon stops
-   it at once, and within 2 s or so with the process ended.
+   it at once; with the process ended a moment later, untouched: write down how long.
 10. Two real music apps, a podcast app, and another glucose app's player beside them. *(24 December: a second test player that starts takes the
     card. As a glucose app it brings a second value, [Open points](#open-points).)*
 11. *Play / pause* pressed once, right after Sukrara's own alarm sound: the music reacts, the alarm neither stops nor counts as

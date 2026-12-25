@@ -11,6 +11,8 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.test.core.app.ApplicationProvider
 import app.mauri.sukrara.alerts.AlertKind
 import app.mauri.sukrara.core.model.NavTargets
@@ -57,7 +59,10 @@ class AnswerOutlivesScreenTest {
             selection: String?,
             args: Array<out String>?,
             sort: String?,
-        ): Cursor = MatrixCursor(arrayOf("CarConnectionState")).apply { addRow(arrayOf(onScreen)) }
+        ): Cursor {
+            check(onScreen != FAILS) { "an Android Auto that fails" }
+            return MatrixCursor(arrayOf("CarConnectionState")).apply { addRow(arrayOf(onScreen)) }
+        }
 
         override fun getType(uri: Uri): String? = null
 
@@ -111,6 +116,7 @@ class AnswerOutlivesScreenTest {
 
     /** The wearer at 45 mg/dL, and the very low has rung. */
     @Before fun veryLowIsUp() {
+        onScreen = 0
         SyntheticSource.set(
             app,
             on = true,
@@ -157,14 +163,54 @@ class AnswerOutlivesScreenTest {
         Robolectric.buildActivity(MainActivity::class.java, intent).create().destroy()
     }
 
+    private fun carSays(state: Int) {
+        onScreen = state
+        app.sendBroadcast(Intent("androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"))
+    }
+
+    private fun mayTap() = app.graph.car.port.carMayTap.value
+
+    /** Opened by its icon and in front, while Android Auto can't say whether a car is there; [meanwhile], and then there is none. */
+    private fun openedBeforeItIsKnown(meanwhile: () -> Unit = {}): MainActivity {
+        Robolectric.setupContentProvider(Auto::class.java, "androidx.car.app.connection")
+        assertTrue(until { mayTap() == false })
+        carSays(FAILS)
+        assertTrue("not known", until { mayTap() == null })
+        val screen =
+            Robolectric
+                .buildActivity(MainActivity::class.java, launcher())
+                .create()
+                .start()
+                .resume()
+                .get()
+        assertFalse("not yet", until(seconds = 1, ::answered))
+        meanwhile()
+        carSays(0)
+        assertTrue("no car", until { mayTap() == false })
+        return screen
+    }
+
+    @Test fun `known late to be a person's, the opening is an answer`() {
+        openedBeforeItIsKnown()
+        assertTrue(until(::answered))
+    }
+
+    @Test fun `known late, it is none once another alert has begun, and a touch is`() {
+        val screen =
+            openedBeforeItIsKnown {
+                AlertRuntime::class.java
+                    .getDeclaredField("begunAt")
+                    .apply { isAccessible = true }
+                    .set(app.graph.alerts.runtime, Instant.now())
+            }
+        assertFalse("nobody has seen that one", until(seconds = 2, ::answered))
+        val now = SystemClock.uptimeMillis()
+        screen.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 5f, 5f, 0))
+        assertTrue("somebody is there", until(::answered))
+    }
+
     /** SPEC §4 "The car's screen is not the phone", through everything between Android Auto's word and the alerts. */
     @Test fun `opened by its icon it is an answer, but not while a car may have done it`() {
-        fun carSays(state: Int) {
-            onScreen = state
-            app.sendBroadcast(Intent("androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"))
-        }
-
-        fun mayTap() = app.graph.car.port.carMayTap.value
         assertTrue("no car", until { mayTap() == false })
         Robolectric.setupContentProvider(Auto::class.java, "androidx.car.app.connection")
         carSays(PROJECTION)
@@ -195,6 +241,7 @@ class AnswerOutlivesScreenTest {
     private companion object {
         /** On a car's screen, in `CarConnection`'s words. */
         const val PROJECTION = 2
+        const val FAILS = -1
 
         /** What [Auto] says. */
         @Volatile var onScreen = 0

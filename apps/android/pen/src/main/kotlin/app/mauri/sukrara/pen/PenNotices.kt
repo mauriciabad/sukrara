@@ -50,7 +50,12 @@ class PenNotices(
 
     private fun openApp(): PendingIntent? =
         ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
-            PendingIntent.getActivity(ctx, 400, it.putExtra(NavTargets.EXTRA_BY_PERSON, true), PendingIntent.FLAG_IMMUTABLE)
+            PendingIntent.getActivity(
+                ctx,
+                400,
+                it.putExtra(NavTargets.EXTRA_BY_PERSON, true),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
         }
 
     private fun action(
