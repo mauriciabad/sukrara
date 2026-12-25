@@ -233,8 +233,16 @@ class AlertRestartEveryStepTest {
         val t0 = whole.seen.keys.firstOrNull() ?: return emptyList()
         val last = mutableMapOf<String, String>()
         return (whole.seen.keys + dying.seen.keys).toSortedSet().flatMap { t ->
-            val a = whole.seen.floorEntry(t)?.value.orEmpty()
-            val b = dying.seen.floorEntry(t)?.value.orEmpty()
+            val a =
+                whole.seen
+                    .floorEntry(t)
+                    ?.value
+                    .orEmpty()
+            val b =
+                dying.seen
+                    .floorEntry(t)
+                    ?.value
+                    .orEmpty()
             (a.keys intersect b.keys).mapNotNull { group ->
                 val now = apart(a.getValue(group), b.getValue(group))
                 val was = last.put(group, now) ?: SAME
