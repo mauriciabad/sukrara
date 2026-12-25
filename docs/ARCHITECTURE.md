@@ -697,8 +697,8 @@ TTLs, JSON field names and number forms, invite link `https://sukrara.mauri.app/
   `sharing.bleFollowers` switch) and `AndroidNearbyCentral` (the follower engine's `NearbyTransport`; scan, connect,
   timeouts, backoff). `OwnerEngine.send` keeps the backup and the invite wrap off Bluetooth; `FollowerEngine` runs the
   transport beside the relays while attached and feeds its events to the same `StreamFollower`. Tests:
-  `NearbyServerCoreTest`, `NearbyLinkTest`, `OwnerNearbyTest`, `FollowerNearbyTest` (fakes `FakeNearbyServer` /
-  `FakeNearbyTransport`).
+  `NearbyServerCoreTest`, `NearbyLinkTest`, `NearbyCentralCoreTest`, `OwnerNearbyTest`, `FollowerNearbyTest` (fakes
+  `FakeNearbyServer` / `FakeNearbyTransport`).
 
 ## Android integrations (`apps/android/integrations`)
 
