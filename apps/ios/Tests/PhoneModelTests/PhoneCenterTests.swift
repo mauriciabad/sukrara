@@ -27,12 +27,22 @@ private final class MadeUpIOS: SystemRings {
     var timeSensitiveAllowed = true
     var alarmsAllowed = true
     var refusesAlarms = false
+    var refusesNotifications = false
     var mostAlarms = 100
     /// How long iOS takes for each thing it is given: its own clock goes on meanwhile.
     var takes: TimeInterval = 0
+    /// Questions of these kinds never get an answer; what was asked isn't done.
+    var silent: Set<Question> = []
+    nonisolated enum Question: CaseIterable { case add, waiting, alarm }
     let clock: FakeClock
 
     init(_ clock: FakeClock) { self.clock = clock }
+
+    private var hanging: [CheckedContinuation<Void, Never>] = []
+    private func hang(_ question: Question) async {
+        guard silent.contains(question) else { return }
+        await withCheckedContinuation { hanging.append($0) }
+    }
 
     /// The time goes to now: what was due happens.
     func pass() {
@@ -67,6 +77,8 @@ private final class MadeUpIOS: SystemRings {
     }
 
     func add(_ request: UNNotificationRequest) async -> (any Error)? {
+        await hang(.add)
+        if refusesNotifications { return Refused() }
         work()
         if let trigger = request.trigger as? UNTimeIntervalNotificationTrigger {
             asked.append("plan")
@@ -77,7 +89,10 @@ private final class MadeUpIOS: SystemRings {
         }
         return nil
     }
-    func waiting() async -> [UNNotificationRequest] { toCome.values.map(\.request) }
+    func waiting() async -> [UNNotificationRequest] {
+        await hang(.waiting)
+        return toCome.values.map(\.request)
+    }
     func removeWaiting(_ ids: [String]) {
         asked.append("remove")
         for id in ids { toCome[id] = nil }
@@ -88,6 +103,7 @@ private final class MadeUpIOS: SystemRings {
     }
     struct Refused: Error {}
     func setAlarm(_ alarm: AlarmToSet) async throws {
+        await hang(.alarm)
         guard !refusesAlarms, alarmsToCome.count + ringing.count < mostAlarms else { throw Refused() }
         work()
         // AlarmKit takes a time that is past, or as good as past, and never rings it
@@ -120,6 +136,8 @@ private final class KeptState: AlertStateStoring {
     private let book = MadeUpBook()
     private let state = KeptState()
     private var settings: AlertSettings
+    /// Pieces of background time taken and not given back.
+    private(set) var held = 0
     private(set) var alerts: AlertController!
     private var center: PhoneCenter!
 
@@ -136,7 +154,11 @@ private final class KeptState: AlertStateStoring {
 
     /// iOS starts the app, also after it ended it.
     func launch() async {
-        center = PhoneCenter(system: ios, clock: clock, store: book)
+        center = PhoneCenter(system: ios, clock: clock, store: book, patience: 0.05)
+        center.hold = { [self] in
+            held += 1
+            return { [self] in held -= 1 }
+        }
         weak var made: AlertController?
         let kept = settings
         let notifier = Notifier(
@@ -399,6 +421,17 @@ private final class KeptState: AlertStateStoring {
         #expect(p.ios.sounded.last == "notification No data")
     }
 
+    /// Alarms allowed, notifications not: the alarm rings and goes with the low.
+    @Test func withoutPermissionForNotificationsTheAlarmRings() async {
+        let p = await Pocket()
+        p.ios.refusesNotifications = true
+        await p.read(50)
+        p.sleep(20)
+        #expect(p.ios.sounded == ["alarm Very low"])
+        await p.read(95)
+        #expect(p.ios.ringing.isEmpty)
+    }
+
     @Test func anAlarmIOSRefusesSoundsAsANotification() async {
         let p = await Pocket(likeAnAlarm)
         p.ios.refusesAlarms = true
@@ -420,6 +453,53 @@ private final class KeptState: AlertStateStoring {
     }
 
     /// The clock put forward an hour: iOS's notification hasn't come, so Sukrara rings now, once.
+    // MARK: iOS doesn't answer
+
+    @Test func anAlarmWithoutAnAnswerSoundsAsANotification() async {
+        let p = await Pocket()
+        p.ios.silent = [.alarm]
+        await p.read(50)
+        #expect(p.ios.sounded.filter { $0.hasPrefix("notification") }.count == 1, "\(p.ios.sounded)")
+        #expect(p.held == 0)
+        // and what is to come: iOS rings it from the notification alone
+        p.sleep(6 * 60)
+        #expect(p.ios.sounded.filter { $0.hasPrefix("notification") }.count >= 2, "\(p.ios.sounded)")
+    }
+
+    /// Whatever hangs, it comes to an end and everything is given back; answers again, all is well again.
+    @Test(arguments: [[.add], [.waiting], [.alarm], [.add, .waiting, .alarm]] as [Set<MadeUpIOS.Question>])
+    fileprivate func aCenterThatNeverAnswersHoldsNothing(_ silent: Set<MadeUpIOS.Question>) async {
+        let p = await Pocket()
+        p.ios.silent = silent
+        for mgdl in [110, 64, 50, 50] {
+            await p.read(mgdl)
+            p.sleep(60)
+        }
+        #expect(p.held == 0)
+        p.ios.silent = []
+        p.sleep(120)
+        await p.read(50)
+        p.sleep(60)
+        #expect(!p.ios.sounded.isEmpty)
+        await p.read(110)
+        p.sleep(15 * 60)
+        #expect(p.ios.ringing.isEmpty, "\(p.ios.ringing.values) \(p.ios.sounded)")
+        let before = p.ios.sounded.count
+        p.sleep(4 * 60)
+        #expect(p.ios.sounded.count == before, "\(p.ios.sounded)")
+    }
+
+    /// Readings come faster than iOS takes the plan: the new low doesn't wait for the old plan.
+    @Test func aNewerPlanTakesOver() async {
+        let p = await Pocket()
+        p.ios.asked = []
+        p.alerts.reading(Reading(t: p.clock.now, mgdl: 66, sensorRate: 0))
+        p.alerts.reading(Reading(t: p.clock.now.addingTimeInterval(1), mgdl: 50, sensorRate: 0))
+        await p.wake { _ in }
+        #expect(p.ios.sounded.contains { $0.hasPrefix("alarm") || $0.hasPrefix("notification") })
+        #expect(p.held == 0)
+    }
+
     @Test func theClockPutForward() async {
         let p = await Pocket()
         await p.read(110)

@@ -4,7 +4,6 @@
 import SukraraAlerts
 import SukraraCore
 import SukraraGraph
-import UIKit
 @preconcurrency import UserNotifications
 
 /// Everything between the alert rules and iOS: makes the `Notifier` that `AlertController` tells, and hands the person's
@@ -29,9 +28,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         settings: @escaping () -> AlertSettings
     ) -> Notifier {
         let center = PhoneCenter(system: rings, clock: clock, store: BookFile(paths: paths))
-        center.hold = {
-            Self.awake("alerts")
-        }
+        center.hold = { ThisApp.time.take("alerts") }
         self.center = center
         sounds = Bundle.main.resourceURL.map { SoundLibrary(source: $0, paths: paths) }
         sounds?.sync(settings())
@@ -46,18 +43,6 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         return notifier
     }
 
-    /// Keeps the app awake until what it returns is called, or iOS's time is up.
-    static func awake(_ name: String) -> () -> Void {
-        var id = UIBackgroundTaskIdentifier.invalid
-        let end = {
-            guard id != .invalid else { return }
-            UIApplication.shared.endBackgroundTask(id)
-            id = .invalid
-        }
-        id = UIApplication.shared.beginBackgroundTask(withName: name) { MainActor.assumeIsolated { end() } }
-        return end
-    }
-
     /// The rules are there: they plan ahead from now on, and get what the person answered meanwhile.
     func answers(to alerts: AlertController) {
         self.alerts = alerts
@@ -66,8 +51,11 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         early = []
     }
 
-    /// When all that was asked of iOS is done: a wake in the background may end.
-    func settled() async { await center?.settled() }
+    /// When all that was asked of iOS is done, or it takes too long: a wake in the background may end.
+    func settled() async {
+        guard let center else { return }
+        _ = await atMost(BackgroundTime.most) { await center.settled() }
+    }
 
     /// What the person allows may have changed: the next rings go by it, those already planned too.
     func permissionsMayHaveChanged() async {

@@ -27,7 +27,9 @@ let package = Package(
             // the app puts the parts together with what only iOS has
             exclude: ["Live/Live.swift"],
             sources: [
-                "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift", "Debug/DebugScene.swift", "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift",
+                "Model", "Live", "Mac", "Sources", "Outside/PhoneCenter.swift",
+                "Outside/AtMost.swift", "Outside/BackgroundTime.swift", "Debug/DebugScene.swift",
+                "Debug/ScriptedLogic.swift", "Debug/ScriptedAccounts.swift",
                 "Debug/ExampleDesk.swift",
             ],
             swiftSettings: mainActorByDefault),

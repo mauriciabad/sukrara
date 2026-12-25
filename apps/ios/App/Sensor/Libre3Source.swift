@@ -25,7 +25,7 @@ final class Libre3Source: SensorSource {
     private var tell: ((SourceNews) -> Void)?
     private var newest: Date?
     private var quiet: Task<Void, Never>?
-    private var awake = UIBackgroundTaskIdentifier.invalid
+    private var awake: (() -> Void)?
 
     init() {
         let info = Bundle.main.infoDictionary
@@ -69,7 +69,7 @@ final class Libre3Source: SensorSource {
             // no reading is of a time to come: that one is from before the clock was set back
             newest = max(min(newest ?? .distantPast, .now), readings.map(\.t).max() ?? .distantPast)
             // the wake doesn't end before they are on the disk and judged
-            let release = PhoneAlerts.awake("reading")
+            let release = ThisApp.time.take("reading")
             guard let tell else { return release() }
             tell(.readings(readings))
             tell(.stored(release))
@@ -119,14 +119,12 @@ final class Libre3Source: SensorSource {
     }
 
     private func stayAwake() {
-        guard awake == .invalid else { return }
-        awake = UIApplication.shared.beginBackgroundTask(withName: "sensor") { [weak self] in self?.sleep() }
+        if awake == nil { awake = ThisApp.time.take("sensor") }
     }
 
     private func sleep() {
-        guard awake != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(awake)
-        awake = .invalid
+        awake?()
+        awake = nil
     }
 
     // MARK: SensorSource

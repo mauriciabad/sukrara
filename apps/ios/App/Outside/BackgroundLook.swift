@@ -4,7 +4,8 @@
 import BackgroundTasks
 
 /// iOS opens Sukrara now and then to look for readings, for a source that can't wake it by itself (an account, not a
-/// sensor). iOS alone decides when: some 20 minutes apart at best, never in Low Power Mode.
+/// sensor). iOS alone decides when: some 20 minutes apart at best, never in Low Power Mode. The look is over for iOS as
+/// soon as its time is, however long the work itself takes: an app that says nothing is ended.
 enum BackgroundLook {
     private static let id = "app.mauri.sukrara.look"
     /// iOS ends an app that asks without it.
@@ -16,12 +17,16 @@ enum BackgroundLook {
             nonisolated(unsafe) let task = task
             MainActor.assumeIsolated {
                 ask()
+                let over = Once { task.setTaskCompleted(success: $0) }
                 let work = Task {
                     await look()
                     await PhoneAlerts.shared.settled()
-                    task.setTaskCompleted(success: !Task.isCancelled)
+                    over(true)
                 }
-                task.expirationHandler = { work.cancel() }
+                task.expirationHandler = {
+                    over(false)
+                    work.cancel()
+                }
             }
         }
     }

@@ -22,10 +22,15 @@ final class OutsideTheApp: Outside {
     static let old: TimeInterval = 3600
     static let ends: TimeInterval = 7 * 3600 + 45 * 60
     static let reloadsEvery: TimeInterval = 20 * 60
+    /// How long iOS may take with one of them before the next thing is asked.
+    static let patience: TimeInterval = 3
 
     private var last: OutsideFacts?
     private var reloaded: (at: Date, state: String) = (.distantPast, "")
+    /// The widgets' file: iOS can take seconds to say where it is.
+    private var place: URL?
     private var line: Task<Void, Never>?
+    private var newest = 0
     private let started = UserDefaults.standard
     private static let startedKey = "activity.started"
     private static let sweptKey = "activity.swept"
@@ -55,7 +60,8 @@ final class OutsideTheApp: Outside {
     // MARK: widgets
 
     private func handToWidgets(_ facts: OutsideFacts) {
-        guard let url = SukraraPaths.appGroupSnapshot() else { return }
+        if place == nil { place = SukraraPaths.appGroupSnapshot() }
+        guard let url = place else { return }
         if let snapshot = snapshot(facts), let bytes = try? snapshot.encoded() {
             try? bytes.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } else {
@@ -89,12 +95,16 @@ final class OutsideTheApp: Outside {
         }
         // from then on the value is no longer now's: the widget draws it struck through, with its time
         let stale = facts.card?.latest.map { Date(timeIntervalSince1970: $0.t + ($0.stale ?? 300)) }
-        let release = PhoneAlerts.awake("live activity")
+        let release = ThisApp.time.take("live activity")
         let before = line
+        newest += 1
+        let mine = newest
         line = Task {
             await before?.value
+            defer { release() }
+            // several at once: only the last one is worth iOS's time, and what may start one
+            guard mine == newest || inFront else { return }
             await bring(state, stale: stale, inFront: inFront, alertsGoOn: facts.ownSensor)
-            release()
         }
     }
 
@@ -131,15 +141,17 @@ final class OutsideTheApp: Outside {
         nonisolated(unsafe) let a = first
         if age > Self.ends {
             let over = GlucoseActivity.ContentState(card: nil, at: state.at, alertsGoOn: alertsGoOn)
-            await a.end(ActivityContent(state: over, staleDate: nil), dismissalPolicy: .default)
+            _ = await atMost(Self.patience) {
+                await a.end(ActivityContent(state: over, staleDate: nil), dismissalPolicy: .default)
+            }
         } else {
-            await a.update(content)
+            _ = await atMost(Self.patience) { await a.update(content) }
         }
     }
 
     private static func end(_ activity: Activity<GlucoseActivity>) async {
         nonisolated(unsafe) let activity = activity
-        await activity.end(nil, dismissalPolicy: .immediate)
+        _ = await atMost(patience) { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 
     private var maySweepAgain: Bool {
