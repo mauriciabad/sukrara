@@ -319,6 +319,64 @@ struct HandOverTests {
         #expect(it.engine.alerts.last?.answered == true)
     }
 
+    /// SPEC §4 and #372: a call that ends, an alarm that is stopped or an unlock brings Sukrara to the front, and that is nobody.
+    @Test func onlyAPersonAnswersAVeryLow() async {
+        let it = Sharer()
+        await it.world.start()
+        it.world.logic.touched()
+        await it.world.reading(48)
+        func pass(_ minutes: Int) async {
+            for _ in 1...minutes {
+                it.world.clock.advance(by: 60)
+                await it.world.reading(48)
+                it.world.logic.alerts.tick()
+            }
+        }
+        await pass(2)
+        it.world.logic.cameToFront()
+        // still the time in front in which somebody touched it before the low
+        await pass(4)
+        #expect(it.engine.alerts.filter { $0.esc != nil }.count == 1)
+        #expect(it.engine.alerts.last?.answered == false)
+        let rang = it.world.notifier.rang
+        it.world.logic.touched()
+        #expect(it.engine.alerts.last?.answered == true)
+        #expect(it.world.notifier.rang == rang)
+    }
+
+    @Test func aTouchAnswersOnceForEachTimeInFront() async {
+        let it = Sharer()
+        await it.world.start()
+        await it.world.reading(48)
+        it.world.logic.touched()
+        for _ in 1...7 {
+            it.world.clock.advance(by: 60)
+            await it.world.reading(48)
+            it.world.logic.alerts.tick()
+        }
+        #expect(!it.engine.alerts.contains { $0.esc != nil })
+    }
+
+    /// iOS had ended Sukrara, and a tap on the notification or its *Mute* starts it: that comes before the history is open.
+    @Test(arguments: [true, false]) func anAnswerThatStartsTheApp(isOpened: Bool) async {
+        let it = Sharer()
+        await it.world.start()
+        await it.world.reading(48)
+        it.world.endAndMakeAgain()
+        if isOpened {
+            it.world.logic.opened()
+        } else {
+            it.world.logic.alerts.perform(.mute(.low, minutes: 30))
+        }
+        await it.world.start(opens: false)
+        for _ in 1...7 {
+            it.world.clock.advance(by: 60)
+            await it.world.reading(48)
+            it.world.logic.alerts.tick()
+        }
+        #expect(!it.engine.alerts.contains { $0.esc != nil })
+    }
+
     /// What follows of the settings is what the schema mirrors, and the followers' devices read it back as it is.
     @Test func theSettingsAreReadBackAsTheyAre() async throws {
         let it = Sharer()

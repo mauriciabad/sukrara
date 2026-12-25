@@ -62,6 +62,8 @@ final class LiveLogic: Logic {
     private var share: LiveShare?
     /// The rules as the followers hear them, while the glucose that is open is one's own.
     private var followersAlerts: FollowersAlerts?
+    /// Answered here before `followersAlerts` was there.
+    private var isAnswered = false
     private let makesWake: () -> any WakeScheduling
     private let zone: () -> TimeZone
 
@@ -106,6 +108,7 @@ final class LiveLogic: Logic {
                 hold: hold, keep: { [weak self] in await self?.keep(sharing: $0) ?? false },
                 telling: { [weak self] in self?.tell(.sharing($0)) })
         }
+        alerts.beside = { [weak self] in self?.tellFollowersRules($0) }
     }
 
     isolated deinit {
@@ -678,7 +681,15 @@ final class LiveLogic: Logic {
             of: id, settings: alerts.settings, file: files.followersAlerts, clock: clock, wake: makesWake(), zone: zone
         ) { [weak share] in share?.alert($0) }
         followersAlerts = theirs
-        alerts.beside = { [weak theirs] in theirs?.take($0) }
+        if isAnswered { theirs.take(.answered(nil)) }
+        isAnswered = false
+    }
+
+    /// What the rules here heard, and what the person answered, for the same rules as the followers hear them. iOS may start
+    /// Sukrara for an answer: it comes before the history is open, and waits for it.
+    private func tellFollowersRules(_ news: AlertController.Beside) {
+        if let followersAlerts { return followersAlerts.take(news) }
+        if case .answered(let side) = news, side != .high { isAnswered = true }
     }
 
     /// What the rules know now, for a run of them that begins in the middle.
@@ -688,9 +699,9 @@ final class LiveLogic: Logic {
 
     private func endSharing() {
         share?.end()
-        alerts.beside = nil
         followersAlerts?.end()
         followersAlerts = nil
+        isAnswered = false
     }
 
     private func shareSettings() { share?.settings(own, ownLook.config) }
@@ -784,21 +795,33 @@ final class LiveLogic: Logic {
     // MARK: iOS wakes the app
 
     private var isInFront = false
+    /// In front, and nobody has touched it since it came there.
+    private var isUntouched = false
     private var wakes = 0
 
     /// A sensor wakes the app; anything else is only heard while iOS lets it run, and no data counts only that time.
     private func listen() { clock.hears(isInFront || wakes > 0 || !state.source.mustBeAsked) }
 
-    /// The app came to the front.
+    /// The app came to the front. That is nobody's answer to a very low (contracts/alerts/SPEC.md §4, #372): a call that ends, an
+    /// alarm that is stopped or an unlock brings it there too, and iOS doesn't say which it was.
     func cameToFront() {
         isInFront = true
+        isUntouched = true
         listen()
         desk.look()
         share?.look()
-        // whoever opens Sukrara with a very low has answered it
-        followersAlerts?.take(.answered(nil))
         timeMoved()
     }
+
+    /// A touch, or a key. The first one since Sukrara came to the front says that somebody is there; later ones are about the app.
+    func touched() {
+        guard isUntouched else { return }
+        isUntouched = false
+        opened()
+    }
+
+    /// The person opened Sukrara from a notification: that answers a very low for the followers. Nothing changes on this iPhone.
+    func opened() { tellFollowersRules(.answered(nil)) }
 
     /// iOS woke the app in the background: looks, waits for something new at most this long, and comes back with everything
     /// on the disk and told outside.
@@ -820,6 +843,7 @@ final class LiveLogic: Logic {
     /// The app went to the background: iOS may stop it at any moment now.
     func wentAway() async {
         isInFront = false
+        isUntouched = false
         listen()
         await desk.rest()
         await settled()

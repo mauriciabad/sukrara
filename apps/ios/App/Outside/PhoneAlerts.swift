@@ -23,6 +23,8 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     var turnHighCheckOff: (() -> Void)?
     /// The notification that somebody asks to follow (`SharingNotices`) was tapped: it isn't an alert.
     var openRequest: (() -> Void)?
+    /// A tap on any of Sukrara's notifications opened the app.
+    var opened: (() -> Void)?
 
     /// The notifier the rules tell. `settings`: `AlertController.ringSettings` once it exists.
     func start(
@@ -135,7 +137,10 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
             let isOpened = response.actionIdentifier == UNNotificationDefaultActionIdentifier
             nonisolated(unsafe) let done = done
             Task { @MainActor in
-                if isOpened { openRequest?() }
+                if isOpened {
+                    opened?()
+                    openRequest?()
+                }
                 done()
             }
             return
@@ -164,6 +169,12 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
         var firing: String?
         var typed: String?
 
+        /// It brings Sukrara to the front.
+        var isOpening: Bool {
+            action == UNNotificationDefaultActionIdentifier
+                || action == AlertNotificationIDs.treatmentAction
+        }
+
         /// Opened or swiped away: it was seen.
         var isSeen: Bool {
             action == UNNotificationDefaultActionIdentifier || action == UNNotificationDismissActionIdentifier
@@ -172,6 +183,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
 
     /// The Mac's rules for each answer (`AppServices`).
     private func answered(_ a: Answered) {
+        if a.isOpening { opened?() }
         if a.isHighCheck {
             switch a.action {
             case AlertNotificationIDs.highCheckChangedAction: logSetChange?()

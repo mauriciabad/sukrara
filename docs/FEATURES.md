@@ -6241,6 +6241,10 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
 - **A deleted entry is deleted for them too**, also when the glucose is an account's or a site's, whose log tells only what is still there
   (`KeptLog.given`, `wrote`): deleted here, by *Undo*, by a follower or on the Nightscout site. A log that comes back with nothing in it
   deletes nothing: a source that lost its file looks the same. What a follower wrote stays theirs in everybody's list.
+- **Nobody answers a very low**: here the first touch after Sukrara came to the front is an answer, or a tap on a notification (`FirstTouch`,
+  `LiveLogic.touched`, SPEC §4). iOS doesn't say whether the icon, an unlock or a call that ended brought it there, so coming to the
+  front alone answers nothing; the followers' wait goes on until the touch. An answer that starts Sukrara counts once its history is open.
+  Muting and logging count as on Android. Nothing of it changes what rings on this iPhone.
 - **Sukrara deleted and installed again**: nobody follows. iOS keeps what a deleted app had in its keychain, and whoever has the iPhone next may be
   somebody else: a first start forgets the followers, as the accounts (`SourceDesk`).
 - **What followers add** is in the log before it is confirmed to them, with who wrote it.
