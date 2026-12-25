@@ -317,4 +317,31 @@ final class FakeEasyViewHTTP: EasyViewHTTP {
         await s.retry()
         _ = try await wait(s) { $0.health == .offline }
     }
+
+    /// EasyView can ask to wait (429) for longer than a Mac can count: the app goes on, and asks again after the least wait.
+    @Test(arguments: [1e19, 1e300, .infinity, .nan, -1e300]) func anAbsurdWaitNeverEndsTheApp(seconds: Double)
+        async throws
+    {
+        let http = FakeEasyViewHTTP { r, _ in
+            r.url.path() == EasyView.loginPath
+                ? Self.ok : EasyViewAnswer(status: 429, body: Data(), retryAfter: seconds)
+        }
+        let dir = FileManager.default.temporaryDirectory.appending(path: "easyview-\(UUID().uuidString)")
+        let clock = FakeClock()
+        // with the sleep it has in the app
+        let s = EasyViewPumpSource(
+            http: http, state: JSONFileStore(url: dir.appending(path: "state.json")), secrets: InMemorySecretStore(),
+            clock: clock)
+        OddNumbers.running("EasyView asks to wait \(seconds) s")
+        await s.set(on: true)
+        _ = await s.connect(email: "me@example.com", password: "pw", server: "eu")
+        _ = try await wait(s) { $0.health == .rateLimited }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(
+            EasyViewPoll.wait(
+                outcome: "rateLimited", failures: 1,
+                retryAfter: EasyViewAnswer(status: 429, body: Data(), retryAfter: seconds).retryAfter)
+                == EasyViewPoll.rateLimitedMin)
+        await s.signOut()
+    }
 }

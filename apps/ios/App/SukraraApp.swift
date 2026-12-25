@@ -135,7 +135,7 @@ struct RootView: View {
             case .home: HomeView()
             }
         }
-        // an invite, also the one that started the app
+        // an invite, also the one that started the app; the Live Activity and the widgets too
         .onOpenURL { model.open($0) }
         // Settings may have changed what iOS allows while the app was away
         .onChange(of: phase, initial: true) {

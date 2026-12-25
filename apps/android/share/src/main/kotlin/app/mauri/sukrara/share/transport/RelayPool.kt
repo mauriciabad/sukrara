@@ -221,7 +221,11 @@ class RelayPool(
     }
 
     override fun forget(which: (SignedEvent) -> Boolean) {
-        scope.launch { outbox.values.removeAll { which(it.event) } }
+        scope.launch {
+            if (!outbox.values.removeAll { which(it.event) }) return@launch
+            // a connection that is still being made holds what was handed to it, and sends it once it opens
+            connections.filterValues { it.socket != null && !it.open }.keys.forEach(::again)
+        }
     }
 
     /**

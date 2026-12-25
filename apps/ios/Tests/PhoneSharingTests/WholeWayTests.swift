@@ -219,6 +219,34 @@ struct WholeWayTests {
         #expect(phone.survived.lines == [])
     }
 
+    /// What followers are told of the night is word for word what an Android phone tells them (contracts/alerts/first-night.json `sent`,
+    /// there `WearerSettingsSourceTest`), and a Mac or an iPhone that follows has that night in force.
+    @Test func theNightAsAnAndroidPhoneTellsIt() async throws {
+        let relay = try await LocalRelay()
+        defer { relay.stop() }
+        let phone = Iphone(relay)
+        await phone.world.start()
+        _ = await phone.sharing.set(name: "Ana")
+        let berta = FollowerPhone("Berta", relay)
+        try await phone.lets(berta)
+        try await until("the settings") { berta.now?.wearerSettings != nil }
+        var last = AlertSettings()
+        let (steps, faults) = try await FirstNight.sent(
+            tell: { step, own in
+                let before = berta.now?.wearerSettings?.u
+                if own != last {
+                    last = own
+                    #expect(await phone.world.logic.set(alerts: own).isDone)
+                    try await until(step) { berta.now?.wearerSettings?.u != before }
+                }
+                return try #require(berta.now?.wearerSettings).json
+            },
+            inUse: { $0.inUse(from: .wearer, wearer: WearerSettings(json: $1, wearer: "Ana")) })
+        #expect(steps >= 8)
+        #expect(faults == [])
+        await berta.runtime.stop()
+    }
+
     /// Not a gate: from a reading that wakes the app to the relay's *ok*, with the socket that is there and with one iOS closed.
     @Test func howLongAReadingTakes() async throws {
         let relay = try await LocalRelay()
@@ -241,9 +269,12 @@ struct WholeWayTests {
         var open: [Double] = []
         for value in 101...110 { open.append(await one(value)) }
         try await relay.hang(for: .seconds(0))
-        let before = phone.facts.taken
+        // it is said in whole seconds: the next one's is another
+        let before = try #require(phone.facts.taken)
+        try await until("the next second") { Date.now >= before.addingTimeInterval(1) }
         let closed = await one(111)
-        #expect(phone.facts.taken ?? .distantPast > before ?? .distantFuture)
+        // iOS's time is given back at the relay's ok itself; the page hears of it right after that
+        try await until("the reading was taken") { phone.facts.taken ?? .distantPast > before }
         print(
             "NUMBER seconds from a reading to the relay's ok: open \(open.sorted()[5]), most \(open.max()!), relay restarted \(closed)"
         )

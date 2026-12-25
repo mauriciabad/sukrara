@@ -1,0 +1,6 @@
+• Android Auto: tu glucosa pasa delante al empezar la música, también si el coche se conectó antes.
+• Android Auto: anterior y siguiente con Spotify, y cada canción espera su portada.
+• Tras actualizar o reiniciar, una baja que sigue ahí suena.
+• El widget de una fila siempre tiene su gráfica.
+• Si sigues a alguien, ya no se avisa por error de que debe actualizar.
+¿Vienes de antes de la 0.26? Actualiza cada móvil y Mac que comparta glucosa.

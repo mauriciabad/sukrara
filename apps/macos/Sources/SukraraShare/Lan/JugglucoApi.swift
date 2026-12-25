@@ -174,10 +174,11 @@ public enum JugglucoApi {
         return reading(t: t, mgdl: mgdl, rate: (obj["rateMgDlPerMinute"] as? NSNumber)?.doubleValue, now: now)
     }
 
-    /// A value as stored: none for a number that isn't a measurement (0, negative, NaN, absurd) or a time in the
+    /// A value as stored: none for a number that isn't a measurement (0, negative, NaN, absurd), a time before 1970 or in the
     /// future; LO / HI as the flags (`GlucoseRange.normalised`).
     static func reading(t: Double, mgdl: Double, rate: Double?, now: Date) -> Reading? {
-        guard t.isFinite, mgdl.isFinite, mgdl >= 1, mgdl <= 1000, t <= now.timeIntervalSince1970 + 60 else {
+        guard t.isFinite, t >= 0, mgdl.isFinite, mgdl >= 1, mgdl <= 1000, t <= now.timeIntervalSince1970 + 60
+        else {
             return nil
         }
         let r = rate.flatMap { $0.isFinite ? $0 : nil }

@@ -488,6 +488,33 @@ struct HandOverTests {
         #expect(it.engine.alerts.filter { $0.esc != nil }.count == (goesOn ? 1 : 0))
     }
 
+    /// What is kept of their alerts, damaged: each number in it out of all sense once. The app goes on, and a very low rings there.
+    @Test func anAbsurdNumberInWhatIsKeptOfTheirs() async throws {
+        let it = Sharer()
+        await it.world.start()
+        for _ in 1...7 {
+            await it.world.reading(48)
+            it.world.logic.alerts.tick()
+            it.world.clock.advance(by: 60)
+        }
+        #expect(it.engine.alerts.contains { $0.esc != nil })
+        let file = LiveFiles(paths: SukraraPaths(home: it.world.home)).followersAlerts
+        let good = try Data(contentsOf: file)
+        #expect(StoreFiles.makesSense(good))
+        let odd = OddNumbers.variants(try JSONSerialization.jsonObject(with: good), texts: false)
+        #expect(odd.count > 100)
+        for v in odd {
+            OddNumbers.running("the followers' alerts: \(v.what)")
+            it.world.endAndMakeAgain()
+            let data = try JSONSerialization.data(withJSONObject: v.message)
+            try data.write(to: file)
+            await it.world.start(opens: false)
+            await it.world.reading(48)
+            it.world.logic.alerts.tick()
+            if !StoreFiles.makesSense(data) { #expect(it.engine.alerts.map(\.kind) == ["very_low"], "\(v.what)") }
+        }
+    }
+
     /// Sukrara was gone for hours, twice, with nothing new between: the source is asked first, for the followers as here.
     @Test func noDataWaitsForTheSourceAfterEveryStart() async {
         let it = Sharer()
@@ -501,8 +528,12 @@ struct HandOverTests {
             it.world.followersWake.ring()
             #expect(it.engine.alerts.isEmpty && it.world.notifier.rang.isEmpty)
         }
-        it.world.clock.advance(by: 121)
-        it.world.logic.alerts.tick()
+        // open, it hears the source, and nothing comes
+        it.world.logic.cameToFront()
+        for _ in 1...4 {
+            it.world.clock.advance(by: 60)
+            it.world.logic.alerts.tick()
+        }
         #expect(it.engine.alerts.map(\.kind) == ["no_data"])
         #expect(it.world.notifier.rang.count == 1)
     }
@@ -537,6 +568,23 @@ struct HandOverTests {
         await it.world.start()
         await it.world.reading(48)
         it.world.logic.touched()
+        for _ in 1...7 {
+            it.world.clock.advance(by: 60)
+            await it.world.reading(48)
+            it.world.logic.alerts.tick()
+        }
+        #expect(!it.engine.alerts.contains { $0.esc != nil })
+    }
+
+    /// The Live Activity's and the widgets' link says that somebody tapped them, and so does every other one.
+    @Test(arguments: [SukraraIDs.Link.panel, "https://sukrara.mauri.app/join#0123456789abcdefghijklmnopqrstuv"])
+    func aTappedLinkAnswersAVeryLow(link: String) async throws {
+        let it = Sharer()
+        await it.world.start()
+        await it.world.reading(48)
+        let model = AppModel(logic: UnconnectedLogic(), phone: UnconnectedPhone())
+        model.tellsOpened = { it.world.logic.opened() }
+        model.open(try #require(URL(string: link)))
         for _ in 1...7 {
             it.world.clock.advance(by: 60)
             await it.world.reading(48)
@@ -586,7 +634,7 @@ struct HandOverTests {
         let theirs = try #require(
             WearerSettings(json: #"{"graph":\#(sent.graph),"alerts":\#(sent.alerts)}"#, wearer: nil))
         #expect(GraphConfig.theirs(theirs) == look.config)
-        #expect(theirs.number("alerts.kind.value", kind: "low") ?? 80 == 80)
+        #expect(theirs.number("alerts.threshold.low") == 80)
     }
 }
 

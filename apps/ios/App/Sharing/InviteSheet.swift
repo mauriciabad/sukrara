@@ -347,7 +347,7 @@ private struct RequestPage: View {
             Section {
             } footer: {
                 Text(
-                    "If you allow them, they see your glucose, treatments, notes, alerts and sensor until you stop it. They also get what was before: your glucose of the last day and your log of the last 30 days, with its notes."
+                    "If you allow them, they see your glucose, treatments, notes, sensor, alerts and their levels until you stop it. They also get what was before: your glucose of the last day, or of up to 7 days if someone followed you already, and your log of the last 30 days, with its notes."
                 )
             }
             if isLong {

@@ -327,7 +327,7 @@
     {"path": "apps/android/feature/sharing/src/main/kotlin/app/mauri/sukrara/feature/sharing/setup/SetupScreens.kt", "contains": "ScreenHost(", "reason": "the steps a setup step opened from Settings goes on to: one view model, pages in the shared host over each other"}
   ],
   "greyed_ok": [
-    {"path": "apps/ios/App/Home/GraphTouch.swift", "contains": "scroller.panGestureRecognizer.isEnabled =", "reason": "off and on at once ends the swipe a second finger turned into a zoom: a gesture, no control"},
+    {"path": "apps/ios/App/Home/GraphTouch.swift", "contains": " panGestureRecognizer.isEnabled =", "reason": "off and on at once ends a swipe (`endSwipe`: a second finger made it a zoom, or an alert brought the graph back to now): a gesture, no control"},
     {"path": "apps/windows/src/Sukrara.App/Alerts/SystemSoundOutput.cs", "contains": "mine.CommandManager.IsEnabled = false", "reason": "not a control: the media keys, which must not pause an alert's sound"},
     {"path": "apps/windows/src/Sukrara/Settings/Controls.cs", "contains": "if (secret != null) secret.IsEnabled = !value;", "reason": "a password while its form is being sent (a PasswordBox has no read-only): the form's button says One moment… beside it"},
     {"path": "apps/windows/src/Sukrara/Settings/Controls.cs", "contains": "item.IsEnabled = false;", "reason": "a menu's line: its reason stands in the menu itself, at the line's right edge (KeyboardAcceleratorTextOverride), and Narrator reads it (HelpText)"},

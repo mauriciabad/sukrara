@@ -115,7 +115,7 @@ struct OpenFromAlarm: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         if let id = UUID(uuidString: alarm) { try? AlarmManager.shared.stop(id: id) }
-        await PhoneAlerts.shared.alarmAnswered()
+        await PhoneAlerts.shared.alarmOpened()
         return .result()
     }
 }

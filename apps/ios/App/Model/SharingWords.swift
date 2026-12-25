@@ -61,7 +61,7 @@ extension Words {
     static func whyLost(_ names: [String]) -> String {
         String(
             localized:
-                "Sharing doesn't move to another iPhone, nor come back from a backup. Whoever followed you needs a new invite: \(names.map { name($0) }.joined(separator: ", "))."
+                "This iPhone no longer has the keys of your sharing. Whoever followed you needs a new invite: \(names.map { name($0) }.joined(separator: ", "))."
         )
     }
 

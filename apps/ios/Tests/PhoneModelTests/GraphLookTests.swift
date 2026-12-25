@@ -84,6 +84,50 @@ struct GraphLookTests {
         #expect(look.moment == nil && !look.isAway)
     }
 
+    /// A source corrects a reading, or fills a gap: what was left there to be read says it too, and stays where it is.
+    @Test func aMomentLeftThereSaysWhatWasCorrected() async {
+        let look = await Self.look(days: 1)
+        var all = look.held
+        let reach = Self.reach(look)
+        look.tapped(at: 200, [], reach)
+        let t = Self.now - 6 * 3600
+        #expect(look.moment?.reading?.t == t)
+        all[all.firstIndex { $0.t == t }!].v = 52
+        look.take(all, of: "me")
+        #expect(look.moment?.t == t && look.moment?.reading?.v == 52 && look.told == look.moment)
+        // the next minutes change nothing about it, nor does the finger that rests there
+        let before = look.moment
+        look.take(all + [GraphReading(t: Self.now + 60, v: 99, rate: 0, band: 0)], of: "me")
+        #expect(look.moment == before)
+
+        let filled = all
+        look.take(filled.filter { abs($0.t - t) > 1800 }, of: "me")
+        #expect(look.moment?.t == t && look.moment?.reading == nil)
+        look.take(filled, of: "me")
+        #expect(look.moment == before)
+    }
+
+    /// What is changed or deleted in the log under the card is so on the moment that says it.
+    @Test func aMomentLeftThereSaysWhatTheLogSays() async throws {
+        let model = DebugScene.ordinary.model()
+        for _ in 0..<200 where model.treatments.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        let look = model.graph
+        look.isCalm = true
+        let entry = try #require(model.treatments.first { $0.k == .rapid || $0.k == .carbs })
+        let now = Date.now
+        let reach = Self.reach(look, now: now.timeIntervalSince1970)
+        let marks = model.card(at: now).marks
+        let x = 380 - CGFloat((reach.now - TimeInterval(entry.t)) / 120)
+        look.tapped(at: x, marks, reach)
+        #expect(look.moment?.entries.contains { $0.id == entry.id && $0.a == entry.a } == true)
+        var other = entry
+        other.a = entry.a + 3
+        #expect(await model.edit(entry, to: other) == nil)
+        #expect(look.moment?.entries.first { $0.id == entry.id }?.a == other.a)
+        #expect(await model.delete(try #require(model.treatments.first { $0.id == entry.id })) == nil)
+        #expect(look.moment != nil && look.moment?.entries.contains { $0.id == entry.id } == false)
+    }
+
     @Test func aSwipeTakesAwayWhatWasLeftToRead() async {
         let look = await Self.look()
         look.tapped(at: 200, [], Self.reach(look))
@@ -321,6 +365,32 @@ struct GraphLookTests {
         #expect(!look.isAway)
     }
 
+    /// Carbs in one tap, then something else, then yesterday: when the *Undo* of the second goes, the carbs are the last thing
+    /// logged again, and no news.
+    @Test func anUndoThatLeavesDoesNotMoveTheGraph() async throws {
+        let model = DebugScene.ordinary.model()
+        let look = model.graph
+        look.isCalm = true
+        for _ in 0..<200 where look.held.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        let reach = Self.reach(look, now: Date.now.timeIntervalSince1970)
+        // as home does whenever it changes
+        func follow() { if let new = model.logged { look.show(new.t, loggedAt: new.at, reach) } }
+        #expect(await model.logCarbs(15) == nil)
+        follow()
+        #expect(await model.add([(.rapid, 2, "")], at: Int64(reach.now)) == nil)
+        follow()
+        let end = reach.now - Self.day
+        look.scrolled(to: reach.offset(ChartScroll(end: end)), reach)
+        model.fade(try #require(model.change))
+        #expect(model.logged?.at == model.oneTap?.at)
+        follow()
+        #expect(abs((look.scroll.end ?? 0) - end) < 1)
+        // something new is followed
+        #expect(await model.add([(.carbs, 5, "")], at: Int64(reach.now)) == nil)
+        follow()
+        #expect(!look.isAway)
+    }
+
     /// Three o'clock last Tuesday, in two taps: the day chosen is shown whole, and today is what it opens with.
     @Test func aDayChosenInTheCalendarIsSeenWhole() async throws {
         let look = await Self.look()
@@ -442,6 +512,22 @@ struct GraphLookTests {
         #expect(look.scroll.end.map { $0 - 12 * 3600 <= t && t <= $0 } == true)
         for _ in 0..<70 { look.step(later: true, [], reach) }
         #expect(look.moment?.t == Self.now)
+    }
+
+    /// A source that is late: the first step says its newest reading, not that there is none now.
+    @Test(arguments: [6.0, 10, 14, 40]) func theFirstStepSaysTheNewestReading(minutesOld: Double) async {
+        let look = await Self.look(days: 0)
+        look.take(Self.readings(days: 1, until: Self.now - minutesOld * 60), of: "me")
+        let reach = Self.reach(look)
+        look.step(later: false, [], reach)
+        #expect(look.moment?.reading == look.held.last)
+        look.step(later: false, [], reach)
+        #expect((look.moment?.t ?? .infinity) < look.held.last!.t)
+        // hours without one: the window is empty, and that is said
+        look.letGo()
+        look.take(Self.readings(days: 1, until: Self.now - 13 * 3600), of: "me")
+        look.step(later: false, [], reach)
+        #expect(look.moment != nil && look.moment?.reading == nil)
     }
 
     @Test func aStepGoesOverAGap() async {

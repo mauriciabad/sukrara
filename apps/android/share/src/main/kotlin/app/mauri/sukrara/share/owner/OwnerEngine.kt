@@ -798,6 +798,11 @@ class OwnerEngine(
                     false
                 }
             if (!saved) return@locked endTelling(keep = true, late = late?.notices.orEmpty().values)
+            // PROTOCOL-v2 "Replace the identity", 4: the old identity says nothing more but that it ended
+            val ended = (t.notices.values + late?.notices.orEmpty().values).mapTo(HashSet()) { it.id }
+            val old = setOf(s.identity(ctx.crypto).public.hex, s.device(ctx.crypto).public.hex)
+            val told = s.activeFollowers().mapTo(HashSet()) { it.key }
+            forgetWaiting { it.pubkey in old || (it.kind == Wire.KIND_WRAP && it.tag("p") in told && it.id !in ended) }
             endTelling(keep = false)
             halt()
             begin(scope, state)

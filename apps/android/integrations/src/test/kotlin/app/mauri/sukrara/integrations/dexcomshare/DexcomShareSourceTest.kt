@@ -20,6 +20,7 @@ import app.mauri.sukrara.core.testing.InMemoryStateStore
 import app.mauri.sukrara.core.testing.SentLog
 import app.mauri.sukrara.core.testing.SleepingPhone
 import app.mauri.sukrara.integrations.nightscout.site.NetworkState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,6 +28,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -192,6 +194,7 @@ class DexcomShareSourceTest {
     private suspend fun source(
         io: CoroutineDispatcher,
         wakes: Wakes = Wakes.none { clock.now().toEpochMilli() },
+        life: Flow<LifeSettings> = this.life,
     ): DexcomShareSource {
         val http = OkHttpClient.Builder().addInterceptor(share).build()
         val account = DexcomShareAccount(secure, DexcomShare(http), clock, SentLog::line)
@@ -236,6 +239,28 @@ class DexcomShareSourceTest {
             for ((t, at) in came) assertTrue("${Duration.between(t, at)}", Duration.between(t, at) <= Duration.ofSeconds(100))
             assertEquals("one sign-in in all", 2, share.signIns)
             assertTrue("${share.reads}", share.reads <= 30 * 2)
+        }
+
+    /** A look at the status that began before Dexcom answered (the sensor's life has one, beside the calls) never takes the answer back. */
+    @Test
+    fun `a late look at the sensor's life never takes Dexcom's answer back`() =
+        runTest {
+            val phone = SleepingPhone(this, clock)
+            source(phone).signIn()
+            share.read = "down"
+            val late = CompletableDeferred<Unit>()
+            var looks = 0
+            val waits =
+                flow {
+                    if (looks++ == 1) late.await()
+                    emit(LifeSettings(Person.Yours, 14_400))
+                }
+            val s = source(StandardTestDispatcher(testScheduler), phone.wakes, waits)
+            collect(s)
+            assertEquals("asked meanwhile", 2, share.reads)
+            late.complete(Unit)
+            runCurrent()
+            assertTrue("${s.status.value}", s.status.value is SourceStatus.Interrupted)
         }
 
     @Test

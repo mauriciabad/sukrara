@@ -72,7 +72,7 @@
                 of: history,
                 new: new.map {
                     SukraraKotlin.Reading(
-                        at: Int64(($0.t.timeIntervalSince1970 * 1000).rounded()), mgdl: Int32($0.mgdl),
+                        at: Int64(($0.t.timeIntervalSince1970 * 1000).rounded()), mgdl: Int32(clamping: $0.mgdl),
                         rate: $0.sensorRate.map(KotlinDouble.init(double:)), source: source)
                 }, whole: whole)
         }

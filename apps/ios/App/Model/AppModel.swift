@@ -75,6 +75,8 @@ final class AppModel {
     var opensSharing = false
     /// Who asks is told outside the app too, but not the one that a page in front shows (`shown`).
     @ObservationIgnored var tellsSharing: ((_ facts: SharingFacts, _ shown: Set<FollowRequest.ID>) -> Void)?
+    /// A link opened Sukrara, so a person tapped: it answers a very low for the followers.
+    @ObservationIgnored var tellsOpened: (() -> Void)?
     @ObservationIgnored var asksInFront = AsksInFront()
     private(set) var phone = PhoneFacts(isKnown: false) { didSet { turnPage() } }
     /// iOS told what it allows, or didn't in time: a first start that was ended goes on by it.
@@ -129,6 +131,7 @@ final class AppModel {
         case .treatments(let it):
             treatments = it.entries.filter { !$0.del }.sorted { ($0.t, $0.u) > ($1.t, $1.u) }
             locks = it.locks
+            graph.take(CardData.marks(treatments))
             // deleted or changed since, here or on another device: there is nothing left to take back
             if let tap = oneTap, !tap.entries.allSatisfy(isInLog) { oneTap = nil }
             if let past, past.kind == .added, !past.entries.allSatisfy(isInLog) { self.past = nil }
@@ -176,6 +179,21 @@ final class AppModel {
     }
 
     var canLog: Bool { logLock == nil }
+
+    /// The last thing logged here that is still offered to be undone, and when that was done: the graph goes there. Nothing for
+    /// what was deleted or taken back: there is no mark to look at.
+    var logged: Logged? {
+        [change, oneTap].compactMap(\.self).max { $0.at < $1.at }.flatMap { change in
+            guard change.kind != .deleted, let entry = treatments.first(where: { $0.id == change.entries.last?.id })
+            else { return nil }
+            return Logged(t: TimeInterval(entry.t), at: change.at)
+        }
+    }
+
+    struct Logged: Equatable {
+        let t: TimeInterval
+        let at: Date
+    }
 
     /// What a shake takes back: the newest one.
     var lastChange: LogChange? { [change, oneTap, past].compactMap(\.self).max { $0.at < $1.at } }
@@ -274,6 +292,8 @@ final class AppModel {
     func repeatAsUsual(_ side: AlertSide) async -> Problem? { problem(.repeating, await logic.repeatAsUsual(side)) }
     func muteAll(_ mute: MuteAll) async -> Problem? { problem(.mute, await logic.muteAll(mute)) }
     func unmuteAll() async -> Problem? { problem(.unmute, await logic.unmuteAll()) }
+    /// The rules this iPhone would alert by with `alerts` set.
+    func inForce(_ alerts: AlertSettings) -> AlertSettings { logic.inForce(alerts) }
     func set(alerts: AlertSettings) async -> Problem? { problem(.settings, await logic.set(alerts: alerts)) }
     func set(look: LookFacts) async -> Problem? { problem(.settings, await logic.set(look: look)) }
     func set(sensorEnd: SensorEndSettings) async -> Problem? {
@@ -291,8 +311,10 @@ final class AppModel {
     /// The invite of a link that was opened, until it is answered: whatever page there is shows it. Only once the page is
     /// known: a link may have started the app.
     var openedInvite: OpenedInvite? { isReady ? opening ?? link.opened.map(OpenedInvite.found) : nil }
-    /// A link of Sukrara's was opened, maybe the one that started the app.
+    /// A link of Sukrara's was opened, maybe the one that started the app. The Live Activity's and the widgets' says no more than that
+    /// somebody tapped them.
     func open(_ url: URL) {
+        tellsOpened?()
         guard url.isInvite else { return }
         // tapped twice: its page is there, and what was typed on it stays
         if case .found(let shown)? = openedInvite, shown.link.inviteCode == url.absoluteString.inviteCode { return }
@@ -433,7 +455,7 @@ nonisolated extension URL {
         // not `path()`: iOS hands over an `NSURL`, whose path is empty in a link without "//"
         let parts = URLComponents(url: self, resolvingAgainstBaseURL: false)
         return switch parts?.scheme {
-        // the other places the Mac's widget opens (`SukraraIDs.Links`)
+        // the other places the Mac's widget opens (`SukraraIDs.Link`)
         case SukraraIDs.urlScheme: !["open", "treatment"].contains(parts?.host)
         case "https": "applinks:\(parts?.host ?? "")" == SukraraIDs.associatedDomain && parts?.path == "/join"
         default: false

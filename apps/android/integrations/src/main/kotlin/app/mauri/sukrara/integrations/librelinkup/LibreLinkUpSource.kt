@@ -42,7 +42,11 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.time.Duration
@@ -670,13 +674,14 @@ class LibreLinkUpSource(
             if (c.outcome == CallOutcome.Ok) failures = 0 else failures++
             val l = live.value
             val entered = c.outcome == CallOutcome.Maintenance && l.outcome != CallOutcome.Maintenance
-            live.value =
-                l.copy(
-                    outcome = c.outcome ?: l.outcome,
+            live.update {
+                it.copy(
+                    outcome = c.outcome ?: it.outcome,
                     online = network.online(),
-                    newest = c.newest ?: l.newest,
-                    answeredAt = if (c.outcome == CallOutcome.Ok) clock.now() else l.answeredAt,
+                    newest = c.newest ?: it.newest,
+                    answeredAt = if (c.outcome == CallOutcome.Ok) clock.now() else it.answeredAt,
                 )
+            }
             // LibreView's windows: at once on entering maintenance and every 10 min in it (its end), else every 6 h
             if (c.outcome != null) askStatus(maintenance = c.outcome == CallOutcome.Maintenance, entered = entered)
             publish()
@@ -737,10 +742,20 @@ class LibreLinkUpSource(
         warn(next)
     }
 
+    /**
+     * One look after the other, each at what is so as its turn comes: one that began before an answer (the sensor's life has one beside
+     * the calls) would take it back.
+     */
+    private val looking = Mutex()
+
     private suspend fun publish() {
-        val l = live.value.copy(online = network.online())
-        live.value = l
         val now = clock.now()
+        val l = looking.withLock { look(now) }
+        if (l.outcome != null) warnAhead(now)
+    }
+
+    private suspend fun look(now: Instant): Live {
+        val l = live.updateAndGet { it.copy(online = network.online()) }
         val sensor = effective(store.data.first().sensorLife, life.first(), now)
         sensorFlow.value = sensor?.said(l.newest, now) ?: SensorState.Active(endsAt = null)
         val h = health(l, now, sensor)
@@ -772,7 +787,7 @@ class LibreLinkUpSource(
                     SourceStatus.Interrupted(l.newest ?: now, h.problem)
                 }
             }
-        if (l.outcome != null) warnAhead(now)
+        return l
     }
 
     /** The health at [now], the sensor LibreLinkUp says ([life]) warming up or not (contracts/sources/health.json). */
@@ -829,7 +844,7 @@ class LibreLinkUpSource(
         if (patient != lastPatient) {
             // another person: what the last one had says nothing about this one
             lastPatient = patient
-            live.value = live.value.copy(newest = null)
+            live.update { it.copy(newest = null) }
             liveNewestS = null
             timing = LluPoll.Timing()
         }

@@ -211,7 +211,16 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   (es *Alertas de noche*) and each alert's night page, Mac Settings › Alerts › *Night Alerts* with a Details… sheet per
   alert): a second set of every alert's rule (on, its level, repeat every, like an alarm) that applies every day
   between *Starts* and *Ends* in the phone's / Mac's local time (22:00–07:00 by default; may cross midnight). Off by
-  default; very low is always on at night (no switch on its night page). Automatic mute, the waits near an alert level,
+  default; very low is always on at night (no switch on its night page). **The first night is a copy of the day** (#405, SPEC §1 "The
+  first night"): turned on for the first time, every alert is at night as it is by day at that moment, and the line under the switch
+  says so until something differs; the day changed later, or the switch off and on again, leaves the night as it is. A follower who
+  never set a night here hears what is their own (*like an alarm*, *No data*) at night as by day here: until #405 a *Low* that rings like
+  an alarm by day was an ordinary notification in the wearer's night. After an update nobody hears less at night than before, and nothing
+  turned off for the night comes back. **An alert's page by day says how it comes at night**, right under *Like an alarm* while night alerts
+  are on, and leads to its page there: *At night too* (es *También de noche*) while the night follows the day here (with the alarm off *At night too: a
+  notification*, es *También de noche: una notificación*), or *At night: like an
+  alarm* / *a notification* / *off* (es *De noche: como una alarma* / *una notificación* / *desactivada*). So whoever takes the alarm off a
+  very low by day, or sets it for a low, sees whether the night goes with it. Automatic mute, the waits near an alert level,
   the notification buttons and the sounds are the same day and night. The rules switch at the window's edges (the
   timer wakes then): a high of 200 under a night high of 250 clears at 22:00, and at 07:00 the day rules alert again.
   They are rules, so the wearer's run for the followers uses them (a follower in *Settings from: Wearer* alerts as the
@@ -221,7 +230,11 @@ Rules: [contracts/alerts/SPEC.md](../contracts/alerts/SPEC.md); timelines: [cont
   a journey the hours are the new zone's at once, on both apps: the Mac kept those of the zone Sukrara was opened in until it was opened
   again (#385; scenarios *A journey…*). While nobody's glucose is read (signed out, a follow that ended) no data is off at night as by
   day: on Android the night's own rule used to turn it on again at its start (`NoAlarmBeforeMonitoringTest`). What others do: Dexcom G7 Alert Profiles (urgent low can't be turned off, signal loss
-  shared), xDrip+ per-alert hours, LoopFollow day / night from 22:00. *States and exits*: *night alerts on, day now*:
+  shared), xDrip+ per-alert hours, LoopFollow day / night from 22:00. *States and exits*: *night alerts never
+  on*: the night page shows the day's rules, greyed, under *Starts as a copy of your alerts by day. Change what should be different at
+  night.*; out: its switch, which makes them the night's own; *a follower's night that goes by the day here*: *At night too* on each
+  alert's page; out: a change on its page at night, which makes it a night of its own; *off again*: the page keeps the night's own rules, greyed, for the next time;
+  *night alerts on, day now*:
   the Alerts page row says *22:00–07:00*; *night alerts apply now*: Android home under the card *Night alerts until
   7:00* (es *Alertas de noche hasta las 7:00*, `copy.json` `night`) with **Change** (opens the night page), the
   Alerts page row *On now · until 7:00* and the night page's strip with **Turn off**; Mac: the panel's line with
@@ -798,6 +811,10 @@ docs/65. The Mac's panel, windows and settings, in the shape Windows apps have: 
 - **Uninstalled**, Sukrara asks *Delete your data too?* (`InstallHooks`): *Yes* deletes the readings, treatments, settings and passwords of this
   PC; *No*, closing the box, or no answer in 45 s keep them for the next time. An uninstall by a script (`--silent`) keeps them without asking.
 - **An installer that closes programs**: Sukrara saves, ends, and Windows opens it again when the installer is done.
+- **Large letters and contrast themes** (Windows' *Text size* up to 225 % and *Contrast themes*): the menu, the search and the dose window grow
+  with the text; in a settings row the control goes under its words where they would keep less than 40 % of it (`SideOrUnder`), and buttons go
+  on in the next line, so no word is cut. In a contrast theme the glucose on the taskbar, the graph and every drawing take their light
+  or dark ink from the theme's own ground (`Contrast`), not from the light or dark chosen before it.
 - **Back by itself after a crash**: as on the Mac ([next section](#when-sukrara-for-mac-stops)), by `Sukrara.Restart.exe`, which ends with
   *Quit*. Ended in Task Manager it stays closed. Signing out or shutting down is a quit. Settings damaged on the disk come back from
   the copy before the last change, and the panel says so.
@@ -897,8 +914,8 @@ off* → *Undo*. *Also saved* → *Sign out…*, *Forget…*, *Delete…*, each 
 
 ## Alerts on this PC (Windows)
 
-How the alerts of [Alerts](#alerts) reach the person on Windows (`Notifier`, `AlertController`, `LastWord`). Written and tested over every
-timeline of `contracts/alerts/scenarios`, a second time with a crash after every instant; **not connected yet: this version alerts nobody**.
+How the alerts of [Alerts](#alerts) reach the person on Windows (`Notifier`, `AlertController`, `LastWord`). Tested over every
+timeline of `contracts/alerts/scenarios`, a second time with a crash after every instant.
 
 - **A notification with Sukrara's own sound**, played by Sukrara: it repeats like an alarm where the kind says so, and stops with the
   answer, the alert's end or the notification's ×, whatever the logic says then. Its buttons are the Mac's: *Treatment*, *Repeat less*,
@@ -921,8 +938,7 @@ timeline of `contracts/alerts/scenarios`, a second time with a crash after every
   except *No data*, which first asks the source ([SPEC](../contracts/alerts/SPEC.md) §1).
 - **Night is where the PC is now**: a change of time zone counts at once. The muted notes and the maintenance's heads-up say their hours anew.
 - **LibreView's maintenance** has one quiet heads-up an hour before, by Windows itself; it goes when LibreLinkUp isn't read any more or says no more of it.
-- **The part that decides runs in a process of its own** ([docs/67](67-windows-logic.md); `LogicModel`), once there is one: until then nothing of
-  this shows. While it starts, stops or hangs **nobody alerts, and that is all Sukrara says**: *Starting…*, after 20 s *Sukrara is still
+- **The part that decides runs in a process of its own** ([docs/67](67-windows-logic.md); `LogicModel`). While it starts, stops or hangs **nobody alerts, and that is all Sukrara says**: *Starting…*, after 20 s *Sukrara is still
   starting*, or *Sukrara stopped monitoring*, in the value's place on the taskbar, in the panel and on Home; never the last value. It is
   started again by itself after 1 s, 10 s, 1 min and then every 5 min. An alert that rings goes on until it is answered; one that is
   over by the time it is back goes away. **What is answered meanwhile counts**, also with the click that starts Sukrara: the sound stops at
@@ -1565,7 +1581,7 @@ min late, backfills; `contracts/sources/sources.json`); its readings are `nights
   a list and nothing in it that can be read. It counts as no answer, never as *no one shares* or *nothing new*: the source says so in its own
   words (*No answer from …*, *Dexcom doesn't answer…*; CareLink's list of people: *CareLink stopped answering Sukrara…*), keeps what it had and
   asks again by itself. One row that can't be read among others is left out. A number that no time, amount or glucose can be (1e15 or more) counts
-  as not sent (`AnswerNumber`).
+  as not sent (`AnswerNumber`): a long-acting dose of that many units in a Nightscout note stays a plain note.
 - **Treatments both ways** (`source.nightscoutTreatments`, on; `contracts/sources/nightscout/treatments.json`): the
   site's last 24 h are read after each glucose read (entries the phone can't store are read again at a later call, and never
   slow the glucose down); another app's boluses, carbs, notes and long-acting doses arrive
@@ -3876,7 +3892,7 @@ period.* TalkBack reads each row as one line with its goal and *goal met* / *goa
 shares (snaps with reduced motion). Ranges and the average are in the glucose unit, like the chart's range labels.
 Garmin's Numbers page keeps 1 / 7 / 14 / 30 days (`WatchDisplay.REPORT_DAYS`: the watch payload's `rep` carries four).
 
-**A phone that can't save** (Android, #315; `KeptDataStore`, `HubReadings`, `StorageHealth`): on a full phone, or one whose
+**A phone or PC that can't save** (Android and Windows, #315; `KeptDataStore`, `HubReadings`, `StorageHealth`): on a full phone, or one whose
 storage fails, Sukrara opens, shows every new reading and rings as always, from memory; before, it crashed at every start.
 Home's banner *Your phone's storage is full* (*Sukrara can't save new readings. Alerts still work, but what isn't saved is
 lost if the phone restarts.*) → *Free up space* (Android's own page); *Sukrara can't save on this phone* when there is space
@@ -3889,6 +3905,12 @@ again.*; a delete from a list or a pen treatment's sheet says the same (Android'
 treatment is still listed; *Undo* says *Not undone. Try again.* and is offered again, also when the wearer took the right to
 add treatments away meanwhile (Android; `EditAndRetryTest`) (`QuickSetTest`, `HomeViewModelTest`, the
 Mac's `TreatmentsUndoTests`). The history and older days may be missing from the card meanwhile.
+Windows keeps the same files the same way and says it in the panel, in the same words: *Your PC's storage is full* → *Free up space*
+(Windows' own page), or *Sukrara can't save on this PC*, once it has lasted five seconds, as there another program (a virus scanner)
+may hold a file for a moment; it goes by itself once everything is saved. A refused change is tried again after 0.2, 1 and 4 seconds,
+then every 15 (Android too), and on Windows once more as Sukrara closes, so what was changed just before isn't lost (*Sign out* of a
+source among it). Refused then too, the next start shows what is on the disk: still signed in (`HeldFilesTest`). A history that the
+disk still names as the one here is never deleted, so what was logged is never in one that nobody opens (`MiniMedProcessTest`).
 *States and exits*: *saving* → storage full → *not saving* (the banner) → free space → *saving* (by itself). Restarted
 while not saving: the readings since it began are gone from this phone (the source's own backfill brings back what it has).
 
@@ -5361,8 +5383,14 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   a card. So it is off by default, and it stands only while Sukrara knows which app to give the button back to. Until music has played
   from an app that headphones can start (its media button receiver is open to other apps), the row says that it waits; music from another app
   doesn't end that. In a call without music it waits too.
-- **Buttons and keys**: play, pause, next, previous, forward, back and the position go to the music app, from the card, the wheel and the
-  headphones. **The music app's own buttons** (like, shuffle, repeat…) pass only from apps that say what a button's picture means, those built
+- **In front as the music starts**, also in a car that connected before it played: Android doesn't tell apps the new order of the
+  players as one starts, so Sukrara has it told again and says once more that it plays (`CarController.toFront`).
+- **A cover that comes after its song**: Spotify gives a new song first and its cover up to 1.5 s later. The card keeps the song before until the
+  cover is there, 4 s at the most, because a car may keep the first picture that it gets with a title. An app that never gives the cover itself is
+  waited for once.
+- **Buttons and keys**: play, pause, next, previous, forward and back go to the music app, from the card, the wheel and the
+  headphones. So does the position, but not where that would cost previous and next: Android Auto draws 10 s back and forward instead on a card
+  that can be moved in and has no button of its own, as Spotify's would be. **The music app's own buttons** (like, shuffle, repeat…) pass only from apps that say what a button's picture means, those built
   on Android's media3; the others' are missing on Sukrara's card, Spotify's like button among them (`MusicButtons`). The card changes when the
   music does, not when a button is pressed.
 - **Never an old value that looks current**: struck through and grey, then *no readings since*, by the [freshness
@@ -5404,13 +5432,13 @@ follower, with or without a pump; no root. Off by default: a passenger sees that
   - Music that is cast to a speaker, or that has no title, keeps its own card.
 - **Not proven yet** (all of it, with the check that answers it: docs/58 *What it does and doesn't*; a line goes once it is seen, or the
   behaviour above changes):
-  - Any real car: first of all that the screens it draws itself take the song's own cover, as Android Auto's test head unit did.
+  - Other cars than the one that was tried, parked, with Spotify (docs/58 *In a real car*); and there, that the screen behind the wheel has the song's
+    own cover, and what stays on it when the phone leaves.
   - Real music apps. The emulator had a test player: every press obeyed, and a second one that started took the card. Not seen: going back from
     one app to another, and *play* on *Sukrara's card* starting the last one.
   - What stands on the card that is swiped back to on a very busy phone after more than 5 minutes (on a quiet one: the current number at once), that
     a second absence moves nothing, and the music's buttons and keys in the seconds between the two cards (check 13).
-  - That the card the driver chose stays in front when another app's player or a call comes and goes, and that Sukrara's comes to the front when a
-    car connects with the music paused (check 13).
+  - That the card the driver chose stays in front when another app's player or a call comes and goes (check 13).
   - A value older than 11 minutes, the colour of a high, very wide screens, on the car's screen.
   - A tap on the card while an alert sounds, since it answers none (check 9).
   - The headphones' *play* after an alert with *Sukrara's card* on, or after the phone has started again. With it off the music starts.
@@ -6151,15 +6179,18 @@ the bottom. *Starting…* until what is kept was read.
 - **The graph by touch** (`GraphTouch`, `GraphLook`, `MovingCard`): a swipe sideways goes back through every day kept here, one up or
   down scrolls the page. A finger that rests on it reads that moment, and goes on reading as it slides: the time, the value with its
   arrow, and what was logged there, or else the last carbs and rapid insulin of the 3 hours before. It stands where the metrics are
-  and goes with the finger; a tap leaves it there. Two taps look closer, at 3 hours around the place, and lead back; two fingers
-  show from 2 hours to 31 days.
+  and goes with the finger; a tap leaves it there, where it goes on being right: a reading its source corrects and an entry that is
+  changed or deleted change there too. Outside the sensor's range it says LO or HI, as the value does. Two taps look closer, at 3
+  hours around the place, and lead back; two fingers show from 2 hours to 31 days.
 - **Away from now** the graph says its day and how long ago it ends (*Yesterday · 16h ago*), beside *Now*, which leads back. The
   day's name opens a calendar; the day chosen is shown whole. An alert that begins to ring brings now back (not *No
-  Readings*: there is nothing at now to see), and so does a minute away from Sukrara. What this phone logs is brought into sight. Nothing of where it looks is kept.
+  Readings*: there is nothing at now to see), and so does a minute away from Sukrara. What this phone logs is brought into sight, once.
+  Nothing of where it looks is kept.
 - **After 3 hours without a reading** the chart stays here, unlike everywhere else, to look back in; a stretch without any has
   *Earlier Readings*.
 - **By voice** the card is one sentence, with the pill, *Mute* and *Unmute* as actions, and the graph a second element
-  (`GraphSpoken`): up and down go from reading to reading, three fingers sideways by half a window; *Earlier*, *Later*, *Zoom In*,
+  (`GraphSpoken`): up and down go from reading to reading, from the newest one in the hours shown, three fingers sideways by half a
+  window; *Earlier*, *Later*, *Zoom In*,
   *Zoom Out*, *Choose a Day* and *Back to Now* are its actions, and the audio graph plays the hours shown. With Reduce Motion
   nothing glides.
 - **Blocks** under it (`HomeBlock.of`), one of each sort at most; VoiceOver says a new one. For a second after a block's buttons
@@ -6278,10 +6309,12 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   on the Nightscout site, the last one too. The source's log says which were deleted (`deleted` of its snapshot); one that is only
   missing deletes nothing, for a source that lost its file or a site with an error looks the same. What a follower wrote stays theirs in
   everybody's list, until somebody else changes it.
-- **Nobody answers a very low**: on the iPhone, opening Sukrara by its icon doesn't answer a very low; the first touch in Sukrara does, or a
-  tap on a notification. iOS only says that Sukrara came to the front, the same for the icon, an unlock or a call that ended, and in
-  doubt the followers are told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on (SPEC §4, *The
-  iPhone's exception*; `FirstTouch`, `LiveLogic.touched`). An answer that starts Sukrara counts once its history is open.
+- **Nobody answers a very low**: on the iPhone, opening Sukrara by its icon doesn't answer a very low; the first touch in Sukrara does. Of
+  the icon iOS only says that Sukrara came to the front, the same as for an unlock or a call that ended, and in doubt the followers are
+  told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on (SPEC §4, *The iPhone's exception*;
+  `FirstTouch`, `LiveLogic.touched`). A tap on a notification, the Live Activity, a widget or a link, and *Open* on the alarm, answer
+  (`PhoneAlerts.opened`); *Stop* on the alarm only ends the sound. An answer that starts Sukrara counts once its history is open. With VoiceOver,
+  moving to an element isn't seen as a touch: iOS says where its focus is, not whether the person or VoiceOver itself moved it.
   Muting and logging count as on Android. Nothing of it changes what rings on this iPhone.
 - **Sukrara deleted and installed again**: nobody follows. iOS keeps what a deleted app had in its keychain, and whoever has the iPhone next may be
   somebody else: a first start forgets the followers, as the accounts (`SourceDesk`).
@@ -6294,7 +6327,7 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
 - **One sheet from the invite to the answer** (`InviteSheet`, `InviteStep`): *Invite Someone* → for whom (optional, only you see
   it), *Can Add Treatments* (off), your name the first time → the QR code for somebody beside you, *Send Link* (iOS's share
   sheet) for somebody far away, until when it works. With the page open it goes on by itself: *Pau asks to follow you*, the four
-  digits their phone shows too, *Can Add Treatments*, what they will get (from before too: the last day of glucose, the last 30 days of the
+  digits their phone shows too, *Can Add Treatments*, what they will get (from before too: the last day of glucose, up to 7 days if somebody followed already, the last 30 days of the
   log with its notes), *Allow* or *Don't Allow*: under the page, or at its end where the code wouldn't be seen above them (large text, a
   small iPhone). A question that came by itself takes no touch for
   0.7 s. Other phones tried the link → the code isn't shown, it has to be typed from their screen.
@@ -6419,19 +6452,23 @@ Seen on the simulator with made-up glucose, where iOS took the sounds chosen; **
 - **Night Alerts** (`alerts.night.*`): a switch, *Starts* and *Ends*, and for each alert a switch, a level, a repeat and *Ring
   Like an Alarm* of its own; a very low is always on. The page lists what rings at night and how (*Alarm*, *Notification*,
   *Off*, *No Sound*), says that silent mode and a Focus keep a notification quiet, and in red when iOS allows no alarms. An
-  alert's page for the day leads to its own for the night and says from when to when that one applies.
+  alert's page for the day leads to its own for the night, above its level: from when to when that one applies, its level and how it
+  comes then, and whether the rest of the page *is for the day* or *goes for the night too* (es *vale también para la noche*).
 - **A night never set here is as the day is here**, also a followed person's: a low chosen to ring like an alarm does so at night
-  too, and what was made quieter by day stays so. Android and the Mac begin at the standard night rules instead.
+  too, and what was made quieter by day is so at night, which the question before it says. The first change on an alert's page for
+  the night makes it a night of its own. Android, the Mac and Windows do the same ([Night alerts](#alerts), #405).
 - **Automatic Mute**: *Mute Highs After Insulin*, *Mute Lows After Carbs*, *Mute Highs Falling* and *Lows Rising Back into
   Range*: each with its switch, its minutes and what it does; the same by day and at night, so the night's page lists them too.
 - **Sounds**: *Sound Pack* for every alert (Arcade, Kart, Quest, Soft, *System Sound*, *No Sound*), *Different Sound Each Time*,
   and on an alert's page a sound of its own or *Same as the Pack*. Play lets one be heard; a tap on its name chooses and plays
   it. *Try It in 10 Seconds* sends the real thing with this sound, the only way to hear iOS's own. **No Sound** also silences a
   very low: the page says so in red.
-- **Asked first** (`Quieter`, `AsksFirst`), before a very low or no readings can go unheard: *Alerts* turned off; no readings turned
-  off, or a very low by day; *Ring Like an Alarm* off for either, by day, at night or at the first start; *No Sound* for a very low,
-  also by the pack; *Night Alerts* off while a very low is quieter by day. The question says what happens then. What was already
-  that quiet isn't asked again. Android asks only before an alert, or all of them, are turned off.
+- **Asked first** (`Quieter`, `AsksFirst`), before a very low or no readings can go unheard: whatever is changed, how each of the
+  two would come at every minute of a day (*Alarm*, *Notification*, *No Sound*, *Off*) is compared before and after, and anything
+  quieter waits for a *yes*. So also Night Alerts turned on with quieter rules kept from before, other hours of the night, a pack
+  without a sound, and *Settings From*. All alerts turned off is always asked. The question comes out of what was touched and says
+  which alert comes how, and when; about the night's hours once their wheel is closed. Nothing is asked for what is as quiet already, nor for levels, repeats, automatic mutes or the
+  other alerts. Android asks only before an alert, or all of them, are turned off.
 - **Levels keep their order** (`LevelRoom`), by day and at night: an alert's level can't pass the ones next to it, on or off; only
   what is between them can be picked, and the page says from where to where.
 - The night's page leads to *Sensor End*: its reminders wait for the end of the same hours, also with Night Alerts off.
@@ -6439,7 +6476,7 @@ Seen on the simulator with made-up glucose, where iOS took the sounds chosen; **
 **States and exits**: *Night Alerts off* → the switch; the page lists the day's alerts, each leading to its page. *On, by day* →
 the row says 22:00–7:00. *On now* → *On now · until 7:00* there and on the page, the bell's menu on home; out by the switch,
 other hours, or their end. *Starts and Ends the same* → they never apply, said in red and on the row (*Never apply*). *Asked
-first* → *Turn Off* / *No Sound*, or a tap beside the question: nothing changed. *An automatic mute on* → its switch; one
+first* → its button (*Turn Off*, *Turn On*, *No Sound*, *Change*), or a tap beside the question: nothing changed. *An automatic mute on* → its switch; one
 that quiets an alert now is on home, with *Alert Me Anyway* after a treatment. *Following with their settings* → switches,
 hours, levels, repeats and automatic mutes are grey, *Comes from their phone*; *Ring Like an Alarm*, the sounds and *No
 Readings* stay one's own. *No Sound* → the alert only shows, *Ring Like an Alarm* is grey, *Needs a sound*; choose another. *A
@@ -6494,7 +6531,8 @@ looking**, only an old value on the Live Activity or a widget.
 - **iOS lets it start only with Sukrara open, for 8 hours**: opening Sukrara starts it, or renews one older than an hour. After 7¾
   hours it ends with *Open Sukrara to show your glucose here again* and, with this iPhone's sensor, *Your alerts go on*.
 - **A new sensor doesn't end it** (`ActivityPicture`): it says *Sensor warming up*, when it will be ready and that there is no
-  glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading*. One can start in a warm-up,
+  glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading* and when the warm-up ended. One
+  can start in a warm-up,
   but not in the wait after it.
 - **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value
   between its arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background;
@@ -6700,7 +6738,8 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   shows *Telling your followers…* (why: *So their Sukrara says you stopped sharing instead of warning that no data
   arrives.*; a bar that fills and *1 of 3 told* as relays take each notice) with *Cancel*. Once a relay took every
   notice, or after 15 s (at once with *Over the internet* off), the identity is replaced and the old one publishes
-  nothing more; a notice no relay took yet goes out again with the new identity's events until one does. *Cancel* (or
+  nothing more, nor what waited of it for a relay; a notice no relay took yet goes out again with the new identity's events
+  until one does. *Cancel* (or
   the app closing before the replace) keeps the identity and sends each follower told the key again, so they keep
   following: the page says *Cancelled. Nothing changed: your followers keep getting your glucose.* On each follower
   (Android and Mac) the notice is the usual *removed*: *Ana stopped sharing with you* (Android's notification and
@@ -6724,7 +6763,8 @@ The wearer's phone shares readings, alerts and the stream's roster with approved
   (not in the backup, not on the wire).
 - **Approve / Deny** a request; **Remove** a follower → *revoked* notice + new epoch, so it can't read anything new. What waited for a
   relay for them (a key, after an *Allow* without internet) is forgotten, and with the last follower all that waited of the glucose and
-  the log too (`OwnerEngine.withdraw`).
+  the log too (`OwnerEngine.withdraw`), also by a connection that is only being made (`RelayPool.forget`). With internet they have it
+  within a second of *Allow*, and nothing takes that back.
 - **A follower stops following** (PROTOCOL-v2 "Leave"): its `leave` reaches the inbox like any request (relays or
   Bluetooth, handled once; the relays keep it a year, so a phone that was off for days still gets it). An approved
   follower is marked left at the time it left (not when this phone heard), out of the writers and Nearby devices, and the

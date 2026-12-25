@@ -1,0 +1,302 @@
+{
+  "about": [
+    "How the night's rules begin and what brings them back (SPEC.md §1 'The first night', #405). Every app runs each case.",
+    "stored: this device's settings (SPEC.md §3, only what isn't the standard); none = a new install. Without night.set they are an earlier version's.",
+    "theirs: a follower with 'Their settings': the wearer's settings. none = its own settings are in use.",
+    "steps, in order, each stored and read back: start (the app starts), turn (Night alerts on / off), day / night (a change to an alert's rule by day / at night), hours, theirs (the wearer changed theirs).",
+    "set: whether the night is stored as made here. night: this device's own night, or as it would begin. inUse: a follower's night in force. Only the fields given are compared.",
+    "says: the line under 'Like an alarm' on an alert's page by day. too = 'At night too', too_notification = 'At night too: a notification' (it follows the day here, like an alarm or not); alarm / notification / off = 'At night: like an alarm' / 'a notification' / 'off'; none = no line."
+  ],
+  "cases": [
+    {
+      "name": "The first time on, the night is a copy of the day",
+      "steps": [
+        {"day": {"low": {"mgdl": 80, "repeatMin": 10, "alarm": true}, "high": {"on": false}, "extremely_high": {"alarm": false}, "falling_fast": {"on": true, "rate": 3.0}, "no_data": {"min": 40, "repeatMin": 0}}},
+        {"turn": "on"}
+      ],
+      "set": true,
+      "night": {"low": {"on": true, "mgdl": 80, "repeatMin": 10, "alarm": true}, "high": {"on": false}, "extremely_high": {"on": true, "alarm": false}, "falling_fast": {"on": true, "rate": 3.0}, "no_data": {"on": true, "min": 40, "repeatMin": 0}, "very_low": {"on": true, "mgdl": 55, "alarm": true}},
+      "says": {"very_low": "alarm", "low": "alarm", "high": "off", "extremely_high": "notification"}
+    },
+    {
+      "name": "Before it is ever turned on, it shows what it would begin with",
+      "steps": [{"day": {"low": {"mgdl": 80}}}, {"start": true}],
+      "set": false,
+      "night": {"low": {"mgdl": 80}, "high": {"mgdl": 180}},
+      "says": {"low": "none", "very_low": "none"}
+    },
+    {
+      "name": "A very low that is off by day is on at night, and rings as it is set by day",
+      "steps": [{"day": {"very_low": {"on": false, "alarm": false}}}, {"turn": "on"}],
+      "set": true,
+      "night": {"very_low": {"on": true, "mgdl": 55, "alarm": false}}
+    },
+    {
+      "name": "The day changed later leaves the night as it is",
+      "steps": [{"day": {"low": {"mgdl": 80}}}, {"turn": "on"}, {"day": {"low": {"mgdl": 65, "alarm": true}, "no_data": {"on": false}}}],
+      "set": true,
+      "night": {"low": {"mgdl": 80, "alarm": false}, "no_data": {"on": true}}
+    },
+    {
+      "name": "Off and on again, the night's own settings come back",
+      "steps": [{"turn": "on"}, {"night": {"low": {"mgdl": 90, "alarm": true}}}, {"turn": "off"}, {"day": {"low": {"mgdl": 65}, "high": {"mgdl": 200}}}, {"start": true}, {"turn": "on"}],
+      "set": true,
+      "night": {"low": {"mgdl": 90, "alarm": true}, "high": {"mgdl": 180}}
+    },
+    {
+      "name": "Also a night that was left at the standard: it was on once",
+      "steps": [{"turn": "on"}, {"turn": "off"}, {"day": {"low": {"mgdl": 80}, "high": {"on": false}}}, {"turn": "on"}],
+      "set": true,
+      "night": {"low": {"mgdl": 70}, "high": {"on": true, "mgdl": 180}}
+    },
+    {
+      "name": "Also a night changed to the standard by hand",
+      "steps": [{"day": {"high": {"on": false}}}, {"turn": "on"}, {"night": {"high": {"on": true}}}, {"turn": "off"}, {"turn": "on"}],
+      "set": true,
+      "night": {"high": {"on": true, "mgdl": 180}}
+    },
+    {
+      "name": "Its hours alone don't make a night: Sensor end sets them too",
+      "steps": [{"hours": {"from": 1380, "to": 480}}, {"day": {"low": {"mgdl": 80}}}, {"turn": "on"}],
+      "set": true,
+      "hours": {"from": 1380, "to": 480},
+      "night": {"low": {"mgdl": 80}}
+    },
+    {
+      "name": "A night turned on in an earlier version and never touched stays as it rings",
+      "stored": {"v": 1, "alerts": {"low": {"mgdl": 80, "alarm": true}, "high": {"on": false}, "no_data": {"on": false}}, "night": {"on": true}},
+      "steps": [{"start": true}, {"turn": "off"}, {"start": true}, {"turn": "on"}],
+      "set": true,
+      "night": {"low": {"mgdl": 70, "alarm": false}, "high": {"on": true, "mgdl": 180}, "no_data": {"on": true, "min": 20}}
+    },
+    {
+      "name": "A night changed in an earlier version and off comes back as it was",
+      "stored": {"v": 1, "alerts": {"low": {"mgdl": 80}}, "night": {"on": false, "alerts": {"low": {"mgdl": 90}}}},
+      "steps": [{"start": true}, {"turn": "on"}],
+      "set": true,
+      "night": {"low": {"mgdl": 90}, "high": {"mgdl": 180}}
+    },
+    {
+      "name": "A night never touched in an earlier version begins as the day",
+      "stored": {"v": 1, "alerts": {"low": {"mgdl": 80}, "very_low": {"alarm": false}, "no_data": {"on": false}}, "night": {"on": false}},
+      "steps": [{"start": true}, {"turn": "on"}],
+      "set": true,
+      "night": {"low": {"mgdl": 80}, "very_low": {"on": true, "alarm": false}, "no_data": {"on": false}}
+    },
+    {
+      "name": "A settings file with a night of its own brings it",
+      "stored": {"v": 1, "alerts": {"low": {"mgdl": 80}}, "night": {"on": false, "set": true}},
+      "steps": [{"start": true}, {"turn": "on"}],
+      "set": true,
+      "night": {"low": {"mgdl": 70}}
+    },
+    {
+      "name": "A settings file whose night was never set: it begins as the day in the file",
+      "stored": {"v": 1, "alerts": {"low": {"mgdl": 80}}, "night": {"on": false, "set": false}},
+      "steps": [{"start": true}, {"turn": "on"}],
+      "set": true,
+      "night": {"low": {"mgdl": 80}}
+    },
+    {
+      "name": "In the wearer's night a follower's low rings as it does by day here",
+      "stored": {"v": 1, "alerts": {"low": {"alarm": true}, "very_low": {"alarm": false}, "no_data": {"on": false}}, "night": {"set": false}},
+      "theirs": {"alerts": {"low": {"mgdl": 75}}, "night": {"on": true, "alerts": {"low": {"on": true, "mgdl": 85, "repeatMin": 10}, "high": {"on": false}}}},
+      "steps": [{"start": true}],
+      "set": false,
+      "inUse": {"low": {"on": true, "mgdl": 85, "repeatMin": 10, "alarm": true}, "high": {"on": false}, "very_low": {"on": true, "alarm": false}, "extremely_high": {"alarm": true}, "no_data": {"on": false}},
+      "says": {"low": "too", "very_low": "too_notification", "extremely_high": "too", "high": "off", "no_data": "off"}
+    },
+    {
+      "name": "Also when the wearer turns it on later, and when it is chosen here after that",
+      "theirs": {"night": {"on": false}},
+      "steps": [{"start": true}, {"theirs": {"night": {"on": true}}}, {"day": {"low": {"alarm": true}, "no_data": {"min": 40}}}],
+      "set": false,
+      "inUse": {"low": {"on": true, "mgdl": 70, "alarm": true}, "no_data": {"on": true, "min": 40}}
+    },
+    {
+      "name": "What a follower sets for the night here stays, whatever the day does",
+      "theirs": {"night": {"on": true}},
+      "steps": [{"day": {"no_data": {"min": 30}}}, {"night": {"low": {"alarm": true}}}, {"day": {"very_low": {"alarm": false}, "no_data": {"on": false}}}, {"start": true}],
+      "set": true,
+      "inUse": {"low": {"alarm": true}, "very_low": {"alarm": true}, "high": {"alarm": false}, "no_data": {"on": true, "min": 30}},
+      "says": {"low": "alarm", "very_low": "alarm", "high": "notification", "no_data": "notification"}
+    },
+    {
+      "name": "The wearer's night was never set and is off: a follower's isn't set by it",
+      "theirs": {"alerts": {"low": {"mgdl": 85}}, "night": {"on": false}},
+      "steps": [{"start": true}],
+      "set": false,
+      "inUse": {"low": {"mgdl": 85}},
+      "says": {"low": "none"}
+    },
+    {
+      "name": "Update in the wearer's night, a very low quieter by day: it still rings like an alarm at night",
+      "stored": {"v": 1, "alerts": {"very_low": {"alarm": false}}, "night": {"on": false}},
+      "theirs": {"night": {"on": true}},
+      "steps": [{"start": true}, {"start": true}],
+      "set": true,
+      "inUse": {"very_low": {"on": true, "alarm": true}, "low": {"alarm": false}, "no_data": {"on": true, "min": 20, "repeatMin": 60}},
+      "says": {"very_low": "alarm", "low": "notification"}
+    },
+    {
+      "name": "Update in the wearer's night, an extremely high quieter by day: it still rings like an alarm at night",
+      "stored": {"v": 1, "alerts": {"extremely_high": {"alarm": false}}, "night": {"on": false}},
+      "theirs": {"night": {"on": true}},
+      "steps": [{"start": true}, {"start": true}],
+      "set": true,
+      "inUse": {"extremely_high": {"on": true, "alarm": true}, "very_low": {"alarm": true}}
+    },
+    {
+      "name": "Update in the wearer's night, no data off by day: it still alerts at night",
+      "stored": {"v": 1, "alerts": {"no_data": {"on": false, "min": 90, "repeatMin": 0, "alarm": true}}, "night": {"on": false}},
+      "theirs": {"night": {"on": true}},
+      "steps": [{"start": true}, {"start": true}],
+      "set": true,
+      "inUse": {"no_data": {"on": true, "min": 20, "repeatMin": 60, "alarm": false}}
+    },
+    {
+      "name": "Update in the wearer's night, no data later and once by day: at night after 20 min, every hour",
+      "stored": {"v": 1, "alerts": {"no_data": {"min": 60, "repeatMin": 0}}, "night": {"on": false}},
+      "theirs": {"night": {"on": true}},
+      "steps": [{"start": true}, {"start": true}],
+      "set": true,
+      "inUse": {"no_data": {"on": true, "min": 20, "repeatMin": 60, "alarm": false}}
+    },
+    {
+      "name": "Update in the wearer's night: each by the louder of the two, and a low that is an alarm by day is one at night",
+      "stored": {"v": 1, "alerts": {"low": {"alarm": true}, "very_low": {"alarm": false}, "no_data": {"min": 60, "repeatMin": 30, "alarm": true}}, "night": {"on": false}},
+      "theirs": {"night": {"on": true}},
+      "steps": [{"start": true}, {"day": {"low": {"alarm": false}}}, {"start": true}],
+      "set": true,
+      "inUse": {"low": {"alarm": true}, "very_low": {"alarm": true}, "no_data": {"min": 20, "repeatMin": 30, "alarm": true}}
+    },
+    {
+      "name": "Update in the wearer's night, nothing quieter by day: the night goes on by the day here",
+      "stored": {"v": 1, "alerts": {"low": {"alarm": true}}, "night": {"on": false}},
+      "theirs": {"night": {"on": true}},
+      "steps": [{"start": true}, {"day": {"high": {"alarm": true}}}],
+      "set": false,
+      "inUse": {"low": {"alarm": true}, "high": {"alarm": true}, "very_low": {"alarm": true}}
+    },
+    {
+      "name": "Update by day and at night alike (the wearer's night alerts off), turned on later: as the day here",
+      "stored": {"v": 1, "alerts": {"very_low": {"alarm": false}, "no_data": {"on": false}}, "night": {"on": false}},
+      "theirs": {"night": {"on": false}},
+      "steps": [{"start": true}, {"theirs": {"night": {"on": true}}}, {"start": true}],
+      "set": false,
+      "inUse": {"very_low": {"on": true, "alarm": false}, "no_data": {"on": false}}
+    },
+    {
+      "name": "Update in the wearer's night, a night made quieter here: it stays as it was set",
+      "stored": {"v": 1, "night": {"on": false, "alerts": {"very_low": {"alarm": false}, "extremely_high": {"alarm": false}, "no_data": {"on": false}}}},
+      "theirs": {"night": {"on": true}},
+      "steps": [{"start": true}, {"start": true}],
+      "set": true,
+      "inUse": {"very_low": {"on": true, "alarm": false}, "extremely_high": {"alarm": false}, "no_data": {"on": false}},
+      "says": {"very_low": "notification", "no_data": "off"}
+    },
+    {
+      "name": "Also when the own night is on underneath, and no data is later and once",
+      "stored": {"v": 1, "night": {"on": true, "alerts": {"no_data": {"min": 45, "repeatMin": 0}}}},
+      "theirs": {"night": {"on": true}},
+      "steps": [{"start": true}],
+      "set": true,
+      "inUse": {"no_data": {"on": true, "min": 45, "repeatMin": 0}}
+    },
+    {
+      "name": "Every alert is copied, with its level and its repeat",
+      "steps": [{"day": {"very_low": {"mgdl": 60, "repeatMin": 15}, "very_high": {"on": false}, "rising_fast": {"on": true, "repeatMin": 60}}}, {"turn": "on"}],
+      "set": true,
+      "night": {"very_low": {"on": true, "mgdl": 60, "repeatMin": 15}, "very_high": {"on": false}, "rising_fast": {"on": true, "repeatMin": 60}}
+    },
+    {
+      "name": "A follower's low, an alarm by day, made quiet at night: the night is then just the standard, and still theirs",
+      "theirs": {"night": {"on": true}},
+      "steps": [{"day": {"low": {"alarm": true}}}, {"night": {"low": {"alarm": false}}}, {"start": true}],
+      "set": true,
+      "inUse": {"low": {"alarm": false}, "very_low": {"alarm": true}}
+    },
+    {
+      "name": "An alert the wearer has off by day and on at night: its page here says how it rings then",
+      "theirs": {"alerts": {"high": {"on": false}, "very_low": {"on": false}}, "night": {"on": true, "alerts": {"high": {"on": true}}}},
+      "steps": [{"start": true}],
+      "set": false,
+      "inUse": {"high": {"on": true, "alarm": false}, "very_low": {"on": true, "alarm": true}},
+      "says": {"high": "notification", "very_low": "alarm", "low": "too_notification"}
+    },
+    {
+      "name": "A night that ends when it starts never comes: nothing is said of it",
+      "steps": [{"turn": "on"}, {"hours": {"from": 1320, "to": 1320}}],
+      "set": true,
+      "says": {"low": "none", "very_low": "none"}
+    },
+    {
+      "name": "With every alert off, nothing is said of the night",
+      "stored": {"v": 1, "on": false, "night": {"on": true, "set": true}},
+      "steps": [{"start": true}],
+      "set": true,
+      "says": {"low": "none", "very_low": "none"}
+    }
+  ],
+  "sent": {
+    "about": [
+      "What a wearer's phone tells its followers of the night ('night' of the settings event, PROTOCOL-v2 §Settings), step by step: the same from Android and from an iPhone. The settings begin as a new install's.",
+      "do: as in the cases' steps; none = nothing yet. night: what is different from the message before; the whole message is compared. Never in it: set, alarm, no data.",
+      "follower: the night in force on a device with 'Their settings' that never set a night and rings like an alarm for a low by day. Only the fields given are compared."
+    ],
+    "steps": [
+      {
+        "name": "Never on",
+        "night": {"on": false, "from": 1320, "to": 420, "alerts": {
+          "very_low": {"on": true, "mgdl": 55, "repeatMin": 5},
+          "low": {"on": true, "mgdl": 70, "repeatMin": 5},
+          "high": {"on": true, "mgdl": 180, "repeatMin": 15},
+          "very_high": {"on": true, "mgdl": 250, "repeatMin": 10},
+          "extremely_high": {"on": true, "mgdl": 300, "repeatMin": 5},
+          "falling_fast": {"on": false, "rate": 2.0, "repeatMin": 30},
+          "rising_fast": {"on": false, "rate": 2.0, "repeatMin": 30}
+        }}
+      },
+      {
+        "name": "The day changed: the night was never set, so nothing of it is said yet",
+        "do": {"day": {"very_low": {"on": false}, "low": {"mgdl": 80, "repeatMin": 10, "alarm": true}, "high": {"on": false}, "falling_fast": {"on": true, "rate": 3.0}, "no_data": {"min": 40}}},
+        "night": {}
+      },
+      {
+        "name": "On for the first time: the copy of the day, with a very low on",
+        "do": {"turn": "on"},
+        "night": {"on": true, "alerts": {"low": {"mgdl": 80, "repeatMin": 10}, "high": {"on": false}, "falling_fast": {"on": true, "rate": 3.0}}},
+        "follower": {"very_low": {"on": true, "mgdl": 55, "alarm": true}, "low": {"on": true, "mgdl": 80, "repeatMin": 10, "alarm": true}, "high": {"on": false}, "falling_fast": {"on": true, "rate": 3.0}, "no_data": {"on": true, "min": 20}}
+      },
+      {
+        "name": "An alert changed at night",
+        "do": {"night": {"low": {"mgdl": 90, "alarm": false}}},
+        "night": {"alerts": {"low": {"mgdl": 90}}},
+        "follower": {"low": {"on": true, "mgdl": 90, "repeatMin": 10, "alarm": true}, "high": {"on": false}}
+      },
+      {
+        "name": "Its hours",
+        "do": {"hours": {"from": 1380, "to": 480}},
+        "night": {"from": 1380, "to": 480},
+        "follower": {"low": {"mgdl": 90}}
+      },
+      {
+        "name": "The day changed later leaves it as it is",
+        "do": {"day": {"low": {"mgdl": 65}, "high": {"on": true}}},
+        "night": {},
+        "follower": {"low": {"mgdl": 90}, "high": {"on": false}}
+      },
+      {
+        "name": "Off: the followers' night ends too",
+        "do": {"turn": "off"},
+        "night": {"on": false}
+      },
+      {
+        "name": "On again: as it was left",
+        "do": {"turn": "on"},
+        "night": {"on": true},
+        "follower": {"low": {"on": true, "mgdl": 90, "repeatMin": 10, "alarm": true}, "high": {"on": false}}
+      }
+    ]
+  }
+}

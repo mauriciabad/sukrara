@@ -443,6 +443,34 @@ class RelayPoolTest {
             p.close()
         }
 
+    /** A connection that is still being made was handed everything already: what is forgotten meanwhile isn't sent once it opens. */
+    @Test fun whatIsForgottenWhileARelayStillConnectsIsNotSent() =
+        runTest {
+            val p = pool()
+            p.start()
+            runCurrent()
+            val key = sent(Wire.KIND_WRAP, "key", 100_000)
+            val dose = sent(Wire.KIND_DATA, "dose", 100_000)
+            p.publish(key)
+            p.publish(dose)
+            runCurrent()
+            assertTrue(sockets.single().sent.any { it.contains(key.id) })
+            p.forget { it.id == key.id }
+            runCurrent()
+            assertTrue(sockets.first().cancelled)
+            assertEquals(2, sockets.size)
+            assertTrue(sockets.last().sent.none { it.contains(key.id) })
+            assertTrue(sockets.last().sent.any { it.contains(dose.id) })
+            // nothing of it is there any more: the new connection is left alone, and so is one that is open
+            p.forget { it.id == key.id }
+            sockets.last().onEvent(SocketEvent.Message("[\"NOTICE\",\"hello\"]"))
+            runCurrent()
+            p.forget { it.id == dose.id }
+            runCurrent()
+            assertEquals(2, sockets.size)
+            p.close()
+        }
+
     @Test fun anOversizedMessageDropsTheSocketAndNothingReachesInbound() =
         runTest {
             val p = pool()

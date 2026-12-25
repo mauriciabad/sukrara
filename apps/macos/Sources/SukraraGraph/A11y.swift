@@ -620,7 +620,7 @@ enum A11y {
         switch face.ringKind {
         case .bolus:
             ring = p.bolus.map { b in
-                if let pct = b.percent { return s.bolusShare(w.floor.percent("\(Int(pct.rounded()))")) }
+                if let pct = b.percent { return s.bolusShare(w.floor.percent("\(Int(clamping: pct.rounded()))")) }
                 return s.bolus(
                     w.decimal(String(format: "%.1f", b.delivered)), units(PumpAmount.of(b.programmed, locale: w.locale))
                 )

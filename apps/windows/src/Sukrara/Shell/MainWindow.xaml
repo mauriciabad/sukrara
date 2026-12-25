@@ -13,7 +13,7 @@
   <Grid x:Name="Root" RowDefinitions="Auto,*">
     <TitleBar x:Name="Bar" Title="Sukrara" />
     <NavigationView x:Name="Navigation" Grid.Row="1" IsSettingsVisible="False" IsBackButtonVisible="Collapsed"
-                    OpenPaneLength="220" SelectionChanged="Chosen">
+                    SelectionChanged="Chosen">
       <NavigationView.MenuItems>
         <NavigationViewItem x:Name="Home" Content="{l:T Key='Home'}">
           <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>

@@ -424,8 +424,19 @@
             greyed.settingsFrom = .custom
             greyed.updateGraph { $0.lastOn = false }
             greyed.menubarStyle.value = .text
+            // the night never on shows the day's, what it would start with; turned on, it is the copy (#405)
+            let firstNight = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
+            firstNight.settingsFrom = .custom
+            for model in [greyed, firstNight] {
+                model.alerts.update {
+                    $0[.low] = AlertRule(on: true, threshold: 80, repeatMin: 15, alarm: true)
+                    $0[.high].on = false
+                }
+            }
+            firstNight.alerts.update { $0.turnNight(on: true) }
             for (name, pane, model, height) in [
                 ("settings-alerts-greyed", SettingsModel.Pane.alerts, greyed, 2380.0),
+                ("settings-alerts-first-night", .alerts, firstNight, 2380),
                 ("settings-general-greyed", .general, greyed, 780),
                 ("settings-readings", .readings, own, 1300),
                 ("settings-readings-wearer", .readings, fromWearer, 1200),
@@ -466,6 +477,27 @@
                 (
                     "alerts-details-falling-fast",
                     AnyView(AlertDetails(model: own, kind: .fallingFast, controller: nil, readOnly: false) {})
+                ))
+            // an alert's Details… while night alerts are on (#405): a night of its own, and a follower's without one
+            let ownNight = SettingsModel(store: scratch(), follow: following, version: "0.12.0")
+            ownNight.settingsFrom = .custom
+            ownNight.alerts.update {
+                $0.turnNight(on: true)
+                $0[.low].alarm = true
+            }
+            out.append(
+                (
+                    "alerts-details-own-night",
+                    AnyView(AlertDetails(model: ownNight, kind: .low, controller: nil, readOnly: false) {})
+                ))
+            let theirNight = SettingsModel(
+                store: scratch(), follow: following,
+                wearer: WearerSettings(json: #"{"alerts":{"night":{"on":true}}}"#, wearer: "Marta"), version: "0.12.0")
+            theirNight.alerts.update { $0[.low].alarm = true }
+            out.append(
+                (
+                    "alerts-details-their-night",
+                    AnyView(AlertDetails(model: theirNight, kind: .low, controller: nil, readOnly: true) {})
                 ))
             // the test alert just sent, with sounds off in System Settings and with this Mac muted
             func testAlert(_ change: (SettingsModel) -> Void) -> AnyView {

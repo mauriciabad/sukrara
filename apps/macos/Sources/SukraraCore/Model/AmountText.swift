@@ -16,7 +16,7 @@ public enum AmountText {
 
     /// `a` to 0.001, trailing zeros dropped, `separator` between the whole part and the decimals: "1.95", "12", "0.025".
     public static func exact(_ a: Double, separator: String = ".") -> String {
-        let m = Int64((abs(a) * 1000).rounded())
+        let m = Int64(clamping: (abs(a) * 1000).rounded())
         let sign = a < 0 && m > 0 ? "-" : ""
         var frac = String(m % 1000)
         frac = String(repeating: "0", count: 3 - frac.count) + frac
@@ -28,5 +28,5 @@ public enum AmountText {
     public static func units(_ a: Double, locale: Locale) -> String { of(a, locale: locale) + "u" }
 
     /// Carbs as the card writes them: whole grams, "30" (a fraction rounds: 12.5 → "13").
-    public static func grams(_ a: Double) -> String { String(Int(a.rounded())) }
+    public static func grams(_ a: Double) -> String { String(Int(clamping: a.rounded())) }
 }
