@@ -41,6 +41,7 @@ private struct BlockView: View {
         case .noReadings(let state, let canMute):
             NoReadingsBlock(state: state, canMute: canMute, scan: scan, openSource: openSource)
         case .warmUp(let until): WarmUpBlock(until: until)
+        case .noSensor: NoSensorBlock(scan: scan, openSource: openSource)
         case .cantRing(let notifications, let alarms, let asks):
             CantRingBlock(notifications: notifications, alarms: alarms, asks: asks)
         case .noLogic: NoLogicBlock()
@@ -342,7 +343,7 @@ private struct NoReadingsBlock: View {
             if canScan || needsSource || state == .bluetoothRefused || canMute {
                 ButtonPair {
                     if needsSource {
-                        Button(action: openSource) { WideLabel("Open Source", colour: .accentColor) }
+                        Button(action: openSource) { WideLabel("Go to Source", colour: .accentColor) }
                             .blockButton(.accentColor)
                     }
                     if canScan {
@@ -416,6 +417,29 @@ private struct WarmUpBlock: View {
             EmptyView()
         } buttons: {
             EmptyView()
+        }
+    }
+}
+
+/// After *Forget This Sensor*: what that means, and the two ways on.
+private struct NoSensorBlock: View {
+    let scan: () -> Void
+    let openSource: () -> Void
+
+    var body: some View {
+        Block(
+            title: Text("No sensor on this iPhone"),
+            line: Text(
+                "No readings come and no alerts ring until you scan one. Earlier readings and treatments are kept, and show again then."
+            )
+        ) {
+            EmptyView()
+        } buttons: {
+            ButtonPair {
+                Button(action: scan) { WideLabel("Scan Your Sensor", colour: .accentColor) }
+                    .blockButton(.accentColor)
+                Button(action: openSource) { WideLabel("Go to Source") }.blockButton()
+            }
         }
     }
 }

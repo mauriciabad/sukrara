@@ -111,6 +111,8 @@ struct StartPage<Rows: View, Buttons: View>: View {
             }
             rows
         }
+        // with large text the end of a page lies under its buttons: this shows that there is more
+        .scrollIndicatorsFlash(onAppear: true)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 4) { buttons }

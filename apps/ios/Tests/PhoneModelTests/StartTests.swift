@@ -18,10 +18,10 @@ struct StartTests {
 
     private func page(
         _ source: SourceFacts, _ phone: PhoneFacts, link: LinkFacts.State = .none, why: WhyFacts.State = .live,
-        isReady: Bool = true
+        isReady: Bool = true, before: AppPage = .start
     ) -> AppPage {
         AppPage.of(
-            isReady: isReady, why: why, source: source, link: LinkFacts(state: link), phone: phone)
+            isReady: isReady, why: why, source: source, link: LinkFacts(state: link), phone: phone, before: before)
     }
 
     @Test func withoutASourceItIsTheFirstStart() {
@@ -44,6 +44,13 @@ struct StartTests {
 
     /// Set up as a follower before, now with a sensor: home comes when there is one.
     @Test func aSensorHasToBePairedBeforeHome() { #expect(page(sensor, setUp) == .start) }
+
+    /// *Forget This Sensor* is in Settings, and leaves the person there; opened again, the app is home too.
+    @Test func aForgottenSensorTakesNobodyOutOfSettings() {
+        #expect(page(sensor, setUp, before: .home) == .home)
+        #expect(page(SourceFacts(), setUp, before: .home) == .start)
+        #expect(page(sensor, new, before: .home) == .start)
+    }
 
     @Test func aFirstStartThatEndedGoesOnWhereItWas() {
         #expect(StartStep.resumed(SourceFacts(), new) == [])

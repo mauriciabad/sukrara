@@ -87,18 +87,18 @@ private struct ScanSensorPage: View {
 
     var body: some View {
         StartPage(title: Text("Scan your sensor"), line: Text("A new one, or one that is already running.")) {
-            EarlyVersionSection()
+            // short enough that all of it is read above the button, also on the smallest iPhone
             Section {
-                Image("libre-3")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 150)
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                    .accessibilityHidden(true)
-            } footer: {
-                Text("Hold the top of the iPhone to the sensor until it vibrates.")
+                HStack(spacing: 14) {
+                    Image("libre-3")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 72)
+                        .accessibilityHidden(true)
+                    Text("Hold the top of the iPhone to the sensor until it vibrates.")
+                }
             }
+            EarlyVersionSection(readsSensor: true)
             KeepOpenNote()
         } buttons: {
             Button(action: scan) { MainLabel(title: "Scan", isWorking: work.isRunning) }.mainButton()

@@ -155,7 +155,7 @@ private struct GlucosePage: View {
         case .alert(let kind, _, _, _): Words.alert(kind)
         case .noReadings(let state, _): Words.noReadings(state, model.followed, model.source.kind)
         case .cantRing: String(localized: "Alerts may not ring")
-        case .treated, .sideMuted, .muted, .warmUp, .noLogic: nil
+        case .treated, .sideMuted, .muted, .warmUp, .noSensor, .noLogic: nil
         }
     }
 
@@ -187,7 +187,7 @@ private struct GlucosePage: View {
                     action(String(localized: "Unmute: \(Words.alert(kind))")) { await model.unmute(kind.side) }
                 ]
             case .muted: [action(String(localized: "Unmute")) { await model.unmuteAll() }]
-            case .noReadings, .warmUp, .cantRing, .noLogic: []
+            case .noReadings, .warmUp, .noSensor, .cantRing, .noLogic: []
             }
         }
     }

@@ -9,8 +9,9 @@ nonisolated enum AppPage: Equatable, Sendable {
     case start
     case home
 
+    /// `before`: the page until now.
     static func of(
-        isReady: Bool, why: WhyFacts.State, source: SourceFacts, link: LinkFacts, phone: PhoneFacts
+        isReady: Bool, why: WhyFacts.State, source: SourceFacts, link: LinkFacts, phone: PhoneFacts, before: AppPage
     ) -> AppPage {
         // home says *Starting…*, and what a build without logic is; the first question of a first start needs nothing
         if why == .noLogic { return .home }
@@ -18,7 +19,8 @@ nonisolated enum AppPage: Equatable, Sendable {
         guard phone.setUp else { return .start }
         // no source: the first start, whatever was set up before. How a request ended is said first, by home.
         if source.person == nil { return link.state == .none ? .start : .home }
-        return source.readsSensor && source.pairing != .paired ? .start : .home
+        // chosen in the first start, which goes on with the scan. A sensor forgotten in Settings takes nobody out of there
+        return source.lacksSensor && before == .start ? .start : .home
     }
 }
 

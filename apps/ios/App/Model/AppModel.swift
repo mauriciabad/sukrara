@@ -65,7 +65,7 @@ final class AppModel {
     private(set) var source = SourceFacts()
     private(set) var accounts = AccountFacts()
     private(set) var look = LookFacts()
-    private(set) var phone = PhoneFacts(isKnown: false)
+    private(set) var phone = PhoneFacts(isKnown: false) { didSet { turnPage() } }
     /// iOS told what it allows, or didn't in time: a first start that was ended goes on by it.
     private(set) var knowsPhone = false
     /// What *Undo* under the log's title takes back; it leaves by itself.
@@ -88,6 +88,7 @@ final class AppModel {
         device = phone
         self.clock = clock
         self.phone.setUp = phone.isSetUp
+        turnPage()
         logic.start { [weak self] in self?.take($0) }
     }
 
@@ -113,6 +114,7 @@ final class AppModel {
         case .look(let it): look = it
         case .ready: isReady = true
         }
+        turnPage()
     }
 
     private func isInLog(_ entry: Treatment) -> Bool {
@@ -121,8 +123,12 @@ final class AppModel {
 
     // MARK: What the screens put together
 
-    var page: AppPage {
-        .of(isReady: isReady, why: why.state, source: source, link: link, phone: phone)
+    private(set) var page = AppPage.start
+
+    private func turnPage() {
+        let next = AppPage.of(
+            isReady: isReady, why: why.state, source: source, link: link, phone: phone, before: page)
+        if next != page { page = next }
     }
 
     /// Someone else's glucose. Your own from your other phone isn't.
@@ -134,6 +140,7 @@ final class AppModel {
     /// Why this phone can't write in the log it shows; nil = it can.
     var logLock: LogLock? {
         if why.state == .noLogic { return .noLogic }
+        if source.lacksSensor { return .noSensor }
         return source.isLinked && !link.canWrite ? .notAllowed(followed) : nil
     }
 
@@ -315,6 +322,8 @@ nonisolated struct Followed: Hashable, Sendable {
 /// Why this phone can't write in the log, or change one entry of it.
 nonisolated enum LogLock: Equatable, Sendable {
     case noLogic
+    /// The log belongs to the readings, and there is no sensor to give any.
+    case noSensor
     case notAllowed(Followed)
     case entry(LogFacts.Lock)
 }

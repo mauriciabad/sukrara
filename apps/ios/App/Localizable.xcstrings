@@ -4424,16 +4424,6 @@
         }
       }
     },
-    "Open Source" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Fuente"
-          }
-        }
-      }
-    },
     "They come back by themselves." : {
       "localizations" : {
         "es" : {
@@ -5653,6 +5643,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sukrara te avisa 3 días y 1 día antes del final y el mismo día, y te dice cuándo ha terminado."
+          }
+        }
+      }
+    },
+    "It is new, and an alert can still fail. Keep your other alarm on too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es nueva, y una alerta aún puede fallar. Deja activada también tu otra alarma."
+          }
+        }
+      }
+    },
+    "No sensor on this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no tiene sensor"
+          }
+        }
+      }
+    },
+    "No readings come and no alerts ring until you scan one. Earlier readings and treatments are kept, and show again then." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No llegan lecturas ni suenan alertas hasta que escanees uno. Las lecturas y los tratamientos anteriores se conservan y volverán a verse entonces."
+          }
+        }
+      }
+    },
+    "Scan a sensor or choose another source first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanea un sensor o elige otra fuente primero"
+          }
+        }
+      }
+    },
+    "Go to Source" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ir a Fuente"
           }
         }
       }

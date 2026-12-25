@@ -236,6 +236,7 @@ struct SourceView: View {
             }
             return Words.lastHeard(model.link.heard, now: now)
         }
+        if model.source.lacksSensor { return String(localized: "No sensor paired yet") }
         guard model.why.state == .live, let newest = model.readings.last else {
             return Words.noReadings(model.why.state, model.followed, kind)
         }

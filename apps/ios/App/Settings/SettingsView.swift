@@ -14,7 +14,7 @@ struct SettingsView: View {
         let found = search.isEmpty ? [] : groups.joined().filter { $0.matches(search) }
         List {
             if search.isEmpty {
-                EarlyVersionSection()
+                EarlyVersionSection(readsSensor: model.source.readsSensor)
                 Section {
                     NavigationLink(value: SettingsPage.profile) {
                         ProfileRow(name: model.link.me, isFollowing: model.isFollowing)
