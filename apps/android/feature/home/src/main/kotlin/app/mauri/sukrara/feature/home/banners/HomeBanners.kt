@@ -123,14 +123,6 @@ enum class BannerKind(val safety: Boolean) {
      */
     SharingUpdate(safety = false),
 
-    /**
-     * Glucose from before a moment waits in this phone, not in LibreView from here, until the person says *Send earlier glucose*
-     * ([HomeEnvironment.earlierWaits], docs/45 "One sensor, two phones"): another app or phone may have sent it. Said once, or a
-     * gap in the doctor's history would pass for all well; *Review* opens the LibreView page, where it stays, and ends the tip,
-     * as closing does. Only glucose that came to wait later is said again. It waits while an alert is under way.
-     */
-    EarlierGlucoseWaits(safety = false),
-
     /** First-run setup isn't finished: the next step. "Later" hides it for [SETUP_LATER]. */
     FinishSetup(safety = false),
 
@@ -154,6 +146,15 @@ enum class BannerKind(val safety: Boolean) {
      * per app, so it comes back only when another of Sukrara's apps turns up on a watch.
      */
     GarminOff(safety = false),
+
+    /**
+     * Glucose from before a moment waits in this phone, not in LibreView from here, until the person says *Send earlier glucose*
+     * ([HomeEnvironment.earlierWaits], docs/45 "One sensor, two phones"): another app or phone may have sent it. Said once, or a
+     * gap in the doctor's history would pass for all well; *Review* opens the LibreView page, where it stays, and ends the tip,
+     * as closing does. Only glucose that came to wait later is said again. It waits while an alert is under way, and
+     * stands below what asks about alerts.
+     */
+    EarlierGlucoseWaits(safety = false),
 
     /**
      * The card's main metric lacks the readings it needs (a new person's first days: the 7-day metric needs 42 h) while

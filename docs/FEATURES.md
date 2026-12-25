@@ -4078,8 +4078,8 @@ stall, from a later time, shows again); *Undo* and Settings › *Show closed tip
 ## Earlier-glucose banner
 
 Android, wearer only ([docs/45](45-libreview-two-uploaders.md) "One sensor, two phones"): home's banner place
-(`BannerKind.EarlierGlucoseWaits`, a tip: below everything that is wrong, above the other tips; it waits while an alert is under
-way; no sound, no notification). *LibreView isn't getting your glucose* goes away with the first value that is sent, also when
+(`BannerKind.EarlierGlucoseWaits`, a tip: below everything that is wrong and below what asks about setup, alerts and the watch; it
+waits while an alert is under way; no sound, no notification). *LibreView isn't getting your glucose* goes away with the first value that is sent, also when
 hours before it stay out; so while this phone uploads and holds glucose that goes only when asked for (after a *Take over*, or from
 before the switch-on; `LibreViewUploader.glucoseWaits`, the same rule as the page's row), a card says once *Earlier glucose not sent
 to LibreView* · "Another app or phone may have sent it already. You decide." with *Review* (opens Settings › Share with apps ›

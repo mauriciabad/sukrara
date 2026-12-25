@@ -1272,6 +1272,16 @@ class LibreViewUploaderTest {
         val ahead = state.copy(lastOkMs = (t - 86_400) * 1000)
         val put = LibreViewQueue.noted(ahead, "3MH000ABCD", t, t - 3600)
         assertEquals(listOf(t - 3600, t - 3600), listOf(put.aloneFrom, put.sensors.single().scannedS))
+        // also when LibreView took something while it was ahead: hours, not months, is what a clock is ahead by
+        val h = t + 5 * 3600
+        val both =
+            LibreViewQueue.noted(
+                LvState(aloneFrom = h, lastOkMs = h * 1000, sensors = listOf(LvSensorState("3MH000ABCD", scannedS = h))),
+                "3MH000ABCD",
+                t,
+                t,
+            )
+        assertEquals(listOf(t, t), listOf(both.aloneFrom, both.sensors.single().scannedS))
     }
 
     @Test

@@ -170,6 +170,8 @@ class BannerSlotTest {
         assertEquals(BannerKind.EarlierGlucoseWaits, pick(env = env))
         assertEquals(BannerKind.ClinicUploadBehind, pick(env = env.copy(clinicBehind = NOW.minus(Duration.ofHours(3)))))
         assertEquals(BannerKind.NotBackedUp, pick(env = env, alerting = true))
+        // where her alarms ring comes first
+        assertEquals(BannerKind.AlertSources, pick(env = env.copy(alertSourcesAsk = true)))
         val memory = BannerMemory().dismissKey(env.waitsKey!!, NOW)
         assertEquals(BannerKind.NotBackedUp, pick(env = env, memory = memory))
         // what is left once some was sent was there then; later hours are news, and Undo brings these back
