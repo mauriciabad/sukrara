@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraCore
+import UIKit
 
 /// The real app's one hub and its model. Made when iOS starts the app, with or without a screen.
 final class Live {
@@ -30,7 +31,11 @@ final class Live {
             model = AppModel(logic: logic, phone: ThisPhone())
             Self.connect(logic, model)
         }
-        BackgroundLook.start { [logic] in await logic.wake() }
+        BackgroundLook.start { [logic] in
+            await logic.wake()
+            // asleep again in a moment, unless the person opened it meanwhile
+            if UIApplication.shared.applicationState == .background { await logic.wentAway() }
+        }
     }
 
     /// The hub whose alerts ring on this iPhone.
