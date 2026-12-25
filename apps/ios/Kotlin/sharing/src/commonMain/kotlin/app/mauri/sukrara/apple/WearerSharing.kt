@@ -112,7 +112,9 @@ class WearerSharing(
             hub,
             SwiftHandled(handled),
             SwiftLog(log) { history.value },
-            Clock { Instant.now() },
+            object : Clock {
+                override fun now(): Instant = Instant.now()
+            },
             Dispatchers.Default,
             settings = MirroredSettingsSource { settings.filterNotNull() },
             relayPolicy = isOn.map { RelayPolicy(on = it) },

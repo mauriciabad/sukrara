@@ -82,7 +82,7 @@ internal class SwiftCrypto(private val swift: Crypto) : NostrCrypto {
 internal class SwiftSecrets(private val swift: Secrets) : SecureStore {
     override suspend fun read(name: String): ByteArray? {
         val s = swift.read(name)
-        if (s.locked || s.damaged) throw SecretUnreadableException(name, transient = s.locked)
+        if (s.locked || s.damaged) throw SecretUnreadableException(name, transient = s.locked, cause = null)
         return s.text?.encodeToByteArray()
     }
 
@@ -101,7 +101,7 @@ internal class SwiftHandled(private val swift: Handled) : SeenWraps {
 
 /** Swift's log of the history that is this iPhone's own [now]; with none it has no entries and takes none (#402). */
 internal class SwiftLog(private val swift: EntryLog, private val now: () -> String?) : TreatmentsRepository {
-    override suspend fun get(id: String): TreatmentRecord? = of(null) { h, a -> swift.find(h, id, a) }?.let(::record)
+    override suspend fun get(id: String): TreatmentRecord? = of<Entry?>(null) { h, a -> swift.find(h, id, a) }?.let(::record)
 
     override suspend fun changedSince(since: Instant): List<TreatmentRecord> =
         of(emptyList<Entry>()) { h, a -> swift.changed(h, since.toEpochMilli(), a) }.mapNotNull(::record)
