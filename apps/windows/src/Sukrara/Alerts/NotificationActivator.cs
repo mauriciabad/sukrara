@@ -44,6 +44,14 @@ sealed class NotificationActivator(SukraraPaths paths) : NotificationActivation,
         }) ? file : null;
     }
 
+    /// <summary>What <see cref="Register"/> left with Windows for good, which outlives the program: only the uninstaller takes it
+    /// away.</summary>
+    public static void Forget()
+    {
+        Marshal.ThrowExceptionForHR(Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID));
+        AppNotificationManager.Default.UnregisterAll();
+    }
+
     public void Dispose()
     {
         try { AppNotificationManager.Default.Unregister(); }

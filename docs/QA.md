@@ -2837,6 +2837,8 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
 **Real alerts** (the icon's right-click › *Real alerts*, or the installed app once it has a source)
 
 - [ ] The sound stops with each button, the ×, and *Clear all* in the notification center.
+- [ ] A high with the PC muted for 20 minutes → one banner, and one more only at its own repeat. The sound on again with the high still up → it rings
+      once within some seconds; back in range by then → nothing. The same without speakers, and with Sukrara's notifications off.
 - [ ] A silent change of the value while an alarm is up. Do not disturb. Headphones pulled out while it rings.
 - [ ] *Sukrara may have stopped*: end Sukrara in Task Manager, wait: shown, with sound? Once more with `Sukrara.exe` renamed, after a
       restart of Windows, and on Windows 10.
@@ -2845,3 +2847,7 @@ with `empty` has no glucose). Then all of it with a real account and the real lo
       range; awake again after the Mute's end: nothing rings and no low is on screen. The same with the low still on: it rings within a
       minute or so of the first reading. With alerts turned off here before the Mute ends: nothing rings; turned on again, it does.
 - [ ] Sign out with Sukrara open, sign in: no word of a crash.
+- [ ] A feed with `<sparkle:criticalUpdate/>` on a newer version: one notification, *This version of Sukrara may not alert you*, once; a click opens the
+      panel with the update's row; gone two minutes after the new version runs.
+- [ ] Installed, a notification shown, uninstalled → `HKCU\Software\Classes\AppUserModelId` has no `app.mauri.sukrara`, and nothing starts with Windows.
+      Installed again over the data that stayed → the setup asks for *Start with Windows* again.

@@ -2,8 +2,6 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.ComponentModel;
-using System.Runtime.InteropServices;
-using Microsoft.Windows.AppNotifications;
 using Sukrara.App;
 using Sukrara.Core;
 using Windows.UI.Notifications;
@@ -20,12 +18,13 @@ static class InstallHooks
     /// <summary>The uninstaller ends this process after 60 s and goes on: the question is over before that.</summary>
     static readonly TimeSpan answers = TimeSpan.FromSeconds(45);
 
-    public static int Run(IReadOnlyList<string> args)
+    /// <param name="clicks">Takes away what a click on a notification would start (<c>NotificationActivator.Forget</c>).</param>
+    public static int Run(IReadOnlyList<string> args, Action clicks)
     {
         if (args[0] != "--veloapp-uninstall") return 0;
         var paths = SukraraPaths.User(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
         Removed(
-            new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister, NoNotices,
+            new RunKey(Environment.ProcessPath!), new RegistryBackLink(), SukraraLinks.Installed.Unregister, NoNotices, clicks,
             () => TaskbarList.Remove(TaskbarList.Told(paths)), () => AskAgain(paths));
         TheData(paths, DeletesToo, StaysThere);
         return 0;
@@ -80,10 +79,11 @@ static class InstallHooks
     /// <param name="links">No longer opens <c>sukrara:</c> links with this copy.</param>
     /// <param name="notices">Takes away what Sukrara left with Windows' notifications: its last word (<c>LastWord</c>), an
     /// update's notice, and what is in the list.</param>
+    /// <param name="clicks">Takes away what a click on one would start.</param>
     /// <param name="taskbar">Takes the entries of the taskbar button away.</param>
     /// <param name="again">It started with Windows until now: the setup asks for it again, should it be installed once more
     /// (<see cref="AskAgain"/>).</param>
-    internal static void Removed(LoginService login, BackLink link, Action links, Action notices, Action taskbar, Action again)
+    internal static void Removed(LoginService login, BackLink link, Action links, Action notices, Action clicks, Action taskbar, Action again)
     {
         // another copy's start with Windows is another copy's
         Attempt("Sukrara still starts with Windows", () =>
@@ -95,6 +95,8 @@ static class InstallHooks
         Attempt("the button to go back stays", link.Remove);
         Attempt("sukrara: links still ask for Sukrara", links);
         Attempt("a notice of Sukrara's stays", notices);
+        // after the notices: Windows knows them by the name that goes here
+        Attempt("Windows would still start Sukrara for a click on a notification", clicks);
         Attempt("the taskbar button's entries stay", taskbar);
     }
 
@@ -111,9 +113,6 @@ static class InstallHooks
         var notifier = ToastNotificationManager.CreateToastNotifier(SukraraIDs.AppID);
         foreach (var waiting in notifier.GetScheduledToastNotifications()) notifier.RemoveFromSchedule(waiting);
         ToastNotificationManager.History.Clear(SukraraIDs.AppID);
-        // and what a click on one would start, which the app registered at its first start (NotificationActivator)
-        Marshal.ThrowExceptionForHR(Native.SetCurrentProcessExplicitAppUserModelID(SukraraIDs.AppID));
-        AppNotificationManager.Default.UnregisterAll();
     }
 
     static void Attempt(string failed, Action step)

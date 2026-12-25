@@ -210,21 +210,21 @@ public sealed class UpdaterPlaceTests : IDisposable
     {
         var login = new FakeLogin(LoginItem.Status.On);
         link.Set("back");
-        var (links, notices, taskbar, again) = (0, 0, 0, 0);
-        InstallHooks.Removed(login, link, () => links++, () => notices++, () => taskbar++, () => again++);
-        Assert.Equal((LoginItem.Status.Off, null, 1, 1, 1, 1), (login.Status, link.Command, links, notices, taskbar, again));
+        var (links, notices, clicks, taskbar, again) = (0, 0, 0, 0, 0);
+        InstallHooks.Removed(login, link, () => links++, () => notices++, () => clicks++, () => taskbar++, () => again++);
+        Assert.Equal((LoginItem.Status.Off, null, 1, 1, 1, 1, 1), (login.Status, link.Command, links, notices, clicks, taskbar, again));
         // switched off in Windows' own list it is still there
         login = new FakeLogin(LoginItem.Status.NeedsApproval);
-        InstallHooks.Removed(login, link, () => { }, () => { }, () => { }, () => again++);
+        InstallHooks.Removed(login, link, () => { }, () => { }, () => { }, () => { }, () => again++);
         Assert.Equal((LoginItem.Status.Off, 2), (login.Status, again));
         // it never started with Windows, or somebody turned it off: that was their answer
-        InstallHooks.Removed(login, link, () => { }, () => { }, () => { }, () => again++);
+        InstallHooks.Removed(login, link, () => { }, () => { }, () => { }, () => { }, () => again++);
         Assert.Equal(2, again);
         // and what fails keeps nothing else from going
         InstallHooks.Removed(
             new FakeLogin(LoginItem.Status.On, fails: true), link, () => throw new UnauthorizedAccessException(),
-            () => notices++, () => taskbar++, () => again++);
-        Assert.Equal((2, 2, 2), (notices, taskbar, again));
+            () => notices++, () => clicks++, () => taskbar++, () => again++);
+        Assert.Equal((2, 2, 2, 2), (notices, clicks, taskbar, again));
     }
 
     /// <summary>Installed again over the settings that stayed, the setup asks for <i>Start with Windows</i>: its entry went with the
@@ -298,7 +298,7 @@ public sealed class UpdaterPlaceTests : IDisposable
     {
         string[] args = [hook, "0.2.0"];
         Assert.True(LaunchPlan.FromInstaller(args));
-        Assert.Equal(0, InstallHooks.Run(args));
+        Assert.Equal(0, InstallHooks.Run(args, () => Assert.Fail("only a removal")));
     }
 
     // MARK: the programs that end first
