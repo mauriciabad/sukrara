@@ -114,7 +114,7 @@ settings low.repeat=0
  0  glucose 65                      => Low glucose; follower Low glucose
  2  follower offline
 12  glucose 90                      => clear low
-17  follower restart                => follower clear low     # the last glucose here is from minute 1
+16:01  follower restart             => follower clear low     # the last glucose here is from minute 1
 30  follower online
 31
 
@@ -123,7 +123,7 @@ mirror
 settings low.repeat=0
  0  glucose 65                      => Low glucose; follower Low glucose
  2  follower offline
-17  follower restart                => follower clear low
+16:01  follower restart             => follower clear low
 30  follower online                 => follower resume low
 40  glucose 90                      => clear low; follower clear low
 41
@@ -214,6 +214,7 @@ settings high.repeat=0
  3  follower offline
 10  insulin 4                       => clear high
 20  follower online
+40  follower restart
 70                                  => High glucose · still high after insulin; follower High glucose · still high after insulin
 71
 

@@ -98,6 +98,7 @@ final class AlertPathDevice: ScenarioDevice {
         answers = AlertAnswers(alerts: { [weak self] in self?.alerts })
         guard role != .wearer else { return }
         alerts.setFollowsSomeoneElse(true)
+        alerts.treatments(treatments)  // before it mirrors, as `AppModel.apply`
         alerts.setMirroring(role == .mirroring)
         alerts.setPumpFollowing(true)
     }

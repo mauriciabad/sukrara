@@ -264,12 +264,12 @@ object Rules {
     }
 
     /**
-     * A treatment logged after [since] quiets [kind] at [now], or did until a minute ago: the wearer's phone, which rings when that is
-     * over, is heard first (SPEC §2 "Treatment mutes": a treatment quiets the followers alike).
+     * A treatment logged after [since] quiets [kind] at [now] (SPEC §2: a treatment quiets the followers alike), or did until a minute
+     * ago: the wearer's phone rings when that is over, and its ring is on its way, so it doesn't come second.
      */
     fun treated(kind: AlertKind, s: AlertSettings, d: Doses, since: Long, now: Long): Boolean {
         val by = s.mutedBy(kind) ?: return false
-        return d.of(by).any { it in since + 1..now && now - it < s.quietSeconds(by) + 60 }
+        return d.of(by).any { it in since + 1..now && now - it < s.quietSeconds(by) + WearerMirror.ON_ITS_WAY_S }
     }
 
     /**
