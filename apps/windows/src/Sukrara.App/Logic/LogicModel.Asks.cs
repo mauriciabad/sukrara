@@ -178,7 +178,7 @@ sealed partial class LogicModel
 
     public override async Task<bool> Send(Treatment treatment)
     {
-        switch (await guard.Ask(new ToLogic.Log(treatment), AnswerWithin))
+        switch (await guard.Ask(new ToLogic.Log(treatment, HistoryNow), AnswerWithin))
         {
             case FromLogic.Ok: return true;
             // it was never told

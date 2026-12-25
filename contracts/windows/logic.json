@@ -149,7 +149,7 @@
     {"m": "muteAll", "q": 15, "until": null},
     {"m": "unmuteAll", "q": 16},
     {"m": "seen", "q": 17, "slot": "level", "id": "5f1c2d3e4f5a6b7c"},
-    {"m": "log", "q": 18, "entry": {"id": "2d9be2ad-6d3a-4bd1-a3f1-9df0c5b6a004", "k": "carbs", "a": 15, "t": 1798135260, "n": "juice", "u": 1798135260000, "del": false, "o": "mac"}},
+    {"m": "log", "q": 18, "entry": {"id": "2d9be2ad-6d3a-4bd1-a3f1-9df0c5b6a004", "k": "carbs", "a": 15, "t": 1798135260, "n": "juice", "u": 1798135260000, "del": false, "o": "mac"}, "history": 3},
     {"m": "pumpIs", "q": 19, "asked": {"id": "medtrum:1", "follows": "A.", "shown": "ana", "shownName": "Ana", "site": null, "said": null}, "same": true},
     {"m": "stored", "q": 20, "since": 0},
     {"m": "report", "q": 21},

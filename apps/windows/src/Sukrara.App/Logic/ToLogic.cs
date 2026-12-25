@@ -87,7 +87,9 @@ abstract partial record ToLogic
     // MARK: treatments, pump, history
 
     /// <summary>A new entry, a changed one or a deleted one; <c>ok</c> = it is in the log on the disk.</summary>
-    public sealed record Log(Treatment Entry) : Ask;
+    /// <param name="History">Whose log it is for, as in <see cref="Choose"/>: another's by then = <c>changed</c>, and it
+    /// isn't in it.</param>
+    public sealed record Log(Treatment Entry, int? History) : Ask;
     /// <summary>The answer to <i>Is this Ana's pump?</i>.</summary>
     public sealed record PumpIs(AccountPump Asked, bool Same) : Ask;
     /// <summary>Every stored reading from then on: <see cref="LogicAnswer.Stored"/>.</summary>

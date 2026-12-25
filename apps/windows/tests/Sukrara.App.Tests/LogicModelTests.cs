@@ -569,6 +569,16 @@ public sealed class LogicModelTests
         Assert.False(await rig.Model.LeaveLink(keepHistory: true));
     });
 
+    /// <summary>A dose is for the log of whoever is shown as it is entered, and says so: another's by then, and the logic keeps
+    /// it out (<c>changed</c>).</summary>
+    [Fact]
+    public Task ATreatmentSaysWhoseLogItIsFor() => With(
+        "answer failed changed\n" + LogicRig.Works + "\non log {\"history\":1}" + LogicRig.Marks, async rig =>
+    {
+        Assert.False(await rig.Model.Send(Carbs()));
+        await rig.Said();
+    });
+
     /// <summary>It died with the answer: whether the entry is on the disk only the next run's log tells.</summary>
     [Theory, InlineData(true), InlineData(false)]
     public Task ATreatmentWhoseAnswerDiedWithItIsLookedForInTheNextRun(bool stored) => With(

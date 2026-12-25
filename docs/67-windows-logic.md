@@ -168,7 +168,7 @@ Every one has `q` and is answered.
 | `mute` / `unmute` / `remindLess` / `remindAsUsual` | `side`; `mute` with `minutes` |
 | `muteAll` / `unmuteAll` | `until`, null = until turned off |
 | `seen` | `slot`, `id`: dismissed, clicked away or opened: it stays away until its next ring |
-| `log` | `entry` (contracts/treatments): new, changed or deleted. `ok` = it **is in the log** on the disk |
+| `log` | `entry` (contracts/treatments): new, changed or deleted; `history`, [below](#whose-history-an-answer-is-about). `ok` = it **is in the log** on the disk. `notAllowed` = they don't let this PC write, or the entry isn't this PC's to change |
 | `choose` | `person` ([below](#the-sources)), `kind`, `same` (the same person: the history goes on with the new source), `history` ([below](#whose-history-an-answer-is-about)) |
 | `signIn` | `kind`, `account`, `password`, `region`; answered `ok`, or `failed` + `why`: `refused`, `locked`, `offline`, `unreachable`, `terms`, `rateLimited`, `noOne` (nobody shares with this account), `stopped`, `maintenance`. One message = one try |
 | `signInPage` | `kind`, `region` → `ok` with `url`, `redirect`: for a source that signs in on its own web page (MiniMed); `failed` + `why`, also `noRegion`. The logic makes the address and keeps the secret part of it (PKCE); the window opens the page and catches the address it ends at. Then `signIn` with `kind` and `redirectedTo`, nothing else. The person closed the page: no second message |
@@ -214,7 +214,7 @@ anything else is asked. Everything else asked meanwhile fails at once, as it doe
 ### Whose history an answer is about
 
 What a person says of a history can cross a change of it in the pipe: Ana allows this PC while *Same person* is on its way, about the history before
-hers. So `choose`, `patient`, `site`, `join` and `joinNearby` say which one they mean:
+hers. A dose typed for one person's log can cross it too. So `choose`, `patient`, `site`, `join`, `joinNearby` and `log` say which one they mean:
 
 - `history` = the number of the last `readings` the window had taken when the person **answered**, not when the line left. Before it takes the number, the
   window looks whether what it asked about is still so (`StillSo`). An empty `readings` has a number like any other. The window forgets the number when the logic
