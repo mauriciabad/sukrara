@@ -1604,6 +1604,16 @@
         }
       }
     },
+    "Keep the alarm you use now on too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja activada también la alarma que usas ahora."
+          }
+        }
+      }
+    },
     "Keep the phone near it. The first reading takes one or two minutes." : {
       "localizations" : {
         "es" : {

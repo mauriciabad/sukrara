@@ -88,18 +88,19 @@ private struct ScanSensorPage: View {
     var body: some View {
         StartPage(title: Text("Scan your sensor"), line: Text("A new one, or one that is already running.")) {
             EarlyVersionSection()
+            // above the picture: under it the button would lie over it on a 6.1" iPhone
+            KeepOpenNote()
             Section {
                 Image("libre-3")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 150)
+                    .frame(width: 100)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                     .accessibilityHidden(true)
             } footer: {
                 Text("Hold the top of the iPhone to the sensor until it vibrates.")
             }
-            KeepOpenNote()
         } buttons: {
             Button(action: scan) { MainLabel(title: "Scan", isWorking: work.isRunning) }.mainButton()
             SensorLogButton()
