@@ -242,6 +242,7 @@ class AlertRig(
         alarmCalls: AndroidCalls = AndroidCalls.Direct,
         alarm: AlertAlarm = this.alarm,
         events: AlertEventSink = AlertEventSink { },
+        asked: SourceAsked? = null,
         ringsHold: (String, Long) -> Boolean = { _, _ -> true },
     ) = AlertRuntime(
         store,
@@ -271,6 +272,7 @@ class AlertRig(
         ringsHold = ringsHold,
         calls = calls,
         alarmCalls = alarmCalls,
+        asked = asked,
     )
 
     fun reading(mgdl: Int, at: Instant = clock.now()) = Reading(at, mgdl, null, SourceId.Libre3)
