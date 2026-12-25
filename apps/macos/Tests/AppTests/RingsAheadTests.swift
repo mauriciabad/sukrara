@@ -156,20 +156,27 @@ import Testing
     @Test func aMuteAllThatEndedMeanwhileRingsOnce() {
         var s = AlertSettings()
         s[.low].repeatMin = 30
-        let c = controller(s)
+        s[.noData].on = false
+        var c = controller(s)
         read(c, 65)
         c.perform(.muteAll(until: clock.now.addingTimeInterval(600)))
         #expect(plan.first == "low 10")
         notifier.calls = []
         for _ in 0..<3 {
             clock.advance(by: 240)
-            let back = controller(s)
+            c = controller(s)
             clock.advance(by: 5)
-            read(back, 64)
+            read(c, 64)
         }
-        // 4 min: muted still; 8 min: too; 12 min: iOS has rung it
+        // 4 min: muted still; 8 min: too; 12 min: iOS has rung it, at 10
         #expect(rung.isEmpty)
-        #expect(plan.contains("low 28"))
+        // its repeat counts from there: 38:55 not yet, 40:05 it has come
+        clock.advance(by: 1600)
+        read(c, 64)
+        #expect(rung.isEmpty)
+        clock.advance(by: 70)
+        read(c, 64)
+        #expect(rung == ["low"])
     }
 
     /// The same, but its glucose was over 15 min old as the Mute all ended, and iOS rang nothing: a low that lasts rings with the

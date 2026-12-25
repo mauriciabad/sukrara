@@ -282,6 +282,10 @@ extremely high) alerts at once. The card shows "LO" / "HI" (scenarios `levels.tx
     (a restart's silent re-show doesn't bring it back) and names its own firing: the late dismissal of a notification a
     new ring already replaced changes nothing (Android: one delete intent per firing; a notification Android doesn't
     list in the 5 s after our own post isn't taken for swiped).
+  - **After a start of the app** (#406; scenarios `absence.txt`), whatever ended it: an alert of this device's own rules that was up is
+    up again **without sound** for as long as it would have stayed with Sukrara running, a level or rate alert while its glucose is at
+    most 15 min old, no data until something comes. It rings at its repeat, never because of the start. One that is over by then
+    goes, also at the followers. (The wearer's alerts on a follower: §4.)
   - **No data clears the level and rate alerts.** Once no data holds (its rule's minutes without a reading), the last
     reading is no longer now: the level and rate alerts go (no data's own alert carries the last value and its time),
     also when that is before the 15 min after which they'd go anyway.
@@ -556,7 +560,9 @@ low would be muted, and we don't want that … I don't want muting to stop when 
 **Mute all** (round f30; the user: "a global mute button with a time option for when alerts turn back on
 automatically (Never is also an option)"; round f31: "the Never option makes no sense, it should be always"): from the Android home screen and the Mac's dropdown, on that device only.
 Lengths *For 30 min* / *For 1 h* / *For 2 h* / *For 4 h* / *For 8 h* / **Until you turn it off** (round f31, after AOSP Do Not Disturb's "Until you turn off"; es *Hasta que lo desactives*) / custom (5 min–24 h, schema `muteAll`). It
-quiets every kind, no data included; when it ends whatever still matches alerts at once. **Whose glucose the device
+quiets every kind, no data included; when it ends whatever still matches alerts at once. **One that ended while Sukrara wasn't
+running** (#406) rings what it held back, once, with the first glucose of at most 15 min that says it lasts: on an Android phone, the
+wearer's own too, the last one from before if it is that young, else the next that comes, as on a follower (§4). **Whose glucose the device
 watches changed → a fresh alert state** (#6, both apps): a role change, following someone new, *Stop following* (and
 on the Mac a move between a wearer and Juggluco) end Mute all and every side's Mute / Remind less on that device — a
 Mute all "until you turn it off" set for one person must not silence the next person's very lows (Dexcom and Libre cap
@@ -908,7 +914,9 @@ settings low.repeat=5 carbs.mute=5          # on top of the defaults (§3)
   `follower alerts off|on` (alerts turned off on that device only), `follower mute|relax|unmute|unrelax <kind> [<length>]` and `follower mute all …` / `follower unmute all`
   (the same on the mirroring follower, `mirror` only),
   `ack <kind>` (#39: the wearer taps, swipes or opens the alert of that kind: an answer on the wearer's phone),
-  `restart` (the app process restarts: a new engine, seeded with the last reading, restores the old one's snapshot).
+  `restart` (the app process restarts: a new engine, seeded with the last reading, restores the old one's snapshot),
+  `closed` (the wearer's app ends without a word and has no process until the next `restart`: it hears no reading, its timer isn't
+  heard, and nothing of it reaches a follower).
 - `shows` (a line of its own, like `settings`; #195): also compare the silent shows, `show <headline>` (and
   `follower show <headline>`), and the clears and resumes of what they showed. Without it a timeline is the ringing
   alerts and their clears only, as it always was (`notifications.txt` has the shows).

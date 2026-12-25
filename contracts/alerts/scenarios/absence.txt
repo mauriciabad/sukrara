@@ -45,10 +45,10 @@ settings no_data.repeat=0
 
 scenario Mute all ended while the app was closed, and again and again it ends: the low it held back rings once, then at its repeat
 settings low.repeat=30
- 0  glucose 65                      => Low glucose
+0:40  glucose 65                    => Low glucose
 20  mute all 5                      => clear low
 22  closed
-28  restart                         => Low glucose
+28:10  restart                      => Low glucose
 29  restart, restart, restart       => resume low; resume low; resume low
 30  closed
 31  restart, restart                => resume low; resume low
@@ -57,10 +57,10 @@ settings low.repeat=30
 
 scenario Without repeats too: what a Mute all held back rings once after it, and no more
 settings low.repeat=0
- 0  glucose 65                      => Low glucose
+0:40  glucose 65                    => Low glucose
  1  mute all 5                      => clear low
  3  closed
- 7  restart                         => Low glucose
+ 7:10  restart                      => Low glucose
  9  closed
 18  restart                         => resume low
 40

@@ -162,22 +162,37 @@ class AlertEngine(
         )
 
     /**
-     * Back to [m] (episodes over by [now] dropped, an expired Mute all off). Returns the firings whose notification was
-     * up: the runtime shows them again without sound. The next [evaluate] goes on from there.
+     * What [restore] says of the alerts that were up. [up]: they still are, and the runtime shows them again without sound. [over]:
+     * their episode is over, so their notifications go.
      */
-    fun restore(m: AlertMemory, settings: AlertSettings, now: Long): List<Firing> {
+    class Restored(
+        val up: List<Firing>,
+        val over: List<Firing>,
+    )
+
+    /**
+     * Back to [m]. The next [evaluate] goes on from there. An alert that was up is there again as long as it would have stayed with
+     * Sukrara running (SPEC §1 "After a start of the app"): a no data until something comes, another while its glucose can still
+     * alert, however short its repeat. The other episodes over by [now] are dropped. A Mute all that ended meanwhile keeps its end,
+     * as a side's Mute does: what it held back is due ([due]).
+     */
+    fun restore(m: AlertMemory, settings: AlertSettings, now: Long): Restored {
         val s = inForce(settings, now)
         episodes.clear()
         snoozes.clear()
         snoozes.putAll(m.snoozes.filterValues { !it.isEmpty })
-        muteAllUntil = m.muteAllUntil.takeIf { it > now } ?: 0
+        muteAllUntil = m.muteAllUntil
         sourceStart = m.sourceStart
         sourceDelivered = m.sourceDelivered
         asking = m.asking
         recent = m.recent.sortedBy { it.t }
         seed(m.last)
-        for ((g, e) in m.episodes) if (e.kind.group == g && now - e.lastIn < hold(e, s)) episodes[g] = e.copy()
-        return episodes.values.mapNotNull { it.shown }
+        for ((g, e) in m.episodes) {
+            val lasts = e.shown != null && (g == AlertGroup.NO_DATA || Rules.fresh(last, now))
+            if (e.kind.group == g && (lasts || now - e.lastIn < hold(e, s))) episodes[g] = e.copy()
+        }
+        val (up, over) = m.episodes.entries.partition { it.key in episodes }
+        return Restored(up.mapNotNull { it.value.shown }, over.mapNotNull { it.value.shown })
     }
 
     // region this device's actions (SPEC §2 "Notification actions", "States and exits")
