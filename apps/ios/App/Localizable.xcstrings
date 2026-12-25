@@ -1924,12 +1924,12 @@
         }
       }
     },
-    "If you allow them, they see your glucose, treatments, notes, alerts and sensor until you stop it. They also get what was before: your glucose of the last day and your log of the last 30 days, with its notes." : {
+    "If you allow them, they see your glucose, treatments, notes, sensor, alerts and their levels until you stop it. They also get what was before: your glucose of the last day, or of up to 7 days if someone followed you already, and your log of the last 30 days, with its notes." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si le das acceso, verá tu glucosa, tus tratamientos, tus notas, tus alertas y tu sensor hasta que dejes de compartir. También recibe lo de antes: tu glucosa del último día y tu registro de los últimos 30 días, con sus notas."
+            "value" : "Si le das acceso, verá tu glucosa, tus tratamientos, tus notas, tu sensor, tus alertas y sus niveles hasta que dejes de compartir. También recibe lo de antes: tu glucosa del último día, o de hasta 7 días si ya te seguía alguien, y tu registro de los últimos 30 días, con sus notas."
           }
         }
       }
@@ -3924,12 +3924,12 @@
         }
       }
     },
-    "Sharing doesn't move to another iPhone, nor come back from a backup. Whoever followed you needs a new invite: %@." : {
+    "This iPhone no longer has the keys of your sharing. Whoever followed you needs a new invite: %@." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo que compartes no pasa a otro iPhone ni vuelve con una copia de seguridad. Quien te seguía necesita una invitación nueva: %@."
+            "value" : "Este iPhone ya no tiene las claves de lo que compartes. Quien te seguía necesita una invitación nueva: %@."
           }
         }
       }

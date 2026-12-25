@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import ActivityKit
+import SukraraCore
 import SukraraGraph
 import SwiftUI
 import WidgetKit
@@ -25,6 +26,8 @@ struct GlucoseLiveActivity: Widget {
             .activityBackgroundTint(Color(cgColor: GlucoseCard.widgetBackground(dark: true)))
             .activitySystemActionForegroundColor(.white)
             .privacySensitive()
+            // a tap says that somebody is there (as on `CardWidget`)
+            .widgetURL(URL(string: SukraraIDs.Link.panel))
         } dynamicIsland: { context in
             let shown = Shown(context)
             return DynamicIsland {
@@ -73,6 +76,7 @@ struct GlucoseLiveActivity: Widget {
                         .foregroundStyle(shown?.colour ?? .secondary)
                 }
             }
+            .widgetURL(URL(string: SukraraIDs.Link.panel))
         }
     }
 

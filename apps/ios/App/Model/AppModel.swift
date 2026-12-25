@@ -433,7 +433,7 @@ nonisolated extension URL {
         // not `path()`: iOS hands over an `NSURL`, whose path is empty in a link without "//"
         let parts = URLComponents(url: self, resolvingAgainstBaseURL: false)
         return switch parts?.scheme {
-        // the other places the Mac's widget opens (`SukraraIDs.Links`)
+        // the other places the Mac's widget opens (`SukraraIDs.Link`)
         case SukraraIDs.urlScheme: !["open", "treatment"].contains(parts?.host)
         case "https": "applinks:\(parts?.host ?? "")" == SukraraIDs.associatedDomain && parts?.path == "/join"
         default: false

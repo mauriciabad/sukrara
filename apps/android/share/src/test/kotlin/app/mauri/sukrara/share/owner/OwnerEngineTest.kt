@@ -428,7 +428,9 @@ class OwnerEngineTest {
             fun alerts() = relay.waiting.count { it.kind == Wire.KIND_ALERT }
             val mom = e.allow(this, "Mom")
             val dad = e.allow(this, "Dad")
-            e.publishAlert(AlertPayload("a1", "low", fire = true, at = NOW, t = NOW - 30, sgv = 65, rate = -1.0, threshold = 70.0, n = 1, tr = 0))
+            e.publishAlert(
+                AlertPayload("a1", "low", fire = true, at = NOW, t = NOW - 30, sgv = 65, rate = -1.0, threshold = 70.0, n = 1, tr = 0),
+            )
             e.remove(mom.public.hex)
             runCurrent()
             assertEquals(1, alerts())

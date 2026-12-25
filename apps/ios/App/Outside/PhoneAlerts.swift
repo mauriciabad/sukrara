@@ -23,7 +23,7 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     var turnHighCheckOff: (() -> Void)?
     /// The notification that somebody asks to follow (`SharingNotices`) was tapped: it isn't an alert.
     var openRequest: (() -> Void)?
-    /// A tap on any of Sukrara's notifications opened the app.
+    /// A person's tap opened the app: on a notification, the alarm's *Open*, the Live Activity, a widget or a link.
     var opened: (() -> Void)?
 
     /// The notifier the rules tell. `settings`: `AlertController.ringSettings` once it exists.
@@ -103,6 +103,12 @@ final class PhoneAlerts: NSObject, UNUserNotificationCenterDelegate {
     private static let tryNote = "test"
     /// Always the same one: tried twice, it rings once. The center leaves it alone.
     nonisolated static let tryID = UUID(uuid: (0x5A, 0xC4, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
+
+    /// *Open* on the alarm: silent as after *Stop*, and somebody is there.
+    func alarmOpened() async {
+        opened?()
+        await alarmAnswered()
+    }
 
     func alarmAnswered() async {
         center?.alarmAnswered()

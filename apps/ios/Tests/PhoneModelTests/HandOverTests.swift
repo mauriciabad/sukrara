@@ -501,8 +501,12 @@ struct HandOverTests {
             it.world.followersWake.ring()
             #expect(it.engine.alerts.isEmpty && it.world.notifier.rang.isEmpty)
         }
-        it.world.clock.advance(by: 121)
-        it.world.logic.alerts.tick()
+        // open, it hears the source, and nothing comes
+        it.world.logic.cameToFront()
+        for _ in 1...4 {
+            it.world.clock.advance(by: 60)
+            it.world.logic.alerts.tick()
+        }
         #expect(it.engine.alerts.map(\.kind) == ["no_data"])
         #expect(it.world.notifier.rang.count == 1)
     }

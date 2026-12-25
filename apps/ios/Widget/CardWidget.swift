@@ -74,6 +74,8 @@ struct CardWidgetView: View {
         .containerBackground(for: .widget) {
             Color(cgColor: GlucoseCard.widgetBackground(dark: scheme == .dark))
         }
+        // without a link the app hears nothing of the tap, and it answers a very low for the followers
+        .widgetURL(URL(string: SukraraIDs.Link.panel))
     }
 
     private func round(_ snapshot: WidgetSnapshot, _ data: CardData) -> some View {

@@ -6278,10 +6278,12 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
   on the Nightscout site, the last one too. The source's log says which were deleted (`deleted` of its snapshot); one that is only
   missing deletes nothing, for a source that lost its file or a site with an error looks the same. What a follower wrote stays theirs in
   everybody's list, until somebody else changes it.
-- **Nobody answers a very low**: on the iPhone, opening Sukrara by its icon doesn't answer a very low; the first touch in Sukrara does, or a
-  tap on a notification. iOS only says that Sukrara came to the front, the same for the icon, an unlock or a call that ended, and in
-  doubt the followers are told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on (SPEC §4, *The
-  iPhone's exception*; `FirstTouch`, `LiveLogic.touched`). An answer that starts Sukrara counts once its history is open.
+- **Nobody answers a very low**: on the iPhone, opening Sukrara by its icon doesn't answer a very low; the first touch in Sukrara does. Of
+  the icon iOS only says that Sukrara came to the front, the same as for an unlock or a call that ended, and in doubt the followers are
+  told. So whoever opens it there, looks and touches nothing has not answered: the wait goes on (SPEC §4, *The iPhone's exception*;
+  `FirstTouch`, `LiveLogic.touched`). A tap on a notification, the Live Activity, a widget or a link, and *Open* on the alarm, answer
+  (`PhoneAlerts.opened`); *Stop* on the alarm only ends the sound. An answer that starts Sukrara counts once its history is open. With VoiceOver,
+  moving to an element isn't seen as a touch: iOS says where its focus is, not whether the person or VoiceOver itself moved it.
   Muting and logging count as on Android. Nothing of it changes what rings on this iPhone.
 - **Sukrara deleted and installed again**: nobody follows. iOS keeps what a deleted app had in its keychain, and whoever has the iPhone next may be
   somebody else: a first start forgets the followers, as the accounts (`SourceDesk`).
@@ -6294,7 +6296,7 @@ followers](#share-with-followers-wearer), by Android's own engine: its Kotlin fi
 - **One sheet from the invite to the answer** (`InviteSheet`, `InviteStep`): *Invite Someone* → for whom (optional, only you see
   it), *Can Add Treatments* (off), your name the first time → the QR code for somebody beside you, *Send Link* (iOS's share
   sheet) for somebody far away, until when it works. With the page open it goes on by itself: *Pau asks to follow you*, the four
-  digits their phone shows too, *Can Add Treatments*, what they will get (from before too: the last day of glucose, the last 30 days of the
+  digits their phone shows too, *Can Add Treatments*, what they will get (from before too: the last day of glucose, up to 7 days if somebody followed already, the last 30 days of the
   log with its notes), *Allow* or *Don't Allow*: under the page, or at its end where the code wouldn't be seen above them (large text, a
   small iPhone). A question that came by itself takes no touch for
   0.7 s. Other phones tried the link → the code isn't shown, it has to be typed from their screen.
