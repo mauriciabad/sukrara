@@ -158,6 +158,15 @@ class AndroidCardSessionTest {
         assertEquals("once", listOf("state ${PlaybackState.STATE_PLAYING}"), new())
     }
 
+    @Test fun `the list is told again by a session that is gone at once, ours stays as it is`() {
+        life.listAgain()
+        assertEquals("no card, no list", emptyList<String>(), new())
+        up()
+        new()
+        life.listAgain()
+        assertEquals("never active, so on no list itself", listOf("released"), new())
+    }
+
     @Test fun `the glucose goes to the address, the bitmap is the song's own cover`() {
         val address = up()
         val m = words!!
