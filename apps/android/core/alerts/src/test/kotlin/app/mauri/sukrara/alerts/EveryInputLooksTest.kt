@@ -90,7 +90,8 @@ class EveryInputLooksTest {
                 theirs(AlertKind.LOW, due - AlertEvent.MAX_AGE_S - 1),
             )
         // not a sleep: No data waits after it until the source was asked, as it should (SleepProposalsTest)
-        val all = AlertInput::class.java.declaredClasses.filter { AlertInput::class.java.isAssignableFrom(it) } - AlertInput.Slept::class.java
+        val all =
+            AlertInput::class.java.declaredClasses.filter { AlertInput::class.java.isAssignableFrom(it) } - AlertInput.Slept::class.java
         assertEquals("an input that is new belongs here too", all.toSet(), inputs.map { it.javaClass }.toSet())
         for (role in AlertRole.entries) {
             for (input in inputs) {
