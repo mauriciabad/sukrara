@@ -161,8 +161,12 @@ jobs:
 
   logic-tests:
     if: ${{ !contains(github.event.head_commit.message, '[walk]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -174,7 +178,7 @@ jobs:
       - name: The logic's own tests
         working-directory: apps/windows/logic
         run: |
-          ./gradlew --continue test > test.log 2>&1 && exit 0
+          ./gradlew --continue test -Ppart=${{ matrix.part }}/3 > test.log 2>&1 && exit 0
           text=$(grep -E -A6 ' FAILED$|went wrong' test.log | head -c 6000); echo "$text"; text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
           echo "::error title=logic tests::$text"; exit 1
 

@@ -531,7 +531,7 @@ def pick_run(runs):
     return "failure"
 
 
-WINDOWS_JOBS = ("windows", "windows-logic", "windows-release")  # checks.yml's
+WINDOWS_JOBS = ("windows", "windows-logic", "windows-logic-tests", "windows-release")  # checks.yml's
 
 
 def gate_needs(workflow):
@@ -545,8 +545,12 @@ def gate_needs(workflow):
 def other_jobs(jobs, names):
     """A run's jobs (gh run view --json jobs) but for the Windows ones and the gate, which waits for those too: ('success' |
     'pending' | 'failure', the Windows jobs that aren't green). A job that GitHub hasn't listed yet is pending: it lists one
-    only once those it needs have ended."""
-    state = {j["name"]: j.get("conclusion") if j.get("status") == "completed" else None for j in jobs}
+    only once those it needs have ended. One in parts, "windows-logic-tests (2)", is as its worst part is."""
+    state = {}
+    for j in jobs:
+        name, end = j["name"].split(" (")[0], j.get("conclusion") if j.get("status") == "completed" else None
+        ends = [state[name], end] if name in state else [end]
+        state[name] = next((e for e in ends if e not in (None, "success", "skipped")), None if None in ends else ends[0])
     others = [n for n in names if n not in WINDOWS_JOBS]
     left = ["%s (%s)" % (n, state.get(n) or "not finished") for n in WINDOWS_JOBS if n in names
             and state.get(n) not in ("success", "skipped")]

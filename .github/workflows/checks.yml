@@ -351,15 +351,33 @@ jobs:
         run: |
           export SUKRARA_TEST_LOGIC="$(cygpath -w "$PWD/logic/build")"
           dotnet test --project tests/Sukrara.App.Tests --filter-class '*LogicTimeline*'
-      - name: The logic's own tests
-        if: success() || failure()
+
+  # its own tests and Android's own over it, on three machines at once: each waits for processes most of the time
+  windows-logic-tests:
+    needs: changes
+    if: needs.changes.outputs.windows-logic == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/gradle
+        with:
+          cache: windows-logic
+      - name: The logic's own tests, a third of them
         working-directory: apps/windows/logic
-        run: ./gradlew --continue test
+        run: ./gradlew --continue test -Ppart=${{ matrix.part }}/3
 
   # A new version of the Windows app: the files people download, built from the release commit by its own run, because no
   # Mac can build them. Nothing is signed here: release.py fetches them, signs them on the owner's Mac and publishes them.
   windows-release:
-    needs: [changes, windows, windows-logic]
+    needs: [changes, windows, windows-logic, windows-logic-tests]
     if: needs.changes.outputs.windows-release == 'true' && github.event_name != 'pull_request'
     runs-on: windows-latest
     timeout-minutes: 60
@@ -570,8 +588,8 @@ jobs:
     # The only required check. Passes only when every job either succeeded, or was skipped because `changes` said
     # it wasn't needed; a failed, cancelled or unexpectedly skipped job fails it.
     if: always()
-    needs: [changes, rules, android, android-lint, android-release, android-play, mac, windows, windows-logic, windows-release, website,
-            garmin, garmin-upload]
+    needs: [changes, rules, android, android-lint, android-release, android-play, mac, windows, windows-logic, windows-logic-tests, windows-release,
+            website, garmin, garmin-upload]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that should have run passed
@@ -587,13 +605,14 @@ jobs:
                     "android-lint": android, "android-release": android, "android-play": android,
                     "mac": out.get("mac") == "true", "windows": out.get("windows") == "true",
                     "windows-logic": out.get("windows-logic") == "true",
+                    "windows-logic-tests": out.get("windows-logic") == "true",
                     "windows-release": out.get("windows-release") == "true", "website": out.get("website") == "true",
                     "garmin": out.get("garmin") == "true", "garmin-upload": out.get("garmin-upload") == "true"}
           bad = []
           for job, should in wanted.items():
               r = needs.get(job, {}).get("result")
               ok = r == "success" or (r == "skipped" and not should)
-              print("%-15s %-9s %s" % (job, r, "ok" if ok else "FAILED"))
+              print("%-20s %-9s %s" % (job, r, "ok" if ok else "FAILED"))
               if not ok:
                   bad.append(job)
           sys.exit(1 if bad else 0)

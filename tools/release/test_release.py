@@ -1005,7 +1005,7 @@ class WindowsFilesTest(unittest.TestCase):
 
 class OwnJobsTest(unittest.TestCase):
     """A release waits for its own jobs: the Windows ones hold up nobody else's, and Windows' own needs every one."""
-    NAMES = ["changes", "rules", "android", "mac", "windows", "windows-logic", "windows-release", "website"]
+    NAMES = ["changes", "rules", "android", "mac", "windows", "windows-logic", "windows-logic-tests", "windows-release", "website"]
 
     def jobs(self, **ends):
         """Every job green but the ones given: its conclusion, None = it runs, "-" = GitHub doesn't list it yet."""
@@ -1020,17 +1020,26 @@ class OwnJobsTest(unittest.TestCase):
         for ends, state, left in [
                 ({}, "success", []),
                 (dict(windows_logic="failure", gate="failure"), "success", ["windows-logic (failure)"]),
-                (dict(windows=None, windows_logic=None, gate="-"), "success",
-                 ["windows (not finished)", "windows-logic (not finished)"]),
+                (dict(windows=None, windows_logic=None, windows_logic_tests=None, gate="-"), "success",
+                 ["windows (not finished)", "windows-logic (not finished)", "windows-logic-tests (not finished)"]),
                 (dict(android="failure", windows_logic="failure"), "failure", ["windows-logic (failure)"]),
                 (dict(android="cancelled"), "failure", []),
                 (dict(mac=None, windows_logic="failure"), "pending", ["windows-logic (failure)"]),
                 # `changes` has ended and nothing else is listed yet; or it failed, and everything after it was skipped
-                (dict(rules="-", android="-", mac="-", website="-", windows="-", windows_logic="-"), "pending",
-                 ["windows (not finished)", "windows-logic (not finished)"]),
+                (dict(rules="-", android="-", mac="-", website="-", windows="-", windows_logic="-", windows_logic_tests="-"), "pending",
+                 ["windows (not finished)", "windows-logic (not finished)", "windows-logic-tests (not finished)"]),
                 (dict(changes="failure", rules="skipped", android="skipped", mac="skipped", website="skipped"), "failure", []),
                 (dict(website="skipped", mac="skipped"), "success", [])]:
             self.assertEqual(release.other_jobs(self.jobs(**ends), self.NAMES), (state, left), ends)
+
+    def test_a_job_in_parts_is_as_its_worst_part(self):
+        for ends, left in ((("success", "success", "success"), []),
+                           (("success", "", "success"), ["windows-logic-tests (not finished)"]),
+                           (("", "failure", "success"), ["windows-logic-tests (failure)"]),
+                           (("success", "success", "cancelled"), ["windows-logic-tests (cancelled)"])):
+            parts = [{"name": "windows-logic-tests (%d)" % (i + 1), "status": "completed" if e else "in_progress", "conclusion": e}
+                     for i, e in enumerate(ends)]
+            self.assertEqual(release.other_jobs(self.jobs(windows_logic_tests="-") + parts, self.NAMES), ("success", left), ends)
 
     def test_the_real_gate_names_every_job(self):
         names = release.gate_needs(read(".github/workflows/checks.yml"))

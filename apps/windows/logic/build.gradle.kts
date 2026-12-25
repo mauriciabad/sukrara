@@ -160,6 +160,11 @@ tasks.test {
     maxHeapSize = "1500m"
     // most of the time is spent waiting for a process under test: 45 min one after the other
     maxParallelForks = 3
+    // `-Ppart=2/3`: the second of three parts, each on a machine of its own. Every class is in one of them, by its name
+    providers.gradleProperty("part").orNull?.let { p ->
+        val (part, parts) = p.split("/").map(String::toInt)
+        include { it.isDirectory || Math.floorMod(it.name.substringBefore(".class").substringBefore('$').hashCode(), parts) == part - 1 }
+    }
     // the word's place in a widget of 160 x 40 hangs on the font's exact widths: Roboto of the machine isn't Android's
     filter { excludeTestsMatching("*RangeWordTest.a short value widget puts the word beside the arrow") }
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
