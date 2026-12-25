@@ -1,5 +1,5 @@
 ---
-apps: [android, mac]
+apps: [mac]
 kind: fix
 features: [alerts.night]
 not-iphone: it does the same from its first version; nobody has had it without

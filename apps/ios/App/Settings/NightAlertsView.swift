@@ -4,6 +4,7 @@
 import SukraraAlerts
 import SukraraCore
 import SwiftUI
+import UIKit
 
 /// Settings › Alerts › Night Alerts, read in the evening: from when to when, what rings then and how, and what keeps quiet
 /// by itself. With them off the night is as the day, and the page says so.
@@ -14,7 +15,7 @@ struct NightAlertsView: View {
     var body: some View {
         let night = draft.rules.night
         let theirs = Greyed.unless(
-            !model.alerts.mirroring,
+            !model.alerts.settingsFromThem,
             model.followed.whose == .yours ? "Comes from your other phone" : "Comes from their phone")
         let allOff = Greyed.unless(draft.rules.on, "Needs Alerts on")
         List {
@@ -96,8 +97,8 @@ struct NightAlertsView: View {
 
 /// When the night begins or ends. iOS draws a picker that is off as one that is on: greyed, its time is only read.
 ///
-/// Every turn of the wheel is a change; what the hours make quieter is asked once, when the wheel is closed. So it has a
-/// popover of its own: `DatePicker`'s compact one doesn't tell when it is closed, and what is tapped to close it answers too.
+/// The time is chosen when the wheel is closed, and what it makes quieter is asked then. So the wheel has a popover of its own:
+/// `DatePicker`'s compact one doesn't tell when it is closed, and what is tapped to close it answers too.
 private struct TimeRow: View {
     let title: LocalizedStringKey
     let at: WritableKeyPath<NightSettings, Int>
@@ -108,32 +109,46 @@ private struct TimeRow: View {
 
     var body: some View {
         let time = Words.time(ofDay: draft.rules.night[keyPath: at])
-        if let greyed {
-            LabeledContent(title) { Text(verbatim: time) }.greyed(greyed)
-        } else {
-            LabeledContent(title) {
-                Button {
-                    isOpen = true
-                } label: {
-                    Text(verbatim: time).foregroundStyle(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .monospacedDigit()
-                // under the time, which goes along with the wheel
-                .popover(isPresented: $isOpen, arrowEdge: .top) {
-                    DatePicker(
-                        title, selection: draft.rules(by: control).night[dynamicMember: at].timeOfDay,
-                        displayedComponents: .hourAndMinute
-                    )
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    .padding(.horizontal)
-                    .presentationCompactAdaptation(.popover)
-                }
+        Group {
+            if let greyed {
+                LabeledContent(title) { Text(verbatim: time) }.greyed(greyed)
+            } else {
+                row(time)
             }
-            .asksFirst(draft, at: control, isHere: !isOpen)
         }
+        .onChange(of: isOpen) { if !isOpen { draft.closeWheel() } }
+        // greyed while it was open, it is gone
+        .onChange(of: greyed == nil) { isOpen = false }
+        // somebody turns it and puts the iPhone away: iOS may end the app before it is closed. A row of a list isn't drawn anew in
+        // the background, so `scenePhase` says nothing here
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            draft.closeWheel()
+        }
+    }
+
+    private func row(_ time: String) -> some View {
+        LabeledContent(title) {
+            Button {
+                isOpen = true
+            } label: {
+                Text(verbatim: time).foregroundStyle(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .monospacedDigit()
+            // under the time, which goes along with the wheel
+            .popover(isPresented: $isOpen, arrowEdge: .top) {
+                DatePicker(
+                    title, selection: draft.turned(by: control).night[dynamicMember: at].timeOfDay,
+                    displayedComponents: .hourAndMinute
+                )
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .padding(.horizontal)
+                .presentationCompactAdaptation(.popover)
+            }
+        }
+        .asksFirst(draft, at: control, isHere: !isOpen)
     }
 }
 

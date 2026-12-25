@@ -207,7 +207,8 @@
             source = SourceFacts(person: whose, kind: .sukrara)
             link = LinkFacts(
                 state: state, of: "ana", name: whose == .theirs ? "Ana" : nil, me: "Marc", canWrite: true, heard: now)
-            alerts.mirroring = true
+            alerts.mirroring = state == .following
+            alerts.settingsFromThem = true
         }
 
         /// None of the entries was logged on this phone.

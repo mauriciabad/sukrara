@@ -57,7 +57,8 @@ every source the Mac reads, and be woken by it.
       logic 64602a8bd): not yet. Its findings 1 to 4 and 6, 7 and 9 are cured since, for *L* to look at. Left: an alarm from before a sleep may sound for up
       to 5 s on waking (whether the rules look before the source is asked is the owner's open question), and a hung window is noticed only by
       Windows' own notice. The second is cured since 2026-12-25: a window that takes no work for two minutes is ended and opened again (`MainThreadWatch`),
-      after a report that WinUI's queue can stop for good after a standby on that PC's very Windows. Tested without a real hang.
+      after a report that WinUI's queue can stop for good after a standby on that PC's very Windows. Seen there in a development copy: its thread
+      frozen from outside, told after 120 s; a menu left open for 145 s is no hang. The end and the new start are the crash's own, tested.
       Read again on 2026-12-25 (`next`'s 7ccc44afe): yes for the alerts, with a list before the first release: what a removed and reinstalled Sukrara starts
       with, what the setup says of a PC that sleeps, a history that survives *Go back*, somebody else in front of the PC, an update that matters, how a
       release is taken back, and what the website left out. All of it is written (branch `windows-before-release`), for *L* to look at.
@@ -90,9 +91,18 @@ every source the Mac reads, and be woken by it.
       opposite, by mistake). *W with the made-up relay, the owner once for real.*
       Walked at GitHub at every push (`FollowingByInvite`, `FollowingNearby`): her phone's alert rings here and ends with hers, a meal logged here is in
       her log, one of hers is here, and so is one she logs while the PC sleeps (run 51766972680, job `walk`). Left: the *Owner's* once for real.
-- [ ] **An hour or two with real glucose**: the installed app opens, gets data and shows it; memory, handles and the log's size at the start and at the
+- [x] **An hour or two with real glucose**: the installed app opens, gets data and shows it; memory, handles and the log's size at the start and at the
       end. *Owner and W.* (Instead of a whole night: the owner to the iOS session, 2026-12-25, "not needed to run for the entire night, just check it
       opens and gets data, it can take some time but not the entire night".)
+      2026-12-25, 22:16 to 23:18, the installed app of 53bed2dab following the owner's own phone: 30 hours of history (2260 readings) at once, then 67 readings
+      in 62 minutes, all from the same minute but for two gaps (22:20, and 22:34 to 22:38; not compared with the phone). Memory of its own at the
+      start and the end: window 156 and 159 MB, logic 116 and 113, helper 6; handles 1773 and 1635, 561 and 534; data 4.5 MB, its log 17 lines.
+      What the owner found: no icon; only the number on a full taskbar; a false *No data* for a second as the follow began; a closed camera that is only black
+      (#415). The first two are cured, the third on the wearer's phone (`follow-begins`). No real alert came in that hour.
+- [ ] **That hour beside the phone**: a few values, and the minutes 22:20 and 22:34 to 22:38 of 2026-12-25, for which the PC has no reading. The PC's readings stay
+      in the owner's own Sukrara there, nowhere else. *R, when the phone can be read; or the owner.*
+- [ ] **One real alert on the PC beside the phone's**: its time, its kind, its sound and its end. Whenever one comes by itself; nobody makes a low for it. *Owner and
+      W* (the log says times and kinds only).
 
 ## 3. It installs and updates
 
@@ -126,7 +136,9 @@ every source the Mac reads, and be woken by it.
 - [ ] **An update** from one version to the next, and one that is broken and is only told. *W, with a key for tests until there is the real one.*
       Walked on 2026-12-25 with real installs, a feed on that PC and a key made for it: one with a wrong signature was refused, in words, and left
       nothing; 0.1.0 became 0.2.0 in 5 s; a 0.3.0 that ends as it opens left the way back, which brought 0.2.0 back, and that one says that 0.3.0
-      isn't installed. The app as it ships takes no feed that isn't https. Left: the notice of an update that doesn't open, which only a Sukrara
+      isn't installed. The app as it ships takes no feed that isn't https.
+      With the owner's own data (2026-12-25, 23:24): the installer of 0.0.3 over the 0.0.1 that followed their phone, quit first; it asks *¿Desea actualizar a la
+      versión 0.0.3?*; 11 s from quitting to running, 2332 readings and 168 treatments all there, following again within the minute, nothing rang. Left: the notice of an update that doesn't open, which only a Sukrara
       that was watching leaves.
 - [x] **The licence's permission** for Microsoft's WinUI parts: the owner's yes of 2026-12-25, [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md), in the
       notices of every build (`test_windows_release.py`). Nobody else's work that it can't cover is in the app: Juggluco's launcher icon is a sign of our

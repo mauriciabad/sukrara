@@ -44,7 +44,8 @@ class BannerSlotTest {
         memory: BannerMemory = BannerMemory(),
         at: java.time.Instant = NOW,
         stopped: Boolean = false,
-    ) = HomeBanners.pick(readiness, env, stopped, problems, memory, at)
+        alerting: Boolean = false,
+    ) = HomeBanners.pick(readiness, env, stopped, problems, memory, at, alerting = alerting)
 
     @Test fun `nothing to say shows no banner`() = assertNull(pick())
 
@@ -161,6 +162,23 @@ class BannerSlotTest {
         assertEquals(BannerKind.ClinicUploadBehind, pick(env = env.copy(clinicBehind = NOW.minus(Duration.ofHours(2))), memory = memory))
         assertEquals(BannerKind.ClinicUploadBehind, pick(env = env, memory = memory.restore(BannerKind.ClinicUploadBehind)))
         assertEquals(BannerKind.NotBackedUp, pick(env = env.copy(clinicBehind = null)))
+    }
+
+    @Test fun `earlier glucose that waits is said once, below what is wrong, and again only when more of it comes`() {
+        val until = NOW.minus(Duration.ofHours(9))
+        val env = HomeEnvironment(backedUp = false, earlierWaits = until)
+        assertEquals(BannerKind.EarlierGlucoseWaits, pick(env = env))
+        assertEquals(BannerKind.ClinicUploadBehind, pick(env = env.copy(clinicBehind = NOW.minus(Duration.ofHours(3)))))
+        assertEquals(BannerKind.NotBackedUp, pick(env = env, alerting = true))
+        // where her alarms ring comes first
+        assertEquals(BannerKind.AlertSources, pick(env = env.copy(alertSourcesAsk = true)))
+        val memory = BannerMemory().dismissKey(env.waitsKey!!, NOW)
+        assertEquals(BannerKind.NotBackedUp, pick(env = env, memory = memory))
+        // what is left once some was sent was there then; later hours are news, and Undo brings these back
+        assertEquals(BannerKind.NotBackedUp, pick(env = env.copy(earlierWaits = until.minus(Duration.ofDays(2))), memory = memory))
+        assertEquals(BannerKind.EarlierGlucoseWaits, pick(env = env.copy(earlierWaits = NOW), memory = memory))
+        assertEquals(BannerKind.EarlierGlucoseWaits, pick(env = env, memory = memory.restore(BannerKind.EarlierGlucoseWaits)))
+        assertEquals(BannerKind.NotBackedUp, pick(env = env.copy(earlierWaits = null)))
     }
 
     @Test fun `the Libre app stopped after a LibreView sign-in shows above a stalled upload, until closed, for that stop only`() {

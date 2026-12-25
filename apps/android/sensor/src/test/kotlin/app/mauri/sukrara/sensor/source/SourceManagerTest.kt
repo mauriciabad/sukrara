@@ -351,6 +351,27 @@ class SourceManagerTest {
             runCurrent()
         }
 
+    /** The LibreView upload needs it; the warm-up's start doesn't (a Libre 3's is its own). */
+    @Test
+    fun aLibre3SaysWhenItWasScannedAndAfterItSaidItsStartToo() =
+        runTest {
+            val r = Rig(this)
+            val scanned = r.clock.now().minusSeconds(600)
+            val scan = pairing.copy(pairedAt = scanned.toEpochMilli())
+            r.store.save(scan)
+            r.manager.start()
+            runCurrent()
+            assertEquals(
+                scanned.epochSecond,
+                r.manager.sensorInfo.value
+                    ?.scannedEpoch,
+            )
+            assertEquals(scanned.epochSecond, scan.infoFrom(start.epochSecond + 60).scannedEpoch)
+            assertEquals("not known by the version before", 0L, pairing.info?.scannedEpoch)
+            r.manager.stop()
+            runCurrent()
+        }
+
     /**
      * A new G7 put on while the last one still sends, and paired later (#343): the last one's newest reading, newer than the
      * new one's start, isn't the new one's, so it warms up.

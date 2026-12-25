@@ -1,0 +1,6 @@
+• Night alerts start as a copy of your alerts by day.
+• Following with Their settings, without a night of your own: your night now goes by your day. Low as an alarm by day is an alarm at night too.
+• Each alert's page says how it comes at night.
+• LibreView: the same hours no longer go up twice after a sensor was on another phone.
+• LibreLinkUp and Dexcom Share keep saying what's wrong.
+Coming from before 0.26? Update every phone and Mac that shares glucose, or followers get no alerts.
