@@ -294,6 +294,19 @@ def logic_of(path, work):
 JAVA_LEAST = {21: (21, 0, 13, 1), 25: (25, 0, 5, 1)}
 
 
+# The very JDKs a release may be made with, by `tree_sha256` of their whole folder: what it is, where it came from, who looked at it.
+# GitHub's machine brings one, and a newer machine another, which nobody would notice: since 2026-12-24 Adoptium, who makes it,
+# "investigates a security incident". A new one is written here once someone has compared it with what its makers published.
+JDKS = {}
+
+
+def tree_sha256(folder):
+    """One checksum of a folder: of every file in it, by its path."""
+    files = sorted((os.path.relpath(os.path.join(d, n), folder).replace(os.sep, "/"), os.path.join(d, n))
+                   for d, _, names in os.walk(folder) for n in names)
+    return hashlib.sha256("".join("%s  %s\n" % (sha256(path), name) for name, path in files).encode()).hexdigest()
+
+
 def java_problem(said):
     """Why a release can't carry the Java `said` names, "21.0.13.1"; None = it can."""
     if not re.fullmatch(r"\d+(\.\d+)*", said or ""):
@@ -319,6 +332,8 @@ def logic_problems(files, said, commit, page):
     if said.get("processor") not in ARCHS:
         out.append("it says no processor that is known: %s" % said.get("processor"))
     out += [p for p in [java_problem(said.get("java"))] if p]
+    if said.get("jdk") not in JDKS:
+        out.append("nobody has looked at the JDK it was made with (%s): JDKS says which may go into a release" % said.get("jdk"))
     out += ["it has no %s" % n for n in LOGIC_NEEDS if n not in files]
     if not any(n.startswith("legal/") for n in files):
         out.append("it has no legal/: Java's licences")
@@ -353,7 +368,8 @@ def logic_kind(jar):
     """"release" or "test", by the code in it."""
     with zipfile.ZipFile(jar) as z:
         ours = [n[len(LOGIC_MAIN):] for n in z.namelist() if n.startswith(LOGIC_MAIN)]
-    made_up = sorted({re.split(r"[.$]", n)[0] for n in ours if re.match(r"(Test|MadeUp|Told)", n)})
+    # TestServers.kt and TestWorld.kt: their classes, and the clock that is told the time
+    made_up = sorted(n for n in {re.split(r"[.$]", n)[0] for n in ours} if re.match(r"Test|MadeUp|ToldTime$", n))
     real = "ReleaseServersKt.class" in ours
     if real and made_up:
         raise Refused("the logic has the real servers and made-up things beside them: %s" % ", ".join(made_up))
@@ -387,8 +403,11 @@ def describe_logic(root, folder):
         processor = {m: a for a, (_, m) in ARCHS.items()}.get(machine(f.read()))
     page = re.search(r"const val VERSION = (\d+)\n", read(root, LOGIC_PAGE))
     version = re.search(r'JAVA_VERSION="([^"]+)"', read(folder, "release"))
+    # Gradle leaves beside the folder which JDK it took its Java from
+    home = os.path.join(os.path.dirname(os.path.abspath(folder)), "jdk-home.txt")
     said = {"kind": logic_kind(os.path.join(lib, "logic.jar")), "commit": git(root, "rev-parse", "HEAD")[1], "clean": not changed,
-            "page": int(page.group(1)) if page else None, "processor": processor, "java": version.group(1) if version else None}
+            "page": int(page.group(1)) if page else None, "processor": processor, "java": version.group(1) if version else None,
+            "jdk": tree_sha256(read("", home).strip()) if os.path.exists(home) else None}
     write(os.path.join(folder, "build.json"), json.dumps(said, indent=2) + "\n")
     return said
 
@@ -800,7 +819,9 @@ def signer(root, key_file):
         p = subprocess.run([tool] + whose + ["-p", path], capture_output=True, text=True)
         signature = p.stdout.strip()
         if p.returncode != 0:
-            raise Refused("sign_update failed: is the key %s in the keychain? %s" % (ACCOUNT, p.stderr.strip()))
+            # with a key file nothing of what the tool prints goes on: it has read the key
+            raise Refused("sign_update failed with that key file" if key_file else
+                          "sign_update failed: is the key %s in the keychain? %s" % (ACCOUNT, p.stderr.strip()))
         with open(path, "rb") as data:
             if not signed(key, data.read(), base64.b64decode(signature)):
                 raise Refused("%s was signed with another key than the app's (%s)" % (os.path.basename(path), KEY_SOURCE))
@@ -830,6 +851,39 @@ def check_key(root, key_file):
     print("this Mac's update key is the one Sukrara for Windows has")
 
 
+def built_here(root, release):
+    """Refuses files that this checkout's history didn't make: a fork's pull request has a run of its own on GitHub, whose files
+    look the same. The commit that made them must be in this history, and be the version's there."""
+    commit, version = release["commit"], release["version"]
+    if not re.fullmatch(r"[0-9a-f]{40}", commit) or git(root, "merge-base", "--is-ancestor", commit, "HEAD")[0] != 0:
+        raise Refused("the files were built from %s, which isn't in this checkout's history" % commit[:8])
+    if git(root, "show", "%s:%sVERSION" % (commit, WINDOWS))[1].strip() != version:
+        raise Refused("the files say %s, and their commit %s doesn't" % (version, commit[:8]))
+
+
+def feed_has(root, folder, feed):
+    """Whether the feed names these very files of the version, each with a signature of the app's key: then nothing is signed
+    again. One built anew has another content under the same name, often of the same size."""
+    release, key = json.loads(read(folder, "release.json")), public_key(root)
+    path = os.path.join(root, feed)
+    text = read(root, feed) if os.path.exists(path) else ""
+    items = {}
+    for item in re.findall(r"<item>\s*<title>Sukrara %s \(\w+\)</title>(.*?)</item>" % re.escape(release["version"]), text, re.S):
+        e = re.search(r'<enclosure url="([^"]+)" length="(\d+)"[^>]*?sparkle:edSignature="([^"]+)"', item, re.S)
+        if e:
+            items[e.group(1).rsplit("/", 1)[-1]] = (int(e.group(2)), e.group(3))
+    wanted = [f["name"] for f in release["files"] if f["kind"] == "nupkg"]
+    if key is None or sorted(items) != sorted(wanted):
+        return False
+    for name in wanted:
+        length, signature = items[name]
+        with open(os.path.join(folder, name), "rb") as f:
+            data = f.read()
+        if len(data) != length or not signed(key, data, base64.b64decode(signature)):
+            return False
+    return True
+
+
 def sign(root, folder, key_file, feed):
     release = json.loads(read(folder, "release.json"))
     if release["dryRun"]:
@@ -838,6 +892,7 @@ def sign(root, folder, key_file, feed):
         path = os.path.join(folder, f["name"])
         if not os.path.exists(path) or sha256(path) != f["sha256"]:
             raise Refused("%s isn't the file that was built" % f["name"])
+    built_here(root, release)
     sign_one = signer(root, key_file)
     # people compare an installer's checksum; only what the app installs by itself is signed
     signatures = {f["name"]: sign_one(os.path.join(folder, f["name"])) for f in release["files"] if f["kind"] == "nupkg"}
@@ -935,6 +990,9 @@ def main(argv):
     s.add_argument("folder", help="what `build` left")
     s.add_argument("--key-file", help="Sparkle's private key file, outside the repository (default: the keychain)")
     s.add_argument("--feed", default=FEED)
+    i = steps.add_parser("signed", help="does the feed have these very files, signed with the app's key? (exit 1: it doesn't)")
+    i.add_argument("folder", help="what `build` left")
+    i.add_argument("--feed", default=FEED)
     steps.add_parser("ready", help="on GitHub: is this commit a release's? The step's output `release` says it")
     k = steps.add_parser("key", help="on that Mac: is its update key the one the app has?")
     k.add_argument("--key-file", help="as for `sign`")
@@ -948,6 +1006,8 @@ def main(argv):
             print(json.dumps(describe_logic(os.path.abspath(a.root), a.folder)))
         elif a.step == "ready":
             print("this commit is a release's" if ready(ROOT) else "nothing to build here")
+        elif a.step == "signed":
+            sys.exit(0 if feed_has(ROOT, a.folder, a.feed) else 1)
         elif a.step == "key":
             check_key(ROOT, a.key_file)
         else:

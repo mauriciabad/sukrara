@@ -360,7 +360,7 @@ jobs:
   # Mac can build them. Nothing is signed here: release.py fetches them, signs them on the owner's Mac and publishes them.
   windows-release:
     needs: [changes, windows, windows-logic]
-    if: needs.changes.outputs.windows-release == 'true'
+    if: needs.changes.outputs.windows-release == 'true' && github.event_name != 'pull_request'
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:

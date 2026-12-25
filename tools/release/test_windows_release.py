@@ -117,9 +117,11 @@ class Logic(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
         self.addCleanup(wr_rmtree, self.home)
+        self.addCleanup(setattr, wr, "JDKS", wr.JDKS)
+        wr.JDKS = {"seen": "the tests'"}
 
     def folder(self, name="one", without=(), **said):
-        what = {"commit": self.COMMIT, "clean": True, "kind": "release", "processor": "x64", "page": 1, "java": "25.0.5.1"}
+        what = {"commit": self.COMMIT, "clean": True, "kind": "release", "processor": "x64", "page": 1, "java": "25.0.5.1", "jdk": "seen"}
         files = {"build.json": wr.json.dumps(dict(what, **said)), "bin/java.exe": "", "lib/logic.jar": "",
                  "legal/java.base/LICENSE": "GPL", "THIRD-PARTY-NOTICES.txt": "MIT"}
         for path, text in files.items():
@@ -148,7 +150,8 @@ class Logic(unittest.TestCase):
         for said, word in (({"kind": "test"}, "a test build"), ({"clean": False}, "with changes"),
                            ({"commit": "cd" * 20}, "built from cdcdcdcd"), ({"page": 2}, "version 2 of docs/67"),
                            ({"processor": "x86"}, "x86"), ({"java": "21.0.13"}, "21.0.13.1 or later"),
-                           ({"java": "28.0.1"}, "nobody has looked"), ({"java": None}, "which Java"), ({"without": ("legal/java.base/LICENSE",)}, "Java's licences"),
+                           ({"java": "28.0.1"}, "nobody has looked"), ({"java": None}, "which Java"), ({"jdk": "another"}, "nobody has looked at the JDK"),
+                           ({"jdk": None}, "nobody has looked at the JDK"), ({"without": ("legal/java.base/LICENSE",)}, "Java's licences"),
                            ({"without": ("lib/logic.jar",)}, "no lib/logic.jar")):
             shutil.rmtree(os.path.join(self.home, "one"), ignore_errors=True)
             found = self.problems(**said)
@@ -193,7 +196,19 @@ class Logic(unittest.TestCase):
         root, folder = self.built("MainKt", "ReleaseServersKt", okio_1=["okio/A.class"], room_1=["META-INF/androidx/room/LICENSE.txt"])
         said = wr.describe_logic(root, folder)
         commit = wr.git(root, "rev-parse", "HEAD")[1]
-        self.assertEqual(said, {"kind": "release", "commit": commit, "clean": True, "page": 1, "processor": "x64", "java": "25.0.5.1"})
+        self.assertEqual(said, {"kind": "release", "commit": commit, "clean": True, "page": 1, "processor": "x64", "java": "25.0.5.1", "jdk": None})
+        # the JDK it was made with: its checksum changes with any file of it
+        jdk = os.path.join(self.home, "jdk")
+        os.makedirs(os.path.join(jdk, "bin"))
+        wr.write(os.path.join(jdk, "bin", "java.exe"), "1")
+        wr.write(os.path.join(root, "apps", "windows", "logic", "build", "jdk-home.txt"), jdk + "\n")
+        said = wr.describe_logic(root, folder)
+        self.assertRegex(said["jdk"], "^[0-9a-f]{64}$")
+        wr.write(os.path.join(jdk, "bin", "java.exe"), "2")
+        self.assertNotEqual(wr.describe_logic(root, folder)["jdk"], said["jdk"])
+        wr.write(os.path.join(jdk, "bin", "java.exe"), "1")
+        self.assertEqual(wr.describe_logic(root, folder), said)
+        wr.JDKS = {said["jdk"]: "this test's"}
         self.assertEqual(wr.logic_problems(wr.folder_files(folder), wr.logic_of(folder, "")[1], commit, 1), [])
         notices = wr.read(folder, wr.NOTICES)
         self.assertIn("Copyright Square, Inc.", notices)
@@ -204,6 +219,10 @@ class Logic(unittest.TestCase):
         self.assertTrue(wr.describe_logic(root, folder)["clean"])
         wr.write(os.path.join(root, "apps", "windows", "logic", "New.kt"), "")
         self.assertFalse(wr.describe_logic(root, folder)["clean"])
+
+    def test_a_name_that_only_sounds_made_up_is_the_logics_own(self):
+        root, folder = self.built("MainKt", "ReleaseServersKt", "ToldKt")  # what a person told of whose history it is
+        self.assertEqual(wr.describe_logic(root, folder)["kind"], "release")
 
     def test_made_up_things_make_a_test_build(self):
         root, folder = self.built("MainKt", "TestServers", "TestWorld$World")
@@ -456,6 +475,49 @@ class Refusals(unittest.TestCase):
         self.version("0.2.0")
         self.assertIn("no update key", self.problems())
 
+    def head(self):
+        return wr.git(self.root, "rev-parse", "HEAD")[1]
+
+    def test_only_files_of_this_history_are_signed(self):
+        """A fork's pull request has a run of its own, and files that look like ours."""
+        mine = self.head()
+        wr.built_here(self.root, {"commit": mine, "version": "0.1.0"})
+        with self.assertRaisesRegex(wr.Refused, "say 0.2.0"):
+            wr.built_here(self.root, {"commit": mine, "version": "0.2.0"})
+        self.put("apps/windows/src/App.cs", "2")
+        self.commit("a fork's")
+        forks = self.head()
+        self.git("reset", "--hard", mine)
+        for other in (forks, "ab" * 20, "HEAD"):
+            with self.assertRaisesRegex(wr.Refused, "isn't in this checkout's history"):
+                wr.built_here(self.root, {"commit": other, "version": "0.1.0"})
+
+    def test_a_feed_has_the_files_only_with_their_own_signatures(self):
+        """RFC 8032's keys and messages: test 2 signs one byte, test 3 two."""
+        cases = [("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", b"\x72",
+                  "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00")]
+        key, data, signature = cases[0]
+        self.put(wr.KEY_SOURCE, 'public static string? Public => "%s";' % base64.b64encode(bytes.fromhex(key)).decode())
+        good = base64.b64encode(bytes.fromhex(signature)).decode()
+        folder = os.path.join(self.root, "out")
+        os.makedirs(folder)
+        files = [{"name": "a-x64.nupkg", "kind": "nupkg"}, {"name": "a-x64-Setup.exe", "kind": "Setup.exe"}]
+        wr.write(os.path.join(folder, "release.json"), wr.json.dumps({"version": "0.1.0", "files": files}))
+        item = ('<item>\n <title>Sukrara 0.1.0 (x64)</title>\n <enclosure url="https://x/a-x64.nupkg" length="%d" type="t"\n'
+                ' sparkle:os="windows-x64" sparkle:edSignature="%s"/>\n </item>\n')
+
+        def has(feed, content=data):
+            with open(os.path.join(folder, "a-x64.nupkg"), "wb") as f:
+                f.write(content)
+            self.put("feed.xml", feed)
+            return wr.feed_has(self.root, folder, "feed.xml")
+        self.assertTrue(has(item % (1, good)))
+        self.assertFalse(has(item % (1, good), b"\x73"))  # built anew, of the same size
+        self.assertFalse(has(item % (2, good)))
+        self.assertFalse(has(item % (1, "A" * 86 + "==")))
+        self.assertFalse(has(""))
+        self.assertFalse(has((item % (1, good)).replace("0.1.0", "0.1.1")))
+
     def sign(self, release, key_file=None):
         folder = os.path.join(self.root, "out")
         os.makedirs(folder, exist_ok=True)
@@ -467,7 +529,7 @@ class Refusals(unittest.TestCase):
         return str(said.exception)
 
     def test_only_the_owners_mac_signs(self):
-        good = {"version": "0.1.0", "dryRun": False, "files": [
+        good = {"version": "0.1.0", "commit": self.head(), "dryRun": False, "files": [
             {"name": "a.nupkg", "kind": "nupkg", "arch": "x64", "size": 1,
              "sha256": wr.hashlib.sha256(b"a").hexdigest()}]}
         self.assertIn("the owner's step, on the Mac that has the key", self.sign(good))

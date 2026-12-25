@@ -112,18 +112,24 @@ updated and gives no alerts on this PC yet. Open it. If it doesn't open, go back
 **the release commit's own run on GitHub does**, and the Mac fetches the files of that very run. Nobody's PC takes part.
 
 1. **The version**: `release.py` writes `VERSION` and the CHANGELOG entry from the change files, one commit on `next`.
-2. **On GitHub**, in that commit's Checks run, once its tests are green (job `windows-release`): the logic with the real servers
-   (`./gradlew kit -Prelease`), described by `windows-release.py logic` and started once (`tools/windows/logic_start.py`); then
-   `windows-release.py build --logic …`. It refuses a changed tree and an app without a key, builds x64 and arm64, puts the logic in, packs
-   them, and checks every file: no symbols, no made-up data, the version, the processor. Of the logic it takes only a **release build, clean,
-   of this very commit and of the page's version** (docs/67). The kind is read from the code in it, so a test build, which takes made-up
-   readings, never gets in. Until there is one for arm64, Windows on ARM runs the x64 one, emulated, in its own process. A commit that isn't a
-   release's builds nothing (`windows-release.py ready`).
+2. **On GitHub**, in that commit's Checks run, once its tests are green (job `windows-release`): the logic with the real servers (`./gradlew
+   kit -Prelease`), described by `windows-release.py logic` and started once (`tools/windows/logic_start.py`); then `windows-release.py
+   build --logic …`. It refuses a changed tree and an app without a key, builds x64 and arm64, puts the logic in, packs them, and checks
+   every file: no symbols, no made-up data, the version, the processor. Of the logic it takes only a **release build, clean, of this very
+   commit and of the page's version** (docs/67). The kind is read from the code in it, so a test build, which takes made-up readings, never
+   gets in. Nor does one whose Java has a known hole (`JAVA_LEAST`) or was taken from a JDK that nobody has looked at (`JDKS`: the checksum
+   of the whole folder; GitHub's machine brings one, and a newer machine another). Until there is one for arm64, Windows on ARM runs the x64
+   one, emulated, in its own process. A commit that isn't a release's builds nothing (`windows-release.py ready`), and a pull request never
+   does: a fork's files would look like ours.
 3. **On the owner's Mac**, with the key (`release.py`'s step `github`): the files are fetched, compared with what was built, and signed with
-   Sparkle's `sign_update` (`windows-release.py sign`). The signature is checked with the key the app has; that this Mac's key is that one is
-   asked before anything starts (`windows-release.py key`).
+   Sparkle's `sign_update` (`windows-release.py sign`), if their commit is in this checkout's history with this version. The signature is
+   checked with the key the app has, and a feed that already has these very files with good ones stays as it is (`windows-release.py
+   signed`); that this Mac's key is that one is asked before anything starts (`windows-release.py key`).
 4. The GitHub release `windows-v<version>` with every file, and then (step `sparkle`) `website/public/appcast-windows.xml`, so no item names a
    download that isn't there yet.
+
+The releases of the other apps don't wait for the Windows jobs, which are the slowest and say nothing of them: `release.py` goes on, and
+says so, when those are all that is red or still runs. A release with `windows` in it needs every job, and so does whatever lands on `next`.
 
 `windows-release.py build --dry-run` tries step 2 on a Windows PC from any tree, also without a logic.
 

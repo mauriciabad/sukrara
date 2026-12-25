@@ -1,6 +1,7 @@
 // Sukrara — https://github.com/mauriciabad/sukrara
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
+using System.Text;
 using Sukrara.App;
 using Sukrara.Core;
 
@@ -17,7 +18,10 @@ interface BackLink
 /// <summary>The version that ran before an update, kept on this PC until the new one watches: some 90 MB, for a button that
 /// brings it back with no network and no Sukrara that opens (<see cref="UpdateNotice"/>). Velopack itself keeps none.
 /// <para>What was stored stays as the newer version left it: Sukrara reads only its own formats, so the older one may set
-/// some of it aside and start without it (<c>UpdaterGoingBackTests</c> says what).</para></summary>
+/// some of it aside and start without it (<c>UpdaterGoingBackTests</c> says what).</para>
+/// <para>It works also where the update broke in the middle: Velopack puts the old version aside, then the new one in its
+/// place, and between the two there is none, nor the file it needs to know the app by (<c>sq.version</c>). A copy of that one
+/// is kept here, and the way back puts it there first.</para></summary>
 /// <param name="root">The folder Sukrara is installed in.</param>
 sealed class VersionBefore(string root, BackLink link)
 {
@@ -48,18 +52,40 @@ sealed class VersionBefore(string root, BackLink link)
         });
     }
 
-    /// <summary>Makes the way back work, for the moment there is a newer version that may not. <paramref name="updater"/>:
-    /// Velopack's program, which ends what runs, puts the package in place and opens it.</summary>
-    public void Offer(string updater)
+    /// <summary>Makes the way back work, for the moment there is a newer version that may not.</summary>
+    public void Offer()
     {
         if (Package is not { } package) return;
-        StoreFiles.Attempt("no button to go back", () => link.Set(Command(updater, package)));
+        StoreFiles.Attempt(
+            "the way back needs the version that runs",
+            () => File.Copy(Path.Combine(root, "current", KnownBy), Path.Combine(Folder, KnownBy), overwrite: true));
+        StoreFiles.Attempt("no button to go back", () =>
+        {
+            File.WriteAllText(Path.Combine(Folder, Back), Script(Path.GetFileName(package)), Encoding.ASCII);
+            link.Set(Command);
+        });
     }
 
+    /// <summary>What Velopack knows an installed app by, in the version's own folder.</summary>
+    const string KnownBy = "sq.version";
+    const string Back = "back.cmd";
+
     /// <summary>Whatever address opened it, nothing of it gets into the command.</summary>
-    internal string Command(string updater, string package) =>
-        $"\"{updater}\" --silent apply --package \"{package}\" --rootDir \"{root}\" "
-        + $"--packageDir \"{Path.Combine(root, "packages")}\"";
+    internal string Command =>
+        $"\"{Path.Combine(Environment.SystemDirectory, "cmd.exe")}\" /d /c \"\"{Path.Combine(Folder, Back)}\"\"";
+
+    /// <summary>Velopack's own program ends what runs, puts the package in place and opens it. It finds everything from where
+    /// it is itself, so no person's name is written in it, in letters a script may not have.</summary>
+    /// <param name="package">The package's name, here beside it.</param>
+    internal static string Script(string package) => string.Join("\r\n",
+        "@echo off",
+        "title Sukrara",
+        "for %%I in (\"%~dp0..\") do set \"HOME_OF=%%~fI\"",
+        $"if not exist \"%HOME_OF%\\current\\{KnownBy}\" md \"%HOME_OF%\\current\" 2>nul",
+        $"if not exist \"%HOME_OF%\\current\\{KnownBy}\" copy /y \"%~dp0{KnownBy}\" \"%HOME_OF%\\current\\{KnownBy}\" >nul",
+        $"start \"\" \"%HOME_OF%\\Update.exe\" --silent apply --package \"%HOME_OF%\\before\\{package}\" --rootDir \"%HOME_OF%\" "
+        + "--packageDir \"%HOME_OF%\\packages\"",
+        "");
 
     public void Forget()
     {

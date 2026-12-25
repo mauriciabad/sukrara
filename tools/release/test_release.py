@@ -945,7 +945,7 @@ class WindowsFilesTest(unittest.TestCase):
                 {"name": n, "kind": "nupkg", "size": size} for n, size in self.NAMES.items()] + [
                 {"name": "Sukrara-0.1.0-x64-Setup.exe", "kind": "Setup.exe", "size": 12}]}, f)
 
-    def files(self, runs, has=()):
+    def files(self, runs, has=(), signed_already=False):
         """Runs the step; `runs`: {commit: [the run list's rows]}, `has`: the runs that kept the files."""
         test, did, signed = self, [], []
 
@@ -960,6 +960,8 @@ class WindowsFilesTest(unittest.TestCase):
                 return runs.get(args[args.index("--commit") + 1], [])
 
             def did(self, cmd):
+                if cmd[1:3] == ["tools/release/windows-release.py", "signed"]:
+                    return signed_already
                 did.append(cmd[3])
                 if cmd[3] in has:
                     test.built(has[cmd[3]])
@@ -988,18 +990,145 @@ class WindowsFilesTest(unittest.TestCase):
         self.assertEqual(self.files({self.HEAD: [self.run_of(5)]}, {"5": self.HEAD})[0], ["5"])
 
     def test_signed_once(self):
+        """Whether the feed has these very files is windows-release.py's to say (its test compares the signatures)."""
         self.built(self.BUMP)
+        self.assertEqual(self.files({}, signed_already=True), ([], []))
+        self.assertEqual(self.files({})[1], [["tools/release/windows-release.py", "sign"]])
+
+    def test_the_feeds_items(self):
         item = ('<item>\n <title>Sukrara 0.1.0 (%s)</title>\n <enclosure url="https://x/%s" length="%d" type="t"\n'
                 ' sparkle:os="windows-%s" sparkle:edSignature="AA=="/>\n </item>\n')
         items = [item % (n.split("-")[2][:-6], n, size, "x") for n, size in self.NAMES.items()]
-        self.feed("".join(items))
-        self.assertEqual(self.files({}), ([], []))
         self.assertEqual([i["length"] for i in release.feed_items("".join(items), "0.1.0")], [10, 11])
         self.assertEqual(release.feed_items("".join(items), "0.1.1"), [])
-        # one of the two is missing, or is of another build
-        for text in (items[0], "".join(items).replace('length="11"', 'length="9"')):
-            self.feed(text)
-            self.assertEqual(self.files({})[1], [["tools/release/windows-release.py", "sign"]])
+
+
+class OwnJobsTest(unittest.TestCase):
+    """A release waits for its own jobs: the Windows ones hold up nobody else's, and Windows' own needs every one."""
+    NAMES = ["changes", "rules", "android", "mac", "windows", "windows-logic", "windows-release", "website"]
+
+    def jobs(self, **ends):
+        """Every job green but the ones given: its conclusion, None = it runs, "-" = GitHub doesn't list it yet."""
+        out = []
+        for n in self.NAMES + ["gate"]:
+            c = ends.get(n.replace("-", "_"), "skipped" if n == "windows-release" else "success")
+            if c != "-":
+                out.append({"name": n, "status": "completed" if c else "in_progress", "conclusion": c or ""})
+        return out
+
+    def test_which_jobs_count(self):
+        for ends, state, left in [
+                ({}, "success", []),
+                (dict(windows_logic="failure", gate="failure"), "success", ["windows-logic (failure)"]),
+                (dict(windows=None, windows_logic=None, gate="-"), "success",
+                 ["windows (not finished)", "windows-logic (not finished)"]),
+                (dict(android="failure", windows_logic="failure"), "failure", ["windows-logic (failure)"]),
+                (dict(android="cancelled"), "failure", []),
+                (dict(mac=None, windows_logic="failure"), "pending", ["windows-logic (failure)"]),
+                # `changes` has ended and nothing else is listed yet; or it failed, and everything after it was skipped
+                (dict(rules="-", android="-", mac="-", website="-", windows="-", windows_logic="-"), "pending",
+                 ["windows (not finished)", "windows-logic (not finished)"]),
+                (dict(changes="failure", rules="skipped", android="skipped", mac="skipped", website="skipped"), "failure", []),
+                (dict(website="skipped", mac="skipped"), "success", [])]:
+            self.assertEqual(release.other_jobs(self.jobs(**ends), self.NAMES), (state, left), ends)
+
+    def test_the_real_gate_names_every_job(self):
+        names = release.gate_needs(read(".github/workflows/checks.yml"))
+        self.assertTrue({"changes", "android", "mac", "website"} | set(release.WINDOWS_JOBS) <= set(names))
+        with self.assertRaisesRegex(ValueError, "no gate"):
+            release.gate_needs("jobs:\n  android:\n    needs: [changes]\n")
+
+    def state(self, releases, run, jobs):
+        class Fake(release.Release):
+            def gh_json(self, args):
+                return [dict(run, event="push", databaseId=1, url="u")] if args[1] == "list" else {"jobs": jobs}
+        return Fake(releases, False, apps=APPS).checks_state("a" * 40)
+
+    def test_only_a_release_of_windows_waits_for_them(self):
+        names = release.gate_needs(read(".github/workflows/checks.yml"))
+        red = [{"name": n, "status": "completed", "conclusion": "failure" if n == "windows-logic" else "success"} for n in names]
+        runs = [dict(j, status="in_progress", conclusion="") if j["name"] == "windows-logic" else j for j in red]
+        failed, going = {"status": "completed", "conclusion": "failure"}, {"status": "in_progress", "conclusion": ""}
+        for app in ("android", "mac", "aura"):
+            self.assertEqual(self.state({app: "1.0.0"}, failed, red), "success")
+            self.assertEqual(self.state({app: "1.0.0"}, going, runs), "success")
+        for both in ({"windows": "0.1.0"}, {"android": "1.0.0", "windows": "0.1.0"}):
+            self.assertEqual(self.state(both, failed, red), "failure (u)")
+            self.assertEqual(self.state(both, going, runs), "pending")
+        # red for a reason of its own
+        red[names.index("android")]["conclusion"] = "failure"
+        self.assertEqual(self.state({"mac": "1.0.0"}, failed, red), "failure (u)")
+
+
+class DraftTest(unittest.TestCase):
+    """gh makes a release as a draft, uploads and publishes it: cut off in between, nobody else sees it, and a feed would name
+    files that answer 404."""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home)
+        self.addCleanup(setattr, release, "ROOT", release.ROOT)
+        self.addCleanup(setattr, subprocess, "run", subprocess.run)
+
+    def run_step(self, step, app, version, draft):
+        ran, test, real = [], self, subprocess.run
+        names = [os.path.basename(p) for p in release.release_files(BY_ID[app], version).values()]
+
+        class Fake(release.Release):
+            def sh(self, cmd, mutate=True, capture=True, cwd=None, check=True, env=None):
+                ran.append(cmd)
+                return ""
+
+            def remote_tag(self, tag_name):
+                return "a" * 40
+
+            def gh_json(self, args):
+                return {"isDraft": draft, "assets": [{"name": n, "digest": "sha256:" + release.sha256(self.path(p))}
+                                                     for n, p in zip(names, release.release_files(BY_ID[app], version).values())]}
+
+            def dirty(self):
+                return [release.FEEDS[app][0]] if app in release.FEEDS else []
+
+            def push_next(self):
+                pass
+
+            def wait(self, what, probe, timeout_s, every_s=30):
+                pass
+        release.ROOT = self.home
+        for p in release.release_files(BY_ID[app], version).values():
+            os.makedirs(os.path.dirname(os.path.join(self.home, p)), exist_ok=True)
+            with open(os.path.join(self.home, p), "w") as f:
+                f.write(p)
+        rel = Fake({app: version}, False, apps=APPS)
+        subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 0)  # the release exists
+        try:
+            step(rel, app)
+        finally:
+            subprocess.run = real
+        return ran
+
+    def test_a_draft_that_was_left_is_published(self):
+        for app, version, latest in (("android", "0.18.0", "--latest"), ("mac", "0.18.0", "--latest=false"),
+                                     ("windows", "0.1.0", "--latest=false")):
+            def github(rel, i):
+                rel.github_release(i, "a" * 40, "AB")
+            edit = [c for c in self.run_step(github, app, version, True) if c[:3] == ["gh", "release", "edit"]]
+            self.assertEqual(edit, [["gh", "release", "edit", versions.tag(BY_ID[app], version), "-R", release.REPO, "--draft=false",
+                                     latest]])
+            self.assertEqual([c for c in self.run_step(github, app, version, False) if c[:3] == ["gh", "release", "edit"]], [])
+
+    def test_no_feed_names_a_drafts_files(self):
+        def sparkle(rel, i):
+            text = "".join('<item><title>Sukrara 0.1.0 (%s)</title><enclosure url="https://x/%s" length="1" '
+                           'sparkle:edSignature="A"/></item>' % (a, "Sukrara-0.1.0-%s.nupkg" % a) for a in ("x64", "arm64"))
+            path = rel.path(release.WINDOWS_APPCAST)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            rel.sparkle()
+        with self.assertRaisesRegex(release.Stop, "is a draft"):
+            self.run_step(sparkle, "windows", "0.1.0", True)
+        self.assertIn(["git", "push", "origin", "HEAD:main"], self.run_step(sparkle, "windows", "0.1.0", False))
 
 
 class GitRepo(unittest.TestCase):
