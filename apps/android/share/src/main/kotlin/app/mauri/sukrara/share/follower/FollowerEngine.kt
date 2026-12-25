@@ -738,7 +738,10 @@ class FollowerEngine(
 
     // ------------------------------------------------------------------------------------------------ the source
 
-    /** Collected by the hub while the monitoring service runs: connected exactly that long. */
+    /**
+     * Collected by the hub while the monitoring service runs: connected exactly that long. The last to collect has the connection: one
+     * that goes as another came already leaves it alone.
+     */
     override val readings: Flow<List<Reading>> =
         channelFlow {
             locked { connect(this) }
@@ -749,7 +752,7 @@ class FollowerEngine(
                     locked {
                         // what changed since the last save (last heard, alerts seen) survives the stop
                         record?.let { commit(it, force = true) }
-                        disconnect()
+                        if (sink === this@channelFlow) disconnect()
                     }
                 }
             }
@@ -771,6 +774,7 @@ class FollowerEngine(
 
     private suspend fun connect(out: ProducerScope<List<Reading>>) {
         loadLocked()
+        if (sink != null && sink !== out) disconnect()
         sink = out
         val r = record
         if (r == null) {

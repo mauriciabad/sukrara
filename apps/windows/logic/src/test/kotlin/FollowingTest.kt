@@ -182,6 +182,28 @@ class FollowingTest {
             }
         }
 
+    /** She stopped sharing, and lets this PC follow her again by another invite: her yes is heard, without a restart. */
+    @Test fun removedAndFollowedAgain() =
+        with { llu, relay, ana ->
+            process(llu, relay).use { p ->
+                p.ready()
+                p.joins(ana)
+                ana.allow()
+                p.link("following")
+                p.shows(HERS)
+                ana.remove()
+                p.link("revoked")
+                p.joins(ana)
+                val asked = p.got.size
+                ana.reads(HERS + 1)
+                ana.allow()
+                val end = System.nanoTime() + 60_000_000_000
+                while (p.last<Link>().state != "following" && System.nanoTime() < end) Thread.sleep(100)
+                assertEquals("${p.got.drop(asked).map { it.m }.filterIsInstance<Link>()}", "following", p.last<Link>().state)
+                p.shows(HERS + 1)
+            }
+        }
+
     private companion object {
         const val OWN = 120
         const val HERS = 143
