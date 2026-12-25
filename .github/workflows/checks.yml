@@ -7,11 +7,12 @@
 name: Checks
 on:
   push:
-    branches: [windows-logic]
+    # a source each, written beside it and merged into it
+    branches: [windows-logic, 'windows-logic-*']
 permissions:
   contents: read
 concurrency:
-  group: windows-logic
+  group: ${{ github.ref_name }}
   cancel-in-progress: true
 jobs:
   linux:
@@ -69,6 +70,9 @@ jobs:
           python3 .github/probe/summary.py apps/windows/logic/build/test-results 3000
           python3 .github/probe/output.py apps/windows/logic/build/test-results | grep -E '^[A-Z0-9 ]+[A-Za-z0-9 ,]*: ' || true
           python3 .github/probe/summary.py apps/android 3000 | tail -60
+      - name: What failed, for whoever isn't signed in
+        if: ${{ failure() }}
+        run: bash .github/probe/said.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -154,6 +158,9 @@ jobs:
           export PYTHONUTF8=1
           python .github/probe/summary.py apps/windows/logic/build/test-results 3000
           python .github/probe/output.py apps/windows/logic/build/test-results | grep -E '^[A-Z0-9 ]+[A-Za-z0-9 ,]*: ' || true
+      - name: What failed, for whoever isn't signed in
+        if: ${{ failure() }}
+        run: bash .github/probe/said.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
