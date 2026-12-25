@@ -3,16 +3,51 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// Two choices of the same weight, side by side; one under the other when the text is large.
-struct ButtonPair<Content: View>: View {
-    @ViewBuilder let content: Content
-    @Environment(\.dynamicTypeSize) private var size
+/// Two choices of the same weight, side by side in equal widths; one under the other when a label wouldn't fit whole
+/// (Spanish, large text).
+struct ButtonPair: Layout {
+    private let spacing: CGFloat = 12
 
-    var body: some View {
-        let layout =
-            size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-        layout { content }
+    private func isRow(_ width: CGFloat?, _ subviews: Subviews) -> Bool {
+        guard let width else { return true }
+        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return widest * CGFloat(subviews.count) + gaps(subviews) <= width
+    }
+
+    private func gaps(_ subviews: Subviews) -> CGFloat { spacing * CGFloat(max(0, subviews.count - 1)) }
+
+    /// What each one is offered.
+    private func share(_ width: CGFloat?, _ subviews: Subviews, isRow: Bool) -> ProposedViewSize {
+        guard let width else { return .unspecified }
+        return ProposedViewSize(
+            width: isRow ? (width - gaps(subviews)) / CGFloat(max(1, subviews.count)) : width, height: nil)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let isRow = isRow(proposal.width, subviews)
+        let share = share(proposal.width, subviews, isRow: isRow)
+        let sizes = subviews.map { $0.sizeThatFits(share) }
+        let widths = sizes.map(\.width)
+        let heights = sizes.map(\.height)
+        return isRow
+            ? CGSize(
+                width: proposal.width ?? widths.reduce(gaps(subviews), +), height: heights.max() ?? 0)
+            : CGSize(width: proposal.width ?? widths.max() ?? 0, height: heights.reduce(gaps(subviews), +))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let isRow = isRow(bounds.width, subviews)
+        let share = share(bounds.width, subviews, isRow: isRow)
+        var at = bounds.origin
+        for subview in subviews {
+            subview.place(at: at, proposal: share)
+            if isRow {
+                at.x += (share.width ?? 0) + spacing
+            } else {
+                at.y += subview.sizeThatFits(share).height + spacing
+            }
+        }
     }
 }
 
@@ -37,11 +72,37 @@ struct WideLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             if let symbol { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) }
-            title.lineLimit(1).minimumScaleFactor(0.8)
+            title.multilineTextAlignment(.center)
         }
         .fontWeight(.semibold)
         .foregroundStyle(colour)
         .frame(maxWidth: .infinity)
+    }
+}
+
+extension EnvironmentValues {
+    /// The buttons of home's blocks were swapped for others a moment ago.
+    @Entry var ignoresTouches = false
+}
+
+/// Half asleep, a finger taps twice. Buttons that take the place of others ignore touches for a second, so that the
+/// second tap isn't an answer. `key` = what the buttons do; the first ones answer at once.
+struct IgnoresSecondTap<Key: Equatable>: ViewModifier {
+    let key: Key
+    @State private var isOn = false
+    @State private var end: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.ignoresTouches, isOn)
+            .onChange(of: key) {
+                isOn = true
+                end?.cancel()
+                end = Task {
+                    try? await Task.sleep(for: .seconds(1))
+                    if !Task.isCancelled { isOn = false }
+                }
+            }
     }
 }
 

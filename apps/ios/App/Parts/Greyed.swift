@@ -19,14 +19,75 @@ struct Greyed {
         usable ? nil : Greyed(reason: reason, fix: fix)
     }
 
+    init(reason: LocalizedStringResource, fix: Fix? = nil) {
+        self.reason = reason
+        self.fix = fix
+    }
+
+    /// The log, or an entry of it, that this phone can't change; nil = it can.
+    init?(_ lock: LogLock?) {
+        guard let lock else { return nil }
+        self.init(reason: "\(Words.lock(lock))")
+    }
+
+    /// A page or a source that a later version brings.
+    static let notYet = Greyed(reason: "Not in this version yet")
+
     /// Greyed by the switch above it.
     static func bySwitch(_ on: Bool) -> Greyed? { unless(on, "Needs the switch above on") }
 }
 
 extension View {
     /// Dims it while `why` isn't nil. A tap then says why, in a popover with the way to the fix; VoiceOver says it as the
-    /// hint.
+    /// hint and finds the fix right after it.
     func greyed(_ why: Greyed?) -> some View { modifier(GreyedModifier(why: why)) }
+
+    /// A greyed row says what it needs under itself too, not dimmed.
+    func greyedRow(_ why: Greyed, says needs: LocalizedStringResource) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            opacity(0.45)
+            Text(needs).font(.subheadline).padding(.leading, 46).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .greyed(why)
+    }
+}
+
+/// The items of a menu, greyed together under their reason: a menu has no room for a popover.
+struct GreyedItems<Items: View>: View {
+    let why: Greyed?
+    @ViewBuilder let items: Items
+
+    var body: some View {
+        Section {
+            items.disabled(why != nil)
+        } header: {
+            if let why { Text(why.reason) }
+        }
+    }
+}
+
+/// The **+** of home and of the log. While this phone can't add treatments it stays in its place, grey, and says why.
+struct AddTreatmentButton: View {
+    let why: Greyed?
+    let add: () -> Void
+    @State private var isSaying = false
+
+    var body: some View {
+        // not disabled: a toolbar has nothing over it that could take the tap for it
+        Button("Add Treatment", systemImage: "plus") {
+            if why == nil { add() } else { isSaying = true }
+        }
+        .buttonStyle(.glassProminent)
+        .tint(why == nil ? Color.prominent : Color.tileGrey)
+        .accessibilityHint(why.map { Text($0.reason) } ?? Text(verbatim: ""))
+        .popover(isPresented: $isSaying) {
+            if let why {
+                GreyedReason(why: why) { isSaying = false }
+                    .presentationCompactAdaptation(.popover)
+            }
+        }
+    }
 }
 
 private struct GreyedModifier: ViewModifier {
@@ -38,12 +99,16 @@ private struct GreyedModifier: ViewModifier {
             .disabled(why != nil)
             .accessibilityHint(why.map { Text($0.reason) } ?? Text(verbatim: ""))
             .overlay {
-                if why != nil {
-                    // a dimmed control takes no tap itself
+                if let why {
+                    // a dimmed control takes no tap itself; for VoiceOver this is the way out, when there is one
                     Color.clear
                         .contentShape(.rect)
                         .onTapGesture { isSaying = true }
-                        .accessibilityHidden(true)
+                        .accessibilityElement()
+                        .accessibilityLabel(why.fix.map { Text($0.label) } ?? Text(verbatim: ""))
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { why.fix?.open() }
+                        .accessibilityHidden(why.fix == nil)
                 }
             }
             .popover(isPresented: $isSaying) {
