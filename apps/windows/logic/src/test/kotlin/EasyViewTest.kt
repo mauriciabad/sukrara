@@ -19,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -32,7 +33,17 @@ import java.util.concurrent.CopyOnWriteArrayList
 class EasyViewTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private val dir by lazy { folder.newFolder() }
+    private var dir = File("")
+
+    @Before fun aDisk() {
+        dir = folder.newFolder()
+    }
+
+    /** What is on the disk as the logic of this process ended, for the next one: two of one process never share a file. */
+    private fun again() {
+        dir = folder.newFolder().also { dir.copyRecursively(it, overwrite = true) }
+    }
+
     private val secret get() = File(dir, "files/secure/${EasyViewPump.NAME}.bin")
 
     private fun with(block: (FakeLibreLinkUp, FakeEasyView) -> Unit) = FakeLibreLinkUp().use { llu -> FakeEasyView().use { block(llu, it) } }
@@ -322,6 +333,7 @@ class EasyViewTest {
                 assertNull(p.signIn())
                 ev.silent = true
             }
+            again()
             LogicHere(dir, llu, ev).use { p ->
                 // from the disk
                 assertEquals(listOf(Someone("70002", "Lucía")), p.account().people)
@@ -342,6 +354,7 @@ class EasyViewTest {
                 assertNull(p.question())
                 assertFalse(secret.exists())
             }
+            again()
             LogicHere(dir, llu, ev).use { p ->
                 assertEquals(SourceSetUp("medtrum"), p.account())
                 p.until("Ana's glucose") { p.shows(ANAS) }
@@ -400,6 +413,7 @@ class EasyViewTest {
                 assertEquals(ME, p.account().account)
             }
             val tried = ev.logins.get()
+            again()
             LogicHere(dir, llu, ev).use { p ->
                 assertEquals(ME to "signedOut", p.account().let { it.account to it.state })
                 Thread.sleep(3_000)
@@ -414,6 +428,7 @@ class EasyViewTest {
     @Test fun theAccountDamaged() =
         with { llu, ev ->
             LogicHere(dir, llu, ev).use { p -> assertNull(p.signIn()) }
+            again()
             secret.writeText("damaged")
             LogicHere(dir, llu, ev).use { p ->
                 assertEquals(SourceSetUp("medtrum", trouble = "lost"), p.account())
