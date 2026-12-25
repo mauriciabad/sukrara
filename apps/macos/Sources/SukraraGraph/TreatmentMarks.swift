@@ -279,7 +279,10 @@ enum TreatmentMarks {
         let cy = bottom - 5 * d
         let back = items.sorted { order[$0.0.k]! > order[$1.0.k]! }  // notes at the back, insulin in front
 
-        if let muteUntil {
+        let mutes = back.filter { show.has($0.0.k, MarkShow.line) }.compactMap { m, px in
+            muteUntil?(m).map { (m, px, until: $0) }
+        }
+        if !mutes.isEmpty {
             // one layer at the lines' strength, opaque inside: a chevron or tick over its line's cap, two mutes of a
             // kind on one y, a chevron across the other kind's line never add up to a darker patch
             let room = CGRect(x: left - 6 * d, y: cy - 8 * d, width: right - left + 12 * d, height: 16 * d)
@@ -287,8 +290,7 @@ enum TreatmentMarks {
                 ctx.saveGState()
                 ctx.setLineWidth(2 * d); ctx.setLineCap(.round); ctx.setLineJoin(.round)
                 // Insulin's line just above the lane's middle, carbs' just below: a meal's two lines lie side by side.
-                for (m, px) in back where show.has(m.k, MarkShow.line) {
-                    guard let until = muteUntil(m) else { continue }
+                for (m, px, until) in mutes {
                     let ly = cy + (m.k == "carbs" ? 1.5 : -1.5) * d
                     let running = now.map { until > $0 } ?? false
                     let ex = running ? right : min(x(until), right)

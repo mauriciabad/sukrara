@@ -10,6 +10,8 @@ struct NumberSection: View {
     let title: LocalizedStringKey
     let spec: NumberSpec
     var unit = GlucoseUnit.mgdl
+    /// Between which others it must stay: what isn't can't be picked nor typed.
+    var room = LevelRoom()
     /// "mg/dL", "minutes".
     let unitName: String
     /// The number with its unit, as a choice of the list.
@@ -64,6 +66,8 @@ struct NumberSection: View {
             if isWrong {
                 Text("From \(limits.min) to \(limits.max) \(unitName). It is still \(text(level)).")
                     .foregroundStyle(.low)
+            } else if entry.isNarrowed {
+                Text("In \(unitName), from \(limits.min) to \(limits.max). It can't pass the alerts next to it.")
             } else {
                 Text("In \(unitName), from \(limits.min) to \(limits.max).")
             }
@@ -77,30 +81,29 @@ struct NumberSection: View {
 
     /// The least and the most, as they can be typed in this unit.
     private var limits: (min: String, max: String) {
-        let shown = spec.inUnit(unit)
-        return (Words.localNumber(shown.text(shown.min)), Words.localNumber(shown.text(shown.max)))
+        let (shown, limits) = (spec.inUnit(unit), entry.limits)
+        return (Words.localNumber(shown.text(limits.min)), Words.localNumber(shown.text(limits.max)))
     }
 
-    /// The number that is typed; nil = not one it can be.
-    private var value: Double? {
-        var entry = TypedLevel(spec, unit, level: level)
+    /// The number as it is typed; its `value` is nil while it isn't one it can be.
+    private var entry: TypedLevel {
+        var entry = TypedLevel(spec, unit, level: level, room: room)
         entry.text = typed
-        return entry.value
+        return entry
     }
 
     /// Said once the person is done, not while a number is half typed.
-    private var isWrong: Bool { greyed == nil && isShowingField && !isTyping && !typed.isEmpty && value == nil }
+    private var isWrong: Bool { greyed == nil && isShowingField && !isTyping && !typed.isEmpty && entry.value == nil }
 
     private func keep() {
         if typed.isEmpty { typed = text(level) }
-        guard greyed == nil, isShowingField, let value, value != level else { return }
+        guard greyed == nil, isShowingField, let value = entry.value, value != level else { return }
         level = value
     }
 
     private var isShowingField: Bool { isCustom || !presets.contains(level) }
 
-    /// Round numbers of the unit, as they are stored.
-    private var presets: [Double] { spec.inUnit(unit).presets.map { spec.stored($0, unit) } }
+    private var presets: [Double] { entry.presets }
 
     private var pick: Binding<Pick> {
         Binding(

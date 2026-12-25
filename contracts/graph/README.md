@@ -351,7 +351,7 @@ inside the ring, at every font scale) pin instead.
   without it the test fails on any answer that changed, is new or is no longer rendered); the Mac checks its own
   surfaces against it and fails on an answer that isn't there.
 - Facts: `scene`, `settings`; `unit` (the glucose unit the card writes in: `mgdl` / `mmol`); `face` (the surface shows a value: a card with one, or a glyph surface), `value`
-  (`true` / `false` for cards, `glyph`), `graph` (`true` / `false`; `bare` = one without treatments, the song's cover), `labels`, `side`, `hours`, `sensorTime`, `badge` (the card style),
+  (`true` / `false` for cards, `glyph`), `graph` (`true` / `false`; `bare` = one without treatments, the song's cover; `false` too where words took a low card's chart, `lowCard`), `labels`, `side`, `hours`, `sensorTime`, `badge` (the card style),
   `rings` (`KIND:window:RANGE:marks,…|by pump / own|last / -`), `chart` (`WxH` dp), `pctWide` (chart ≥ 240 dp), `lane2`,
   `sensorShown`, `part` and `box` (the part and box the slots were laid out in).
 

@@ -82,6 +82,8 @@ screenshot goldens: fingerprints in each module's `goldens/`, re-recorded by `gh
 ## Q3 Android widgets
 
 - [ ] Emulator: add value, graph and combined widgets (2x1, 4x2, larger); light and dark wallpapers.
+- [ ] The combined widget one row tall, at its narrowest and as wide as the screen: value and graph side by side, also with a treatment
+  logged just now; with no readings for 20 min and with an ended sensor the narrow one shows only those words, no ring.
 - [ ] They update on a new reading (synthetic source) within a minute and after `adb shell am force-stop` + reopen.
 - [ ] Release build (R8) once per round: widgets still render (proguard rules).
 - [ ] Share-with-your-clinic banner (emulator, wearer, nothing uploading): home and Settings show *Share your data with
@@ -2601,8 +2603,16 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       but the unit is grey and says why. Live Activity says *Off* after turning it off in iPhone's Settings and coming back.
 - [ ] The Live Activity after 8 hours says how to bring it back; the widgets follow; both strike an old value.
 - [ ] The Dynamic Island, closed and opened: in range, low, with an old value (-- and its age), light and dark; beside another app's. The
-      Lock Screen's round and rectangular widget, by day and with Always On.
-- [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card, its actions and its graph.
+      Lock Screen's round and rectangular widget, by day, over a light and a dark wallpaper, and with Always On.
+- [ ] Home's graph with one hand: a swipe to yesterday and back, a finger that rests and slides, a tap, two taps, two fingers, the day's
+      name and its calendar, *Now*. The phone is felt at a reading, at a limit and, stronger, at a treatment. The page still scrolls from
+      the graph and Notification Center still comes down over it. The same while following somebody.
+- [ ] An alert that begins while yesterday shows: the graph is back at now.
+- [ ] Turning off *Alerts*, a very low, no readings or their *Ring Like an Alarm*, and *No Sound*: the question says what happens; a tap
+      beside it changes nothing.
+- [ ] A new sensor: the Live Activity goes on through its warm-up, says when it is ready, and has the first value by itself.
+- [ ] Add, change, delete and undo a treatment, also by shaking; VoiceOver reads the card and its actions, and goes through the graph's
+      readings (up and down), its hours (three fingers) and its audio graph.
 - [ ] Largest text size, Spanish, dark, 12- and 24-hour clock.
 
 ## Q29 Website

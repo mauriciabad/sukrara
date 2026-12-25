@@ -63,6 +63,7 @@ WINDOWS_TEXTS = ["apps/windows/" + f for f in ("CHANGELOG.md", "README.md", "POR
 MAC_IN_IPHONE = ["apps/macos/" + f for f in (
     "Package.swift", "Package.resolved", "Sources/SukraraCore/", "Sources/SukraraAlerts/", "Sources/SukraraGraph/",
     "Sources/SukraraShare/", "Sources/SukraraApp/Alerts/", "Sources/SukraraApp/CardAlertsMapping.swift",
+    "Sources/SukraraApp/Panel/ChartEase.swift", "Sources/SukraraApp/Panel/ChartScroll.swift",
     "Sources/SukraraApp/System/Log.swift", "Sources/SukraraApp/Windows/Settings/GraphSettings.swift",
     "Sources/SukraraApp/Resources/ServiceIcons/", "Tests/SukraraTesting/", "Tests/AppTests/AlertPost.swift")]
 IPHONE_NOT_BUILT = ["apps/ios/CHANGELOG.md", "apps/ios/Config/Version.xcconfig"]
