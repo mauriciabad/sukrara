@@ -147,13 +147,13 @@ private struct LibreAccountPage: View {
 
     var body: some View {
         StartPage(
-            title: isNew ? Text("Your new sensor needs an account") : Text("The Libre app has this sensor"),
+            title: isNew ? Text("Your new sensor needs an account") : Text("This sensor is already running"),
             line: isNew
                 ? Text(
                     "A Libre 3 belongs for its whole life to the LibreView account that starts it. Sign in, so you can also read it with another phone or the Libre app later."
                 )
                 : Text(
-                    "Sign in to LibreView, the account of the Libre app, so Sukrara can take over the sensor. The Libre app then gets no readings and rings no alarms."
+                    "It belongs to the LibreView account that started it. Sign in to it, so Sukrara can take over the sensor. What reads it now then gets no readings and rings no alerts."
                 )
         ) {
             Section {
@@ -177,7 +177,7 @@ private struct LibreAccountPage: View {
             Button(action: signIn) { MainLabel(title: "Sign In", isWorking: work.isRunning) }
                 .mainButton()
                 .greyed(.unless(!email.isEmpty && !password.isEmpty, "Type the email and the password"))
-            if !isNew { Button("Keep It in the Libre App") { answer(.left) }.quietButton() }
+            if !isNew { Button("Don't Take It Over") { answer(.left) }.quietButton() }
         }
         .problemAlert($problem)
         .ends(work)
@@ -194,7 +194,7 @@ private struct LibreAccountPage: View {
     }
 }
 
-/// No app can stop another one on an iPhone: the person does.
+/// No app can stop another one on an iPhone, and a link that is still there holds the sensor: the person ends it.
 private struct StopLibreAppPage: View {
     let found: (ScanOutcome) -> Void
     @Environment(AppModel.self) private var model
@@ -203,9 +203,9 @@ private struct StopLibreAppPage: View {
 
     var body: some View {
         StartPage(
-            title: Text("Stop the Libre app first"),
+            title: Text("Stop what reads it now"),
             line: Text(
-                "With both apps on the sensor, neither gets readings. An iPhone app can't stop another one: only you can."
+                "With two apps on the sensor, neither gets readings. Sukrara can't stop the other one: only you can."
             )
         ) {
             Section {
@@ -213,15 +213,16 @@ private struct StopLibreAppPage: View {
                 NumberedRow(number: 2, text: "Tap Apps, then the Libre app")
                 NumberedRow(number: 3, text: "Turn off Bluetooth")
             } header: {
-                Text("Turn Off Its Bluetooth")
+                Text("If the Libre App Is on This iPhone")
             } footer: {
                 Text("Or delete the Libre app: what it sent stays in LibreView.")
             }
             Section {
-            } footer: {
                 Text(
-                    "Another phone that reads this sensor, with Sukrara or the Libre app, stops getting readings and rings no more alerts for them."
+                    "Turn off its Bluetooth until this iPhone shows the first reading. Afterwards that phone gets no readings from this sensor and rings no alerts for it."
                 )
+            } header: {
+                Text("If Another Phone Reads It")
             }
         } buttons: {
             Button {

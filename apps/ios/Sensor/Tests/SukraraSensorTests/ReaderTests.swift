@@ -484,6 +484,20 @@ import Testing
         #expect(p.hasEnded && p.facts?.ended != nil)
     }
 
+    /// The minutes just past came with the link: the last reading is of now, and nothing is said to be missing.
+    @Test func whatItKeptIsAsGoodAsLive() {
+        let p = Phone()
+        p.scan()
+        p.sensor.status(1000)
+        p.time.pass(3)
+        p.sensor.history(900, [100])
+        p.time.pass(4)
+        #expect(p.states.last == .connecting(isFirst: false), "the last hours only")
+        p.sensor.minute(999, 104)
+        p.time.pass(4)
+        #expect(p.states.last == .live)
+    }
+
     /// Given to the other phone and taken back: what was told before isn't told again.
     @Test(arguments: [false, true]) func forgottenAndScannedAgain(restarts: Bool) {
         let p = Phone()

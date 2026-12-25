@@ -424,16 +424,6 @@
         }
       }
     },
-    "Another phone that reads this sensor, with Sukrara or the Libre app, stops getting readings and rings no more alerts for them." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otro móvil que lea este sensor, con Sukrara o con la app Libre, dejará de recibir lecturas y no avisará más de ellas."
-          }
-        }
-      }
-    },
     "Another Sukrara" : {
       "localizations" : {
         "es" : {
@@ -834,6 +824,16 @@
         }
       }
     },
+    "Don't Take It Over" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tomarlo"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "es" : {
@@ -1214,6 +1214,26 @@
         }
       }
     },
+    "If Another Phone Reads It" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si lo lee otro móvil"
+          }
+        }
+      }
+    },
+    "If the Libre App Is on This iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si la app Libre está en este iPhone"
+          }
+        }
+      }
+    },
     "Import and Export" : {
       "localizations" : {
         "es" : {
@@ -1290,6 +1310,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aquí se muestran la insulina, los hidratos y las notas que añades."
+          }
+        }
+      }
+    },
+    "It belongs to the LibreView account that started it. Sign in to it, so Sukrara can take over the sensor. What reads it now then gets no readings and rings no alerts." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es de la cuenta de LibreView con la que se inició. Inicia sesión con ella para que Sukrara pueda tomar el sensor. Lo que lo lee ahora dejará de recibir lecturas y de avisar."
           }
         }
       }
@@ -1420,16 +1450,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Su vida útil, recordatorios, LibreView"
-          }
-        }
-      }
-    },
-    "Keep It in the Libre App" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dejarlo en la app Libre"
           }
         }
       }
@@ -2734,16 +2754,6 @@
         }
       }
     },
-    "Sign in to LibreView, the account of the Libre app, so Sukrara can take over the sensor. The Libre app then gets no readings and rings no alarms." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inicia sesión en LibreView, la cuenta de la app Libre, para que Sukrara pueda tomar el sensor. Entonces la app Libre no recibe lecturas ni suena ninguna alarma suya."
-          }
-        }
-      }
-    },
     "So %@ knows who is asking." : {
       "localizations" : {
         "es" : {
@@ -2904,12 +2914,12 @@
         }
       }
     },
-    "Stop the Libre app first" : {
+    "Stop what reads it now" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para antes la app Libre"
+            "value" : "Para lo que lo lee ahora"
           }
         }
       }
@@ -3010,16 +3020,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El enlace de la invitación"
-          }
-        }
-      }
-    },
-    "The Libre app has this sensor" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La app Libre tiene este sensor"
           }
         }
       }
@@ -3224,6 +3224,16 @@
         }
       }
     },
+    "This sensor is already running" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este sensor ya está en marcha"
+          }
+        }
+      }
+    },
     "This version can't add treatments yet" : {
       "localizations" : {
         "es" : {
@@ -3324,16 +3334,6 @@
         }
       }
     },
-    "Turn Off Its Bluetooth" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactiva su Bluetooth"
-          }
-        }
-      }
-    },
     "Turn it on in Control Center or Settings, and the sensor reconnects at once." : {
       "localizations" : {
         "es" : {
@@ -3350,6 +3350,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desactiva Bluetooth"
+          }
+        }
+      }
+    },
+    "Turn off its Bluetooth until this iPhone shows the first reading. Afterwards that phone gets no readings from this sensor and rings no alerts for it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apaga su Bluetooth hasta que este iPhone muestre la primera lectura. Después ese móvil no recibirá lecturas de este sensor ni avisará de él."
           }
         }
       }
@@ -3624,12 +3634,12 @@
         }
       }
     },
-    "With both apps on the sensor, neither gets readings. An iPhone app can't stop another one: only you can." : {
+    "With two apps on the sensor, neither gets readings. Sukrara can't stop the other one: only you can." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con las dos apps en el sensor, ninguna recibe lecturas. Una app de iPhone no puede parar otra: solo puedes tú."
+            "value" : "Con dos apps en el sensor, ninguna recibe lecturas. Sukrara no puede parar la otra: solo tú puedes."
           }
         }
       }
