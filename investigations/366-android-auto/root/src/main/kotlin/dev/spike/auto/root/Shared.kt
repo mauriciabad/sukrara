@@ -66,7 +66,10 @@ class Setup(
 
     /** When the main switch was last turned on: [Brake] counts from there. */
     val since = p?.getLong(SINCE, 0L) ?: 0L
-    val cover = on && p?.getBoolean(COVER, false) ?: false
+
+    /** One card for the music instead of two, and which ([OneCard]). It needs no readings: the cover is Sukrara's own. */
+    val one = Keep.of(p?.getString(ONE, null)).takeIf { on }
+    val cover = on && one == null && p?.getBoolean(COVER, false) ?: false
     val bar = on && p?.getBoolean(BAR, false) ?: false
     val card = on && p?.getBoolean(CARD, false) ?: false
     val widgets = on && p?.getBoolean(WIDGETS, false) ?: false
@@ -107,6 +110,7 @@ class Setup(
         const val PREFS = "car"
         const val ON = "on"
         const val SINCE = "since"
+        const val ONE = "one"
         const val COVER = "cover"
         const val BAR = "bar"
         const val CARD = "card"

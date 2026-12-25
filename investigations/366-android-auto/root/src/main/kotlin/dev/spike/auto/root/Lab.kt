@@ -255,6 +255,8 @@ class CommandReceiver : BroadcastReceiver() {
             for (k in listOf(Setup.COVER, Setup.BAR, Setup.CARD, Setup.WIDGETS, Setup.WIDGETS_MORE, Setup.BAR_OTHER, Setup.CARD_WINDOW)) {
                 if (extras.containsKey(k)) putBoolean(k, extras.getBoolean(k))
             }
+            // player, copy, or anything else for none
+            extras.getString(Setup.ONE)?.let { putString(Setup.ONE, it) }
             extras.getString(Setup.CARD_DISPLAY)?.let { putString(Setup.CARD_DISPLAY, it) }
             for (k in listOf(Setup.CARD_X, Setup.CARD_Y)) if (extras.containsKey(k)) putFloat(k, extras.getFloat(k))
             if (extras.containsKey(Setup.CARD_DP)) putInt(Setup.CARD_DP, extras.getInt(Setup.CARD_DP))

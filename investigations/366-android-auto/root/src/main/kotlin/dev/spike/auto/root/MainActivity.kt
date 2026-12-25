@@ -61,6 +61,20 @@ class MainActivity : Activity() {
         switch("Real readings from Sukrara", "First allow \"Auto root lab\" in Sukrara: Share with apps, Broadcasts.", Setup.REAL, Lab::real)
         madeUp()
 
+        heading("One card for the music")
+        text {
+            when (it.one ?: Keep.of(Lab.settings.getString(Setup.ONE, null))) {
+                Keep.PLAYER -> "The music app's own card stays, with Sukrara's cover on it. Sukrara's copy goes."
+                Keep.COPY -> "Sukrara's copy stays. The music app's own card goes, or is left empty."
+                null -> "Both cards, as without this module."
+            } + " From Android Auto's next start. Needs Glucose in the car on in Sukrara."
+        }
+        button("Change") {
+            val all = listOf(null) + Keep.entries
+            val next = all[(all.indexOf(Keep.of(Lab.settings.getString(Setup.ONE, null))) + 1) % all.size]
+            Lab.set { putString(Setup.ONE, next?.name?.lowercase() ?: "none") }
+        }
+
         heading("On the cover of whatever plays")
         switch("Glucose on the cover", "Only in the car. The phone keeps the real cover.", Setup.COVER)
         picture(180, 180) { snap, at -> draw.cover(null, snap, at) }

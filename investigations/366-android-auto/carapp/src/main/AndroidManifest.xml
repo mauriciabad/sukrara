@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sukrara — https://github.com/mauriciabad/sukrara -->
+<!-- Copyright (C) 2026 Maurici Abad -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- "Sukrara" as an app in Android Auto's list, for the owner's own phone (#366). An app of its own, never published and never part of
+     Sukrara: Google Play refuses the whole update of an app whose car category doesn't fit (docs/58), and glucose has none. It has no
+     glucose either: it shows Sukrara's own widget. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- the navigation template's free surface; from a weather app it stands beside Google Maps (seen on the bench) -->
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+
+    <queries>
+        <package android:name="app.mauri.sukrara" />
+        <!-- named in this app's own install record -->
+        <package android:name="com.android.vending" />
+        <package android:name="com.google.android.packageinstaller" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_app"
+        android:label="@string/name"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="1" />
+
+        <!-- Exported: Android Auto binds to it. It answers only Android Auto and Google's own hosts (createHostValidator). -->
+        <service
+            android:name=".SukraraCarService"
+            android:exported="true"
+            android:icon="@drawable/ic_app"
+            android:label="@string/name">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.WEATHER" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/phone"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

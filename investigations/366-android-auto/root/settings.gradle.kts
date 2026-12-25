@@ -29,3 +29,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "AutoRootLab"
+
+// the car app for the app list, built and tested with the module: one Gradle run for both
+include(":carapp")
+project(":carapp").projectDir = file("../carapp")

@@ -39,6 +39,7 @@ interface Hooks {
  * The module inside Android Auto (libxposed API 102, META-INF/xposed; scope: Android Auto only). It uses no name of
  * Android Auto's own classes:
  *  - the cover: Android's public `MediaController` ([Cover]);
+ *  - one card for the music instead of two: Android's public list of players ([OneCard]);
  *  - the taskbar and the floating card: no hook at all, only Android's list of this process's windows and the names of
  *    the car's displays ([Session]);
  *  - the car widgets' flags: one class, which [Finder] finds on the phone by a text in it ([Flags]).
@@ -56,6 +57,7 @@ class CarModule :
 
     @Volatile private var setup = Setup(null)
     private var cover: Cover? = null
+    private var one: OneCard? = null
     private var flags: Flags? = null
     private var session: Session? = null
     private val started = AtomicBoolean(false)
@@ -96,6 +98,17 @@ class CarModule :
         val car = process.endsWith(":projection")
         if (car) cover = Cover(::say)
         safe("cover") { cover?.install(this) }
+        // chosen before the start: with another choice or none, the list of players is left alone
+        if (setup.one != null) {
+            safe("one card") {
+                cover?.let { c ->
+                    val o = OneCard(::say, c::refresh)
+                    o.install(this)
+                    one = o
+                    c.one = o
+                }
+            }
+        }
         if (!car && !switches) return
         if (switches) {
             // the switches answer from the first moment on, in every process: so the brake is asked before Android Auto's
@@ -126,6 +139,8 @@ class CarModule :
             val cover = cover
             if (!go || cover == null) return@safe
             val main = Handler(app.mainLooper)
+            one?.choose(setup.one)
+            if (one != null) hello(app, main)
             if (flags?.installed == true) hello(app, main)
             main.post {
                 safe("session") { session = Session(app, main, cover, { setup }, { hello(app, main) }, ::say).also { it.watch() } }
@@ -156,6 +171,7 @@ class CarModule :
 
     /** Ours does nothing any more until this process ends. */
     private fun stop() {
+        one?.off()
         cover?.off()
         flags?.off()
     }
@@ -187,11 +203,13 @@ class CarModule :
     private fun reload() {
         setup = Setup(prefs)
         say("$process: settings changed (${parts()})")
+        one?.choose(setup.one)
         session?.settingsChanged()
     }
 
     private fun parts() =
         listOfNotNull(
+            "one card: ${setup.one?.name?.lowercase()}".takeIf { setup.one != null },
             "cover".takeIf { setup.cover },
             "taskbar".takeIf { setup.bar },
             "card".takeIf { setup.card },

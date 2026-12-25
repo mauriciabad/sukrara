@@ -31,6 +31,9 @@ class Cover(
     @Volatile private var drawn: (() -> Look?)? = null
 
     @Volatile private var disabled = false
+    /** The music's one card ([OneCard]): it goes first. */
+    var one: OneCard? = null
+
     private val listeners = ArrayList<Listener>()
     private val hooked = HashSet<Method>()
 
@@ -51,7 +54,7 @@ class Cover(
         val register = type.getDeclaredMethod("registerCallback", MediaController.Callback::class.java, Handler::class.java)
         hooks.before(register) { self, args ->
             val callback = args[0] as? MediaController.Callback
-            if (callback != null) listen(hooks, self as MediaController, callback, args[1] as? Handler)
+            if (callback != null && callback !is OneCard.Ears) listen(hooks, self as MediaController, callback, args[1] as? Handler)
             args
         }
         hooks.before(type.getDeclaredMethod("unregisterCallback", MediaController.Callback::class.java)) { _, args ->
@@ -128,8 +131,9 @@ class Cover(
         player: String?,
         md: MediaMetadata?,
     ): MediaMetadata? {
-        val look = drawn?.invoke()
-        if (look == null || md == null || md.containsKey(MARK)) return md
+        if (md == null || md.containsKey(MARK)) return md
+        one?.dress(player, md)?.let { return it }
+        val look = drawn?.invoke() ?: return md
         if (player != null && OURS.any(player::startsWith)) return md
         val base = ART.firstNotNullOfOrNull(md::getBitmap)
         if (base == null && md.getText(MediaMetadata.METADATA_KEY_TITLE).isNullOrEmpty()) return md
@@ -144,11 +148,12 @@ class Cover(
         return out.putLong(MARK, 1).build()
     }
 
-    private companion object {
+    companion object {
+        /** On what is dressed already: it comes by here twice. */
         const val MARK = "$LAB.DRESSED"
-        val OURS = listOf("dev.spike.auto", "app.mauri.sukrara")
-        val ART = listOf(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-        val ADDRESSES =
+        private val OURS = listOf("dev.spike.auto", "app.mauri.sukrara")
+        private val ART = listOf(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        private val ADDRESSES =
             listOf(
                 MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
                 MediaMetadata.METADATA_KEY_ART_URI,

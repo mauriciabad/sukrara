@@ -169,6 +169,24 @@ class CarModuleTest {
         assertTrue(hooked.keys.all { it.declaringClass == MediaController::class.java || it.declaringClass.name.startsWith("android.app.") })
     }
 
+    @Test fun `the list of players is hooked only when one card was chosen, and the app hears what was found`() {
+        on(Setup.BAR)
+        module("$GEARHEAD:projection")
+        assertTrue(hooked.keys.none { it.name == "getActiveSessions" })
+        hooked.clear()
+        prefs.edit().putString(Setup.ONE, "player").commit()
+        module(GEARHEAD)
+        assertTrue(hooked.isEmpty())
+        module("$GEARHEAD:projection")
+        assertTrue(
+            hooked.keys.map { it.name }.containsAll(
+                listOf("getActiveSessions", "addOnActiveSessionsChangedListener", "removeOnActiveSessionsChangedListener", "openInputStream", "openTypedAssetFileDescriptor"),
+            ),
+        )
+        appStarts()
+        assertTrue(told(Wire.REPORT).last().getStringExtra("text")!!.contains("one card: the list of players hooked"))
+    }
+
     @Test fun `the app hears of a car, and what was found in it`() {
         on(Setup.CARD, Setup.REAL)
         module("$GEARHEAD:projection")

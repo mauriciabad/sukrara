@@ -2,12 +2,12 @@
 
 The root half of [investigation 366](../README.md) ([#366](https://github.com/mauriciabad/sukrara/issues/366)): an LSPosed
 module for Android Auto and nothing else, for the owner's own rooted phone. Not part of Sukrara; nothing in `apps/`
-depends on it, and it never touches Sukrara, System UI or Google Play services. **Never run in Android Auto yet.** Up to
-the first safety review it is compiled, and its tests pass in a stand-in; what the second one changed (when Android Auto
-hears of the cover, which exits the brake counts) is **not compiled yet**.
+depends on it, and it never touches Sukrara, System UI or Google Play services. **Never run in Android Auto yet:** compiled,
+and its tests pass in a stand-in.
 
 | Part | How | What it depends on |
 |---|---|---|
+| **One card for the music instead of two** (`one`), which one stays | Android's public `MediaSessionManager`: the list of players that Android Auto gets has one less. `player`: Sukrara's copy goes, and the *address* of its cover goes onto the music app's own card; the picture in the metadata stays the song's, which is what a car draws by itself. `copy`: the music app's player goes | Sukrara 0.28 or newer with *Glucose in the car* on. That Android Auto lists players only by that call and loads the cover by its address (both seen for Sukrara's own card) |
 | Glucose on the cover of whatever plays | Android's public `MediaController`: what `getMetadata` returns and what a registered `Callback` hears gets a copy with the glucose drawn on it. The phone, the watch and the player keep the real cover | Android Auto drawing the picture it is given |
 | Value, arrow and time in the taskbar (**the one to start with**) | No hook: every 5 s it looks at this process's windows (`WindowInspector`) for the one on the display called `GhFacetBar`, narrows its content and puts a view in the space | The display's name |
 | Floating card | No hook: a small view inside the window on any car display (dragged there with a finger, or placed on the phone); a display without a window of this process gets a small `Presentation` | The display's name, chosen from the list the module reports |
@@ -28,6 +28,11 @@ hears of the cover, which exits the brake counts) is **not compiled yet**.
   Sukrara gets there.
 - **The cover** keeps everything in its middle 54 % and upper two thirds: the dashboard's card cuts the rest away (the bench:
   "124" read as "24"). Its number is white, because the card leaves about 27 % of a cover's strength.
+- **One card** draws nothing: look, metrics and ageing are Sukrara's. It acts only while Sukrara's copy and a player with the same title are both
+  on the list, never puts one song's cover on another, and gives everything back when the copy goes. Android Auto refuses a picture whose
+  address isn't of the player's own app (its text *Not loading image uri … supplied by …*), so the player's address stays with a mark on it,
+  and opening that opens Sukrara's (`ContentResolver`, in Android Auto's process only). `copy` is there to compare: on the bench Android Auto
+  kept a card for the last music app also when that had no player on the list, so it probably leaves an empty one.
 - **The brake**: a failing hook gives Android Auto its own answer. After three crashes or hangs of Android Auto in two hours,
   in any of its processes, ours stays out and turns the main switch off. It reads Android's own list of how those processes
   ended (`getHistoricalProcessExitReasons`), so `am force-stop` doesn't count, and it works without this app. A process that
@@ -47,6 +52,8 @@ export ANDROID_HOME=~/Library/Android/sdk JAVA_HOME=$(brew --prefix openjdk@21)/
 apps/android/gradlew -p investigations/366-android-auto/root testDebugUnitTest assembleDebug
 ```
 
+The same command builds and tests [the car app](../carapp) (`:carapp`).
+
 The tests run the whole drive in a stand-in Android Auto (`SessionTest`: Robolectric with Android 17's own framework,
 displays with the car's names and a window on each), its start, brake and sender check (`CarModuleTest`), the switches on
 classes of the shape other projects describe (`FlagsTest`) and the search on a made-up APK (`FinderTest`). They leave their pictures in `build/pictures`.
@@ -60,6 +67,7 @@ lab --es demo low                                   # made up, for an hour: movi
 lab --ez real true                                  # Sukrara's readings instead
 lab --ez barOther true                              # the bar's other end
 lab --es cardDisplay TemplateCarFragment --ef cardX 0.9 --ef cardY 0.1 --ei cardDp 280 --ez cardWindow true
+lab --es one player --ez on true                    # one card: player, copy, none. From Android Auto's next start; needs no readings here
 lab --ez find true                                  # search Android Auto's class again
 adb -s $S logcat -s AutoRoot                        # what it found and did; wait for "LSPosed has the settings"
 adb -s $S shell setprop debug.sukrara.car_off 1     # off before anything is hooked, until the phone restarts

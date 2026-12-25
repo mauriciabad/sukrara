@@ -11,6 +11,15 @@ Two apps:
 - **Test player** (`player/`, `dev.spike.auto.player`): "another music player" with three silent tracks and covers, for
   the mirror. It takes the place of Spotify, which needs an account.
 
+Beside them, for the owner's own rooted phone and never published: [the root module](root/README.md), and **the car app** (`carapp/`,
+`dev.spike.auto.carapp`), "Sukrara" in Android Auto's app list. A weather app by its category (experiment 2: a free surface beside Google
+Maps); what it shows is Sukrara's own widget *Glucose and graph* on that surface, so it has no readings and no drawing of its own. It fades
+and says so when Sukrara hasn't drawn for 6 minutes. **In a real car Android Auto lists such an app only if its install record says Google
+Play**; the head unit program on a computer skips that check
+([read by others in 17.7](https://github.com/AndreyPavlenko/Fermata/issues/846), [in 17.9](https://github.com/mdc159/sierra-auto/issues/36),
+[seen in a car with 18.0 and Android 17](https://github.com/zntrimi/autotube/issues/1)). `carapp/install.sh` installs it that way, through root.
+Its screen on the phone says whether the record is right.
+
 ## The values
 
 Made up by default: they move every 6 seconds, the phone's screen says **MADE-UP VALUES**, and the pictures carry a
