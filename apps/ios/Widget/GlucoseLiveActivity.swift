@@ -100,7 +100,7 @@ private struct Shown {
     let isOld: Bool
     /// The sensor has said no value yet: it warms up, or its first reading is on its way.
     let waits: Bool
-    /// The one that warms up.
+    /// The one that warms up, or whose first reading is still on its way.
     private let sensor: SensorInfo?
 
     init?(_ context: ActivityViewContext<GlucoseActivity>) {
@@ -114,7 +114,9 @@ private struct Shown {
         // as it was when it was told: a reading of the sensor before doesn't come back when the warm-up is over
         let told = GlucoseCard.face(card.data(at: at), unit: card.unit, surface: .widgetValue)
         waits = told.state == .warmingUp || card.data.latest == nil
-        sensor = told.state == .warmingUp ? card.data.sensor : nil
+        // one that this iPhone met long after its warm-up: a time of the day would be another day's
+        let isNew = card.data.sensor.map { card.data.now - $0.warmupEnd < 12 * 3600 } ?? false
+        sensor = told.state == .warmingUp || (waits && isNew) ? card.data.sensor : nil
     }
 
     /// The end of the warm-up.

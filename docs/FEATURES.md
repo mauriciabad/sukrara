@@ -6151,15 +6151,18 @@ the bottom. *Starting…* until what is kept was read.
 - **The graph by touch** (`GraphTouch`, `GraphLook`, `MovingCard`): a swipe sideways goes back through every day kept here, one up or
   down scrolls the page. A finger that rests on it reads that moment, and goes on reading as it slides: the time, the value with its
   arrow, and what was logged there, or else the last carbs and rapid insulin of the 3 hours before. It stands where the metrics are
-  and goes with the finger; a tap leaves it there. Two taps look closer, at 3 hours around the place, and lead back; two fingers
-  show from 2 hours to 31 days.
+  and goes with the finger; a tap leaves it there, where it goes on being right: a reading its source corrects and an entry that is
+  changed or deleted change there too. Outside the sensor's range it says LO or HI, as the value does. Two taps look closer, at 3
+  hours around the place, and lead back; two fingers show from 2 hours to 31 days.
 - **Away from now** the graph says its day and how long ago it ends (*Yesterday · 16h ago*), beside *Now*, which leads back. The
   day's name opens a calendar; the day chosen is shown whole. An alert that begins to ring brings now back (not *No
-  Readings*: there is nothing at now to see), and so does a minute away from Sukrara. What this phone logs is brought into sight. Nothing of where it looks is kept.
+  Readings*: there is nothing at now to see), and so does a minute away from Sukrara. What this phone logs is brought into sight, once.
+  Nothing of where it looks is kept.
 - **After 3 hours without a reading** the chart stays here, unlike everywhere else, to look back in; a stretch without any has
   *Earlier Readings*.
 - **By voice** the card is one sentence, with the pill, *Mute* and *Unmute* as actions, and the graph a second element
-  (`GraphSpoken`): up and down go from reading to reading, three fingers sideways by half a window; *Earlier*, *Later*, *Zoom In*,
+  (`GraphSpoken`): up and down go from reading to reading, from the newest one in the hours shown, three fingers sideways by half a
+  window; *Earlier*, *Later*, *Zoom In*,
   *Zoom Out*, *Choose a Day* and *Back to Now* are its actions, and the audio graph plays the hours shown. With Reduce Motion
   nothing glides.
 - **Blocks** under it (`HomeBlock.of`), one of each sort at most; VoiceOver says a new one. For a second after a block's buttons
@@ -6429,7 +6432,8 @@ looking**, only an old value on the Live Activity or a widget.
 - **iOS lets it start only with Sukrara open, for 8 hours**: opening Sukrara starts it, or renews one older than an hour. After 7¾
   hours it ends with *Open Sukrara to show your glucose here again* and, with this iPhone's sensor, *Your alerts go on*.
 - **A new sensor doesn't end it** (`ActivityPicture`): it says *Sensor warming up*, when it will be ready and that there is no
-  glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading*. One can start in a warm-up,
+  glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading* and when the warm-up ended. One
+  can start in a warm-up,
   but not in the wait after it.
 - **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value
   between its arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background;
