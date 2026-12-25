@@ -217,18 +217,77 @@ class DesktopStorage(
 private val SQLiteException.damage get() = message.orEmpty().let { m -> m.startsWith("Error code: 11,") || m.startsWith("Error code: 26,") }
 
 /** [driver], telling [damaged] when any statement runs into a damaged page. */
-private class Noticing(private val driver: SQLiteDriver, private val damaged: () -> Unit) : SQLiteDriver {
+internal class Noticing(private val driver: SQLiteDriver, private val damaged: () -> Unit) : SQLiteDriver {
     private fun <T> noticing(block: () -> T): T = try { block() } catch (e: SQLiteException) { if (e.damage) damaged(); throw e }
 
-    override fun open(fileName: String): SQLiteConnection {
-        val c = noticing { driver.open(fileName) }
-        return object : SQLiteConnection by c {
-            override fun prepare(sql: String): SQLiteStatement {
-                val s = noticing { c.prepare(sql) }
-                return object : SQLiteStatement by s {
-                    override fun step() = noticing { s.step() }
+    override fun open(fileName: String): SQLiteConnection = OneAtATime(noticing { driver.open(fileName) })
+
+    /**
+     * [c], in which one thing runs at a time. The bundled SQLite takes no care of that, nor of a connection that is closed while a query is on
+     * its way in it: it would go on in memory that is gone, and the process with the alerts ends. It happens as a history gives way to
+     * another, for a query called off goes on until SQLite is done with it. Here the close waits for the step that runs, and whoever goes on
+     * after it is told that the database is closed.
+     */
+    private inner class OneAtATime(private val c: SQLiteConnection) : SQLiteConnection {
+        private val turn = Any()
+        private val open = LinkedHashSet<Statement>()
+        private var closed = false
+
+        private fun <T> here(block: () -> T): T =
+            synchronized(turn) {
+                if (closed) throw SQLiteException("Error code: 21, message: the database is closed")
+                noticing(block)
+            }
+
+        override fun prepare(sql: String): SQLiteStatement = here { Statement(c.prepare(sql)).also { open += it } }
+
+        override fun inTransaction(): Boolean = here { c.inTransaction() }
+
+        override fun close() =
+            synchronized(turn) {
+                if (!closed) {
+                    closed = true
+                    open.forEach { it.s.close() }
+                    open.clear()
+                    c.close()
                 }
             }
+
+        private inner class Statement(val s: SQLiteStatement) : SQLiteStatement {
+            override fun bindBlob(index: Int, value: ByteArray) = here { s.bindBlob(index, value) }
+
+            override fun bindDouble(index: Int, value: Double) = here { s.bindDouble(index, value) }
+
+            override fun bindLong(index: Int, value: Long) = here { s.bindLong(index, value) }
+
+            override fun bindText(index: Int, value: String) = here { s.bindText(index, value) }
+
+            override fun bindNull(index: Int) = here { s.bindNull(index) }
+
+            override fun getBlob(index: Int): ByteArray = here { s.getBlob(index) }
+
+            override fun getDouble(index: Int): Double = here { s.getDouble(index) }
+
+            override fun getLong(index: Int): Long = here { s.getLong(index) }
+
+            override fun getText(index: Int): String = here { s.getText(index) }
+
+            override fun isNull(index: Int): Boolean = here { s.isNull(index) }
+
+            override fun getColumnCount(): Int = here { s.getColumnCount() }
+
+            override fun getColumnName(index: Int): String = here { s.getColumnName(index) }
+
+            override fun getColumnType(index: Int): Int = here { s.getColumnType(index) }
+
+            override fun step(): Boolean = here { s.step() }
+
+            override fun reset() = here { s.reset() }
+
+            override fun clearBindings() = here { s.clearBindings() }
+
+            // also after the connection, which closed it then
+            override fun close() = synchronized(turn) { if (open.remove(this)) s.close() }
         }
     }
 }

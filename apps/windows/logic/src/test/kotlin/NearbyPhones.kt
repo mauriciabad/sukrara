@@ -53,16 +53,13 @@ class PhoneNearby(val address: String) : OwnerNearby {
         core = null
     }
 
-    /** As `AndroidNearbyServer.evaluate`: it is there while someone follows or *Pair nearby* is open, and else gone at once, connected or not. */
+    /** As `AndroidNearbyServer.evaluate`: gone at once, connected or not, when nothing wants it there. */
     @Synchronized
     override fun refresh() {
         if (!isThere()) hangUp()
     }
 
-    private fun isThere(): Boolean {
-        val h = host ?: return false
-        return inRange && h.sid() != null && (h.followers().isNotEmpty() || h.pairing() != null)
-    }
+    private fun isThere() = inRange && host?.wanted() == true
 
     @Synchronized
     override fun publish(event: SignedEvent) = run(core?.publish(event))

@@ -112,6 +112,13 @@ sealed class MadeUpWearer : BluetoothPhones, IDisposable
     TaskCompletionSource<string> says = new();
     Action<byte[]>? received;
     Action? closed;
+    /// <summary>What was told and said, for a walk that stops.</summary>
+    readonly List<string> talk = [];
+
+    /// <summary>Its last lines, long ones cut.</summary>
+    public string Last => string.Join("\n", talk.TakeLast(40));
+
+    void Note(string line) => talk.Add($"{DateTimeOffset.UtcNow:HH:mm:ss.f} {(line.Length > 60 ? line[..60] + "…" : line)}");
 
     public MadeUpWearer(string name, string? relay = null, bool nearby = false)
     {
@@ -133,6 +140,7 @@ sealed class MadeUpWearer : BluetoothPhones, IDisposable
 
     void Heard(string? line)
     {
+        Note($"< {line}");
         if (line == null) says.TrySetException(new EndOfStreamException("the made-up phone ended"));
         else if (line.StartsWith("~frame ", StringComparison.Ordinal)) received?.Invoke(Convert.FromBase64String(line[7..]));
         else if (line == "~closed") closed?.Invoke();
@@ -149,6 +157,7 @@ sealed class MadeUpWearer : BluetoothPhones, IDisposable
         try
         {
             says = new();
+            Note($"> {line}");
             await process.StandardInput.WriteLineAsync(line);
             await process.StandardInput.FlushAsync();
             return await says.Task.WaitAsync(TimeSpan.FromSeconds(60));
@@ -304,7 +313,27 @@ sealed class SourceWalk
 
     /// <summary>What it shows, with nobody's real name in it: they are all made up.</summary>
     string Shown => $"{Model.Standing}, {Model.Link}, {Model.NearbySearch}, {Model.SourceNow}, {Model.NewestReading?.Mgdl} of {Model.NewestReading?.T:HH:mm:ss} at {DateTimeOffset.UtcNow:HH:mm:ss}, "
-        + $"kept {Model.Kept.Count}\n" + string.Join("\n", Model.Sources.Concat(Model.PumpAccounts).Select(a => a.ToString()));
+        + $"kept {Model.Kept.Count}\n" + string.Join("\n", Model.Sources.Concat(Model.PumpAccounts).Where(a => a.State != null))
+        + $"\n{(near as MadeUpWearer)?.Last}\n{LogicsLog}";
+
+    /// <summary>The end of what the logic wrote down: no value, name or key is in it.</summary>
+    string LogicsLog
+    {
+        get
+        {
+            try
+            {
+                return string.Join("\n", Directory.EnumerateFiles(folder, "diag*", SearchOption.AllDirectories)
+                    .Concat(Directory.EnumerateDirectories(folder, "diag", SearchOption.AllDirectories).SelectMany(Directory.EnumerateFiles))
+                    .Distinct().SelectMany(f =>
+                    {
+                        using var file = new StreamReader(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+                        return file.ReadToEnd().Split('\n');
+                    }).TakeLast(40));
+            }
+            catch (IOException e) { return e.GetType().Name; }
+        }
+    }
 
     /// <summary>The service stops answering for a while, this PC is offline for a while, Sukrara is opened again: the same person is
     /// read on each time, and nobody is asked who it is.</summary>

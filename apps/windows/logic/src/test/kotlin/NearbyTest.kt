@@ -4,6 +4,8 @@
 package app.mauri.sukrara.desktop
 
 import kotlinx.serialization.json.buildJsonObject
+import app.mauri.sukrara.protocol.ble.BleFraming
+import java.util.Base64
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -275,9 +277,26 @@ class NearbyTest {
 
     private fun LogicProcess.offersEver() = got.mapNotNull { it.m as? Offers }.flatMap { o -> o.list.map { it.id } }
 
+    /** Whatever is near and says it is a wearer's phone: a message nested thousands deep ends no process, and with it no alert. */
+    @Test fun aPhoneThatMeansHarm() =
+        LogicProcess(dir).use { p ->
+            p.ready()
+            assertNull(p.ask { SearchNearby(it, on = true) })
+            p.until("looked for") { p.got.any { it.m == Radio(true) } }
+            val tooDeep = "[\"EVENT\"," + "{\"a\":".repeat(40_000) + "1" + "}".repeat(40_000) + "]"
+            repeat(2) {
+                p.send(Nearby("open", "C1", 517))
+                for (f in BleFraming.frames(3, tooDeep.encodeToByteArray(), 517)) p.send(Frame("C1", Base64.getEncoder().encodeToString(f)))
+                p.send(Nearby("closed", "C1"))
+            }
+            assertNull(p.ask { Sleeps(it) })
+            p.await("beat", 7) { it is Beat && it.ran != null }
+            assertTrue(p.process.isAlive)
+        }
+
     /**
-     * Killed while the codes are compared, and again while it follows: each time it looks for the phone by itself. Nobody else follows her, so her
-     * phone is there no more once it has been asked, until she says yes: only then does the code come, and the key waits for it.
+     * Killed while the codes are compared, and again while it follows: each time it looks for the phone by itself. Nobody else follows her: her
+     * phone stays there until this PC has the code, and after her yes the key waits for the person's here.
      */
     @Test fun aRestartInBetween() {
         val phone = PhoneNearby("A1")
@@ -291,8 +310,9 @@ class NearbyTest {
                 ana.pairs()
                 p.until("an offer") { p.last<Offers>().list.isNotEmpty() }
                 assertNull(p.ask { JoinNearby(it, p.last<Offers>().list.single().id, "A PC", history = p.history) })
-                ana.request()
-                assertEquals(Pairing(null, confirmed = false), p.last<Link>().pairing)
+                val code = ana.request().code
+                p.until("a code") { p.last<Link>().pairing?.code != null }
+                assertEquals(Pairing(code, confirmed = false), p.last<Link>().pairing)
             }
             process().use { p ->
                 p.ready()
