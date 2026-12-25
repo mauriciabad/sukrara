@@ -72,7 +72,7 @@ final class Libre3Source: SensorSource {
             let release = PhoneAlerts.awake("reading")
             guard let tell else { return release() }
             tell(.readings(readings))
-            tell(.stored(release))
+            tell(.stored { release() })
         case .kept(let done): tell?(.stored(done))
         case .heard(let at): tell?(.answered(at))
         case .facts(let facts):
