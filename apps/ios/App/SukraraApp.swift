@@ -125,6 +125,8 @@ private struct Life: ViewModifier {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
+    /// A CSV or a settings file opened with Sukrara from another app.
+    @State private var opened: OpenedFile?
 
     var body: some View {
         Group {
@@ -134,7 +136,8 @@ struct RootView: View {
             }
         }
         // an invite, also the one that started the app
-        .onOpenURL { model.open($0) }
+        .onOpenURL { if $0.isFileURL { opened = OpenedFile(url: $0) } else { model.open($0) } }
+        .sheet(item: $opened) { ImportSheet(file: $0.url) }
         // Settings may have changed what iOS allows while the app was away
         .onChange(of: phase, initial: true) {
             guard phase == .active else { return }

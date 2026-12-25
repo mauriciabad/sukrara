@@ -35,8 +35,8 @@ nonisolated struct KeptSource: Codable, Equatable, Sendable {
     var past: String?
 }
 
-/// The hub's files, in the app's own container. Every one can be read and written with the iPhone locked, from the first
-/// time it was unlocked on: iOS wakes the app in a pocket.
+/// The hub's files, in the app's own container. Every one can be read and written with the iPhone locked, from the
+/// first time it was unlocked on: iOS wakes the app in a pocket.
 nonisolated struct LiveFiles: Sendable {
     let paths: SukraraPaths
 
@@ -45,6 +45,8 @@ nonisolated struct LiveFiles: Sendable {
     private var histories: URL { folder.appending(path: "histories", directoryHint: .isDirectory) }
     private var sourceFile: URL { file("source.json") }
     var alertSettings: URL { file("alerts.json") }
+    /// What came from files (`ImportShelf`).
+    var imports: URL { folder.appending(path: "imports", directoryHint: .isDirectory) }
 
     private func file(_ name: String) -> URL { folder.appending(path: name, directoryHint: .notDirectory) }
 

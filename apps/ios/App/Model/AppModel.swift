@@ -107,6 +107,8 @@ final class AppModel {
     }
 
     var now: Date { clock() }
+    /// The history and the settings as files.
+    var fileDesk: FileDesk? { logic.fileDesk }
 
     private func take(_ fact: Fact) {
         switch fact {
@@ -276,8 +278,8 @@ final class AppModel {
     func lookUp(invite: String) async -> Result<InviteFacts, Problem.Error> {
         await logic.lookUp(invite: invite).mapError { Problem.Error(problem: Problem(doing: .invite, why: $0)) }
     }
-    /// The invite of a link that was opened, until it is answered: whatever page there is shows it. Only once the page is
-    /// known: a link may have started the app.
+    /// The invite of a link that was opened, until it is answered: whatever page there is shows it. Only once the page
+    /// is known: a link may have started the app.
     var openedInvite: OpenedInvite? { isReady ? opening ?? link.opened.map(OpenedInvite.found) : nil }
     /// A link of Sukrara's was opened, maybe the one that started the app.
     func open(_ url: URL) {
@@ -387,8 +389,8 @@ nonisolated enum OpenedInvite: Equatable, Sendable {
 }
 
 nonisolated extension URL {
-    /// `https://sukrara.mauri.app/join#…`, or the app's own `sukrara:join#…` that the web page has, and any other `sukrara:`
-    /// link: a broken one is told too. Whether an invite is in it is known when it is looked up.
+    /// `https://sukrara.mauri.app/join#…`, or the app's own `sukrara:join#…` that the web page has, and any other
+    /// `sukrara:` link: a broken one is told too. Whether an invite is in it is known when it is looked up.
     var isInvite: Bool {
         // not `path()`: iOS hands over an `NSURL`, whose path is empty in a link without "//"
         let parts = URLComponents(url: self, resolvingAgainstBaseURL: false)

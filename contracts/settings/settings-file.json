@@ -1,0 +1,27 @@
+{
+ "_about": [
+  "The settings file (Android's Settings › Import and export, the iPhone's too): one JSON file, 'kind' sukrara-settings, 'v' 1, 'settings' by",
+  "Android's store and key of each setting (settings.json), whichever app writes it: so each takes the other's. An app applies what it has",
+  "through the checks of reading it, keeps what the file doesn't have, and says how many it had no place for. Numbers are mg/dL.",
+  "'kept': the settings an iPhone keeps too that are never in the file, as Android's SettingsTransfer.KEPT says with the reasons.",
+  "'android': a file as Android writes it, read by both apps' tests."
+ ],
+ "kept": ["source.person", "source.kind", "source.nightscoutUrl", "source.libreLinkUpPatient", "source.dexcomShareAccount"],
+ "android": {
+  "kind": "sukrara-settings",
+  "v": 1,
+  "app": "0.28.2",
+  "settings": {
+   "alerts": {
+    "alerts": {"v": 1, "on": true, "alerts": {"low": {"on": true, "mgdl": 80, "repeatMin": 15}, "high": {"on": false}}}
+   },
+   "graph": {
+    "bandVeryLow": 55, "bandLow": 75, "bandTight": 140, "bandHigh": 180, "bandVeryHigh": 250, "bandExtremelyHigh": 300,
+    "graphHours": 6, "gridHours": 2, "ringMarks": true, "side": false, "lastTreatment": true, "sensorTime": true,
+    "metricsCount": "2", "trend": "smooth"
+   },
+   "sensor": {"sensorReminders": {"reminders": [{"days": 2, "minute": 600}, {"days": 0, "minute": 0, "hours": 6}], "countdown": true, "evening": false, "endedRepeatHours": 4}},
+   "settings": {"unit": "mmol", "updateChecks": true}
+  }
+ }
+}

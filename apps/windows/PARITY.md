@@ -32,6 +32,9 @@ The logic does these for the Windows app, with Android's Kotlin (docs/67): `Sukr
 - `SukraraApp/Windows/WindowSnapshots.swift`: test pictures of windows drawn apart: on Windows tools/windows/ui.ps1 opens the real ones with the same made-up data and pictures them
 - `SukraraAppStore/main.swift`: the App Store executable: on Windows the Store version is the same program (Distribution)
 - `SukraraCore/Entitlements.swift`: macOS entitlements from a provisioning profile: Windows has none
+- `SukraraCore/Import/FileDates.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing
+- `SukraraCore/Import/HistoryFile.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing
+- `SukraraCore/Import/ImportRules.swift`: the iPhone's alone: Android's Kotlin has the same rules (contracts/history/glucose-files.json); Windows and the Mac import nothing
 - `SukraraCore/Model/AnswerNumber.swift`: a number in an online source's answer: the logic asks the sources, Android's Kotlin has it (docs/67); what the logic says is held within reason in LogicJson (LogicTime)
 - `SukraraGraph/Platform.swift`: which platform's font and symbols the renderer takes, on the Mac or the iPhone: the Windows renderer has Windows' own (Ink.cs)
 - `SukraraShare/OldHistories.swift`: a one-time move out of the Mac's folders of 0.23.0 and before: no Windows PC ever had them

@@ -6,14 +6,17 @@ import SwiftUI
 
 /// A page of Settings.
 enum SettingsPage: String, Hashable, CaseIterable {
-    case profile, alerts, reliability, source, readings, graph, metrics, liveActivity, widgets, sensor, pens, pump, set
+    case profile, alerts, reliability, source, readings, graph, metrics, report, liveActivity, widgets, sensor, pens,
+        pump, set
     case sharing, apps, backup, files, advanced, guides, help, about
 
     /// Its page is written.
     var isHere: Bool {
         switch self {
-        case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about: true
-        case .profile, .pens, .pump, .set, .sharing, .apps, .backup, .files, .advanced, .guides, .help: false
+        case .alerts, .reliability, .source, .readings, .graph, .metrics, .liveActivity, .widgets, .sensor, .about,
+            .report, .files:
+            true
+        case .profile, .pens, .pump, .set, .sharing, .apps, .backup, .advanced, .guides, .help: false
         }
     }
 }
@@ -34,8 +37,8 @@ struct SettingsRow: Identifiable, Equatable {
             || String(localized: line).localizedStandardContains(search)
     }
 
-    /// The groups of what has a page, as drawn; then, together, what a later version brings: so many greyed rows between the
-    /// others would hide what works.
+    /// The groups of what has a page, as drawn; then, together, what a later version brings: so many greyed rows
+    /// between the others would hide what works.
     static func groups(_ facts: SettingsFacts) -> (here: [[SettingsRow]], later: [SettingsRow]) {
         let all = all(facts)
         return (all.map { $0.filter(\.page.isHere) }.filter { !$0.isEmpty }, all.joined().filter { !$0.page.isHere })
@@ -74,6 +77,9 @@ struct SettingsRow: Identifiable, Equatable {
                 SettingsRow(
                     page: .metrics, title: "Metrics", line: "How many, last treatment, rewards",
                     mark: .own("metric-main"), colour: .tileNavy),
+                SettingsRow(
+                    page: .report, title: "Glucose Report", line: "1 to 90 days, to share or print",
+                    mark: .symbol("doc.text.fill"), colour: .tileBlue),
             ],
             [
                 SettingsRow(
