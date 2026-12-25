@@ -70,6 +70,9 @@ every source the Mac reads, and be woken by it.
       sonido*. A PC that was off for a
       while (#406, the logic of f5032105a): a low up, Sukrara ended without a word, opened after 16 min with no newer reading: *lectura antigua,
       hace 16 min*, the low's notification went by itself, no sound, and Windows' own notice stood until No data's time (2026-12-25, 16:28–16:47).
+      Its file held open by another program, as a virus scanner does (c1f134a41, 2026-12-25): the panel and Home said *Sukrara no puede guardar en este PC*
+      after five seconds and stopped by themselves; a site forgotten meanwhile and Sukrara quit with *Salir* seconds later was gone at the next start.
+      Ended from outside in that very second it was still there, as nothing could be written: the next start shows it.
       Left: the banners of a high over 20 min on a muted PC, another output, the start of a sound over Bluetooth and after ten frozen minutes.
 - [ ] **Asleep and awake again** (2026-12-25: readings back within a second, but an alarm that was over rang once: its cure is a rule, the owner's word): app and logic suspended for ten minutes, then the readings are back and nothing rings falsely; once with the network
       off at waking. *W.* (The PC itself is neither put to sleep nor restarted: the owner to the iOS session, 2026-12-25. So it doesn't show Windows'
@@ -154,6 +157,8 @@ every source the Mac reads, and be woken by it.
 
 - [ ] **The website**, English and Spanish: `/windows/`, Features, the guides, the privacy policy, *Get Sukrara*, and pictures of the app that is
       released. No page says *Coming to Windows*. *W.*
+      2026-12-25: `/windows/` read against the app in both languages: following by link, QR code or Bluetooth, every source, no phone needed, a Dexcom
+      without an Android phone. Left: read once more as published, with the last pictures.
 - [ ] README, FEATURES, GLOSSARY, DEVELOPMENT, the change files and the CHANGELOG. *W.*
 - [x] **The logic's changes in Android's files are on `next`**, each part read by someone who didn't write it: the moves and seams (`moves-seams`), the
       alert files' moves, the rules for a computer that sleeps. `windows-app` can't be there before them. *L and R.*
