@@ -367,7 +367,7 @@ a real account). After a scan, and without one too: two apps of one account both
 | Only since the last scan | a scan to mend a lost connection would leave a hole of hours, though nobody else had the sensor |
 | Only LibreView's word | an uploader LibreView keeps apart (another app identity) doesn't show as another device |
 | All that a phone read live, always | the phone that uploads fetches the same hours from the sensor's memory when it is back: twice, without a word |
-| Taking back what is already there twice | Sukrara can't see it: the upload API only takes, LibreLinkUp shows 12 hours without the device, and the website's export wants a person at it ([docs/04](04-libreview.md)). Deleting its own values blindly would leave a hole wherever the other device hadn't sent them |
+| Taking back what is already there twice | Sukrara can't see it by itself: the upload API only takes, and LibreLinkUp doesn't say which device a value came from. Only the website's CSV names the device of each row, and it wants the person's sign-in ([docs/04](04-libreview.md)). A delete by record number works for insulin and carbs and was never tried with glucose; sent blindly it would leave a hole wherever the other device hadn't sent the value. Not built |
 | One device id for all phones of a person, made of the account | the owner's to decide: it would make this rule unnecessary between Sukrara phones, but each phone in use would have to take over once |
 
 ### In Sukrara: LibreView's maintenance (both apps)
