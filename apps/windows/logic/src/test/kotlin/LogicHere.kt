@@ -39,6 +39,7 @@ class LogicHere(
                 relays = relays,
                 lluServer = "http" to llu.url.substringAfter("://"),
                 easyViewServer = "http" to easyView.url.substringAfter("://"),
+                home = TestServers(emptyArray()).home,
                 restart = { error(it) },
             ),
             pipe::send,

@@ -7,7 +7,7 @@ set -u
 py=$(command -v python3 || command -v python)
 logic=apps/windows/logic
 {
-  cat $logic/compile.log $logic/test.log 2>/dev/null | grep -E '^e: |went wrong|Unresolved|Execution failed' | sort -u
+  cat $logic/compile.log $logic/test.log $logic/release.log 2>/dev/null | grep -E '^e: |went wrong|Unresolved|Execution failed' | sort -u
   PYTHONUTF8=1 "$py" .github/probe/summary.py $logic/build/test-results 1500 2>/dev/null | grep -A6 -E '^FAILED'
   cat apps/android/check.log apps/android/lint.log 2>/dev/null | grep -E '^e: |went wrong|FAILED|Execution failed|^ +[+-]|error:|Error:' | sort -u | head -60
   [ -f apps/android/check.log ] && PYTHONUTF8=1 "$py" .github/probe/summary.py apps/android 1500 2>/dev/null | grep -A6 -E '^FAILED'

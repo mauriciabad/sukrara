@@ -155,6 +155,11 @@
       "reason": "Mac Juggluco on this network (opt-in switch, off by default; Settings says it is plain http): built only from a LanAddress that isPrivate (10/8, 172.16/12, 192.168/16), never a public address or a name"
     },
     {
+      "path": "apps/windows/logic/src/main/kotlin/lan/LanAddress.kt",
+      "contains": "val url get() = \"http://$host:$port\"",
+      "reason": "Juggluco on this network, on a computer (docs/67; the person looks for a phone and chooses it, and its page says that it is plain http): built only from a LanAddress, which can't be made of anything but an IPv4 address written as four numbers in 10/8, 172.16/12 or 192.168/16, never a public address, a name or this computer (LanRulesTest)"
+    },
+    {
       "path": "apps/macos/Sources/SukraraApp/Launch/DevOnline.swift",
       "contains": "url.scheme == \"http\", [\"127.0.0.1\", \"localhost\"]",
       "reason": "debug builds only (#if DEBUG), a dev run that asks for it (SUKRARA_DEV_LIBRELINKUP, SUKRARA_DEV_DEXCOMSHARE): LibreLinkUp's calls go to tools/librelinkup-probe/fake.py and Dexcom Share's to tools/dexcom-share-fake/fake.py on this Mac's loopback (127.0.0.1 / localhost, http only there) instead of libreview.io and Dexcom's hosts, so the online journeys are walked on the app (docs/44 Appendix G finding 17, docs/56); the connections are URLSessionLibreLinkUpHTTP's and URLSessionDexcomShareHTTP's (network_ok)"
@@ -166,6 +171,10 @@
     }
   ],
   "network_ok": [
+    {
+      "path": "apps/windows/logic/src/main/kotlin/lan/LanHttp.kt",
+      "reason": "THE client of Juggluco on this network on a computer (docs/67), also under Android's JugglucoSource there: each of its sockets connects only to a LanAddress (a written home-network IPv4 address), whatever the URL says; no redirect followed, no name looked up, no proxy of the system asked, no TLS, no cookie; an answer has a largest size; nothing listens. The API secret goes only to a phone that refused without it. In a test build the home network is made up (TestServers.MadeUpHome): servers of this computer behind home addresses, and nothing else (LanRulesTest, OnThisNetworkTest)"
+    },
     {
       "path": "apps/android/core/data/src/main/kotlin/app/mauri/sukrara/core/data/medtrum/EasyView.kt",
       "reason": "THE Medtrum EasyView client (the Medtrum pump source, docs/54 I5, contracts/sources/medtrum): https only to EasyView's two fixed hosts (easyview.medtrum.eu / easyview.medtrum.fr, EasyView.HOSTS: the person picks the server, never types a host), redirects never followed, no cookie jar (the session cookie is the account's, sent by hand); another scheme or host only from tests (MockWebServer, loopback) or a debug build's MEDTRUM command (src/debug, loopback / 10.0.2.2)"

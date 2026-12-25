@@ -1,0 +1,32 @@
+// Sukrara — https://github.com/mauriciabad/sukrara
+// Copyright (C) 2026 Maurici Abad
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.mauri.sukrara.desktop
+
+import app.mauri.sukrara.sensor.juggluco.lan.HomeNetwork
+import app.mauri.sukrara.share.transport.RelayAccess
+
+/**
+ * Where the sources are. `serversOf` says which: a test build's is in TestServers.kt, made-up ones on this PC or none at all; the
+ * release build's in `src/release`, the real ones. Only one of the two is in a build (build.gradle.kts, `-Prelease`), so that nothing
+ * given to a test build can take it to a real one, nor a release to a made-up one.
+ */
+interface Servers {
+    val relays: RelayAccess
+
+    /** Scheme and host of LibreLinkUp; null = Abbott's own. */
+    val libreLinkUp: Pair<String, String>?
+
+    /** The same of EasyView; null = Medtrum's own. */
+    val easyView: Pair<String, String>?
+
+    /** Where the phones with Juggluco are. */
+    val home: HomeNetwork
+}
+
+object RealServers : Servers {
+    override val relays = RelayAccess.Public
+    override val libreLinkUp: Pair<String, String>? = null
+    override val easyView: Pair<String, String>? = null
+    override val home = HomeNetwork.Real
+}

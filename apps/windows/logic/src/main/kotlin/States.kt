@@ -27,6 +27,7 @@ import app.mauri.sukrara.monitor.alerts.AlertsUp
 import app.mauri.sukrara.monitor.alerts.NoDataWhy
 import app.mauri.sukrara.protocol.event.SettingsPayload
 import app.mauri.sukrara.protocol.follow.FollowStatus
+import app.mauri.sukrara.sensor.juggluco.lan.LanView
 import app.mauri.sukrara.share.follower.FollowState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -43,6 +44,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 
+/** What the sources beside LibreLinkUp say of themselves, each made where it is read. */
+data class SetUps(val easyView: SourceSetUp, val lan: LanView)
+
 /** The states: each whole, once before `ready` ([once]) and then whenever it changes ([follow]). */
 class States(
     private val logic: Logic,
@@ -58,12 +62,14 @@ class States(
         }
     private val untold: Changes<String?> = (logic.follower.leaves?.outbox?.map { o -> o.leaves.lastOrNull { !it.told }?.wearer } ?: flowOf(null))
 
+    private val setUps: Changes<SetUps> = combine(logic.easyView.setUp, logic.juggluco.view, ::SetUps)
+
     /** In the order in which a change of whose glucose is told. */
     private val all =
         listOf(
             // first: another person's glucose and readings never go out beside a pump that has just left
             logic.pump,
-            combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, logic.easyView.setUp, ::sourcesOf),
+            combine(logic.spec, logic.libreLinkUp.view, logic.libreLinkUp.account.saved, logic.people.data, setUps, ::sourcesOf),
             combine(logic.hub.state, logic.answeredAt, logic.pumpArrowsNow, ::glucoseOf),
             combine(logic.hub.state, minutes) { s, _ -> whyOf(s, logic.moment.clock.now()) },
             combine(logic.alerts.up, logic.hub.state, logic.settings.alertsInUse, logic.alertSettings, ::alertsOf),
@@ -260,12 +266,16 @@ class States(
             llu: LluSourceView,
             saved: LluAccount.Saved,
             histories: HistoryIndex,
-            easyView: SourceSetUp,
+            others: SetUps,
         ): ToWindow {
             // one that an account still stands for isn't kept beside it: it comes back when that is chosen
-            val stand = listOfNotNull(llu.patient.ifEmpty { null }?.let { Whom(SourceKind.LibreLinkUp, it).key })
+            val stand =
+                listOfNotNull(
+                    llu.patient.ifEmpty { null }?.let { Whom(SourceKind.LibreLinkUp, it).key },
+                    others.lan.held.ifEmpty { null }?.takeIf { others.lan.address.isNotEmpty() }?.let { Whom(SourceKind.PhoneApp, it).key },
+                )
             return Sources(
-                chosen = spec?.let { Chosen(it.person.id, it.kind.id) },
+                chosen = spec?.let { Chosen(it.person.id, OnThisNetwork.idOf(it.kind)) },
                 list =
                     listOf(
                         SourceSetUp(
@@ -281,12 +291,13 @@ class States(
                             until = llu.until?.epochSecond,
                             ahead = llu.ahead?.let { Ahead(it.start.epochSecond, it.end.epochSecond) },
                         ),
+                        OnThisNetwork.shown(others.lan),
                         SourceSetUp(kind = SourceKind.Sukrara.id),
                     ),
-                pumps = listOf(easyView),
+                pumps = listOf(others.easyView),
                 kept =
                     histories.others.filter { h -> stand.none { it in h.people } }.sortedByDescending { it.at }
-                        .map { KeptHistory(it.id, it.kind.orEmpty(), it.name, it.at) },
+                        .map { KeptHistory(it.id, SourceKind.of(it.kind)?.let(OnThisNetwork::idOf).orEmpty(), it.name, it.at) },
                 keepsApart = true,
             )
         }

@@ -18,6 +18,7 @@ import app.mauri.sukrara.core.data.dexcomshare.DexcomShare
 import app.mauri.sukrara.core.data.libreview.LibreLinkUp
 import app.mauri.sukrara.core.data.readings.HistoryFence
 import app.mauri.sukrara.core.data.readings.TrendReadings
+import app.mauri.sukrara.core.data.secure.KeystoreSecureStore
 import app.mauri.sukrara.core.data.settings.MySetsSetting
 import app.mauri.sukrara.core.model.Clock
 import app.mauri.sukrara.core.model.DefaultDispatchers
@@ -66,6 +67,13 @@ import app.mauri.sukrara.monitor.hub.PumpHubImpl
 import app.mauri.sukrara.protocol.event.AlertCodec
 import app.mauri.sukrara.protocol.event.Profile
 import app.mauri.sukrara.protocol.follow.LeaveOutbox
+import app.mauri.sukrara.sensor.juggluco.JugglucoSecret
+import app.mauri.sukrara.sensor.juggluco.lan.HomeNetwork
+import app.mauri.sukrara.sensor.juggluco.lan.LanJuggluco
+import app.mauri.sukrara.sensor.juggluco.lan.LanMemory
+import app.mauri.sukrara.sensor.juggluco.lan.LanRecord
+import app.mauri.sukrara.sensor.juggluco.lan.LanTypedSecret
+import app.mauri.sukrara.settings.SettingsSpec
 import app.mauri.sukrara.share.FollowerModule
 import app.mauri.sukrara.share.follower.FollowState
 import app.mauri.sukrara.share.follower.PumpAttach
@@ -118,6 +126,8 @@ class Setup(
     val lluServer: Pair<String, String>? = null,
     /** The same for EasyView, instead of Medtrum's. */
     val easyViewServer: Pair<String, String>? = null,
+    /** Where the phones with Juggluco are; tests: made-up ones on this machine. */
+    val home: HomeNetwork,
     val restart: (String) -> Unit,
 )
 
@@ -359,6 +369,32 @@ class Logic(
         )
     }
 
+    /** Secrets beside the ones in use, with keys of their own. */
+    private fun secretsIn(name: String) =
+        KeystoreSecureStore(File(storage.files, "secure/$name"), DesktopSecretBox(File(start.dir, "keys/$name"), start.lock), data.corruption, clock, dispatchers.io)
+
+    /** Juggluco on this network ([OnThisNetwork]). */
+    val juggluco: LanJuggluco by lazy {
+        fun kept(name: String) = data.typedStore(name, LanRecord.serializer(), LanRecord(), LanRecord())
+        val wear = checkNotNull(SourceRecord.wearSpec(SourceKind.PhoneApp))
+        val setting = SettingsSpec.SETTINGS.first { it.android == "state:${SourceKind.PhoneApp.wear}" }.id
+        LanJuggluco(
+            LanMemory(kept("juggluco-lan"), kept("juggluco-lan-backup")),
+            JugglucoSecret(data.secureStore),
+            start.home,
+            data.readings,
+            { phonesOf(people.now().current.people) },
+            LanTypedSecret(secretsIn("typed")),
+            network,
+            clock,
+            moment::elapsedMs,
+            dispatchers.io,
+            given.number(setting).map { wear.coerce(it ?: wear.default).toInt() },
+            wakes,
+            log = { log("juggluco", it) },
+        )
+    }
+
     /** The pump an account of its own reads (*Is this Ana's pump?*, contracts/sources/flow.json); null = none. It is answered with `pumpIs`. */
     val accountPump: Flow<JsonObject?> by lazy { pumpWhose.says(flow { emitAll(hub.state) }.map { it.name }.distinctUntilChanged()) }
 
@@ -399,6 +435,10 @@ class Logic(
 
                 SourceKind.DexcomShare -> {
                     dexcom.sensorLife.map { l -> l?.let { SensorDates(it) } }
+                }
+
+                SourceKind.PhoneApp -> {
+                    juggluco.sensorLife.map { l -> l?.let { SensorDates(it.serial.ifEmpty { null }, it.startEpoch, it.endEpoch, it.warmupEndEpoch) } }
                 }
 
                 else -> {
@@ -461,6 +501,7 @@ class Logic(
         spec.flatMapLatest { s ->
             when (s?.kind) {
                 SourceKind.LibreLinkUp -> libreLinkUp.uploader.map { it?.answeredAt?.epochSecond }
+                SourceKind.PhoneApp -> juggluco.answeredAt
                 SourceKind.Sukrara -> combine(hub.state.map { it.link?.source }, quietS) { w, quiet -> w?.saidAt(quiet)?.epochSecond }
                 else -> flowOf(null)
             }
@@ -568,6 +609,7 @@ class Logic(
         // `sources` says who is signed in, before `ready`
         libreLinkUp.account.load()
         easyView.open()
+        juggluco.load()
         follower.engine.load()
         step("readings")
         hub.start()
@@ -633,11 +675,12 @@ class Logic(
             SourceKind.LibreLinkUp -> r.libreLinkUpPatient
             SourceKind.Nightscout -> r.nightscoutUrl
             SourceKind.DexcomShare -> r.dexcomShareAccount
+            SourceKind.PhoneApp -> juggluco.who.value
             else -> ""
         }.ifEmpty { null }?.let { Whom(kind!!, it) }
 
     private val reading: Flow<Pair<SourceSpec?, Whom?>> by lazy {
-        combine(source.data, following.whom, ::readsNow)
+        combine(source.data, following.whom, juggluco.who) { r, link, _ -> readsNow(r, link) }
             .distinctUntilChanged { a, b -> a.first == b.first && a.second?.key == b.second?.key }
     }
 
@@ -825,6 +868,7 @@ class Logic(
             SourceKind.LibreLinkUp -> libreLinkUp
             SourceKind.Nightscout -> nightscout
             SourceKind.DexcomShare -> dexcom
+            SourceKind.PhoneApp -> juggluco
             else -> null
         }
 
@@ -855,6 +899,32 @@ class Logic(
         }
     }
 
+    /** Those of [people] that Juggluco on this network is read for, by its own keys. */
+    private fun phonesOf(people: Set<String>): Set<String> {
+        val phones = Whom(SourceKind.PhoneApp, "").key
+        return people.filter { it.startsWith(phones) }.map { it.removePrefix(phones) }.toSet()
+    }
+
+    /** [change] is what is read of Juggluco on this network from now on: [another] person's, [same] as in [choose]. */
+    suspend fun readPhone(
+        another: Boolean,
+        same: Boolean?,
+        change: suspend () -> Unit,
+    ) {
+        if (source.data.first().spec?.kind != SourceKind.PhoneApp) {
+            change()
+            val whom = juggluco.who.value.takeIf { same == true && it.isNotEmpty() } ?: return
+            // the history that is here is theirs too, whenever the phone is chosen
+            val key = Whom(SourceKind.PhoneApp, whom).key
+            people.update { i -> i.copy(all = i.all.map { it.copy(people = if (it.id == i.now) it.people + key else it.people - key) }) }
+            return
+        }
+        asked {
+            people.update { i -> i.changed().let { if (another) it.copy(said = SaidOf(SourceKind.PhoneApp.id, same)) else it } }
+            change()
+        }
+    }
+
     /** Deletes a history that isn't the one here, for good. */
     suspend fun deleteKept(id: String): Boolean {
         val gone = people.now().others.firstOrNull { it.id == id } ?: return false
@@ -863,6 +933,7 @@ class Logic(
         people.update { it.changed() }
         // the next account's person is no longer compared with them
         lluState.update { s -> if (Whom(SourceKind.LibreLinkUp, s.held).key in gone.people) s.copy(held = "") else s }
+        juggluco.forget(phonesOf(gone.people))
         return true
     }
 
@@ -918,6 +989,6 @@ class Logic(
         const val BUILD = "0.1.0"
 
         /** The sources the window can choose now; the others come with their sign-ins (part 2). */
-        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp)
+        val KINDS = setOf(SourceKind.Sukrara, SourceKind.LibreLinkUp, SourceKind.PhoneApp)
     }
 }

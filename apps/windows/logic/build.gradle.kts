@@ -54,6 +54,8 @@ val picked =
                 "integrations/minimed/CareLinkTreatments.kt", "integrations/minimed/CareLinkSource.kt", "integrations/minimed/MiniMedPumpSource.kt",
                 "integrations/medtrum/EasyViewPump.kt", "integrations/upload/Uploads.kt", "integrations/CurrentSensor.kt",
             ),
+        // the reader of Juggluco's web server, on the phone's own there and on the home network here
+        "sensor" to listOf("sensor/SensorLife.kt", "sensor/SensorProfile.kt", "sensor/juggluco/*.kt"),
         "core/designsystem" to listOf("designsystem/source/WhosePumpState.kt", "designsystem/alerts/MuteText.kt", "designsystem/errors/UserErrors.kt"),
         "feature/settings" to listOf("feature/settings/follower/SettingsFromPort.kt", "feature/settings/source/SourceNow.kt"),
         // who may write what
@@ -106,9 +108,16 @@ val notHere =
         "**/WatchSettingsTest.kt", "**/WatchWritesTest.kt",
     )
 
+/** `-Prelease`: the real servers (`src/release`) in the place of a test build's made-up ones (TestServers.kt). */
+val release = providers.gradleProperty("release").isPresent
+
 kotlin {
     jvmToolchain(21)
     sourceSets.main {
+        if (release) {
+            kotlin.srcDirs("src/release/kotlin")
+            kotlin.exclude("TestServers.kt")
+        }
         kotlin.srcDirs(listOf("core/model", "core/alerts", "core/protocol", "core/data", "core/graph", "share").map(::module))
         kotlin.srcDirs("src/graphics/kotlin", names)
         kotlin.exclude(left)
@@ -121,7 +130,7 @@ kotlin {
 // Android's own tests of these files, run here too (those that need Android's framework stay there: `robolectric`)
 sourceSets.test {
     kotlin {
-        val modules = listOf("core/model", "core/alerts", "core/protocol", "core/data", "core/graph", "share", "monitor", "integrations")
+        val modules = listOf("core/model", "core/alerts", "core/protocol", "core/data", "core/graph", "share", "monitor", "integrations", "sensor")
         srcDirs(modules.map { android.resolve("$it/src/test/kotlin") }, android.resolve("core/testing/src/main/kotlin"))
         srcDirs(listOf("core/alerts", "core/protocol").map { android.resolve("$it/src/testFixtures/kotlin") })
         exclude { f ->
@@ -132,6 +141,9 @@ sourceSets.test {
                 f.file.readText().let { s -> Regex("robolectric|^import (android|androidx)\\.(?!room|sqlite|datastore)", RegexOption.MULTILINE).containsMatchIn(s) }
         }
         exclude(notHere)
+        // of the sensors only Juggluco's reader is here, without the Bluetooth that stands beside it in one of its tests
+        exclude { f -> !f.isDirectory && f.file.startsWith(android.resolve("sensor")) && f.file.parentFile.name != "juggluco" }
+        exclude("**/juggluco/JugglucoTwoSensorsTest.kt")
         // a test's name is a file's name: Windows takes no quotes in it
         if (machine.startsWith("windows")) exclude("**/LibreViewLoginTest.kt")
     }

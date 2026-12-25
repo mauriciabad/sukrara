@@ -53,6 +53,13 @@ jobs:
         if: ${{ !cancelled() && steps.compiles.outcome == 'success' && !contains(github.event.head_commit.message, '[nologic]') }}
         working-directory: apps/windows/logic
         run: ./gradlew --no-daemon --continue test > test.log 2>&1 || { python3 ../../../.github/probe/summary.py build/test-results 6000 | grep -A1 -E '^(FAILED|TOTAL)'; grep -E 'went wrong' -A5 test.log | head -40; exit 1; }
+      - name: The release build has the real servers, and nothing of a test build's
+        if: ${{ !cancelled() && steps.compiles.outcome == 'success' && contains(github.event.head_commit.message, '[release]') }}
+        working-directory: apps/windows/logic
+        run: |
+          ./gradlew --no-daemon jar -Prelease > release.log 2>&1 || { grep -E '^e:|went wrong|error:|FAILED|Unresolved' release.log | head -40; tail -20 release.log; exit 1; }
+          unzip -l build/libs/logic.jar > release.txt
+          grep -q ReleaseServersKt release.txt && ! grep TestServers release.txt
       - name: Android, ./gradlew check -x lint
         if: ${{ !cancelled() && contains(github.event.head_commit.message, '[android]') }}
         working-directory: apps/android

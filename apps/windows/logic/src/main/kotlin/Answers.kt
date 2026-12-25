@@ -90,7 +90,7 @@ class Answers(
         }
         // what the person does with the account next stands on the sign-in: there is no way back behind it
         if (m is Choose || m is Patient || m is SignOut || m is Retry || m is PumpIs) signingIn.values.removeAll { !it.job.isActive }
-        if (m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite) logic.scope.launch { answered(m) } else answered(m)
+        if (m is SignIn || m is Retry || m is Awake || m is DeleteKept || m is Invite || OnThisNetwork.takesTime(m)) logic.scope.launch { answered(m) } else answered(m)
     }
 
     private suspend fun answered(m: Question) {
@@ -113,6 +113,7 @@ class Answers(
     @Suppress("CyclomaticComplexMethod")
     private suspend fun act(m: Question, says: (JsonObject?) -> Unit): String? {
         if (answersAnother(m)) return "changed"
+        if (OnThisNetwork.isOf(m)) return OnThisNetwork.act(m, logic) { !answersAnother(m) }
         inputOf(m, logic.moment.clock.now().epochSecond)?.let { input ->
             logic.log("alerts", "the person: ${m.javaClass.simpleName}")
             logic.alerts.process(input)
@@ -145,7 +146,7 @@ class Answers(
             is Sleeps -> logic.alerts.refreshUi()
 
             is Choose -> {
-                val kind = SourceKind.entries.firstOrNull { it.id == m.kind && it in Logic.KINDS } ?: return "unknown"
+                val kind = OnThisNetwork.kindOf(m.kind)?.takeIf { it in Logic.KINDS } ?: return "unknown"
                 val next = SourceSpec(Person.of(m.person) ?: return "unknown", kind)
                 logic.choose(next, m.same)
             }
