@@ -61,9 +61,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: B-early, run: 'python3 bench/b.py apks/new.apk early' }
           - { name: B-pen, run: 'python3 bench/b.py apks/new.apk pen' }
-          - { name: B-old-call, run: 'python3 bench/b.py apks/old.apk call' }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

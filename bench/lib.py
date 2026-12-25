@@ -163,9 +163,9 @@ def user_state(): return (re.search(r'State: (RUNNING_\w+)', sh('dumpsys user'))
 def unlock():
     for _ in range(4):
         sh('input keyevent 224; wm dismiss-keyguard'); time.sleep(1.5)
-        if 'mDreamingLockscreen=true' not in sh('dumpsys window | grep mDreamingLockscreen') and user_state() == 'RUNNING_UNLOCKED': return True
+        if 'deviceLocked=1' not in sh('dumpsys trust') and user_state() == 'RUNNING_UNLOCKED': return True
         sh('input text %s; input keyevent 66' % PIN); time.sleep(2.5)
-        if 'mDreamingLockscreen=true' not in sh('dumpsys window | grep mDreamingLockscreen') and user_state() == 'RUNNING_UNLOCKED': return True
+        if 'deviceLocked=1' not in sh('dumpsys trust') and user_state() == 'RUNNING_UNLOCKED': return True
     return False
 
 
