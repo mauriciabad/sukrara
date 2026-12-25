@@ -120,6 +120,7 @@ final class AppModel {
         case .treatments(let it):
             treatments = it.entries.filter { !$0.del }.sorted { ($0.t, $0.u) > ($1.t, $1.u) }
             locks = it.locks
+            graph.take(CardData.marks(treatments))
             // deleted or changed since, here or on another device: there is nothing left to take back
             if let tap = oneTap, !tap.entries.allSatisfy(isInLog) { oneTap = nil }
             if let past, past.kind == .added, !past.entries.allSatisfy(isInLog) { self.past = nil }
@@ -164,6 +165,21 @@ final class AppModel {
     }
 
     var canLog: Bool { logLock == nil }
+
+    /// The last thing logged here that is still offered to be undone, and when that was done: the graph goes there. Nothing for
+    /// what was deleted or taken back: there is no mark to look at.
+    var logged: Logged? {
+        [change, oneTap].compactMap(\.self).max { $0.at < $1.at }.flatMap { change in
+            guard change.kind != .deleted, let entry = treatments.first(where: { $0.id == change.entries.last?.id })
+            else { return nil }
+            return Logged(t: TimeInterval(entry.t), at: change.at)
+        }
+    }
+
+    struct Logged: Equatable {
+        let t: TimeInterval
+        let at: Date
+    }
 
     /// What a shake takes back: the newest one.
     var lastChange: LogChange? { [change, oneTap, past].compactMap(\.self).max { $0.at < $1.at } }

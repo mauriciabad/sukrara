@@ -13,9 +13,13 @@ extension CardData {
     ) -> CardData {
         CardData(
             readings: readings,
-            marks: treatments.map { GraphMark(t: TimeInterval($0.t), k: $0.k.rawValue, a: $0.a, n: $0.n, id: $0.id) },
+            marks: marks(treatments),
             sensor: sensor, alerts: alerts, now: now.timeIntervalSince1970,
             pause: why.state == .maintenance ? CardPause(until: why.until?.timeIntervalSince1970) : nil,
             pump: PumpCard.of(pump, now: Int64(now.timeIntervalSince1970)))
+    }
+
+    static func marks(_ treatments: [Treatment]) -> [GraphMark] {
+        treatments.map { GraphMark(t: TimeInterval($0.t), k: $0.k.rawValue, a: $0.a, n: $0.n, id: $0.id) }
     }
 }
