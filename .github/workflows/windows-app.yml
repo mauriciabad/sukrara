@@ -148,7 +148,7 @@ jobs:
           global-json-file: apps/windows/global.json
       - name: The logic
         working-directory: apps/windows/logic
-        run: ./gradlew kit > "$RUNNER_TEMP/kit.log" 2>&1 || { tail -30 "$RUNNER_TEMP/kit.log"; exit 1; }
+        run: ./gradlew kit phone > "$RUNNER_TEMP/kit.log" 2>&1 || { tail -30 "$RUNNER_TEMP/kit.log"; exit 1; }
       - name: Every source, walked
         working-directory: apps/windows
         run: |

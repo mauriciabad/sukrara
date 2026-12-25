@@ -74,6 +74,143 @@ sealed class MadeUp : IDisposable
     }
 }
 
+/// <summary>The local relay of <c>tools/</c>: no public one is ever asked.</summary>
+sealed class LocalRelay : IDisposable
+{
+    readonly MadeUp relay = new("relay/relay.py");
+
+    public string Url => $"ws://127.0.0.1:{relay.Port}";
+
+    public async Task Answers()
+    {
+        for (var tries = 0; ; tries++)
+        {
+            try
+            {
+                using var asks = new TcpClient();
+                await asks.ConnectAsync(IPAddress.Loopback, relay.Port);
+                return;
+            }
+            catch (SocketException) when (tries < 100) { await Task.Delay(100); }
+        }
+    }
+
+    public void Dispose() => relay.Dispose();
+}
+
+/// <summary>A made-up wearer's phone (<c>MadeUpPhone.kt</c>: Android's own sharing), told a line at a time. By Bluetooth it is the one
+/// phone near this PC, and this is the PC's Bluetooth. On the UI thread.</summary>
+sealed class MadeUpWearer : BluetoothPhones, IDisposable
+{
+    /// <summary>The phone, beside the logic it needs.</summary>
+    static string Jar => Path.Combine(Path.GetFullPath(Environment.GetEnvironmentVariable("SUKRARA_TEST_LOGIC")!), "phone.jar");
+    public static bool CanWalk => SourceWalk.CanWalk && File.Exists(Jar);
+
+    readonly Process process;
+    readonly SynchronizationContext ui = SynchronizationContext.Current!;
+    readonly SemaphoreSlim turn = new(1);
+    TaskCompletionSource<string> says = new();
+    Action<byte[]>? received;
+    Action? closed;
+
+    public MadeUpWearer(string name, string? relay = null, bool nearby = false)
+    {
+        var logic = Path.Combine(Path.GetDirectoryName(Jar)!, "logic");
+        process = new Process
+        {
+            StartInfo = new(Path.Combine(logic, "bin", "java.exe"))
+            {
+                ArgumentList = { "-cp", $@"lib\logic.jar;{Jar}", "app.mauri.sukrara.desktop.MadeUpPhoneKt", "--name", name },
+                WorkingDirectory = logic, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
+            },
+        };
+        if (relay != null) foreach (var word in new[] { "--relay", relay }) process.StartInfo.ArgumentList.Add(word);
+        if (nearby) process.StartInfo.ArgumentList.Add("--nearby");
+        process.OutputDataReceived += (_, line) => ui.Post(_ => Heard(line.Data), null);
+        process.Start();
+        process.BeginOutputReadLine();
+    }
+
+    void Heard(string? line)
+    {
+        if (line == null) says.TrySetException(new EndOfStreamException("the made-up phone ended"));
+        else if (line.StartsWith("~frame ", StringComparison.Ordinal)) received?.Invoke(Convert.FromBase64String(line[7..]));
+        else if (line == "~closed") closed?.Invoke();
+        // what its own code prints beside the answers
+        else if (!line.StartsWith("ALLOW", StringComparison.Ordinal)) says.TrySetResult(line);
+    }
+
+    public Task Ready() => Answer("ready");
+
+    /// <summary>Its answer to <paramref name="line"/>.</summary>
+    public async Task<string> Tell(string line)
+    {
+        await turn.WaitAsync();
+        try
+        {
+            says = new();
+            await process.StandardInput.WriteLineAsync(line);
+            await process.StandardInput.FlushAsync();
+            return await says.Task.WaitAsync(TimeSpan.FromSeconds(60));
+        }
+        finally { turn.Release(); }
+    }
+
+    /// <summary>It does what it is told: `ok`, or how its sharing stands then.</summary>
+    public async Task Does(string line)
+    {
+        var said = await Tell(line);
+        Assert.False(said.StartsWith("failed", StringComparison.Ordinal) || said is "unknown" or "no", $"{line}: {said}");
+    }
+
+    async Task Answer(string expected) => Assert.Equal(expected, await says.Task.WaitAsync(TimeSpan.FromSeconds(60)));
+
+    // MARK: the Bluetooth of the PC beside it
+
+    event Action? BluetoothPhones.Changed { add { } remove { } }
+
+    public Task<NearbyState?> WhyNot(CancellationToken stop) => Task.FromResult<NearbyState?>(null);
+
+    public IDisposable Look(Action<NearbyPhone> found, Action<string> ended)
+    {
+        var looks = new CancellationTokenSource();
+        MainActor.Start(async () =>
+        {
+            while (!looks.IsCancellationRequested)
+            {
+                found(new NearbyPhone("made-up", 1, null));
+                await Task.Delay(200);
+            }
+        });
+        return new Ends(looks.Cancel);
+    }
+
+    public async Task<NearbyConnection?> Connect(NearbyPhone phone, Action<byte[]> received, Action closed, CancellationToken stop)
+    {
+        (this.received, this.closed) = (received, closed);
+        return await Tell("near connects") == "ok" ? new Connection(this) : null;
+    }
+
+    sealed class Connection(MadeUpWearer phone) : NearbyConnection
+    {
+        public int Mtu => 185;
+        public async Task<bool> Write(byte[] frame) => await phone.Tell($"near writes {Convert.ToBase64String(frame)}") == "ok";
+        public void Dispose()
+        {
+            (phone.received, phone.closed) = (null, null);
+            MainActor.Start(() => phone.Tell("near hangs"));
+        }
+    }
+
+    sealed class Ends(Action end) : IDisposable { public void Dispose() => end(); }
+
+    public void Dispose()
+    {
+        if (!process.HasExited) process.Kill(entireProcessTree: true);
+        process.Dispose();
+    }
+}
+
 /// <summary>Sukrara over its real logic (the test build <c>SUKRARA_TEST_LOGIC</c> names) and made-up servers of this PC, in real
 /// time: what the pages ask of the model, and what they then show of it. As in a dev run (<see cref="DevOnline"/>) nothing can reach a
 /// real account, and Windows is a simulated one: no notification, no sound.</summary>
@@ -85,6 +222,7 @@ sealed class SourceWalk
     readonly string folder = Directory.CreateTempSubdirectory("sukrara-walk-").FullName;
     readonly InMemorySettingsStore settings = new();
     readonly Dictionary<string, string> servers;
+    readonly BluetoothPhones? near;
 
     public LogicModel Model { get; private set; }
     /// <summary>What a simulated Windows shows and sounds.</summary>
@@ -92,9 +230,13 @@ sealed class SourceWalk
     public FakePlayer Player { get; } = new();
 
     /// <param name="servers">Who answers for whom: <c>LIBRELINKUP</c> and the others of <see cref="DevOnline"/>.</param>
-    public static Task Over(Dictionary<string, string> servers, Func<SourceWalk, Task> test) => MainThread.Run(async () =>
+    public static Task Over(Dictionary<string, string> servers, Func<SourceWalk, Task> test) => MainThread.Run(() => Over(servers, null, test));
+
+    /// <summary>The same on a UI thread that is there already.</summary>
+    /// <param name="near">This PC's Bluetooth.</param>
+    public static async Task Over(Dictionary<string, string> servers, BluetoothPhones? near, Func<SourceWalk, Task> test)
     {
-        var walk = new SourceWalk(servers);
+        var walk = new SourceWalk(servers, near);
         try
         {
             await walk.Begins();
@@ -107,11 +249,11 @@ sealed class SourceWalk
             // the process that has just ended may hold a file for a moment: the temporary folder is Windows' to empty
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
-    });
+    }
 
-    SourceWalk(Dictionary<string, string> servers)
+    SourceWalk(Dictionary<string, string> servers, BluetoothPhones? near)
     {
-        this.servers = servers;
+        (this.servers, this.near) = (servers, near);
         Model = Opened();
     }
 
@@ -119,7 +261,10 @@ sealed class SourceWalk
         new(new LaunchMode.Test(), ServicesPlan.None, DataScope.Isolated(folder)), settings,
         DevOnline.Logic(name => name == "SUKRARA_LOGIC" ? Environment.GetEnvironmentVariable("SUKRARA_TEST_LOGIC")
             : servers.GetValueOrDefault(name.Replace("SUKRARA_DEV_", "")))!,
-        new AlertDelivery(Center, Player, () => PcSoundState.On, new AlertText(AppLanguage.En)));
+        new AlertDelivery(Center, Player, () => PcSoundState.On, new AlertText(AppLanguage.En)))
+    {
+        Bluetooth = near is { } bluetooth ? () => bluetooth : null,
+    };
 
     Task Begins()
     {
@@ -158,7 +303,7 @@ sealed class SourceWalk
     }
 
     /// <summary>What it shows, with nobody's real name in it: they are all made up.</summary>
-    string Shown => $"{Model.Standing}, {Model.SourceNow}, {Model.NewestReading?.Mgdl} of {Model.NewestReading?.T:HH:mm:ss} at {DateTimeOffset.UtcNow:HH:mm:ss}, "
+    string Shown => $"{Model.Standing}, {Model.Link}, {Model.NearbySearch}, {Model.SourceNow}, {Model.NewestReading?.Mgdl} of {Model.NewestReading?.T:HH:mm:ss} at {DateTimeOffset.UtcNow:HH:mm:ss}, "
         + $"kept {Model.Kept.Count}\n" + string.Join("\n", Model.Sources.Concat(Model.PumpAccounts).Select(a => a.ToString()));
 
     /// <summary>The service stops answering for a while, this PC is offline for a while, Sukrara is opened again: the same person is

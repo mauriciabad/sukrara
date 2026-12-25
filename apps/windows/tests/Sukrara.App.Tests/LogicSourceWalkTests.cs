@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using Sukrara.Alerts;
 using Sukrara.Core;
 using Sukrara.Share;
+using Sukrara.Testing;
 
 namespace Sukrara.App.Tests;
 
@@ -184,6 +185,111 @@ public sealed partial class LogicSourceWalkTests
             await w.Until("Leo's", () => w.Model.NewestReading?.Mgdl == 222);
             Assert.Single(w.Model.Kept);
         });
+    }
+
+    /// <summary>Following someone by the link of an invite, over the internet: a no, a yes, her glucose, her alert and her log here, her phone
+    /// silent, Sukrara opened again, and the end.</summary>
+    [Fact(Skip = NoPhone, SkipUnless = nameof(MadeUpWearer.CanWalk), SkipType = typeof(MadeUpWearer))]
+    public Task FollowingByInvite() => MainThread.Run(async () =>
+    {
+        using var relay = new LocalRelay();
+        await relay.Answers();
+        using var ana = new MadeUpWearer("Ana", relay.Url);
+        await ana.Ready();
+        await ana.Does("reads 118");
+        await SourceWalk.Over(new() { ["RELAY"] = relay.Url }, near: null, async w =>
+        {
+            Assert.Equal(FollowFailure.InvalidLink, (await w.Model.LookUp("https://example.com/join#nobody")).Why);
+            await Asks(w, ana);
+            await ana.Does("deny");
+            await w.Until("her no", () => w.Model.Link is LinkState.Declined);
+            Assert.True(await w.Model.CancelJoin());
+
+            await Asks(w, ana);
+            await ana.Does("allow");
+            await Follows(w, ana);
+
+            await w.StartsAgain();
+            await w.Until("following still", () => w.Model.Link.IsFollowing && w.Model.NewestReading?.Mgdl == 118);
+            Assert.True(await w.Model.LeaveLink(keepHistory: false));
+            await w.Until("nobody followed", () => w.Model.Link is LinkState.NotFollowing);
+            await w.Until("told", () => w.Model.UntoldLeave == null);
+            Assert.Equal("0", await ana.Tell("followers"));
+        });
+    });
+
+    /// <summary>The same by Bluetooth, with no internet on either side: this PC's radio is a stand-in, the rest is what runs.</summary>
+    [Fact(Skip = NoPhone, SkipUnless = nameof(MadeUpWearer.CanWalk), SkipType = typeof(MadeUpWearer))]
+    public Task FollowingNearby() => MainThread.Run(async () =>
+    {
+        using var ana = new MadeUpWearer("Ana", nearby: true);
+        await ana.Ready();
+        await ana.Does("reads 118");
+        await SourceWalk.Over([], ana, async w =>
+        {
+            w.Model.SearchNearby(true);
+            await ana.Does("pairs");
+            await w.Until("her phone", () => w.Model.Nearby.Any(o => o.Wearer == "Ana" && o.Update == null));
+            Assert.Null(await w.Model.JoinNearby(w.Model.Nearby[0], me, null));
+            w.Model.SearchNearby(false);
+            await w.Until("six digits", () => w.Model.Link is LinkState.Requested { Pairing.Code: not null });
+            var code = ((LinkState.Requested)w.Model.Link).Pairing!.Code!;
+            Assert.Equal(await ana.Tell("code"), code);
+            Assert.Null(await w.Model.ConfirmNearby(code, same: true));
+            await ana.Does("allow");
+            await w.Until("over Bluetooth", () => w.Model.Path?.Path == LinkPath.Nearby);
+            await Follows(w, ana);
+
+            // out of reach, and back
+            await ana.Does("range off");
+            await w.Until("out of reach", () => w.Model.Path?.Path != LinkPath.Nearby);
+            await ana.Does("reads 131");
+            await ana.Does("range on");
+            await w.Until("what came meanwhile", () => w.Model.Path?.Path == LinkPath.Nearby && w.Model.NewestReading?.Mgdl == 131);
+
+            Assert.True(await w.Model.LeaveLink(keepHistory: true));
+            await w.Until("told", () => w.Model.UntoldLeave == null);
+            Assert.Equal("0", await ana.Tell("followers"));
+        });
+    });
+
+    const string NoPhone = "SUKRARA_TEST_LOGIC names no logic with a made-up phone (./gradlew kit phone)";
+    static readonly Profile me = new("Test PC", null);
+
+    static async Task Asks(SourceWalk w, MadeUpWearer ana)
+    {
+        var (found, why) = await w.Model.LookUp(await ana.Tell("invite"));
+        Assert.Null(why);
+        Assert.Equal("Ana", found!.By);
+        Assert.Null(await w.Model.Join(me, null));
+        await w.Until("asked", () => w.Model.Link is LinkState.Requested);
+    }
+
+    /// <summary>Whoever is followed is allowed by now.</summary>
+    static async Task Follows(SourceWalk w, MadeUpWearer ana)
+    {
+        await w.Until("following", () => w.Model.Link is LinkState.Following { Wearer: "Ana" });
+        await w.Until("her glucose", () => w.Model.NewestReading?.Mgdl == 118);
+        Assert.Equal("1", await ana.Tell("followers"));
+
+        // her phone rings: so does this PC, until hers is over
+        await ana.Does("alert very_low 52");
+        await w.Until("her alert here", () => w.Player.Rings.Count > 0 && w.Center.Up.Count > 0);
+        await ana.Does("clear very_low 75");
+        await w.Until("quiet again", () => w.Player.Going.Count == 0);
+
+        // she lets this PC write: what is logged here is in her log
+        Assert.False(w.Model.TreatmentLog.CanWrite);
+        await ana.Does("writers on");
+        await w.Until("leave to write", () => w.Model.TreatmentLog.CanWrite);
+        var now = DateTimeOffset.UtcNow;
+        Assert.True(await w.Model.Send(new Treatment(Treatment.Kind.Carbs, 15, now.ToUnixTimeSeconds(), now.ToUnixTimeMilliseconds(),
+            Treatment.Origin.Mac, Id: Guid.NewGuid().ToString())));
+        for (var tries = 0; !(await ana.Tell("treatments")).Contains("15", StringComparison.Ordinal); tries++)
+        {
+            Assert.True(tries < 60, "the meal isn't in her log");
+            await Task.Delay(500);
+        }
     }
 
     /// <summary>What the pages ask besides a source: one of them had no answer until it was asked for real.</summary>
