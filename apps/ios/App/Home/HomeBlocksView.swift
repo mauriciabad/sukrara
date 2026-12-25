@@ -73,7 +73,10 @@ private struct Block<Mark: View, Buttons: View>: View {
                     title.font(.headline).accessibilityAddTraits(.isHeader)
                     // the largest text leaves no room on the first screen for what comes after the paragraph
                     if isFirst, size.isAccessibilitySize { noLowsYet.padding(.vertical, 8) }
-                    if let line { line.font(.subheadline).foregroundStyle(.secondary) }
+                    if let line {
+                        // a list's row without buttons cut it to one line
+                        line.font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             if isFirst, !size.isAccessibilitySize { noLowsYet }
