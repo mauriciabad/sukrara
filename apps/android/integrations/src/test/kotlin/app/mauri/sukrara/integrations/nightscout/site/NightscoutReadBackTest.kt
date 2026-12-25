@@ -125,6 +125,8 @@ class NightscoutReadBackTest {
                     io,
                     log = { SentLog.line(it) },
                     own = flowOf(own),
+                    // every day is held: no missing days are asked for after everything came back
+                    slots = { from, to -> (from.epochSecond / 3600..to.epochSecond / 3600).associateWith { 12 } },
                 )
             app =
                 scope.backgroundScope.launch(io) {
