@@ -4,6 +4,7 @@
 package app.mauri.sukrara.integrations.history
 
 import app.mauri.sukrara.core.model.Reading
+import app.mauri.sukrara.core.model.SourceId
 import app.mauri.sukrara.core.model.Treatment
 import app.mauri.sukrara.core.model.TreatmentKind
 import app.mauri.sukrara.core.model.TreatmentOrigin
@@ -12,6 +13,7 @@ import app.mauri.sukrara.core.model.storage.ImportEntry
 import app.mauri.sukrara.core.model.storage.ImportSource
 import app.mauri.sukrara.core.model.storage.TreatmentRecord
 import app.mauri.sukrara.core.testing.Contracts
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -90,19 +92,44 @@ class GlucoseFilesTest {
     }
 
     @Test
+    fun `a day written in another zone moves onto the sensor's`() =
+        runBlocking {
+            fun at(
+                c: JsonObject,
+                key: String,
+                source: String,
+                moved: Long = 0,
+            ) = c[key]!!.jsonArray.map { r ->
+                val (t, mgdl) = r.jsonArray
+                Reading(Instant.ofEpochSecond(t.jsonPrimitive.long + moved), mgdl.jsonPrimitive.int, null, SourceId(source))
+            }
+            for (c in cases("trips")) {
+                val name = c.text("name")
+                val moved = c["moved"]!!.jsonPrimitive.long
+                val clock = FileClock { from, to -> at(c, "stored", "libre3").filter { it.t >= from && it.t < to } }
+                assertEquals(name, at(c, "read", "import-libreview", moved), clock.place(at(c, "read", "import-libreview")))
+                val at = Instant.ofEpochSecond(c["dose"]!!.jsonPrimitive.long)
+                val dose = Treatment("a", TreatmentKind.RapidInsulin, 2.0, at, "", at, false, TreatmentOrigin.Phone)
+                val entry = ImportEntry(TreatmentRecord(dose, importedFrom = ImportSource.LibreView), device = "a")
+                assertEquals(
+                    name,
+                    at.plusSeconds(moved),
+                    clock
+                        .entries(listOf(entry))
+                        .single()
+                        .treatment.at,
+                )
+            }
+        }
+
+    @Test
     fun `which readings fill a gap`() {
         fun at(
             c: JsonObject,
             key: String,
             source: String,
         ) = c[key]!!.jsonArray.map {
-            Reading(
-                Instant.ofEpochSecond(it.jsonPrimitive.long),
-                100,
-                null,
-                app.mauri.sukrara.core.model
-                    .SourceId(source),
-            )
+            Reading(Instant.ofEpochSecond(it.jsonPrimitive.long), 100, null, SourceId(source))
         }
         for (c in cases("filling")) {
             val kept = HistoryImport.readings(at(c, "stored", "libre3"), at(c, "incoming", "import-libreview")).add

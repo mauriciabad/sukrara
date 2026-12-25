@@ -172,6 +172,41 @@ files = [
         "expect": ok(LV, readings(*[(f"2026-10-{at}:00Z", 100) for at in ["24T23:55", "25T00:25", "25T00:55", "25T01:25", "25T01:55"]])),
     },
     {
+        "name": "the newest row first, also in the hour a clock change repeats",
+        "zone": "Asia/Nicosia",
+        "now": "2026-10-25T09:00:00Z",
+        "lines": [TOP, EN]
+        + [row(A, f"10-25-2026 {h} AM", 0, glucose=v) for h, v in [("9:00", "106"), ("3:55", "105"), ("3:25", "104"), ("3:55", "103"), ("3:25", "102"), ("2:55", "101")]],
+        "expect": ok(
+            LV,
+            readings(
+                ("2026-10-24T23:55:00Z", 101), ("2026-10-25T00:25:00Z", 102), ("2026-10-25T00:55:00Z", 103), ("2026-10-25T01:25:00Z", 104),
+                ("2026-10-25T01:55:00Z", 105), ("2026-10-25T07:00:00Z", 106),
+            ),
+        ),
+    },
+    {
+        "name": "day or month first, and only one of the two isn't in the future, though it is further from now",
+        "zone": "UTC",
+        "now": NOW,
+        "lines": [TOP, EN, row(A, "05-12-2026 10:00", 0, glucose="100"), row(A, "05-12-2026 10:05", 0, glucose="101")],
+        "expect": ok(LV, readings(("2026-05-12T10:00:00Z", 100), ("2026-05-12T10:05:00Z", 101))),
+    },
+    {
+        "name": "the year first, and then the month",
+        "zone": "Asia/Tokyo",
+        "now": NOW,
+        "lines": [TOP, EN, row(A, "2026/11/09 23:30", 0, glucose="100"), row(A, "2026/11/10 08:05", 4, rapid="3")],
+        "expect": ok(LV, readings(("2026-11-09T14:30:00Z", 100)), [entry(LV, A, "rapid", 3, "2026-11-09T23:05:00Z", "2026/11/10 08:05")]),
+    },
+    {
+        "name": "dots in the date and in the time",
+        "zone": "Europe/Helsinki",
+        "now": NOW,
+        "lines": [TOP, EN, row(A, "9.11.2026 8.05", 0, glucose="100"), row(A, "13.11.2026 21.15", 5, carbs="30")],
+        "expect": ok(LV, readings(("2026-11-09T06:05:00Z", 100)), [entry(LV, A, "carbs", 30, "2026-11-13T19:15:00Z", "13.11.2026 21.15")]),
+    },
+    {
         "name": "a Sukrara export: its own time, trend and who entered it, whatever zone it is read in",
         "zone": "Asia/Tokyo",
         "now": NOW,
@@ -216,6 +251,21 @@ filling = [
 ]
 
 
+def course(at, count, off=0):
+    """A reading every 5 minutes, no two of them the same, `off` seconds from where they were measured."""
+    return [[t(at) + i * 300 + off, 80 + i * 37 % 170] for i in range(count)]
+
+
+NOON = "2026-11-10T12:00:00Z"
+trips = [
+    {"name": "written 7 hours behind: the day moves onto what the sensor said, its doses too", "stored": course(NOON, 24, 20), "read": course(NOON, 24, -7 * 3600), "dose": t(NOON) - 7 * 3600 + 600, "moved": 7 * 3600},
+    {"name": "written 5 h 45 min ahead", "stored": course(NOON, 24), "read": course(NOON, 24, 20700), "dose": t(NOON) + 20700, "moved": -20700},
+    {"name": "at its right time it stays", "stored": course(NOON, 24, 20), "read": course(NOON, 24), "dose": t(NOON), "moved": 0},
+    {"name": "11 that agree are too few", "stored": course(NOON, 11), "read": course(NOON, 11, -7 * 3600), "dose": t(NOON) - 7 * 3600, "moved": 0},
+    {"name": "nothing to compare it with: as it is written", "stored": [], "read": course(NOON, 24, -7 * 3600), "dose": t(NOON) - 7 * 3600, "moved": 0},
+]
+
+
 def stored(k, a, at, i, n="", **more):
     return {"id": i, "k": k, "a": a, "t": at, "n": n, **more}
 
@@ -241,9 +291,12 @@ print(
                 "Import history: a LibreView file or a Sukrara export (contracts/export) → what of it is kept. Written by glucose_files.py.",
                 "'files': 'lines' (CRLF ends) read in 'zone' at 'now' → 'source' (its readings rank as import-<source>), 'readings' [epoch s,",
                 "mg/dL, the sensor's trend], 'entries' in the file's order, 'skipped' rows; or why it is refused.",
+                "'trips': a day of a file ('read', [epoch s, mg/dL]) and a 'dose' of it beside the stored readings: by how much (s) both are",
+                "'moved', for a file has a wall clock and no zone.",
                 "'filling': which readings (s) of a file fill a gap beside the stored ones. 'adding': which entries are new ('d' = the device).",
             ],
             "files": [{**f, "now": t(f["now"])} for f in files],
+            "trips": trips,
             "filling": filling,
             "adding": adding,
         },

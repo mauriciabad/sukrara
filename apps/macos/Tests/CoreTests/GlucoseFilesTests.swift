@@ -32,7 +32,10 @@ struct GlucoseFilesTests {
         }
         struct Filling: Decodable { var name: String, stored: [Double], incoming: [Double], kept: [Double] }
         struct Adding: Decodable { var name: String, stored: [Entry], incoming: [Entry], added: [String] }
-        var files: [File], filling: [Filling], adding: [Adding]
+        struct Trip: Decodable {
+            var name: String, stored: [[Double]], read: [[Double]], dose: Int64, moved: Int64
+        }
+        var files: [File], trips: [Trip], filling: [Filling], adding: [Adding]
     }
 
     static let contract = try! JSONDecoder().decode(
@@ -76,6 +79,19 @@ struct GlucoseFilesTests {
                             t: Date(timeIntervalSince1970: $0[0]), mgdl: Int($0[1]),
                             sensorRate: $0.count > 2 ? $0[2] : nil)
                     })
+        }
+    }
+
+    @Test func trips() {
+        func readings(_ all: [[Double]], _ moved: Double = 0) -> [Reading] {
+            all.map { Reading(t: Date(timeIntervalSince1970: $0[0] + moved), mgdl: Int($0[1])) }
+        }
+        for one in Self.contract.trips {
+            var clock = FileClock()
+            let placed = clock.place(readings(one.read), beside: readings(one.stored))
+            #expect(placed == readings(one.read, Double(one.moved)), "\(one.name)")
+            let dose = ImportEntry(Treatment(k: .rapid, a: 2, t: one.dose, u: 1, o: .phone))
+            #expect(clock.place([dose])[0].treatment.t == one.dose + one.moved, "\(one.name)")
         }
     }
 
