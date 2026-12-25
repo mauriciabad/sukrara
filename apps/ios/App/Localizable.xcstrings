@@ -7417,22 +7417,22 @@
         }
       }
     },
-    "It is connected, but a sensor can need some minutes more." : {
+    "It is connected. A sensor can need some more minutes." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Está conectado, pero un sensor puede necesitar unos minutos más."
+            "value" : "Está conectado. Un sensor puede necesitar unos minutos más."
           }
         }
       }
     },
-    "Most often another phone or app still holds it. Turn off Bluetooth there, and the first reading comes here by itself. Keep Sukrara open meanwhile." : {
+    "Often another phone or app still holds it. Turn off Bluetooth there and keep Sukrara open: the first reading then comes by itself." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Casi siempre lo retiene aún otro móvil u otra app. Apaga allí el Bluetooth y la primera lectura llegará aquí sola. Mientras tanto, deja Sukrara abierta."
+            "value" : "A menudo lo retiene aún otro móvil u otra app. Apaga allí el Bluetooth y deja Sukrara abierta: la primera lectura llegará sola."
           }
         }
       }
@@ -7457,12 +7457,12 @@
         }
       }
     },
-    "%@ Until the first reading, nothing here warns you of a low." : {
+    "Until the first reading, nothing here warns you of a low." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Hasta la primera lectura, nada te avisa aquí de una baja."
+            "value" : "Hasta la primera lectura, aquí nada te avisa de una baja."
           }
         }
       }
@@ -7477,12 +7477,12 @@
         }
       }
     },
-    "Your glucose, its graph and your alerts start here then. You can use other apps or lock the iPhone. Don't swipe Sukrara away: that stops its readings and alerts." : {
+    "Your glucose and its graph start here then. You can use other apps or lock the iPhone. Don't swipe Sukrara away: that stops its readings and alerts." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entonces empezarán aquí tu glucosa, su gráfica y tus alertas. Puedes usar otras apps o bloquear el iPhone. No cierres Sukrara deslizándola: así se paran sus lecturas y alertas."
+            "value" : "Entonces aparecerán aquí tu glucosa y su gráfica. Puedes usar otras apps o bloquear el iPhone. No cierres Sukrara deslizándola: así se paran sus lecturas y alertas."
           }
         }
       }

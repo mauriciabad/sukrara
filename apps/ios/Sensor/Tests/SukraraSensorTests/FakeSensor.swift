@@ -107,6 +107,26 @@ final class FakeSensor: SensorRadio {
         }
     }
 
+    /// The screen is dark: iOS tells of a sensor and not its name.
+    var isDark = false
+    /// What iOS hears once it is connected; nil = nothing.
+    lazy var saysItIs: String? = address
+    /// Somebody else's sensor beside it.
+    var neighbour: (id: UUID, name: String?)?
+    /// Connected to only to hear their name, and let go of.
+    private(set) var askedOnes: [UUID] = []
+    private(set) var leftOnes: [UUID] = []
+
+    func ask(_ id: UUID) {
+        askedOnes.append(id)
+        work.append { [self] in
+            delegate?.met(id, name: nil)
+            if let name = id == self.id ? saysItIs : neighbour?.name { delegate?.met(id, name: name) }
+        }
+    }
+
+    func leave(_ id: UUID) { leftOnes.append(id) }
+
     /// The Libre app on this iPhone holds the link: found within the call.
     var isHeld = false
 
@@ -121,15 +141,17 @@ final class FakeSensor: SensorRadio {
         isSearching = true
         searches += 1
         if isHeld { return delegate!.found(id) }
+        if isDark, let neighbour { work.append { [self] in delegate?.nameless(neighbour.id) } }
         guard isNear, name == address else { return }
         work.append { [self] in
             guard isSearching else { return }
+            if isDark { delegate?.nameless(id); return }
             isKnown = true
             delegate?.found(id)
         }
     }
 
-    func stopSearch() { isSearching = false }
+    func stopSearch(keeping id: UUID?) { isSearching = false }
 
     func drop() {
         isPending = false

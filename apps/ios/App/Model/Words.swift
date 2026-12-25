@@ -428,11 +428,11 @@ nonisolated enum Words {
         switch (link.isConnected, link.isLate) {
         case (true, false):
             return String(localized: "The first reading comes within two minutes. You can lock the iPhone.")
-        case (true, true): return String(localized: "It is connected, but a sensor can need some minutes more.")
+        case (true, true): return String(localized: "It is connected. A sensor can need some more minutes.")
         case (false, true) where link.tookOver:
             return String(
                 localized:
-                    "Most often another phone or app still holds it. Turn off Bluetooth there, and the first reading comes here by itself. Keep Sukrara open meanwhile."
+                    "Often another phone or app still holds it. Turn off Bluetooth there and keep Sukrara open: the first reading then comes by itself."
             )
         case (false, _):
             let open = String(localized: "Keep Sukrara open and the iPhone near the sensor until it is found.")

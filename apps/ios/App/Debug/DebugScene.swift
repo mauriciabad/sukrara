@@ -174,7 +174,7 @@
                 let end = now.addingTimeInterval(42 * 60)
                 sensor = SensorInfo(
                     start: t - 18 * 60, end: t + 14 * 86400, warmupEnd: end.timeIntervalSince1970)
-                why = WhyFacts(state: .warmUp, until: end)
+                why = WhyFacts(state: .warmUp, until: end, isFirst: true)
             case .maintenance:
                 readings = Self.readings(until: now.addingTimeInterval(-12 * 60), last: 118)
                 treatments = Self.day(before: now)

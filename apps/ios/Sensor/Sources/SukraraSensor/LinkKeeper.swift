@@ -18,7 +18,12 @@ protocol SensorRadio: AnyObject {
     func connect(_ id: UUID, delay: TimeInterval) -> Bool
     /// Looks for the one that advertises `name`.
     func search(for name: String)
-    func stopSearch()
+    /// Connects to one that was seen without a name, only to hear it: nothing is written to it.
+    func ask(_ id: UUID)
+    /// Lets go of one that was asked.
+    func leave(_ id: UUID)
+    /// Lets go of all that were asked, too, but for `id`.
+    func stopSearch(keeping id: UUID?)
     /// Ends the connection, or the wish for one.
     func drop()
     func listen(_ channel: SensorChannel)
@@ -29,6 +34,12 @@ protocol SensorRadio: AnyObject {
 protocol SensorRadioDelegate: AnyObject {
     func radioChanged()
     func found(_ id: UUID)
+    /// Seen in a search, and iOS doesn't say its name.
+    func nameless(_ id: UUID)
+    /// One that was asked is connected; again when iOS learns its name.
+    func met(_ id: UUID, name: String?)
+    /// One that was asked is gone.
+    func parted(_ id: UUID)
     func connected()
     /// Its characteristics are there; `missing`: those that aren't.
     func ready(missing: [SensorChannel])
@@ -78,6 +89,10 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     /// How long then. Somebody who has just scanned the sensor sits there without glucose: short.
     static let slow: TimeInterval = 30
     static let slowWhileAwaited: TimeInterval = 5
+    /// With Sukrara on the screen the name follows at once: only one that stays without it is asked.
+    static let nameFollows: TimeInterval = 2
+    /// iOS asks every device it connects to for its name. A sensor of somebody else is held no longer than this.
+    static let nameTakes: TimeInterval = 3
 
     private let radio: any SensorRadio
     private let clock: SensorClock
@@ -96,6 +111,10 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     private var waitsSince: TimeInterval = 0
     /// Connections in a row in which the sensor sent nothing that counts.
     private var failures = 0
+    /// Sensors without a name, before and while they are asked for it.
+    private var asked: [UUID: () -> Void] = [:]
+    /// Asked and not ours, or it didn't say: each is asked once.
+    private var others: Set<UUID> = []
 
     private var operations: [Operation] = []
     private var running: Operation?
@@ -180,6 +199,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
     private func end() {
         operationTimer?()
         operationTimer = nil
+        stopAsking()
         operations = []
         running = nil
         timers.values.forEach { $0() }
@@ -206,7 +226,8 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
 
     func found(_ id: UUID) {
         guard isWanted, phase == .searching || phase == .waiting else { return }
-        radio.stopSearch()
+        stopAsking()
+        radio.stopSearch(keeping: id)
         log("link: found it")
         if self.id != id {
             if phase == .waiting { radio.drop() }
@@ -217,9 +238,51 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         go()
     }
 
+    /// With the screen dark iOS finds the sensor but not its name, which is in its second packet (`BluetoothRadio`). It may be
+    /// the one of somebody else: only the name says whose it is, and connecting is enough to hear it.
+    func nameless(_ id: UUID) {
+        guard isWanted, phase == .searching, asked[id] == nil, !others.contains(id) else { return }
+        asked[id] = later(Self.nameFollows) { [weak self] in
+            guard let self else { return }
+            asked[id] = {}
+            log("link: asking the sensor without a name for it")
+            radio.ask(id)
+        }
+    }
+
+    func met(_ id: UUID, name said: String?) {
+        guard isWanted, phase == .searching, asked[id] != nil else { return radio.leave(id) }
+        guard let said else {
+            asked[id]?()
+            asked[id] = later(Self.nameTakes) { [weak self] in self?.isOther(id, "it doesn't say its name") }
+            return
+        }
+        if said.uppercased() == name { return found(id) }
+        // of a name that is an address no log says more
+        let isAddress = said.count == 12 && said.allSatisfy(\.isHexDigit)
+        isOther(id, isAddress ? "it is another one" : "it calls itself \"\(said)\"")
+    }
+
+    func parted(_ id: UUID) {
+        guard asked[id] != nil else { return }
+        isOther(id, "it left before it said its name")
+    }
+
+    private func isOther(_ id: UUID, _ why: String) {
+        log("link: \(why), let go")
+        asked.removeValue(forKey: id)?()
+        others.insert(id)
+        radio.leave(id)
+    }
+
+    private func stopAsking() {
+        asked.values.forEach { $0() }
+        asked = [:]
+    }
+
     func connected() {
         guard isWanted else { return radio.drop() }
-        radio.stopSearch()
+        radio.stopSearch(keeping: nil)
         phase = .preparing
         log("link: connected")
         operationTimer?()
@@ -313,7 +376,7 @@ final class LinkKeeper: SensorLink, SensorRadioDelegate {
         isWanted = false
         end()
         phase = .off
-        radio.stopSearch()
+        radio.stopSearch(keeping: nil)
         radio.drop()
         if was == .open { driver?.disconnected(bySensor: false) }
     }

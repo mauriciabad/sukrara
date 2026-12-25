@@ -58,6 +58,8 @@ private struct BlockView: View {
 private struct Block<Mark: View, Buttons: View>: View {
     let title: Text
     let line: Text?
+    /// A sensor was scanned and has given no reading yet.
+    var isFirst = false
     @ViewBuilder let mark: Mark
     @ViewBuilder let buttons: Buttons
     @Environment(\.ignoresTouches) private var ignoresTouches
@@ -70,6 +72,11 @@ private struct Block<Mark: View, Buttons: View>: View {
                     title.font(.headline).accessibilityAddTraits(.isHeader)
                     if let line { line.font(.subheadline).foregroundStyle(.secondary) }
                 }
+            }
+            if isFirst {
+                // whatever holds the first reading up, and never in passing at the end of a paragraph
+                Label("Until the first reading, nothing here warns you of a low.", systemImage: "bell.slash.fill")
+                    .font(.subheadline).fontWeight(.semibold)
             }
             buttons.allowsHitTesting(!ignoresTouches)
         }
@@ -344,7 +351,10 @@ private struct NoReadingsBlock: View {
     @State private var problem: Problem?
 
     var body: some View {
-        Block(title: Text(verbatim: Words.noReadings(state, model.followed, model.source.kind)), line: whole) {
+        Block(
+            title: Text(verbatim: Words.noReadings(state, model.followed, model.source.kind)), line: line,
+            isFirst: isFirst
+        ) {
             EmptyView()
         } buttons: {
             if canScan || needsSource || needsHelp || state == .bluetoothRefused || canMute {
@@ -384,11 +394,6 @@ private struct NoReadingsBlock: View {
 
     private var needsHelp: Bool { if case .connecting(let link) = state { link.isLate } else { false } }
 
-    /// With what it means until the first reading, whatever holds that up.
-    private var whole: Text {
-        isFirst ? Text("\(line) Until the first reading, nothing here warns you of a low.") : line
-    }
-
     /// Its page has what ends it.
     private var needsSource: Bool { if case .account(let trouble) = state { trouble.needsPerson } else { false } }
 
@@ -424,13 +429,15 @@ private struct NoReadingsBlock: View {
 
 private struct WarmUpBlock: View {
     let until: Date?
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Block(
             title: until.map { Text("Nothing to do until \(Clock.time($0))") } ?? Text("Warming Up"),
             line: Text(
-                "Your glucose, its graph and your alerts start here then. You can use other apps or lock the iPhone. Don't swipe Sukrara away: that stops its readings and alerts."
-            )
+                "Your glucose and its graph start here then. You can use other apps or lock the iPhone. Don't swipe Sukrara away: that stops its readings and alerts."
+            ),
+            isFirst: model.why.isFirst
         ) {
             EmptyView()
         } buttons: {

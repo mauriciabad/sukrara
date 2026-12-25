@@ -81,6 +81,8 @@ struct ActivityLifeTests {
         let sensor = SensorInfo(start: now - 3 * 86_400, end: now + 11 * 86_400, warmupEnd: now - 3 * 86_400 + 3600)
         #expect(try #require(ActivityPicture(card(sensor))).starts == false)
         #expect(try #require(ActivityPicture(card(sensor), isFirst: true)).starts)
+        // its answer to the scan had no start in it
+        #expect(try #require(ActivityPicture(card(nil), isFirst: true)).starts)
     }
 
     /// iOS lets one start only with Sukrara on the screen: it must not end where glucose is about to begin.

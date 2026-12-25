@@ -35,7 +35,7 @@ nonisolated struct ActivityPicture: Equatable, Sendable {
             // from then on the value is no longer now's: the widget draws it struck through, with its time
             stale = at.addingTimeInterval(latest.stale ?? 300)
             starts = true
-        } else if phase == .active {
+        } else if phase == .active || phase == nil && isFirst {
             (at, stale, starts) = (Date(timeIntervalSince1970: card.now), nil, isFirst)
         } else {
             return nil
