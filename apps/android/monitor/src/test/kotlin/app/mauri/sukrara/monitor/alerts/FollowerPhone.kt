@@ -145,6 +145,7 @@ internal class FollowerPhone(
 
     /** What stands on the screen after each thing that came (epoch s): each place with its words, and the glucose they were said with. */
     val stands = TreeMap<Long, List<String>>()
+    private var came = false
 
     var trace: MutableList<String>? = null
 
@@ -315,6 +316,9 @@ internal class FollowerPhone(
             val due = alarmAt?.minus(offset)?.takeIf { if (at) it <= t else it < t }
             val next = maxOf(time, due ?: t)
             if (next > time) {
+                // its second is over, with all that was due in it
+                if (came) stands[time] = (if (sleeps) iPhone.standing.map(::words) else shade.stands()).sorted()
+                came = false
                 again = 0
                 scheduler.advanceTimeBy((next - time) * 1000)
                 scheduler.runCurrent()
@@ -356,7 +360,7 @@ internal class FollowerPhone(
         block()
         scheduler.runCurrent()
         die()
-        stands[t] = (if (sleeps) iPhone.standing.map(::words) else shade.stands()).sorted()
+        came = true
     }
 
     private fun words(s: Standing) =
@@ -598,9 +602,12 @@ internal class FollowerPhone(
         private val pumps = HashMap<PumpAlertKind, PumpAlarm>()
         private var ended: Boolean? = null
         private val cards = HashMap<AlertGroup, String>()
+        private val seen = HashSet<PumpAlertKind>()
+        private var endedSeen = false
 
         fun stands(): List<String> =
-            cards.filterKeys { it !in gone }.values + pumps.keys.map(Headlines::pump) + listOfNotNull(ended?.let(::endedWords))
+            cards.filterKeys { it !in gone }.values + (pumps.keys - seen).map(Headlines::pump) +
+                listOfNotNull(ended?.takeIf { !endedSeen }?.let(::endedWords))
 
         override fun show(firing: Firing, settings: AlertSettings, silent: Boolean, who: String?, relaxedMin: Int, now: Long) {
             val group = firing.kind.group
@@ -633,6 +640,7 @@ internal class FollowerPhone(
 
         override fun showPump(kind: PumpAlertKind, cause: PumpAlarm, who: String?, silent: Boolean) {
             val was = pumps.put(kind, cause)
+            seen -= kind
             if (!silent) {
                 note(Headlines.pump(kind))
             } else if (was?.kind != cause.kind) {
@@ -651,6 +659,15 @@ internal class FollowerPhone(
                 note("resume sensor_ended")
             }
             ended = sure
+            endedSeen = false
+        }
+
+        override fun pumpSeen(kind: PumpAlertKind) {
+            seen += kind
+        }
+
+        override fun sensorEndedSeen() {
+            endedSeen = true
         }
 
         override fun clearSensorEnded() {

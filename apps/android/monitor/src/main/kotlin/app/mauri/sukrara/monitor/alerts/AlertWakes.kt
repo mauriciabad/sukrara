@@ -41,10 +41,15 @@ interface WakeDevice {
     suspend fun show(standing: List<Standing>)
 
     /**
-     * [rings] is all that is planned from now on: what is there already stays untouched, the new ones are added, and only then the
-     * others go, so the system is never without a plan. One whose time has come since the look rings at once, one from before a suspension never. How many, from the first on, the system took.
+     * [rings] is all that is planned from [at] on: what is there already stays untouched, the new ones are added, and only then the
+     * others go, so the system is never without a plan. One whose time has come since [at] rings at once. Where that is
+     * [AlertWakes.CRASHED_AFTER_S] ago, this process was suspended on the way and nothing is changed: there may be a newer plan.
+     * How many, from the first on, the system took.
      */
-    suspend fun plan(rings: List<Ring>): Int
+    suspend fun plan(
+        rings: List<Ring>,
+        at: Moment,
+    ): Int
 }
 
 /**
@@ -79,7 +84,7 @@ class AlertWakes(
             if (silent.isNotEmpty()) looked = wake(saved, given, now, rang, silent, ahead)
             if (looked.stop.isNotEmpty()) device.stop(looked.stop)
             // before what stands: one that ends on the way leaves the plan of now behind, not the one before
-            val taken = device.plan(looked.plan)
+            val taken = device.plan(looked.plan, now)
             device.show(looked.standing)
             // suspended somewhere since: what was due meanwhile rang by nothing, and whoever else came knows better what is planned
             if (since(now) >= CRASHED_AFTER_S) {
@@ -96,9 +101,12 @@ class AlertWakes(
     private suspend fun newest(): Saved {
         while (true) {
             val all = shelf.all()
-            val saved = all.firstNotNullOfOrNull { (_, text) -> decode(text) } ?: Saved()
+            val rev = all.maxOfOrNull { it.first } ?: 0
+            val (of, saved) = all.firstNotNullOfOrNull { (of, text) -> decode(text)?.let { of to it } } ?: (0L to Saved())
+            // the newest can't be read: what it planned isn't known, as of one that ended half way
+            if (of != rev) return saved.copy(rev = rev, claim = true, planned = 0)
             val underWay = saved.claim && saved.moment?.let { since(it) < CRASHED_AFTER_S } == true
-            if (!underWay) return saved.copy(rev = all.maxOfOrNull { it.first } ?: 0)
+            if (!underWay) return saved.copy(rev = rev)
             device.pause(LOOK_AGAIN_MS)
         }
     }

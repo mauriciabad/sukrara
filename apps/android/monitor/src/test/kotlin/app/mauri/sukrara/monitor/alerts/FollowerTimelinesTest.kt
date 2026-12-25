@@ -165,7 +165,9 @@ class FollowerTimelinesTest {
                 .map { sc ->
                     val a = told(sc, mirror, Life.STAYS)
                     val b = told(sc, mirror, life)
-                    val at = a.phone.stands.keys.filter { it in b.phone.stands && a.phone.stands[it] != b.phone.stands[it] }
+                    val at =
+                        a.phone.stands.keys
+                            .filter { it in b.phone.stands && a.phone.stands[it] != b.phone.stands[it] }
                     "${sc.file}: ${sc.title}" to
                         at.map { "%.1f: awake %s, here %s".format((it - a.t0) / 60.0, a.phone.stands[it], b.phone.stands[it]) }
                 }.filter { it.second.isNotEmpty() }

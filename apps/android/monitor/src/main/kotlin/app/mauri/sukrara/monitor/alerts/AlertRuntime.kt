@@ -654,6 +654,12 @@ class AlertRuntime(
         if (state.role != null) decided { feed(state) }
     }
 
+    /** A look begins where the last one ended ([remembered]): nothing is new yet, so a ring that nobody heard waits for what is. */
+    internal suspend fun goOn(state: AlertFeed?) =
+        decided(answer = true) {
+            if (state?.role != null) feed(state)
+        }
+
     private suspend fun feed(state: AlertFeed) {
         // setup not done, or the hub hasn't loaded yet: never act on that
         val r = state.role?.let { if (asked != null && it == AlertSide.Wearer) AlertSide.Other else it } ?: return
@@ -698,7 +704,7 @@ class AlertRuntime(
         state.latest?.let { n -> if (latest.let { it == null || n.t >= it.t }) latest = n }
         state.staleS?.let { staleS = it }
         val reading = state.latest?.let { AlertInput.Reading(it, delivered = state.delivered && newest != before) }
-        holding = reading != null && newest != fedReading
+        holding = holding || (reading != null && newest != fedReading)
         // before no data turns on: it counts from the source's start, never from an older source's last reading
         if (started != sourceStart) {
             sourceStart = started

@@ -4,6 +4,7 @@
 # nothing of Sukrara runs, and only the system rings, what it was given before. AlertWakeProposalsTest runs them.
 #   push <mg/dL>        a push with a reading: the extension looks       app <mg/dL>   the app, awake, gets a reading
 #   <event> & <event>   both at once, one in each process                late <event>  a moment after what the system rings in that second
+#   after <s> <event>   so many seconds later
 #   both <mg/dL>        the same reading in both processes at once       app old       the app is back with the last reading IT had, and asks
 #   open                the app is in front again and asks its source, which hasn't answered yet
 #   alert|clear <kind>  the wearer's alert by a push: Swift rings first, then the extension looks (`alert low again`: the newest one
@@ -12,6 +13,7 @@
 #   theirs <settings>   the wearer's settings come;  from theirs|own   *Settings from* is changed in the app
 #   sensor ends <min>, pump <alarm>, clock back <length>
 #   refuses on|off, takes <n>|all        the system takes no ring now; only the first n of a plan
+#   reboot               the phone starts again (its plan stays)          damage          the newest look can't be read any more
 #   crash <step>, freeze <step> <length> the next look ends, or its process is suspended, before that step (claim, ring, show, plan, confirm)
 # Expected: every ring that is heard, once each time it is.
 
@@ -350,16 +352,14 @@ end 13
 
 scenario Nobody heard it ring, and more looks come before it is tried again: it rings once
 mirror own
-0 refuses on, push 65, refuses off
-1 => Low glucose
-1 late open
+0 refuses on, push 65, refuses off, after 5 open
+1 after 2 open => Low glucose
 end 4
 
-scenario A tap after a look that ended before it rang: nothing rings at the touch, but when the next thing comes
+scenario A tap after a look that ended before it rang: nothing rings at the touch, but when its minute is over
 mirror own
-0 crash ring, push 65
-1 mute high 10
-2 push 64 => Low glucose
+0 crash ring, push 65, after 20 mute high 10
+1 => Low glucose
 end 4
 
 scenario Suspended for minutes before a Mute was taken: it ends when it was to end
@@ -369,3 +369,43 @@ mirror own
 5 => Low glucose
 11 => Low glucose
 end 13
+
+scenario The phone starts again: nobody knows what rang before, so the next look rings what is due
+mirror own
+0 push 65 => Low glucose
+1 reboot
+5 => Low glucose
+10 => Low glucose
+12 push 64 => Low glucose
+end 14
+
+scenario The phone starts again, and as long after that start as after the one before a ring is due: they are two
+mirror own
+0 push 65 => Low glucose
+5 => Low glucose
+6 push 64, reboot
+10 => Low glucose
+11 push 64 => Low glucose
+end 13
+
+scenario The newest look can't be read: what it planned isn't known, so what is due rings
+mirror own
+0 push 65 => Low glucose
+1 push 64, damage
+5 => Low glucose
+6 push 64 => Low glucose
+end 8
+
+scenario Suspended before its plan was with the system, awake for a moment and suspended again: the newest plan stays
+mirror
+0 push 120
+1 freeze plan 22, push 119
+5 push 118
+22 freeze read 30
+25 => No glucose data
+end 40
+
+scenario What nobody heard, a tap, and a look right after it: it rings then, and once
+mirror own
+0 crash ring, push 65, after 30 mute high 10, after 6 open => Low glucose
+end 4

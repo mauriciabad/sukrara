@@ -42,7 +42,11 @@ class AlertWakeCostTest {
     /** What this thread has allocated (bytes): the JVM's own bean, which Android's classes don't have. */
     private fun allocated(): Long {
         val bean = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
-        return Class.forName("com.sun.management.ThreadMXBean").getMethod("getThreadAllocatedBytes", Long::class.java).invoke(bean, Thread.currentThread().threadId()) as Long
+        return Class
+            .forName(
+                "com.sun.management.ThreadMXBean",
+            ).getMethod("getThreadAllocatedBytes", Long::class.java)
+            .invoke(bean, Thread.currentThread().threadId()) as Long
     }
 
     @Test fun aLookAfterADay() {

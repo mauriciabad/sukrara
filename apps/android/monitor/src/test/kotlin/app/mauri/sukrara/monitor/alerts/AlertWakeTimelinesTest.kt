@@ -179,6 +179,8 @@ class AlertWakeTimelinesTest {
     class Looked(
         val moment: Moment,
         val events: List<WakeEvent>,
+        /** Since when it waited for its turn, or was suspended before it (s). */
+        val asked: Long,
     ) {
         val rang = HashSet<String>()
         var done = false
@@ -225,6 +227,9 @@ class AlertWakeTimelinesTest {
         /** Every look that was claimed, in order. */
         val log = mutableListOf<Looked>()
 
+        /** Since when others wait for theirs, and never got it. */
+        val waiting = mutableListOf<Long>()
+
         /** One look of one process, for the [log]. */
         private inner class OneLook(
             private var news: List<WakeEvent>,
@@ -233,11 +238,16 @@ class AlertWakeTimelinesTest {
             WakeDevice by phone {
             private lateinit var mine: Looked
 
+            init {
+                waiting += asked
+            }
+
             override suspend fun put(rev: Long, look: String): WakeShelf.Put =
                 phone.put(rev, look).also {
                     if (it != WakeShelf.Put.DONE) return@also
                     val moment = checkNotNull(AlertWakes.decode(look)?.moment)
-                    mine = Looked(moment, news.map { e -> e.given(moment.elapsed - asked) })
+                    mine = Looked(moment, news.map { e -> e.given(moment.elapsed - asked) }, asked)
+                    waiting -= asked
                     log += mine
                     news = emptyList()
                 }

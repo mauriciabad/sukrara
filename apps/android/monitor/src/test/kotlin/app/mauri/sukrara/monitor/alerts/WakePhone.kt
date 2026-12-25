@@ -51,7 +51,19 @@ internal class WakePhone(
     private val rungIds = HashSet<String>()
     private val bySwift = HashSet<String>()
 
-    override fun now() = Moment(t0 + offset + nowMs() / 1000, nowMs() / 1000, "1", zone)
+    private var boot = 1
+    private var bootAt = 0L
+
+    override fun now() = Moment(t0 + offset + nowMs() / 1000, nowMs() / 1000 - bootAt, "$boot", zone)
+
+    /** The phone starts again; the system keeps what is planned. */
+    fun restarts() {
+        boot++
+        bootAt = nowMs() / 1000
+    }
+
+    /** The newest look can't be read any more. */
+    fun damages() = files.lastEntry().setValue("{")
 
     /** What the system has rung by now. [before]: not what is due this very moment. */
     fun settle(before: Boolean = false) {
@@ -112,17 +124,20 @@ internal class WakePhone(
         this.standing = standing
     }
 
-    override suspend fun plan(rings: List<Ring>): Int {
+    override suspend fun plan(
+        rings: List<Ring>,
+        at: Moment,
+    ): Int {
         between("plan")
         settle(before = true)
+        if (now().elapsed - at.elapsed >= AlertWakes.CRASHED_AFTER_S) return 0
         check(rings.size <= 64) { "iOS keeps 64, not ${rings.size}" }
         check(rings == rings.sortedBy { it.at }) { "a plan in order" }
         val kept = plan.associateBy { it.ring.id }
         val taken = rings.take(takes)
         plan =
             taken
-                .map { r -> kept[r.id]?.let { Pending(r, it.atMs) } ?: Pending(r, r.elapsed * 1000) }
-                .filter { nowMs() - it.atMs <= LATE_S * 1000 }
+                .map { r -> kept[r.id]?.let { Pending(r, it.atMs) } ?: Pending(r, (bootAt + r.elapsed) * 1000) }
         return taken.size
     }
 

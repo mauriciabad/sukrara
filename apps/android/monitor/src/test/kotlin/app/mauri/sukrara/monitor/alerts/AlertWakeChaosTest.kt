@@ -121,7 +121,7 @@ class AlertWakeChaosTest {
         val wrong: List<String>,
         /** Against one that is never off and hears everything at once: what isn't heard at all, though not from a look that ended to the next. */
         val lost: List<Rang>,
-        /** The same, but between a look that ended half way and the next one. */
+        /** The same, but between a look that ended half way and the next one, or while one was suspended before it took what came. */
         val off: List<Rang>,
         val more: List<Rang>,
         val latest: Long,
@@ -184,7 +184,9 @@ class AlertWakeChaosTest {
             }
             b.clear()
         }
-        val (between, lost) = a.partition { x -> off.any { x.s in it } }
+        // what came is news only once its look has its turn: suspended before that, it is as if the push came late
+        val late = log.filter { it.moment.elapsed > it.asked }.map { it.asked..it.moment.elapsed } + asleep.waiting.map { it..Long.MAX_VALUE }
+        val (between, lost) = a.partition { x -> off.isNotEmpty() && (off + late).any { x.s in it } }
         val first = (wrong.mapNotNull { Regex("\\d+").find(it)?.value?.toLong() } + lost.map { it.s } + b.map { it.s }).minOrNull()
         return Day(
             seed,
@@ -217,9 +219,10 @@ class AlertWakeChaosTest {
                 "${all.sumOf { it.rings }} rings; like an awake phone told the same: ${all.sumOf { it.wrong.size }} unexplained, " +
                 "${all.flatMap { it.whys }.groupingBy { it }.eachCount()}; " +
                 "like one that is never off: ${all.sumOf { it.lost.size }} lost, ${all.sumOf { it.more.size }} more, " +
-                "${all.sumOf { it.off.size }} not heard between a look that ended and the next, at most ${all.maxOf { it.latest }} s late",
+                "${all.sumOf { it.off.size }} not heard while a look had ended or was suspended, at most ${all.maxOf { it.latest }} s late",
         )
-        all.filter { it.wrong.isNotEmpty() || it.lost.isNotEmpty() || it.more.isNotEmpty() }.sortedBy { it.wrong.isEmpty() }.take(12).forEach { d ->
+        val otherwise = all.filter { it.wrong.isNotEmpty() || it.lost.isNotEmpty() || it.more.isNotEmpty() }
+        otherwise.sortedBy { it.wrong.isEmpty() }.take(12).forEach { d ->
             println("WAKE $name day ${d.seed} | ${d.wrong.take(3)} lost ${d.lost.take(2)} more ${d.more.take(2)}")
             println("DETAIL $name day ${d.seed} | ${d.wrong} | lost ${d.lost} | more ${d.more} | ${d.around}")
         }

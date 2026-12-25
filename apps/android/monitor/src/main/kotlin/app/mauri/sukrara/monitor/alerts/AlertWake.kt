@@ -66,6 +66,8 @@ data class Moment(
     val elapsed: Long,
     val boot: String = "",
     val zone: String = "UTC",
+    /** The app's version. */
+    val app: String = "",
 )
 
 /** What is new at a look, in the order it came. */
@@ -151,12 +153,14 @@ data class Ring(
     val who: String? = null,
     /** After this one Sukrara can't ring until it runs again, though it would have to: it says so. */
     val last: Boolean = false,
+    /** The start of the device that [elapsed] counts from. */
+    val boot: String = "",
     /**
      * The same ring has the same id in every look and both processes: what is planned already stays as it is, and nothing rings twice.
      * The wearer's alert that has just come goes by its own ([of]), else it is what it says and the time: a low's repeat never
      * stands for the very low of the same second, nor a ring for the one an hour before it when the clock was set back.
      */
-    val id: String = "${firing?.kind?.wire ?: slot}@$elapsed",
+    val id: String = "${firing?.kind?.wire ?: slot}@$elapsed/$boot",
 ) {
     companion object {
         const val HIGH_CHECK = "high_check"
@@ -413,16 +417,21 @@ private class Look(
         AHEAD,
     }
 
-    private var part = Part.BACK
     private val from = saved.moment ?: now
 
-    // the runtime's clocks, moved by hand
-    private var wall = from.t
-    private var elapsed: Long? = from.elapsed
+    /**
+     * The device has been on since the last look: how long is known, and the system has rung the plan. After another start nobody can say
+     * for how long it was off nor what rang before, so this look begins at [now], as Android's runtime after a start of its phone, and
+     * what is due rings, perhaps once more.
+     */
+    private val sameStart = from.boot == now.boot && now.elapsed >= from.elapsed
+    private val begin = if (sameStart) from else now
+    private var part = if (sameStart) Part.BACK else Part.NOW
 
-    /** The same, but also right after the device started, when nobody can say how long it was off. */
-    private var steady = from.elapsed
-    private var zone: ZoneId = ZoneId.of(from.zone)
+    // the runtime's clocks, moved by hand
+    private var wall = begin.t
+    private var elapsed = begin.elapsed
+    private var zone: ZoneId = ZoneId.of(begin.zone)
 
     private var alarmAt: Long? = null
     private var own = saved.own?.let(AlertSettingsCodec::decode) ?: AlertSettings()
@@ -479,15 +488,23 @@ private class Look(
         events: List<WakeEvent>,
         ahead: Ahead,
     ): Waked {
-        runtime.start()
-        feed?.let { runtime.onFeed(it) }
-        part = Part.PLANNED
-        while (true) {
-            // what is due in this very second waits for what is new: its ring has the same id, so it rings once whoever is first
-            if (!step(minOf(saved.planned, clockNow() - 1))) break
+        if (!sameStart) keepAge(from.t)
+        runtime.goOn(feed)
+        if (sameStart) {
+            // what the saved clock says now, had nobody touched it
+            val there = from.t + now.elapsed - from.elapsed
+            part = Part.PLANNED
+            while (true) {
+                // what is due in this very second waits for what is new: its ring has the same id, so it rings once whoever is first
+                if (!step(minOf(saved.planned, there - 1))) break
+            }
+            part = Part.NOW
+            // from there to the device's clock as it is: a jump is measured, as in an app that never ended
+            keepAge(there)
+            elapsed = now.elapsed
+            wall = now.t
+            zone = ZoneId.of(now.zone)
         }
-        part = Part.NOW
-        arrive()
         for (e in events) take(e)
         // nothing came, or only what the runtime takes without a look at its rules. What the person does makes nothing ring: a ring that
         // nobody heard waits for its minute, as on a phone that is awake
@@ -504,20 +521,10 @@ private class Look(
         return Waked(rings, plan, until, standing, stop, tellNow(), meanwhile, state.copy(hush = hush))
     }
 
-    /** What the saved clock says now, had nobody touched it. */
-    private fun clockNow(): Long = if (sameStart()) from.t + maxOf(0, now.elapsed - from.elapsed) else now.t
-
-    private fun sameStart() = from.boot == now.boot && now.elapsed >= from.elapsed
-
-    /** From the saved clock to the device's as it is: a jump is measured, as in an app that never ended. */
-    private fun arrive() {
-        elapsed = now.elapsed.takeIf { sameStart() }
-        steady = now.elapsed
-        // set back meanwhile: the last reading keeps its age, as in the runtime
-        val back = (if (sameStart()) clockNow() else from.t) - now.t
+    /** The clock was set back from [there] meanwhile: the last reading keeps its age, as in the runtime. */
+    private fun keepAge(there: Long) {
+        val back = there - now.t
         if (back > Rules.CLOCK_BACK_TOLERANCE_S) feed = feed?.let { f -> f.copy(latest = f.latest?.shiftedBack(back)) }
-        wall = now.t
-        zone = ZoneId.of(now.zone)
     }
 
     /** The next thing the runtime or the hub does by itself, if it is due by [until]. */
@@ -526,8 +533,7 @@ private class Look(
         val at = listOfNotNull(alarmAt, phaseAt).minOrNull()?.let { maxOf(it, wall) } ?: return false
         if (at > until || (at == wall && ++standstill > 3)) return false
         if (at > wall) standstill = 0
-        elapsed = elapsed?.plus(at - wall)
-        steady += at - wall
+        elapsed += at - wall
         wall = at
         phase()
         if (alarmAt.let { it != null && it <= wall }) runtime.tick()
@@ -758,7 +764,7 @@ private class Look(
             object : HighCheckPresenter {
                 override fun ask(silent: Boolean) {
                     up[Ring.HIGH_CHECK] = Standing(Ring.HIGH_CHECK)
-                    if (!silent) rang(Ring(Ring.HIGH_CHECK, wall, steady))
+                    if (!silent) rang(Ring(Ring.HIGH_CHECK, wall, elapsed, boot = now.boot))
                 }
 
                 override fun clear() {
@@ -790,7 +796,8 @@ private class Look(
         override suspend fun prove(due: List<DueRing>): List<Rang> =
             due.map { d ->
                 val s = up[d.slot]
-                val heard = rang(Ring(d.slot, wall, steady, d.alarm, s?.firing, s?.pump, s?.sure ?: true, who[d.slot]))
+                val ring = Ring(d.slot, wall, elapsed, d.alarm, s?.firing, s?.pump, s?.sure ?: true, who[d.slot], boot = now.boot)
+                val heard = rang(ring)
                 if (heard) Rang(Rang.By.ANDROID, "rang") else Rang(Rang.By.NOBODY, "couldn't be set")
             }
 

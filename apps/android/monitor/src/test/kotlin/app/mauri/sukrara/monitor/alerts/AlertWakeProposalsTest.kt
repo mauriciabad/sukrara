@@ -41,7 +41,7 @@ class AlertWakeProposalsTest {
     ) {
         private val t0 = AlertScenarios.startOf(sc)
 
-        /** What befalls the next look: before which step, and for how long (null = it ends there). */
+        /** What befalls the next look that comes to a step, before it, and for how long (null = it ends there). */
         private var befalls: Pair<String, Long?>? = null
         val phone =
             WakePhone(
@@ -144,6 +144,12 @@ class AlertWakeProposalsTest {
                     does(w.drop(1).joinToString(" "))
                 }
 
+                "after" -> {
+                    scope.advanceTimeBy(w[1].toLong() * 1000)
+                    phone.settle(before = true)
+                    does(w.drop(2).joinToString(" "))
+                }
+
                 "open" -> {
                     look(WakeEvent.Opened)
                 }
@@ -219,6 +225,14 @@ class AlertWakeProposalsTest {
 
                 "clock" -> {
                     phone.offset -= length(2) * 60L
+                }
+
+                "reboot" -> {
+                    phone.restarts()
+                }
+
+                "damage" -> {
+                    phone.damages()
                 }
 
                 "refuses" -> {
