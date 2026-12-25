@@ -2602,7 +2602,7 @@ only in a debug build. ☐ = nobody has seen it on an iPhone yet.
       but the unit is grey and says why. Live Activity says *Off* after turning it off in iPhone's Settings and coming back.
 - [ ] The Live Activity after 8 hours says how to bring it back; the widgets follow; both strike an old value.
 - [ ] The Dynamic Island, closed and opened: in range, low, with an old value (-- and its age), light and dark; beside another app's. The
-      Lock Screen's round and rectangular widget, by day and with Always On.
+      Lock Screen's round and rectangular widget, by day, over a light and a dark wallpaper, and with Always On.
 - [ ] Home's graph with one hand: a swipe to yesterday and back, a finger that rests and slides, a tap, two taps, two fingers, the day's
       name and its calendar, *Now*. The phone is felt at a reading, at a limit and, stronger, at a treatment. The page still scrolls from
       the graph and Notification Center still comes down over it. The same while following somebody.

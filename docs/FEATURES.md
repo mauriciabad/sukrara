@@ -6415,8 +6415,8 @@ looking**, only an old value on the Live Activity or a widget.
 
 `OutsideTheApp`, `apps/ios/Widget`; drawn by the one renderer from the card's own data.
 
-- **Live Activity**: the card on the Lock Screen, always dark (iOS draws a light ground white on white there); in the Dynamic Island
-  the value in its range's colour and the arrow, opened the card's own value, metrics and graph. The reading's time is always there,
+- **Live Activity**: the card on the Lock Screen, always dark (on a light ground iOS wrote its numbers white on white); in the Dynamic
+  Island the value in its range's colour and the arrow, opened the card's own value, metrics and graph. The reading's time is always there,
   for iOS may stop drawing it at any moment; for a followed person so is their name.
 - **An old value** is struck through under *Last reading 6 minutes ago*, which goes on by itself; the closed Island shows -- and
   its age. What would stand still and be wrong leaves that picture: the pill, the mute's time, the pump, the last treatment, the
@@ -6426,15 +6426,16 @@ looking**, only an old value on the Live Activity or a widget.
 - **A new sensor doesn't end it** (`ActivityPicture`): it says *Sensor warming up*, when it will be ready and that there is no
   glucose nor alert until then, with a ring that fills by itself, then *Waiting for the first reading*. One can start in a warm-up,
   but not in the wait after it.
-- **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value, its
-  arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background; between, they age
-  by themselves, the time since a dose too, and strike a value from 5 min on. Nothing to choose on them. They get the last day's
-  readings, with the longer metrics counted before: iOS gives a widget little memory. The Lock Screen's card is so low (58 pt; iOS
-  takes 7 pt on each side from Apple's table) that the value stands beside the graph, without metrics, and the hours and amounts
-  under the graph give way to its line; *No reading since 8:35 AM*, *Sensor ended* or *Warming up* have the whole widget.
-- **Seen on the simulator**: the Live Activity on the Lock Screen, dark, also old, very low, muted, with a pump and in mmol/L; the
-  Island opened; the small and the medium widget, also with Sukrara ended. **Never seen**: the closed Island as it is now, an ended
-  Live Activity, light, StandBy, CarPlay, the large widget, both of the Lock Screen, tinted ones.
+- **Widgets**: the card in three sizes on the Home Screen; on the Lock Screen the whole card in one ink, or, round, the value
+  between its arrow and its time. Redrawn at once for another range, an alert or a mute, else every 20 min in the background;
+  between, they age by themselves, the time since a dose too, and strike a value from 5 min on. Nothing to choose on them. They get
+  the last day's readings, with the longer metrics counted before: iOS gives a widget little memory. The Lock Screen's card is so low (58 to 60 pt)
+  that the value stands beside the graph, without metrics; *No reading since 8:35 AM*, *Sensor ended* or *Warming up* have the whole
+  widget.
+- **Seen on the simulator**: the Live Activity and both widgets of the Lock Screen over a dark and a light wallpaper (iPhone 17e and
+  18 Pro Max), also old, low, very low, without readings, with an ended sensor, in a warm-up and in mmol/L; the Island opened; the
+  small and the medium widget, also with Sukrara ended. **Never seen**: the closed Island as it is now, an ended Live Activity,
+  StandBy, Always On, CarPlay, the large widget, tinted ones.
 
 **States and exits**: *Showing* → swipe it away, or iOS's Settings turns Live Activities off for Sukrara (Settings › Live
 Activity opens it). *Swiped away* → Settings › Live Activity says until when it stays away, with *Show It Again*; after 8 h

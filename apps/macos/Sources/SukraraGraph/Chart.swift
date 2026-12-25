@@ -86,7 +86,7 @@ enum GlucoseGraph {
         // the pump's alarms with an icon in the window: the treatment row is there for them too
         let alarms = (pumpChart?.alarms ?? []).filter { TimeInterval($0.t) >= from && TimeInterval($0.t) <= end }
         let marked = shownMarks0.contains { show.has($0.k, MarkShow.point) || mutes($0) } || !alarms.isEmpty
-        // A chart too low for its line and the row of words under it (the iPhone's Lock Screen: 36 pt in all) keeps the
+        // A chart too low for its line and the row of words under it (a widget made very low) keeps the
         // line: no hours, no amounts, no badges, no empty place either.
         let hasRow =
             area.height - (3 + (marked || !badges.isEmpty ? 12 : 0)) * d - Self.textRow * t - strip >= Self.minPlot * d

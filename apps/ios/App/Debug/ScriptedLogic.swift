@@ -45,7 +45,8 @@
         func oldestReading(of history: String) async -> Date? {
             let days = UserDefaults.standard.integer(forKey: "days")
             guard days > 0, let first = facts.readings.first?.t else { return nil }
-            past = RealisticSynthetic.readings(until: first - 60, days: days - 7)
+            // off the main thread, as a real history is read: 90 days held home up for 2½ s after its first frame
+            past = await Task.detached { RealisticSynthetic.readings(until: first - 60, days: days - 7) }.value
             return past.first.map { Date(timeIntervalSince1970: $0.t) }
         }
 

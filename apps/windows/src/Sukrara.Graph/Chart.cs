@@ -102,7 +102,7 @@ static class GlucoseGraph
         // the pump's alarms with an icon in the window: the treatment row is there for them too
         List<ChartAlarm> alarms = [.. pumpChart?.Alarms.Where(a => a.T >= from && a.T <= end) ?? []];
         var marked = shownMarks0.Any(m => show.Has(m.K, MarkShow.Point) || Mutes(m)) || alarms.Count > 0;
-        // A chart too low for its line and the row of words under it (the iPhone's Lock Screen: 36 pt in all) keeps the
+        // A chart too low for its line and the row of words under it (a widget made very low) keeps the
         // line: no hours, no amounts, no badges, no empty place either.
         var hasRow = area.Height - (3 + (marked || badges.Count > 0 ? 12 : 0)) * d - TextRow * t - strip >= MinPlot * d;
         IReadOnlyList<PumpBadges.Item> partItems = hasRow ? badges : [];

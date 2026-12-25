@@ -222,7 +222,7 @@ object GlucoseGraph {
         val marked =
             shown.any { show.has(it.k, MarkShow.POINT) || (show.has(it.k, MarkShow.LINE) && muteUntil?.invoke(it) != null) } ||
                 alarms.isNotEmpty()
-        // a chart too low for its line and the row of words under it (a widget made very low, the iPhone's Lock Screen) keeps
+        // a chart too low for its line and the row of words under it (a widget made very low) keeps
         // the line: no hours, no amounts, no badges, no empty place either
         val hasRow =
             area.height() - (if (marked || badges.isNotEmpty()) 15 else 3) * d - TEXT_ROW_DP * t - strip >= MIN_PLOT_DP * d
