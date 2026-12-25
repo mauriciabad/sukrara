@@ -8,10 +8,13 @@ import VisionKit
 
 /// *Scan Their QR Code*: the camera, with iOS's own scanner. iOS asks for the camera here, where the person sees why.
 struct ScanCodePage: View {
+    let whose: Whose
     @Binding var path: [StartStep]
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
-    @State private var isLooking = false
+    @State private var work = PageWork()
+    /// The codes that can't be used. They may stay before the camera: each is said once.
+    @State private var refused: Set<String> = []
     @State private var cantScan = false
     @State private var problem: Problem?
 
@@ -29,26 +32,30 @@ struct ScanCodePage: View {
                     .mainButton()
                 }
             } else {
-                CodeScanner(isPaused: isLooking || problem != nil, found: found, failed: { cantScan = true })
+                CodeScanner(isPaused: work.isRunning || problem != nil, found: found, failed: { cantScan = true })
                     .ignoresSafeArea()
-                    .accessibilityLabel("The camera, looking for their QR code")
+                    .accessibilityLabel("The camera, looking for the QR code")
             }
         }
-        .navigationTitle("Scan Their QR Code")
+        .navigationTitle(whose == .theirs ? "Scan Their QR Code" : "Scan the QR Code")
         .navigationBarTitleDisplayMode(.inline)
         .problemAlert($problem)
+        .ends(work)
     }
 
     private func found(_ text: String) {
-        guard !isLooking else { return }
-        isLooking = true
-        Task {
-            switch await model.lookUp(invite: text) {
+        guard !refused.contains(text) else { return }
+        work.run {
+            await model.lookUp(invite: text)
+        } then: { found in
+            switch found {
             // back from *Follow Ana?* is the list of ways, not the camera
-            case .success(let invite): path = [.followSomeone, .follow(invite)]
-            case .failure(let error): problem = error.problem
+            case .success(let invite): path = path.dropLast() + [.follow(invite, whose)]
+            case .failure(let error):
+                // without internet the same code may do later
+                if error.problem.why != .offline { refused.insert(text) }
+                problem = error.problem
             }
-            isLooking = false
         }
     }
 }

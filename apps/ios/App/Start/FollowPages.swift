@@ -2,72 +2,99 @@
 // Copyright (C) 2026 Maurici Abad
 // SPDX-License-Identifier: GPL-3.0-or-later
 import CoreImage
+import CoreTransferable
 import PhotosUI
 import SwiftUI
-import UIKit
 
-/// *Follow someone*: three ways to their invite.
+/// *Follow someone*, or your own other phone: three ways to the invite.
 struct FollowSomeonePage: View {
+    let whose: Whose
     @Binding var path: [StartStep]
     @Environment(AppModel.self) private var model
     @State private var picture: PhotosPickerItem?
-    @State private var isPickingPicture = false
-    @State private var isLooking = false
+    @State private var work = PageWork()
     @State private var problem: Problem?
 
     var body: some View {
-        StartPage(
-            title: Text("Follow someone"),
-            line: Text(
-                "Ask them to open Settings › Sharing in their Sukrara and send you an invite. Opening its link on this phone brings you here by itself."
-            )
-        ) {
+        StartPage(title: Text(title), line: Text(line)) {
             Section {
-                ChoiceRow(title: "Scan Their QR Code") {
-                    path.append(.scanCode)
-                } icon: {
-                    IconTile(mark: .symbol("qrcode.viewfinder"), colour: .tileTeal)
+                NavigationLink(value: StartStep.scanCode(whose)) {
+                    ChoiceLabel(title: whose == .theirs ? "Scan Their QR Code" : "Scan the QR Code") {
+                        IconTile(mark: .symbol("qrcode.viewfinder"), colour: .tileTeal)
+                    }
                 }
-                ChoiceRow(title: "Paste the Link") {
-                    lookUp(UIPasteboard.general.string)
-                } icon: {
-                    IconTile(mark: .symbol("doc.on.clipboard"), colour: .tileNavy)
+                LabeledContent {
+                    // iOS's own button: it pastes without asking, and is grey while nothing fits
+                    PasteButton(payloadType: PastedInvite.self) { pasted in
+                        if let text = pasted.first?.text { lookUp(text) }
+                    }
+                    .buttonBorderShape(.capsule)
+                } label: {
+                    ChoiceLabel(title: "The Invite's Link", line: "Copy it first") {
+                        IconTile(mark: .symbol("link"), colour: .tileNavy)
+                    }
                 }
-                ChoiceRow(title: "Choose a Picture of the Code") {
-                    isPickingPicture = true
-                } icon: {
-                    IconTile(mark: .symbol("photo"), colour: .tilePurple)
+                PhotosPicker(selection: $picture, matching: .images) {
+                    ChoiceLabel(title: "Choose a Picture of the Code") {
+                        IconTile(mark: .symbol("photo"), colour: .tilePurple)
+                    }
                 }
+                .tint(.primary)
             }
-            if isLooking {
+            if work.isRunning {
                 Section { ProgressView("Looking up the invite…") }
             }
         } buttons: {
             EmptyView()
         }
-        .photosPicker(isPresented: $isPickingPicture, selection: $picture, matching: .images)
         .onChange(of: picture) {
             guard let picked = picture else { return }
             picture = nil
-            Task {
+            work.run {
                 let data = try? await picked.loadTransferable(type: Data.self)
-                lookUp(data.flatMap(QRPicture.text))
+                return data.flatMap(QRPicture.text)
+            } then: { text in
+                if let text { lookUp(text) } else { problem = Problem(doing: .picture, why: .notAnInvite) }
             }
         }
         .problemAlert($problem)
+        .ends(work)
     }
 
     /// Nothing is sent: the invite is only read.
-    private func lookUp(_ text: String?) {
-        guard !isLooking else { return }
-        isLooking = true
-        Task {
-            switch await model.lookUp(invite: text ?? "") {
-            case .success(let invite): path.append(.follow(invite))
+    private func lookUp(_ text: String) {
+        work.run {
+            await model.lookUp(invite: text)
+        } then: { found in
+            switch found {
+            case .success(let invite): path.append(.follow(invite, whose))
             case .failure(let error): problem = error.problem
             }
-            isLooking = false
         }
+    }
+
+    private var title: LocalizedStringKey {
+        switch whose {
+        case .theirs: "Follow someone"
+        case .yours: "Follow your other phone"
+        }
+    }
+
+    private var line: LocalizedStringKey {
+        switch whose {
+        case .theirs: "Ask them to open Settings › Sharing in their Sukrara and send you an invite."
+        case .yours: "On the phone that has your glucose, open Settings › Sharing in Sukrara and create an invite."
+        }
+    }
+}
+
+/// What the clipboard has of an invite: a link, or a message with one.
+nonisolated struct PastedInvite: Transferable {
+    let text: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation(importing: { (link: URL) in PastedInvite(text: link.absoluteString) })
+        ProxyRepresentation(importing: { (text: String) in PastedInvite(text: text) })
     }
 }
 
@@ -84,10 +111,10 @@ enum QRPicture {
 /// *Follow Ana?*: nothing is sent before *Follow*.
 struct FollowPage: View {
     let invite: InviteFacts
-    @Binding var path: [StartStep]
+    let whose: Whose
     @Environment(AppModel.self) private var model
     @State private var name = ""
-    @State private var isWorking = false
+    @State private var work = PageWork()
     @State private var problem: Problem?
 
     var body: some View {
@@ -95,54 +122,69 @@ struct FollowPage: View {
             Section {
                 VStack(spacing: 8) {
                     PersonPicture(name: invite.by, side: 96).padding(.bottom, 8)
-                    Text("Follow \(invite.by)?").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text(
-                        "\(invite.by) invited you to see their glucose. Nothing is shared until they allow this phone."
-                    )
-                    .foregroundStyle(.secondary)
+                    Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text(line).foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             }
             Section {
-                LabeledContent("Your Name") {
+                LabeledContent(whose == .theirs ? "Your Name" : "This iPhone's Name") {
                     TextField("Optional", text: $name)
                         .multilineTextAlignment(.trailing)
-                        .textContentType(.givenName)
+                        .textContentType(whose == .theirs ? .givenName : nil)
                         .submitLabel(.done)
                 }
             } footer: {
-                Text("So \(invite.by) knows who is asking.")
+                switch whose {
+                case .theirs: Text("So \(invite.by) knows who is asking.")
+                case .yours: Text("So you know it in the list on your other phone.")
+                }
             }
         }
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 14) {
-                Text("The name and picture come from the invite. Follow only if you know who sent you this link.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                Button {
-                    follow()
-                } label: {
-                    MainLabel(title: "Follow", isWorking: isWorking)
+                if whose == .theirs {
+                    Text("The name and picture come from the invite. Follow only if you know who sent you this link.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
-                .mainButton()
+                Button(action: follow) { MainLabel(title: "Follow", isWorking: work.isRunning) }
+                    .mainButton()
             }
             .padding(.horizontal, 28)
             .padding(.bottom, 8)
         }
         .problemAlert($problem)
+        .onDisappear {
+            // left without *Follow*, a link that was opened isn't offered again
+            if model.link.opened == invite, model.link.state == .none { Task { await model.forgetInvite() } }
+        }
+        .ends(work)
     }
 
     private func follow() {
-        guard !isWorking else { return }
-        isWorking = true
-        Task {
-            problem = await model.join(invite, as: name.trimmingCharacters(in: .whitespaces))
-            isWorking = false
-            if problem == nil { path.append(.silentLow(.theirs)) }
+        work.run {
+            await model.join(invite, whose: whose, as: name.trimmingCharacters(in: .whitespaces))
+        } then: {
+            problem = $0
+        }
+    }
+
+    private var title: LocalizedStringKey {
+        switch whose {
+        case .theirs: "Follow \(invite.by)?"
+        case .yours: "Follow your other phone?"
+        }
+    }
+
+    private var line: LocalizedStringKey {
+        switch whose {
+        case .theirs: "\(invite.by) invited you to see their glucose. Nothing is shared until they allow this phone."
+        case .yours: "The invite is from \(invite.by). Nothing is shared until you allow this iPhone there."
         }
     }
 }

@@ -8,56 +8,64 @@ import UIKit
 
 /// *Where does your glucose come from?*
 struct WhereFromPage: View {
-    @Binding var path: [StartStep]
+    let chosen: () -> Void
     @Environment(AppModel.self) private var model
-    @State private var notYet = false
+    @State private var work = PageWork()
     @State private var problem: Problem?
 
     var body: some View {
         StartPage(title: Text("Where does your glucose come from?")) {
             Section {
-                ChoiceRow(
-                    title: "Sukrara reads your sensor", line: "FreeStyle Libre 3 and 3 Plus, every minute"
-                ) {
-                    Task {
-                        problem = await model.choose(.yours, .sensor)
-                        if problem == nil { path.append(.silentLow(.yours)) }
+                Button(action: readSensor) {
+                    HStack {
+                        ChoiceLabel(
+                            title: "Sukrara reads your sensor", line: "FreeStyle Libre 3 and 3 Plus, every minute"
+                        ) {
+                            IconTile(mark: .own("dia-sensor"), colour: .tileNavy)
+                        }
+                        if work.isRunning { ProgressView() }
                     }
-                } icon: {
-                    IconTile(mark: .own("dia-sensor"), colour: .tileNavy)
                 }
+                .tint(.primary)
             }
             Section("Through Another App or Website") {
-                ChoiceRow(title: "LibreLinkUp", line: "The Libre app shares it, about 30 s late", action: later) {
-                    ServiceLogo(name: "librelinkup")
-                }
-                ChoiceRow(title: "Dexcom Share", line: "The Dexcom app sends it there", action: later) {
-                    ServiceLogo(name: "dexcom")
-                }
-                ChoiceRow(title: "MiniMed CareLink", line: "From an insulin pump", action: later) {
-                    ServiceLogo(name: "carelink")
-                }
-                ChoiceRow(title: "Nightscout", line: "Your own site, about 2 min late", action: later) {
-                    ServiceLogo(name: "nightscout")
-                }
-                ChoiceRow(title: "Another Sukrara", line: "A phone that already reads it") {
-                    path.append(.followSomeone)
-                } icon: {
-                    IconTile(mark: .own("sukrara"), colour: .tileTeal)
+                LaterSource(title: "LibreLinkUp", line: "The Libre app shares it, about 30 s late", logo: "librelinkup")
+                LaterSource(title: "Dexcom Share", line: "The Dexcom app sends it there", logo: "dexcom")
+                LaterSource(title: "MiniMed CareLink", line: "From an insulin pump", logo: "carelink")
+                LaterSource(title: "Nightscout", line: "Your own site, about 2 min late", logo: "nightscout")
+                NavigationLink(value: StartStep.followSomeone(.yours)) {
+                    ChoiceLabel(title: "Another Sukrara", line: "Your other phone, which already reads it") {
+                        IconTile(mark: .own("sukrara"), colour: .tileTeal)
+                    }
                 }
             }
         } buttons: {
             EmptyView()
         }
-        .alert("Not in This Version Yet", isPresented: $notYet) {
-            Button("OK") {}
-        } message: {
-            Text("Sukrara for iPhone can't sign in there yet.")
-        }
         .problemAlert($problem)
+        .ends(work)
     }
 
-    private func later() { notYet = true }
+    private func readSensor() {
+        work.run {
+            await model.choose(.yours, .sensor)
+        } then: {
+            problem = $0
+            if $0 == nil { chosen() }
+        }
+    }
+}
+
+/// A source this version can't read yet: in its place, greyed.
+private struct LaterSource: View {
+    let title: LocalizedStringKey
+    let line: LocalizedStringKey
+    let logo: String
+
+    var body: some View {
+        ChoiceLabel(title: title, line: line) { ServiceLogo(name: logo) }
+            .greyedRow(.notYet, says: Greyed.notYet.reason)
+    }
 }
 
 /// A service's own icon.
@@ -76,11 +84,33 @@ private struct ServiceLogo: View {
     }
 }
 
+/// One page of the pairing, in the first start and from home.
+struct SensorStepPage: View {
+    let step: SensorStep
+    let answer: (SensorAnswer) -> Void
+
+    var body: some View {
+        switch step {
+        case .scan(let atOnce): ScanSensorPage(atOnce: atOnce, found: found)
+        case .libreAppHasIt: LibreAppHasItPage(answer: answer)
+        case .stopLibreApp: StopLibreAppPage(found: found)
+        }
+    }
+
+    private func found(_ outcome: ScanOutcome) {
+        switch outcome {
+        case .paired: answer(.paired)
+        case .libreAppHasIt: answer(.next(.libreAppHasIt))
+        }
+    }
+}
+
 /// *Scan your sensor*. The sheet that reads it is iOS's own: it opens with the page, and again with the button.
-struct ScanSensorPage: View {
-    @Binding var path: [StartStep]
+private struct ScanSensorPage: View {
+    let atOnce: Bool
+    let found: (ScanOutcome) -> Void
     @Environment(AppModel.self) private var model
-    @State private var isScanning = false
+    @State private var work = PageWork()
     @State private var hasOpened = false
     @State private var problem: Problem?
 
@@ -98,44 +128,43 @@ struct ScanSensorPage: View {
                 Text("Hold the top of the iPhone to the sensor until it vibrates.")
             }
         } buttons: {
-            Button(action: scan) { MainLabel(title: "Scan", isWorking: isScanning) }.mainButton()
+            Button(action: scan) { MainLabel(title: "Scan", isWorking: work.isRunning) }.mainButton()
         }
         .task {
-            guard !hasOpened else { return }
+            guard atOnce, !hasOpened else { return }
             hasOpened = true
             scan()
         }
         .problemAlert($problem)
+        .ends(work)
     }
 
-    private func scan() {
-        guard !isScanning else { return }
-        isScanning = true
-        Task {
-            (path, problem) = await path.afterScan(model)
-            isScanning = false
-        }
-    }
+    private func scan() { work.scan(model, $problem, found) }
 }
 
-extension [StartStep] {
-    /// Where a scan leads. Closing iOS's sheet is no problem: the page is still there.
-    fileprivate func afterScan(_ model: AppModel) async -> ([StartStep], Problem?) {
-        switch await model.scanSensor() {
-        case .success(.paired): (self + [.levels], nil)
-        case .success(.libreAppHasIt): (self + [.libreAppHasIt], nil)
-        case .failure(let error): (self, error.problem.why == .cancelled ? nil : error.problem)
+extension PageWork {
+    /// Closing iOS's sheet is no problem: the page is still there.
+    fileprivate func scan(
+        _ model: AppModel, _ problem: Binding<Problem?>, _ found: @escaping (ScanOutcome) -> Void
+    ) {
+        run {
+            await model.scanSensor()
+        } then: { result in
+            switch result {
+            case .success(let outcome): found(outcome)
+            case .failure(let error): if error.problem.why != .cancelled { problem.wrappedValue = error.problem }
+            }
         }
     }
 }
 
 /// Only if the Libre app has the sensor: its account proves whose it is.
-struct LibreAppHasItPage: View {
-    @Binding var path: [StartStep]
+private struct LibreAppHasItPage: View {
+    let answer: (SensorAnswer) -> Void
     @Environment(AppModel.self) private var model
     @State private var email = ""
     @State private var password = ""
-    @State private var isWorking = false
+    @State private var work = PageWork()
     @State private var problem: Problem?
     @FocusState private var focus: Field?
 
@@ -166,31 +195,31 @@ struct LibreAppHasItPage: View {
                 Text("Sent only to LibreView, and kept on this phone.")
             }
         } buttons: {
-            Button(action: signIn) { MainLabel(title: "Sign In", isWorking: isWorking) }
+            Button(action: signIn) { MainLabel(title: "Sign In", isWorking: work.isRunning) }
                 .mainButton()
                 .greyed(.unless(!email.isEmpty && !password.isEmpty, "Type the email and the password"))
-            // back to the choice of a source: this phone can still follow or read an account
-            Button("Keep It in the Libre App") { path = [.whereFrom] }.quietButton()
+            Button("Keep It in the Libre App") { answer(.left) }.quietButton()
         }
         .problemAlert($problem)
+        .ends(work)
     }
 
     private func signIn() {
-        guard !isWorking, !email.isEmpty, !password.isEmpty else { return }
-        isWorking = true
-        Task {
-            problem = await model.signInToLibreView(email: email, password: password)
-            isWorking = false
-            if problem == nil { path.append(.stopLibreApp) }
+        guard !email.isEmpty, !password.isEmpty else { return }
+        work.run {
+            await model.signInToLibreView(email: email, password: password)
+        } then: {
+            problem = $0
+            if $0 == nil { answer(.next(.stopLibreApp)) }
         }
     }
 }
 
 /// No app can stop another one on an iPhone: the person does.
-struct StopLibreAppPage: View {
-    @Binding var path: [StartStep]
+private struct StopLibreAppPage: View {
+    let found: (ScanOutcome) -> Void
     @Environment(AppModel.self) private var model
-    @State private var isScanning = false
+    @State private var work = PageWork()
     @State private var problem: Problem?
 
     var body: some View {
@@ -211,18 +240,14 @@ struct StopLibreAppPage: View {
             }
         } buttons: {
             Button {
-                guard !isScanning else { return }
-                isScanning = true
-                Task {
-                    (path, problem) = await path.afterScan(model)
-                    isScanning = false
-                }
+                work.scan(model, $problem, found)
             } label: {
-                MainLabel(title: "Take Over the Sensor", isWorking: isScanning)
+                MainLabel(title: "Take Over the Sensor", isWorking: work.isRunning)
             }
             .mainButton()
         }
         .problemAlert($problem)
+        .ends(work)
     }
 }
 
@@ -258,6 +283,7 @@ private struct LevelsList: View {
     let kinds: [AlertKind]
     @Binding var problem: Problem?
     @State private var draft: AlertsDraft
+    @State private var work = PageWork()
 
     init(model: AppModel, kinds: [AlertKind], problem: Binding<Problem?>) {
         self.model = model
@@ -269,8 +295,9 @@ private struct LevelsList: View {
     var body: some View {
         StartPage(
             title: Text("Check your alert levels"),
-            line: Text("In \(model.look.unit.symbol). Nothing is saved until you confirm.")
+            line: Text("Nothing is saved until you confirm.")
         ) {
+            Section { UnitRow(problem: $problem) }
             Section {
                 ForEach(kinds, id: \.self) { kind in
                     NavigationLink {
@@ -282,15 +309,18 @@ private struct LevelsList: View {
             }
         } buttons: {
             Button {
-                Task {
-                    problem = await model.set(alerts: draft.rules)
-                    if problem == nil { await model.finishSetUp() }
+                work.run {
+                    await model.set(alerts: draft.rules)
+                } then: {
+                    problem = $0
+                    if $0 == nil { Task { await model.finishSetUp() } }
                 }
             } label: {
-                MainLabel(title: "Confirm Levels")
+                MainLabel(title: "Confirm Levels", isWorking: work.isRunning)
             }
             .mainButton()
             Button("Later") { Task { await model.finishSetUp() } }.quietButton()
         }
+        .ends(work)
     }
 }

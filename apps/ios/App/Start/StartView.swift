@@ -3,56 +3,86 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// The steps of the first start. A follower: invite, silent mode, permissions, home. Someone with a sensor: where from,
-/// silent mode, permissions, the scan (and the Libre app, if it has the sensor), levels, home.
-enum StartStep: Hashable {
-    case whereFrom
-    case followSomeone
-    case scanCode
-    case follow(InviteFacts)
-    case silentLow(Whose)
-    case permissions(Whose)
-    case permissionsOff(Whose)
-    case scanSensor
-    case libreAppHasIt
-    case stopLibreApp
-    case levels
-
-    /// What comes when the permissions are settled: a follower is done.
-    static func afterPermissions(_ whose: Whose) -> StartStep? { whose == .yours ? .scanSensor : nil }
-}
-
-/// The first start: one question a page, iOS's own back button, and no way to a silent low by accident.
+/// The first start: one question a page, iOS's own back button, and no way to a silent low by accident. It begins where
+/// the facts say, so that one iOS ended goes on.
 struct StartView: View {
     @Environment(AppModel.self) private var model
     @State private var path: [StartStep]
+    /// Opened on a page of the debug builds, which stays.
+    private let isFixed: Bool
+    @State private var hasBegun = false
 
-    init(path: [StartStep] = []) { self.path = path }
+    init(path: [StartStep]? = nil) {
+        self.path = path ?? []
+        isFixed = path != nil
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
-            WhosePage(path: $path)
+            WhosePage()
                 .navigationDestination(for: StartStep.self) { step in
-                    switch step {
-                    case .whereFrom: WhereFromPage(path: $path)
-                    case .followSomeone: FollowSomeonePage(path: $path)
-                    case .scanCode: ScanCodePage(path: $path)
-                    case .follow(let invite): FollowPage(invite: invite, path: $path)
-                    case .silentLow(let whose): SilentLowPage(whose: whose, path: $path)
-                    case .permissions(let whose): PermissionsPage(whose: whose, path: $path)
-                    case .permissionsOff(let whose): PermissionsOffPage(whose: whose, path: $path)
-                    case .scanSensor: ScanSensorPage(path: $path)
-                    case .libreAppHasIt: LibreAppHasItPage(path: $path)
-                    case .stopLibreApp: StopLibreAppPage(path: $path)
-                    case .levels: LevelsPage()
+                    Group {
+                        switch step {
+                        case .whereFrom: WhereFromPage(chosen: goOn)
+                        case .followSomeone(let whose): FollowSomeonePage(whose: whose, path: $path)
+                        case .scanCode(let whose): ScanCodePage(whose: whose, path: $path)
+                        case .follow(let invite, let whose): FollowPage(invite: invite, whose: whose)
+                        case .silentLow: SilentLowPage { path.append(.permissions) }
+                        case .permissions: PermissionsPage(refused: { path.append(.permissionsOff) }, goOn: settled)
+                        case .permissionsOff: PermissionsOffPage(goOn: settled)
+                        case .sensor(let step):
+                            SensorStepPage(step: step) { answer in
+                                switch answer {
+                                case .next(let next): path.append(.sensor(next))
+                                // set up before, the app is home by now
+                                case .paired: if !model.phone.setUp { path.append(.levels) }
+                                // this phone can still follow, or read an account
+                                case .left: path = [.whereFrom]
+                                }
+                            }
+                        case .levels: LevelsPage()
+                        }
                     }
+                    // the request is out: nothing before it can be answered again
+                    .navigationBarBackButtonHidden(model.source.isLinked && path.count == 1 && !isFixed)
                 }
         }
-        // the invite's link starts at *Follow Ana?*
-        .onChange(of: model.opened, initial: true) {
-            guard let invite = model.opened else { return }
-            path = [.follow(invite)]
-            model.opened = nil
+        .onAppear {
+            guard !hasBegun, !isFixed else { return }
+            hasBegun = true
+            begin()
+        }
+        .onChange(of: model.link.opened) { if let invite { path = [.follow(invite, .theirs)] } }
+        // asked, also when the answer came after *Back*: the request is out, and the way on is after it
+        .onChange(of: model.link.state) { if case .requested = model.link.state { goOn() } }
+    }
+
+    /// Its link was opened, which starts at *Follow Ana?*
+    private var invite: InviteFacts? { model.link.state == .none ? model.link.opened : nil }
+
+    private func begin() {
+        if let invite {
+            path = [.follow(invite, .theirs)]
+        } else if let steps = StartStep.resumed(model.source, model.phone) {
+            path = steps
+        } else {
+            Task { await model.finishSetUp() }
+        }
+    }
+
+    /// The source is chosen. After *Follow* there is no way back to another one: the request is sent, and home has its
+    /// *Cancel Request*.
+    private func goOn() {
+        guard let next = StartStep.afterSource(model.source, model.phone) else { return }
+        if model.source.isLinked { path = [next] } else { path.append(next) }
+    }
+
+    /// The permissions are answered.
+    private func settled() {
+        if let next = StartStep.afterPermissions(model.source) {
+            path.append(next)
+        } else {
+            Task { await model.finishSetUp() }
         }
     }
 }
@@ -61,6 +91,8 @@ struct StartView: View {
 struct StartPage<Rows: View, Buttons: View>: View {
     let title: Text
     var line: Text?
+    /// The line is about safety: not in grey, which is too light for it.
+    var isLineSafety = false
     @ViewBuilder let rows: Rows
     @ViewBuilder let buttons: Buttons
 
@@ -69,7 +101,7 @@ struct StartPage<Rows: View, Buttons: View>: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     title.font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    if let line { line.foregroundStyle(.secondary) }
+                    if let line { line.foregroundStyle(isLineSafety ? .primary : .secondary) }
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
                 .listRowBackground(Color.clear)
@@ -100,37 +132,30 @@ struct MainLabel: View {
     }
 }
 
-/// A row that leads on: its icon, what it is, a line.
-struct ChoiceRow<Icon: View>: View {
+/// The label of a choice: its icon, what it is, a line. In a `NavigationLink` where it opens a page, in a button where it
+/// does something here.
+struct ChoiceLabel<Icon: View>: View {
     let title: LocalizedStringKey
     var line: LocalizedStringKey?
-    let action: () -> Void
     @ViewBuilder let icon: Icon
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                icon
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(.primary)
-                    if let line { Text(line).font(.subheadline).foregroundStyle(.secondary) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+        HStack(spacing: 14) {
+            icon
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(.primary)
+                if let line { Text(line).font(.subheadline).foregroundStyle(.secondary) }
             }
-            .contentShape(.rect)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .tint(.primary)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }
 
 /// *Whose glucose will Sukrara show?*
 private struct WhosePage: View {
-    @Binding var path: [StartStep]
     @ScaledMetric(relativeTo: .title) private var side: CGFloat = 72
 
     var body: some View {
@@ -154,24 +179,25 @@ private struct WhosePage: View {
                 .listRowBackground(Color.clear)
             }
             Section {
-                ChoiceRow(title: "Yours", line: "From your sensor, or an account that has it") {
-                    path.append(.whereFrom)
-                } icon: {
-                    Image(systemName: "person.fill").font(.title2).foregroundStyle(Color.accentColor).frame(width: 40)
+                NavigationLink(value: StartStep.whereFrom) {
+                    ChoiceLabel(title: "Yours", line: "From your sensor, or an account that has it") {
+                        Image(systemName: "person.fill").font(.title2).foregroundStyle(Color.accentColor)
+                            .frame(width: 40)
+                    }
                 }
-                ChoiceRow(title: "Someone else's", line: "Someone you care for, from their Sukrara") {
-                    path.append(.followSomeone)
-                } icon: {
-                    Image(systemName: "person.2.fill").font(.title2).foregroundStyle(Color.accentColor).frame(width: 40)
+                NavigationLink(value: StartStep.followSomeone(.theirs)) {
+                    ChoiceLabel(title: "Someone else's", line: "Someone you care for, from their Sukrara") {
+                        Image(systemName: "person.2.fill").font(.title2).foregroundStyle(Color.accentColor)
+                            .frame(width: 40)
+                    }
                 }
-            } footer: {
-                Text("You can change it any time in Settings › Source.")
             }
             Section {
             } footer: {
                 Text(
                     "Sukrara isn't a medical device: values can be wrong, late or missing, and alerts may not ring. Check your sensor's app or a meter, and ask your doctor, before you decide on a treatment."
                 )
+                .foregroundStyle(.primary)
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)

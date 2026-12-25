@@ -8,12 +8,12 @@ import UIKit
 
 /// *Should a low ring in silent mode too?* Nothing is chosen for the person: a silent low is never an accident.
 struct SilentLowPage: View {
-    let whose: Whose
-    @Binding var path: [StartStep]
+    let goOn: () -> Void
     @Environment(AppModel.self) private var model
     @State private var rings: Bool?
     @State private var veryLow = true
     @State private var noReadings = true
+    @State private var work = PageWork()
     @State private var problem: Problem?
 
     var body: some View {
@@ -22,8 +22,9 @@ struct SilentLowPage: View {
         StartPage(
             title: Text("Should a low ring in silent mode too?"),
             line: Text(
-                "A low is below \(Words.localNumber(AlertLimits.threshold(.low).text(rules[.low].threshold, unit))). At night, one that stays silent can be missed."
-            )
+                "A low is below \(Words.levelValue(.low, rules[.low].threshold, unit)). At night, one that stays silent can be missed."
+            ),
+            isLineSafety: true
         ) {
             Section {
                 AnswerRow(
@@ -49,12 +50,14 @@ struct SilentLowPage: View {
             } footer: {
                 Text("Change it any time in Settings › Alerts.")
             }
+            Section { UnitRow(problem: $problem) }
         } buttons: {
-            Button(action: next) { MainLabel(title: "Continue") }
+            Button(action: next) { MainLabel(title: "Continue", isWorking: work.isRunning) }
                 .mainButton()
                 .greyed(.unless(rings != nil, "Choose what a low does"))
         }
         .problemAlert($problem)
+        .ends(work)
     }
 
     private func next() {
@@ -63,10 +66,34 @@ struct SilentLowPage: View {
         rules[.low].alarm = rings
         rules[.veryLow].alarm = veryLow
         rules[.noData].alarm = noReadings
-        Task {
-            problem = await model.set(alerts: rules)
-            if problem == nil { path.append(.permissions(whose)) }
+        work.run {
+            await model.set(alerts: rules)
+        } then: {
+            problem = $0
+            if $0 == nil { goOn() }
         }
+    }
+}
+
+/// *Unit*, where levels are read before Settings was ever opened.
+struct UnitRow: View {
+    @Binding var problem: Problem?
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Picker("Unit", selection: unit) {
+            ForEach(GlucoseUnit.allCases, id: \.self) { Text(verbatim: $0.symbol).tag($0) }
+        }
+    }
+
+    private var unit: Binding<GlucoseUnit> {
+        Binding(
+            get: { model.look.unit },
+            set: { new in
+                var look = model.look
+                look.unit = new
+                Task { problem = await model.set(look: look) }
+            })
     }
 }
 
@@ -100,85 +127,65 @@ private struct AnswerRow: View {
 
 /// *Let alerts reach you*: what iOS will ask, before it does. One button (Apple: never *Allow* or *Later* of our own).
 struct PermissionsPage: View {
-    let whose: Whose
-    @Binding var path: [StartStep]
+    let refused: () -> Void
+    let goOn: () -> Void
     @Environment(AppModel.self) private var model
-    @State private var isAsking = false
+    @State private var work = PageWork()
 
     var body: some View {
+        let readsSensor = model.source.readsSensor
         StartPage(
             title: Text("Let alerts reach you"),
-            line: whose == .yours
+            line: readsSensor
                 ? Text("iPhone asks you about all three. With one of them off, an alert can be missed.")
                 : Text("iPhone asks you about both. With one of them off, an alert can be missed.")
         ) {
             Section {
                 PermissionRow(permission: .notifications, state: .notAsked)
                 PermissionRow(permission: .alarms, state: .notAsked)
-                if whose == .yours { PermissionRow(permission: .bluetooth, state: .notAsked) }
+                if readsSensor { PermissionRow(permission: .bluetooth, state: .notAsked) }
             }
         } buttons: {
-            Button(action: ask) { MainLabel(title: "Continue", isWorking: isAsking) }.mainButton()
+            Button(action: ask) { MainLabel(title: "Continue", isWorking: work.isRunning) }.mainButton()
         }
+        .ends(work)
     }
 
     private func ask() {
-        guard !isAsking else { return }
-        isAsking = true
-        Task {
-            await model.askToAlert(bluetooth: whose == .yours)
-            isAsking = false
-            if model.phone.canAlert(bluetooth: whose == .yours) {
-                if let next = await model.goOn(from: whose) { path.append(next) }
-            } else {
-                path.append(.permissionsOff(whose))
-            }
+        let readsSensor = model.source.readsSensor
+        work.run {
+            await model.askToAlert(bluetooth: readsSensor)
+        } then: {
+            if model.phone.canAlert(readsSensor: readsSensor) { goOn() } else { refused() }
         }
-    }
-}
-
-extension PhoneFacts {
-    /// Nothing the alerts need was refused.
-    nonisolated func canAlert(bluetooth needsBluetooth: Bool) -> Bool {
-        notifications != .denied && alarms != .denied && (!needsBluetooth || bluetooth != .denied)
-    }
-}
-
-extension AppModel {
-    /// After the permissions: the sensor; nil = home, for a follower is done.
-    fileprivate func goOn(from whose: Whose) async -> StartStep? {
-        let next = StartStep.afterPermissions(whose)
-        if next == nil { await finishSetUp() }
-        return next
     }
 }
 
 /// After *Don't Allow*: iOS asks only once, so the way is its Settings.
 struct PermissionsOffPage: View {
-    let whose: Whose
-    @Binding var path: [StartStep]
+    let goOn: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         let phone = model.phone
+        let readsSensor = model.source.readsSensor
+        let isFine = phone.canAlert(readsSensor: readsSensor)
         StartPage(
-            title: Text(phone.notifications == .denied ? "Notifications are off" : "Something is off"),
-            line: phone.notifications == .denied && phone.alarms == .allowed
-                ? Text(
-                    "Only what rings like an alarm can reach you now. iPhone asks just once: turn them on in Settings.")
-                : Text("An alert can be missed like this. iPhone asks just once: turn it on in Settings.")
+            title: isFine
+                ? Text("Alerts can reach you now") : Text(verbatim: Words.off(phone, readsSensor: readsSensor)),
+            line: isFine ? nil : Text(line(phone, readsSensor))
         ) {
             Section {
                 PermissionRow(permission: .notifications, state: phone.notifications)
                 PermissionRow(permission: .alarms, state: phone.alarms)
-                if whose == .yours { PermissionRow(permission: .bluetooth, state: phone.bluetooth) }
+                if readsSensor { PermissionRow(permission: .bluetooth, state: phone.bluetooth) }
             } footer: {
-                Text("Sukrara sees it by itself when you come back.")
+                if !isFine { Text("Sukrara sees it by itself when you come back.") }
             }
         } buttons: {
-            if phone.canAlert(bluetooth: whose == .yours) {
-                Button(action: next) { MainLabel(title: "Continue") }.mainButton()
+            if isFine {
+                Button(action: goOn) { MainLabel(title: "Continue") }.mainButton()
             } else {
                 Button {
                     let page =
@@ -189,12 +196,21 @@ struct PermissionsOffPage: View {
                     MainLabel(title: "Open Settings")
                 }
                 .mainButton()
-                Button("Continue Without Them", action: next).quietButton()
+                Button("Continue Anyway", action: goOn).quietButton()
             }
         }
     }
 
-    private func next() {
-        Task { if let next = await model.goOn(from: whose) { path.append(next) } }
+    private func line(_ phone: PhoneFacts, _ readsSensor: Bool) -> LocalizedStringKey {
+        switch (
+            phone.notifications == .denied, phone.alarms == .denied, readsSensor && phone.bluetooth == .denied
+        ) {
+        case (true, false, false):
+            "Only what rings like an alarm can reach you now. iPhone asks just once: turn them on in Settings."
+        case (false, true, false): "Nothing rings in silent mode now. iPhone asks just once: turn them on in Settings."
+        case (false, false, true):
+            "Without it there are no readings from the sensor. iPhone asks just once: turn it on in Settings."
+        default: "An alert can be missed like this. iPhone asks just once: turn them on in Settings."
+        }
     }
 }
