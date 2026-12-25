@@ -190,13 +190,16 @@ public sealed class UpdaterPlaceTests : IDisposable
         Assert.True(OwnPrograms.Patience < 60);
     }
 
-    /// <summary>Every program Sukrara's projects make for its folder is on the list.</summary>
+    /// <summary>Every program Sukrara's projects make for its folder is on the list. The widgets' is only in the Store's package,
+    /// which no updater of ours touches.</summary>
     [Fact]
     public void TheListHasEveryProgramOfTheFolder()
     {
         var src = Path.GetFullPath(Path.Combine(Testing.Contracts.Root, "..", "apps", "windows", "src"));
+        var package = File.ReadAllText(Path.Combine(src, "..", "package", "Package.targets"));
         var programs = Directory.EnumerateFiles(src, "*.csproj", SearchOption.AllDirectories)
-            .Where(p => File.ReadAllText(p).Contains("<OutputType>WinExe</OutputType>", StringComparison.Ordinal))
+            .Where(p => File.ReadAllText(p).Contains("<OutputType>WinExe</OutputType>", StringComparison.Ordinal)
+                && !package.Contains($"/{Path.GetFileName(p)}\"", StringComparison.Ordinal))
             .Select(p => Path.GetFileNameWithoutExtension(p)!)
             // and the logic's, which another project makes (docs/67)
             .Append(Path.GetFileNameWithoutExtension(LogicCommand.Java));
