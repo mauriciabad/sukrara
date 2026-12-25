@@ -391,14 +391,14 @@ import Testing
     @Test func yesWhileASourceReadsAsksBesideIt() {
         let settings = SettingsModel(
             store: scratchStore(), follow: FollowModel(status: .notFollowing, actions: nil), version: "t")
-        settings.source.choose(.nightscout)
+        settings.source.choose(SourceSpec(kind: .nightscout))
         settings.store.set("https://site.example.org", for: MacSettings.nightscoutURL)
         let setup = SetupModel(settings: settings)
         setup.complete(.welcome)
         setup.pickedPhone = true
         setup.choosePhone()
         #expect(setup.flow.current == .follow && setup.asksToFollow)
-        #expect(settings.source.stored == .nightscout || settings.source.running?.kind == .nightscout)
+        #expect(settings.source.stored == SourceSpec(kind: .nightscout))
         // no: the sources this Mac reads itself, as before
         setup.back()
         setup.pickedPhone = false
