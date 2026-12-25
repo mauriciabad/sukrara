@@ -224,8 +224,9 @@ hers. A dose typed for one person's log can cross it too. So `choose`, `patient`
 - `history` = the number of the last `readings` the window had taken when the person **answered**, not when the line left. Before it takes the number, the
   window looks whether what it asked about is still so (`StillSo`). An empty `readings` has a number like any other. The window forgets the number when the logic
   starts anew.
-- The logic compares it with the last one it sent **before anything else**, `whose` and the network included. Another number: `failed`, `changed`, and
-  nothing is changed or kept. Null = the window had taken none yet: right only while the logic has sent none; after that null is `changed` too.
+- The logic looks at it **before anything else**, `whose` and the network included. A number of another person's readings: `failed`, `changed`, and nothing is
+  changed or kept. The same person's that went out anew meanwhile (their trend is worked out in another way) are theirs still: an older number of theirs
+  is right. Null = the window had taken none yet: right only while the logic has sent none; after that null is `changed` too.
 - The window doesn't show `changed` as an error. It asks anew about what is so by then; if nothing is to be asked, the page shows how it is. **It never sends
   the same again by itself with another number**: nobody has answered for that history.
 
