@@ -164,14 +164,17 @@ struct SettingsFacts: Equatable {
     }
 
     var sourceLine: LocalizedStringResource {
-        if source.person == .theirs { return "Following \(Words.person(Followed(whose: .theirs, name: name)))" }
+        // an account may not say whose it is: then only what is read
+        if source.person == .theirs, let name {
+            return source.isLinked ? "Following \(name)" : "\(name) · \(Words.name(source.kind))"
+        }
         return switch source.kind {
         case .sensor: "Sukrara reads your sensor"
         case .libreLinkUp: "LibreLinkUp"
         case .dexcomShare: "Dexcom Share"
         case .careLink: "MiniMed CareLink"
         case .nightscout: "Nightscout"
-        case .sukrara: "Your other phone"
+        case .sukrara: source.person == .yours ? "Your other phone" : "Another Sukrara"
         case nil: "Not chosen yet"
         }
     }
