@@ -95,8 +95,9 @@ every source the Mac reads, and be woken by it.
       Looked at again at 08:30: still offline, not a word more on their site or status page. Apart from that: Java's hole CVE-2026-114938 ("java4shell") is
       cured in 21.0.13.1, which the kit has; the release script refuses any older one (`JAVA_LEAST`).
       And the copy that goes into a release is Adoptium's own of 2026-11-20, a month before the incident: GitHub compares it file by file with their
-      published zip at every push (run 51762452028: the same), and the script takes no other (`JDKS`). Left: their word on what happened, for it may
-      reach back further.
+      published zip at every push (run 51762452028: the same), and the script takes no other (`JDKS`). At 10:45 their server answered again, without a
+      word on what happened (their status page, news and support, and Eclipse's security page say nothing). Left: that word, or the *Owner's* that a
+      copy from before the incident is enough.
 
 ## 4. Everyone can use it
 
