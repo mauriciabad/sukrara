@@ -554,12 +554,9 @@ final class LiveLogic: Logic {
         var mine = new
         if !state.source.isLinked {
             mine.source = own.source
-        } else if alerts.mirroring,
-            let before = WearerSettings(own)
-        {
-            // the page showed the wearer's levels: one's own stay as they were, and a night nobody set here isn't set by it
-            mine = new.mirroring(before)
-            if new.night == alerts.settings.night { mine.night = own.night }
+        } else if alerts.mirroring {
+            // the page showed the wearer's levels
+            mine = new.keeping(own, shown: alerts.settings)
         }
         return mine
     }
