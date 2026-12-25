@@ -120,6 +120,15 @@ tasks.withType<Test>().configureEach {
             },
         ).withPropertyName("moduleManifests")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    // StoredFilesTest finds every store the modules' code names (this module's own src/ is an input already)
+    inputs
+        .files(
+            fileTree(rootDir) {
+                include("**/src/main/**/*.kt")
+                exclude("**/build/**", ".gradle/**", "build-logic/**")
+            },
+        ).withPropertyName("moduleCode")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 androidComponents {
