@@ -55,7 +55,7 @@ class ProcessTest {
                 assertTrue("no $state before ready: $before", before.any { state.isInstance(it) })
             }
             assertTrue(before.any { it is Beat && it.starting != null })
-            println("START: ready after ${p.ms(ready)} ms, nothing set up; longest silence ${p.longestSilence(ready)} ms")
+            println("START: ready after ${p.ms(ready)} ms, nothing set up; longest silence ${p.longestSilence(ready)}")
             var last = p.await("beat") { it is Beat && it.ran != null }
             repeat(3) {
                 val next = p.await("beat", 7) { it is Beat && it.ran != null }
@@ -551,7 +551,8 @@ class ProcessTest {
         println("FILLED: $n readings in ${Duration.ofNanos(System.nanoTime() - t).toMillis()} ms, ${db.length() / 1024} KB")
         LogicProcess(dir).use { p ->
             val ready = p.ready(120)
-            println("90 DAYS: ready with 14 after ${p.ms(ready)} ms, ${p.rows()} rows; longest silence ${p.longestSilence(ready)} ms")
+            println("90 DAYS: ready with 14 after ${p.ms(ready)} ms, ${p.rows()} rows; longest silence ${p.longestSilence(ready)}")
+            assertTrue("90 days: ${p.longestSilence(ready)}", p.longestSilence(ready).ms < LogicProcess.WITHOUT_A_LINE_MS)
             println("90 DAYS: all ${p.all(n - 1_500)} ms after the start, ${p.rows()} rows")
             assertTrue("${p.rows()} of $n", p.rows() > n - 1_500)
             println("MEMORY, 90 days sent: ${p.memory()}")
@@ -579,8 +580,8 @@ class ProcessTest {
         n: Int,
     ) = LogicProcess(dir).use { p ->
         val ready = p.ready()
-        println("$what: ready after ${p.ms(ready)} ms; longest silence ${p.longestSilence(ready)} ms")
-        assertTrue(p.longestSilence(ready) < 5_000)
+        println("$what: ready after ${p.ms(ready)} ms; longest silence ${p.longestSilence(ready)}")
+        assertTrue("$what: ${p.longestSilence(ready)}", p.longestSilence(ready).ms < LogicProcess.WITHOUT_A_LINE_MS)
         val all = p.all(n - 3_000)
         println("$what: ${p.rows()} of $n rows back $all ms after the start; ${File(dir, "histories/1").list()?.sorted()}")
         assertEquals(listOf(Damaged("readings")), p.got.map { it.m }.filterIsInstance<Damaged>())
