@@ -32,6 +32,8 @@ nonisolated enum SensorStep: Hashable, Sendable {
     /// The account a new sensor will belong to.
     case accountForNew
     case stopLibreApp
+    /// The sensor was scanned, and no first reading comes.
+    case noAnswer
 }
 
 /// What a step of the pairing led to.

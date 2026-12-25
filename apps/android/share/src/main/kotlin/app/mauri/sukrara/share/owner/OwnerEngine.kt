@@ -76,6 +76,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
 import app.mauri.sukrara.protocol.invite.NearbyPairing as PairingCode
 
 /**
@@ -674,6 +675,22 @@ class OwnerEngine(
     }
 
     /**
+     * What was kept of the identity is damaged and the person begins anew without a recovery code: its followers hear nothing
+     * more and are invited again. Never while the state is in use or may still be read.
+     */
+    suspend fun giveUp(): Boolean =
+        locked {
+            val kept = store.load()
+            if (owner != null || kept !is OwnerIdentityStore.Load.Unreadable || kept.transient) return@locked false
+            store.giveUp()
+            _state.value = OwnerShareState.NoIdentity
+            true
+        }
+
+    /** The log, the settings and the source's state again: the first one who may read them is there since. */
+    suspend fun sendShared() = locked { republishShared() }
+
+    /**
      * Restore from a recovery code. The UI gates it (setup's `RestoreGate`: this phone's sensor runs). Replaces an unreadable
      * identity only on success, and a working one only with [replaceExisting] (Backup › Replace this identity confirms
      * first; its followers are told once the restore is sure to work, see [replaceWith]); the identity this phone
@@ -780,7 +797,12 @@ class OwnerEngine(
                 } catch (_: Exception) {
                     false
                 }
-            if (!saved) return@locked endTelling(keep = true)
+            if (!saved) return@locked endTelling(keep = true, late = late?.notices.orEmpty().values)
+            // PROTOCOL-v2 "Replace the identity", 4: the old identity says nothing more but that it ended
+            val ended = (t.notices.values + late?.notices.orEmpty().values).mapTo(HashSet()) { it.id }
+            val old = setOf(s.identity(ctx.crypto).public.hex, s.device(ctx.crypto).public.hex)
+            val told = s.activeFollowers().mapTo(HashSet()) { it.key }
+            forgetWaiting { it.pubkey in old || (it.kind == Wire.KIND_WRAP && it.tag("p") in told && it.id !in ended) }
             endTelling(keep = false)
             halt()
             begin(scope, state)
@@ -788,11 +810,14 @@ class OwnerEngine(
         }
     }
 
-    /** The replace ends here; [keep]: the identity stays and the followers told get the key again. */
-    private suspend fun endTelling(keep: Boolean): Replace {
+    /** The replace ends here; [keep]: the identity stays and the followers told, [late] ones too, get the key again. */
+    private suspend fun endTelling(keep: Boolean, late: Collection<SignedEvent> = emptyList()): Replace {
+        val notices = (tellingNow?.notices.orEmpty().values + late).mapTo(HashSet()) { it.id }
         tellingNow = null
         replaceBusy = false
         _telling.value = null
+        // a notice that no relay took yet would tell them later that it ended
+        if (keep && notices.isNotEmpty()) forgetWaiting { it.id in notices }
         if (keep) owner?.let { s -> KeepIdentity(ctx)(s, now())?.let { apply(it) } }
         return Replace.Kept
     }
@@ -996,10 +1021,34 @@ class OwnerEngine(
     private suspend fun apply(step: Step, overBluetooth: Boolean = true) {
         val before = owner
         commit(step.state)
+        before?.let { withdraw(it, step.state) }
         step.publish.forEach { send(it, overBluetooth) }
         // a new epoch (rotation, conflict retry): the log and the settings again, encrypted to the new read key
         if (before != null && before.current.n != step.state.current.n) republishShared()
         if (before != null && before.activeWriters() != step.state.activeWriters()) subscribeWriters(step.state)
+    }
+
+    /**
+     * What waits and is for nobody any more goes before anything new is sent: every key and notice for whoever was just removed or
+     * left ([RemoveFollower] promises it, and may have replaced one that still waits), and with the last follower the glucose, the
+     * log and the alerts, which whoever has their key could still read. What waits for the others stays, or they would miss hours.
+     */
+    private fun withdraw(before: OwnerState, now: OwnerState) {
+        val active = now.activeFollowers().mapTo(HashSet()) { it.key }
+        val gone = before.activeFollowers().map { it.key }.filterTo(HashSet()) { it !in active }
+        if (gone.isEmpty()) return
+        val device =
+            before
+                .device(ctx.crypto)
+                .public.hex
+                .takeIf { active.isEmpty() }
+        forgetWaiting { it.pubkey == device || (it.kind == Wire.KIND_WRAP && it.tag("p") in gone) }
+    }
+
+    /** Nothing of [which] is sent any more, neither to a relay nor to a device nearby that asks what it missed. */
+    private fun forgetWaiting(which: (SignedEvent) -> Boolean) {
+        transport.forget(which)
+        nearby.forgetEvents(which)
     }
 
     private suspend fun commit(s: OwnerState) {

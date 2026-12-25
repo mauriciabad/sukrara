@@ -125,7 +125,7 @@ nonisolated extension LibreLinkUpSnapshot {
             answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t, at: now),
             // the one it says now, never one kept from the last time this account was read
             sensor: heard ? sensor.map { SensorInfo($0.sensor, renew: .libreApp) } : nil,
-            log: LogFacts(entries: treatments))
+            log: LogFacts(entries: treatments + deleted))
     }
 }
 
@@ -148,7 +148,7 @@ nonisolated extension DexcomShareSnapshot {
         guard running, !wanted.isEmpty, held == wanted else { return nil }
         return Heard(
             history: KeptHistory.id(.dexcomShare, held), readings: readings, answered: monitoring ? lastAnswer : nil,
-            why: state(at: now).why(since: readings.last?.t, at: now), log: LogFacts(entries: treatments))
+            why: state(at: now).why(since: readings.last?.t, at: now), log: LogFacts(entries: treatments + deleted))
     }
 }
 
@@ -179,7 +179,8 @@ nonisolated extension NightscoutSnapshot {
             answered: monitoring ? lastAnswer : nil, why: state(at: now).why(since: readings.last?.t, at: now),
             sensor: heard ? sensor.map { SensorInfo($0, renew: .itsApp) } : nil,
             log: LogFacts(
-                entries: treatments, locks: Dictionary(uniqueKeysWithValues: pulled.map { ($0, .nightscout) })))
+                entries: treatments + deleted, locks: Dictionary(uniqueKeysWithValues: pulled.map { ($0, .nightscout) })
+            ))
     }
 }
 

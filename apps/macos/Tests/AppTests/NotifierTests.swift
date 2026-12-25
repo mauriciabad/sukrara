@@ -56,13 +56,21 @@ final class FakeCenter: NotificationPosting {
         #expect(
             ids
                 == Set(
-                    plain + plain.map { $0 + ".treatment" } + plain.dropLast().map { $0 + ".update" }
+                    plain + plain.map { $0 + ".treatment" }
+                        + plain.dropLast().flatMap { [$0 + ".update", $0 + ".forget"] }
                         + [
                             AlertNotificationIDs.pumpCategory, AlertNotificationIDs.highCheckCategory,
                             AlertNotificationIDs.sensorEndedCategory,
                         ]))
         let categories = Notifier.categories(AlertText(language: .en))
         func actions(_ id: String) -> [String]? { categories.first { $0.identifier == id }?.actions.map(\.identifier) }
+        // it ends every alert: never where *Mute* was, and never without the question that Sukrara asks
+        let forget = categories.first {
+            $0.identifier == AlertNotificationIDs.alertMuteOnlyCategory + AlertNotificationIDs.forgetSuffix
+        }
+        #expect(
+            forget?.actions.map(\.identifier) == [AlertNotificationIDs.muteAction, AlertNotificationIDs.forgetAction])
+        #expect(forget?.actions.last?.options.contains(.foreground) == true)
         #expect(actions(AlertNotificationIDs.pumpCategory) == [])
         #expect(actions(AlertNotificationIDs.sensorEndedCategory) == [])
         #expect(

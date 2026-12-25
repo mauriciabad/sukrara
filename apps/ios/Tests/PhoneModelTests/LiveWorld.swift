@@ -6,6 +6,7 @@ import SukraraAlerts
 import SukraraCore
 import SukraraShare
 import SukraraTesting
+import Synchronization
 
 @testable import PhoneModel
 
@@ -18,32 +19,45 @@ final class LiveWorld {
     private(set) var wake = HandWake()
     private(set) var logic: LiveLogic
     private(set) var seen = Seen()
+    /// Who sends to the followers; made anew with each start of the app, as the real one.
+    typealias Shares = (LiveFiles) -> (engine: LiveShare.Engine, secrets: any SecretStoring)?
+    private let shares: Shares
+    /// The wake of the followers' alerts.
+    private(set) var followersWake = HandWake()
+    /// How often the app asked iOS for time, and how many pieces it hasn't given back.
+    let held = Held()
 
-    init(at now: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
+    init(at now: Date = Date(timeIntervalSince1970: 1_800_000_000), shares: @escaping Shares = { _ in nil }) {
         clock = FakeClock(now, steady: true)
-        logic = Self.make(desk, clock, notifier, wake, home)
+        self.shares = shares
+        logic = Self.make(desk, clock, notifier, wake, home, shares, followersWake, held)
     }
 
     isolated deinit { try? FileManager.default.removeItem(at: home) }
 
     private static func make(
-        _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL
+        _ desk: HandDesk, _ clock: FakeClock, _ notifier: Rings, _ wake: HandWake, _ home: URL, _ shares: Shares,
+        _ followersWake: HandWake, _ held: Held
     ) -> LiveLogic {
-        LiveLogic(
-            desk: desk, files: LiveFiles(paths: SukraraPaths(home: home)), notifier: notifier, outside: nil,
-            clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! })
+        let files = LiveFiles(paths: SukraraPaths(home: home))
+        return LiveLogic(
+            desk: desk, files: files, notifier: notifier, outside: nil,
+            clock: clock, wake: wake, zone: { TimeZone(identifier: "UTC")! }, shares: shares(files),
+            hold: { _ in held.take() }, followersWake: { followersWake })
     }
 
     /// Starts the hub; `source` and `history` are what the desk says at once.
     func start(
-        _ source: SourceFacts? = SourceFacts(person: .yours, kind: .sensor, pairing: .paired), _ history: String? = "me"
+        _ source: SourceFacts? = SourceFacts(person: .yours, kind: .sensor, pairing: .paired),
+        _ history: String? = "me",
+        opens: Bool = true
     )
         async
     {
         let seen = seen
         logic.start { seen.take($0) }
         await logic.settled()
-        logic.cameToFront()
+        if opens { logic.cameToFront() }
         if let source { await tell(.source(source)) }
         await tell(.history(history))
     }
@@ -53,7 +67,8 @@ final class LiveWorld {
         desk = HandDesk()
         wake = HandWake()
         seen = Seen()
-        logic = Self.make(desk, clock, notifier, wake, home)
+        followersWake = HandWake()
+        logic = Self.make(desk, clock, notifier, wake, home, shares, followersWake, held)
     }
 
     func tell(_ news: SourceNews) async { await tell([news]) }
@@ -108,8 +123,20 @@ final class LiveWorld {
     }
 }
 
+nonisolated final class Held: Sendable {
+    private let counts = Mutex((taken: 0, open: 0))
+    var taken: Int { counts.withLock { $0.taken } }
+    var open: Int { counts.withLock { $0.open } }
+
+    func take() -> @Sendable () -> Void {
+        counts.withLock { $0 = ($0.taken + 1, $0.open + 1) }
+        return { [self] in counts.withLock { $0.open -= 1 } }
+    }
+}
+
 /// What the screens were told last.
 final class Seen {
+    var sharing = SharingFacts()
     var glucose = GlucoseFacts()
     var why = WhyFacts()
     var values: [Int] = []
@@ -127,6 +154,7 @@ final class Seen {
         case .readings(let it): values = it.map(\.sgv)
         case .sensor(let it): sensorEnd = it?.end
         case .pump, .look, .sensorEnd, .accounts: break
+        case .sharing(let it): sharing = it
         case .treatments(let it): log = it
         case .alerts(let it): alerts = it
         case .link(let it): link = it
@@ -161,7 +189,11 @@ final class HandDesk: Desk {
     func stopFollowing() async -> Answer { .success(()) }
     func scanSensor() async -> Result<ScanOutcome, Refusal> { .failure(.offline) }
     func signInToLibreView(email: String, password: String) async -> Answer { .failure(.offline) }
-    func forgetSensor() async -> Answer { .success(()) }
+    var forgets: () -> Void = {}
+    func forgetSensor() async -> Answer {
+        forgets()
+        return .success(())
+    }
     func log(_ entries: [Treatment]) async -> Answer? { takes }
 }
 

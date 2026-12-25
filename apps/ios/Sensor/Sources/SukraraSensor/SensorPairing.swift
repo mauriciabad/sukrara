@@ -17,13 +17,29 @@ public struct SensorPairing: Codable, Equatable, Sendable {
     /// Minutes.
     public var warmup: Int
     public var wear: Int
-    /// What later connections prove themselves with; nil until the first one worked, or sent its answer (`isProven`).
+    /// What later connections prove themselves with; nil until the sensor said yes to one.
     var key: Data?
-    var isProven = false
+    /// Keys that were sent to a sensor and got no answer: it may have said yes to any of them. By iOS's id of the sensor they
+    /// were made with, for it may be another person's; the newest last.
+    var unproven: [UUID: [Data]]?
     /// iOS's own id of it on this iPhone.
     var peripheral: UUID?
+    /// The id by which NFC knows it, as iOS gives it.
+    public var tag: Data?
+    /// Sensors that said another name, by iOS's ids: never tried again.
+    var others: Set<UUID>?
+    /// Those that are another person's by all signs but their name, and when each may be tried again (epoch s): one's own
+    /// sensor may have had a bad hour.
+    var doubted: [UUID: TimeInterval]?
     /// When it said that it ended (epoch s).
     public var ended: TimeInterval?
+    /// From the scan until its first value was here; nil since then.
+    var wait: FirstWait?
+    /// Since when it turns this iPhone away (epoch s), though it had said yes before; nil once it says yes again.
+    var refused: TimeInterval?
+
+    /// It said yes to this iPhone since the scan.
+    var isProven: Bool { key != nil }
 
     var warmupEnd: TimeInterval { start + TimeInterval(warmup * 60) }
     var end: TimeInterval { start + TimeInterval(wear * 60) }
@@ -33,6 +49,16 @@ public struct SensorPairing: Codable, Equatable, Sendable {
 
     /// All a log may say of which sensor it is.
     var shortSerial: String { "…" + serial.suffix(3) }
+}
+
+/// A sensor was scanned and hasn't given a value yet.
+struct FirstWait: Codable, Equatable, Sendable {
+    /// The scan (epoch s).
+    var since: TimeInterval
+    /// It was running before: something else read it.
+    var tookOver: Bool
+    /// When it first said yes.
+    var yes: TimeInterval?
 }
 
 /// Where secrets are kept: the Keychain, or a dictionary in tests.

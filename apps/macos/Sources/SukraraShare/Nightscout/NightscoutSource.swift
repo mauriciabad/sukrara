@@ -43,6 +43,8 @@ public struct NightscoutSnapshot: Sendable, Equatable {
     public var monitoring: Bool
     /// This Mac's treatment log (live entries, oldest first): its own and, read-only, the site's.
     public var treatments: [Treatment]
+    /// Those of the log that were deleted, here or on the site. Only this says it, never that one isn't in `treatments` any more.
+    public var deleted: [Treatment] = []
     /// The ids that came from the site (read-only here: *From Nightscout · change it there*).
     public var pulled: Set<String>
     /// Treatments go both ways (the person's switch).
@@ -926,6 +928,7 @@ public actor NightscoutSource: NightscoutSourcing {
         snap.sensor = log.sensor?.sensor
         snap.held = log.fill != nil || log.moved == true || !log.entries.isEmpty
         snap.treatments = log.live
+        snap.deleted = log.deleted
         snap.pulled = log.ledger.pulled
         snap.readOnly = readOnly
         snap.unsent = log.unsent

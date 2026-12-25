@@ -176,6 +176,37 @@ struct HomeBlockTests {
         #expect(muted == [.sideMuted(.noData, until: until), .noReadings(.sensorQuiet, canMute: false)])
     }
 
+    /// *It reconnects by itself* isn't said for ever: another phone may have taken the sensor without a word.
+    @Test func silentForAnHourTheSensorMayBeElsewhere() {
+        func home(_ seconds: TimeInterval, _ state: WhyFacts.State = .sensorQuiet) -> [HomeBlock] {
+            blocks(
+                .noReadings, change: { $0.why = WhyFacts(state: state, since: self.now.addingTimeInterval(-seconds)) })
+        }
+        #expect(home(3599) == [.noReadings(.sensorQuiet, canMute: true)])
+        #expect(home(3600) == [.noReadings(.sensorSilent, canMute: true)])
+        #expect(home(9000, .bluetoothOff) == [.noReadings(.bluetoothOff, canMute: true)])
+    }
+
+    /// Sukrara was closed, or Bluetooth off, for hours: nobody listened, and the sensor calls once a minute. So home doesn't ask
+    /// whether another phone has it, with the button that ends all alerts, before it had time to answer.
+    @Test func silentCountsOnlyOnceItWasListenedFor() {
+        func home(_ last: TimeInterval, listened: TimeInterval) -> [HomeBlock] {
+            blocks(
+                .noReadings,
+                change: {
+                    $0.why = WhyFacts(
+                        state: .sensorQuiet, since: self.now.addingTimeInterval(-last),
+                        listensSince: self.now.addingTimeInterval(-listened))
+                })
+        }
+        let quiet = [HomeBlock.noReadings(.sensorQuiet, canMute: true)]
+        #expect(home(9000, listened: 20) == quiet && home(9000, listened: 149) == quiet)
+        #expect(home(9000, listened: 150) == [.noReadings(.sensorSilent, canMute: true)])
+        // listened for all the time, only the hour counts
+        #expect(home(3599, listened: 3599) == quiet)
+        #expect(home(3600, listened: 3600) == [.noReadings(.sensorSilent, canMute: true)])
+    }
+
     @Test func offInIOSIsSaidUntilItIsOn() {
         #expect(blocks(.notificationsOff) == [.cantRing(notifications: true, alarms: false, asks: false)])
         #expect(blocks(.notificationsOff, change: { $0.alerts.rules.on = false }) == [.alertsOff])
@@ -199,5 +230,30 @@ struct HomeBlockTests {
         let asked = LinkFacts(state: .requested(code: "4821"), name: "Ana")
         #expect(HomePage.of(isReady: true, link: asked) == .waiting(name: "Ana", code: "4821"))
         #expect(HomePage.of(isReady: true, link: LinkFacts(state: .declined)) == .ended(.declined, name: nil))
+    }
+
+    /// From the scan to the first reading: calm at first, then with what helps; nothing to mute before it is late.
+    @Test(arguments: [false, true], [false, true]) func theWaitForTheFirstReading(isConnected: Bool, isLate: Bool) {
+        let link = FirstLink(isConnected: isConnected, isLate: isLate)
+        let why = WhyFacts(state: .connecting(link), isFirst: true)
+        let home = HomeBlock.of(
+            why: why, alerts: AlertFacts(), phone: PhoneFacts(notifications: .allowed, alarms: .allowed, setUp: true),
+            source: SourceFacts(person: .yours, kind: .sensor, pairing: .paired), treatments: [], oneTap: nil,
+            logsInOneTap: true, now: .now)
+        #expect(home == [.noReadings(.connecting(link), canMute: isLate, isFirst: true)])
+        #expect(why.needsOpenApp == !isConnected)
+    }
+
+    /// Whatever holds the first reading up, home says that no low is heard meanwhile.
+    @Test(arguments: [WhyFacts.State.bluetoothOff, .bluetoothRefused, .sensorElsewhere, .sensorTaken])
+    func whatHoldsTheFirstReadingUp(
+        state: WhyFacts.State
+    ) {
+        let home = HomeBlock.of(
+            why: WhyFacts(state: state, isFirst: true), alerts: AlertFacts(),
+            phone: PhoneFacts(notifications: .allowed, alarms: .allowed, setUp: true),
+            source: SourceFacts(person: .yours, kind: .sensor, pairing: .paired), treatments: [], oneTap: nil,
+            logsInOneTap: true, now: .now)
+        #expect(home == [.noReadings(state, canMute: true, isFirst: true)])
     }
 }

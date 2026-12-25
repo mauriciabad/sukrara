@@ -17,6 +17,8 @@ struct SourcePlaces {
     var relays: FollowerRuntime.RelayFactory
     /// Whether the glucose is made up: the screens then say so.
     var isMadeUp = false
+    /// Where one's own glucose goes out when it is made up: a relay on this computer; nil = nowhere.
+    var madeUpRelay: URL?
     /// Plain http to this device itself: only for a made-up site.
     var allowsLoopback = false
 
@@ -59,7 +61,7 @@ struct SourcePlaces {
                 relays: { relays, key in
                     // one socket is enough: every relay is the same made-up one
                     RelayPool(relays: Array(relays.prefix(2)), authKey: key, crypto: crypto, factory: socket)
-                }, isMadeUp: true, allowsLoopback: true)
+                }, isMadeUp: true, madeUpRelay: socket.url, allowsLoopback: true)
         }
 
         /// Every relay is the one on this computer.

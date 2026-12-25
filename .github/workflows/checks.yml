@@ -266,6 +266,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
       NSUnbufferedIO: "YES" # as in `mac`: the log of a run that hangs shows every test that ended
+      SUKRARA_KOTLIN: "1" # its tests with Android's sharing engine in it, as the app has it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The packages it links, as downloaded: 285 MB, some 15 seconds less (a checkout's files are always newer than kept
@@ -274,7 +275,15 @@ jobs:
         with:
           path: ~/Library/Caches/org.swift.swiftpm
           key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved') }}
-      - name: Its tests and the sensor's, every alert timeline among them
+      - name: A JDK 21 for Android's Kotlin, the runner's own or Homebrew's
+        run: |
+          home="$JAVA_HOME_21_arm64"
+          [ -x "$home/bin/java" ] || { brew install --quiet openjdk@21; home=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home; }
+          "$home/bin/java" -version
+          echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
+      - name: Android's sharing engine, for this Mac
+        run: apps/ios/Tests/sharing.sh --build
+      - name: Its tests and the sensor's, every alert timeline and the whole way of sharing among them
         working-directory: apps/ios
         run: swift test --skip timelineWithARestartAfterEveryMoment
       - name: The alert timelines, the app ended after each moment

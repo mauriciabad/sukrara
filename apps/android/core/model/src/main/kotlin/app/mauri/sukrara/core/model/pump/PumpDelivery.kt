@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.mauri.sukrara.core.model.pump
 
+import java.lang.Math
+
 /**
  * A temp basal record in Nightscout's `Temp Basal` shape: [percent] is Nightscout's change from the scheduled basal
  * (−30 = 70 %), [suspend] a record that says it is a suspend (Loop's).

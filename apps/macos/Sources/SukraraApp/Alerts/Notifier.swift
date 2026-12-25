@@ -35,6 +35,8 @@ protocol AlertNotifying {
     func log(_ line: String)
     /// The passive "Sukrara stopped monitoring" note with why (`reason`, the panel's line); nil removes it.
     func monitoringStopped(_ reason: String?)
+    /// The person let go of the sensor themselves: the same note, `what` as it is.
+    func monitoringEnded(_ what: String)
     /// Everything that rings from now on if nothing new comes, whole, soonest first (`RingsAhead`): the iPhone hands it to
     /// iOS, which rings with the app dead. The Mac never plans.
     func plan(_ rings: [RingAhead])
@@ -42,6 +44,7 @@ protocol AlertNotifying {
 
 extension AlertNotifying {
     func plan(_ rings: [RingAhead]) {}
+    func monitoringEnded(_ what: String) {}
     func postHighCheck(sound: Bool) {}
     func clearHighCheck() {}
     func postSensorEnded(sure: Bool, sound: Bool) {}
@@ -122,6 +125,8 @@ final class Notifier: AlertNotifying {
     nonisolated static let sensorEndedSide = "sensor_ended"
     /// Set (the alert's kind) on what rings like an alarm by the settings: the iPhone's center rings the system's alarm.
     nonisolated static let alarmKey = "alarm"
+    /// What an alarm of the system says for it.
+    nonisolated static let alarmTitleKey = "alarmTitle"
     /// The file the notification's sound is, when it is one of the packs' (a notification doesn't tell it).
     nonisolated static let soundKey = "sound"
     /// The one "Sukrara stopped monitoring" note (a new one replaces it).
@@ -204,18 +209,27 @@ final class Notifier: AlertNotifying {
         words.unit = unit()
         words.stale = stale
         content.body = words.body(f, now: now, why: why)
-        // this Mac is the one to update: *Update* comes first (copy.json `why: update`)
-        content.categoryIdentifier =
-            f.kind == .noData && why == .update(thisApp: true) ? category + AlertNotificationIDs.updateSuffix : category
+        content.categoryIdentifier = category + Self.suffix(f, why, now: now)
         content.threadIdentifier = AlertNotificationIDs.alertCategory
         content.userInfo = [Self.sideKey: f.kind.side.rawValue, Self.firingKey: f.id]
         let alarm = sound && (s[f.kind].alarm || escalated)
-        if alarm { content.userInfo[Self.alarmKey] = f.kind.rawValue }
+        if alarm {
+            content.userInfo[Self.alarmKey] = f.kind.rawValue
+            // its reason comes and goes, and an iPhone would have to set the alarm anew for each: only the notification says it
+            content.userInfo[Self.alarmTitleKey] = text.title(f, escalated: escalated)
+        }
         // a post without sound (its value updated, shown again silently, after an action or a relaunch, #195) never
         // presents a banner again: passive, it only replaces what the list shows; the ring already broke through
         content.interruptionLevel = !sound ? .passive : alarm && timeSensitive() ? .timeSensitive : .active
         if sound { ring(content, f.kind, s, plannedAt: planned ? now : nil) }
         return content
+    }
+
+    /// What helps: *Update* when this Mac is the one to update (copy.json `why: update`), *Forget This Sensor* when another
+    /// phone has, or may have, the iPhone's (`elsewhere`).
+    private static func suffix(_ f: AlertFiring, _ why: AlertText.Why?, now: Date) -> String {
+        if AlertText.mayBeElsewhere(f, why, now: now) { return AlertNotificationIDs.forgetSuffix }
+        return f.kind == .noData && why == .update(thisApp: true) ? AlertNotificationIDs.updateSuffix : ""
     }
 
     func plan(_ rings: [RingAhead]) {
@@ -342,9 +356,13 @@ final class Notifier: AlertNotifying {
             center.removeDelivered(ids: [Self.monitoringStoppedID])
             return
         }
+        monitoringEnded(reason + "\n" + L10n.t("No glucose readings or alerts until it's back."))
+    }
+
+    func monitoringEnded(_ what: String) {
         let content = UNMutableNotificationContent()
         content.title = L10n.t("Sukrara stopped monitoring")
-        content.body = reason + "\n" + L10n.t("No glucose readings or alerts until it's back.")
+        content.body = what
         content.interruptionLevel = .passive
         content.sound = nil
         add(UNNotificationRequest(identifier: Self.monitoringStoppedID, content: content, trigger: nil), "stopped note")
@@ -516,8 +534,9 @@ final class Notifier: AlertNotifying {
     /// empty = the default); one whose repeats Remind Less wouldn't slow has Mute alone. The muted note: *Unmute* only
     /// (the person unmutes and mutes again for another length). Each also with *Treatment* first (`treatmentSuffix`: a
     /// kind a treatment answers, on a Mac that can add entries), which brings Sukrara forward with Add Treatment, or with
-    /// *Update* first (`updateSuffix`: a follower's no data while this Mac must update, docs/48). No title
-    /// has an ellipsis (the owner's review, 2026-11-14).
+    /// *Update* first (`updateSuffix`: a follower's no data while this Mac must update, docs/48), or on an iPhone with *Forget
+    /// This Sensor* last (`forgetSuffix`: it ends every alert, so it never stands where *Mute* did, and Sukrara opens to ask).
+    /// No title has an ellipsis (the owner's review, 2026-11-14).
     static func categories(_ text: AlertText) -> Set<UNNotificationCategory> {
         let treatment = UNNotificationAction(
             identifier: AlertNotificationIDs.treatmentAction, title: text.treatment, options: [.foreground])
@@ -530,6 +549,9 @@ final class Notifier: AlertNotifying {
         let unmute = UNNotificationAction(identifier: AlertNotificationIDs.unmuteAction, title: text.unmute)
         let update = UNNotificationAction(
             identifier: AlertNotificationIDs.updateAction, title: text.update, options: [.foreground])
+        let forget = UNNotificationAction(
+            identifier: AlertNotificationIDs.forgetAction, title: text.forget,
+            options: [.destructive, .foreground])
         let plain: [(String, [UNNotificationAction])] = [
             (AlertNotificationIDs.alertCategory, [less, mute]),
             (AlertNotificationIDs.alertRelaxedCategory, [usual, mute]),
@@ -558,14 +580,17 @@ final class Notifier: AlertNotifying {
                     // an alert's dismissal reaches the app (#195: dismissed, it stays away until its next ring)
                     let options: UNNotificationCategoryOptions =
                         id == AlertNotificationIDs.mutedCategory ? [] : [.customDismissAction]
-                    let firsts: [(String, UNNotificationAction?)] =
-                        [("", nil), (AlertNotificationIDs.treatmentSuffix, treatment)]
+                    let sets: [(String, [UNNotificationAction])] =
+                        [("", actions), (AlertNotificationIDs.treatmentSuffix, [treatment] + actions)]
                         + (id == AlertNotificationIDs.mutedCategory
-                            ? [] : [(AlertNotificationIDs.updateSuffix, update)])
-                    return firsts.map { suffix, first in
+                            ? []
+                            : [
+                                (AlertNotificationIDs.updateSuffix, [update] + actions),
+                                (AlertNotificationIDs.forgetSuffix, actions + [forget]),
+                            ])
+                    return sets.map { suffix, actions in
                         UNNotificationCategory(
-                            identifier: id + suffix, actions: [first].compactMap { $0 } + actions,
-                            intentIdentifiers: [], options: options)
+                            identifier: id + suffix, actions: actions, intentIdentifiers: [], options: options)
                     }
                 })
     }

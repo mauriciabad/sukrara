@@ -118,4 +118,18 @@ struct WordsTests {
         #expect(back.first.map { $0.u > old.u + 1 } == true)
         #expect(LogChange(.added, [old]).undone(at: 9).first?.del == true)
     }
+
+    /// Each stage says another thing, and only a late one that was taken over names the other phone.
+    @Test func theStagesOfTheFirstReading() {
+        func title(_ link: FirstLink) -> String {
+            Words.noReadings(.connecting(link), Followed(whose: .yours, name: nil))
+        }
+        let stages = [(false, false), (false, true), (true, false), (true, true)]
+            .map { FirstLink(isConnected: $0.0, isLate: $0.1) }
+        #expect(Set(stages.map(title)).count == 4 && Set(stages.map(Words.line)).count == 4)
+        #expect(stages.map { Words.line($0).contains("another phone") } == [false, true, false, false])
+        #expect(!Words.line(FirstLink(isLate: true, tookOver: false)).contains("another phone"))
+        let ready = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(Words.line(FirstLink(tookOver: false, ready: ready)).contains(Clock.time(ready)))
+    }
 }
