@@ -29,7 +29,7 @@ own notes stay in [`poc/spikes/showcase-android/NEXT.md`](../poc/spikes/showcase
 | Sensor and infusion set drawings and their lists | `python3 tools/looks/gen.py` after a change in `contracts/sensor/sensors.json` or `contracts/pump/sets.json`; `gen.py draw` after one in `tools/looks/sensor.py` or `set.py` |
 | Play Store icon + apple-touch-icon | `python3 -I tools/brand/store_icons.py` (from the frozen `poc/spikes/brand/brand.py` shapes) |
 | Android: everything CI runs | `cd apps/android && ./gradlew check` |
-| iPhone: tests, no simulator | `cd apps/ios && swift test` (`TIMELINE=<words>` plays only those timelines), `cd apps/ios/Sensor && swift test`: [iPhone](#iphone) |
+| iPhone: tests, no simulator | `cd apps/ios && swift test` (`TIMELINE=<words>` plays only those timelines): [iPhone](#iphone) |
 | Mac: build + tests | `cd apps/macos && swift build && swift test` |
 | Website: live preview | `cd website && npm run dev` (http://localhost:4321) |
 | Website: what CI runs | `cd website && npm run build && npm run check` (links, the apps' URLs, App Links, the feed) |
@@ -268,10 +268,10 @@ The app is in development (`apps/ios`, [ARCHITECTURE.md › iPhone](ARCHITECTURE
 
 | What | Command |
 |---|---|
-| Tests: screens' words and states, sources, alerts up to the notification, every alert timeline | `cd apps/ios && swift test --skip timelineWithARestartAfterEveryMoment` |
+| Tests: screens' words and states, sources, the sensor (Libre 3: scan, link, gaps) on made-up ones, alerts up to the notification, every alert timeline | `cd apps/ios && swift test --skip timelineWithARestartAfterEveryMoment` |
 | Every timeline with the app ended after each moment (minutes) | `cd apps/ios && swift test --filter timelineWithARestartAfterEveryMoment` |
 | One timeline | `cd apps/ios && TIMELINE="words of its title" swift test --filter TimelineTests` |
-| The sensor (Libre 3: scan, link, gaps) on made-up sensors | `cd apps/ios/Sensor && swift test` |
+| Only the sensor's | `cd apps/ios/Sensor && swift test` |
 | The Release build, unsigned, for the simulator, without debug code | `tools/release/iphone-release-build.sh <folder>` (delete the folder) |
 | Debug build | scheme *iPhone* in `apps/ios/Sukrara.xcodeproj`, any simulator from iOS 26.1 |
 | Swift format | `swift format --in-place --configuration apps/macos/.swift-format --recursive apps/ios` |

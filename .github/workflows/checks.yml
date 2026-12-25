@@ -244,13 +244,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/caches.py
 
-  # The iPhone app (apps/ios), on the Mac runner the `mac` job needs too (one at a time for the whole repository), so it
-  # runs only when something changed that the app is built from, and the timelines with restarts only when the alerts did
-  # (changes.py). It has never run here: its minutes aren't measured. Its tests need no simulator: what the screens say, the
-  # sources, the alerts up to the notification and every alert timeline run as Mac programs. The Release build shows that
-  # what a person gets compiles, and that no debug code is in it; it isn't signed and nobody can install it.
+  # The iPhone app (apps/ios), on the Mac runner the `mac` job needs too (one at a time for the whole repository). So it runs
+  # only when something changed that the app is built from, the timelines with restarts only when they go through what
+  # changed (changes.py), and nothing before the free machines' rules passed. Its tests need no simulator: what the screens
+  # say, the sources, the sensor, the alerts up to the notification and every alert timeline run as Mac programs, built once.
+  # The Release build shows that what a person gets compiles, and that no debug code is in it; it isn't signed and nobody
+  # can install it. The format comes last and always: the hook has checked it, and it mustn't hide what the tests say.
   iphone:
-    needs: changes
+    needs: [changes, rules]
     if: needs.changes.outputs.iphone == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
@@ -263,21 +264,19 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/org.swift.swiftpm
-          key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved', 'apps/ios/Sensor/Package.resolved') }}
-      - name: swift format lint --strict (the Mac's apps/macos/.swift-format)
-        run: swift format lint --strict --configuration apps/macos/.swift-format --recursive apps/ios
-      - name: Its tests, every alert timeline among them
+          key: swiftpm-iphone-${{ hashFiles('apps/ios/Package.resolved') }}
+      - name: Its tests and the sensor's, every alert timeline among them
         working-directory: apps/ios
         run: swift test --skip timelineWithARestartAfterEveryMoment
-      - name: The sensor's tests (Sensor/, a package of its own)
-        working-directory: apps/ios/Sensor
-        run: swift test
       - name: The alert timelines, the app ended after each moment
         if: needs.changes.outputs.iphone-restarts == 'true'
         working-directory: apps/ios
         run: swift test --skip-build --filter timelineWithARestartAfterEveryMoment
       - name: Release build for the simulator, unsigned, without debug code
         run: tools/release/iphone-release-build.sh "$RUNNER_TEMP/iphone"
+      - name: swift format lint --strict (the Mac's apps/macos/.swift-format)
+        if: ${{ !cancelled() }}
+        run: swift format lint --strict --configuration apps/macos/.swift-format --recursive apps/ios
 
   mac:
     needs: changes

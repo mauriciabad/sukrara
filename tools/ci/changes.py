@@ -31,8 +31,8 @@ import sys
 # - iphone: the iPhone app's own tests and its Release build, on the Mac machine the `mac` job needs too, so only for what
 #   reaches the app: apps/ios, the Mac's packages and the files it links to (parity.json 'shared', apps.json 'build'),
 #   the tests' fakes and the contracts its tests read. The rest of contracts/ is checked by the Mac's tests of the same code.
-# - iphone-restarts: its slowest test, every alert timeline with the app ended after each moment: only when the rules, their
-#   timelines or what the app keeps and gives back changed.
+# - iphone-restarts: its slowest test, every alert timeline with the app ended after each moment: only when something changed
+#   that this test goes through (Tests/PhoneModelTests/HubDevice.swift): the rules, their timelines, the hub and its files.
 # - mac: no Mac build, test or bundle step reads tools/ (the settings generator's output is checked by the rules job,
 #   the release scripts run on the release Mac). apps/macos/VERSION reaches only Bundle/bundle.sh's Info.plist, and
 #   the release command's gate bundles, notarizes and launch-smokes the app with the new version before anything is
@@ -57,11 +57,14 @@ GROUPS = {
     "android": (["apps/android/", "contracts/", "tools/", "assets/", "website/src/assets/android/",
                  ".github/actions/gradle/"],
                 ["apps/android/fastlane/", "apps/android/CHANGELOG.md", "contracts/apps/apps.json"]),
-    "iphone": (["apps/ios/", "contracts/alerts/", "contracts/sensor/", "contracts/settings/", "contracts/sources/"] + MAC_IN_IPHONE,
+    "iphone": (["apps/ios/", "contracts/alerts/", "contracts/sensor/", "contracts/settings/", "contracts/sources/",
+                "tools/release/iphone-release-build.sh"] + MAC_IN_IPHONE,
                ["contracts/alerts/sounds/android/"] + IPHONE_NOT_BUILT),
-    "iphone-restarts": (["apps/ios/App/Live/", "apps/ios/App/Outside/", "apps/ios/App/Sources/", "apps/ios/Tests/",
-                         "apps/macos/Sources/SukraraAlerts/", "apps/macos/Sources/SukraraApp/Alerts/",
-                         "apps/macos/Tests/SukraraTesting/", "contracts/alerts/SPEC.md", "contracts/alerts/scenarios/"], []),
+    "iphone-restarts": (["apps/ios/App/Live/", "apps/ios/App/Model/Facts.swift", "apps/ios/Package.swift"] +
+                        ["apps/ios/Tests/PhoneModelTests/" + f for f in ("HubDevice.swift", "LiveWorld.swift", "TimelineTests.swift")] +
+                        ["apps/macos/Sources/SukraraAlerts/", "apps/macos/Sources/SukraraApp/Alerts/",
+                         "apps/macos/Tests/SukraraTesting/", "apps/macos/Tests/AppTests/AlertPost.swift",
+                         "contracts/alerts/SPEC.md", "contracts/alerts/scenarios/"], []),
     "mac": (["apps/macos/", "contracts/", "assets/"], ["apps/macos/AppStore/whats-new/", "apps/macos/VERSION",
                                                         "apps/macos/CHANGELOG.md", "contracts/apps/apps.json"]),
     "website": (["website/", "docs/", "assets/", "contracts/", "apps/", "tools/release/android-cert.sha256",

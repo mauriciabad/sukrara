@@ -1,5 +1,5 @@
 {
-  "originHash" : "08c28dfbbf544af5e8c33d1900a2fad255827d65b631fe3c7125cc940c294e48",
+  "originHash" : "aec1f945ed725d339d4499c1f336f227fe7fe91d1b6d5831cc051e5260884141",
   "pins" : [
     {
       "identity" : "nostr-sdk-swift",
@@ -8,6 +8,14 @@
       "state" : {
         "revision" : "66c4ba365b7251cb814b1b5e5c12c16091d1679e",
         "version" : "0.45.2"
+      }
+    },
+    {
+      "identity" : "roundwhitedisckit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/airedev326/RoundWhiteDiscKit",
+      "state" : {
+        "revision" : "7dd6396f04371330d35799c88b9cba105a200180"
       }
     },
     {

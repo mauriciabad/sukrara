@@ -52,6 +52,8 @@ class Groups(unittest.TestCase):
                          dict(none, android=True, mac=True, website=True, garmin=True))
         # what a restart could change
         self.assertEqual(changes.groups(["apps/ios/App/Live/LiveLogic.swift"]), dict(none, iphone=True, website=True, **restarts))
+        self.assertEqual(changes.groups(["apps/ios/App/Sources/SourceDesk.swift", "apps/ios/Tests/PhoneModelTests/WordsTests.swift"]),
+                         dict(none, iphone=True, website=True))
         self.assertEqual(changes.groups(["apps/ios/Config/Version.xcconfig", "apps/ios/CHANGELOG.md"]), none)
         self.assertEqual(changes.groups(DIFFS["notes"] + DIFFS["android"]), dict(none, android=True, website=True))
         self.assertEqual(changes.groups(DIFFS["website"]), dict(none, website=True))
@@ -81,6 +83,11 @@ class Groups(unittest.TestCase):
             iphone = next(a for a in json.load(f)["apps"] if a["id"] == "iphone")
         for path in iphone["build"]:
             self.assertTrue(changes.groups([path + ("x" if path.endswith("/") else "")])["iphone"], path)
+
+    def test_every_file_the_iphone_groups_name_exists(self):
+        for name in ("iphone", "iphone-restarts"):
+            for path in changes.GROUPS[name][0]:
+                self.assertTrue(os.path.exists(os.path.join(ROOT, path)), path)
 
     def test_the_garmin_upload_group_has_every_module_its_script_and_test_import(self):
         modules, seen = {}, set()

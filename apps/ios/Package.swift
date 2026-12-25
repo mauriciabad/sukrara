@@ -15,7 +15,7 @@ let mainActorByDefault: [SwiftSetting] = [
 let package = Package(
     name: "SukraraPhone",
     platforms: [.macOS(.v15), .iOS(.v26)],
-    dependencies: [.package(path: "../macos")],
+    dependencies: [.package(path: "../macos"), .package(path: "Sensor")],
     targets: [
         .target(
             name: "PhoneModel",
@@ -41,6 +41,10 @@ let package = Package(
             ],
             path: "Tests/PhoneModelTests",
             swiftSettings: mainActorByDefault + [.define("PHONE")]),
+        // the sensor's own (Sensor/Package.swift has them too), built here so that one `swift test` runs everything
+        .testTarget(
+            name: "SukraraSensorTests", dependencies: [.product(name: "SukraraSensor", package: "Sensor")],
+            path: "Sensor/Tests/SukraraSensorTests", swiftSettings: mainActorByDefault),
     ],
     swiftLanguageModes: [.v6]
 )

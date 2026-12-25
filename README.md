@@ -455,7 +455,7 @@ the rules in [CLAUDE.md](CLAUDE.md); the design in [docs/ARCHITECTURE.md](docs/A
 | Android: one module's tests | `cd apps/android && ./gradlew :core:alerts:test` |
 | Android: debug APK (GitHub build; `assemblePlayDebug` for the Google Play build) | `cd apps/android && ./gradlew :app:assembleFullDebug` |
 | Android: everything CI runs | `cd apps/android && ./gradlew check` |
-| iPhone: tests (no simulator) | `cd apps/ios && swift test`, `cd apps/ios/Sensor && swift test` ([docs/DEVELOPMENT.md › iPhone](docs/DEVELOPMENT.md#iphone)) |
+| iPhone: tests (no simulator) | `cd apps/ios && swift test` ([docs/DEVELOPMENT.md › iPhone](docs/DEVELOPMENT.md#iphone)) |
 | Mac: build + tests | `cd apps/macos && swift build && swift test` |
 | Website: live preview / what CI runs | `cd website && npm run dev` / `npm run build && npm run check` |
 | Mac: app bundle with the widget | `cd apps/macos && Bundle/bundle.sh` (`--unsigned` without the signing identity; the provisioning profiles in `~/.apple-dev/profiles` are used when there, `--no-profile` skips them) |
