@@ -154,6 +154,16 @@
         }
       }
     },
+    "A Libre 3 belongs for its whole life to the LibreView account that starts it. Sign in, so you can also read it with another phone or the Libre app later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Libre 3 pertenece toda su vida a la cuenta de LibreView con la que se inicia. Inicia sesión para poder leerlo también con otro móvil o con la app Libre más adelante."
+          }
+        }
+      }
+    },
     "A low is below %@. At night, one that stays silent can be missed." : {
       "localizations" : {
         "es" : {
@@ -1600,6 +1610,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mantenimiento de LibreView"
+          }
+        }
+      }
+    },
+    "Licenses" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licencias"
           }
         }
       }
@@ -3680,6 +3700,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu nombre"
+          }
+        }
+      }
+    },
+    "Your new sensor needs an account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu sensor nuevo necesita una cuenta"
           }
         }
       }

@@ -46,7 +46,9 @@ public final class SensorLog {
         if size + data.count > limit { turn() }
         if handle == nil {
             // the phone is locked when most of it happens
-            let open: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+            let open: [FileAttributeKey: Any] = [
+                .protectionKey: FileProtectionType.completeUntilFirstUserAuthentication
+            ]
             if !FileManager.default.fileExists(atPath: file.path) {
                 FileManager.default.createFile(atPath: file.path, contents: nil, attributes: open)
             }

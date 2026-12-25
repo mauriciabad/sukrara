@@ -32,7 +32,8 @@ import Testing
             let credential = sensor.credential
             let log = SensorLog(folder: folder)
             reader = Libre3Reader(
-                folder: folder, secrets: store, credential: AppCredential(folder: folder, log: log.add, known: credential),
+                folder: folder, secrets: store,
+                credential: AppCredential(folder: folder, log: log.add, known: credential),
                 trusted: [sensor.signer.publicKey.x963Representation], log: log, clock: time.clock, later: time.later,
                 makeRadio: { [sensor] _ in sensor }, attach: { [sensor] in sensor.delegate = $1 })
             reader.start { [unowned self] in

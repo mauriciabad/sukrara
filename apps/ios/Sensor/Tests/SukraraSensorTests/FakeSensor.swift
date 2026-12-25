@@ -144,7 +144,8 @@ final class FakeSensor: SensorRadio {
     func write(_ data: Data, _ channel: SensorChannel) {
         if channel == .control {
             work.append { [self] in delegate?.done(channel, error: controlFails ? "CBATTErrorDomain 128" : nil) }
-            if let cipher, let frame = try? DataFrame.parse(data), let plain = try? cipher.decrypt(frame, kind: .kind0) {
+            if let cipher, let frame = try? DataFrame.parse(data), let plain = try? cipher.decrypt(frame, kind: .kind0)
+            {
                 asked.append(plain)
             }
             return
@@ -205,7 +206,8 @@ final class FakeSensor: SensorRadio {
             let aes = AESCCM.commonCryptoBlockEncrypt(key: trying)
             guard !isTaken,
                 let plain = try? AESCCM.decrypt(
-                    nonce: nonce, ciphertext: Data(challengeIn.prefix(36)), tag: Data(challengeIn.dropFirst(36).prefix(4)),
+                    nonce: nonce, ciphertext: Data(challengeIn.prefix(36)),
+                    tag: Data(challengeIn.dropFirst(36).prefix(4)),
                     aes: aes), Data(plain.suffix(4)) == pin
             else { return leave() }
             if !phonePoint.isEmpty { kept = trying }
@@ -245,7 +247,9 @@ final class FakeSensor: SensorRadio {
     }
 
     func glucose(_ minute: Int, _ mgdl: Int, rate: Int = 50, old: (Int, Int) = (0, 0)) {
-        send(words(minute, mgdl, rate, 0, 0, old.0, old.1) + Data([0]) + words(mgdl, old.1) + Data(count: 10), .kind3, .glucose)
+        send(
+            words(minute, mgdl, rate, 0, 0, old.0, old.1) + Data([0]) + words(mgdl, old.1) + Data(count: 10), .kind3,
+            .glucose)
     }
 
     func history(_ first: Int, _ values: [Int]) {
