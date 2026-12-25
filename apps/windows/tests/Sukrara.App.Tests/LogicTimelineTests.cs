@@ -37,7 +37,8 @@ public abstract class LogicTimelineTests(PipedPCs pcs) : IClassFixture<PipedPCs>
 
     protected static TheoryData<Scenario> Part(int part) => [.. PipedAlerts.Timelines.Where((_, i) => i % Parts == part)];
 
-    protected void Holds(Scenario sc) => AlertRuntimeTests.Holds(sc, crashes: false, setup => pcs.Of(setup));
+    protected void Holds(Scenario sc) => AlertRuntimeTests.Holds(
+        sc, crashes: false, setup => pcs.Of(setup), PipedAlerts.PlaysAndroids ? null : AlertRuntimeTests.AsksFirst);
 }
 
 public sealed class LogicTimelineTests0(PipedPCs pcs) : LogicTimelineTests(pcs)
@@ -71,7 +72,22 @@ public sealed class LogicTimelineAgainTests(PipedPCs pcs) : IClassFixture<PipedP
 
     [Theory, MemberData(nameof(Sample), DisableDiscoveryEnumeration = true)]
     public void WithTheRulesStartedAnewAfterEveryInstant(Scenario sc) =>
-        AlertRuntimeTests.Holds(sc, crashes: true, setup => pcs.Of(setup));
+        AlertRuntimeTests.Holds(sc, crashes: true, setup => pcs.Of(setup),
+            PipedAlerts.PlaysAndroids ? sensorsFirst : AlertRuntimeTests.AsksFirstAfterACrash);
+
+    /// <summary>After a start the readings get their 15 min first (SPEC §10), counted from the start in the minute after the last
+    /// one: Sensor ended comes a minute later. All 377 were played so on 2026-12-25; no other differs.</summary>
+    static readonly Dictionary<string, string[]> sensorsFirst = new()
+    {
+        ["The wearer's phone says that it ended while the sensor still sends (0.26.0 says it at the planned end): nothing until the readings stop"] =
+        [
+            "minute 26: expected [follower Sensor ended], got [nothing]", "minute 27: expected [nothing], got [follower Sensor ended]",
+        ],
+        ["A sensor that fails before its end, said by the wearer's phone: 15 min after the last reading, never at the planned end"] =
+        [
+            "minute 44: expected [follower Sensor ended], got [nothing]", "minute 45: expected [nothing], got [follower Sensor ended]",
+        ],
+    };
 }
 
 /// <summary>A few short ones with the logic's process killed after every instant: the window finds it gone, starts it again,
