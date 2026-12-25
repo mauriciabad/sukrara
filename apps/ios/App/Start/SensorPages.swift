@@ -238,7 +238,8 @@ private struct StopLibreAppPage: View {
     }
 }
 
-private struct NumberedRow: View {
+/// A step the person does in another place of the iPhone.
+struct NumberedRow: View {
     let number: Int
     let text: LocalizedStringKey
 

@@ -47,7 +47,7 @@ struct AlertView: View {
                     }
                 }
                 .greyed(allOff ?? theirs ?? off)
-                NavigationLink("Sound") { NotYetView(title: "Sound") }
+                LabeledContent("Sound") { Text("Not in this version yet") }.greyed(.notYet)
             } footer: {
                 if draft.rules[kind].repeatMin > 0 { Text(end) }
             }
