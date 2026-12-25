@@ -91,6 +91,11 @@ public enum GraphNotch: Int, Comparable, Sendable {
     }
 }
 
+extension GraphPalette {
+    /// The plate, over the ground, of what is about another time than now: a moment read, the day looked at.
+    var pastPlate: CGColor { inkSoft.a(dark ? 0.22 : 0.12) }
+}
+
 /// How the chart shows the moment read (`ChartView.reading`).
 public struct MomentLook: Equatable, Sendable {
     public var moment: GraphMoment
@@ -175,9 +180,12 @@ extension GlucoseCard {
         let plate = CGRect(x: box.maxX - wide * s, y: box.midY - tall * s / 2, width: wide * s, height: tall * s)
         ctx.saveGState()
         defer { ctx.restoreGState() }
-        ctx.setAlpha(min(max(look.shown, 0), 1))
-        ctx.beginTransparencyLayer(in: plate.insetBy(dx: -2, dy: -2), auxiliaryInfo: nil)
-        defer { ctx.endTransparencyLayer() }
+        let fades = look.shown < 0.999
+        if fades {
+            ctx.setAlpha(max(look.shown, 0))
+            ctx.beginTransparencyLayer(in: plate.insetBy(dx: -2, dy: -2), auxiliaryInfo: nil)
+        }
+        defer { if fades { ctx.endTransparencyLayer() } }
         ctx.translateBy(x: plate.minX, y: plate.minY)
         ctx.scaleBy(x: s, y: s)
         let plateShape = CGPath(
@@ -187,7 +195,7 @@ extension GlucoseCard {
         ctx.setFillColor(pal.bg)
         ctx.fillPath()
         ctx.addPath(plateShape)
-        ctx.setFillColor(pal.inkSoft.a(pal.dark ? 0.22 : 0.12))
+        ctx.setFillColor(pal.pastPlate)
         ctx.fillPath()
         Ink.draw(ctx, head, x: pad, y: 18, bold, pal.ink)
         Ink.draw(ctx, tail, x: pad + Ink.width(head, bold), y: 18, soft, pal.inkSoft)

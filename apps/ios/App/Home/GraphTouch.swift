@@ -16,6 +16,21 @@ struct GraphTouch: UIViewRepresentable {
     let scroll: ChartScroll
     let marks: [GraphMark]
     let config: GraphConfig
+    /// What is drawn there and answers a tap. Not buttons of their own: a swipe that begins on one moves the time.
+    let buttons: [Spot]
+
+    struct Spot {
+        let rect: CGRect?
+        let action: () -> Void
+
+        init(_ rect: CGRect?, action: @escaping () -> Void) { (self.rect, self.action) = (rect, action) }
+
+        /// Drawn 24 pt high, touched on 44.
+        func takes(_ point: CGPoint) -> Bool {
+            guard let rect else { return false }
+            return rect.insetBy(dx: min(0, (rect.width - 44) / 2) - 4, dy: (rect.height - 44) / 2).contains(point)
+        }
+    }
 
     func makeCoordinator() -> Hand { Hand(self) }
 
@@ -141,11 +156,17 @@ struct GraphTouch: UIViewRepresentable {
 
         private func rest(_ view: UIScrollView) {
             found = nil
+            graph.cameToRest()
             follow(view)
         }
 
         @objc private func tapped(_ gesture: UITapGestureRecognizer) {
-            let x = gesture.location(in: gesture.view?.superview).x
+            let point = gesture.location(in: gesture.view?.superview)
+            if let button = touch.buttons.first(where: { $0.takes(point) }) {
+                tap = nil
+                return button.action()
+            }
+            let x = point.x
             let now = CACurrentMediaTime()
             // the first tap answers at once; a second one in time makes it a double tap
             if let first = tap, now - first.at < 0.35, abs(first.x - x) < 40 {

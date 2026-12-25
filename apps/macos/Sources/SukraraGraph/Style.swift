@@ -82,6 +82,9 @@ public struct ChartView: Equatable, Sendable {
     public var beyond: TimeInterval = 0
     /// Says in the plot which day it looks at and how long ago that ends, while `end` isn't now.
     public var saysDay = false
+    /// The chart stays however old the newest reading is: somebody can go back in it (the value's place says how old;
+    /// elsewhere it goes after 3 h, `Freshness.showGraph`).
+    public var looksBack = false
     /// The moment a finger or VoiceOver reads (`GlucoseCard.drawMoment`); nil = none.
     public var reading: MomentLook? = nil
     /// The narrowest and widest window a pinch zooms to (GlucoseGraph.kt `ChartView.MIN_SPAN_S` / `MAX_SPAN_S`).

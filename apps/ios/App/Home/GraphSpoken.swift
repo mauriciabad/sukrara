@@ -7,14 +7,17 @@ import SwiftUI
 /// Home's graph without seeing it: up and down go through its readings, the actions through time, and VoiceOver's audio
 /// graph plays the window it shows. Voice Control and Switch Control have the actions too.
 struct GraphSpoken: View {
-    let graph: GraphLook
-    let reach: GraphReach
+    let place: GraphStand
     let data: CardData
     let look: LookFacts
+    let chooseDay: () -> Void
+
+    private var graph: GraphLook { place.graph }
+    private var reach: GraphReach { place.times }
 
     var body: some View {
-        let end = graph.scroll.end ?? data.now
-        let span = graph.scroll.span(reach.usual)
+        let end = graph.rested.end ?? data.now
+        let span = graph.rested.span(reach.usual)
         let shown = graph.card(data, from: end - span, to: end, config: look.config)
         Color.clear
             .allowsHitTesting(false)
@@ -40,18 +43,21 @@ struct GraphSpoken: View {
                 if graph.canPage(later: true, reach) { Button("Later") { page(later: true) } }
                 if graph.canZoom(out: false, reach) { Button("Zoom In") { graph.zoom(out: false, reach) } }
                 if graph.canZoom(out: true, reach) { Button("Zoom Out") { graph.zoom(out: true, reach) } }
+                Button("Choose a Day", action: chooseDay)
             }
+            .frame(height: max(0, place.size.height - place.top))
+            .offset(y: place.top)
     }
 
     private func page(later: Bool) {
         guard graph.canPage(later: later, reach) else { return }
         graph.page(later: later, reach)
-        let end = graph.scroll.end ?? data.now
-        AccessibilityNotification.PageScrolled(window(end - graph.scroll.span(reach.usual), end)).post()
+        let end = graph.rested.end ?? data.now
+        AccessibilityNotification.PageScrolled(window(end - graph.rested.span(reach.usual), end)).post()
     }
 
     private func value(_ shown: CardData, from: TimeInterval, to end: TimeInterval) -> String {
-        graph.moment?.spoken(now: data.now, unit: look.unit, bands: look.config.bands) ?? window(from, end)
+        graph.told?.spoken(now: data.now, unit: look.unit, bands: look.config.bands) ?? window(from, end)
     }
 
     /// "Yesterday, 5:40 AM to 5:40 PM. 82% in range, 3% below, 15% above."

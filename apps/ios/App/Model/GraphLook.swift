@@ -13,6 +13,10 @@ import SukraraGraph
 @Observable
 final class GraphLook {
     private(set) var scroll = ChartScroll()
+    /// The same once it has come to rest, and the moment left there: what is said needn't be worked out for every frame
+    /// under a finger.
+    private(set) var rested = ChartScroll()
+    private(set) var told: GraphMoment?
     /// How far a finger pulls the chart past its end (s); the scroll view brings it back.
     private(set) var beyond: TimeInterval = 0
     /// What is read, nil = nothing.
@@ -29,17 +33,20 @@ final class GraphLook {
     }
 
     /// The window, the y range and the way back glide here instead of jumping; so does the moment's face, in and out.
-    private(set) var ease = ChartEase()
+    /// Not observed: what changes here shows with the next frame of the glide, and one frame is drawn once.
+    @ObservationIgnored private(set) var ease = ChartEase()
     private(set) var isGliding = false
+    /// Something is elsewhere at once, without a glide.
+    private var leaps = 0
     /// Reduce Motion: everything is where it goes at once.
     @ObservationIgnored var isCalm = false
     /// How often the window went somewhere without a finger: the scroll view lets go of its last push.
     private(set) var jumps = 0
-    private var face = Glide(0)
+    @ObservationIgnored private var face = Glide(0)
     /// The last one read, while it fades.
-    private var faded: GraphMoment?
+    @ObservationIgnored private var faded: GraphMoment?
     /// The plot's bottom, above the card's: the treatments' row comes and goes with the window.
-    private var inset: Glide?
+    @ObservationIgnored private var inset: Glide?
     @ObservationIgnored private var resting: Task<Void, Never>?
 
     /// Readings from before those the model holds, oldest first: read from the store as somebody looks there.
@@ -154,6 +161,9 @@ final class GraphLook {
         readOn(reach)
     }
 
+    /// The scroll view stands still again.
+    func cameToRest() { rested = scroll }
+
     /// A finger begins to move the chart: a moment that was left there goes.
     func beganToMove() {
         ease.stop()
@@ -183,7 +193,7 @@ final class GraphLook {
 
     /// As it opens, at once.
     private func reset() {
-        (scroll, beyond, isHeld, moment) = (ChartScroll(), 0, false, nil)
+        (scroll, rested, beyond, isHeld, moment, told) = (ChartScroll(), ChartScroll(), 0, false, nil, nil)
         (ease, face, faded, inset) = (ChartEase(), Glide(0), nil, nil)
         jumps += 1
     }
@@ -194,6 +204,7 @@ final class GraphLook {
         if !keeps { put(nil) }
         beyond = 0
         change()
+        rested = scroll
         jumps += 1
         guard (scroll.end ?? reach.now) != end || scroll.span(reach.usual) != span else { return }
         ease.travel(from: end, span: span, at: clock(), instant: isCalm)
@@ -230,6 +241,34 @@ final class GraphLook {
         guard t > end || t < end - scroll.span(reach.usual) else { return }
         if t > reach.now - reach.usual { back(reach) } else { jump(reach) { centre(t, reach) } }
     }
+
+    /// A day chosen in the calendar: the whole of it. Today is what it opens with.
+    func show(day: Date, _ reach: GraphReach, calendar: Calendar = .current) {
+        guard let whole = calendar.dateInterval(of: .day, for: day), whole.end.timeIntervalSince1970 <= reach.now
+        else { return back(reach) }
+        jump(reach) {
+            let span = min(whole.duration, max(reach.usual, reach.now - reach.first))
+            scroll.set(
+                end: min(max(whole.end.timeIntervalSince1970, reach.first + span), reach.now), span: span,
+                default: reach.usual, now: reach.now)
+        }
+    }
+
+    /// The day looked at, for the calendar to open on.
+    func day(_ reach: GraphReach) -> Date {
+        Date(timeIntervalSince1970: (scroll.end ?? reach.now) - scroll.span(reach.usual) / 2)
+    }
+
+    /// The newest reading before a window that has none: the sensor was off, or nothing was heard for long.
+    func earlier(_ reach: GraphReach) -> TimeInterval? {
+        let end = scroll.end ?? reach.now
+        let from = end - scroll.span(reach.usual)
+        if let next = first(from: from), next.t <= end { return nil }
+        return last(before: from)?.t
+    }
+
+    /// An alert rings: it is about now, and so is what is seen.
+    func alertRings(_ reach: GraphReach) { if isAway || isHeld { back(reach) } }
 
     /// The window with `t` in its middle, or as near to it as there are readings.
     private func centre(_ t: TimeInterval, _ reach: GraphReach) {
@@ -304,22 +343,25 @@ final class GraphLook {
 
     /// The reading at least `step` away; the last one on that side when there is none so far.
     private func neighbour(of t: TimeInterval, _ step: TimeInterval, later: Bool) -> GraphReading? {
-        // both parts, without joining them: they are long
-        func first(from: TimeInterval) -> GraphReading? {
-            let i = older.firstIndex(from: from)
-            if i < older.count { return older[i] }
-            let j = held.firstIndex(from: from)
-            return j < held.count ? held[j] : nil
-        }
-        func last(before: TimeInterval) -> GraphReading? {
-            let j = held.firstIndex(from: before)
-            if j > 0 { return held[j - 1] }
-            let i = older.firstIndex(from: before)
-            return i > 0 ? older[i - 1] : nil
-        }
         return later
             ? first(from: t + step - 30) ?? held.last.flatMap { $0.t > t ? $0 : nil }
             : last(before: t - step + 30) ?? (older.first ?? held.first).flatMap { $0.t < t ? $0 : nil }
+    }
+
+    // both parts, without joining them: they are long
+
+    private func first(from t: TimeInterval) -> GraphReading? {
+        let i = older.firstIndex(from: t)
+        if i < older.count { return older[i] }
+        let j = held.firstIndex(from: t)
+        return j < held.count ? held[j] : nil
+    }
+
+    private func last(before t: TimeInterval) -> GraphReading? {
+        let j = held.firstIndex(from: t)
+        if j > 0 { return held[j - 1] }
+        let i = older.firstIndex(from: t)
+        return i > 0 ? older[i - 1] : nil
     }
 
     private func moment(at t: TimeInterval, _ marks: [GraphMark], _ reach: GraphReach) -> GraphMoment {
@@ -341,6 +383,7 @@ final class GraphLook {
             glide()
         }
         moment = new
+        if !isHeld { told = new }
         if let new { faded = new }
     }
 
@@ -351,11 +394,19 @@ final class GraphLook {
     /// The visible window's own y range, and the plot's own bottom as last drawn: the chart glides there.
     func aim(y: ClosedRange<Double>?, inset bottom: CGFloat?) {
         let at = clock()
-        ease.retarget(y: y, away: isAway, at: at, instant: isCalm)
-        if let bottom {
-            if inset == nil { inset = Glide(bottom) } else { inset?.retarget(bottom, at: at, instant: isCalm) }
+        let before = (ease, inset)
+        // calm, the renderer's own range and bottom are right with each frame
+        ease.retarget(y: isCalm ? nil : y, away: isAway, at: at, instant: isCalm)
+        if isCalm {
+            inset = nil
+        } else if let bottom {
+            if inset == nil { inset = Glide(bottom) } else { inset?.retarget(bottom, at: at, instant: false) }
         }
-        if !ease.settled(at: at) || inset?.settled(at: at) == false { glide() }
+        if !ease.settled(at: at) || inset?.settled(at: at) == false {
+            glide()
+        } else if before != (ease, inset) {
+            leaps += 1
+        }
     }
 
     private func glide() {
@@ -367,15 +418,16 @@ final class GraphLook {
         }
     }
 
-    /// The window the card draws at `t`; nil = the usual one, as everywhere else.
-    func view(_ reach: GraphReach, textScale: CGFloat, at t: TimeInterval) -> ChartView? {
+    /// The window the card draws at `t`.
+    func view(usual: TimeInterval, now: TimeInterval, textScale: CGFloat, at t: TimeInterval) -> ChartView {
+        _ = leaps
         let shown = CGFloat(min(max(face.value(at: t), 0), 1))
-        let base = ease.view(scroll, default: reach.usual, now: reach.now, at: t)
+        let base = ease.view(scroll, default: usual, now: now, at: t)
         let bottom = inset.flatMap { base == nil && $0.settled(at: t) ? nil : CGFloat($0.value(at: t)) }
-        guard base != nil || shown > 0.01 || beyond != 0 || bottom != nil else { return nil }
-        var view = base ?? ChartView(end: reach.now)
+        var view = base ?? ChartView(end: now)
         view.beyond = beyond
         view.saysDay = true
+        view.looksBack = true
         view.plotInset = bottom
         if shown > 0.01, let look = moment ?? faded {
             view.reading = MomentLook(look, shown: shown, textScale: textScale)

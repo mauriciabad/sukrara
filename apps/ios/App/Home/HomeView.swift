@@ -126,7 +126,7 @@ private struct GlucosePage: View {
             Section {
                 CardView(
                     data: model.card(at: now), look: model.look, graph: model.graph, logged: logged,
-                    actions: mutes(blocks),
+                    ringing: ringing(blocks), actions: mutes(blocks),
                     answer: answer
                 )
                 .padding(.horizontal, 12)
@@ -175,6 +175,10 @@ private struct GlucosePage: View {
         case .alertsOff: String(localized: "Alerts are off")
         case .treated, .sideMuted, .muted, .warmUp, .noSensor, .noLogic: nil
         }
+    }
+
+    private func ringing(_ blocks: [HomeBlock]) -> Set<AlertKind> {
+        Set(blocks.compactMap { if case .alert(let kind, _, _, _) = $0 { kind } else { nil } })
     }
 
     /// Nothing for what was deleted or taken back: no mark to look at.

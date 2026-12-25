@@ -135,6 +135,46 @@ import Testing
         #expect(!pill.intersects(try #require(day.box)))
     }
 
+    /// The calendar opens from the day's name, so it says where that is, on a plate as all that isn't now.
+    @Test func theDaysNameCanBeTouched() throws {
+        let data = CardData(readings: readings(hours: 40, high: 5), now: now)
+        func day(_ end: TimeInterval) -> CGRect? {
+            GlucoseCard.picture(
+                surface: .test, size: size, config: GraphConfig(), data: data, unit: .mgdl, dark: false,
+                view: ChartView(end: end, now: 1, saysDay: true)
+            ).day
+        }
+        #expect(day(now) == nil)
+        let box = try #require(day(now - 26 * 3600))
+        #expect(box.height == 24 && box.width > 60)
+    }
+
+    /// After three hours without a reading every card has the value's face instead of its chart, but the one somebody can
+    /// go back in: just then they want to.
+    @Test(arguments: [4.0, 30]) func aChartToLookBackInStays(_ hours: Double) throws {
+        let old = readings(hours: 40, high: 5).map { r in
+            var r = r
+            r.t -= hours * 3600
+            return r
+        }
+        func drawn(_ view: ChartView?) -> CardLayout {
+            let sensor = SensorInfo(start: now - 5 * 86_400, end: now + 86_400, warmupEnd: now - 4 * 86_400)
+            return GlucoseCard.render(
+                size: size, readings: old, marks: [], now: now,
+                CardSurface.test.style(GraphConfig(), sensor: sensor, words: .en), .of(dark: false), surface: .test,
+                overflow: 12, view: view)!.layout
+        }
+        #expect(drawn(nil).first("chart.plot") == nil)
+        #expect(drawn(ChartView(end: now)).first("chart.plot") == nil)
+        var view = ChartView(end: now)
+        view.looksBack = true
+        let there = drawn(view)
+        #expect(there.first("chart.plot") != nil && there.first("chart.sensor") != nil)
+        // and it says that there is no value now
+        #expect(there.first("value.number") == nil)
+        #expect(there.elements.contains { $0.info.contains("No reading") }, "\(there.elements.map(\.info))")
+    }
+
     @Test func daysHaveTheirNames() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Madrid")!

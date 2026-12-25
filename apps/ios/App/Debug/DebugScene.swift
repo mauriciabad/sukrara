@@ -11,7 +11,7 @@
     /// Picked in Settings › Debug, or at the start with `-scene low`.
     enum DebugScene: String, CaseIterable, Identifiable {
         case ordinary, saved, setChange, low, veryLow, afterCarbs, carbsAndStillLow, lowsMuted, muted, high
-        case noReadings, bluetoothOff, bluetoothRefused, sensorEnded, notificationsOff, warmUp, maintenance
+        case noReadings, longQuiet, bluetoothOff, bluetoothRefused, sensorEnded, notificationsOff, warmUp, maintenance
         case following, followingLow, followingQuiet, followingReadOnly, otherPhone, waiting, declined
         case firstStart, newSensor, invited, starting, notConnected
 
@@ -30,6 +30,7 @@
             case .muted: "All muted"
             case .high: "High"
             case .noReadings: "No readings"
+            case .longQuiet: "No readings for hours"
             case .bluetoothOff: "Bluetooth off"
             case .bluetoothRefused: "Bluetooth refused"
             case .sensorEnded: "Sensor ended"
@@ -91,6 +92,7 @@
         init(_ scene: DebugScene, now: Date) {
             let t = now.timeIntervalSince1970
             sensor = SensorInfo(start: t - 5 * 86400, end: t + 9 * 86400, warmupEnd: t - 5 * 86400 + 3600)
+            if UserDefaults.standard.string(forKey: "unit") == "mmol" { look.unit = .mmol }
             alerts.rules[.veryLow].alarm = true
             switch scene {
             case .ordinary, .saved, .notificationsOff, .starting, .notConnected:
@@ -132,8 +134,10 @@
                 treatments = Self.night(before: now)
                 alerts.active = [.init(kind: .high, firedAt: now)]
                 alerts.card.status = .needed(.high)
-            case .noReadings, .bluetoothOff, .bluetoothRefused, .sensorEnded:
-                let last = now.addingTimeInterval(-25 * 60)
+            case .noReadings, .longQuiet, .bluetoothOff, .bluetoothRefused, .sensorEnded:
+                // `-quietHours 14`: for so long
+                let hours = UserDefaults.standard.double(forKey: "quietHours")
+                let last = now.addingTimeInterval(scene == .longQuiet ? -3600 * (hours > 0 ? hours : 4) : -25 * 60)
                 readings = Self.readings(until: last, last: 138)
                 treatments = Self.night(before: now)
                 alerts.active = [.init(kind: .noData, firedAt: now)]

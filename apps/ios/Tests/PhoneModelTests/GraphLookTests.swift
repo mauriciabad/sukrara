@@ -289,6 +289,112 @@ struct GraphLookTests {
         #expect(!look.isAway)
     }
 
+    /// Three o'clock last Tuesday, in two taps: the day chosen is shown whole, and today is what it opens with.
+    @Test func aDayChosenInTheCalendarIsSeenWhole() async throws {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Madrid"))
+        let day = try #require(calendar.date(byAdding: .day, value: -4, to: Date(timeIntervalSince1970: Self.now)))
+        let whole = try #require(calendar.dateInterval(of: .day, for: day))
+        look.show(day: day, reach, calendar: calendar)
+        #expect(look.scroll.end == whole.end.timeIntervalSince1970 && look.scroll.span == Self.day)
+        #expect(calendar.isDate(look.day(reach), inSameDayAs: day))  // the calendar opens on it again
+        // the first day is there only in part: it isn't left of where the readings begin
+        look.show(day: Date(timeIntervalSince1970: reach.first), reach, calendar: calendar)
+        #expect(look.scroll.end == max(reach.first + Self.day, look.scroll.end ?? 0))
+        #expect(reach.offset(look.scroll) >= 0)
+        look.show(day: Date(timeIntervalSince1970: Self.now), reach, calendar: calendar)
+        #expect(!look.isAway)
+    }
+
+    /// The day the clocks change has 23 or 25 hours.
+    @Test func aDayOfAnotherLengthIsWholeToo() async throws {
+        let look = await Self.look(days: 60)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Madrid"))
+        // Self.now is in September 2026: the clocks went back on 25 October
+        let now = Self.now + 40 * Self.day
+        look.take(Self.readings(days: 60, until: now), of: "me")
+        let back = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 12)))
+        look.show(day: back, Self.reach(look, now: now), calendar: calendar)
+        #expect(look.scroll.span == 25 * 3600)
+    }
+
+    /// After hours without a reading the chart is there and empty: one tap leads to what was before.
+    @Test func anEmptyChartLeadsToTheReadingsBefore() async {
+        let look = await Self.look()
+        #expect(look.earlier(Self.reach(look)) == nil)
+        look.take(Self.readings(days: 20, until: Self.now - 11 * 3600), of: "me")
+        #expect(look.earlier(Self.reach(look)) == nil)
+        let last = Self.now - 40 * 3600
+        look.take(Self.readings(days: 20, until: last), of: "me")
+        let reach = Self.reach(look)
+        #expect(look.earlier(reach) == last)
+        look.show(last, reach)
+        #expect(look.scroll.end == last + 6 * 3600)
+        #expect(look.earlier(reach) == nil)
+        look.back(reach)
+        #expect(look.earlier(reach) == last)
+    }
+
+    /// Yesterday's line under an alert of now would be read as now's.
+    @Test func anAlertBringsNowBack() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: 0, reach)
+        look.alertRings(reach)
+        #expect(!look.isAway)
+        look.tapped(at: 200, [], reach)
+        look.alertRings(reach)
+        #expect(look.moment == nil)
+    }
+
+    /// A chart that moves keeps VoiceOver's words until it stands still.
+    @Test func whatIsSaidWaitsForTheChartToRest() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: 100, reach)
+        #expect(look.rested == ChartScroll())
+        look.cameToRest()
+        #expect(look.rested == look.scroll)
+        look.back(reach)
+        #expect(look.rested == ChartScroll())
+        look.hold(at: 200, [], GraphConfig(), reach)
+        #expect(look.moment != nil && look.told == nil)
+        look.letGo()
+        look.tapped(at: 200, [], reach)
+        #expect(look.told == look.moment && look.told != nil)
+        look.tapped(at: 200, [], reach)
+        #expect(look.told == nil)
+    }
+
+    /// Reduce Motion: a frame has the renderer's own range and bottom, and only what comes or goes asks for another.
+    @Test func calmNothingEases() async {
+        let look = await Self.look()
+        let reach = Self.reach(look)
+        look.scrolled(to: 100, reach)
+        look.aim(y: 40...300, inset: 40)
+        look.aim(y: 54...250, inset: 52)
+        let view = look.view(usual: reach.usual, now: reach.now, textScale: 1, at: Self.now)
+        #expect(view.y == nil && view.plotInset == nil && view.now == 1 && view.looksBack && !look.isGliding)
+    }
+
+    @Test func withMotionTheRangeGlides() async {
+        let look = GraphLook(clock: { Self.now }, stored: { _, _, _ in [] }, oldest: { _ in nil })
+        look.take(Self.readings(days: 31), of: "me")
+        let reach = Self.reach(look)
+        look.aim(y: 40...300, inset: 40)
+        look.scrolled(to: 100, reach)
+        look.aim(y: 54...250, inset: 52)
+        func y(_ after: TimeInterval) -> ClosedRange<Double>? {
+            look.view(usual: reach.usual, now: reach.now, textScale: 1, at: Self.now + after).y
+        }
+        #expect(look.isGliding)
+        #expect(y(0) == 40...300 && y(1) == 54...250)
+        #expect(y(0.1).map { $0.lowerBound > 40 && $0.lowerBound < 54 } == true)
+    }
+
     // MARK: without seeing
 
     @Test func stepsGoThroughTheReadingsAndTakeTheWindowAlong() async {

@@ -55,7 +55,9 @@ public enum GlucoseUnit: String, Sendable, CaseIterable, Codable {
     }
 
     private static func number(_ v: Double, _ decimals: Int, _ locale: Locale) -> String {
+        // whole already (`round`)
+        if decimals == 0 { return String(Int(v)) }
         let s = String(format: "%.\(decimals)f", locale: Locale(identifier: "en_US_POSIX"), v)
-        return decimals == 0 ? s : s.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".")
+        return s.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".")
     }
 }
