@@ -1063,8 +1063,8 @@ mirrors the wearer; every other → this device's own rules): today's wearers an
   else shows here, it is asked again before *Follow*, and a history that isn't said to be theirs goes when they allow
   it (Settings › Source says so while it waits). **Whose the history is decides, never whose link the source is**: the same
   holds when the source is a link whose follow is over (`SetupViewModel.waitsFor`). A new invite of the same person asks
-  nothing and keeps the history; anyone else's asks *Is it the same person?* and the history stays until they allow it. No
-  request deletes a history by itself, sent, declined, cancelled or with codes that differ (`AppFollowerSharingTest`).
+  nothing and keeps the history; anyone else's asks *Is it the same person?* and the history stays until they allow it, never under the name of the
+  one who is only asked (home: *No longer following*, and whose answer it waits for). No request deletes a history by itself, sent, declined, cancelled or with codes that differ (`AppFollowerSharingTest`).
   A history kept after *Stop following* asks the same before another someone's source continues it. A question can stay open while a follow is allowed or an account
   reads someone else, so any answer to one of a source change counts only for what was so when it was asked (who shows
   here, the source, the invite), else it is asked anew (Android `AskedAbout`; Windows `StillSo`). With the history

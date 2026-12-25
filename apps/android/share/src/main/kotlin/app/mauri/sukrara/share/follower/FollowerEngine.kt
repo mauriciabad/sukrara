@@ -1607,14 +1607,19 @@ class FollowerEngine(
                 null -> null
             }
         setLink(
-            LinkState(
-                r.wearer?.name,
-                r.lastHeardAt?.let(Instant::ofEpochSecond),
-                revoked,
-                r.stream.status == FollowStatus.Active,
-                update,
-                r.status?.let(::wearerSource),
-            ),
+            if (r.beside == null) {
+                LinkState(
+                    r.wearer?.name,
+                    r.lastHeardAt?.let(Instant::ofEpochSecond),
+                    revoked,
+                    r.stream.status == FollowStatus.Active,
+                    update,
+                    r.status?.let(::wearerSource),
+                )
+            } else {
+                // what shows here is another person's, never under the name of the one who is only asked: a link that was the source is over
+                LinkState(null, null, revoked = true)
+            },
         )
         tellVersion(r)
     }

@@ -311,6 +311,8 @@ class FollowerEngineTest {
             val request = askedBeside(e)
             ownHistoryStays("asked")
             assertEquals(asked, following(e).beside)
+            // that history never shows under the name of the person who is only asked
+            assertEquals(LinkState(null, null, revoked = true), links.last())
 
             val (wearer, published) = approve(request)
             deliverAll(published)
