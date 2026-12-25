@@ -56,6 +56,11 @@ nonisolated struct LiveFiles: Sendable {
         await .open(Self.folderName(history), new: KeptLog(), in: histories, clock: clock)
     }
 
+    /// The person deleted this history.
+    func forget(_ history: String) {
+        try? FileManager.default.removeItem(at: histories.appending(path: Self.folderName(history), directoryHint: .isDirectory))
+    }
+
     func prepare() {
         let fm = FileManager.default
         for folder in [paths.appSupport, folder, histories] {

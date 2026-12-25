@@ -157,6 +157,7 @@ final class LiveLogic: Logic {
             tell(.link(link))
             tellGlucose()
         case .accounts(let now): tell(.accounts(now))
+        case .forgotten(let id): if id != history?.id { files.forget(id) }
         case .wearer(let now):
             wearer = now
             applySettings()

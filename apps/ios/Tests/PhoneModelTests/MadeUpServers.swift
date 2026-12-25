@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Foundation
 import SukraraCore
+import SukraraGraph
 import SukraraShare
 import SukraraTesting
 
@@ -104,7 +105,7 @@ final class Told {
         case .pump(let it): pump = it
         case .wearer(let it): wearer = it
         case .wearerAlert(let it): alerts.append(it)
-        case .answered: break
+        case .answered, .forgotten: break
         }
     }
 

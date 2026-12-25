@@ -641,6 +641,11 @@ final class SourceDesk: Desk, Accounts {
     private func leave(keepHistory: Bool) async {
         await follower.unfollow(keepHistory: keepHistory)
         _ = change { ($0.isLeaving, $0.follows) = (false, nil) }
+        // how it stands now is told before the answer
+        for await snapshot in await follower.snapshots() {
+            take(snapshot)
+            break
+        }
     }
 
     nonisolated private static func refusal(_ error: FollowerJoinError) -> Refusal {
@@ -793,8 +798,18 @@ final class SourceDesk: Desk, Accounts {
             if kind == .nightscout { $0.site = nil }
         }
         switch kind {
-        case .libreLinkUp: await libreLinkUp.signOut()
-        case .dexcomShare: await dexcomShare.signOut()
+        case .libreLinkUp:
+            await libreLinkUp.signOut()
+            for await snapshot in await libreLinkUp.snapshots() {
+                llu = snapshot
+                break
+            }
+        case .dexcomShare:
+            await dexcomShare.signOut()
+            for await snapshot in await dexcomShare.snapshots() {
+                dexcom = snapshot
+                break
+            }
         case .nightscout:
             try? places.secrets.delete(account: MacSettings.nightscoutSecretAccount)
             nightscoutFeed?.cancel()
@@ -844,6 +859,7 @@ final class SourceDesk: Desk, Accounts {
         KeptHistory.delete(kept.id, in: places.paths.kept)
         await libreLinkUp.deleted(kept.id)
         await dexcomShare.deleted(kept.id)
+        tell?(.forgotten(kept.id))
         listKept()
     }
 
